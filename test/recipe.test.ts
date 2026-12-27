@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 /** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { house: 'none', roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
+const NOTHING_GRAND = { house: 'none', size: 24, rounds: 3, roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
 
 const refusals = (request: object) => {
   const reading = readRecipe(request as RecipeRequest);
@@ -46,6 +46,12 @@ describe('the castle recipe', () => {
   });
 
   it.each([
+    [{ size: 13 }, 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms. This recipe asks for 13.'],
+    [{ size: 33 }, 'The generator makes at most 32 units from its middle to its edge for now. This recipe asks for 33.'],
+    [{ size: 15, curtainWall: 'octagonal' }, 'An eight-sided wall needs a castle that reaches at least 16 units from its middle. This recipe asks for 15.'],
+    [{ size: 18, siteKind: 'river' }, 'A river needs a castle that reaches at least 19 units from its middle. This recipe asks for 18.'],
+    [{ rounds: 0 }, 'A heist has at least 1 round. This recipe asks for 0.'],
+    [{ rounds: 4 }, 'The generator makes at most 3 rounds for now. This recipe asks for 4.'],
     [{ floors: 1 }, 'A castle needs at least 2 floors, so that the top room is above the entrance. This recipe asks for 1.'],
     [{ floors: 13 }, 'The generator makes at most 12 floors for now. This recipe asks for 13.'],
     [{ floors: 2.5 }, 'The number of floors must be a whole number. This recipe asks for 2.5.'],

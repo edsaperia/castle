@@ -191,6 +191,7 @@ class WallMaker {
       return where((x, y) => Math.abs(x) <= deep && Math.abs(y) <= wide);
     }
     const octagons = octagonsWithin(radius, hallHalfWidth);
+    if (octagons.length === 0) throw new NoWall();
     this.octagon = this.request.isEightfold
       ? octagons.reduce((best, one) => (Math.abs(unevenness(one)) < Math.abs(unevenness(best)) ? one : best)) : this.pick(octagons);
     const { deep, sum } = this.octagon;

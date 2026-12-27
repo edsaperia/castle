@@ -53,6 +53,8 @@ export type ButtressChoice = 'none' | 'some' | 'many';
 
 /** What a castle is asked to have. Every property is filled in; `readRecipe` makes one from a partial request. */
 export interface CastleRecipe {
+  /** How far the castle may reach from its middle, in grid units of 2 m: 24 is the usual castle, about 96 m across, and 14 a small one. */
+  size: number;
   /** How many floors the castle has. Floor 1 is the ground floor. */
   floors: number;
   /** How many destination rooms there are besides the top room, which every castle has. */
@@ -99,6 +101,8 @@ export interface CastleRecipe {
   house: HouseChoice;
   /** The rooms and ways that a heist's plan uses, which the castle is built round, or none. What can't be had of them is left out. */
   criticalRoute: CriticalRoute | null;
+  /** How many rounds a heist has here, each deeper in than the last. Without a heist it makes no difference. */
+  rounds: number;
 }
 
 /** A recipe as written by hand or saved: anything left out takes its default. */
@@ -108,6 +112,7 @@ export type RecipeReading = { ok: true; recipe: CastleRecipe } | { ok: false; re
 
 /** What a recipe that says nothing asks for. A property added later gets the default that keeps old recipes' meaning. */
 export const DEFAULT_RECIPE: CastleRecipe = {
+  size: 24,
   floors: 4,
   otherDestinationRooms: 4,
   pathsToTopRoom: 3,
@@ -131,12 +136,15 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   entrance: 'plain',
   house: 'none',
   criticalRoute: null,
+  rounds: 3,
 };
 
-type CountProperty = 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
+type CountProperty = 'size' | 'rounds' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
+  size: { name: 'units from its middle to its edge', least: 14, tooFew: 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms.', most: 32 },
+  rounds: { name: 'rounds', least: 1, tooFew: 'A heist has at least 1 round.', most: 3 },
   floors: {
     name: 'floors',
     least: 2,
@@ -293,6 +301,23 @@ function channelRefusals(recipe: CastleRecipe): string[] {
   return refusals;
 }
 
+/** The least size at which each shape of wall, and each site that water cuts through, still leaves space for a castle. */
+const LEAST_SIZE: Partial<Record<CurtainWall | SiteKind, { size: number; what: string }>> = {
+  octagonal: { size: 16, what: 'An eight-sided wall' },
+  irregular: { size: 16, what: 'A wall along the edge of its site' },
+  concentric: { size: 17, what: 'A wall in two rings' },
+  river: { size: 19, what: 'A river' },
+  gorge: { size: 19, what: 'A gorge' },
+};
+
+/** Why a castle so small can't have its wall or stand on its site. */
+function sizeRefusals({ size, curtainWall, siteKind }: CastleRecipe): string[] {
+  return [curtainWall, siteKind].flatMap((one) => {
+    const least = LEAST_SIZE[one];
+    return least && size < least.size ? [`${least.what} needs a castle that reaches at least ${least.size} units from its middle. This recipe asks for ${size}.`] : [];
+  });
+}
+
 /** Fills in a recipe's defaults, or refuses it with every reason it cannot be made. */
 export function readRecipe(request: RecipeRequest): RecipeReading {
   const recipe: CastleRecipe = { ...DEFAULT_RECIPE, ...request };
@@ -306,7 +331,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
     if (refusal) refusals.push(refusal);
   }
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
-  if (refusals.length === 0) refusals.push(...grandRefusals(recipe), ...channelRefusals(recipe));
+  if (refusals.length === 0) refusals.push(...sizeRefusals(recipe), ...grandRefusals(recipe), ...channelRefusals(recipe));
   refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {

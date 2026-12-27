@@ -65,7 +65,7 @@ def mouse_behind(M, B, hs): tail(M, B, [.0, .030, .026, .022, .018, .014, .010],
 
 # ---------------------------------------------------------------- bats: a flying fox, with a ginger mane and its wings folded for a coat
 def bat(M, B, hs, f):
-    neck(M, B, '#c98242', .085); H = B.H0 + A(0, -.02, .140); st = len(M.V); C, D, G = '#7a5243', '#3d2b2b', '#e0a055'; bend = cheeks(H, f, .10, -.12, -.05)
+    neck(M, B, '#c98242', .085); H = B.H0 + A(0, -.02, .140); st = len(M.V); C, D, G = '#96664c', '#4a3230', '#f0b25e'; bend = cheeks(H, f, .10, -.12, -.05)
     skull = blend((ell((0, .02, .02), (.182, .165, .160)), 0), (ell((0, -.125, -.050), (.080, .085, .060)), .09), (both(ell((.10, -.05, -.05), (.09, .10, .085))), .07))
     ball_head(M, H, skull, [((0, -.190, -.045), 55), ((0, -.165, -.046), 86), ((0, -.125, -.042), 78), ((0, -.08, -.02), 64), ((0, -.04, 0), 74), ((0, 0, 0), 95), ((0, .02, 0), 140)], lambda r, c: G if min(c, 13 - c) <= (2 if r < 5 else 4) else C, 14, (0, -.214, -.050), (0, .185, .03), bend)
     M.ball(H + A(0, -.206, -.030), (.030, .018, .018), 'head', D, n=6, rows=3, soft=.8)
@@ -75,7 +75,7 @@ def bat(M, B, hs, f):
     for g in (1, -1):
         M.tube([H + A(g * .034, -.182, -.078), H + A(g * .033, -.185, -.108)], [.010, .003], 'head', '#fff6e4', n=4, base=True, mat=EYE)
         eye(M, g, H + A(g * .092, -.108, .030), (g * .50, -1, .12), (.056, .062, .044), f, C, ('#e8a43a', '#a8641c'), brow=D, skin_at=(skull, H), brow_beta=92, brow_thick=.015, lash_w=9, iris_r=62, pupil_r=34, white='#fff4e0')
-        ear(M, g, H + A(g * .125, .035, .060), (g * .80, .08, .88), (g * .25, -1, .1), [(0, .066, 0), (.07, .100, 0), (.155, .098, .0), (.235, .064, .004), (.300, .022, .006)], f'ear{"L" if g > 0 else "R"}', D, '#c07a5a', rim=C, dish=.8, soft=.5)
+        ear(M, g, H + A(g * .125, .035, .060), (g * .80, .08, .88), (g * .25, -1, .1), [(0, .066, 0), (.07, .100, 0), (.155, .098, .0), (.235, .064, .004), (.300, .022, .006)], f'ear{"L" if g > 0 else "R"}', D, '#ef9350', rim=C, dish=.8, soft=.5)
     morion(M, H + A(0, .012, .108), .140, hs, (-6, 0, 0), .85)
     M.grid(np.array([[H + A(math.sin(a) * .186, y, -math.cos(a) * .172) for a in np.linspace(-1.95, 1.95, 13)] for y in (-.012, .020)]), 'head', LEATHER, False, CLOTH)      # its strap, which it needs
     M.swell(st, H - A(0, 0, .15), hs['big'])
@@ -90,7 +90,7 @@ def bat_behind(M, B, hs):
         for c in range(C):
             u = c / (C - 1) * 2 - 1; a = math.pi - u * (1.95 + .25 * t); h = lerp(z1, z0 + (.075 if c % 2 else 0) * (1), t); p = B.on(a, min(max(h, B.rows[0][0]), B.sh), .045 + .10 * t + (.018 if c % 2 == 0 else -.004)); row.append(A(p[0], p[1], h + (.26 if r == 0 and c in (1, 7) else (.04 if r == 0 and c in (3, 5) else 0))))
         P.append(row)
-    g = M.grid(np.array(P), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), lambda r, c: hs['colours'][0] if r == R - 2 or c in (0, C - 2) else ('#352a33' if c % 2 else '#40333d'), False, FUR, soft=.35, flip=True)
+    g = M.grid(np.array(P), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), lambda r, c: hs['colours'][0] if r == R - 2 or c in (0, 3, 4, C - 2) else ('#352a33' if c % 2 else '#40333d'), False, FUR, soft=.35, flip=True)
     M.grid(np.array(P) * A(.97, .97, 1), lambda r, c: 'chest' if r == 0 else ('cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2')), lambda r, c: hs['colours'][c % 2], False, FUR, soft=.35)
     P = np.array(P)
     for c in range(0, C, 2): M.tube([P[r, c] * A(1.02, 1.02, 1) for r in range(R)], [.013, .012, .011, .010, .008, .004], ['chest'] + ['cape' + ('R' if c < 3 else ('M' if c < 6 else 'L')) + ('1' if r < 3 else '2') for r in range(1, R)], '#241c22', n=4)
