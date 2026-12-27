@@ -19,7 +19,7 @@ const CASES: [string, RecipeRequest, number][] = [
   ['one whose other routes offer a short cut', { ...VALLEY, floorsBelow: 1 }, 58], ['one whose route goes down between two chambers', { floorsBelow: 2 }, 13], ['one whose routes pass over each other where one could go down', { floors: 3, pathsToTopRoom: 2, floorsBelow: 1 }, 56],
   ['one with grand rooms', { ...VALLEY, roomSizes: 'grand', floorsBelow: 1 }, 46], ['one with little earth left between its rooms', { symmetry: 'mirror', floorsBelow: 2 }, 41],
   // The page's own, where nothing is asked for.
-  ['one that turns by halves, with stairs in its courts', settle({}, 13), 13], ['one with four mirrors', settle({}, 18), 18], ['an eightfold one', settle({}, 9), 9],
+  ['one that turns by halves, with stairs in its courts', settle({}, 13), 13], ['one with four mirrors', settle({}, 18), 18], ['an eightfold one', settle({}, 9), 9], ['one with balconies over its courts', settle({}, 10), 10],
   ['one of two floors', { floors: 2, pathsToTopRoom: 1, otherDestinationRooms: 0, floorsBelow: 2 }, 5],
 ];
 
@@ -87,6 +87,9 @@ describe.each(CASES)('below the ground of %s', (_, recipe, seed) => {
       const left = now.get(id)!.cells;
       expect([left.length >= 9, before.length > left.length, (before.length - left.length) % 2, spread(left)], id).toEqual([true, true, 0, left.length]);
     }
+    // A house stands under no balcony.
+    const carried = new Set(plan.walkways.flatMap(({ sides }) => sides.map(({ cell }) => cell)));
+    expect(changed.filter(({ kind }) => kind === 'courtyard').flatMap(({ id, cells }) => cells.filter((cell) => carried.has(cell) && !now.get(id)!.cells.includes(cell)))).toEqual([]);
     // What a stair leaves of a chamber is no closet, in a castle that has none.
     if (plan.recipe.roomSizes !== 'usual') for (const { id, kind } of changed) if (kind === 'chamber' && now.has(id)) expect(now.get(id)!.cells.length).toBeGreaterThan(2);
     // A corridor is only the route's own.

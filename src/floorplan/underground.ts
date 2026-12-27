@@ -267,10 +267,11 @@ class Digger {
     return ways.length === 0 && this.isConnected(left) && left.length >= (this.plan.recipe.roomSizes === 'usual' ? 1 : LEFT_OF_CHAMBER);
   }
 
-  /** Whether a small house for a stair can stand on two cells of a court, with room left to go all round the rest. */
+  /** Whether a small house for a stair can stand on two cells of a court, under no balcony, with room left to go all round the rest. */
   private hasSpaceForHouse(court: Room, own: readonly string[]): boolean {
     const left = court.cells.filter((cell) => !own.includes(cell));
-    const isOpen = own.every((cell) => this.isUnderSky(cell) && !this.isByOutsideStair(cell) && !this.wells.some((well) => well.cell === cell));
+    const carried = new Set(this.plan.walkways.flatMap(({ sides }) => sides.map(({ cell }) => cell)));
+    const isOpen = own.every((cell) => this.isUnderSky(cell) && !carried.has(cell) && !this.isByOutsideStair(cell) && !this.wells.some((well) => well.cell === cell));
     return isOpen && left.length >= LEFT_OF_COURT && this.spreadOpen(1, left[0], new Set(left)).size === left.length && !this.routes.some((route) => route.some(({ floor, cell }) => floor === 1 && own.includes(cell)));
   }
 
