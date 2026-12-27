@@ -90,6 +90,48 @@ const intoRoom = (room: string, floor?: number, on = page) => on.evaluate(([room
   placePlayer(x, ((floor ?? own.floor) - 1) * 2 + 0.02, -y, 0);
 }, [room, floor] as [string, number | undefined]);
 let isWrongTried = false;
+/** What has been seen of the change between two scenes, part by part, and what was said. */
+interface Seen { parts: string[]; said: string[]; clock: number[]; isOver: boolean[] }
+/**
+ * The change after a scene (src/heist/scenes/), or the end of the heist: skipped a shot at a time, or watched to its end, which
+ * takes some ten seconds. Its parts and its words are listened for from the page's side, for a slow machine draws few pictures.
+ */
+const change = async (isWatched = false, name?: string): Promise<Seen> => {
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, { timeout: 15_000 });
+  await page.evaluate(() => {
+    const { scenes, heist } = (window as any).castleChecks;
+    const seen = (window as any).seenScenes = { parts: [] as string[], said: [] as string[], clock: [] as number[], isOver: [] as boolean[] };
+    const look = () => {
+      if (!scenes.isPlaying) return;
+      const words = document.querySelector('#heist-says')!;
+      if (scenes.part && seen.parts.at(-1) !== scenes.part) {
+        seen.parts.push(scenes.part);
+        seen.clock.push(heist.clock.elapsed);
+        seen.isOver.push(getComputedStyle(document.querySelector('#cog')!).visibility === 'hidden');
+      }
+      if (!(words as HTMLElement).hidden && seen.said.at(-1) !== words.textContent) seen.said.push(words.textContent!);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  if (isWatched && name && pictures) {
+    for (const part of ['closing', 'plan', 'opening']) {
+      await page.waitForFunction((part: string) => { const { scenes } = (window as any).castleChecks; return scenes.part === part || !scenes.isPlaying; }, part, { timeout: 30_000, polling: 'raf' });
+      await page.waitForTimeout(part === 'opening' ? 700 : 1600);
+      await picture(`${name}-${part}`);
+    }
+  }
+  if (!isWatched) {
+    await page.waitForFunction(() => {
+      const { scenes } = (window as any).castleChecks;
+      if (scenes.isPlaying) scenes.skip();
+      return !scenes.isPlaying;
+    }, null, { timeout: 30_000, polling: 400 });
+  }
+  await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, { timeout: 60_000 });
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  return page.evaluate(() => (window as any).seenScenes);
+};
 /** At an offer between rounds, walks room by room along one of its ways until it is taken: the door out or further in. */
 const choose = async (way: 'out' | 'deeper') => {
   await page.waitForFunction((way: string) => (window as any).castleChecks.heist.offerWays?.[way], way, { timeout: 10_000 });
@@ -158,8 +200,8 @@ if (segments.length >= 3) {
 
 // Each beat in turn, by putting the player where its way ends; before the first thing is taken, a look at it.
 let isThingSeen = false;
-/** The kinds of cut a picture has been taken of. */
-const pictured = new Set<string>();
+/** Whether a change has been watched whole. */
+let isWatchedOnce = false;
 const whose = await heist<string[]>('heist.plan.beats.map(({ who }) => who)');
 /** The offers made between rounds. */
 const offered: string[] = [];
@@ -190,15 +232,22 @@ for (let i = 0; i < count; i++) {
       if (heist.clock.beat === i && !heist.isCutting) placePlayer(x, y + 0.02, z, 0);
     }, [i, end.x, end.y, end.z]);
   }
-  if (i === 0) {
-    // The place reached said bigger, for a moment: read as it shows.
-    const arrived = await (await page.waitForFunction(() => {
-      const words = document.querySelector('#heist .heist-arrived')?.textContent ?? '';
-      return words.startsWith('✓ ') && words;
-    }, null, { timeout: 10_000 })).jsonValue();
-    step(`a beat's place reached is said bigger: "${arrived}"`);
-  }
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
+  // The scene is over: the change to whoever is next, or to the offer after a round; the first of them watched to its end.
+  const isChange = i < count - 1 && (whose[i + 1] !== whose[i] || await heist<string | undefined>('heist.offer') !== undefined);
+  if (isChange) {
+    const goal = await heist<string | undefined>('heist.offer') === undefined;
+    const isWatched = goal && !isWatchedOnce;
+    const seen = await change(isWatched, 'heist-change');
+    if (isWatched) {
+      isWatchedOnce = true;
+      assert.deepEqual(seen.parts, ['closing', 'plan', 'down', 'above', 'opening']);
+      assert.ok(seen.clock.every((one) => one === seen.clock[0]), `no clock runs in a change: ${JSON.stringify(seen.clock)}`);
+      assert.ok(seen.isOver.every(Boolean), 'nothing is over the picture in a change');
+      assert.match(seen.said.join(' | '), /(is yours|as planned)\. \| (Next,|Then|Here|Last of all,) (Fox|Mouse|Bat|Dog) .+\.$/);
+      step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
+    }
+  }
   // The end of a round: the offer, said, and taken by walking further in.
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
@@ -218,21 +267,9 @@ for (let i = 0; i < count; i++) {
     offered.push(offer);
     await choose('deeper');
     assert.equal(await heist<boolean>('heist.isLeaving'), false);
+    if (whose[i + 1] !== whose[i]) assert.equal((await change()).parts.includes('closing'), false);
     // Where the walk left them: as they are, or once the picture has cut away from them, where they were left.
     further = whose[i + 1] === whose[i] ? await here() : await heist<{ x: number; y: number; z: number }>(`heist.others().find(({ who }) => who === '${whose[i]}').at`);
-  }
-  // A cut to the next of the crew, if it is someone else's beat: a picture of each kind, held part of the way through.
-  if (pictures && i < count - 1 && whose[i + 1] !== whose[i]) {
-    // Held as it begins, and put part of its way: a slow machine draws too few pictures to catch it.
-    const playing = await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (heist.cut && cut().isPlaying) { hold(true); return heist.cut.kind; } return !heist.isCutting && heist.clock.beat > 0 && 'over'; }, null, { timeout: 15_000, polling: 'raf' });
-    const kind = await playing.jsonValue() as string;
-    if (kind !== 'over' && !pictured.has(kind)) {
-      await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), kind === 'straight' ? 0.2 : 0.4);
-      await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-      await picture(`heist-cut-${kind}-to-the-${whose[i + 1]}`);
-      pictured.add(kind);
-    }
-    await page.evaluate(() => (window as any).castleChecks.hold(false));
   }
   // Further in, the one played is left where the walk took them.
   last.set(whose[i], further ?? end);
@@ -245,6 +282,13 @@ for (let i = 0; i < count; i++) {
   }
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
+// The end: the crown put on, each of them away, and the plan as far as they got.
+const ending = await change();
+assert.equal(ending.parts[0], 'closing');
+assert.equal(ending.parts.at(-1), 'plan');
+for (const name of ['Fox', 'Mouse', 'Bat', 'Dog']) assert.ok(ending.said.some((words) => words.includes(name)), `${name} is seen to get away: ${JSON.stringify(ending)}`);
+assert.deepEqual(await heist<unknown[]>('heist.others()'), []);
+step(`at the end each of them is seen to get away: "${ending.said.join(' ')}"`);
 assert.equal(offered.length, 2, `an offer after each round but the last: ${JSON.stringify(offered)}`);
 step(`after each round but the last, the offer, taken by walking further in: "${offered[0]}"`);
 // The crown is gone from its stand, picture after picture: the prototypes, which put it back each picture while they
@@ -274,8 +318,6 @@ for (const cue of ['right', 'arrived', ...(isWrongTried ? ['wrong'] : [])]) asse
 step(`the cues for sounds were sent: ${[...new Set(heard)].join(', ')}`);
 // The cuts between the crew: each begun, its picture changed and ended, and the copy of the last picture not empty (an
 // iPhone hands back an empty one if it is not taken in the picture it is drawn in).
-// Counted once the last looks after the crown are over, for each of those is a cut too.
-await page.waitForFunction(() => { const { heist } = (window as any).castleChecks; return !heist.isCutting && !heist.isLastLooking; }, null, limit);
 const cuts: { kind: string; from: string; to: string; phase: string }[] = await page.evaluate(() => (window as any).cuts);
 const kinds = [...new Set(cuts.map(({ kind }) => kind))];
 if (new Set(whose).size > 1) {
@@ -295,13 +337,15 @@ const getOut = async (name: string, begun: number) => {
   let isPictured = false;
   while (await heist<string>('heist.clock.state') === 'running') {
     const j = await heist<number>('heist.clock.beat');
-    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, { timeout: 15_000 });
     if (!isPictured) { await page.waitForTimeout(600); await picture(`heist-${name}`); isPictured = true; }
     await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${j})`));
     await page.waitForFunction((j: number) => (window as any).castleChecks.heist.clock.beat > j || (window as any).castleChecks.heist.clock.state !== 'running', j, { timeout: 10_000 });
+    // Each is seen to be away as they are out, and after the last of them the plan.
+    const out = await change();
+    assert.equal(out.parts[0], 'escape');
+    assert.equal(out.parts.at(-1), await heist<string>('heist.clock.state') === 'running' ? 'opening' : 'plan');
   }
   const cutsOut: { kind: string; phase: string; state: string }[] = (await page.evaluate(() => (window as any).cuts)).slice(begun);
-  // The last looks after the end are the heist's ending, not getting out.
   const gettingOut = cutsOut.filter(({ phase, state }) => phase === 'start' && state === 'running').map(({ kind }) => kind);
   assert.ok(gettingOut.every((kind) => kind === 'straight'), `the cuts getting out are straight: ${JSON.stringify(cutsOut)}`);
   return { quick: gettingOut, who: outs.map(({ who }) => who) };
@@ -319,9 +363,9 @@ await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 const firstRound = await heist<number>('heist.plan.beats.filter(({ round }) => round === 1).length');
 for (let i = 0; i < firstRound; i++) {
-  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, { timeout: 15_000 });
   await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`));
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
+  await change();
 }
 assert.ok(await heist<string | undefined>('heist.offer'), 'the offer after the first round');
 const beforeOut = (await page.evaluate(() => (window as any).cuts.length)) as number;

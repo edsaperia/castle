@@ -17,6 +17,7 @@ import type { CrewName } from '../ask';
 import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
 import type { Escape, Escapes } from './escapes';
+import { NAMES } from './goals';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { closingShot, ease, openingShot, type Shot } from './shots';
@@ -438,7 +439,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         // roofs to whoever is under them.
         if (now.part === 'plan') cut = { kind: change.kind, name: '', side: change.side };
         else if (now.part === 'escape') cut = { kind: change.isLate ? 'straight' : AWAYS[now.which % AWAYS.length], name: '', side: now.which % 2 ? 'left' : 'right' };
-        else if (now.part === 'opening') cut = { kind: change.kind, name: change.isOffer ? '' : `The ${change.to}`, side: change.side };
+        else if (now.part === 'opening') cut = { kind: change.kind, name: change.isOffer || !change.to ? '' : NAMES[change.to], side: change.side };
         else {
           index = now.index;
           reach(now.part);

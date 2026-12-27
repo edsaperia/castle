@@ -434,7 +434,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get player() { return seen; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     get cut() { return cut; },
-    get isCutting() { return cut !== undefined || changing !== undefined; },
+    get isCutting() { return cut !== undefined || (changing !== undefined && !changing.end?.isOver); },
     get isChanging() { return changing !== undefined; },
     changeWith(extent) {
       if (!changing || changing.isOn || changing.end?.isOver || !plan || !playing || !graph || !names || !changing.player.standing) return undefined;
@@ -470,7 +470,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const at = spots.get(to);
       return {
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: late > LATE,
-        kind: choice !== 'moment' ? choice : chooseCut({ to, isFirstMeeting: !met.has(to), behind: late, isSudden: false }),
+        // Leaving, straight on to the next who is still inside.
+        kind: choice !== 'moment' ? choice : leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !met.has(to), behind: late, isSudden: false }),
         thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),

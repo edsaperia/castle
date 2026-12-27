@@ -23,6 +23,7 @@ parser.add_argument('folder')
 parser.add_argument('--samples', type=int, default=64)
 parser.add_argument('--only', default='fox,mouse,bat,dachshund')
 parser.add_argument('--parts', default='pawn,paw')
+parser.add_argument('--made', action='store_true', help='only puts together what has been rendered before')
 parser.add_argument('--out')
 args = parser.parse_args(sys.argv[1:])
 os.makedirs(args.folder, exist_ok=True)
@@ -42,7 +43,11 @@ ARMS = {
 }
 PAWN_HIGH = 0.1
 # On the picture: a pawn's cell and a paw's, in pixels, and what each shows of the table, in metres across.
-PAWN, PAW = dict(wide=224, high=256, across=0.14), dict(wide=640, high=440, across=0.56)
+PAWN = dict(wide=208, high=240, across=0.13)
+# An arm from the table's side is long across the picture, and one from beyond the table is long up it.
+SIDE, FAR = dict(wide=704, high=392, across=0.88), dict(wide=368, high=592, across=0.46)
+CELLS = {'fox': SIDE, 'dachshund': SIDE, 'mouse': FAR, 'bat': FAR}
+AT = {'fox': (0, 0), 'dachshund': (0, 392), 'mouse': (704, 0), 'bat': (1072, 0)}
 
 
 def linear(colour, dim=1.0):
@@ -74,7 +79,7 @@ def start():
         thing.rotation_euler = (-Vector(at)).to_track_quat('-Z', 'Y').to_euler()
         scene.collection.objects.link(thing)
     # The candle beyond the sheet's top, and the fire off to the right.
-    light('candle', (0.12, 0.46, 0.42), 3.4, (1, 0.72, 0.42), 0.06)
+    light('candle', (0.12, 0.46, 0.62), 5.2, (1, 0.72, 0.42), 0.06)
     light('fire', (0.9, -0.9, 0.7), 9, (1, 0.62, 0.38), 0.5)
     # The sheet, only for what shadow falls on it.
     bpy.ops.mesh.primitive_plane_add(size=6)
@@ -229,7 +234,7 @@ def paw(name):
     rim = [edge for edge in form.edges if edge.is_boundary and sum((v.co for v in edge.verts), Vector()).z / 2 > highest.z - 0.12]
     grown = bmesh.ops.extrude_edge_only(form, edges=rim)['geom']
     for vertex in [one for one in grown if isinstance(one, bmesh.types.BMVert)]:
-        vertex.co = elbow + (vertex.co - elbow) * 1.5 - along * 1.1
+        vertex.co = elbow + (vertex.co - elbow) * 1.25 - along * 2
     form.to_mesh(arm.data)
     form.free()
     # Pointed along its way over the sheet and down to it.
@@ -237,14 +242,14 @@ def paw(name):
     ahead = (way * math.cos(how['down']) - Vector((0, 0, math.sin(how['down'])))).normalized()
     turn = Matrix.Rotation(how['roll'], 4, ahead) @ along.rotation_difference(ahead).to_matrix().to_4x4()
     grip = max((c for c in corners), key=lambda c: c.dot(along))
-    size = 0.62 * how['size']
+    size = 0.74 * how['size']
     # The pencil's point is on the sheet at the middle; the paw holds it a third of the way up.
     lean = (-way * 0.62 + Vector((0, 0, 0.78))).normalized()
-    held = lean * 0.062
+    held = lean * 0.068
     arm.matrix_world = Matrix.Translation(held) @ Matrix.Scale(size, 4) @ turn @ Matrix.Translation(-(hand * 0.45 + grip * 0.55))
     ink, lime, lead = paint('ink', linear(INKS[name], 0.9), 0.4), paint('lime', (0.62, 0.4, 0.2, 1)), paint('lead', linear(INKS[name], 0.6))
     stick = lean.to_track_quat('Z', 'Y').to_matrix().to_4x4()
-    for part, profile, material in (('lead', [(0.0004, 0), (0.0016, 0.006)], lead), ('cone', [(0.0016, 0.006), (0.0058, 0.021)], lime), ('stick', [(0.0058, 0.021), (0.0058, 0.15)], ink)):
+    for part, profile, material in (('lead', [(0.0004, 0), (0.0016, 0.006)], lead), ('cone', [(0.0016, 0.006), (0.0058, 0.021)], lime), ('stick', [(0.0058, 0.021), (0.0058, 0.16)], ink)):
         turned(part, profile, material, 6).matrix_world = stick
 
 
@@ -252,12 +257,16 @@ def paw(name):
 FACES, TIPPED = math.pi, math.radians(26)
 
 
+def foot_of(kind, name):
+    """Where the place it stands on, or points at, is in its cell, as shares from the lower left."""
+    return (0.5, 0.2) if kind == 'pawn' else {'fox': (0.94, 0.14), 'mouse': (0.84, 0.1), 'dachshund': (0.06, 0.14), 'bat': (0.16, 0.1)}[name]
+
+
 def picture(kind, name):
     scene, camera = start()
-    cell = PAWN if kind == 'pawn' else PAW
+    cell, foot = PAWN if kind == 'pawn' else CELLS[name], foot_of(kind, name)
     (pawn if kind == 'pawn' else paw)(name)
     # A window of the slanted camera, with the place on the sheet at a set point in it.
-    foot = {'pawn': (0.5, 0.2)}.get(kind) or {'fox': (0.94, 0.12), 'mouse': (0.8, 0.12), 'dachshund': (0.06, 0.12), 'bat': (0.2, 0.12)}[name]
     lens = camera.data
     lens.sensor_fit, lens.sensor_width = 'HORIZONTAL', 36
     lens.lens = 36 * SLANT['over'] / cell['across']
@@ -266,7 +275,6 @@ def picture(kind, name):
     scene.render.filepath = os.path.join(args.folder, f'{kind}-{name}.png')
     bpy.ops.render.render(write_still=True)
     print('made', kind, name, flush=True)
-    return foot
 
 
 def faded(drawn):
@@ -283,21 +291,19 @@ def faded(drawn):
     return Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), 'RGBA')
 
 
-feet = {}
-for kind in args.parts.split(','):
+for kind in args.parts.split(',') if not args.made else []:
     for name in args.only.split(','):
-        feet[kind, name] = picture(kind, name)
+        picture(kind, name)
 
 if args.out:
-    # All on one picture: the paws two by two, and the pawns in a row under them.
-    sheet = Image.new('RGBA', (PAW['wide'] * 2, PAW['high'] * 2 + PAWN['high']))
+    # All on one picture: the paws, and the pawns in a row under them.
+    sheet = Image.new('RGBA', (SIDE['wide'] + 2 * FAR['wide'], 2 * SIDE['high'] + PAWN['high']))
     places = {'wide': sheet.width, 'high': sheet.height, 'pawn': {}, 'paw': {}}
     for i, name in enumerate(INKS):
-        for kind, cell, at in (('paw', PAW, (i % 2 * PAW['wide'], i // 2 * PAW['high'])), ('pawn', PAWN, (i * PAWN['wide'], PAW['high'] * 2))):
+        for kind, cell, at in (('paw', CELLS[name], AT[name]), ('pawn', PAWN, (i * PAWN['wide'], 2 * SIDE['high']))):
             drawn = faded(Image.open(os.path.join(args.folder, f'{kind}-{name}.png')).convert('RGBA').resize((cell['wide'], cell['high']), Image.LANCZOS))
             sheet.paste(drawn, at)
-            places[kind][name] = {'at': at, 'foot': [round(feet[kind, name][0] * cell['wide']), round((1 - feet[kind, name][1]) * cell['high'])]}
-    places['cell'] = {'pawn': [PAWN['wide'], PAWN['high'], PAWN['across']], 'paw': [PAW['wide'], PAW['high'], PAW['across']]}
+            places[kind][name] = {'at': at, 'size': [cell['wide'], cell['high']], 'across': cell['across'], 'foot': [round(foot_of(kind, name)[0] * cell['wide']), round((1 - foot_of(kind, name)[1]) * cell['high'])]}
     sheet.save(os.path.join(args.out, 'pieces.webp'), quality=82, method=6)
     with open(os.path.join(SRC, 'heist/scenes/pieces.json'), 'w') as file:
         json.dump(places, file, indent=2)

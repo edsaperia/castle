@@ -189,9 +189,9 @@ function lookForEscapes() {
 let blueprint: Blueprint | undefined;
 const keyLight = createKeyLight();
 /** The share of it that is left near a wall or a pillar, which it would burn white. */
-const clearOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.min(1, Math.max(0.06, (castle?.level.nearest(x, z, y - 0.4, y + 0.4, 0.9)?.distance ?? 0.9) / 0.9) ** 2);
+const clearOf = ({ x, y, z }: { x: number; y: number; z: number }) => Math.min(1, Math.max(0.06, (castle?.level.nearest(x, z, y - 0.4, y + 0.4, 0.9)?.distance ?? 0.9) / 0.9) ** 1.5);
 /** How strong it is in a shot: more under the open sky, where nothing gives it back. */
-const KEY = { inside: 0.9, outside: 1.5 } as const;
+const KEY = { inside: 1.1, outside: 1.5 } as const;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {

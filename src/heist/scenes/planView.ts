@@ -43,7 +43,7 @@ const LAID = 1000;
 const DEEPER = 0.4;
 /** Pencil on blue: white for the castle, by how hard it is pressed. */
 const LINE = '#dbe9f5';
-const PRESSED = [0.38, 0.68, 0.95] as const;
+const PRESSED = [0.58, 0.76, 0.95] as const;
 const GOLD = '#ffd98a';
 /** Two pawns stand no nearer than this, in metres of the table. */
 const APART = 0.05;
@@ -141,7 +141,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   }
   /** Walls, by how hard the pencil is pressed. */
   function pencil(at: At, all: readonly Piece[], width: number) {
-    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * (0.7 + 0.2 * press), alpha));
+    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * (0.85 + 0.12 * press), alpha));
   }
 
   /** Everything on the sheet, but for what stands on it. */
@@ -211,14 +211,17 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     if (hasMarks) column(at, marks, tick, on, time);
   }
 
-  /** A pawn or a paw out of the picture of them, its foot or its pencil's point at a place, a metre of the table being so many pixels. */
-  function put(kind: 'pawn' | 'paw', who: CrewName, [x, y]: OnPicture, metre: number, alpha = 1) {
+  /** A pawn or a paw, or its mirror image, out of the picture of them, its foot or its pencil's point at a place, a metre of the table being so many pixels. */
+  function put(kind: 'pawn' | 'paw', who: CrewName, [x, y]: OnPicture, metre: number, alpha = 1, isTurned = false) {
     if (!cut.complete || !cut.naturalWidth) return;
-    const { at: [left, top], foot } = cells[kind][who];
-    const [w, h, across] = cells.cell[kind];
+    const { at: [left, top], size: [w, h], across, foot } = cells[kind][who];
     const size = (across * metre) / w;
+    pen.save();
     pen.globalAlpha = alpha;
-    pen.drawImage(cut, left, top, w, h, x - foot[0] * size, y - foot[1] * size, w * size, h * size);
+    pen.translate(x, y);
+    pen.scale(isTurned ? -size : size, size);
+    pen.drawImage(cut, left, top, w, h, -foot[0], -foot[1], w, h);
+    pen.restore();
   }
 
   /** The pawns where everybody is, and whichever paw has something to do. */
@@ -262,7 +265,9 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const to = isIn > 0 ? at(place, lift) : undefined;
       if (!to) return;
       const off = (1 - ease(isIn)) * Math.max(wide, high) * 0.75;
-      put('paw', who, [to.at[0] + BACK[who][0] * off, to.at[1] + BACK[who][1] * off], to.unit / scale, Math.min(1, stands * 1.5));
+      // From the nearer side of the picture, for an arm is only so long; from beyond the table, always its own way.
+      const isTurned = who === 'fox' ? to.at[0] > wide * 0.58 : who === 'dachshund' && to.at[0] < wide * 0.42;
+      put('paw', who, [to.at[0] + BACK[who][0] * off * (isTurned ? -1 : 1), to.at[1] + BACK[who][1] * off], to.unit / scale, Math.min(1, stands * 1.5), isTurned);
     };
     if (isEnd || !tip) return;
     if (offer) {

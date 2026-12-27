@@ -96,17 +96,17 @@ export function closingShot(level: Level, from: View, subject: Subject, thing?: 
       const round = subject.facing + off;
       const free = clearTo(level, about, round, high, want) / want;
       // The side the camera is on already is the shorter way round, and level with the face is best.
-      const worth = free - i * 0.03 - Math.abs(wrap(round - start.round)) * 0.05 - high * 0.35 - (seesIt(round, high, free * want) ? 0 : 0.6) - (isBeside(round, high, free * want) ? 0.45 : 0);
+      const worth = free - i * 0.03 - Math.abs(wrap(round - start.round)) * 0.05 - high * 0.75 - (seesIt(round, high, free * want) ? 0 : 0.3) - (isBeside(round, high, free * want) ? 0.45 : 0);
       if (worth > most) [best, most] = [{ round, high }, worth];
     });
   }
   // By whichever side, and however high over them, is the most open all the way.
   const short = wrap(best.round - start.round);
-  let way = { turn: short, over: 0.3, room: -Infinity };
+  let way = { turn: short, over: 0.08, room: -Infinity };
   for (const turn of [short, short - Math.sign(short || 1) * 2 * Math.PI]) {
-    for (const over of [0.3, 0.7]) {
+    for (const over of [0.08, 0.35, 0.7]) {
       const room = Math.min(...[0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((k) => clearTo(level, about, start.round + turn * k, mix(start.high, best.high, k) + over * Math.sin(Math.PI * k), want)));
-      const worth = room - Math.abs(turn) * 0.05 - over * 0.1;
+      const worth = room - Math.abs(turn) * 0.05 - over * 0.3;
       if (worth > way.room) way = { turn, over, room: worth };
     }
   }
