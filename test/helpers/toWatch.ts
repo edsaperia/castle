@@ -30,7 +30,12 @@ export async function toWatch(page: Page): Promise<number> {
     // Long enough to land and be cut away from: a cut waits until they stand.
     await page.waitForTimeout(2000);
   }
-  await until(page, `heist.clock.beat === ${own} && !heist.isCutting`);
+  // The offer before it waits on the plan until it is answered.
+  await page.waitForFunction((own: number) => {
+    const { heist, scenes } = (window as any).castleChecks;
+    if (scenes.isAsking) scenes.answer('deeper');
+    return heist.clock.beat === own && !heist.isCutting;
+  }, own, { timeout: 60_000, polling: 200 });
   await letBatIn(page);
   return own;
 }
