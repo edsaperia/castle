@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { firstPlan } from '../src/castle/createCastle';
+import { isBeforeClimb } from '../src/castle/climbWindow';
+import { planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { MOST_LAMPS_OUTSIDE } from '../src/castle/lamps';
+import { overBanner } from '../src/castle/wallPlants';
 import { settle } from '../src/castle/wish';
 import { CASTLES } from '../src/campaign/castles';
 import { CLIMBER_SEASONS, CLIMBER_SHEET, paintClimbers } from '../src/materials/climbers';
@@ -11,8 +14,15 @@ const PLANTS: Record<string, HousePlant> = {
   mousehold: 'roses', 'belfry-crag': 'creeper', houndsmoor: 'brambles', goosemere: 'wisteria', bearbridge: 'honeysuckle', owlscar: 'old ivy', foxhall: 'vine',
 };
 
-const castles = new Map<string, DressedCastle>();
-for (const { id, recipe } of CASTLES) beforeAll(() => { castles.set(id, dressCastle(firstPlan(settle(recipe, 12), 12))); });
+/** One of each to walk round, and one built round a heist, whose fox climbs in by a window. */
+const [castles, heists] = [new Map<string, DressedCastle>(), new Map<string, DressedCastle>()];
+for (const { id, recipe } of CASTLES) {
+  for (const [into, isHeist] of [[castles, false], [heists, true]] as const) {
+    let planned: Planned;
+    beforeAll(() => { planned = planFor(settle(recipe, 12), 12, isHeist); });
+    beforeAll(() => { into.set(id, dressCastle(planned.plan)); });
+  }
+}
 
 /** The middle of each card, in plan and up, with its lowest and highest corner. */
 function cardsOf({ wallParts: { meshes } }: DressedCastle) {
@@ -72,5 +82,36 @@ describe.each(CASTLES.map(({ id }) => id))('on the walls of %s', (id) => {
       const over = cards.filter(({ x, y, z }) => z > foot && z < top && Math.hypot(x - mx, y - my) < width / 2);
       expect(over, `window of ${cell}`).toEqual([]);
     }
+  });
+
+  it('keeps off the banners', () => {
+    const { cloths } = castles.get(id)!;
+    const isOver = overBanner(cloths.hung);
+    expect(cardsOf(castles.get(id)!).filter(({ x, y, z }) => isOver([x, y, z], 0))).toEqual([]);
+  });
+
+  it('leaves the wall bare that a heist\'s fox climbs', () => {
+    const castle = heists.get(id)!;
+    expect(castle.climbTo).toBeDefined();
+    const cards = cardsOf(castle);
+    expect(cards.length).toBeGreaterThan(40);
+    expect(cards.filter(({ x, y, z }) => isBeforeClimb(castle.climbTo!, [x, y], [x, y], z, z))).toEqual([]);
+  });
+});
+
+describe('a lantern for the vine', () => {
+  const lanterns = (castle: DressedCastle) => castle.lamps.filter(({ room, kind }) => room === null && kind === 'Lantern');
+
+  it('hangs beside the vine by Foxhall\'s gate, and on no other castle', () => {
+    // Two at the gate, and one by the vine.
+    expect(lanterns(castles.get('foxhall')!)).toHaveLength(3);
+    const { at: [x, y, z] } = lanterns(castles.get('foxhall')!)[2];
+    const near = cardsOf(castles.get('foxhall')!).filter((card) => Math.hypot(card.x - x, card.y - y) < 1.3 && card.z > z);
+    expect(near.length).toBeGreaterThan(0);
+    for (const { id } of CASTLES) if (id !== 'foxhall') expect(lanterns(castles.get(id)!), id).toHaveLength(2);
+  });
+
+  it('leaves no more lamps outside than each stone can be lit by', () => {
+    for (const castle of [...castles.values(), ...heists.values()]) expect(castle.lamps.filter(({ room }) => room === null).length).toBeLessThanOrEqual(MOST_LAMPS_OUTSIDE);
   });
 });

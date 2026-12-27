@@ -45,6 +45,8 @@ function grow(castle: Building): OnWalls {
     const gate: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     growHousePlant(plant, {
       ...about, gate,
+      // The lantern under a vine is close to its leaves.
+      clear: plant === 'vine' ? about.clear.map((one) => (lamps.some(({ kind, at }) => kind === 'Lantern' && at === one.at) ? { ...one, radius: 0.32 } : one)) : about.clear,
       // On every wall in the open, and in some of the courts that the sun gets down into.
       likes(wall) {
         const here = storeys.at(1, wall.cell);

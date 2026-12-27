@@ -34,6 +34,12 @@ const PLANTS: Readonly<Record<HousePlant, { most: number; apart: number; reach: 
 };
 /** Walls so near the front gate have a plant before any other. */
 const BY_GATE = 7;
+/** The wall nearest the front gate, within reach of `BY_GATE`, that a plant starts from: the first to have one. */
+export function wallByGate(walls: ReadonlyMap<string, OuterWall>, gate: Point, mayStart: (wall: OuterWall) => boolean): OuterWall | undefined {
+  const far = ({ from, to }: OuterWall) => Math.hypot((from[0] + to[0]) / 2 - gate[0], (from[1] + to[1]) / 2 - gate[1]);
+  return [...walls.values()].filter((wall) => wall.floor === 1 && wall.length > 0.9 && far(wall) < BY_GATE && mayStart(wall)).sort((a, b) => far(a) - far(b))[0];
+}
+
 /** Leaves are this far out from the wall, before the piers on it, and lie in so many layers over each other. */
 const PROUD = { least: PIER - HALF_WALL + 0.02, layer: 0.013, layers: 5 } as const;
 /** Of a card, this share of its width and height is leaves that must keep off what is on the wall. */
