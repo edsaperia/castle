@@ -149,13 +149,22 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
 
   /** A minigame has just begun: nothing that was done before it counts. */
   function beginAfresh() {
+    shut(true);
     [isPressed, isTurned, touches] = [false, false, []];
     held.clear();
     if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
   }
 
+  /** Whether the way that the minigame shuts, if it does, is shut. */
+  function shut(isShut: boolean) {
+    if (!playing?.shuts) return;
+    if (isShut) castle?.shut.add(playing.shuts);
+    else castle?.shut.delete(playing.shuts);
+  }
+
   function stop() {
     clearTimeout(card);
+    shut(false);
     playing?.dispose();
     playing = undefined;
     told = undefined;
@@ -221,9 +230,10 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const others = own.others;
       setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
       if (!own.result) {
-        hud.show(own, !asked && own.seconds < INTRO ? own.intro : undefined);
+        hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined);
         return;
       }
+      shut(false);
       setGuardsInPlay(undefined);
       hud.hide();
       back = 1;

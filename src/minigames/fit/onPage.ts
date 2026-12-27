@@ -72,6 +72,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, puzzle.pieces.length); },
     ends: stand,
+    shuts: locked.way,
     others: [],
     heard: ears,
     draw(stage, seconds) { (view ??= createFitView(stage, run, locked)).draw(run, seconds, isClose); },

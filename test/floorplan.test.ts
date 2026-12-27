@@ -71,6 +71,7 @@ describe('a floor plan’s cells', () => {
       expect(furthest(plan)).toBeGreaterThan(20);
     });
     for (const radius of [22, 28, 32]) expect(furthest(createFloorPlan({}, 1, { radius }))).toBeLessThanOrEqual(radius);
+    expect(furthest(createFloorPlan({ size: 28 }, 1))).toBe(furthest(createFloorPlan({}, 1, { radius: 28 })));
   });
 
   it('are octagons where there is a spiral stair, and tilted squares under a straight one', () => {
@@ -335,7 +336,7 @@ describe('the seed', () => {
 describe('what cannot be made', () => {
   it('is refused, saying why', () => {
     expect(() => createFloorPlan({ floors: 1 }, 1)).toThrow('A castle needs at least 2 floors');
-    expect(() => createFloorPlan({}, 1, { radius: 10 })).toThrow('The footprint’s radius must be from 22 to 32 units. This one is 10.');
+    expect(() => createFloorPlan({}, 1, { radius: 10 })).toThrow('The footprint’s radius must be from 14 to 32 units. This one is 10.');
   });
 
   it('is refused when no layout is found in good time, naming the seed and what to try', () => {

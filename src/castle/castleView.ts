@@ -33,6 +33,7 @@ import type { Glass } from './tasks';
 import { LOOK_AGAIN } from './outlook';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { toPitsMap } from './pits';
+import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
 import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
 
@@ -327,7 +328,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
 
       const [front] = entrancesOf(plan);
       const land = createLandView(made, toPlan, landMaterials);
-      const tufts = createTuftsView(made, dressed, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
+      const tufts = createTuftsView(made, { ...dressed, garden: { ...dressed.garden, covered: [...dressed.garden.covered, ...passageCover(castle.onLand['secret passage'])] } }, toPlan, seen.season, blades.material, grassLook, grounds ? (x, y) => isKept(grounds, ...(inFrame(front, x, y) as [number, number])) : undefined);
       const outside = groupOf([sheets.batch.mesh, ...features.flatMap(({ outside: own }) => own ?? []), land.object, tufts.object]);
       const object = groupOf([...rooms.values(), ...stone.meshes, outside, ...features.flatMap(({ object: own }) => own ?? [])]);
       object.updateMatrixWorld(true);

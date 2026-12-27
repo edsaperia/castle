@@ -50,8 +50,8 @@ export const PAWS = { pace: 1.7, reach: 0.34 } as const;
 /** How quickly a piece goes where it is wanted: under a finger, home, back to where it lay, and by itself. Shares a second. */
 export const PACE = { held: 38, home: 30, back: 11, helped: 5, turns: 20 } as const;
 
-/** Once it is full, in seconds from then: the works turn, the bolt goes back, the door swings, and it is over. */
-export const OPENS = { bolt: 0.45, slides: 0.42, door: 1.15, swings: 1.5, over: 2.9 } as const;
+/** Once it is full, in seconds from then: the works turn, the bolt goes back while the leather is rolled up, the door swings, and it is over. */
+export const OPENS = { rolls: 0.6, rolled: 1.05, bolt: 0.45, slides: 0.42, door: 1.15, swings: 1.5, over: 2.9 } as const;
 
 /** One hand on the door, in grid units: the picture is 40 cm high at the lock. */
 export const HAND = metres(0.2);

@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { withShutWays } from '../src/castle/shutWays';
 import { FIT } from '../src/minigames/fit/measures';
 import { fitIn } from '../src/minigames/fit/onPage';
 import { leafAt, lockedDoors, lockPlace, type LockedDoor } from '../src/minigames/fit/place';
-import { fits } from '../src/play/body';
+import { fits, moveBody } from '../src/play/body';
 import { metres } from '../src/scale';
 import type { Standing } from './helpers/grandChecks';
 import { standInHooks } from './helpers/castleInHooks';
@@ -48,6 +49,28 @@ describe.each([1, 6, 23])('the doors of castle %i that Mouse can pick', (seed) =
       const roomAt = (out: number) => { const room = storeys.at(Math.round(locked.base / 2) + 1, storeys.cellAt(lock.x + lock.out[0] * out, -(lock.z + lock.out[1] * out))); return typeof room === 'object' && room !== null && 'id' in room ? room.id : undefined; };
       expect(roomAt(0.35)).toBe(locked.before);
       expect(roomAt(-0.35)).toBe(locked.into);
+    }
+  });
+
+  it('stop whoever walks at them for as long as they are shut, and nobody after that', () => {
+    for (const locked of doors) {
+      const shut = new Set([locked.way]);
+      const level = withShutWays(castle.level, shut);
+      const { stand } = locked;
+      const lock = lockPlace(locked);
+      // A step at a time from where Mouse stands, straight at the door, for 1.6 m.
+      const walked = () => {
+        let at = { x: stand.x, y: stand.y, z: stand.z };
+        for (let i = 0; i < 40; i++) at = { ...at, ...moveBody(level, at, { x: -lock.out[0] * metres(0.04), y: 0, z: -lock.out[1] * metres(0.04) }).at };
+        return -((at.x - stand.x) * lock.out[0] + (at.z - stand.z) * lock.out[1]);
+      };
+      // The body's side, 0.25 m from its middle, is then at the door's face, 0.95 m less half the door's 7 cm from where it began.
+      expect(walked()).toBeCloseTo(metres(0.95 - 0.035 - 0.25), 1);
+      const hit = level.cast!(stand.x, stand.y + metres(1), stand.z, -lock.out[0], 0, -lock.out[1], metres(3));
+      expect(hit!.distance).toBeCloseTo(metres(0.95 - 0.035), 3);
+      expect(hit!.nx * lock.out[0] + hit!.nz * lock.out[1]).toBeCloseTo(1, 6);
+      shut.delete(locked.way);
+      expect(walked()).toBeCloseTo(metres(1.6), 1);
     }
   });
 

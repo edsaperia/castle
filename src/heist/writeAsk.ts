@@ -42,28 +42,42 @@ function shuffled<T>(items: readonly T[], rng: () => number): T[] {
   return own;
 }
 
+/** Nobody goes home from a round with empty paws: if chance gave it nothing to take, a room that can have something does, or else `another` room in place of one that can't. */
+function putSomethingIn(round: HeistStop[], another: (stop: HeistStop) => StopPurpose | undefined) {
+  if (round.some(({ thing }) => thing)) return;
+  const able = round.find(({ purpose }) => THINGS[purpose]);
+  if (able) able.thing = THINGS[able.purpose];
+  else for (const stop of round) {
+    const purpose = another(stop);
+    if (!purpose) continue;
+    Object.assign(stop, { purpose, isOnly: true, thing: THINGS[purpose] });
+    return;
+  }
+}
+
 /**
- * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and three rounds of two or three
- * beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
+ * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
+ * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length): HeistAsk {
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length): HeistAsk {
+  const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
   const turns = [crew[0], ...shuffled(crew.slice(1), rng)];
   const stops: HeistStop[] = crew.map((who, i) => {
     const { wayIn, purpose, height } = WAY_IN[who];
-    // No castle has a passage from underneath yet, so it is not worth trying again for.
+    // The secret passage is found once the castle is done, and no other try is made for it.
     return { id: `s${i + 1}`, who, wayIn, purpose, where: { height }, rank: wayIn === 'underneath' ? 'would like' : 'must' };
   });
   const left = new Set(ROUNDS.flatMap(({ rooms }) => shuffled(rooms, rng)));
   let turn = 0;
-  ROUNDS.forEach(({ beats: [least, most], height: own, rooms }, i) => {
+  rounds.forEach(({ beats: [least, most], height: own, rooms }, i) => {
     const count = least + Math.floor(rng() * (most - least + 1));
     for (let k = 0; k < count; k++) {
       const who = turns[turn++ % turns.length];
       const id = `s${stops.length + 1}`;
       const round = i + 1;
-      if (round === ROUNDS.length && k === count - 1) {
+      if (round === rounds.length && k === count - 1) {
         stops.push({ id, who, round, purpose: 'crown room', where: { height: 'top', near: 'crown' }, isOnly: true, thing: 'Crown', rank: 'must' });
         break;
       }
@@ -75,6 +89,13 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length): He
       const thing = THINGS[purpose] && rng() < PICKED ? THINGS[purpose] : undefined;
       stops.push({ id, who, round, purpose, where: { height, near: 'the stop before' }, isOnly: purpose !== 'way', ...(thing ? { thing } : {}), rank: 'would like' });
     }
+    putSomethingIn(stops.filter((stop) => stop.round === i + 1), (stop) => {
+      // Another room makes another castle, and the castles of heists with every round are to stay as they were.
+      if (rounds.length === ROUNDS.length) return undefined;
+      const other = [...left].find((one) => rooms.includes(one) && THINGS[one] && (ONLY_ON[one]?.includes(stop.where.height) ?? true));
+      if (other) left.delete(other);
+      return other;
+    });
   });
   const ways = crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
@@ -107,5 +128,5 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths)) };
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds) };
 }

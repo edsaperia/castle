@@ -2,6 +2,7 @@
 // picked it is shut, and it swings to just where the castle has it, so what is opened stays open. Plain data: places in
 // plan, as the castle has them, and heights over them.
 import { direction } from '../../architecture/plan';
+import type { ShutWay } from '../../castle/shutWays';
 import type { DoorPart } from '../../castle/doors';
 import type { DressedCastle } from '../../castle/dressCastle';
 import { frameOf } from '../../castle/halfWall';
@@ -33,6 +34,8 @@ export interface LockedDoor {
   /** Where the lock is on the leaf, from its hinges, and which way its bolt goes: 1 to the right as it is seen. */
   readonly lockAt: number;
   readonly bolt: 1 | -1;
+  /** The way as nobody goes through it while it is shut. */
+  readonly way: ShutWay;
   /** Where Mouse stands, and the way it looks: yaw, as the player has it. */
   readonly stand: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number };
 }
@@ -84,6 +87,7 @@ export function lockedDoors({ storeys, doors }: Pick<DressedCastle, 'storeys' | 
           door, piece, width, base, into: room, before: outside.id,
           shut: { hinge: shut, facing: shutFacing }, open: { hinge, facing }, swing,
           lockAt: width / 2, bolt: hand === 'left' ? 1 : -1,
+          way: { at: [...middle, base], out: [d[1], -d[0]], half: way.width / 2, high: way.top, thick: DOOR.thick },
           stand: { x, y: ground, z, yaw: Math.atan2(-dx, -dz) },
         });
         return;

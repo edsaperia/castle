@@ -19,6 +19,9 @@ const METALS: readonly PolishName[] = ['brass', 'steel', 'copper'];
 /** How high things lie off the leaf: the leather, the hollow's floor, the plate's front, and a piece in the paws. */
 const LIES = { leather: 0.02, floor: 0.03, held: 0.2 } as const;
 const PIECE_THICK = 0.075;
+/** The leather hangs from here, and is rolled up to it. */
+const TRAY_TOP = TRAY.high + 0.05;
+const TRAY_LOW = TRAY.low - 0.04;
 
 export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedDoor): FitView {
   const { puzzle: { hollow, pieces, seed, round }, square, corner } = run;
@@ -74,9 +77,11 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
   const foot = low - 0.3;
 
   // The leather that Mouse's things are laid out on, pinned to the door at either side.
-  for (const side of [-1, 1]) {
+  const flaps = [-1, 1].map((side) => {
+    const flap = add(new THREE.Group(), lock, 0, TRAY_TOP);
+    const sheet = add(new THREE.Group(), flap, 0, -TRAY_TOP);
     const [from, to] = [side < 0 ? -TRAY.to - 0.05 : edge + TRAY.from - 0.03, side < 0 ? -edge - TRAY.from + 0.03 : TRAY.to + 0.05];
-    mesh(cutMetal([boxLine(from, TRAY.low - 0.04, to, TRAY.high + 0.05, 0.09)], LIES.leather, 0.012), polish('leather', true), lock);
+    mesh(cutMetal([boxLine(from, TRAY.low - 0.04, to, TRAY.high + 0.05, 0.09)], LIES.leather, 0.012), polish('leather', true), sheet);
     // Stitches along its edge.
     const line = boxLine(from + 0.045, TRAY.low, to - 0.045, TRAY.high + 0.01, 0.075);
     const stitches: THREE.Vector3[] = [];
@@ -85,11 +90,15 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
       const many = Math.max(1, Math.round(Math.hypot(nx - x, ny - y) / 0.052));
       for (let k = 0; k < many; k++) stitches.push(new THREE.Vector3(x + ((nx - x) * (k + 0.5)) / many, y + ((ny - y) * (k + 0.5)) / many, Math.atan2(ny - y, nx - x)));
     });
-    const thread = add(new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0045, 0.022, 2, 5).rotateZ(Math.PI / 2), polish('fur'), stitches.length), lock, 0, 0, LIES.leather);
+    const thread = add(new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0045, 0.022, 2, 5).rotateZ(Math.PI / 2), polish('fur'), stitches.length), sheet, 0, 0, LIES.leather);
     const [matrix, turn, size] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)];
     stitches.forEach(({ x, y, z }, i) => thread.setMatrixAt(i, matrix.compose(new THREE.Vector3(x, y, 0), turn.setFromAxisAngle(new THREE.Vector3(0, 0, 1), z), size)));
-    for (const [x, y] of [[from + 0.02, TRAY.low - 0.01], [to - 0.02, TRAY.low - 0.01], [from + 0.02, TRAY.high + 0.02], [to - 0.02, TRAY.high + 0.02]]) mesh(nail(0.03), polish('brass'), lock, x, y, LIES.leather);
-  }
+    for (const [x, y] of [[from + 0.02, TRAY.low - 0.01], [to - 0.02, TRAY.low - 0.01], [from + 0.02, TRAY.high + 0.02], [to - 0.02, TRAY.high + 0.02]]) mesh(nail(0.03), polish('brass'), sheet, x, y, LIES.leather);
+    // What is rolled up of it, thicker the more there is.
+    const roll = mesh(new THREE.CylinderGeometry(1, 1, to - from, 16).rotateZ(Math.PI / 2), polish('leather', true), lock, (from + to) / 2);
+    roll.visible = false;
+    return { flap, roll };
+  });
 
   // The plate, its hollow with dark works in the bottom of it, and the moulding round that.
   const works = add(new THREE.Group(), lock);
@@ -196,6 +205,19 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
       const wanted = now.homes * 0.55 + (isFull ? 9 * Math.min(1, since / (OPENS.bolt + OPENS.slides)) ** 2 : 0);
       worked += (wanted - worked) * (1 - Math.exp(-9 * seconds));
       for (const { wheel: one, pace } of turning) one.rotation.z = worked * pace * 3;
+      const rolled = isFull ? Math.min(1, since / OPENS.rolls) : 0;
+      for (const { flap, roll } of flaps) {
+        flap.visible = rolled < 1;
+        flap.scale.y = Math.max(0.001, 1 - rolled);
+        roll.visible = rolled > 0 && since < OPENS.rolled;
+        const size = 0.02 + 0.055 * Math.sqrt(rolled);
+        roll.scale.set(1, size, size);
+        // Rolled up, it is let drop into Mouse's sack.
+        const drop = Math.max(0, since - OPENS.rolls);
+        roll.position.y = TRAY_LOW + (TRAY_TOP - TRAY_LOW) * rolled - 14 * drop * drop;
+        roll.position.z = LIES.leather + size;
+        roll.rotation.x = -rolled * 9;
+      }
       const back = now.bolt * edge * 0.5;
       const shake = shiver * Math.sin(clock * 71) * 0.006;
       bar.position.x = -way * back + shake * 1.6;

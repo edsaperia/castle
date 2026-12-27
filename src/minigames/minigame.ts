@@ -1,6 +1,7 @@
 // What a minigame is to the page that plays it (docs/MINIGAMES.md): it finds a place in a castle, begins there at once,
 // and then says, picture by picture, where the body is, what its paws do, where it is seen from and what is said.
 import type { OpenCastle } from '../castle/createCastle';
+import type { ShutWay } from '../castle/shutWays';
 import type { Doing } from '../crew/acts';
 import type { GuardBody } from '../guards/guards';
 import type { View } from '../player/walk';
@@ -54,6 +55,8 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
+  readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */

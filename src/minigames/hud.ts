@@ -7,8 +7,8 @@ import './minigames.css';
 export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void }
 
 export interface MinigameHud {
-  /** `intro` is said in place of what matters just now. */
-  show(playing: Playing, intro?: string): void;
+  /** `isAlone` for one played by itself, which has its own clock: a heist's runs beside the cog. `intro` is said in place of what matters just now. */
+  show(playing: Playing, isAlone: boolean, intro?: string): void;
   /** The end, with what can be done next, of one played by itself. */
   end(playing: Playing, result: MinigameResult): void;
   /** How it went, for a moment, in a heist, which goes on. */
@@ -67,14 +67,14 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   };
 
   return {
-    show(playing, intro) {
+    show(playing, isAlone, intro) {
       card.hidden = true;
       box.hidden = false;
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
-      clock.classList.toggle('is-behind', playing.seconds > playing.par);
+      put(clock, [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · '));
+      clock.classList.toggle('is-behind', isAlone && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
       now.classList.toggle('shown', words !== undefined);

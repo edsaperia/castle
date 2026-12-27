@@ -1,9 +1,9 @@
 // A floor plan as the dressing reads it: what is at each cell of each floor, and what stands on each of its sides.
 // It uses only what `FloorPlan` promises, so that the floor plan's own workings can change.
 import { distance } from '../architecture/plan';
-import { planCellsOf, type PlanCell, type Side } from '../architecture/planCells';
+import { cellAt, planCellsOf, type PlanCell, type Side } from '../architecture/planCells';
 import type { FloorPlan, Opening, Room } from '../floorplan/floorPlan';
-import { cutAt, H, type CutMap, type Point } from '../grid/grid';
+import { type CutMap, type Point } from '../grid/grid';
 import { FLOOR } from './measures';
 import { withOpenWells } from './wells';
 
@@ -198,6 +198,7 @@ export class Storeys {
     const opening = this.opening(floor, cell, side.beyond);
     // The plan's openings are all the ways there are; an edge can be shared along only part of its length.
     const isWay = opening !== undefined && isEdge(opening.edge, side);
+    if (this.isWayUnder(floor, cell, side)) return { kind: 'wall', opening: 'doorway' };
     if (isBuilt(here) || isBuilt(there)) {
       if (!isWay) {
         const grille = this.grille(floor, cell, side);
@@ -212,6 +213,12 @@ export class Storeys {
     // Now a wall-walk or a bridge, beside open air or another walk.
     if (isRoom(there) || here.kind === 'wallWalk' && this.isInside(side.beyond)) return { kind: 'parapet' };
     return { kind: 'battlements' };
+  }
+
+  /** Whether the secret passage leaves by one of a cell's own sides. */
+  isWayUnder(floor: number, cell: string, side: Side): boolean {
+    const way = this.plan.underground?.wayUnder;
+    return !!way && floor === 0 && way.cell === cell && isEdge(way.edge, side);
   }
 
   isOverChannel(cell: string | undefined): boolean {
@@ -239,16 +246,6 @@ export class Storeys {
 
   /** The cell over a place in plan, if the grid reaches that far. */
   cellAt(x: number, y: number): string | undefined {
-    const [u, v] = [Math.floor(x / H), Math.floor(y / H)];
-    const cut = cutAt(this.cuts, u, v);
-    if (!cut) return undefined;
-    // The square's two cells are centred on the corners whose numbers are both even, or both odd.
-    const corners = (u - v) % 2 === 0 ? [[u, v], [u + 1, v + 1]] : [[u + 1, v], [u, v + 1]];
-    const [main, gap] = corners[0][0] % 2 === 0 ? corners : [corners[1], corners[0]];
-    // How far from the main cell's centre the cut is, along the square's sides taken together.
-    const reach = { even: H, octagon: H + 0.5, offset: Math.SQRT1_2 }[cut];
-    const isMain = Math.abs(x - main[0] * H) + Math.abs(y - main[1] * H) <= reach;
-    const id = isMain ? `main:${main[0]},${main[1]}` : `gap:${gap[0]},${gap[1]}`;
-    return this.cells.has(id) ? id : undefined;
+    return cellAt(this.cuts, this.cells, x, y);
   }
 }
