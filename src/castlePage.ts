@@ -155,7 +155,8 @@ const scenes = createScenes({
     const at = fox.attach('head');
     at.updateWorldMatrix(true, false);
     const [x, y, z] = at.matrixWorld.elements.slice(12);
-    return { x, y, z, turn: motion!.facing };
+    // The dachshund has a candle on its cap, and the crown goes down over it.
+    return { x, y: y - (fox.animal.name === 'dachshund' ? metres(0.11) : 0), z, turn: motion!.facing };
   },
   escapes: () => escapes,
   become(who, { x, y, z, yaw }) {
