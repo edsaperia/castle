@@ -12,6 +12,7 @@ export const KINDS = {
   'floating piece': { visibility: 2, what: 'a piece of stone touches nothing else' },
   'stuck on a route': { visibility: 3, what: 'walking a route from the road to the top room, the player is stuck or on the wrong floor' },
   'room unreachable': { visibility: 3, what: 'walking from the gate to a room through the plan’s ways, the player is stuck or on the wrong floor' },
+  'heist plan': { visibility: 3, what: 'the plan of a castle built round its heist breaks one of its own rules, such as a way that can’t be walked' },
   'props overlap': { visibility: 2, what: 'two solid props stand in each other' },
   'prop in stone': { visibility: 2, what: 'a solid prop stands in a wall, pier or column' },
   'prop in doorway': { visibility: 3, what: 'a solid prop stands in a way between two cells' },
@@ -37,6 +38,8 @@ export interface Finding {
 export interface Hunted {
   name: string;
   recipe: Record<string, unknown>;
+  /** The page's address of this very castle. */
+  address: string;
   /** The seed asked for, and the seed whose plan it has. */
   seed: number;
   planSeed: number;

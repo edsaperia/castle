@@ -3,18 +3,21 @@ import { bothLevels, buildLand, buildStone, planFor } from '../../src/castle/cre
 import { propsOf } from '../../src/castle/features';
 import { openMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
+import { huntAddress, type HuntCase } from './castles';
+import { heistFindings } from './heist';
 import { merged, type Finding, type Hunted } from './finding';
 import { propInDoorwayFindings, propInStoneFindings, propOverlapFindings, roadFindings } from './props';
 import { denseLookFindings, degenerateFindings, floatingFindings, lookFindings, vaultFindings, vaultSeamFindings, vaultStepFindings, zFightingFindings } from './stone';
 import { roomFindings, routeFindings } from './walking';
 
 /** The checks by name. */
-export const CHECKS = ['look', 'dense look', 'vaults', 'vault seams', 'vault steps', 'z-fighting', 'floating', 'degenerate', 'routes', 'rooms', 'prop overlaps', 'props in stone', 'props in doorways', 'road'] as const;
+export const CHECKS = ['look', 'dense look', 'vaults', 'vault seams', 'vault steps', 'z-fighting', 'floating', 'degenerate', 'routes', 'rooms', 'heist', 'prop overlaps', 'props in stone', 'props in doorways', 'road'] as const;
 export type CheckName = (typeof CHECKS)[number];
 
 /** A castle as the checks need it: its plan, its stone, its land, how the player meets them all, and its solid props. */
-export function buildToHunt(recipe: RecipeRequest, seed: number) {
-  const planned = planFor(recipe, seed);
+/** `isHeist` builds it round the heist of its seed, as the page does. */
+export function buildToHunt(recipe: RecipeRequest, seed: number, isHeist = false) {
+  const planned = planFor(recipe, seed, isHeist);
   const { plan, dressed, level: stoneLevel } = buildStone(recipe, seed, planned);
   const { ground, start, level: landLevel } = buildLand(recipe, seed, planned);
   const land = openMeshLevel(landLevel);
@@ -25,10 +28,9 @@ export function buildToHunt(recipe: RecipeRequest, seed: number) {
   return { plan, dressed, ground, built: { plan, dressed }, walkable: { plan, level, start, approach: ground.approach, props }, isOnLand };
 }
 
-export function huntCastle(name: string, recipe: RecipeRequest, seed: number, only: readonly CheckName[] = CHECKS): Hunted {
-  const started = performance.now();
-  const { plan, ground, built, walkable, isOnLand } = buildToHunt(recipe, seed);
-  const checks: Record<CheckName, () => Finding[]> = {
+/** What each check finds in a castle, asked for by its name. */
+export function checksOf({ plan, ground, built, walkable, isOnLand }: ReturnType<typeof buildToHunt>): Record<CheckName, () => Finding[]> {
+  return {
     'look': () => lookFindings(built),
     'dense look': () => denseLookFindings(built),
     'vaults': () => vaultFindings(built),
@@ -39,11 +41,19 @@ export function huntCastle(name: string, recipe: RecipeRequest, seed: number, on
     'degenerate': () => degenerateFindings(built),
     'routes': () => routeFindings(walkable),
     'rooms': () => roomFindings(walkable),
+    'heist': () => (plan.critical ? heistFindings(built) : []),
     'prop overlaps': () => propOverlapFindings(built),
     'props in stone': () => propInStoneFindings(built),
     'props in doorways': () => propInDoorwayFindings(built),
     'road': () => roadFindings({ ...built, ground }),
   };
+}
+
+export function huntCastle({ name, recipe, seed, isHeist }: HuntCase, only: readonly CheckName[] = CHECKS): Hunted {
+  const started = performance.now();
+  const castle = buildToHunt(recipe, seed, isHeist);
+  const checks = checksOf(castle);
+  const { plan } = castle;
   const findings: Finding[] = [];
   const errors: Record<string, string> = {};
   const timings: Record<string, number> = { building: (performance.now() - started) / 1000 };
@@ -56,5 +66,5 @@ export function huntCastle(name: string, recipe: RecipeRequest, seed: number, on
     }
     timings[check] = (performance.now() - begun) / 1000;
   }
-  return { name, recipe: plan.recipe as unknown as Record<string, unknown>, seed, planSeed: plan.seed, seconds: (performance.now() - started) / 1000, timings, findings, errors };
+  return { name, recipe: recipe as unknown as Record<string, unknown>, address: huntAddress({ recipe, isHeist }, plan.seed), seed, planSeed: plan.seed, seconds: (performance.now() - started) / 1000, timings, findings, errors };
 }

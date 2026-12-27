@@ -1,6 +1,6 @@
 // Pictures of the hunter's finds from the player's eye, on `vite preview` of the build (docs/HUNTER.md):
 //   node tools/hunt/pictures.ts <shots.json> <folder>
-// Each shot is { name, recipe, seed, eye: [x, y, z], at: [x, y, z] } in plan, z up: the castle with that recipe and seed,
+// Each shot is { name, address, eye: [x, y, z], at: [x, y, z] } in plan, z up: the castle at that address,
 // seen from the eye towards the place. It needs a global Playwright, as test/browser/offline.ts does.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,20 +8,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 
-interface Shot { name: string; recipe: Record<string, string | number>; seed: number; eye: number[]; at: number[] }
+interface Shot { name: string; address: string; eye: number[]; at: number[] }
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [shotsFile, folder] = process.argv.slice(2);
 if (!shotsFile || !folder) throw new Error('usage: node tools/hunt/pictures.ts <shots.json> <folder>');
 const shots = JSON.parse(readFileSync(shotsFile, 'utf8')) as Shot[];
 mkdirSync(folder, { recursive: true });
-
-/** The address's names for the recipe's properties (`src/castle/address.ts`). */
-const NAMES: Record<string, string> = {
-  floors: 'floors', pathsToTopRoom: 'paths', otherDestinationRooms: 'rooms', greatArches: 'arches', greatTowers: 'towers', towerRise: 'rise',
-  stairwells: 'wells', descents: 'descents', scales: 'scales', magic: 'magic', symmetry: 'symmetry', symmetryDegree: 'degree', curtainWall: 'wall',
-  roomSizes: 'sizes', siteKind: 'site', entrance: 'entrance',
-};
 
 const outDir = mkdtempSync(join(tmpdir(), 'castle-hunt-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -32,13 +25,12 @@ try {
   // One page for each castle, which takes a while to make, and every shot of it there.
   const castles = new Map<string, Shot[]>();
   for (const shot of shots) {
-    const key = JSON.stringify([shot.recipe, shot.seed]);
+    const key = shot.address;
     castles.set(key, [...(castles.get(key) ?? []), shot]);
   }
   for (const own of castles.values()) {
-    const { recipe, seed } = own[0];
-    const address = new URLSearchParams({ seed: String(seed), season: 'summer', weather: 'clear', time: 'noon' });
-    for (const [property, value] of Object.entries(recipe)) if (NAMES[property]) address.set(NAMES[property], String(value));
+    const address = new URLSearchParams(own[0].address);
+    for (const [name, value] of [['season', 'summer'], ['weather', 'clear'], ['time', 'noon']]) address.set(name, value);
     const page = await browser.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2 });
     await page.goto(`http://localhost:4396/castle/?${address}`);
     await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);

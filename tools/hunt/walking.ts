@@ -4,6 +4,7 @@ import type { FloorPlan, Route, Spot } from '../../src/floorplan/floorPlan';
 import type { Level } from '../../src/player/level';
 import type { Player } from '../../src/player/movement';
 import { walkTo, waypointsOf, wayUp, type Waypoint } from '../../test/helpers/walkRoutes';
+import { spotKey, spotsOf, walkable, walks } from '../../test/helpers/floorPlans';
 import type { Finding } from './finding';
 
 export interface Walkable { plan: FloorPlan; level: Level; start: Player; approach: Approach | null; props?: readonly { kind: string; at: readonly [number, number, number] }[] }
@@ -164,10 +165,24 @@ export function routesToAll(plan: FloorPlan): { routes: Map<string, Route>; reac
 /** Kinds of room walked to: the rest are walked through on the way to these. */
 const NOT_WALKED_TO: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
 
+/**
+ * Every place that the plan joins to the front gate, by its openings, its stairs either way and its walkways. The walker
+ * takes neither walkways nor straight stairs down, so it does not get to all of these.
+ */
+function joinedToGate(plan: FloorPlan): ReadonlySet<string> {
+  const byWalkways = plan.walkways.flatMap(({ id, doors, kind, over }) => [
+    ...doors.map(({ floor, between: [behind] }) => [spotKey({ floor, cell: behind }), id] as const),
+    // An outside stair stands in its court.
+    ...(kind === 'outsideStair' ? plan.rooms.filter((room) => room.id === over).flatMap(spotsOf).map((spot) => [spot, id] as const) : []),
+  ]);
+  return walkable([...walks(plan), ...byWalkways], spotKey(plan.gate));
+}
+
 /** Walks from the gate to one cell of every room, by `routesToAll`: the nearest one. */
 export function roomFindings({ plan, level, start, approach, props }: Walkable): Finding[] {
   const found: Finding[] = [];
   const { routes, reached } = routesToAll(plan);
+  const joined = joinedToGate(plan);
   let atGate: Player;
   try {
     atGate = walkTo(level, start, [...wayUp(plan, approach), ...waypointsOf(plan, [{ floor: plan.gate.floor, cell: plan.gate.cell }])]).player;
@@ -181,7 +196,7 @@ export function roomFindings({ plan, level, start, approach, props }: Walkable):
     const route = room.cells.map((cell) => routes.get(`${room.floor} ${cell}`)).filter((r) => r !== undefined).sort((a, b) => a.length - b.length)[0];
     if (!route) {
       // A landing at the top or the foot of a stair is walked through.
-      if (room.cells.some((cell) => reached.has(`${room.floor} ${cell}`))) continue;
+      if (room.cells.some((cell) => reached.has(`${room.floor} ${cell}`)) || spotsOf(room).some((spot) => joined.has(spot))) continue;
       const [x, y] = plan.gate.edge[0];
       found.push({ kind: 'room unreachable', at: [x, y, (room.floor - 1) * 2], room: room.id, detail: `no way leads to ${room.id} in the plan`, size: 1 });
       continue;
