@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
-import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore, withSite } from '../src/castle/createCastle';
+import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { fromLine } from '../src/castle/garden';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { looksOut, Sightlines } from '../src/castle/sight';
+import { settle } from '../src/castle/wish';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
@@ -308,26 +309,25 @@ describe('making a castle', () => {
 });
 
 describe('the address', () => {
-  it('asks for the demo’s castle and any seed when it says nothing', () => {
-    expect(readAddress('')).toEqual({ recipe: {
-      floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, symmetry: 'none', entrance: 'any', roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1, walkways: 'some', cloisters: 1, buttresses: 'some',
-    }, sky: {} });
+  it('asks for nothing, and any seed, when it says nothing', () => {
+    expect(readAddress('')).toEqual({ recipe: {}, sky: {} });
   });
 
   it('sets the recipe and the seed', () => {
-    expect(readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&site=crag&entrance=porch&arches=1&buttresses=many')).toEqual({
+    const { recipe, seed, sky } = readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&wall=square&site=crag&entrance=porch&arches=1&buttresses=many');
+    expect({ recipe: settle(recipe, 12), seed, sky }).toEqual({
       // With one path on each side of the mirror, both climb by a stairwell, and none is left to go down.
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, walkways: 'some', cloisters: 1, buttresses: 'many' },
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', curtainWall: 'square', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'many' },
     });
   });
 
   it('leads back to the same castle, whatever its site and however that was chosen', () => {
     for (let seed = 1; seed < 40; seed++) {
       for (const siteKind of [undefined, 'valley', 'crag', 'river', 'gorge'] as const) {
-        const recipe = withSite({ ...DEMO_RECIPE, ...(siteKind && { siteKind }) }, seed);
+        const recipe = settle({ ...DEMO_RECIPE, magic: 0, curtainWall: 'square', ...(siteKind && { siteKind }) }, seed);
         const { recipe: read, seed: own } = readAddress(writeAddress('', recipe, seed));
         expect(own).toBe(seed);
-        expect(withSite(read, seed)).toEqual(recipe);
+        expect(settle(read, seed)).toEqual(recipe);
       }
     }
     // A site that the address named stays in it, for the castles after this one too.
@@ -337,21 +337,22 @@ describe('the address', () => {
 
 describe('the site of a castle that names none', () => {
   it('is across a river for one seed in eight, across a gorge for one in eight, and in a valley for the rest', () => {
-    const sites = Array.from({ length: 8000 }, (_, seed) => withSite(DEMO_RECIPE, seed).siteKind);
+    const plain: RecipeRequest = { ...DEMO_RECIPE, curtainWall: 'square' };
+    const sites = Array.from({ length: 8000 }, (_, seed) => settle(plain, seed).siteKind);
     const share = (kind: string) => sites.filter((one) => one === kind).length / sites.length;
     expect(Math.abs(share('river') - 1 / 8)).toBeLessThan(0.012);
     expect(Math.abs(share('gorge') - 1 / 8)).toBeLessThan(0.012);
     expect(new Set(sites)).toEqual(new Set(['river', 'gorge', 'valley']));
-    expect(Array.from({ length: 50 }, (_, seed) => withSite(DEMO_RECIPE, seed).siteKind)).toEqual(sites.slice(0, 50));
+    expect(Array.from({ length: 50 }, (_, seed) => settle(plain, seed).siteKind)).toEqual(sites.slice(0, 50));
   });
 
   it('is one that its recipe can have, and a site that is named is kept', () => {
     // With the same on all four sides there is no way for water through the castle.
-    const recipe: RecipeRequest = { ...DEMO_RECIPE, symmetry: 'quarterTurn', descents: 0 };
+    const recipe: RecipeRequest = { ...DEMO_RECIPE, symmetry: 'quarterTurn', curtainWall: 'square', descents: 0 };
     expect((['valley', 'river', 'gorge'] as const).map((siteKind) => readRecipe({ ...recipe, siteKind }).ok)).toEqual([true, false, false]);
     for (let seed = 0; seed < 40; seed++) {
-      expect(withSite(recipe, seed).siteKind).toBe('valley');
-      expect(withSite({ ...DEMO_RECIPE, siteKind: 'coast' }, seed).siteKind).toBe('coast');
+      expect(settle(recipe, seed).siteKind).toBe('valley');
+      expect(settle({ ...DEMO_RECIPE, siteKind: 'coast' }, seed).siteKind).toBe('coast');
     }
   });
 });

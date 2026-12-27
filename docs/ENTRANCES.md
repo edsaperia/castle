@@ -10,7 +10,7 @@ Ed, 2026-12-26: "The entrance to the castle seems strangely flat, any ideas here
 
 | Value | What it is |
 |---|---|
-| `any` | The seed decides; the demo asks for this |
+| `any` | The seed decides; the page's own recipe asks for this |
 | `gatehouse` | Two round towers forward of the wall, with a vaulted passage between them |
 | `moat` | A gatehouse behind a moat, or a dry ditch on rock, with a lowered drawbridge |
 | `barbican` | Those, and a walled court beyond the bridge with a gate of its own |
