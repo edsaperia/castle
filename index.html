@@ -91,6 +91,7 @@
         <div class="field">
           <label for="symmetry">Symmetry</label>
           <select id="symmetry">
+            <option value="any">Any</option>
             <option value="none">None</option>
             <option value="mirror">Mirror, through the gate</option>
             <option value="axisMirror">Mirror, corner to corner</option>
@@ -114,6 +115,7 @@
         <div class="field">
           <label for="wall">Curtain wall</label>
           <select id="wall">
+            <option value="any">Any</option>
             <option value="square">Square</option>
             <option value="octagonal">Octagonal</option>
             <option value="irregular">Along the site’s edge</option>
@@ -231,6 +233,7 @@
             <option value="plain">Plain gate</option>
           </select>
         </div>
+        <p id="without" role="status"></p>
         <p id="refusal" role="alert"></p>
         <div id="chooser-ends">
           <button type="button" id="close-chooser">Close</button>

@@ -139,6 +139,7 @@ body.drawing #making {
 
 #recipe h1,
 #refusal,
+#without,
 #chooser-ends {
   grid-column: 1 / -1;
   margin: 0;
@@ -208,7 +209,8 @@ body.drawing #making {
   color: #8c2f1f;
 }
 
-#refusal:empty {
+#refusal:empty,
+#without:empty {
   display: none;
 }
 

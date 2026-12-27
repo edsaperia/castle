@@ -2,9 +2,10 @@
 // of its way and its words, and anything the plan's check finds wrong. The castle comes from the address, as the castle
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
 import * as THREE from 'three';
-import { readAddress } from './castle/address';
+import { readAddress, writeAddress } from './castle/address';
 import { castleSolids, firstPlan } from './castle/createCastle';
 import { dressCastle } from './castle/dressCastle';
+import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { makePlan } from './heist/makePlan';
@@ -27,7 +28,8 @@ function show(seed: number) {
   // Drawn first, so the words show before the castle takes its seconds.
   setTimeout(() => {
     const began = performance.now();
-    const dressed = dressCastle(firstPlan(asked.recipe, seed));
+    const recipe = settle(asked.recipe, seed);
+    const dressed = dressCastle(firstPlan(recipe, seed));
     const ground = new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
@@ -37,8 +39,7 @@ function show(seed: number) {
     const map = roomMap(dressed.storeys);
     let guessed = 0;
     const total = totalTarget(plan);
-    const params = new URLSearchParams(location.search);
-    params.set('seed', String(dressed.plan.seed));
+    const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));
     params.set('heist', '');
     play.href = `./?${params.toString().replace('heist=', 'heist')}`;
     status.textContent = `Castle ${dressed.plan.seed}${dressed.plan.seed !== seed ? ` (the first with a plan from ${seed})` : ''}: ${plan.beats.length} beats, ${clock(total)} in all. Made in ${((performance.now() - began) / 1000).toFixed(1)} s.`;
