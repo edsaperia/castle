@@ -280,13 +280,16 @@ describe('the music follows the heist', () => {
   });
 
   it('plays in the corner of the tavern from the first tap, and stops dead with the candle', () => {
-    const { asked, player, music } = listen();
+    const { asked, player, music, first } = listen();
     music.opening.tavern();
     expect(asked).toEqual(['fire', 'corner', 'prepare']);
     player.wake();
     expect(asked.slice(3)).toEqual(['fire', 'corner', 'play']);
-    // The castle's page may be drawing already, with no heist to follow yet: the band goes on.
+    // The castle is behind the table already, with no heist yet, or with one that waits to begin: the band goes on.
     music.follow({ ...at({}), isOn: false }, 'fox');
+    music.follow(at({ state: 'waiting' }), 'fox');
+    expect(asked.slice(3)).toEqual(['fire', 'corner', 'play']);
+    expect(first()).toBe(0);
     asked.length = 0;
     music.opening.candleOut();
     expect(asked).toEqual(['stop', 'puff']);

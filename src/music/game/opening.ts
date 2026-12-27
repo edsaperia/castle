@@ -106,8 +106,8 @@ export function landing(music: GameMusic): Theme {
 
 /** Where each is in the opening's list of performances: first the rounds in the corner. */
 export const OPENING = { flight: 4, landing: 5, road: 6 } as const;
-/** How long the flight is, if nothing else is said, in seconds. */
-export const FLIGHT_SECONDS = 10;
+/** How long the flight is, if nothing else is said, in seconds: as long as the picture's (src/tavern/flight.ts). */
+export const FLIGHT_SECONDS = 11;
 
 export const performOpening = (music: GameMusic, seed: number, seconds: number): readonly Performance[] =>
   [...cornerBand(music), flight(music, seconds), landing(music), road(music, 'fox')].map((theme) => perform(theme, seed));
