@@ -1,6 +1,7 @@
 // Dog's push on the castle's own cells in a whole heist (#94), on `vite preview` of the build, at the size of a phone held
 // sideways: Goosemere at seed 12, found for it (src/heist/dogArches.ts), from the start to home.
-//   node test/browser/dogsWork.ts [folder for pictures, or -]
+//   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
+// With `push`, it stops once the push is over, for its pictures.
 // On the heist's own site, by its address (`?castle=goosemere&seed=12`), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
 // where their ways meet; played out, the things stay where Dog left them and the grille is up; Mouse comes through after;
 // and the heist goes on to home. CI does not run it; it needs a global Playwright, as `iphone.ts`.
@@ -18,6 +19,7 @@ import { playClimbOut } from '../helpers/playClimb.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
+const isPushOnly = process.argv[3] === 'push';
 const outDir = mkdtempSync(join(tmpdir(), 'castle-dogs-work-'));
 const step = (text: string) => console.log(`ok  ${text}`);
 
@@ -119,13 +121,33 @@ await until('minigames.playing.run.time > 1.4');
 await picture('the-lid-off');
 assert.equal(await read('minigames.playing.run.isStuck'), false);
 step(`the push begins: "${await read<string>('minigames.playing.says.task')}"`);
+// The castle held still a moment into the grille's going up, for its picture, on a machine that draws slowly.
+await page.evaluate(() => {
+  const { castleChecks } = window as any;
+  const watch = () => {
+    const run = castleChecks.minigames.playing?.run;
+    if (run && run.took < run.time && run.time - run.took > 1.2) {
+      castleChecks.hold(true);
+      (window as any).heldForGrille = true;
+    } else requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
+});
 await playCellsOut(page);
 await until('minigames.playing.run.moves >= 2', 120_000);
 await picture('dragging');
 await until('minigames.playing.run.took < minigames.playing.run.time', 180_000);
-await picture('the-crate-on-the-plate');
-await until('minigames.playing.run.time - minigames.playing.run.took > 1.6');
+await page.waitForFunction(() => (window as any).heldForGrille, null, { timeout: 120_000 });
 await picture('the-grille-goes-up');
+await page.evaluate(() => (window as any).castleChecks.hold(false));
+if (isPushOnly) {
+  await until('!minigames.isPlaying', 120_000);
+  assert.deepEqual(errors, []);
+  step('the push played out, and no errors on the page');
+  await browser.close();
+  await new Promise<void>((done) => server.httpServer.close(() => done()));
+  process.exit(0);
+}
 await until('!minigames.isPlaying', 120_000);
 const result = await read<{ moves: number; clean: number }>('({ moves: minigames.playing.run.moves, clean: minigames.playing.result.clean })');
 assert.equal(result.moves, moves);

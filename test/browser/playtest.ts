@@ -7,6 +7,8 @@
 //   curl -sG localhost:4390/do -d out=/tmp/a --data-urlencode "touch=tap 120,200; drag 120,200 400,180"    for a minigame that is
 //     played on the picture: a finger's taps and drags, one after another, in pixels of the picture, 844 by 390 from its top left
 //   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
+//   curl -s "localhost:4390/new?heist&castle=goosemere&seed=12&dogs&out=/tmp/a"    a heist, played by script up to Dog's push on
+//     the castle's own cells, which is then the tester's (a few minutes before the first picture)
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -15,6 +17,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { toDogsPush } from '../helpers/toDogsPush.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const port = Number(process.argv[3] ?? 4390);
@@ -40,7 +43,13 @@ async function begin(own: URLSearchParams): Promise<string> {
   }
   const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
   sessions.set(out, { page, count: 0 });
-  await page.goto(`http://localhost:${port + 1}/castle/?${own}`);
+  const isDogs = own.has('dogs');
+  own.delete('dogs');
+  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs ? '&tavern=no&slack=900' : ''}`);
+  if (isDogs) {
+    await page.waitForFunction(() => (window as any).castleChecks?.heist.clock && !document.body.classList.contains('making'), null, { timeout: 300_000 });
+    await toDogsPush(page);
+  }
   await page.waitForFunction(() => (window as any).castleChecks?.minigames.playing && !document.body.classList.contains('making'), null, { timeout: 120_000 });
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
