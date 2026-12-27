@@ -197,10 +197,12 @@ describe('the entrances of a finished castle', () => {
     });
   });
 
-  it('are lit by the two torches of each gate, inside', () => {
+  it('are lit by the two torches of each gate, inside, and two lanterns by the front one', () => {
     each(castles, ({ plan, dressed }) => {
       const outdoors = dressed.lamps.filter(({ room }) => room === null);
-      expect(outdoors).toHaveLength(plan.gates.length * 2);
+      // Beside the lanterns of a castle with four gates there is one torch for each of the others.
+      expect(outdoors.filter(({ kind }) => kind === 'Wall torch')).toHaveLength(plan.gates.length > 3 ? plan.gates.length + 1 : plan.gates.length * 2);
+      expect(outdoors.filter(({ kind }) => kind === 'Lantern')).toHaveLength(2);
       const inside = plan.recipe.entrance === 'porch' ? [1.08, 0.17] : [0.9, 1.5];
       const [x, y] = at({ plan } as Castle, 0, inside[0], inside[1]);
       expect(Math.min(...outdoors.map(({ at: [lx, ly] }) => Math.hypot(lx - x, ly - y)))).toBeCloseTo(0, 6);

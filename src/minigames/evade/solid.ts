@@ -8,6 +8,7 @@ const LEAST = 1e-3;
 
 export const withPeople = (level: Level, people: () => readonly Pick<GuardBody, 'x' | 'y' | 'z'>[]): Level => ({
   surfaceBelow: level.surfaceBelow.bind(level),
+  ...(level.pieces && { pieces: level.pieces }),
   ...(level.cast && { cast: level.cast.bind(level) }),
   nearest(x, z, bottom, top, radius) {
     let best = level.nearest(x, z, bottom, top, radius);

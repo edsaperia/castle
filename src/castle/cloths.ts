@@ -12,6 +12,7 @@ import { chanceOf } from './chance';
 import type { DressedCastle } from './dressCastle';
 import { away, strip } from './footprint';
 import { FLOOR, HALF_WALL, PIER, wayThrough } from './measures';
+import { LANTERN } from './lamps';
 import type { Place } from './meshData';
 import { FINIAL_TOP, PINNACLE, SPIRE_PROFILE, spireShape, type SpireShape } from './roofs';
 import { isBuilt, isIndoors, isRoom, type PlanCell, type Side, type Storeys } from './storeys';
@@ -357,12 +358,12 @@ function facesOf({ onWalls, storeys, roofs, windows, lamps }: Hangable): Face[] 
     const { face, start, end } = faceOf({ from, to });
     face.taken.push({ from: start - SPARE, to: end + SPARE, low: low - SPARE, high: high + SPARE });
   }
-  for (const { room, at: [x, y, z] } of lamps) {
+  for (const { kind, room, at: [x, y, z] } of lamps) {
     if (room !== null) continue;
     for (const { along, out, off, taken } of faces.values()) {
       const away = dot([x, y], out) - off;
-      // Room for the torch, and well over its flame.
-      if (away > 0 && away < 0.4) taken.push({ from: dot([x, y], along) - 0.25, to: dot([x, y], along) + 0.25, low: z - 0.3, high: z + 1 });
+      // Room for the torch, and well over its flame. A lantern has a roof.
+      if (away > 0 && away < 0.4) taken.push({ from: dot([x, y], along) - 0.25, to: dot([x, y], along) + 0.25, low: z - 0.3, high: kind === 'Lantern' ? z + LANTERN.high + SPARE : z + 1 });
     }
   }
   return [...faces.values()].filter(({ walls }) => walls.length > 0);

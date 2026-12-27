@@ -22,14 +22,14 @@ import type { MinigamePlay } from '../minigames/play';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
-import { bearing, guideOn, sideWords, type Cue, type Guiding } from './guide';
+import { bearing, guideOn, sideWords, type Cue, type Guiding, yawAlong } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
 import { atTheBars, comingOut, letOut, WHISPERS, type Freed } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
+import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
 import type { ToSay } from '../narrator/turns';
 import { guided, meanwhile, offered } from './spoken';
@@ -415,14 +415,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return each;
   }
 
-  /** Leaving: the beats from here are each of the crew getting out, after this round; blown, as a scramble. */
-  function leave(isBlown: boolean) {
+  /** Leaving: the beats from here are each of the crew getting out, after this round; blown, as a scramble. `end` is where the way out ends of the one played, if they are out by it already. */
+  function leave(isBlown: boolean, end?: number) {
     if (!plan || !graph || !names) return;
     // Taken, the clock has moved on to the next round's first beat; blown, it is on the beat that was being played.
     const done = isBlown ? Math.min(clock.beat, plan.beats.length - 1) : Math.max(0, clock.beat - 1);
     const round = roundOf(plan.beats[done]);
     leaving = { round, rounds: new Set(plan.beats.map(roundOf)).size, isBlown, left: furtherIn(plan, clock.beat - 1).filter((kind) => !held().includes(kind)) };
-    const outs = leavingBeats(plan, round, playing, { graph, storeys: castle!.dressed.storeys, names, marks }, plan.beats[done]?.hour ?? HEIST.firstHour, whereEach());
+    const from = whereEach();
+    if (playing && end !== undefined) from.set(playing, end);
+    const outs = leavingBeats(plan, round, playing, { graph, storeys: castle!.dressed.storeys, names, marks }, plan.beats[done]?.hour ?? HEIST.firstHour, from);
     // Blown part way through a beat, that beat is over, as long as it took: what came before still counts against the plan.
     if (isBlown && clock.elapsed > 0 && clock.beat < plan.beats.length) leaving.blownOn = clock.beat;
     if (isBlown && clock.elapsed > 0 && clock.beat < plan.beats.length) clock = { ...clock, beat: clock.beat + 1, took: [...clock.took, clock.elapsed], elapsed: 0 };
@@ -851,12 +853,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
         const spot = { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y };
         const guide = { graph: graph!, storeys: castle.dressed.storeys, names: names!, marks };
-        offer.byOut = guideOn(guide, offer.byOut, -1, offer.out, 'and away', spot, seconds).state;
-        offer.byDeeper = guideOn(guide, offer.byDeeper, -2, offer.deeper, 'on', spot, seconds).state;
         const isAtEnd = ({ path }: PlanRoute) => Math.hypot(graph!.x[path.at(-1)!] - player.x, graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
-        const taken = offerTaken({ ...offer.byOut, isAtEnd: isAtEnd(offer.out) }, { ...offer.byDeeper, isAtEnd: isAtEnd(offer.deeper) });
+        const end = offer.out.path.at(-1)!;
+        const turn = yawAlong(graph!.x[end] - spot.x, graph!.y[end] - spot.y) - (offer.byOut?.facing ?? spot.yaw);
+        offer.byOut = guideOn(guide, offer.byOut, -1, offer.out, outAct(offer.outBy, sideWords(Math.atan2(Math.sin(turn), Math.cos(turn))), isAtEnd(offer.out)), spot, seconds).state;
+        offer.byDeeper = guideOn(guide, offer.byDeeper, -2, offer.deeper, 'on', spot, seconds).state;
+        const isOutside = room === undefined && !castle.dressed.storeys.isInside(castle.dressed.storeys.cellAt(player.x, -player.z));
+        const taken = offerTaken({ ...offer.byOut, isAtEnd: isAtEnd(offer.out), isOutside }, { ...offer.byDeeper, isAtEnd: isAtEnd(offer.deeper) });
         if (taken === 'out') {
-          leave(false);
+          leave(false, isOutside ? end : undefined);
           // Nobody has any way left to go: they get away from where they are.
           if (clock.state === 'done') return getAway(Math.max(0, clock.beat - 1), player);
         }

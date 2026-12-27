@@ -1,6 +1,7 @@
 // The climb as the page plays it: the run on its wall, turned into a body on the castle's stone, a camera behind it, and
 // words. `climbStart` says where it begins, for whoever brings the camera there first.
 import type { OpenCastle } from '../../castle/createCastle';
+import { LANTERN } from '../../castle/lamps';
 import type { Doing, Feeling } from '../../crew/acts';
 import type { GuardBody } from '../../guards/guards';
 import type { View } from '../../player/walk';
@@ -34,7 +35,8 @@ const GOES_IN = { share: 0.36, aside: metres(0.3), over: metres(1.1), eases: 2.2
 /** What hangs on a castle's outside walls. */
 export const coversOf = ({ cloths, lamps }: Pick<OpenCastle['dressed'], 'cloths' | 'lamps'>): Cover[] => [
   ...cloths.hung.filter(({ room }) => room === null).map(({ at, width, height }) => ({ at, width, height })),
-  ...lamps.filter(({ room }) => room === null).map(({ at: [x, y, z] }) => ({ at: [x, y, z + metres(0.6)] as const, width: metres(0.7), height: metres(1.2) })),
+  // A lantern is over more of the wall above its bracket's foot, and less of that below.
+  ...lamps.filter(({ room }) => room === null).map(({ kind, at: [x, y, z] }) => ({ at: [x, y, z + (kind === 'Lantern' ? LANTERN.high + metres(0.2) : metres(0.6))] as const, width: metres(0.7), height: metres(1.2) })),
 ];
 
 /** Where the castle's own ivy, wisteria and roses are on its walls. */

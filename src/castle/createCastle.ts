@@ -6,6 +6,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HEIST } from '../heist/measures';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
+import { piecesOf, withPieces } from './pieceLevel';
 import { withShutWays, type ShutWay } from './shutWays';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
@@ -202,7 +203,9 @@ export function buildLand(recipe: RecipeRequest, seed: number, { plan, terrain }
 
 /** What is met in either of two levels. */
 export function bothLevels(one: Level, other: Level): Level {
+  const pieces = one.pieces ?? other.pieces;
   return {
+    ...(pieces && { pieces }),
     surfaceBelow(x, z, top, bottom) {
       const [a, b] = [one.surfaceBelow(x, z, top, bottom), other.surfaceBelow(x, z, top, bottom)];
       return a === undefined || (b !== undefined && b > a) ? b : a;
@@ -222,7 +225,7 @@ export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
   const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
   const dungeon = openDungeon(dressed.dungeon?.places);
-  return { plan, dressed, ground, onLand, dungeon, level: withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), dressed.dungeon?.places, dungeon), start };
+  return { plan, dressed, ground, onLand, dungeon, level: withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(dressed)), dressed.dungeon?.places, dungeon), start };
 }
 
 /** A castle's stone as plain data, which one thread can hand to another. */
@@ -285,6 +288,6 @@ export function openShape({ plan, dressed, storeys: { raised, towers, grilles } 
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, level: withShutWays(withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
+  return { ...shape, shut, level: withShutWays(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);
