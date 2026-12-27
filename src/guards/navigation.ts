@@ -10,7 +10,7 @@ import type { Point } from '../grid/grid';
 /** Floors are 2 apart: 4 m. */
 export const heightOf = (floor: number): number => (floor - 1) * 2;
 
-/** A place `round` a light well is by a corner of its cell. */
+/** A place `round` a light well, or the foot of a court's outside stair, is by a corner of its cell. */
 export type PlaceKind = 'cell' | 'way' | 'stair' | 'round';
 
 /** A graph as plain arrays: the places, each with its plan position, and who is joined to whom. */
@@ -37,6 +37,9 @@ const SPIRAL_RADIUS = 0.65;
 
 /** How far out from the middle of a light well's cell to its corners it is walked round. */
 const ROUND_WELL = 0.83;
+/** The same for a court's cell that an outside stair stands in, and how far along each open side of it one can pass. */
+const ROUND_STAIR = 0.6;
+const PAST_STAIR = [0.2, 0.35, 0.65, 0.8] as const;
 
 class Builder {
   readonly graph: NavGraph = { x: [], y: [], height: [], floor: [], kind: [], cell: [], room: [], roomKind: [], next: [] };
@@ -128,6 +131,29 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
     const way = b.way(floor, edge, Number.isNaN(here) ? there : Number.isNaN(there) ? here : Math.max(here, there));
     b.join(p, way);
     b.join(way, q);
+  }
+
+  // An outside stair stands on the middle of its court's cells, where the walks go. In a castle that somebody is to be
+  // sprung from, there are more ways past it, by the cells' corners: `clearJoins` leaves those that are open.
+  if (plan.recipe.frees) {
+    const stairs = new Set(plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map(({ cell }) => cell)));
+    const corners = new Map([...stairs].flatMap((cell) => {
+      const middle = b.cells.get(`1 ${cell}`);
+      if (middle === undefined) return [];
+      const { centre: [cx, cy], cell: { outline } } = storeys.cells.get(cell)!;
+      const round = outline.map(([x, y]) => b.add([cx + (x - cx) * ROUND_STAIR, cy + (y - cy) * ROUND_STAIR], heightOf(1), 1, 'round'));
+      round.forEach((id, i) => { b.join(id, round[(i + 1) % round.length]); b.join(id, middle); });
+      return [[cell, [middle, ...round]] as const];
+    }));
+    const { x, y } = b.graph;
+    for (const { floor, between, edge: [from, to] } of plan.openings) {
+      if (floor !== 1 || !between.some((cell) => corners.has(cell))) continue;
+      const ends = between.map((cell) => corners.get(cell) ?? [b.cells.get(`1 ${cell}`)].filter((id) => id !== undefined));
+      // Into a stair there is only the middle of its door.
+      const isDoor = ends.some((own) => own.length === 0);
+      const ways = [b.way(1, [from, to]), ...(isDoor ? [] : PAST_STAIR).map((t) => b.add([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t], heightOf(1), 1, 'way'))];
+      for (const way of ways) for (const own of ends) for (const id of own) if (Math.hypot(x[id] - x[way], y[id] - y[way]) < 1.2) b.join(id, way);
+    }
   }
 
   const doorsOf = (floor: number, cells: readonly string[]) => plan.openings.filter((opening) =>
