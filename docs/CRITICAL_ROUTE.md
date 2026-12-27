@@ -63,7 +63,7 @@ A mirrored castle, or one symmetric about its middle, has none.
 
 In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlscar in 59 and Foxhall in 59, with no stop lost. The heists' walks, counted over the different castles that the seeds gave, are 492 m before and after in Goosemere, 412 and 434 in Bearbridge, 387 and 394 in Owlscar, 537 and 540 in Foxhall.
 
-In 20 castles of each with its grand feature, two of the crew stop in the feature in 10 of Belfry Crag's, 8 of Houndsmoor's and 5 of Goosemere's, and Goosemere has a room for a crossing besides in all 20. The walks are 453 m before and 430 after, 534 and 541, 576 and 584. Belfry Crag is small and pays for it: it loses three beats in its 20 castles, and in two of them a round has nothing to take.
+In 20 castles of each with its grand feature, two of the crew stop in the feature in 10 of Belfry Crag's, 8 of Houndsmoor's and 5 of Goosemere's, and Goosemere has a room for a crossing besides in all 20. The walks are 361 m before and 337 after, 446 and 445, 664 and 618. Belfry Crag is small and pays for it: it loses three beats in its 20 castles, and in two of them a round has nothing to take.
 
 ## Known limits
 
