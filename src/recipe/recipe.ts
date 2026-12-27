@@ -47,6 +47,8 @@ export type Walkways = 'none' | 'some' | 'many';
 
 export type ChapelChoice = 'any' | 'long';
 
+export type LootChoice = 'chance' | 'everyRound';
+
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
 export type ButtressChoice = 'none' | 'some' | 'many';
 
@@ -102,6 +104,8 @@ export interface CastleRecipe {
   rounds: number;
   /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
   frees: Captive | null;
+  /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
+  loot: LootChoice;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -140,6 +144,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   criticalRoute: null,
   rounds: 3,
   frees: null,
+  loot: 'chance',
 };
 
 type CountProperty = 'size' | 'rounds' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -194,6 +199,7 @@ const CHOICES = {
   curtainWall: { name: 'curtain wall', values: ['square', 'octagonal', 'irregular', 'concentric'] },
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
+  loot: { name: 'loot', values: ['chance', 'everyRound'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
   siteKind: { name: 'site kind', values: ['valley', 'crag', 'coast', 'river', 'gorge'] },
