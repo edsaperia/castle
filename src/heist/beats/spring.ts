@@ -7,6 +7,6 @@ export const spring: BeatKind = {
   kind: 'spring',
   // Only asked for by whoever makes a plan with somebody to be sprung, for the room alone does not say whom.
   fits: ({ short }) => (short === 'dungeon' ? {} : undefined),
-  act: (_, __, friend, hasKeys) => (!friend ? 'look for the barred cells' : hasKeys ? `you have the keys. Now ${NAMES[friend.who]}’s door` : `find the keys, and let ${NAMES[friend.who]} out`),
+  act: (_, __, friend, door) => (!friend ? 'look for the barred cells' : door ? `you have the keys. Now ${NAMES[friend.who]}’s door, ${door}` : `find the keys, and let ${NAMES[friend.who]} out`),
   isDone: (_, { isFree }) => isFree ?? false,
 };

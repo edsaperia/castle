@@ -1,8 +1,9 @@
 // The road up to the front gate, as plain data (docs/ENTRANCES.md): which way it bends, how it climbs, and where it has
 // steps. It is laid over the land as it is, so it is worked out where the land is made.
+import { planCellsOf } from '../architecture/planCells';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
-import { entrancesOf, outOfFrame, wayOut } from './entrances';
+import { entrancesOf, inFrame, outOfFrame, wayOut } from './entrances';
 
 export interface Approach {
   halfWidth: number;
@@ -31,6 +32,8 @@ const LONG = 15;
 const EVENED = 4;
 /** What a bend is worth, against a unit of ground cut or filled at each place. */
 const BEND_WORTH = 0.55;
+/** And one to the side that the climbing tower is on, from which it is seen on the way in. */
+const TOWARDS_TOWER = 0.4;
 
 const sum = (a: Point, b: Point, k = 1): Point => [a[0] + b[0] * k, a[1] + b[1] * k];
 
@@ -89,6 +92,14 @@ function even(heights: number[], isStep: readonly boolean[]) {
   }
 }
 
+/** Which side of the front gate a castle's climbing tower is on, if it has one: 1 is the way `along` grows. */
+function sideOfTower(plan: FloorPlan): number | undefined {
+  if (!plan.climbingTower) return undefined;
+  const cells = planCellsOf(plan.floors[0].cuts);
+  const aside = plan.climbingTower.cells.reduce((all, id) => all + inFrame(entrancesOf(plan)[0], ...(cells.get(id)!.centre as [number, number]))[0], 0);
+  return Math.sign(aside);
+}
+
 /** Lays the road to the front gate, or none before a plain one. */
 export function layApproach(plan: FloorPlan, land: Lie): Approach | null {
   const [entrance] = entrancesOf(plan);
@@ -96,6 +107,7 @@ export function layApproach(plan: FloorPlan, land: Lie): Approach | null {
   const { places, heading, height } = wayOut(plan);
   const from = places.at(-1)!;
   const { barbican } = entrance;
+  const towerSide = sideOfTower(plan);
   let best: { cost: number; path: Approach['path'] } | undefined;
   for (const bend of BENDS) {
     for (const side of barbican ? [barbican.side] : bend === 0 ? [1] : [-1, 1]) {
@@ -109,7 +121,7 @@ export function layApproach(plan: FloorPlan, land: Lie): Approach | null {
       const heights = grade(own, height);
       const moved = own.reduce((all, one, i) => all + (one - heights[i]) ** 2, 0) / own.length;
       const wet = spots.filter(([x, y]) => land.isWet(x, y)).length;
-      const cost = moved + wet * 3 - bend * BEND_WORTH * (barbican ? 0.4 : 1);
+      const cost = moved + wet * 3 - bend * (BEND_WORTH * (barbican ? 0.4 : 1) + (side === towerSide ? TOWARDS_TOWER : 0));
       if (!best || cost < best.cost) best = { cost, path: spots.map((at, i) => ({ at, height: heights[i] })) };
     }
   }
