@@ -130,14 +130,14 @@ describe('the climb', () => {
     until(run, () => isOn(run, 1));
     pass(run, 0.5);
     const { grip } = run;
-    run.tick(TICK, { ...NOTHING_ASKED, right: -0.2, up: -1, press: true });
+    run.tick(TICK, { ...NOTHING_ASKED, right: -0.3, up: 1, press: true });
     pass(run, 1);
     expect(isOn(run, 1)).toBe(true);
     expect(run.falls).toBe(0);
     expect(grip - run.grip).toBeGreaterThan(0.05 + 0.9 / 13);
   });
 
-  it('falls short of a hold that is too far for a plain leap, on to the last ledge', () => {
+  it('holds on, too, when only a clean spring would get there and the moment has gone', () => {
     const run = startClimb(near());
     for (const hold of [1, 2]) {
       run.tick(TICK, LEAP);
@@ -145,10 +145,10 @@ describe('the climb', () => {
       pass(run, 0.6);
     }
     run.tick(TICK, LEAP);
-    expect(kinds(run)).toContain('short');
-    until(run, () => isOn(run, 0));
-    expect(run.falls).toBe(1);
-    expect(run.spot).toEqual({ u: 2 * M, v: 3 * M });
+    expect(kinds(run)).toContain('too far');
+    pass(run, 1);
+    expect(isOn(run, 2)).toBe(true);
+    expect(run.falls).toBe(0);
   });
 
   it('ends a fall on the nearest ledge below, though it was leapt past', () => {
@@ -166,13 +166,15 @@ describe('the climb', () => {
     expect(run.falls).toBe(1);
   });
 
+  it('goes over any low place in the battlements that is near enough', () => {
+    const run = startClimb(drawn([['ledge', 6.8, 7.4], ['top', 7, 8.6], ['top', 9, 8.6]]));
+    run.tick(TICK, { ...NOTHING_ASKED, up: 1, press: true });
+    until(run, () => run.result !== undefined);
+    expect(run.doing).toMatchObject({ kind: 'done', top: { u: 7 * M } });
+  });
+
   it('takes a press made while still lying on the ledge', () => {
-    const run = startClimb(near());
-    for (const hold of [1, 2]) {
-      run.tick(TICK, LEAP);
-      until(run, () => isOn(run, hold));
-      pass(run, 0.6);
-    }
+    const run = startClimb(drawn([['ledge', 2, 3], ['loose', 3.3, 3], ['top', 9, 8.6]]));
     run.tick(TICK, LEAP);
     until(run, () => run.doing.kind === 'lies');
     run.tick(TICK, LEAP);
@@ -312,14 +314,15 @@ describe('the holds of a climb', () => {
         else expect(effortOf([from, to])).toBeLessThanOrEqual(1.65);
       });
       // Every hold is a thing of its own on the wall.
-      climb.holds.forEach((one, i) => climb.holds.slice(0, i).forEach((other) => expect(Math.hypot(one.u - other.u, one.v - other.v) / M).toBeGreaterThan(0.5)));
+      const own = climb.holds.filter(({ kind }) => kind !== 'top');
+      own.forEach((one, i) => own.slice(0, i).forEach((other) => expect(Math.hypot(one.u - other.u, one.v - other.v) / M).toBeGreaterThan(0.5)));
     }
   });
 
   it('are harder round by round: longer gaps, more that gives, and a guard from the third', () => {
     const about = ROUNDS.map((round) => {
-      const climbs = Array.from({ length: 12 }, (_, seed) => layHolds(flatWall(), round, seed)!);
-      const all = climbs.flatMap(({ holds }) => holds);
+      const climbs = Array.from({ length: 40 }, (_, seed) => layHolds(flatWall(), round, seed)!);
+      const all = climbs.flatMap(({ holds }) => holds.filter(({ kind }) => kind !== 'top'));
       const gaps = climbs.flatMap(({ holds }) => holds.filter(({ isOnWay }) => isOnWay)).flatMap((to, i, way) => (i && way[i - 1].kind !== 'top' && to.kind !== 'beam' && way[i - 1].kind !== 'beam' ? [effortOf([way[i - 1], to])] : []));
       return { gap: gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length, soft: all.filter(({ kind }) => kind === 'loose' || kind === 'ivy').length / all.length };
     });

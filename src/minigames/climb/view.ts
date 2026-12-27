@@ -55,7 +55,7 @@ export function createClimbView({ group, carried }: MinigameStage, run: ClimbRun
     return [shape, mesh] as const;
   }));
   /** A soft shade on the wall round each hold, so that it stands off white stone in any light. */
-  const shades = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: round, color: 0x2b2118, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), holds.length);
+  const shades = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: round, color: 0x2b2118, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), holds.length);
   shades.frustumCulled = false;
   own.add(shades);
 

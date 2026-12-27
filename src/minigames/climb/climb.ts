@@ -8,12 +8,13 @@ import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { effort, type Climb, type HoldKind } from './holds';
+import type { Top } from './wall';
 import {
-  CLIMB, FEEL_ABOUT, FUMBLE, GRAVITY, GUARD, HELP, HOOK, HOP, IVY_SLIDES, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
-  LONGEST_FLIGHT, OVER, REACH, REACH_TIME, REST, RING_CLOSES, SETTLE, SPRING, WINDED,
+  CLIMB, FEEL_ABOUT, FUMBLE, GRAVITY, GUARD, HELP, HOOK, IN_SIGHT, IVY_SLIDES, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
+  LONGEST_FLIGHT, OVER, PAWS_UP, REACH, REACH_TIME, REST, RING_CLOSES, SETTLE, SPRING, WINDED,
 } from './measures';
 
-export type ClimbKind = 'nothing' | 'short' | 'catch' | 'spring' | 'leap' | 'fumble' | 'crumbles' | 'tears' | 'slips' | 'lands' | 'hook' | 'swing' | 'lets go' | 'guard' | 'heard' | 'help' | 'over';
+export type ClimbKind = 'nothing' | 'too far' | 'catch' | 'spring' | 'leap' | 'fumble' | 'crumbles' | 'tears' | 'slips' | 'lands' | 'hook' | 'swing' | 'lets go' | 'guard' | 'heard' | 'help' | 'over';
 
 /** What the climber is doing. */
 export type Doing =
@@ -30,8 +31,9 @@ export type Doing =
   | { kind: 'falls'; began: number; takes: number; start: Spot; to: number }
   | { kind: 'lies'; since: number; hold: number }
   | { kind: 'is pulled up' }
-  | { kind: 'goes over'; began: number; start: Spot }
-  | { kind: 'done' };
+  /** Over a low place in the battlements. */
+  | { kind: 'goes over'; began: number; start: Spot; top: Top }
+  | { kind: 'done'; top: Top };
 
 export interface Spot { u: number; v: number }
 
@@ -133,10 +135,11 @@ export function startClimb(climb: Climb): ClimbRun {
       const far = Math.hypot(du, dv);
       const cost = kind === 'beam' ? far * (LEAP / HOOK.range) : effort(du, dv);
       if (far < metres(0.3) || cost > furthest || (kind === 'beam' && (!isLeap || size <= PUSH || dv < metres(0.8) || Math.abs(du) < metres(0.8)))) return;
-      const angle = Math.acos(Math.max(-1, Math.min(1, (du * way.u + dv * way.v) / far)));
+      // A ledge is pointed at by where its slab is seen, as well as by where the paws will be over it.
+      const angle = Math.min(...(kind === 'ledge' ? [dv, dv - PAWS_UP / 2] : [dv]).map((up) => Math.acos(Math.max(-1, Math.min(1, (du * way.u + up * way.v) / (Math.hypot(du, up) || 1))))));
       if (angle > wide) return;
       // A beam has to be meant: it never takes the place of a hold on the way to it.
-      const worth = -angle / wide + (isLeap ? (kind === 'beam' ? 0.2 : 0.8) : -0.3) * (cost / furthest);
+      const worth = (-1.3 * angle) / wide + (isLeap ? (kind === 'beam' ? 0.2 : 0.8) : -0.3) * (cost / furthest);
       if (worth > most) [best, most] = [i, worth];
     });
     return best;
@@ -147,16 +150,14 @@ export function startClimb(climb: Climb): ClimbRun {
   function leap(push: Spot, isClean: boolean) {
     if (doing.kind !== 'holds') return;
     const from = doing.hold;
-    let to = pick(push, furthestNow(isClean), true);
+    const to = pick(push, furthestNow(isClean), true);
     kept = undefined;
-    // Too far without a clean spring, and the moment has gone: it falls short.
-    const isShort = to === undefined && Math.hypot(push.u, push.v) > PUSH && (to = pick(push, furthestNow(true), true)) !== undefined;
     if (to === undefined) {
-      // Nothing there: the paws feel about, and hold on.
+      // Nothing there, or too far off: the paws feel about, and hold on.
       streak = 0;
       grip -= LEAP_TIRES;
       fumbledUntil = time + FEEL_ABOUT;
-      tell('nothing');
+      tell(pick(push, LEAP * IN_SIGHT, true) === undefined ? 'nothing' : 'too far');
       return;
     }
     leaps++;
@@ -173,12 +174,6 @@ export function startClimb(climb: Climb): ClimbRun {
       streak = 0;
       grip -= LEAP_TIRES;
     }
-    if (isShort) {
-      const far = Math.hypot(holds[to].u - spot.u, holds[to].v - spot.v);
-      doing = { kind: 'flies', began: time, vu: ((holds[to].u - spot.u) / far) * HOP.along, vv: HOP.up, canCatch: false };
-      tell('short');
-      return;
-    }
     const pace = LEAP_PACE * (isClean ? SPRING.faster + SPRING.more * Math.min(SPRING.most, streak) : 1);
     const far = Math.hypot(holds[to].u - spot.u, holds[to].v - spot.v);
     doing = { kind: 'leaps', from, to, began: time, takes: Math.max(LEAST_FLIGHT, far / pace), start: { ...spot }, isClean };
@@ -189,7 +184,8 @@ export function startClimb(climb: Climb): ClimbRun {
     const { kind, u, v } = holds[hold];
     spot = { u, v };
     if (kind === 'top') {
-      doing = { kind: 'goes over', began: time, start: { ...spot } };
+      const top = [climb.top, ...wall.tops].reduce((best, one) => (Math.abs(one.u - u) < Math.abs(best.u - u) ? one : best));
+      doing = { kind: 'goes over', began: time, start: { ...spot }, top };
       tell('over');
       return;
     }
@@ -428,7 +424,7 @@ export function startClimb(climb: Climb): ClimbRun {
       }
       case 'goes over':
         if (time - doing.began >= OVER) {
-          doing = { kind: 'done' };
+          doing = { kind: 'done', top: doing.top };
           result = judge({ seconds: time, par, noises, mistakes: falls, clean }, isHelped);
         }
         break;
