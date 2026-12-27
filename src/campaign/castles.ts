@@ -1,7 +1,6 @@
 // The campaign's castles, in the order of the road (#161): each a recipe and not a building, for its seed is new at every
 // try. Everything the map, the taverns and the castle's page say or do about a castle comes from here, so that a name, an
-// order or a size is one line to change. The ids are kept on players' devices with their stars: one that changes stays in `was`,
-// and none is ever used again.
+// order or a size is one line to change. The ids are kept on players' devices with their stars: never reuse one, and where one has to change, keep the old in `was`.
 import type { Wish } from '../castle/wish';
 import { CREW_NAMES, type CrewName } from '../heist/ask';
 import type { Hardness } from '../heist/hardness';
@@ -16,7 +15,7 @@ export const ANIMALS: Readonly<Record<HouseName, string>> = {
 export interface CampaignCastle {
   /** Its name in an address, and in what is kept of the stars. */
   readonly id: string;
-  /** What its id was before. Stars kept under those, and addresses with them, are this castle's. */
+  /** The ids it had before: stars kept by them, and addresses with them, are still its own. */
   readonly was?: readonly string[];
   readonly name: string;
   /** Where it stands, in a few words, for whoever cannot see the map. */
@@ -74,7 +73,10 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
 ];
 
-export const castleNamed = (id: string | null): CampaignCastle | undefined => CASTLES.find((one) => id !== null && (one.id === id || one.was?.includes(id)));
+/** Whether an id is a castle's, now or before. */
+export const isCalled = (castle: Pick<CampaignCastle, 'id' | 'was'>, id: string): boolean => castle.id === id || castle.was?.includes(id) === true;
+
+export const castleNamed = (id: string | null): CampaignCastle | undefined => CASTLES.find((one) => id !== null && isCalled(one, id));
 
 /** Who goes to a castle. */
 export const crewOf = ({ recipe }: Pick<CampaignCastle, 'recipe'>): readonly CrewName[] => CREW_NAMES.slice(0, recipe.pathsToTopRoom);

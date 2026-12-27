@@ -28,7 +28,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 - **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
 - **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).
-- **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
+- **The ids** (`mousehold`) are what players' stars are kept by. Never use one again for another castle. Where one has to change, put the old one in the castle's `was`: its stars and its addresses go on, as Bearbridge's do from `peacock-bridge`. Its tavern is by the new id (`NEAR` in `src/tavern/tables.ts`).
 - **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each has a drawing of its own, by its id: `castlePictures.ts`, with the small thing to find by it (Mousehold's haystack is a wedge of cheese), and `tavernPictures.ts`. The castles are castles and nothing but, each plainly larger than the last (Ed, 2026-12-27: "They should just look like progressively larger castles"), and the crest says whose each is, its stone has a tint of its own (`STONES`, by its roofs' `ROOFS`), and the eye goes to its one grand feature (#213); how wide and high each may be is `wideOf` and `tall`. Both are made from `shapes.ts`, with the map's pen (`pen.ts`, strokes with a nib's thick and thin). They follow the recipes by eye, not by rule, so a castle that is made larger or moved to other land wants its drawing looked at. A new castle needs a drawing of each: `test/mapPictures.test.ts` says so. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it. The land itself (mountains, woods, coast, river, names, milestones, the rumours) is `land.ts`; what is in it belongs to the castle nearest, and comes with it.
 - **The sheet** is a picture, `parchment.webp`, made by `art/map/parchment.py`, and the lettering is IM Fell English (`fell-italic.woff2`, cut down to plain English letters, figures and stops, so an accented name needs it made again; its licence, `fell-licence.txt`, is beside it). Both are kept offline with the rest of the site.
 - **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
@@ -39,7 +39,7 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 
 | | |
 |---|---|
-| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (once a heist can spring one, `story.freed`) |
+| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (`story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
 | ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
 | ★★★ | the crown, and three quarters of the rest |
@@ -51,7 +51,6 @@ The crown is counted by itself, for it is worth more than all the rest.
 One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "stars": { "mousehold": 2 } }`. Nothing is sent anywhere. Which castles are open, who is in the crew and where they stand are worked out from it each time (`record.ts`).
 
 - **Another version of the game** may have other castles. A star of a castle not known here is left as it is, and so is anything else in the entry. A castle put in before one already won is open.
-- **A castle whose id changes** keeps the old one in `was`: its stars and its addresses go on, as Bearbridge's do from `peacock-bridge`.
 - **What cannot be read** is moved to `castle campaign unread`, and the campaign begins again.
 - **A browser that keeps nothing** plays it for that visit.
 - Safari may clear a site's storage after seven days without a visit, unless it is on the home screen.
@@ -70,4 +69,4 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 - `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
 - `test/mapPictures.test.ts`: every castle and tavern has a drawing of its own, that keeps to its place on the map.
 - `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
-- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a castle won, the next opened and blown, tried again, and free play. CI does not run it.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown. CI does not run it.

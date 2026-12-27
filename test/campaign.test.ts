@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
-import { CASTLES, castleNamed, crewOf } from '../src/campaign/castles';
+import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles';
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
@@ -147,6 +147,18 @@ describe('what is kept', () => {
   it('opens a castle that a new version puts in before one already won', () => {
     const record = createRecord(kept({ mousehold: 1, houndsmoor: 1 }));
     expect(CASTLES.filter(record.isOpen)).toEqual([mousehold, belfry, houndsmoor, goosemere]);
+  });
+
+  it('knows a castle’s stars by an id that it had before, and leaves them where they are', () => {
+    const renamed = CASTLES.map((castle) => (castle === belfry ? { ...castle, id: 'bell-rock', was: ['belfry-crag'] } : castle));
+    const store = kept({ mousehold: 1, 'belfry-crag': 2 });
+    const record = createRecord(store, renamed);
+    expect([record.starsOf('bell-rock'), record.furthest.id]).toEqual([2, 'houndsmoor']);
+    expect([record.won('bell-rock', 1), record.starsOf('bell-rock')]).toEqual([undefined, 2]);
+    record.won('bell-rock', 3);
+    expect(record.starsOf('bell-rock')).toBe(3);
+    expect(JSON.parse(store.all.get('castle campaign')!).stars).toEqual({ mousehold: 1, 'belfry-crag': 2, 'bell-rock': 3 });
+    expect(['bell-rock', 'belfry-crag', 'mousehold'].map((id) => isCalled(renamed[1], id))).toEqual([true, true, false]);
   });
 
   it('sets aside what it cannot read, and begins again', () => {

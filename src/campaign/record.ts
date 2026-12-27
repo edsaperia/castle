@@ -30,6 +30,9 @@ const starsIn = (stars: Record<string, unknown>, id: string): Stars => {
   return typeof kept === 'number' && Number.isInteger(kept) ? (Math.min(3, Math.max(0, kept)) as Stars) : 0;
 };
 
+/** A castle's best stars, by its id or by one that it had before. */
+const bestOf = (stars: Record<string, unknown>, { id, was = [] }: Pick<CampaignCastle, 'id' | 'was'>): Stars => Math.max(...[id, ...was].map((one) => starsIn(stars, one))) as Stars;
+
 export function createRecord(store: Store | undefined, castles: readonly CampaignCastle[] = CASTLES): CampaignRecord {
   /** For a browser that keeps nothing, such as a private window: it holds for this visit. */
   let own: Entry = { version: VERSION, stars: {} };
@@ -47,15 +50,13 @@ export function createRecord(store: Store | undefined, castles: readonly Campaig
     return own;
   }
 
-  /** The most there are under its id now, and any it had before. The old ones are left where they are, for an older version of the game. */
-  const bestIn = (stars: Record<string, unknown>, id: string): Stars =>
-    Math.max(...[id, ...castles.find((one) => one.id === id)?.was ?? []].map((one) => starsIn(stars, one))) as Stars;
-  const starsOf = (id: string) => bestIn(read().stars, id);
+  const named = (id: string) => castles.find((one) => one.id === id) ?? { id };
+  const starsOf = (id: string) => bestOf(read().stars, named(id));
   const isOpen = (castle: CampaignCastle) => {
     const { stars } = read();
     // One that was put in before a castle already won is open too.
     const at = castles.indexOf(castle);
-    return at === 0 || castles.some(({ id }, i) => i >= at - 1 && bestIn(stars, id) > 0);
+    return at === 0 || castles.some((one, i) => i >= at - 1 && bestOf(stars, one) > 0);
   };
   const furthest = () => [...castles].reverse().find(isOpen) ?? castles[0];
 
@@ -65,7 +66,7 @@ export function createRecord(store: Store | undefined, castles: readonly Campaig
     get furthest() { return furthest(); },
     won(id, stars) {
       const entry = read();
-      if (stars <= bestIn(entry.stars, id)) return undefined;
+      if (stars <= bestOf(entry.stars, named(id))) return undefined;
       const before = furthest();
       own = { ...entry, stars: { ...entry.stars, [id]: stars } };
       try { store?.setItem(KEY, JSON.stringify(own)); } catch { /* It holds for this visit. */ }
