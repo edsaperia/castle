@@ -1,6 +1,7 @@
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { createRoundTopology } from './createRoundTopology';
+import { BESIDE_THE_WAY, crewPaths, type CrewPath } from './criticalStops';
 import { chooseDescents, chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
@@ -16,6 +17,10 @@ interface Draft {
   /** What a place on a path is joined to beside it: a side room, a joining room, or the next path. */
   left: Draft | null;
   right: Draft | null;
+  /** For a stop of a critical route. */
+  stop?: Place['stop'];
+  /** Whether it stands on the way to a stop beside the path, and nothing else is to hang from it. */
+  isKept?: boolean;
 }
 
 /**
@@ -50,6 +55,8 @@ class TopologyMaker {
   private readonly climbs: StairwellClimb[];
   /** Where paths go down and up again, with the waypoints they pass. */
   private readonly descents: { path: number; floor: number; upper: Draft[]; lower: Draft[] }[] = [];
+  /** The paths that the crew of a critical route have. */
+  private readonly crew = new Map<number, CrewPath>();
 
   constructor(private readonly recipe: CastleRecipe, seed: number) {
     this.rng = createRng(seed);
@@ -59,10 +66,22 @@ class TopologyMaker {
     this.topRoom = draft('topRoom', recipe.floors);
     this.onPath = Array.from({ length: this.pathCount }, () => Array.from({ length: recipe.floors }, () => []));
     const free = this.mirrored ? Math.floor(this.pathCount / 2) : this.pathCount;
-    this.climbs = chooseStairwells(Math.ceil(recipe.stairwells / (this.mirrored ? 2 : 1)), range(free), recipe.floors, this.rng);
+    let open = range(free);
+    if (recipe.criticalRoute) {
+      const crew = crewPaths(recipe.criticalRoute, recipe.floors).slice(0, free);
+      // Of a few ways to share the paths out, the one that leaves most of those who need a second way a free path beside theirs.
+      const deals = range(8).map(() => open.map((path) => [this.rng(), path]).sort((x, y) => x[0] - y[0]).map(([, path]) => path));
+      const goodOf = (paths: readonly number[]) => crew.filter(({ loops }, i) => loops.length > 0 && [paths[i] - 1, paths[i] + 1].some((path) => paths.indexOf(path) >= crew.length)).length;
+      const paths = deals.reduce((best, one) => (goodOf(one) > goodOf(best) ? one : best));
+      crew.forEach((own, i) => this.crew.set(paths[i], own));
+      // Open stairwells and ways down again are for the other paths: they would be a detour, and leave no space for stops.
+      open = open.filter((path) => !this.crew.has(path));
+    }
+    this.climbs = chooseStairwells(Math.min(open.length, Math.ceil(recipe.stairwells / (this.mirrored ? 2 : 1))), open, recipe.floors, this.rng);
   }
 
   make(): Topology {
+    this.addStops();
     this.addRooms();
     this.addLinks();
     this.fillWithWaypoints();
@@ -72,13 +91,83 @@ class TopologyMaker {
 
   /** Each has a waypoint or two on the floor above and again on its own floor, and so has its mirror image. */
   private addDescents() {
-    const free = range(this.mirrored ? Math.floor(this.pathCount / 2) : this.pathCount);
+    const free = range(this.mirrored ? Math.floor(this.pathCount / 2) : this.pathCount).filter((path) => !this.crew.has(path));
+    if (free.length === 0) return;
     for (const { path, floor } of chooseDescents(this.recipe.descents, free, this.mirrored ? 2 : 1, this.recipe.floors, this.climbs, this.rng)) {
       const some = (on: number) => range(1 + this.below(2)).map(() => draft('waypoint', on));
       const [upper, lower] = [some(floor + 1), some(floor)];
       this.descents.push({ path, floor, upper, lower });
       if (this.mirrored) this.descents.push({ path: this.twinPath(path), floor, upper: upper.map(pairWithNew), lower: lower.map(pairWithNew) });
     }
+  }
+
+  /** Puts each of the crew's stops on their path, or beside it, and joins the path to the next one before and after a second way. */
+  private addStops() {
+    for (const [path, { stops, loops }] of this.crew) {
+      const standsAt = new Map<string, Draft>();
+      for (const { stop, floor } of stops) {
+        const isBeside = BESIDE_THE_WAY.has(stop.purpose);
+        const place = this.putOnPath(isBeside ? 'junction' : 'destinationRoom', path, floor, this.onPath[path][floor - 1].length);
+        standsAt.set(stop.id, place);
+        const own = { id: stop.id, purpose: stop.purpose };
+        if (!isBeside) {
+          place.stop = own;
+          continue;
+        }
+        const room = draft('destinationRoom', floor);
+        room.stop = own;
+        place.isKept = true;
+        const side = this.pick(['left', 'right'] as const);
+        place[side] = room;
+        if (this.mirrored) {
+          place.twin.isKept = true;
+          place.twin[opposite[side]] = pairWithNew(room);
+        }
+      }
+      for (const { before, after } of loops) this.addLoop(path, before === null ? null : standsAt.get(before)!, after === null ? null : standsAt.get(after)!);
+    }
+  }
+
+  /**
+   * A way round from one stop to another: over to a path beside this one before the first, up that one, and back after the
+   * second. All paths start in the gate hall and end in the top room, so from the one or to the other there is one link less.
+   */
+  private addLoop(path: number, before: Draft | null, after: Draft | null) {
+    const { floors } = this.recipe;
+    const low = before?.floor ?? 0;
+    const high = after ? Math.max(after.floor, Math.min(floors, low + 1)) : floors + 1;
+    const links = [low, high].filter((floor) => floor >= 1 && floor <= floors);
+    const others = [path - 1, path + 1].filter((other) => other >= 0 && other < this.pathCount && !this.isMiddleGap(Math.min(path, other))
+      && links.every((floor) => !this.bridged.has(gapKey(Math.min(path, other), floor)) && this.hasSpace(other, floor, other < path ? 'right' : 'left')));
+    if (others.length === 0 || low === high) return;
+    const other = this.pick(others);
+    const [gap, side] = [Math.min(path, other), other < path ? 'left' : 'right'] as const;
+    for (const floor of links) {
+      this.bridged.add(gapKey(gap, floor)).add(gapKey(this.twinGap(gap), floor));
+      const stretch = this.onPath[path][floor - 1];
+      const at = floor === low ? stretch.indexOf(before!) : after!.floor === high ? stretch.indexOf(after!) + 1 : 0;
+      const own = this.putOnPath('junction', path, floor, at);
+      const beyond = this.junctionFreeOn(opposite[side], other, floor);
+      own[side] = beyond;
+      beyond[opposite[side]] = own;
+      if (this.mirrored) {
+        own.twin[opposite[side]] = beyond.twin;
+        beyond.twin[side] = own.twin;
+      }
+    }
+  }
+
+  /**
+   * Where on a path's stretch of one floor something more can go, of all its places from 0 to the last: anywhere, but for
+   * the part of a path that one of the crew walks, which is kept short.
+   */
+  private openPositions(path: number, floor: number): number[] {
+    const all = range(this.onPath[path][floor - 1].length + 1);
+    const crew = this.crew.get(this.mirrored ? Math.min(path, this.twinPath(path)) : path);
+    if (!crew || floor < crew.from || floor > crew.to) return all;
+    const on = this.onPath[path][floor - 1].map((place, i) => ({ place, i })).filter(({ place }) => place.stop || place.isKept);
+    const [first, last] = [on[0]?.i ?? 0, (on.at(-1)?.i ?? -1) + 1];
+    return all.filter((at) => (floor === crew.from && !crew.startsAtGate && at <= first) || (floor === crew.to && !crew.endsAtCrown && at >= last));
   }
 
   // Choosing at random.
@@ -115,6 +204,7 @@ class TopologyMaker {
 
   /** Whether something more can stand on a path here, or hang from it on a side. A stairwell's landing is one place. */
   private hasSpace(path: number, floor: number, side: Side | null): boolean {
+    if (this.crew.size > 0 && this.openPositions(path, floor).length === 0) return false;
     const own = this.mirrored && this.twinPath(path) < path ? this.twinPath(path) : path;
     if (!isLanding(this.climbs, own, floor)) return true;
     const on = this.onPath[path][floor - 1];
@@ -128,7 +218,10 @@ class TopologyMaker {
   // Rooms.
 
   private addRooms() {
-    const { otherDestinationRooms: rooms, floors } = this.recipe;
+    const { otherDestinationRooms, floors } = this.recipe;
+    // The stops count among them.
+    const stops = [...this.crew.values()].reduce((sum, own) => sum + own.stops.length, 0) * (this.mirrored ? 2 : 1);
+    const rooms = Math.max(0, otherDestinationRooms - stops);
     if (!this.mirrored) {
       for (let i = 0; i < rooms; i++) this.addRoomAnywhere();
       return;
@@ -147,7 +240,7 @@ class TopologyMaker {
         this.addToPath('destinationRoom', middle, this.anyFloor());
       } else {
         const open = range(floors).map((below) => below + 1).filter((floor) => this.openGaps(floor).includes(middle));
-        this.addJoiningRoom(middle, this.pick(open));
+        if (open.length > 0) this.addJoiningRoom(middle, this.pick(open));
       }
     }
     for (let i = onTheLine; i < rooms; i += 2) this.addRoomAnywhere();
@@ -160,7 +253,12 @@ class TopologyMaker {
     const gaps = this.openGaps(floor).filter((gap) => !this.isMiddleGap(gap));
     const ways = [
       () => {
-        const [path, side] = [this.below(this.pathCount), this.pick(['left', 'right'] as const)];
+        let [path, side] = [this.below(this.pathCount), this.pick(['left', 'right'] as const)];
+        if (this.crew.size > 0 && !this.hasSpace(path, floor, side)) {
+          // Rather beside another path than on the way of one of the crew.
+          const open = range(this.pathCount).flatMap((one) => (['left', 'right'] as const).filter((on) => this.hasSpace(one, floor, on)).map((on) => [one, on] as const));
+          if (open.length > 0) [path, side] = this.pick(open);
+        }
         // Where a landing is full, the room goes on a floor where its path has space: there is always the ground floor.
         this.addSideRoom(path, this.hasSpace(path, floor, side) ? floor : 1, side);
       },
@@ -172,8 +270,12 @@ class TopologyMaker {
 
   /** Puts a new place somewhere along a path's stretch of one floor, and its mirror image along the twin path. */
   private addToPath(kind: PlaceKind, path: number, floor: number): Draft {
+    const open = this.crew.size > 0 ? this.openPositions(path, floor) : [];
+    return this.putOnPath(kind, path, floor, open.length > 0 ? this.pick(open) : this.below(this.onPath[path][floor - 1].length + 1));
+  }
+
+  private putOnPath(kind: PlaceKind, path: number, floor: number, position: number): Draft {
     const stretch = this.onPath[path][floor - 1];
-    const position = this.below(stretch.length + 1);
     const place = draft(kind, floor);
     stretch.splice(position, 0, place);
     const twinPath = this.twinPath(path);
@@ -186,7 +288,7 @@ class TopologyMaker {
 
   /** A junction on a path with nothing on the given side yet: sometimes one already there, otherwise a new one. */
   private junctionFreeOn(side: Side, path: number, floor: number): Draft {
-    const free = this.onPath[path][floor - 1].filter((place) => place.kind === 'junction' && place[side] === null);
+    const free = this.onPath[path][floor - 1].filter((place) => place.kind === 'junction' && place[side] === null && !place.isKept);
     const isFull = !this.hasSpace(path, floor, null) && this.onPath[path][floor - 1].length > 0;
     return free.length > 0 && (isFull || this.rng() < 0.5) ? this.pick(free) : this.addToPath('junction', path, floor);
   }
@@ -291,9 +393,10 @@ class TopologyMaker {
 
     return {
       floors: this.recipe.floors,
-      places: [...drafts].map((place): Place => ({ id: id(place), kind: place.kind, floor: place.floor })),
+      places: [...drafts].map((place): Place => ({ id: id(place), kind: place.kind, floor: place.floor, ...(place.stop ? { stop: place.stop } : {}) })),
       connections,
       paths: paths.map((path) => path.map(id)),
+      ...(this.crew.size > 0 ? { crew: [...this.crew].map(([path, { who, from, to }]) => ({ who, path, from, to })) } : {}),
       ...(this.climbs.length > 0 ? { stairwells: this.climbs } : {}),
       ...(this.descents.length > 0 ? { descents: this.descents.filter(({ path }) => !this.mirrored || path < this.twinPath(path)).map(({ path, floor, upper, lower }) => ({ path, floor, upper: upper.map(id), lower: lower.map(id) })) } : {}),
       mirror: this.mirrored ? Object.fromEntries([...drafts].map((place) => [id(place), id(place.twin)])) : null,

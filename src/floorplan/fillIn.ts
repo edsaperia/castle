@@ -41,6 +41,8 @@ export interface Filling {
   sizes?: RoomSizes;
   /** Fills only these cells, and leaves the rest, and whatever can't be reached yet, for another time. */
   within?: ReadonlySet<number>;
+  /** Places whose rooms no other room is to open from: the stops of a critical route. */
+  closed?: ReadonlySet<string>;
   /** Leaves the routes' corridors as they are: they have been given their rooms already. */
   keepsCorridors?: boolean;
 }
@@ -50,7 +52,7 @@ export interface Filling {
  * reached and no new way round is made. Ground that is not built on becomes courtyards. In a building with a symmetry
  * each is done together with its images.
  */
-export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', keepsCorridors = false }: Filling, rng: Rng): void {
+export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', keepsCorridors = false, closed }: Filling, rng: Rng): void {
   building.endReserve();
   const { lattice, floors } = building;
   const cells = Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => building.inside[cell] && (!within || within.has(cell)));
@@ -90,7 +92,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     && (building.curtain[cell] ? building.isWallWalk(floor, cell) : building.isRoomy(floor, cell));
   const canHang = (floor: number, cell: number) => {
     const owner = building.owner[floor][cell];
-    return owner >= 0 && !building.unhung.has(owner) && building.rooms[owner].floor === floor && HANGS_FROM[building.rooms[owner].kind] !== undefined;
+    return owner >= 0 && !building.unhung.has(owner) && !closed?.has(building.rooms[owner].place ?? '') && building.rooms[owner].floor === floor && HANGS_FROM[building.rooms[owner].kind] !== undefined;
   };
 
   /** Cells joined to each other, over those for which `belongs` holds. */
@@ -414,7 +416,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     const ways: { score: number; from: number; to: number }[] = [];
     const lookFrom = (index: number) => {
       const rank = HANGS_FROM[building.rooms[index].kind];
-      if (rank === undefined) return;
+      if (rank === undefined || closed?.has(building.rooms[index].place ?? '')) return;
       // Over a river a great tower may itself be reached by way of this, so it is the last to hang things from.
       const isLast = building.lowest > 1 && building.towers.some(({ climb }) => climb.landing === building.rooms[index].cells[0]);
       for (const from of building.rooms[index].cells) {

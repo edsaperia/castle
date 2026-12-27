@@ -42,7 +42,7 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
   };
 
   /** What tells whether a room suits. */
-  const measured = plan.rooms.filter(({ kind, openToSky }) => kind === 'chamber' && !openToSky).map((room) => {
+  const measured = plan.rooms.filter(({ kind, openToSky, purpose }) => (kind === 'chamber' && !openToSky) || purpose === 'kitchen' || purpose === 'stables').map((room) => {
     let [area, isByCourt] = [0, false];
     const walls: OpenWall[] = [];
     for (const id of room.cells) {
@@ -70,8 +70,14 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
   }
 
   function choose(use: WorkUse, suits: (one: Measured) => boolean, by: (one: Measured) => number): Measured | undefined {
+    // One that a heist's plan asked for comes before any that would suit.
+    const asked = measured.find(({ room: { purpose } }) => purpose !== undefined && purpose === (use === 'stable' ? 'stables' : use));
+    if (asked) {
+      chosen.set(asked.room.id, { use, isByCourt: asked.isByCourt });
+      return asked;
+    }
     const first = FIRST[use];
-    const found = measured.filter((one) => !chosen.has(one.room.id) && suits(one)).map((one) => ({ one, far: by(one) - (one.isQuiet ? WORTH.quiet : 0) }))
+    const found = measured.filter((one) => !chosen.has(one.room.id) && !one.room.purpose && suits(one)).map((one) => ({ one, far: by(one) - (one.isQuiet ? WORTH.quiet : 0) }))
       .sort((a, b) => a.far - b.far || (a.one.room.id < b.one.room.id ? -1 : 1)).slice(0, TRIED).find(({ one }) => !first || fits(one, first));
     if (found) chosen.set(found.one.room.id, { use, isByCourt: found.one.isByCourt });
     return found?.one;

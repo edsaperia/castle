@@ -1,4 +1,5 @@
 import { CHANNEL_REACH, isInChannel, type ChannelPlan } from './channel';
+import type { StopPurpose } from '../recipe/criticalRoute';
 import type { Topology } from '../topology/topology';
 import type { Rng } from '../rng';
 import { AIR, Building, FREE, SOLID, TAKEN, type Side } from './building';
@@ -36,6 +37,24 @@ const HALF_LONG_HALL: Shape = {
 const OCTAGON: Shape = { cells: [[0, 0]], octagons: [[0, 0]] };
 
 export const ROOM_SHAPES = [rect(2, 2), rect(2, 2), rect(2, 3), rect(3, 2), rect(3, 3), rect(2, 4), OCTAGON_HALL, OCTAGON];
+/**
+ * Rooms for the stops of a critical route, by what they are for. A chapel is three cells wide and four or five long, with
+ * an octagon for its apse in the middle of its far end, or else a plain long room.
+ */
+const APSED: readonly Shape[] = [4, 5].flatMap((long) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([da, db]): Shape => {
+  const along = (i: number, j: number) => [i * da - j * db, i * db + j * da] as const;
+  return { cells: [...Array.from({ length: long * 3 }, (_, k) => along(Math.floor(k / 3), (k % 3) - 1)), along(long, 0)], octagons: [along(long, 0)] };
+}));
+const LONG: readonly Shape[] = [rect(2, 4), rect(4, 2), rect(2, 3), rect(3, 2)];
+const AMPLE: readonly Shape[] = [rect(2, 3), rect(3, 2), rect(2, 3), rect(3, 2), rect(2, 2)];
+const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
+  chapel: [...APSED, ...LONG], 'great hall': [rect(3, 4), rect(4, 3), rect(3, 3), ...LONG], study: [rect(2, 3), rect(3, 2), rect(2, 2)], 'bath room': [rect(2, 2)],
+};
+const LEAST: readonly Shape[] = [rect(2, 2), rect(1, 3), rect(3, 1)];
+/** Rooms two storeys high, where there is a floor over them. */
+export const TALL_STOPS: ReadonlySet<StopPurpose> = new Set(['chapel', 'great hall']);
+/** Rooms that work is done in from the open: by a court, if they can be. */
+const BY_COURT: ReadonlySet<StopPurpose> = new Set(['kitchen', 'stables']);
 export const SMALL_SHAPES = [rect(1, 2), rect(2, 1), rect(1, 1)];
 /** Shapes across the mirror line, as the half that is laid out: the whole room is 3 cells wide. */
 const LINE_SHAPES = [rect(2, 2, -1), rect(3, 2, -1), HALF_OCTAGON_HALL];
@@ -122,6 +141,9 @@ export class LayoutMaker {
   protected readonly building: Building;
   protected readonly floors: number;
   protected readonly mirrored: boolean;
+  /** Only with a critical route: what each stop's room is for, and where a chapel is entered: at the end away from its apse. */
+  protected readonly stops: Map<string, StopPurpose>;
+  private readonly enteredAt = new Map<string, number[]>();
   /** Which side each place is laid out on. Places missing here are mirror images, and are not laid out. */
   protected readonly side = new Map<string, Side>();
   protected readonly placeRooms = new Map<string, number>();
@@ -153,6 +175,7 @@ export class LayoutMaker {
     this.topReach = topology.paths.length >= MANY_PATHS ? 2 : 1;
     this.mirrored = topology.mirror !== null;
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
+    this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? [[id, stop.purpose]] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
     const apart = new Set((topology.descents ?? []).flatMap(({ upper, lower }) => [...upper, ...lower]));
@@ -589,6 +612,8 @@ export class LayoutMaker {
     const { building, lattice } = this;
     const floor = this.floorOf.get(place)!;
     const side = this.side.get(place)!;
+    const purpose = this.stops.get(place);
+    if (purpose) return this.placeStop(place, purpose, target, walks, allowed);
     const { wanted, small } = this.shapesFor(place);
     const corridors = this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
     let best: { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null = null;
@@ -611,6 +636,52 @@ export class LayoutMaker {
     }
     if (!best) throw new DeadEnd(`no space for ${place}`);
     this.put(best.shape, best.cells, best.anchor, 'destinationRoom', floor, best.floorsHigh, place);
+  }
+
+  /** The same for a stop of a critical route: the largest of the shapes for its purpose that has a place near enough. */
+  private placeStop(place: string, purpose: StopPurpose, target: readonly [number, number], walks: readonly Float64Array[], allowed: (cell: number) => boolean) {
+    const { building, lattice } = this;
+    const floor = this.floorOf.get(place)!;
+    const side = this.side.get(place)!;
+    const corridors = this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
+    const shapes = STOP_SHAPES[purpose] ?? AMPLE;
+    const high = TALL_STOPS.has(purpose) && floor < this.floors ? 2 : 1;
+    let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
+    const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
+    const most = Math.max(...wanted.map(({ cells }) => cells.length));
+    // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
+    for (const [group, floorsHigh] of [...(high > 1 ? [[wanted, high] as const] : []), [wanted, 1] as const, [LEAST, 1] as const]) {
+      for (const shape of group) {
+        const bias = 0.7 * (most - shape.cells.length);
+        for (const anchor of this.region) {
+          if (!this.isAnchor(anchor, side)) continue;
+          const [a, b] = [lattice.a(anchor), lattice.b(anchor)];
+          const near = Math.hypot(a - target[0], b - target[1]);
+          if (best && near + bias - 2.5 >= best.score) continue;
+          const cells = this.fit(shape, a, b, floor, floorsHigh);
+          if (!cells || !this.mayStand(place, cells)) continue;
+          const raised = cells.filter((cell) => !building.isRoomy(floor, cell)).length;
+          const walk = walks.reduce((sum, steps) => sum + Math.min(...cells.map((cell) => steps[cell])), 0);
+          if (walk === Infinity) continue;
+          const isByCourt = BY_COURT.has(purpose) && cells.some((cell) => lattice.neighbours[cell].some((n) => n >= 0 && building.isFree(floor, n) && !building.curtain[n] && !building.isRoomy(floor, n)));
+          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) + 1.5 * this.request.rng();
+          if (best && score >= best.score) continue;
+          if (cells.every(allowed) && this.leavesSpace(cells, floor, corridors)) best = { score, shape, cells, anchor, floorsHigh };
+        }
+      }
+      if (best) break;
+    }
+    if (!best) throw new DeadEnd(`no space for the ${purpose}`);
+    this.put(best.shape, best.cells, best.anchor, 'destinationRoom', floor, best.floorsHigh, place);
+    if (purpose !== 'chapel') return;
+    // West is the end away from the apse, or whichever end of a plain room is nearer to where one comes from.
+    const { cells, shape } = best;
+    const [as, bs] = [cells.map(lattice.a), cells.map(lattice.b)];
+    const long = Math.max(...as) - Math.min(...as) > Math.max(...bs) - Math.min(...bs) ? lattice.a : lattice.b;
+    const [first, last] = [Math.min(...cells.map(long)), Math.max(...cells.map(long))];
+    const ends = [first, last].map((at) => cells.filter((cell) => long(cell) === at));
+    const near = (end: readonly number[]) => Math.min(...end.flatMap((cell) => walks.map((steps) => steps[cell])), Infinity);
+    this.enteredAt.set(place, shape.octagons ? ends[ends[0].length === 1 ? 1 : 0] : near(ends[0]) <= near(ends[1]) ? ends[0] : ends[1]);
   }
 
   // The middle path of a mirrored castle. It can only run along the mirror line, so its places stand in a row there.
@@ -824,7 +895,9 @@ export class LayoutMaker {
         const walkUp = this.walkFrom(floor === 1 ? building.rooms[this.gateHall].cells : [start], floor);
         const walkOn = floor + 1 === this.floors ? this.walkFrom(building.rooms[this.topRoom].cells, this.floors) : null;
         const others = building.withImages([...[...sites.values()].map((site) => site.at), ...building.stairwells.flatMap(({ cells, from, to }) => (from <= floor && to > floor ? [cells[4]] : []))]);
-        const wanted = Math.max(5 + this.request.rng() * 8, 1.5 * mostHere);
+        const crew = this.crewOn(path, floor);
+        // Where one of the crew only goes up, the next stair is near. A stop needs some space between the two.
+        const wanted = crew && floor > crew.from && floor < crew.to ? 2 + 4 * this.pathPlaces[path][floor].filter((id) => this.stops.has(id)).length + this.request.rng() * 2 : Math.max(5 + this.request.rng() * 8, 1.5 * mostHere);
         const straight = this.request.rng() < 0.25;
         let best: { score: number; add: () => StairSite } | null = null;
         const consider = (cells: number[], arrives: number, foot: number, head: number, kind: 'spiral' | 'straight') => {
@@ -1009,6 +1082,8 @@ export class LayoutMaker {
     let sum = 0;
     lines.forEach(([p, q], i) => {
       for (const [r, s] of lines.slice(i + 1)) if (turn(p, q, r) !== turn(p, q, s) && turn(r, s, p) !== turn(r, s, q)) sum += 6;
+      const crew = this.crewOn(paths[i], floor);
+      if (crew && floor > crew.from) sum += this.apart(p, q);
       if (i + 1 < lines.length && this.linked.has(`${paths[i]}/${floor}`)) {
         sum += Math.min(...lines[i].flatMap((one) => lines[i + 1].map((other) => this.apart(one, other))));
       }
@@ -1160,7 +1235,7 @@ export class LayoutMaker {
     /** The cells a place could still be: its room's, or those of its corridor between the junctions already chosen. */
     const ownCandidates = (id: string): number[] => {
       const room = this.placeRooms.get(id);
-      if (room !== undefined) return this.building.rooms[room].cells;
+      if (room !== undefined) return this.enteredAt.get(id) ?? this.building.rooms[room].cells;
       const { stretch: { cells, at }, index } = junctions.get(id)!;
       const chosen = at[index];
       if (chosen !== null) return [cells[chosen]];
@@ -1283,8 +1358,9 @@ export class LayoutMaker {
       const ids = this.pathPlaces[path][floor];
       ids.forEach((id, i) => {
         if (this.placeRooms.has(id) || this.kindOf(id) !== 'destinationRoom') return;
-        const along = (i + 1) / (ids.length + 1);
-        const aim = (axis: 0 | 1) => here[axis] + (there[axis] - here[axis]) * along + (this.request.rng() - 0.5) * 6;
+        const crew = this.stops.has(id) ? this.crewOn(path, floor) : undefined;
+        const along = crew ? this.alongFor(crew, floor, i, ids.length) : (i + 1) / (ids.length + 1);
+        const aim = (axis: 0 | 1) => here[axis] + (there[axis] - here[axis]) * along + (this.request.rng() - 0.5) * (crew ? 2 : 6);
         this.placeNear(id, [aim(0), aim(1)]);
       });
       let from = start;
@@ -1325,6 +1401,19 @@ export class LayoutMaker {
       for (const cell of cells) building.mark(floor, cell, TAKEN);
     });
     return stretches;
+  }
+
+  /** The floors that one of the crew walks on a path, if it has this one among them. */
+  protected crewOn(path: number, floor: number) {
+    return this.topology.crew?.find((own) => own.path === path && floor >= own.from && floor <= own.to);
+  }
+
+  /** How far along its floor a stop stands: by the stair that its neighbours on the way are up or down, so that the way is short. */
+  private alongFor({ from, to }: { from: number; to: number }, floor: number, i: number, count: number): number {
+    const share = (i + 1) / (count + 1);
+    // Two on one floor stand well apart, with something to pass between them.
+    const spread = count > 1 ? 0.8 : 0.4;
+    return floor === from && floor < to ? 1 - spread * (1 - share) : floor === to && floor > from ? spread * share : share;
   }
 
   /** Cells a corridor may take. On the curtain wall only its wall-walk can be used. */

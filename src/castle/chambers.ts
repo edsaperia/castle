@@ -397,20 +397,22 @@ export function purposeOf(room: Room, area: number, neighbours: ReadonlySet<Purp
 type Want = PlacedFurniture['kind'] | readonly FurnitureKind[];
 
 /** What a room of a purpose has. Without the first of them it is no such room; the rest come in order, while there is floor. */
-function wantsOf(purpose: Purpose, area: number, chance: (name: string) => number, isByCourt: boolean): Want[] {
+function wantsOf(purpose: Purpose, area: number, chance: (name: string) => number, isByCourt: boolean, as: RoomOrder['as'] = {}): Want[] {
   const isLarge = area > LARGE;
   switch (purpose) {
     case 'bedchamber': {
       const plain: Want = chance('plain bed') < 0.6 ? ['Single bed', 'Truckle bed'] : ['Truckle bed', 'Single bed'];
       const bed: Want = area < 2.2 ? ['Single bed', 'Truckle bed'] : area < SMALL && chance('small bed') < 0.45 ? plain
         : isLarge || chance('great bed') < 0.6 ? ['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed'] : ['Canopy bed', 'Single bed', 'Truckle bed'];
+      const beds = as.isAsked ? ['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed'] as const : as.hasNoFourPoster ? (typeof bed === 'string' ? [bed] : bed).filter((one) => one !== 'Four-poster bed') : bed;
       const rest: Want[] = [chance('clothes') < 0.5 ? 'Wardrobe' : 'Dresser', 'Chest', 'Washstand', 'Vanity', 'Console table', 'Truckle bed'];
-      return [bed, ...rest.map((want, i) => ({ want, by: chance(`rest ${i}`) + i * 0.08 })).sort((a, b) => a.by - b.by).map(({ want }) => want), ...(isLarge ? ['Day bed', 'Desk', 'Chess table'] as const : [])];
+      return [beds, ...rest.map((want, i) => ({ want, by: chance(`rest ${i}`) + i * 0.08 })).sort((a, b) => a.by - b.by).map(({ want }) => want), ...(isLarge ? ['Day bed', 'Desk', 'Chess table'] as const : [])];
     }
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
     case 'bath room': return ['Bath', 'Folding screen', 'Washstand', 'Console table', 'Chest', ...(isLarge ? ['Day bed', 'Vanity'] as const : [])];
-    case 'games room': return [chance('game') < 0.5 ? ['Card table', 'Chess table'] : ['Chess table', 'Card table'], 'Console table', ...(area > 4.5 ? ['Chess table'] as const : []), 'Day bed', 'Globe', 'Dresser'];
+    case 'games room': if (as.isAsked) return ['Chess table', 'Chess table', 'Console table', 'Day bed', 'Globe', 'Card table'];
+      return [chance('game') < 0.5 ? ['Card table', 'Chess table'] : ['Chess table', 'Card table'], 'Console table', ...(area > 4.5 ? ['Chess table'] as const : []), 'Day bed', 'Globe', 'Dresser'];
     case 'parlour': return ['Day bed', 'Console table', 'Dresser', 'Chess table', 'Globe', 'Day bed'];
     case 'store room': {
       const goods = (['Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood', 'Chest'] as const).map((want, i) => ({ want, by: chance(`goods ${i}`) })).sort((a, b) => a.by - b.by).map(({ want }) => want);
@@ -418,7 +420,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
     }
     case 'kitchen': return ['Kitchen hearth', 'Work table', 'Bread oven', 'Pan rack', 'Dresser', ...(isByCourt ? ['Water butt'] as const : []), 'Barrels', 'Pan rack', 'Sacks',
       ...(isLarge ? ['Work table', 'Crates', 'Firewood', 'Bottle rack', 'Sacks', 'Dresser', 'Work table', 'Barrels'] as const : [])];
-    case 'library': return ['Tall bookcase', 'Reading table', 'Bookcase and ladder', 'Tall bookcase', 'Globe', 'Tall bookcase', 'Lectern', ...(isLarge ? ['Reading table', 'Desk'] as const : []),
+    case 'library': return [...(as.isAsked ? ['Tall bookcase', 'Tall bookcase'] as const : []), 'Tall bookcase', 'Reading table', 'Bookcase and ladder', 'Tall bookcase', 'Globe', 'Tall bookcase', 'Lectern', ...(isLarge ? ['Reading table', 'Desk'] as const : []),
       ...Array.from({ length: Math.round(area * 0.8) }, () => 'Tall bookcase' as const)];
     case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
   }
@@ -447,12 +449,14 @@ export interface RoomOrder {
   room: string;
   /** Whether it has a lamp. A room without one has candles where it can. */
   isLit: boolean;
+  /** For a castle that a heist's plan asked for rooms: whether this is one, or whether it has another best bedchamber than this. */
+  as?: { isAsked?: boolean; hasNoFourPoster?: boolean };
   /** The room's own choices. */
   chance(name: string): number;
 }
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, isLit, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, isLit, as, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
@@ -493,9 +497,9 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
   }
 
   const second = floor.area > VAST ? BESIDES[purpose] : undefined;
-  const first = wantsOf(purpose, floor.area, chance, isByCourt);
+  const first = wantsOf(purpose, floor.area, chance, isByCourt, as);
   const full = FULLER[purpose] ?? FULL;
-  [...first, ...(second ? wantsOf(second, floor.area, chance, isByCourt) : [])].forEach((want, i) => {
+  [...first, ...(second ? wantsOf(second, floor.area, chance, isByCourt, { hasNoFourPoster: as?.hasNoFourPoster }) : [])].forEach((want, i) => {
     // Its second purpose brings only what is not there yet.
     if (i >= first.length && placed.some(({ kind }) => (typeof want === 'string' ? want === kind : want.some((one) => one === kind)))) return;
     if (i > 0 && (!placed.length || placed.length >= most || floor.fullness > full)) return;

@@ -211,6 +211,8 @@ class Dresser {
   }
 
   private hasVault(room: Room): boolean {
+    // A four-poster bed is too high to stand under one.
+    if (room.purpose === 'best bedchamber') return false;
     return room.kind !== 'chamber' || this.chance(`ceiling ${room.id}`) < 0.4;
   }
 
