@@ -94,7 +94,7 @@ export function climbStart(climb: Climb): { body: Spot; camera: View } {
 }
 
 function bodyOf(run: ClimbRun, off: number): Body {
-  const { climb: { wall, holds, top }, doing, spot, time } = run;
+  const { climb: { wall, holds }, doing, spot, time } = run;
   const at = placeOn(wall, spot.u, spot.v - PAWS_UP, off);
   const out: readonly [number, number] = [Math.sin(at.yaw), Math.cos(at.yaw)];
   const onWall: Doing = { hold: { on: 'wall', out } };
@@ -121,9 +121,9 @@ function bodyOf(run: ClimbRun, off: number): Body {
     default: {
       // Over the battlements: up until the feet are on them, and then down on to the walk.
       const share = doing.kind === 'goes over' ? Math.min(1, (time - doing.began) / OVER) : 1;
-      const { arrival } = top;
+      const { arrival, v: rim } = doing.top;
       const [up, on] = [Math.min(1, share / 0.6), Math.max(0, (share - 0.45) / 0.55)];
-      const crest = top.v + metres(0.05);
+      const crest = rim + metres(0.05);
       const y = on > 0 ? crest + (arrival.y - crest) * on * on : at.y + (crest - at.y) * (1 - (1 - up) ** 2);
       return {
         x: at.x + (arrival.x - at.x) * on, y, z: at.z + (arrival.z - at.z) * on, yaw: arrival.yaw,
@@ -135,7 +135,7 @@ function bodyOf(run: ClimbRun, off: number): Body {
 
 function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   const run = startClimb(climb);
-  const { wall, top } = climb;
+  const { wall } = climb;
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
   let seen: { u: number; v: number; out: number } | undefined;
@@ -170,7 +170,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
       const [u, v] = doing.kind === 'swings' ? [climb.holds[doing.beam].u, climb.holds[doing.beam].v - metres(1.7)] : [spot.u, spot.v];
       const lead = (from: number, on: number | undefined) => (on === undefined ? 0 : Math.max(-CAMERA.ahead, Math.min(CAMERA.ahead, (on - from) * 0.5)));
       const isOver = doing.kind === 'goes over' || doing.kind === 'done';
-      const want = { u: isOver ? top.u : u + lead(spot.u, to?.u), v: v + CAMERA.over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)) + (isOver ? metres(1.4) : 0), out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0) };
+      const want = { u: isOver ? doing.top.u : u + lead(spot.u, to?.u), v: v + CAMERA.over + (doing.kind === 'swings' ? 0 : lead(spot.v, to?.v)) + (isOver ? metres(1.4) : 0), out: outOf(wall) + (wall.air > CAMERA.out ? clearanceAt(wall, u, v) * 0.5 : 0) };
       const share = seen ? 1 - Math.exp(-CAMERA.eases * seconds) : 1;
       seen ??= want;
       seen = { u: seen.u + (want.u - seen.u) * share, v: seen.v + (want.v - seen.v) * share, out: seen.out + (want.out - seen.out) * share };
@@ -191,7 +191,7 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
     counts: { clean: ['one clean spring', 'clean springs'], mistakes: ['one fall', 'falls'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run.isHelped); },
-    ends: top.arrival,
+    get ends() { return run.doing.kind === 'done' || run.doing.kind === 'goes over' ? run.doing.top.arrival : climb.top.arrival; },
     get others() { return guardBody(); },
     draw(stage, seconds, paws) { (view ??= createClimbView(stage, run)).draw(run, seconds, paws); },
     dispose() {

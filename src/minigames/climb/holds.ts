@@ -49,7 +49,7 @@ type Laid = { -readonly [K in keyof Hold]: Hold[K] };
 /** A wall one storey high has no room to swing. */
 const SWING_ROOM = metres(4);
 /** The last leg is so far under the top. */
-const LAST_RISE = metres(1.7);
+const LAST_RISE = metres(1.95);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
 const LEGS_APART = (LEAP * SPRING.further * 1.04) / UPHILL;
 /** No leap of the way skips more than this much of it. */
@@ -185,5 +185,7 @@ export function layHolds(wall: ClimbWall, round: Round, seed: number): Climb | u
     holds.push({ kind: rng() < own.loose ? 'loose' : 'stone', u, v, isOnWay: false });
     added++;
   }
+  // Every low place in the battlements can be gone over, by whoever is near enough under it.
+  for (const { u, v } of wall.tops) if (Math.abs(u - top.u) > metres(0.3)) holds.push({ kind: 'top', u, v, isOnWay: false });
   return { wall, round, seed, holds, top, length };
 }

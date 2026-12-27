@@ -22,10 +22,10 @@ export function saysNow(run: ClimbRun): string | undefined {
   if (guard && Math.abs(guard.u - run.spot.u) < GUARD.hears * 1.2) return 'His light’s on you. Hang still.';
   if (doing.kind === 'falls') return undefined;
   if (doing.kind === 'lies') return 'Back on a ledge. Up you get.';
-  if (latest('short')) return 'Too far for a plain leap.';
   if (doing.kind === 'swings') return 'Let go when the far hold lights up.';
   if (doing.kind === 'holds') {
     const { kind } = climb.holds[doing.hold];
+    if (latest('too far')) return run.aim?.needsSpring ? 'Too far, but for a clean spring.' : 'Too far from here.';
     if (latest('nothing')) return 'Nothing to hold that way.';
     if (latest('fumble')) return 'Too soon. Wait for the paws to land.';
     if (kind === 'loose' && !run.isGone(doing.hold)) return 'That stone’s loose. Don’t stay.';

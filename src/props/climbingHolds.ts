@@ -7,10 +7,10 @@ import { createRng, type Rng } from '../rng';
 import { metres } from '../scale';
 import { box, post } from './parts';
 
-const STONE = 0xd8c39a;
+const STONE = 0xf0dcae;
 const LOOSE = 0x9c7b5c;
 const CRACK = 0x2e251d;
-const SLAB = 0xe0d0ad;
+const SLAB = 0xf2e4c2;
 const MOSS = 0x7d8f4a;
 const OAK = 0x6e4c2e;
 const IRON = 0x34343a;

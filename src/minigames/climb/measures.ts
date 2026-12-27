@@ -23,8 +23,8 @@ export const LEAST_FLIGHT = 0.3;
 export const SPRING = { further: 1.32, faster: 1.2, more: 0.05, most: 4 } as const;
 /** A leap pressed far too soon, in the air, is a fumble: the paws need this long before they can leap again. */
 export const FUMBLE = 0.45;
-/** A leap at a hold that is too far falls short: it goes up at this pace, and along. */
-export const HOP = { up: metres(2.6), along: metres(1.8) } as const;
+/** A hold within so many leaps, the way the stick points, is told of as too far. */
+export const IN_SIGHT = 2;
 /** With no hold where the stick points, the paws feel about for this long. */
 export const FEEL_ABOUT = 0.35;
 /** The ring round the paws begins to close this long before they land. */

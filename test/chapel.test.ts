@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { readAddress } from '../src/castle/address';
 import { AISLE, PIECES } from '../src/castle/chapel';
+import { DEMO_RECIPE } from '../src/castle/createCastle';
 import { leftOf, direction } from '../src/architecture/plan';
 import type { Point } from '../src/grid/grid';
 import { standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 
-/** Castles as the page makes them, by seed. */
+/** Grand castles, by seed. */
 const SEEDS = [2, 3, 4];
 
 /** Whether the player, 0.125 round, can stand at a place on a floor: nothing from a step up to the head. */
@@ -14,7 +14,7 @@ const isClear = ({ level }: Standing, [x, y]: Point, floor: number) =>
 
 describe.each(SEEDS)('the chapel of castle %i', (seed) => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle(readAddress(`?seed=${seed}`).recipe, seed); });
+  beforeAll(() => { castle = standCastle(DEMO_RECIPE, seed); });
 
   const chapelOf = () => {
     const { chapel } = castle.dressed;

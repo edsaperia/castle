@@ -1,3 +1,5 @@
+import type { StopPurpose } from '../recipe/criticalRoute';
+
 /**
  * - `entrance`: where every path starts, on floor 1.
  * - `topRoom`: the special destination room on the top floor, where every path ends.
@@ -13,6 +15,8 @@ export interface Place {
   kind: PlaceKind;
   /** Floor 1 is the ground floor. */
   floor: number;
+  /** Only for a stop of a critical route: which stop it is, and what its room is to be for. */
+  stop?: { id: string; purpose: StopPurpose; isFromAbove?: boolean };
 }
 
 /** One edge of the graph. It can be walked both ways; a climb is written from its lower end to its upper end, whichever way its path goes. */
@@ -41,6 +45,8 @@ export interface Topology {
    * places it passes on the way: `upper` on the floor above, then `lower` on `floor`. Images are left out.
    */
   descents?: { path: number; floor: number; upper: string[]; lower: string[] }[];
+  /** Only with a critical route: whose each path is, and the floors that their part of it goes over. */
+  crew?: { who: string; path: number; from: number; to: number; /** Whether they come in over the wall. */ isOverWall?: boolean }[];
   /** Only with a symmetry about the castle's middle. */
   round?: RoundTopology;
 }

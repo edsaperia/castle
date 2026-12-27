@@ -23,15 +23,16 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 
 Up the castle's outside wall and over the battlements on to the wall-walk. It starts with the climber already on a ledge.
 
-**The skill:** point at a hold and press *Leap*. **Leap again just as the paws land and it is a clean spring**, which goes a third further, faster, and tires nothing; so good climbers skip holds, and go up in a third of the time that careful ones take. A white ring closes on the paws as they land: that is the moment. Pressed far too soon, in the air, it is a fumble, and the paws need a moment. A gold ring shows the hold the button goes to; a pale one, a hold that only a clean spring reaches. The stick alone reaches slowly from hold to near hold.
+**The skill:** point at a hold and press *Leap*. **Leap again just as the paws land and it is a clean spring**, which goes a third further, faster, and tires nothing; so good climbers skip holds, and go up in a third of the time that careful ones take. A white ring closes on the paws as they land: that is the moment. Pressed far too soon, in the air, it is a fumble, and the paws need a moment. A gold ring shows the hold the button goes to, in the air as well; a pale one, a hold that only a clean spring reaches. Pressed where there is nothing to hold, or it is too far, the paws feel about and stay: falls come only from what gives, from tired paws and from the rope. The stick alone reaches slowly from hold to near hold.
 
 | On the wall | |
 |---|---|
 | **stone** | a good hold; hanging on it tires the paws |
-| **ledge** | to stand and rest on; a fall ends on the last one |
+| **ledge** | to stand and rest on; a fall ends on the nearest one below |
 | **loose stone** | dark, cracked and askew; it falls a moment after it is touched, and the hole it leaves is a good hold |
 | **ivy** | slides down, and tears |
 | **beam** | the button throws the hook, and lets go of the rope again: the far hold lights up when that will carry one to it |
+| **the battlements** | every low place in them can be gone over, from any hold near enough under it |
 | **the guard** | goes by below with a lantern from round 3. Whoever moves in his light is heard: he stops and looks up |
 
 After a fall it is a little kinder: more time on loose stones and ivy, and a wider aim. After five falls, or two and a half times the par, a rope is let down from above.
@@ -55,7 +56,7 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `view.ts`, `src/props/climbingHolds.ts` | The drawing: about ten draws |
 | `words.ts` | All that is said |
 
-A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
+Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
 
 ## The shot (`src/minigames/shot/`)
 
