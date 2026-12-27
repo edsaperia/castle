@@ -4,6 +4,7 @@
 //   curl -s "localhost:4390/new?minigame=climb&round=1&seed=6&out=/tmp/a"     begins, and gives a picture
 //   curl -s "localhost:4390/do?out=/tmp/a&stick=1,0.5&press=0,0.6&for=1.2"    points the stick right and a little up, presses
 //     at 0 s and 0.6 s, for 1.2 s in all, and gives six pictures of it in one, and the words that were on the screen
+//   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -66,7 +67,7 @@ async function begin(own: URLSearchParams): Promise<string> {
 const picture = async (page: any): Promise<{ image: string; words: string }> => {
   // Two pictures on, so that what is shown is as it is now.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#jump'].map((one) => (document.querySelector(one) as HTMLElement | null)?.innerText?.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
+  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#minigame-actions:not([hidden])', '#jump'].map((one) => (document.querySelector(one) as HTMLElement | null)?.innerText?.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
   return { words, image: (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64') };
 };
 
@@ -88,6 +89,8 @@ async function play(own: URLSearchParams): Promise<string> {
   const [right, up] = (own.get('stick') ?? '0,0').split(',').map(Number);
   const moments = (own.get('press') ?? '').split(',').filter(Boolean);
   const long = Math.min(6, Math.max(0.1, Number(own.get('for') ?? 1)));
+  const act = own.get('act');
+  if (act) await page.evaluate((name: string) => (window as any).castleChecks.minigames.playing.act?.(name), act);
   const start = await page.evaluate(({ right, up, moments }: { right: number; up: number; moments: string[] }) => {
     const { playing } = (window as any).castleChecks.minigames;
     const from = playing.seconds;

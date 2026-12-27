@@ -8,6 +8,7 @@ import { PUSH } from './measures';
 import { pushFloorIn, squareAt, type PushFloor } from './place';
 import { AHEAD, makePuzzle, type Way } from './puzzle';
 import { startPush, type PushRun } from './run';
+import { createPushEars } from './sounds';
 import { createPushView, type PushView } from './view';
 import { leftOf, resultWords, saysNow, taskOf } from './words';
 
@@ -19,6 +20,7 @@ const yawOf = (floor: PushFloor, way: Way) => {
 
 export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRun; floor: PushFloor } {
   let view: PushView | undefined;
+  const ears = createPushEars(run);
   const spot = (): Spot => {
     const { moving, state, facing } = run;
     const from = squareAt(floor, moving ? moving.from.dog : state.dog);
@@ -71,6 +73,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     get verdict() { return run.result && resultWords({ ...run.result, isHelped: run.help !== undefined }, run); },
     get ends() { return spot(); },
     others: [],
+    heard: ears,
     draw(stage) { (view ??= createPushView(stage, floor, run)).draw(run); },
     dispose() {
       view?.dispose();
