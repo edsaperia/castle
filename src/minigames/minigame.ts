@@ -12,8 +12,8 @@ import type { MinigameStage } from './stage';
 
 export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch';
 
-/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
-export type Seen = View & { readonly distance?: number };
+/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
+export type Seen = View & { readonly distance?: number; readonly body?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
