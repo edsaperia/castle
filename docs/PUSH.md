@@ -66,7 +66,7 @@ asks for a little less (at least the round before's least). Every number is in `
   whose shallowest square is deepest, and comes as near as it can with every corner of every square, and the dog and the
   crates on the far row, in the picture: below the words at its top, above its foot, and out of its two lower corners,
   where on a phone 844 by 390 the stick reaches 143 px in and the small buttons start 712 px in and 215 px down. On such a
-  phone every square is at least 44 px deep in both castles the checks look at (45 px in round 5, 58 px and more in round 1).
+  phone every square is at least 44 px deep in both castles the checks look at (46 px and more in round 5, 64 px in round 1).
 - What is in sight is worked out from inside the room, all round (`View.sightFrom`), and not from the camera, which is far
   outside it.
 
@@ -117,7 +117,7 @@ each with a key. The push's are *Again* and *Undo*; the others have none.
 
 ## What it costs
 
-Finding a floor takes 0.05 to 0.5 s on a computer, round 5 the longest, since it looks past the rooms rounds 1 and 3 took;
+Finding a floor takes 0.04 to 0.4 s on a computer, round 5 the longest, since it looks past the rooms rounds 1 and 3 took;
 making the puzzle under 0.6 s; both once, at the start.
 
 ## Checks
