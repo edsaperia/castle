@@ -13,7 +13,8 @@ import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
-import { dressCastle, type DressedCastle } from './dressCastle';
+import { LEAST_FLOORS } from './climbWindow';
+import { climbWindowOf, dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
 import type { Block, Furnishing } from './furnish';
@@ -73,13 +74,18 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
- * most of its heist. A small castle may never have.
+ * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+  let spare: FloorPlan | undefined;
   for (let next = seed, tried = 1; ; tried++) {
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
-    if (tried >= HEIST.castlesTried || beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) return plan;
+    if (beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
+      if (plan.floors.length < LEAST_FLOORS || climbWindowOf(plan)) return plan;
+      spare ??= plan;
+    }
+    if (tried >= HEIST.castlesTried) return spare ?? plan;
     next = plan.seed + 1;
   }
 }
