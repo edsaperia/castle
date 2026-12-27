@@ -22,6 +22,7 @@ const NEAR: Readonly<Record<string, Pick<Table, 'at' | 'outfit'>>> = {
   mousehold: { at: 'barn', outfit: 1 },
   houndsmoor: { at: 'shepherds', outfit: 3 },
   goosemere: { at: 'harbour', outfit: 3 },
+  'peacock-bridge': { at: 'inn', outfit: 4 },
 };
 
 /** The table for the campaign's castle of that id, or the one for any other. */

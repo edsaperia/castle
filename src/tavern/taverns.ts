@@ -3,7 +3,7 @@
 import type { Strengths } from './lights';
 import type { Place } from './places';
 
-export type TavernName = 'barn' | 'corner' | 'shepherds' | 'harbour';
+export type TavernName = 'barn' | 'corner' | 'shepherds' | 'harbour' | 'inn';
 
 export interface TavernLook {
   /** What is to be seen, for whoever cannot see it. */
@@ -21,5 +21,6 @@ export const TAVERNS: Readonly<Record<TavernName, TavernLook>> = {
   corner: { words: 'A smoky corner of a tavern at night', burns: { candle: 2.1, fire: 0.5, moon: 1.6 }, fire: [1, 0.36, 0.1], flickers: 1 },
   shepherds: { words: 'A whitewashed inn on a moor at night, with a good fire, and a sheep by it with a wolf’s teeth', burns: { candle: 2, fire: 0.9, moon: 1.5 }, fire: [1, 0.44, 0.15], flickers: 1 },
   harbour: { words: 'A fishermen’s inn over the water at night, with a curtain that an ear trumpet comes through, and a seal in a hatch in the floor', burns: { candle: 2.1, fire: 0.9, moon: 2 }, fire: [1, 0.55, 0.22], flickers: 0.3 },
+  inn: { words: 'A coaching inn at night, with a fire, socks drying over it, and a tortoise in a coachman’s hat asleep on a trunk', burns: { candle: 2, fire: 1, moon: 1.4 }, fire: [1, 0.4, 0.13], flickers: 1 },
 };
 export const TAVERN_NAMES = Object.keys(TAVERNS) as TavernName[];
