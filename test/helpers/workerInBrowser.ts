@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const scope = 'https://example.test/castle/';
 const types: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', png: 'image/png' };
 type Handler = (event: object) => void;
 
 /**
- * A browser's side of a service worker: its caches, and a network that serves a built folder at /castle/.
- * Each `start` runs the service worker that the folder holds, as a browser does after a deploy.
+ * A browser's side of a service worker: its caches, and a network that serves a built folder at /castle/, or at `base`.
+ * Each `start` runs the service worker that the folder holds, as a browser does after a deploy. Two sites at one address
+ * share their caches: the `stores` of the one are given to the other.
  */
-export function createBrowser(folder: string) {
-  const stores = new Map<string, Map<string, Response>>();
+export function createBrowser(folder: string, base = '/castle/', stores = new Map<string, Map<string, Response>>()) {
+  const scope = `https://example.test${base}`;
   const network = {
     folder,
     online: true,

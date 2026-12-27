@@ -12,12 +12,14 @@ import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { withGames } from './heist/games';
 import { findBatFlight, startsFlown, withFlight } from './heist/batFlight';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './heist/openingClimb';
+import { markHeist } from './heist/mode';
 import { called, floorName, marksOf, nameRooms } from './heist/places';
 import { linesAlong } from './heist/guide';
 import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
 import { createMeshLevel } from './player/meshLevel';
 import { METRES_PER_UNIT } from './scale';
+import { SITE } from './site/site';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const [crewList, seedInput, status, timeline, list, problemsList, play] = [find('#crew'), find<HTMLInputElement>('#seed'), find('#status'), find('#timeline'), find('#beats'), find('#problems'), find<HTMLAnchorElement>('#play')];
@@ -54,8 +56,7 @@ function show(seed: number) {
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));
-    params.set('heist', '');
-    play.href = `./?${params.toString().replace('heist=', 'heist')}`;
+    play.href = `./?${markHeist(params, true, SITE).toString().replace('heist=', 'heist')}`;
     status.textContent = `Castle ${dressed.plan.seed}${dressed.plan.seed !== seed ? ` (the first with a plan from ${seed})` : ''}: ${plan.beats.length} beats, ${clock(total)} in all. Made in ${((performance.now() - began) / 1000).toFixed(1)} s.`;
     plan.beats.forEach((beat, i) => {
       const place = names.get(beat.where.room)!;
