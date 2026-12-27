@@ -17,8 +17,8 @@ import { GUARD_MODELS } from './houses';
 
 /** How long a thing takes from his hand to where he puts it, and back. */
 const HANDS_OVER = 0.16;
-/** What his lantern lights of him, in the dark. */
-const LANTERN_LIGHTS = 0.85;
+/** What his lantern lights of him. He has one only in the dark, where the sky's own light would leave him blue. */
+const LANTERN_LIGHTS = 0.5;
 /** The middle of the flame, under the bone that his hand has the ring by, in metres. */
 const FLAME = -0.2;
 const GONE = 1e-4;
@@ -115,7 +115,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
       bones.treat.scale.setScalar(acting.showsTreat ? 1 : GONE);
       material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
-      byLantern.value = body.hasLantern ? LANTERN_LIGHTS * (1 - Math.min(1, light) ** 2) : 0;
+      byLantern.value = body.hasLantern ? LANTERN_LIGHTS : 0;
       figure.object.updateMatrixWorld(true);
     },
     at: (bone, into) => bones[bone].getWorldPosition(into),
