@@ -3,12 +3,14 @@
 // picture; other parts of the heist call `cue` for a short sound (the names are in game/cues.ts).
 import type { Plan } from '../heist/plan';
 import { behind, type Clock } from '../heist/clock';
+import type { TavernAir } from '../sounds/tavernAir';
 import { cuesFor, type CueName, type Cues } from './game/cues';
-import { performHeist } from './game/scenes';
+import { FLIGHT_SECONDS, openingScore, performOpening, type OpeningScore } from './game/opening';
+import { performHeist, SCENES } from './game/scenes';
 import { scoreFor, type Moment, type Score } from './game/score';
 import { CREW, GAME_MUSIC, type Crew } from './game/tunes';
 import type { Performance } from './perform';
-import { createMusicPlayer, type MusicPlayer } from './player';
+import { BEGINS_AFTER, createMusicPlayer, type MusicPlayer } from './player';
 
 /** What the castle plays: *On Soft Paws* (Ed, 2026-12-27, for now). */
 export const CASTLE_MUSIC = GAME_MUSIC[0];
@@ -58,7 +60,27 @@ export function momentOf({ isOn, plan, clock, room }: HeistToHear): { readonly m
   return { moment: isAtCrown ? 'crown room' : 'in play', behind: late };
 }
 
+/** The music before a heist, told by whoever shows the tavern and the flight. */
+export interface OpeningMusic {
+  /**
+   * The tavern is shown: a small band in the corner, the fire and a few voices, for as long as it lasts. All of it is made
+   * at once, and heard from the first tap. `flight` is how long the flight will be, in seconds, if that is known.
+   */
+  tavern(known?: { readonly flight?: number }): void;
+  /** The candle is blown out: the band stops dead, and the fire goes on. */
+  candleOut(): void;
+  /** The flight begins, and the fox will be on the wall in so many seconds, on the last hit. */
+  flight(seconds?: number): void;
+  /** The fox is on the wall, or the flight was cut short, and then straight to the hit. The heist's music takes over. */
+  landed(): void;
+  /** The tavern is left, with no heist. */
+  end(): void;
+  /** Whether it is going on, and so whether a tap should let sound out. */
+  readonly isOn: boolean;
+}
+
 export interface HeistMusic {
+  readonly opening: OpeningMusic;
   /** Once a picture, with the animal the player is seen as. */
   follow(heist: HeistToHear, animal: string): void;
   /** A short sound, in time with the music and in tune with it. Nothing, if there is no music. */
@@ -69,7 +91,8 @@ export interface HeistMusic {
   readonly heard: string | undefined;
 }
 
-export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer({ onSilent: 'quiet' })): HeistMusic {
+/** `air` is the tavern's fire and voices; `clock` gives the time in seconds. */
+export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer({ onSilent: 'quiet' }), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
   let settings = readMusic(store);
   let score: Score | undefined;
   let cues: Cues | undefined;
@@ -81,31 +104,102 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
   const performances = new Map<Crew, readonly Performance[]>();
   const played = (own: Crew) => performances.get(own) ?? performances.set(own, performHeist(CASTLE_MUSIC, seed, own)).get(own)!;
   player.setVolume(settings.volume);
+  air?.setVolume(settings.volume);
   player.onChange = (state) => { if (state === 'stopped') isOver = true; };
+
+  /** The opening, while it lasts: what is shown, and how long the flight is and when it began. */
+  let opening: { at: 'tavern' | 'dark' | 'flight'; score: OpeningScore; seconds: number; began: number } | undefined;
+  /** The opening is over, and its music goes on until the heist can say what comes next. */
+  let isHandingOver = false;
+  let handed: OpeningScore | undefined;
+  const openWith = (seconds: number) => openingScore(performOpening(CASTLE_MUSIC, seed, seconds - BEGINS_AFTER));
+
+  /** Plays the tavern, if it is shown and sound is let out. */
+  function playTavern() {
+    if (opening?.at !== 'tavern' || !settings.isOn) return;
+    air?.begin();
+    player.setPlace('corner');
+    if (player.isAwake) player.play(opening.score);
+    else player.prepare(opening.score);
+  }
+  player.onAwake = playTavern;
+
+  const before: OpeningMusic = {
+    get isOn() { return opening !== undefined; },
+    tavern({ flight = FLIGHT_SECONDS } = {}) {
+      hush();
+      opening = { at: 'tavern', score: openWith(flight), seconds: flight, began: 0 };
+      playTavern();
+    },
+    candleOut() {
+      if (opening) opening.at = 'dark';
+      player.stop();
+      if (settings.isOn) air?.puff();
+    },
+    flight(seconds = opening?.seconds ?? FLIGHT_SECONDS) {
+      if (!opening || opening.seconds !== seconds) opening = { at: 'flight', score: openWith(seconds), seconds, began: 0 };
+      opening.at = 'flight';
+      opening.began = clock();
+      opening.score.from = 'flight';
+      air?.end(2);
+      if (!settings.isOn || !player.isAwake) return;
+      player.setPlace('corner');
+      player.play(opening.score);
+      // Out of its corner, over the first bar, as everybody runs up the scale.
+      player.setPlace('here', 1.6);
+    },
+    landed() {
+      if (!opening) return;
+      const { score: own, seconds, began, at } = opening;
+      const isEarly = at !== 'flight' || clock() - began < seconds - 0.4;
+      opening = undefined;
+      air?.end(0.5);
+      player.setPlace('here', isEarly ? 0 : 0.1);
+      if (!settings.isOn || !player.isAwake) return;
+      if (isEarly) {
+        own.from = 'landing';
+        player.play(own);
+      }
+      [isHandingOver, isOver, handed] = [true, false, own];
+    },
+    end() {
+      opening = undefined;
+      air?.end(1);
+      hush();
+      player.setPlace('here');
+    },
+  };
 
   function hush() {
     if (player.isPlaying) player.stop();
-    [score, isOver] = [undefined, false];
+    [score, isOver, isHandingOver] = [undefined, false, false];
   }
 
   return {
+    opening: before,
     get settings() { return settings; },
     get heard() {
       const at = player.position();
-      return at && score?.performances[at.which]?.theme.sections[0].name;
+      return at && (score ?? opening?.score ?? handed)?.performances[at.which]?.theme.sections[0].name;
     },
     set(change) {
       settings = { ...settings, ...change };
       saveMusic(store, settings);
       player.setVolume(settings.volume);
-      if (!settings.isOn) hush();
+      air?.setVolume(settings.volume);
+      if (!settings.isOn) {
+        air?.end(0.3);
+        hush();
+      } else if (change.isOn) playTavern();
     },
     cue(name) {
       if (cues && player.isPlaying) player.cue((step) => cues!.at(name, step));
     },
     follow(heist, animal) {
+      // Until the opening is over, it says what is played.
+      if (opening) return;
       const now = settings.isOn ? momentOf(heist) : undefined;
-      if (!now) return hush();
+      if (!now) return settings.isOn && isHandingOver && heist.isOn ? undefined : hush();
       const { clock, plan } = heist;
       // Started again: the band may play again too.
       if (clock.state === 'waiting' || clock.state === 'running') isOver = false;
@@ -115,7 +209,10 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
           who = next;
           cues ??= cuesFor(CASTLE_MUSIC, seed);
           score = scoreFor(played(who), now.moment, now.behind, cues.all);
-          player.play(score);
+          // From the opening's last bars straight on to the road, with no gap.
+          if (isHandingOver && player.isPlaying) player.turnTo(score, { which: SCENES.road, bar: -1 });
+          else player.play(score);
+          isHandingOver = false;
         } else if (next !== who) {
           who = next;
           score.recast(played(who));
@@ -152,13 +249,4 @@ export function setUpMusicControls(area: HTMLElement, music: HeistMusic): void {
   });
   slider.addEventListener('change', () => slider.blur());
   show();
-}
-
-/**
- * Wakes the player at every tap or key, for as long as it is wanted: the first lets sound out, and a later one brings it
- * back after a call or an alarm has taken it. A browser counts a lift, a click or a key as the player's own doing, and
- * not the first touch.
- */
-export function wakeOnTouch(player: MusicPlayer, isWanted: () => boolean, page: EventTarget = window): void {
-  for (const kind of ['pointerup', 'touchend', 'click', 'keydown']) page.addEventListener(kind, () => { if (isWanted()) player.wake(); }, { capture: true, passive: true });
 }

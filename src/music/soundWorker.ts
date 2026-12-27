@@ -10,22 +10,25 @@ export interface SoundsWanted {
   readonly request: number;
   readonly rate: number;
   readonly sounds: readonly Sound[];
-  readonly room: boolean;
 }
+/** Asks for the room's echo, at the mixer's own rate. */
+export interface RoomWanted { readonly room: number }
 export type SoundsMade =
   | { readonly request: number; readonly key: string; readonly samples: Float32Array<ArrayBuffer>; readonly rate: number }
-  | { readonly request: number; readonly echo: readonly [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] }
+  | { readonly echo: readonly [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] }
   | { readonly request: number; readonly done: true };
 
 const post = (message: SoundsMade, buffers: ArrayBuffer[] = []) => self.postMessage(message, { transfer: buffers });
 let latest = 0;
 
-self.onmessage = async ({ data: { request, rate, sounds, room } }: MessageEvent<SoundsWanted>) => {
-  latest = request;
-  if (room) {
-    const echo = roomEcho(rate) as [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
-    post({ request, echo }, echo.map(({ buffer }) => buffer));
+self.onmessage = async ({ data }: MessageEvent<SoundsWanted | RoomWanted>) => {
+  if ('room' in data) {
+    const echo = roomEcho(data.room) as [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
+    post({ echo }, echo.map(({ buffer }) => buffer));
+    return;
   }
+  const { request, rate, sounds } = data;
+  latest = request;
   let since = performance.now();
   for (const sound of sounds) {
     const own = playerOf(sound.instrument).isDark ? rate / 2 : rate;

@@ -36,6 +36,10 @@ There are two layers, for nothing must be missing behind the crew or the table: 
 | `tavernPage.ts`, `tavern.css` | The page |
 | `pictures/` | Made by the scripts; not to be edited |
 
+## Its sound
+
+The theme as a band in the corner plays it, the fire, and a few people talking, from the first tap: [MUSIC.md](MUSIC.md), *The opening*, which also has the calls for the candle and the flight.
+
 ## Making the pictures again
 
 After a change to `room.py`, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes on four cores.
