@@ -1,4 +1,7 @@
 import { carriedCells, CHANNEL_ANGLE, CHANNEL_REACH, channelFor, joined, piersInChannel, type ChannelPlan } from './channel';
+import { answerCritical } from './criticalAnswer';
+import { floorsFor } from '../topology/criticalStops';
+import { withWaysIn, type CriticalRoute, type CriticalStop, type StopPurpose } from '../recipe/criticalRoute';
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { isMirror, MOTIONS, sectorPaths } from '../symmetry/symmetry';
@@ -12,7 +15,7 @@ import { fillIn } from './fillIn';
 import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
 import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
-import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
+import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { CLOSET, layRoomsOnRoutes } from './routeRooms';
 import { vary } from './vary';
@@ -58,6 +61,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
     throw new Error(`The footprint’s radius must be from ${SMALLEST_FOOTPRINT} to ${LARGEST_FOOTPRINT} units. This one is ${radius}.`);
   }
+  if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge });
   const topology = createTopology(reading.recipe, seed);
   const effort = { left: searches };
   // Looking for places for grand things is work too, and counts as so many searches.
@@ -74,6 +78,83 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
   throw new NoFloorPlan(`No floor plan was found for this recipe with seed ${seed}. Try another seed, or fewer paths or other destination rooms`
     + `${grandWork > 0 ? ', or fewer great towers, stairwells, arches or times to go down' : ''}.`);
 }
+
+/** So many tries with everything that is asked for, and then after each one that fails so many stops are given up: more and more, for the time it takes. */
+const TRIES = 2;
+const GIVEN_UP = [1, 2, 4];
+/** And so many with nothing left but what the plan can't do without. */
+const TRIES_OF_MUSTS = 4;
+/** Stops with rooms on the ground floor, those two storeys high counting for more. */
+const MOST_ON_GROUND = 4;
+
+/**
+ * Lays out a castle round a critical route. What the castle has no place for is given up a stop at a time, the last that
+ * the plan *would like* first and the *musts* last, so that there is a castle wherever there would be one without.
+ */
+function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed: number, { radius, searches, edge }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
+  const asked = withWaysIn(original);
+  const dropped = new Map<string, string>();
+  const floors = new Map<string, number>();
+  const drop = (id: string, why: string) => dropped.set(id, why);
+  const isRound = !['none', 'mirror'].includes(routeSymmetry(recipe));
+  const most = isRound ? 0 : routeSymmetry(recipe) === 'mirror' ? Math.floor(recipe.pathsToTopRoom / 2) : recipe.pathsToTopRoom;
+  [...new Set(asked.stops.map(({ who }) => who))].slice(most).forEach((who) => {
+    for (const stop of asked.stops) {
+      if (stop.who === who && !ENDS.has(stop.purpose)) drop(stop.id, isRound ? 'A castle that is the same all round its middle has no path of its own for anybody.' : `The castle has paths for ${most} of the crew only.`);
+    }
+  });
+  // The ground floor has the gate hall, every path's first stair and the courts besides, so a full one is hardly ever found.
+  for (const who of new Set(asked.stops.map((stop) => stop.who))) {
+    const own = asked.stops.filter((stop) => stop.who === who);
+    floorsFor(own, asked.ways, recipe.floors).forEach((floor, i) => floors.set(own[i].id, floor));
+  }
+  const sizeOf = ({ purpose }: CriticalStop) => (TALL_STOPS.has(purpose) ? 1.5 : 1);
+  const onGround = asked.stops.filter(({ id, purpose }) => !dropped.has(id) && !FOUND_LATER.has(purpose) && floors.get(id) === 1).sort((x, y) => Number(y.rank === 'must') - Number(x.rank === 'must'));
+  onGround.reduce((full, stop) => {
+    if (full + sizeOf(stop) <= MOST_ON_GROUND) return full + sizeOf(stop);
+    drop(stop.id, `The ground floor had no space for the ${stop.purpose} with all the rest.`);
+    return full;
+  }, 0);
+  const effort = { left: searches };
+  let spare: FloorPlan | undefined;
+  for (let round = 0; ; round++) {
+    const stops = asked.stops.filter(({ id }) => !dropped.has(id));
+    const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
+    if (leastFirst.length === 0) break;
+    const left = new Set(stops.map(({ id }) => id));
+    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)) } };
+    const topology = createTopology(own, seed);
+    try {
+      for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
+        const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES_OF_MUSTS, effort);
+        if (!plan || (canCross(recipe) && findCrossings(plan).length === 0)) continue;
+        const answered = withAnswer(plan, topology);
+        // Such as a room to come into from above that has been built round since. The cellar's passage no try can bring.
+        const isShort = answered.critical!.stops.some(({ given, asked: { id, rank, wayIn } }) => !given && rank === 'must' && wayIn !== 'underneath' && !dropped.has(id));
+        if (!isShort) return answered;
+        spare ??= answered;
+      }
+    } catch (error) {
+      if (!(error instanceof OutOfEffort)) throw error;
+    }
+    if (spare) return spare;
+    if (effort.left <= 0) break;
+    for (const { id, purpose } of leastFirst.filter(({ rank }) => rank === leastFirst[0].rank).slice(0, GIVEN_UP[Math.min(round, GIVEN_UP.length - 1)])) drop(id, `The castle had no space for the ${purpose} with all the rest.`);
+  }
+  // The castle as it is without. Its own rooms and ways may still do for some of what was asked.
+  for (const { id, purpose } of asked.stops) if (!FOUND_LATER.has(purpose) && !dropped.has(id)) drop(id, 'There was no castle with all of it.');
+  return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
+
+  function withAnswer(plan: FloorPlan, topology: Topology): FloorPlan {
+    const critical = answerCritical(plan, asked, topology, dropped);
+    // Each is answered as it was asked.
+    return { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
+  }
+}
+
+/** Stops that every castle has, and those that are found on a finished one. */
+const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route
@@ -116,8 +197,12 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     let { building } = layout;
     const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
     const isHalf = topology.mirror !== null;
+    // They keep their walls for what they are for, and have no more doors than the way needs.
+    const closed = new Set(topology.places.flatMap(({ id, stop }) => (stop ? [id] : [])));
+    const onWall = topology.crew?.find(({ isOverWall }) => isOverWall);
+    const fromWall = onWall && new Set(topology.paths[onWall.path].slice(1, -1));
     const fillWhole = () => {
-      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings };
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
       const undo = building.remember();
       for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
         try {
@@ -136,7 +221,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
       if (isHalf) building = unfold(building, walls, topology.mirror!);
       const ofTowers = new Set(building.towers.flatMap(({ cells }) => cells));
       if (degree === 'core') core = new Set([...layout.core].filter((cell) => walls.inside[cell] === 1 && building.blocked[cell] === 0 && !ofTowers.has(cell)));
-      if (degree === 'core') fillIn(building, { topRoom: topRoom(), sizes: recipe.roomSizes, within: core }, rng);
+      if (degree === 'core') fillIn(building, { topRoom: topRoom(), sizes: recipe.roomSizes, within: core, closed }, rng);
       else if (recipe.roomSizes !== 'usual') layRoomsOnRoutes(building, recipe.roomSizes, rng);
       building.endSymmetry();
       building.blocked.fill(0);
@@ -212,12 +297,14 @@ class Writer {
     const id = (cell: number) => cellId(lattice, cell);
     const counts = new Map<RoomKind, number>();
     const rooms: Room[] = [];
+    const purposes = new Map(this.topology.places.flatMap((one) => (one.stop ? [[one.id, one.stop.purpose] as const] : [])));
     /** Each draft room's id. */
     const names = building.rooms.map(({ kind, floor, floorsHigh, cells, place, connection }): string => {
       if (cells.length === 0) return '';
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
       const name = `${kind}-${counts.get(kind)}`;
-      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection });
+      const purpose = place === null ? undefined : purposes.get(place);
+      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection, ...(purpose ? { purpose } : {}) });
       return name;
     });
 
