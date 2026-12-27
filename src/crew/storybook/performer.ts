@@ -21,8 +21,8 @@ export interface Performance {
   readonly layers: readonly Layer[];
   /** Metres it is drawn away from its place, to its right, up and back, as it comes over a ledge. */
   readonly offset: readonly [number, number, number];
-  /** Radians the whole of it leans ahead and to its left, along a swinging rope, about its hold. */
-  readonly tilt: { readonly ahead: number; readonly left: number };
+  /** Radians the whole of it leans ahead and to its left, along a swinging rope, about its hold, or as it flies, about its middle. */
+  readonly tilt: { readonly ahead: number; readonly left: number; /** Metres over the feet of what it leans about, if that is not the hold on a rope. */ readonly about?: number };
   /** Radians the head turns, besides its clips. */
   readonly look: Sway;
   /** Radians the bow is raised, and from 0 to 1 how much of it there is to be seen. */
@@ -99,6 +99,8 @@ const toMetres = (units: number) => units * METRES_PER_UNIT;
 /** Paces in metres a second: standing still, and what counts as going for each clip. */
 const STILL = 0.08;
 const [WALK, RUN] = [1.4, 3.5];
+/** Metres over the feet that one leans about as it flies. */
+const MIDDLE = 0.7;
 /** How long a blink takes, and the shortest and longest waits between blinks. */
 const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
@@ -172,7 +174,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   let [upShare, sideShare, underShare, ropeShare, pulled] = [0, 0, 0, 0, 0];
   let played = 'sit';
   let playedAt = 0;
-  let tilt = { ahead: 0, left: 0 };
+  let tilt: Performance['tilt'] = { ahead: 0, left: 0 };
 
   let [carry, aim, aimUp, sinceShot] = [0, 0, 0, 10];
   let wasCarrying = false;
@@ -419,10 +421,12 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
 
     // Along the rope it swings on.
     const rope = hold?.on === 'rope' ? hold.up : undefined;
-    const [aheadTo, leftTo] = rope ? [Math.atan2(rope[2], Math.max(0.2, rope[1])), Math.atan2(-rope[0], Math.max(0.2, rope[1]))] : [0, 0];
+    const { flies } = doing;
+    const [aheadTo, leftTo] = flies ? [-flies.up / 0.85, flies.left / 0.85] : rope ? [Math.atan2(rope[2], Math.max(0.2, rope[1])), Math.atan2(-rope[0], Math.max(0.2, rope[1]))] : [0, 0];
     // Let go of, it comes upright more slowly than a rope can pull it.
-    const swings = rope ? 9 : 3.6;
-    tilt = { ahead: toward(tilt.ahead, aheadTo * 0.85, swings), left: toward(tilt.left, leftTo * 0.85, swings) };
+    const swings = rope || flies ? 9 : 3.6;
+    const about = flies ? MIDDLE : rope || Math.abs(tilt.ahead) + Math.abs(tilt.left) < 0.02 ? undefined : tilt.about;
+    tilt = { ...(about !== undefined && { about }), ahead: toward(tilt.ahead, aheadTo * 0.85, swings), left: toward(tilt.left, leftTo * 0.85, swings) };
 
     // What trails: it is left behind by a turn, a start and a rise, and swings on past a stop.
     hastened = toward(hastened, clamp((speed - lastSpeed) / seconds, -16, 16), 14);

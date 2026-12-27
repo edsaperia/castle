@@ -64,6 +64,18 @@ body.minigame-aims #minigame-now {
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
+/* Flying, the way ahead is looked for in the middle: this is beside the task, between it and the cog. */
+body.minigame-flies #minigame {
+  max-width: 262px;
+}
+
+body.minigame-flies #minigame-now {
+  top: calc(10px + var(--safe-top));
+  left: calc(284px + var(--safe-left));
+  max-width: calc(var(--drawn-wide) - 360px - var(--safe-left) - var(--safe-right));
+  transform: none;
+}
+
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
 #minigame-now.verdict {
   top: calc(136px + var(--safe-top));

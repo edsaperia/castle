@@ -48,6 +48,7 @@ export const SHOWINGS: readonly Showing[] = [
   { name: 'Creeping', at: going(metres(0.9), { crouching: true }) },
   { name: 'Jumping', at: leaps(metres(3.13), 1.6) },
   { name: 'Falling', at: (t) => ({ player: player({ y: -t, vy: metres(-6), standing: false }), up: OFF }) },
+  { name: 'Flying', at: (t) => ({ player: player({ z: -4 * t, y: -t, vy: t % 3 < 0.4 ? 1 : metres(-2), standing: false }), doing: { flies: { left: 0.6 * Math.sin(t), up: 0.35 * Math.sin(t * 0.7) } }, up: OFF }) },
   { name: 'Climbing', set: 'wall', at: (t) => ({ player: player({ y: metres(0.7) * t, standing: false }), doing: { hold: { on: 'wall', out: [0, 1] } }, up: OFF }) },
   { name: 'Hanging', set: 'ceiling', at: (t) => ({ player: player({ z: metres(-0.6) * t, standing: false }), doing: { hold: { on: 'ceiling' } }, up: OFF }) },
   { name: 'On the rope', set: 'rope', at: (t) => ({ player: player({ y: metres(1.2) * t, standing: false }), doing: { hold: { on: 'rope', up: [0, 1, 0], isPulled: false } }, up: OFF }) },

@@ -197,6 +197,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     view(own, seconds) {
       if (playing && !playing.result && !isHeld) {
         last = playing.camera(seconds);
+        // From somewhere far off, or somebody else, it is a cut.
+        if (before && Math.hypot(last.x - before.x, last.y - before.y, last.z - before.z) > FURTHEST_BACK) near = 0;
         if (near > 0 && before) {
           near = Math.max(0, near - seconds / COMES_IN);
           last = between(before, last, 1 - near * near * (3 - 2 * near));
