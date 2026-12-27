@@ -8,6 +8,7 @@ heard to say its words and nothing after them."""
 import json, os, re, sys, time
 import numpy as np, soundfile as sf, torch
 from qwen_tts import Qwen3TTSModel
+from hush import whispered
 from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -15,6 +16,8 @@ MODELS, FOLDER, *ONLY = sys.argv[1:]
 RATE, BATCH, TRIES = 24000, 8, 4
 # Each voice's first recording is voices/<name>.flac: what it says, and what was asked for to make it.
 VOICES = json.load(open(f'{HERE}/voices/voices.json'))
+# Said beside somebody asleep.
+WHISPERED = json.load(open(f'{HERE}/whispered.json'))
 NUMBERS = dict(zip('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 45 60'.split(), 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty forty-five sixty'.split()))
 
 def name(phrase):
@@ -67,6 +70,7 @@ while left:
     torch.manual_seed(1000 * batch[0][1] + 7)
     sounds, _ = speaker.generate_voice_clone(text=[line_of(phrase)[0].upper() + line_of(phrase)[1:] for phrase, _ in batch], language=['English'] * len(batch), voice_clone_prompt=voices[who_of(batch[0][0])], max_new_tokens=90)
     owns = [trimmed(np.asarray(sound)) for sound in sounds]
+    owns = [trimmed(whispered(own, RATE)) if phrase in WHISPERED else own for (phrase, _), own in zip(batch, owns)]
     # All together first, and one by one only if that is not right.
     is_all = plain(heard(owns)) == plain(' '.join(line_of(phrase) for phrase, _ in batch))
     for (phrase, tries), own in zip(batch, owns):
