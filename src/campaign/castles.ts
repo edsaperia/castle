@@ -4,20 +4,22 @@
 import type { Wish } from '../castle/wish';
 import { CREW_NAMES, type CrewName } from '../heist/ask';
 import type { Hardness } from '../heist/hardness';
+import type { HouseName } from '../houses';
 import type { Season, TimeOfDay, Weather } from '../sky/settings';
 
-/** Whose castle it is: the animal of its guards, and on its flags. */
-export type House = 'mice' | 'bats' | 'hounds' | 'geese' | 'peacocks' | 'owls' | 'foxes';
+/** The animals of each house, as a player reads them. The house itself is in a castle's recipe: its guards, and the arms on its flags. */
+export const ANIMALS: Readonly<Record<HouseName, string>> = {
+  crumb: 'mice', dangle: 'bats', drool: 'hounds', honk: 'geese', preen: 'peacocks', hoot: 'owls', swank: 'foxes', nod: 'cats', fleece: 'sheep',
+};
 
 export interface CampaignCastle {
   /** Its name in an address, and in what is kept of the stars. */
   readonly id: string;
   readonly name: string;
-  readonly house: House;
   /** Where it stands, in a few words, for whoever cannot see the map. */
   readonly setting: string;
   /** What it asks of the generator. The rest is the page's own recipe, and gives way where it must. */
-  readonly recipe: Wish;
+  readonly recipe: Wish & { readonly house: HouseName };
   readonly sky: { readonly season: Season; readonly weather: Weather; readonly time: TimeOfDay };
   readonly hardness: Hardness;
   /** Who is locked up here, and joins the crew when it is won. */
@@ -32,39 +34,39 @@ const PLAIN = {
 /** So many paths, so many of the crew: the fox alone, then the mouse, the bat and the dachshund (`heistRecipe`). */
 export const CASTLES: readonly CampaignCastle[] = [
   {
-    id: 'mousehold', name: 'Mousehold', house: 'mice', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
-    recipe: { ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'valley', entrance: 'gatehouse' },
+    id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
+    recipe: { house: 'crumb', ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'valley', entrance: 'gatehouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {
-    id: 'belfry-crag', name: 'Belfry Crag', house: 'bats', setting: 'on a crag', frees: 'bat', hardness: 'easy',
-    recipe: { ...PLAIN, size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch' },
+    id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy',
+    recipe: { house: 'dangle', ...PLAIN, size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch' },
     sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
   },
   {
-    id: 'houndsmoor', name: 'Houndsmoor', house: 'hounds', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual',
-    recipe: { ...PLAIN, size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', siteKind: 'valley', entrance: 'gatehouse' },
+    id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual',
+    recipe: { house: 'drool', ...PLAIN, size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', siteKind: 'valley', entrance: 'gatehouse' },
     sky: { season: 'autumn', weather: 'overcast', time: 'night' },
   },
   {
-    id: 'goosemere', name: 'Goosemere', house: 'geese', setting: 'in its own water', hardness: 'usual',
-    recipe: { ...PLAIN, size: 20, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', siteKind: 'valley', entrance: 'moat' },
+    id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual',
+    recipe: { house: 'honk', ...PLAIN, size: 20, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', siteKind: 'valley', entrance: 'moat' },
     sky: { season: 'spring', weather: 'clear', time: 'dawn' },
   },
   {
-    id: 'peacock-bridge', name: 'Peacock Bridge', house: 'peacocks', setting: 'across a river', hardness: 'usual',
-    recipe: { ...PLAIN, size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
+    id: 'peacock-bridge', name: 'Peacock Bridge', setting: 'across a river', hardness: 'usual',
+    recipe: { house: 'preen', ...PLAIN, size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {
-    id: 'owlscar', name: 'Owlscar', house: 'owls', setting: 'across a gorge, in falling snow', hardness: 'hard',
-    recipe: { ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, roomSizes: 'large', stairwells: 1, curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
+    id: 'owlscar', name: 'Owlscar', setting: 'across a gorge, in falling snow', hardness: 'hard',
+    recipe: { house: 'hoot', ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, roomSizes: 'large', stairwells: 1, curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
     sky: { season: 'winter', weather: 'snow', time: 'night' },
   },
   {
     // With all the grand things of the page's own recipe that two rings of walls leave space for.
-    id: 'foxhall', name: 'Foxhall', house: 'foxes', setting: 'on a crag, within two rings of walls', hardness: 'hard',
-    recipe: { loot: 'everyRound', size: 28, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
+    id: 'foxhall', name: 'Foxhall', setting: 'on a crag, within two rings of walls', hardness: 'hard',
+    recipe: { house: 'swank', loot: 'everyRound', size: 28, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
     sky: { season: 'autumn', weather: 'storm', time: 'night' },
   },
 ];

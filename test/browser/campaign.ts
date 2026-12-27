@@ -98,11 +98,12 @@ try {
   await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
   const [size, crew, seconds] = await page.evaluate(() => { const { castle, heist } = (window as any).castleChecks; return [castle().plan.footprint.radius, heist.plan.crew, performance.now() / 1000]; });
   assert.deepEqual([size, crew], [14, ['fox']]);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.recipe.house), 'crumb');
   await page.waitForTimeout(1500);
   await picture('mousehold-table');
   const hidden = await page.evaluate(() => ['start-again', 'choose'].map((id) => (document.getElementById(id) as HTMLElement).hidden));
   assert.deepEqual(hidden, [true, true]);
-  step(`its tavern: a castle 56 m across for the fox alone, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
+  step(`its tavern: a castle 56 m across for the fox alone, held by the house of the mice, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
 
   await setOff();
   const firstSeed = await tried();
