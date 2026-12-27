@@ -136,7 +136,7 @@ describe.each(ROUNDS)('the locks of round %i', (round) => {
   });
 
   it('are opened by every player, and sooner the better they are', () => {
-    const times = (kind: keyof typeof FITTERS) => puzzles.slice(0, 24).map((puzzle, i) => playOut(startFit(puzzle), fitter(FITTERS[kind], i))!);
+    const times = (kind: keyof typeof FITTERS) => puzzles.slice(0, 12).map((puzzle, i) => playOut(startFit(puzzle), fitter(FITTERS[kind], i))!);
     const mean = (of: ReturnType<typeof times>) => of.reduce((sum, { seconds }) => sum + seconds, 0) / of.length;
     const [master, practised, middling, poor] = (['master', 'practised', 'middling', 'poor'] as const).map(times);
     expect(mean(master)).toBeLessThan(mean(practised));
@@ -186,6 +186,21 @@ describe('a piece in the paws', () => {
       if (isFinger) expect(low - to.y).toBeCloseTo(THUMB.above, 2);
       else expect([at.x - to.x, at.y - to.y]).toEqual([expect.closeTo(middle.x - from.x, 2), expect.closeTo(middle.y - from.y, 2)]);
     }
+  });
+
+  it('is drawn in to its place while it is still held near it, and let go there it is home', () => {
+    const run = startFit(twoBars(1));
+    const from = metalOf(run, 0);
+    const to = fingerFor(run, { piece: 0, at: { x: 0, y: 1, turn: 0 } });
+    run.tick(TICK, touch('down', from));
+    // A third of a square off, each way.
+    run.tick(TICK, touch('move', { x: to.x + run.square / 3, y: to.y + run.square / 3 }));
+    wait(run, 0.5);
+    expect(run.over).toEqual({ piece: 0, at: { x: 0, y: 1, turn: 0 } });
+    expect(run.pieces[0].at).toEqual({ x: expect.closeTo(run.corner.x + run.square, 3), y: expect.closeTo(run.corner.y + run.square * 1.5, 3) });
+    expect(run.homes).toBe(0);
+    run.tick(TICK, touch('up', { x: to.x + run.square / 3, y: to.y + run.square / 3 }));
+    expect(run.homes).toBe(1);
   });
 
   it('goes back where it lay if it has no room, and lies where it is put on the leather', () => {

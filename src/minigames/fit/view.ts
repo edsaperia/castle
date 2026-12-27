@@ -11,7 +11,8 @@ import type { FitRun } from './fit';
 import { EYE, FACE, HAND, LOCK_HEIGHT, OPENS, TRAY } from './measures';
 import { leafAt, lockOff, type LockedDoor } from './place';
 
-export interface FitView { draw(run: FitRun, seconds: number): void; dispose(): void }
+/** `isClose` is whether the eye is where Mouse's own head is: its paws are only drawn then. */
+export interface FitView { draw(run: FitRun, seconds: number, isClose: boolean): void; dispose(): void }
 
 /** What the pieces are made of, in turn. */
 const METALS: readonly PolishName[] = ['brass', 'steel', 'copper'];
@@ -174,11 +175,13 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
   const [up, along] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3()];
 
   return {
-    draw(now, seconds) {
+    draw(now, seconds, isClose) {
       clock += seconds;
       const { hinge: [x, y], facing } = leafAt(locked, now.door);
       pivot.position.set(x, locked.base, -y);
       pivot.rotation.y = facing + Math.PI / 2;
+      // Wide open it is where the castle's own stands, which is seen from then on.
+      if (leaf) leaf.object.visible = now.door < 1;
       for (const { number, kind, piece } of now.happenings) {
         if (number <= told) continue;
         told = number;
@@ -235,6 +238,7 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
 
       // The paws: at the foot of what they carry, or waiting low in the picture.
       for (const { side, hand, wrist, arm, at } of arms) {
+        hand.visible = wrist.visible = arm.visible = isClose;
         const target = seen.set(side * (0.3 + 0.02 * Math.sin(clock * 1.3 + side)), -0.93 + 0.012 * Math.sin(clock * 2.1 + side), 0.22);
         if (carried >= 0 && now.pieces[carried]) {
           const { at: where, turn } = now.pieces[carried];

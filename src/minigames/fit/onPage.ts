@@ -28,6 +28,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
   /** Seconds since it was begun, before the clock starts. */
   let waited = 0;
   let clock = 0;
+  let isClose = false;
   const comesIn = LOOKS.waits + LOOKS.comesIn;
 
   function camera(seconds: number): Seen {
@@ -36,12 +37,13 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
     // It breathes a little, so that the picture is never quite still.
     const near = { x: lock.x + ox * out, y: lock.y + 0.0004 * Math.sin(clock * 1.7), z: lock.z + oz * out, yaw: Math.atan2(ox, oz), pitch: 0 };
     const k = smooth((waited - LOOKS.waits) / LOOKS.comesIn) * (1 - smooth((run.door * 1.6)));
+    // Close to the lock Mouse's head would be in the way, and only its paws are seen.
+    isClose = k > 0.4;
     if (k >= 1) return { ...near, distance: 0 };
     const far = { x: lock.x + ox * BEHIND.out + oz * BEHIND.side, y: lock.y + BEHIND.up, z: lock.z + oz * BEHIND.out - ox * BEHIND.side };
     const at = { x: mix(far.x, near.x, k), y: mix(far.y, near.y, k) + BEHIND.over * Math.sin(Math.PI * k) * (1 - k), z: mix(far.z, near.z, k) };
     const [dx, dy, dz] = [lock.x - at.x, lock.y - at.y, lock.z - at.z];
-    // Close to the lock Mouse's head would be in the way, and only its paws are seen.
-    return { ...at, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), ...(k > 0.4 && { distance: 0 }) };
+    return { ...at, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), ...(isClose && { distance: 0 }) };
   }
 
   return {
@@ -72,7 +74,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
     ends: stand,
     others: [],
     heard: ears,
-    draw(stage, seconds) { (view ??= createFitView(stage, run, locked)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createFitView(stage, run, locked)).draw(run, seconds, isClose); },
     dispose() {
       view?.dispose();
       view = undefined;
