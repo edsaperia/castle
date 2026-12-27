@@ -76,8 +76,10 @@ describe.each([['goosemere', 3], ['bearbridge', 3], ['owlscar', 22], ['foxhall',
   });
 
   it('is come to by both of them, one after the other, in the plan’s own beats', () => {
-    expect(plan.places).toHaveLength(1);
-    const [{ room, by }] = plan.places!;
+    // Goosemere's cloister is a place of the heist's too, and no crossing.
+    const crossings = plan.places!.filter(({ is }) => is === 'crossing');
+    expect(crossings).toHaveLength(1);
+    const [{ room, by }] = crossings;
     expect(by.map(({ who }) => who)).toEqual(made.critical!.places![0].asked.by.map(({ who }) => who));
     expect(by[1].beat).toBeGreaterThan(by[0].beat);
     for (const { beat } of by) expect(plan.beats[beat].route.path.some((node) => graph.room[node] === room)).toBe(true);

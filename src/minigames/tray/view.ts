@@ -10,7 +10,7 @@ import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import { at } from './course';
-import { LOOT, PACE, WINDS } from './measures';
+import { PACE, WINDS } from './measures';
 import type { TrayRun } from './run';
 
 export interface TrayView { draw(run: TrayRun, body: { x: number; y: number; z: number; yaw: number }, lift: number, looks: number): void; dispose(): void }
@@ -68,7 +68,7 @@ export function createTrayView({ group, carried }: MinigameStage, run: TrayRun):
   turn.identity();
   put(ground, 0, course.points[0].x, lowest - UNDER.below, course.points[0].z);
   const shield = many(shieldShape(), 1);
-  const loot = LOOT_SHAPES.map((shape) => many(shape(), 1));
+  const loot = LOOT_SHAPES.slice(0, run.pieces).map((shape) => many(shape(), 1));
   const shards = many(shardShape(JAR_SIZE), jars.count * BITS);
   const puffs = many(puffShape(), PUFFS, new THREE.MeshBasicMaterial({ color: 0xd9cdb8, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
   const sparks = many(pipShape(metres(0.25)), 14, new THREE.MeshBasicMaterial({ color: 0xffc65a }));
@@ -111,7 +111,7 @@ export function createTrayView({ group, carried }: MinigameStage, run: TrayRun):
       shield.instanceMatrix.needsUpdate = true;
       // The loot on it, and what has fallen off, bouncing away behind.
       loot.forEach((mesh, i) => {
-        const fell = dropped[LOOT - 1 - i];
+        const fell = dropped[run.pieces - 1 - i];
         if (!fell) {
           const [x, z] = [metres(RIDES[i][0]), metres(RIDES[i][1])];
           const jolt = isOff && endedAt === undefined ? metres(0.015) * Math.abs(Math.sin(time * 31 + i * 2)) * Math.min(1.5, pace / PACE.cruise) : 0;
@@ -178,8 +178,8 @@ export function createTrayView({ group, carried }: MinigameStage, run: TrayRun):
       const force = wound !== undefined ? now.force : charge * WINDS.length;
       pips.count = isShown ? WINDS.length * 2 : 0;
       if (isShown) for (let i = 0; i < WINDS.length; i++) for (const [k, by, colour] of [[i, 0.55, night], [WINDS.length + i, 0, force >= i + 1 - 1e-6 ? lit : dull]] as const) {
-        const c = metres((i - 1.5) * 0.3);
-        put(pips, k, body.x + across * c, body.y + metres(1.5), body.z + along * c, 0.75 + by * 0.6);
+        const c = metres((i - 1.5) * (lift > 0 ? 0.3 : 0.14));
+        put(pips, k, body.x + across * c, body.y + metres(lift > 0 ? 1.5 : 1.35), body.z + along * c, (0.75 + by * 0.6) * (lift > 0 ? 1 : 0.45));
         pips.setColorAt(k, colour);
       }
       pips.instanceMatrix.needsUpdate = true;

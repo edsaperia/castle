@@ -2,7 +2,7 @@
 // stone, with how much room there is on either side of it all along. The stone is asked for all of it.
 import type { Level } from '../../player/level';
 import { metres } from '../../scale';
-import { HALF, RIDE } from './measures';
+import { HALF, RIDE, SPIRAL } from './measures';
 
 /** One point of the line, `STEP` after the last: where it is, the way it goes, how it bends, how steep it is, and the room to the left and right of its middle for hers. */
 export interface CoursePoint {
@@ -182,4 +182,11 @@ export function looksAlong({ points }: Course): number[] {
   // Evened out, over a couple of metres.
   const by = Math.round(metres(2) / STEP);
   return looks.map((_, i) => { let [sum, count] = [0, 0]; for (let k = Math.max(0, i - by); k <= Math.min(looks.length - 1, i + by); k++) [sum, count] = [sum + looks[k], count + 1]; return sum / count; });
+}
+
+/** How much of a spiral stair each point of a course is on, from 0 to 1, evened out over a few steps before and after. */
+export function windingAlong({ points }: Course): number[] {
+  const by = Math.round(metres(1.6) / STEP);
+  const tight = points.map(({ bend, drop }) => (Math.abs(bend) > SPIRAL && drop > 0.15 ? 1 : 0));
+  return tight.map((_, i) => { let [sum, count] = [0, 0]; for (let k = Math.max(0, i - by); k <= Math.min(tight.length - 1, i + by); k++) [sum, count] = [sum + tight[k], count + 1]; const k = Math.min(1, sum / count * 1.4); return k * k * (3 - 2 * k); });
 }

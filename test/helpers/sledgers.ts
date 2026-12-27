@@ -13,11 +13,11 @@ export function sledger(run: any, digs = true): () => { right: number; up: numbe
     if (!run.isOff) return { ...nothing, press: run.wound === undefined, isHeld: run.force < 3 };
     const { s, u, pace, aside, charge } = run;
     let goal = 0;
-    const next = things.filter((one: any, i: number) => one.s > s - 0.1 && one.s < s + 0.3 + pace * 0.75 && !run.smashed.has(i));
+    const next = things.filter((one: any, i: number) => one.s > s - 0.1 && one.s < s + 0.3 + pace * (one.kind === 'jar' ? 0.7 : 1.05) && !run.smashed.has(i));
     const jar = next.find((one: any) => one.kind === 'jar');
     if (jar) goal = jar.u;
     const barrels = next.find((one: any) => one.kind === 'barrels');
-    if (barrels) { const { left, right } = point(barrels.s); goal = barrels.u > 0 ? Math.max(-left * 0.9, barrels.u - 0.52) : Math.min(right * 0.9, barrels.u + 0.52); }
+    if (barrels) { const { left, right } = point(barrels.s); goal = barrels.u > 0 ? Math.max(-left, barrels.u - 0.5) : Math.min(right, barrels.u + 0.5); }
     const soon = point(s + pace * 0.12);
     // What the bend throws her out by, held against; and towards where she is to be.
     const holds = (soon.bend * pace * pace * 0.2) / 5.5;

@@ -19,6 +19,7 @@ import { shot } from './shot/onPage';
 import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
 import { tray } from './tray/onPage';
+import { tug } from './tug/onPage';
 import type { Minigame } from './minigame';
 
 export const MINIGAMES: readonly Minigame[] = [
@@ -29,6 +30,7 @@ export const MINIGAMES: readonly Minigame[] = [
   push,
   barge,
   topple,
+  tug,
   tray,
   evade,
   bonk,

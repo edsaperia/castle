@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, ROUNDS, type Asked } from '../src/minigames/frame';
 import { at, STEP, type Course, type CoursePoint } from '../src/minigames/tray/course';
+import { fallen, laden } from '../src/heist/ride';
+import { worth } from '../src/heist/rounds';
+import type { LaidTray } from '../src/minigames/tray/onPage';
+import type { ThingKind } from '../src/play/carry';
 import { LOOT } from '../src/minigames/tray/measures';
 import { startTray, type TrayRun } from '../src/minigames/tray/run';
 import { createRng } from '../src/rng';
@@ -72,6 +76,28 @@ describe('the tray', () => {
       const wild = ride(startTray(course, round, 3), () => ({ right: rng() > 0.5 ? 1 : -1, isHeld: rng() > 0.4 }));
       expect(wild.endedAt, `round ${round}, ridden wildly`).toBeDefined();
       expect(ride(startTray(course, round, 3), () => ({ right: 1, isHeld: true })).endedAt, `round ${round}, held all the way`).toBeDefined();
+    }
+  });
+
+  it('loses a piece for each hard knock, the least of a heist’s things first, and never the crown', () => {
+    const game = { name: 'tray' as const, round: 5 as const, seed: 1, room: 'a', laid: { course, round: 5, seed: 1 } };
+    const own = laden(game, ['Crown', 'Silver ewer', 'Goblet']);
+    const { loot } = own.laid as LaidTray;
+    expect(loot!.at(-1)).toBe('Crown');
+    expect(worth([loot![0] as ThingKind])).toBeLessThanOrEqual(worth([loot![1] as ThingKind]));
+    expect(fallen(own, 2)).toEqual(loot!.slice(0, 2));
+    // Straight into every wall and stack there is.
+    const run = startTray(course, 5, 1, 3, true);
+    ride(run, () => ({ right: run.things.find(({ kind, s }) => kind === 'barrels' && s > run.s)?.u ?? 0 > run.u ? 1 : -1, press: !run.isOff }));
+    expect(run.hits).toBeGreaterThan(2);
+    expect([run.loot, run.result!.mistakes]).toEqual([1, 2]);
+    expect(laden(game, [])).toBe(game);
+  });
+
+  it('has no wall that is safe all the way, once there are barrels', () => {
+    for (const right of [-1, 1]) {
+      const hits = [1, 2, 3, 4].map((seed) => { const run = startTray(course, 5, seed); ride(run, () => ({ right, press: !run.isOff })); return run.hits; });
+      expect(Math.min(...hits), right < 0 ? 'the left' : 'the right').toBeGreaterThan(0);
     }
   });
 

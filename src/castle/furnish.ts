@@ -459,7 +459,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   type OnWalls = readonly (readonly [(room: Room, wall: PlainWall) => boolean, number])[];
   function dressWalls(room: Room, low: OnWalls, high: OnWalls = low) {
     for (const wall of plainWalls(room)) {
-      if (armed.has(wall.name)) continue;
+      // Up a bell tower one looks at its bells.
+      if (armed.has(wall.name) || (room.rises && wall.floor > room.floor)) continue;
       if (lowBefore.has(wall.name)) {
         if (chance(`over ${wall.name}`) < 0.55) hangPainting(room, wall);
         continue;
@@ -480,7 +481,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
-  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain' };
+  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain' };
   function useOf(room: Room): Use {
     const asked = room.purpose && ASKED_USES[room.purpose];
     if (asked) return asked;
@@ -536,6 +537,20 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     for (const [a, b] of [[one.id, other.id], [other.id, one.id]]) besides.set(a, (besides.get(a) ?? new Set()).add(b));
   }
 
+  /** Where one of the heist's crew comes into the room of their stop, if they come from another. */
+  function doorOf({ id, cells, floor }: Room): [number, number] | undefined {
+    const isIn = (spot: { floor: number; cell: string } | undefined) => spot !== undefined && spot.floor === floor && cells.includes(spot.cell);
+    const stop = plan.critical?.stops.find((one) => one.given && one.room === id && !one.asked.wayIn);
+    const way = plan.critical?.ways.find((one) => one.asked.to === stop?.asked.id);
+    const before = way?.given ? way.rooms.at(-2) : undefined;
+    const steps = walksOf(plan).flatMap((route) => route.flatMap((to, i) => (isIn(to) && i > 0 && !isIn(route[i - 1]) ? [[route[i - 1].cell, to.cell]] : [])));
+    const isFrom = (cell: string) => { const beside = storeys.at(floor, cell); return typeof beside === 'object' && beside.id === before; };
+    const doors = plan.openings.filter((one) => one.floor === floor && one.between.some((cell) => cells.includes(cell)));
+    // The way from the window that is climbed to is not among the heist's ways, but furniture is kept off it too.
+    const door = doors.find(({ between }) => before && between.some(isFrom)) ?? doors.find(({ between }) => steps.some((step) => step.every((cell) => between.includes(cell))));
+    return door ? [(door.edge[0][0] + door.edge[1][0]) / 2, (door.edge[0][1] + door.edge[1][1]) / 2] : undefined;
+  }
+
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
   function furnishChamber(room: Room, asked?: Purpose): Purpose | undefined {
     // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
@@ -555,7 +570,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
       if (placed.length) break;
     }
     // One chain is enough for anybody.
@@ -614,11 +629,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
-  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room' };
+  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower' };
   for (const room of plan.rooms) {
     const purpose = room.purpose && OF_PURPOSE[room.purpose];
     if (purpose && !apart.has(room.id)) furnishChamber(room, purpose);
   }
+  // The walk that somebody comes to has desks along its wall; others are bare.
+  const walked = plan.critical?.stops.find(({ asked }) => asked.purpose === 'cloister');
+  for (const room of plan.rooms) if (walked?.given && room.id === walked.room && room.kind === 'cloister') furnishChamber(room, 'cloister');
   for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
