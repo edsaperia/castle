@@ -14,5 +14,10 @@ export async function goDeeper(page: any): Promise<boolean> {
     }, rooms[k]);
     await page.waitForFunction((k: number) => { const { heist } = (window as any).castleChecks; return heist.offer === undefined || heist.offerWays.deeper.at >= k; }, k, { timeout: 30_000 });
   }
+  // Where the way out goes on through all of the way deeper, it is taken by stopping at its end.
+  if (await isOffered()) {
+    await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const end = heist.offerWays?.deeperAt; if (end) placePlayer(end.x, end.y + 0.02, end.z); });
+    await page.waitForFunction(() => (window as any).castleChecks.heist.offer === undefined, null, { timeout: 30_000 });
+  }
   return true;
 }

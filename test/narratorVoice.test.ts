@@ -141,12 +141,18 @@ describe('the narrator’s voice', () => {
     const took: number[] = [];
     let opened = () => {};
     mixer.decodeAudioData = () => new Promise((done) => { opened = () => done({ duration: 1 }); });
-    voice.say('Three.', 'now', (seconds) => took.push(seconds));
+    voice.say('Three.', 'now', { begun: (seconds) => took.push(seconds) });
     mixer.currentTime += 1.5;
     opened();
     await pass(0);
     expect([mixer.started, took]).toEqual([[], []]);
-    voice.say('Three.', 'now', (seconds) => took.push(seconds));
+    // A line of a scene is as true a little later.
+    voice.say('Two.', 'now', { isStory: true });
+    mixer.currentTime += 1.5;
+    opened();
+    await pass(0);
+    expect(mixer.started.length).toBe(1);
+    voice.say('Three.', 'now', { begun: (seconds) => took.push(seconds) });
     await pass(0);
     expect(took[0]).toBeCloseTo(1 + 0.02 + 0.34);
   });

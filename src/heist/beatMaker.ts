@@ -4,6 +4,7 @@ import type { NavGraph, Solid } from '../guards/navigation';
 import { BODY_RADIUS } from '../player/measures';
 import type { CrewName } from './ask';
 import { kindOf } from './beats';
+import type { Friend } from './friend';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, PlanItem, PlanRoute } from './plan';
 import type { NamedRoom } from './places';
@@ -94,27 +95,28 @@ function approaches(graph: NavGraph, level: Solid, item: PlanItem, inRoom: reado
 /**
  * A beat in a room, of a kind, by the way `find` gives to the places it could end at; undefined if the room does not fit
  * the kind or there is no way. With it, where the walker is after it. The later the round, the less time it allows.
+ * With a `friend` to be let out, it ends before their door, `past` further on than the way there, for the keys.
  */
-export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined, round?: number): { beat: Beat; walker: Walker } | undefined {
+export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindName: string, who: CrewName, find: (ends: number[]) => PlanRoute | undefined, round?: number, friend?: Friend & { past: number }): { beat: Beat; walker: Walker } | undefined {
   const { graph, level, names, storeys, marks, inside } = making;
   const kind = kindOf(kindName);
   const fit = kind.fits(place);
   if (!fit) return undefined;
   const inRoom = placesIn(graph, place.room, inside);
   const ways = fit.item ? approaches(graph, level, fit.item, inRoom) : [];
-  const ends = fit.item ? ways.map(({ from }) => from) : inRoom;
+  const ends = friend ? inRoom.filter((id) => id === friend.node) : fit.item ? ways.map(({ from }) => from) : inRoom;
   const found = ends.length ? find(ends) : undefined;
   if (!found) return undefined;
   // To a thing, the last few steps from the graph to where it can be reached; and from one, the steps back.
   const way = ways.find(({ from }) => from === found.path.at(-1));
-  const route = { ...found, length: found.length + (way?.extra ?? 0) + walker.stepBack };
+  const route = { ...found, length: found.length + (way?.extra ?? 0) + (friend?.past ?? 0) + walker.stepBack };
   const item = fit.item && way ? { ...fit.item, stand: way.stand, ...(way.bends.length ? { bends: way.bends } : {}) } : fit.item;
-  const act = kind.act(place, item);
+  const act = kind.act(place, item, friend);
   const { words, named } = wordsFor(graph, route, place, act, names);
   const stages = linesAlong({ graph, storeys, names, marks }, route, act).map(({ room, words }) => ({ room, words }));
   const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1));
   const beat: Beat = {
-    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}),
+    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, by: friend.by, node: friend.node } } : {}),
     route, target, needs: [], leaves: [], slower: {}, words, stages, named: { rooms: named, landmark: place.landmark! },
   };
   return { beat, walker: { at: route.path.at(-1)!, stepBack: way?.extra ?? 0, hour: walker.hour + target / 3600 } };

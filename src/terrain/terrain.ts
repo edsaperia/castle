@@ -23,6 +23,8 @@ export interface TerrainOptions {
   lakeDepth?: number;
   /** The height above which gentle slopes keep snow. */
   snowLine?: number;
+  /** Whether the castle's own site is never under snow or above the trees: on high land the snow line is then higher up. */
+  isSiteGreen?: boolean;
 }
 
 /** The whole terrain as plain data. Every array has one value for each point of the heightfield. */
@@ -104,7 +106,10 @@ function digBasins(field: Heightfield, seed: number, lakeDepth: number, coast?: 
   }
 }
 
-export function generateTerrain({ seed, siteKind = 'valley', mountainHeight = 1, lakeDepth = 1, snowLine = 45 }: TerrainOptions): Terrain {
+/** Where trees end, as a share of the snow line; and how far above a green site they do. */
+const [TREE_SHARE, GREEN_ABOVE] = [0.85, 8];
+
+export function generateTerrain({ seed, siteKind = 'valley', mountainHeight = 1, lakeDepth = 1, snowLine: usualSnowLine = 45, isSiteGreen = false }: TerrainOptions): Terrain {
   // Each stage has its own random numbers, so a change to one leaves the others' alone.
   const seedFor = createRng(seed);
   const [landSeed, waterSeed, basinSeed, snowSeed, treeSeed, coastSeed, rockSeed, distantSeed] =
@@ -140,10 +145,11 @@ export function generateTerrain({ seed, siteKind = 'valley', mountainHeight = 1,
   const riverDepth = rivers.depth.map((depth, i) => (lakeOf[i] >= 0 ? 0 : depth));
   const isWater = (i: number) => lakeOf[i] >= 0 || riverDepth[i] > 0;
   const slope = slopes(field);
+  const snowLine = isSiteGreen ? Math.max(usualSnowLine, (site.height + GREEN_ABOVE) / TREE_SHARE) : usualSnowLine;
   const snowRng = createRng(snowSeed);
   const snow = layOutSnow(field, slope, snowLine, createNoise(snowRng));
   const moisture = findMoisture(field, isWater);
-  const treeLine = snowLine * 0.85;
+  const treeLine = snowLine * TREE_SHARE;
   const treeRng = createRng(treeSeed);
   const trees = plantTrees({ field, slope, moisture, snow, isWater, treeLine, site }, createNoise(treeRng), treeRng);
   const distantHills = layOutDistantHills(field, createRng(distantSeed), mountainHeight, coast);

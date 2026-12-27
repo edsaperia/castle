@@ -82,11 +82,13 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
   for (let next = seed, tried = 1; ; tried++) {
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
-    if (beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
+    const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
+    if (hasJail && beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
       if (plan.floors.length < LEAST_FLOORS || climbWindowOf(plan)) return plan;
       spare ??= plan;
     }
-    if (tried >= HEIST.castlesTried) return spare ?? plan;
+    // A friend who cannot be sprung is worse than few beats, or no window: for a jail it goes on looking.
+    if (tried >= HEIST.castlesTried && (spare || hasJail) || tried >= HEIST.jailsTried) return spare ?? plan;
     next = plan.seed + 1;
   }
 }
@@ -150,7 +152,7 @@ export interface Outdoors { ground: CastleGround; onLand: MadeOnLand; stone: Mes
 
 export interface Planned { plan: FloorPlan; terrain?: Terrain }
 
-export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind });
+export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind, isSiteGreen: recipe.ground === 'green' });
 
 /**
  * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
