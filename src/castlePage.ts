@@ -53,7 +53,9 @@ import { planTableOf } from './tavern/files';
 import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell } from './minigames/names';
+import { createGlobes, globesInPlay, globesOf, setGlobesInPlay } from './clatter/globes';
 import { createClatterPlay } from './clatter/play';
+import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -252,7 +254,9 @@ const KEY = { inside: 1.1, outside: 1.5, bars: 0.16 } as const;
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
   // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
-  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
+  // A minigame has those of them in it that it needs, where it needs them.
+  const friends: readonly Friend[] = minigames.isPlaying ? minigames.playing?.friends ?? [] : [];
+  const others = [...friends, ...(heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [])].filter(({ who }, i, all) => who !== fox.animal.name && all.findIndex((one) => one.who === who) === i);
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
   for (const { who, at: own, doing: does } of others) {
     // In a scene that they are in themselves, they are where that has them.
@@ -473,6 +477,7 @@ async function build(seed: number) {
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
     clatter.open(castle);
+    setGlobesInPlay(castle.dressed, createGlobes(globesOf(castle.dressed)));
     [escapes, escapesLooked] = [undefined, undefined];
     scenes.stop();
     heistPlay.open(castle);
@@ -731,6 +736,7 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
+    if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);
     lookForEscapes();
@@ -782,8 +788,10 @@ function walkAndDraw(now: number) {
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
+    const shines = isInMinigame ? minigames.playing?.shines : undefined;
     const { atBars } = heistPlay;
-    if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
+    if (shines) keyLight.shine(shines, KEY.outside);
+    else if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
     else keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
