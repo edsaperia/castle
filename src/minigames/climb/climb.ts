@@ -170,8 +170,16 @@ export function startClimb(climb: Climb): ClimbRun {
 
   const furthestNow = (isClean: boolean) => LEAP * (isClean ? SPRING.further : 1);
 
-  /** Before the first leap, with the stick let go: the first hold of the way, so that one who only presses begins well. */
+  /**
+   * With the stick let go, the next hold of the way: before the first leap, so that one who only presses begins well, and
+   * all through the first round, so that the ring can be trusted to show the way.
+   */
   function firstHold(push: Spot): number | undefined {
+    if (own.finds && leaps > 0 && doing.kind === 'holds' && Math.hypot(push.u, push.v) <= PUSH) {
+      const { hold } = doing;
+      const on = holds.map((_, i) => i).filter((i) => holds[i].isOnWay && inReach(i));
+      return holds[hold].isOnWay ? on.find((i) => i > hold) : on.at(-1);
+    }
     if (leaps > 0 || doing.kind !== 'holds' || doing.hold !== starts || Math.hypot(push.u, push.v) > PUSH) return undefined;
     const first = holds.findIndex(({ isOnWay }, i) => i > starts && isOnWay);
     return first > 0 && effort(holds[first].u - spot.u, holds[first].v - spot.v) <= LEAP ? first : undefined;
@@ -180,7 +188,7 @@ export function startClimb(climb: Climb): ClimbRun {
   function leap(push: Spot, isClean: boolean) {
     if (doing.kind !== 'holds') return;
     const from = doing.hold;
-    const to = pickLeap(push, furthestNow(isClean)) ?? firstHold(push);
+    const to = (own.finds ? firstHold(push) : undefined) ?? pickLeap(push, furthestNow(isClean)) ?? firstHold(push);
     kept = undefined;
     if (to === undefined) {
       // Nothing there, or too far off: the paws feel about, and hold on.
@@ -478,7 +486,7 @@ export function startClimb(climb: Climb): ClimbRun {
     if (doing.kind === 'holds') {
       const isNow = time >= fumbledUntil && time - doing.since <= own.late * kindness();
       if (isNow) moment = { closes: 0, isNow };
-      const near = pickLeap(push, furthestNow(isNow)) ?? firstHold(push);
+      const near = (own.finds ? firstHold(push) : undefined) ?? pickLeap(push, furthestNow(isNow)) ?? firstHold(push);
       if (near !== undefined) aim = { hold: near, needsSpring: false };
       else if (Math.hypot(push.u, push.v) > PUSH) {
         const further = pick(push, furthestNow(true), true);

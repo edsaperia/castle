@@ -288,7 +288,7 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
 }
 
 /** How far out the camera may be from a wall high up, the furthest first, and how far turned along it. */
-const FROM_HIGH = { outs: [7.4, 6.6, 5.8, 5, 4.2].map(metres), slants: [0.62, 0.46, 0.3, 0.15, 0] } as const;
+const FROM_HIGH = { outs: [8.4, 7.4, 6.6, 5.8, 5, 4.2].map(metres), slants: [0.62, 0.46, 0.3, 0.15, 0] } as const;
 /** What a view along the wall is worth against being further out, in grid units for each radian and for each unit that is seen past the wall. */
 const SEEN = { slant: 2.4, open: 0.12, furthest: metres(60) } as const;
 

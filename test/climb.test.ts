@@ -51,6 +51,15 @@ describe('what helps whoever climbs for the first time', () => {
     expect(first.doing).toMatchObject({ kind: 'leaps', to: 1 });
     expect(second.doing.kind).toBe('holds');
   });
+  it('in the first round the ring shows the next hold of the way whenever the stick is let go', () => {
+    const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 5, 4.6], ['top', 4, 5.4]], 1));
+    run.tick(TICK, { ...NOTHING_ASKED, press: true });
+    until(run, () => isOn(run, 1));
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.aim?.hold).toBe(2);
+    run.tick(TICK, { ...NOTHING_ASKED, press: true });
+    expect(run.doing).toMatchObject({ kind: 'leaps', to: 2 });
+  });
   it('a fall is told with what it came of', () => {
     const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['top', 4, 5.2]]));
     run.tick(TICK, { ...NOTHING_ASKED, right: -0.74, up: 0.67, press: true });

@@ -24,8 +24,8 @@ const NEAR = { guard: metres(9), stone: metres(7) } as const;
 /** The camera: how far out from the climber, how far over them, and how far ahead of the way they go it looks. */
 const CAMERA = { out: metres(4.9), over: metres(0.15), ahead: metres(0.9), pitch: 0.02, eases: 3.2 } as const;
 
-/** High up, the camera begins over the climber and looks down past them at the ground, and comes level as they near the window. */
-const HIGH_CAMERA = { over: [metres(2.1), metres(1.2)], pitch: [-0.27, 0] } as const;
+/** High up, the camera is well over the climber at first, for the window that they climb to to be in the picture from the start, and less so as they near it. */
+const HIGH_CAMERA = { over: [metres(2.5), metres(1.3)], pitch: [0.05, 0] } as const;
 /** As the climber goes in at the window the camera comes in after them: this near, this far over the sill, and beside the curtain. */
 const GOES_IN = { share: 0.36, aside: metres(0.3), over: metres(1.1), eases: 2.2 } as const;
 
