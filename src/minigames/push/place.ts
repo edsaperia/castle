@@ -55,6 +55,8 @@ export interface PushGrille {
   readonly way: ArchedWay;
   /** Where the camera comes down to as the last crate lands, to see it go up: in the room, facing it. */
   readonly seen?: View;
+  /** For each square of the floor, the view over the shoulder of a dog standing there, facing the grille, where nothing is in the way of it. */
+  readonly over?: readonly (View | undefined)[];
 }
 
 /** The rooms it suits, the best first. */
@@ -81,8 +83,8 @@ const FURTHEST = 200;
 const ROOMS_LOOKED_AT = 400;
 /** A doorway is looked through from so far either side of it, past the thickness of its wall. */
 const THROUGH = metres(1.6);
-/** Facing a grille: so high over the floor, and about so far from it. */
-const SEES_GRILLE = { high: metres(1.7), far: metres(6) };
+/** Facing a grille over the dog's shoulder: so high over the floor, about so far from it, at most so far behind the dog, and so far to one side. */
+const SEES_GRILLE = { high: metres(2), far: metres(5), back: metres(1.4), aside: metres(0.7) };
 /** Where what is in sight is worked out from: over the middle of the floor, at an eye's height. */
 const INSIDE = metres(1.5);
 
@@ -351,47 +353,64 @@ function grilleIn(storeys: Storeys, room: Room, floor: Pick<PushFloor, 'width' |
     // Seen from the floor as it goes up: one nobody would see go up will not do, unless it is asked for.
     const seen = facing(cast, floor, { at, yaw });
     if (!seen.isClear && !asked) return undefined;
-    return { doorway: { floor: floorAt, between }, at, yaw, way: wayThrough('doorway', Math.hypot(dx, dz)), seen: seen.view, worth: (isInFront ? -100 : 0) + (seen.isClear ? 50 : 0) - outside };
+    return { doorway: { floor: floorAt, between }, at, yaw, way: wayThrough('doorway', Math.hypot(dx, dz)), seen: seen.view, over: seen.over, worth: (isInFront ? -100 : 0) + (seen.isClear ? 50 : 0) - outside };
   });
   const best = placed.filter((one) => one !== undefined).sort((p, q) => q.worth - p.worth)[0];
-  return best && { doorway: best.doorway, at: best.at, yaw: best.yaw, way: { width: best.way.width, springing: best.way.springing, top: best.way.top }, seen: best.seen };
+  return best && { doorway: best.doorway, at: best.at, yaw: best.yaw, way: { width: best.way.width, springing: best.way.springing, top: best.way.top }, seen: best.seen, over: best.over };
 }
 
 /**
- * Where the camera stands to see a grille go up: over one of the floor's squares at an eye's height, facing it, with
- * nothing in the way of its foot or its middle; of those, about `SEES_GRILLE.far` from it. Over the middle of the floor
- * where none will do.
+ * Where the camera stands to see a grille go up: over the shoulder of a dog on one of the floor's squares, facing it, with
+ * nothing in the way of its foot or its middle. For every square, that view where it is clear; and the best of them,
+ * about `SEES_GRILLE.far` from it and straight before it, or over the middle of the floor where none is.
  */
-function facing(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'right' | 'away' | 'open'>, { at, yaw }: Pick<PushGrille, 'at' | 'yaw'>): { view: View; isClear: boolean } {
+function facing(cast: ReturnType<typeof castIn>, floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'right' | 'away' | 'open'>, { at, yaw }: Pick<PushGrille, 'at' | 'yaw'>): { view: View; isClear: boolean; over: (View | undefined)[] } {
   const { width, open } = floor;
   const look = (square: number): View => {
     const { x, z } = squareAt(floor, square);
-    const eye = { x, y: floor.origin.y + SEES_GRILLE.high, z };
-    const far = Math.hypot(at.x - x, at.z - z);
+    const far = Math.max(0.01, Math.hypot(at.x - x, at.z - z));
+    const back = { x: -(at.x - x) / far, y: 0, z: -(at.z - z) / far };
+    // Back from the dog, away from the grille, as far as the room lets it.
+    const from = { x, y: floor.origin.y + SEES_GRILLE.high, z };
+    const hit = cast(from, back, SEES_GRILLE.back + metres(0.4));
+    const behind = Math.max(0, Math.min(SEES_GRILLE.back, (hit?.distance ?? Infinity) - metres(0.4)));
+    // And a little to one side, so that the dog stands to one side of the picture and not before the grille: whichever
+    // side the room has room for, or neither.
+    const behindAt = { x: x + back.x * behind, y: from.y, z: z + back.z * behind };
+    const side = [1, -1].map((hand) => hand * SEES_GRILLE.aside).find((aside) => {
+      const way = { x: -back.z * Math.sign(aside), y: 0, z: back.x * Math.sign(aside) };
+      return !cast(behindAt, way, Math.abs(aside) + metres(0.4));
+    }) ?? 0;
+    const eye = { x: behindAt.x - back.z * side, y: from.y, z: behindAt.z + back.x * side };
     // A little down, at the grille's middle, so that what the camera looks at is on the floor beyond it.
-    return { ...eye, yaw: Math.atan2(-(at.x - x), -(at.z - z)), pitch: Math.atan2(at.y + metres(0.5) - eye.y, far) };
+    const [ex, ez] = [at.x - eye.x, at.z - eye.z];
+    return { ...eye, yaw: Math.atan2(-ex, -ez), pitch: Math.atan2(at.y + metres(0.5) - eye.y, Math.hypot(ex, ez)) };
   };
-  const isClear = (view: View) => [0.1, 0.8].every((up) => {
-    const to = { x: at.x - view.x, y: at.y + metres(up) - view.y, z: at.z - view.z };
+  // Its foot and its middle, and both its sides, with nothing in the way: a pillar half across it will not do.
+  const across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
+  const half = metres(0.6);
+  const marks = [[0, 0.1], [0, 0.8], [-half, 0.8], [half, 0.8]];
+  const isClear = (view: View) => marks.every(([side, up]) => {
+    const to = { x: at.x + across.x * side - view.x, y: at.y + metres(up) - view.y, z: at.z + across.z * side - view.z };
     const far = Math.hypot(to.x, to.y, to.z);
     const hit = cast(view, { x: to.x / far, y: to.y / far, z: to.z / far }, far);
     return hit === undefined || hit.distance > far - metres(0.6);
   });
+  const over = [...open.keys()].map((square) => {
+    if (!open[square]) return undefined;
+    const view = look(square);
+    return isClear(view) ? view : undefined;
+  });
   // Straight in front of it best, for it stands in the middle of a thick wall, and from aside the jambs hide it.
-  const across = { x: Math.cos(yaw), z: -Math.sin(yaw) };
-  const squares = [...open.keys()].filter((square) => open[square])
+  const best = [...open.keys()].filter((square) => over[square])
     .map((square) => {
       const { x, z } = squareAt(floor, square);
       const far = Math.hypot(x - at.x, z - at.z);
       const aside = Math.abs(((x - at.x) * across.x + (z - at.z) * across.z) / Math.max(far, 0.01));
       return { square, off: Math.abs(far - SEES_GRILLE.far) + aside * 6 };
     })
-    .sort((p, q) => p.off - q.off);
-  for (const { square } of squares) {
-    const view = look(square);
-    if (isClear(view)) return { view, isClear: true };
-  }
-  return { view: look(Math.floor(floor.height / 2) * width + Math.floor(width / 2)), isClear: false };
+    .sort((p, q) => p.off - q.off)[0];
+  return best ? { view: over[best.square]!, isClear: true, over } : { view: look(Math.floor(floor.height / 2) * width + Math.floor(width / 2)), isClear: false, over };
 }
 
 /** Low behind the dog's shoulder on the square where it comes in, as far back as the room lets it. */

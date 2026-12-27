@@ -111,6 +111,13 @@ describe('a floor to push on in a real castle', () => {
         const hit = level.cast!(seen!.x, seen!.y, seen!.z, middle.x / far, middle.y / far, middle.z / far, far);
         expect(hit === undefined || hit.distance > far - 0.3, `${name}: ${floor.room}'s grille in sight: hit at ${hit?.distance.toFixed(2)} of ${far.toFixed(2)}`).toBe(true);
       }
+      // Over the dog's shoulder, from wherever it ends where that is offered, the grille is in the picture too.
+      for (const { grille } of floors) {
+        for (const view of grille?.over ?? []) {
+          if (view) expect(roomInPicture(view, view.yaw, view.pitch, [grille!.at, { ...grille!.at, y: grille!.at.y + 0.4 }]), name).toBeGreaterThanOrEqual(0);
+        }
+        expect(grille === undefined || (grille.over ?? []).some((view) => view), name).toBe(true);
+      }
       // Most of the rooms taken have a doorway that is open and can be seen from the floor.
       expect(floors.filter(({ grille }) => grille).length, name).toBeGreaterThanOrEqual(3);
       // Asked for another doorway of the first room, the grille is there.

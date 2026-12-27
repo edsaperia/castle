@@ -101,9 +101,11 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       // With a grille, down at once as the last crate lands, to see it go up; without, the floor is looked at a while first.
       lift = done > 0 ? 1 - ease(seen ? done / TO_GRILLE : (done - (PROUD - DOWN)) / DOWN) : ease(run.time / RISE);
       // The lid is off before the camera is up, and on again only once it is down: none of the room is ever across the picture.
-      off = ease(lift / LID_SHARE);
+      // Coming down to a grille it goes further, from over the room to in it, so the lid stays off longer.
+      off = ease(lift / (done > 0 && seen ? LID_SHARE / 2.5 : LID_SHARE));
       // Down at the end to facing the grille, or to behind the dog where it is now, as it came in.
-      const low = done > 0 && seen ? seen : done > 0 ? (() => {
+      // Over the dog's shoulder where it stands, if the grille can be seen from there; or from the best place on the floor.
+      const low = done > 0 && seen ? floor.grille?.over?.[run.state.dog] ?? seen : done > 0 ? (() => {
         const { x, z } = spot();
         const [dx, dz] = [floor.close.x - floor.origin.x - floor.right.x * floor.entry * SQUARE, floor.close.z - floor.origin.z - floor.right.z * floor.entry * SQUARE];
         return { ...floor.close, x: x + dx, z: z + dz };
