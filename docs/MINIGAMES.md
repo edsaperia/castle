@@ -75,7 +75,7 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 
 **Pressing wildly:** a leap pressed far too soon is a *fumble*, and each in a row costs more than the last, up to four times as much, in time (0.45 s) and in grip (9%). In the first round, over 38 castles' walls, a careful script takes 14 s and never falls; one that hammers the button takes 32 s and falls three times. **What comes after ivy** is laid in reach of where the ivy will have slid to, for 1.8 s of thinking in the first round and 0.6 s in the last.
 
-**The campaign's castles** ([CAMPAIGN.md](CAMPAIGN.md)), 20 seeds of each. A castle has to have five floors or more to have a window to climb to:
+**The campaign's castles** ([CAMPAIGN.md](CAMPAIGN.md)), 20 seeds of each. Below five floors a castle seldom or never has a window to climb to:
 
 | | Floors | Open with the window | Planning, middle and worst |
 |---|---|---|---|
