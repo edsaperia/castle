@@ -15,6 +15,25 @@ All of it is added when the site is built, by the Vite plugin in `src/offline/of
 
 The service worker is our own, not `vite-plugin-pwa`'s. It is short, it needs nothing downloaded, and it does two things that Workbox does not do by itself: it checks every file against its hash, and it removes itself when it is stuck.
 
+## Two sites from one repository
+
+The same code is built for two addresses (Ed, 2026-12-27: "Can you put the game at edsaperia.github.io/heist"):
+
+| | The castle | The heist |
+|---|---|---|
+| Built by | `npm run build` | `SITE=heist npm run build` |
+| Address | https://edsaperia.github.io/castle/ | https://edsaperia.github.io/heist/ |
+| Front page | the castle to walk in; a heist by `?heist` or the cog's switch | always the heist, at the tavern's table, and no switch |
+| Pages | all | `index.html`, `heist.html`, `minigames.html` |
+| Name and icon | Castle, a castle | Heist, a crown |
+| Its caches begin with | `castle ` | `heist ` |
+| Published by | this repository, at each push to `main` | `edsaperia/heist`, whose files are written here, in `sites/heist/` |
+
+- **What differs** is in `src/site/sites.ts`, and nowhere else. The page knows its own site as `SITE` (`src/site/site.ts`). `SITE=heist npm run dev` works too.
+- **Everything after `?heist`** works after the heist's bare address: `?seed=12`, `?tavern=no` and the rest. A minigame that the address asks for is played by itself, as at the castle.
+- **The commit** that *Version* and *Copy debug info* tell is this repository's, also when the other builds it: its workflow gives it as `SOURCE_COMMIT`. The heist's site also says it in `commit.txt`, by which its workflow knows whether there is anything new.
+- **What they share.** Both are at `edsaperia.github.io`, so a browser keeps their things together. Each deletes, reads and answers from only the caches with its own prefix, and a prefix must never begin another. What a player has set is shared, on purpose: the controls and *Play as*, music and sounds, how hard, the cuts, the prototypes' switch, the hints read, and the minigame last chosen. The castle's own heist switch is not read or changed by the heist's site. On an iPhone, apps on the home screen may each keep their own.
+
 ## Versions
 
 - **What a version is:** the service worker holds a list of every file in the built folder, each with its SHA-256. The version is the first 12 characters of the hash of that list and of the worker's own code. So it changes when any file does, and only then.
@@ -43,6 +62,8 @@ If what is kept cannot be read, the worker asks the site instead.
 ## Checks
 
 - `test/offline.test.ts` builds the real site, compares the list with the built folder, and runs the built service worker against a stand-in for the browser's caches and network. It is part of `npm test`.
+- `test/heistSite.test.ts` builds both sites, looks for anything in the heist's that points to `/castle/`, runs both service workers over the same caches, and runs the first step of the heist's workflow. It is part of `npm test`.
+- `node test/browser/heistSite.ts [folder for pictures]` serves both at one address in a real Chromium: the heist's front page and everything that must stay in it, and each site offline and updated beside the other. Two to three minutes; run it after any change to `src/offline/` or `src/site/`.
 - `node test/browser/offline.ts [folder for screenshots]` does it in a real Chromium at the size of a phone held sideways: offline, updating, taking offline mode out, and *Check for updates* (only that with `- button` after it). It takes some two minutes, so CI does not run it. Run it after any change to `src/offline/`.
 
 ## Full screen on an iPhone
@@ -54,4 +75,4 @@ Safari on an iPhone gives a page no full screen; the home-screen app is the way 
 - An iPhone may keep a home-screen app's files apart from Safari's. So after putting the castle on the home screen, open it from there once while online.
 - An iPhone does not let a site choose which way up it opens.
 - Safari may delete a site's files if it is not visited for some weeks, but not those of an app on the home screen.
-- With no connection, the address must end in `/castle/`. Without the last slash, it is GitHub that sends the browser on.
+- With no connection, the address must end in `/castle/` or `/heist/`. Without the last slash, it is GitHub that sends the browser on.
