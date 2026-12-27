@@ -96,17 +96,6 @@ try {
   assert.deepEqual([(await keptFor('castle ')).length, (await keptFor('heist ')).length, (await kept()).length], [1, 1, 2]);
   step(`the castle beside it is still the castle to walk in, and each is kept: ${(await kept()).join(', ')}`);
 
-  await context.setOffline(true);
-  await page.goto(`${origin}/heist/?free`);
-  await atTable();
-  assert.equal(await buildOf(), 'heist 1');
-  await page.goto(`${origin}/heist/`);
-  await page.waitForSelector('#map svg', limit);
-  await page.goto(`${origin}/castle/?seed=12&floors=2&paths=1&rooms=1`);
-  await made();
-  assert.deepEqual([await buildOf(), await isHeist()], ['castle 1', false]);
-  step('with no connection each opens as itself');
-
   await page.goto(`${origin}/castle/`);
   await page.waitForSelector('#map svg', limit);
   assert.equal(new URL(page.url()).pathname, '/castle/map.html');
@@ -120,6 +109,20 @@ try {
   await atTable();
   assert.deepEqual([new URL(page.url()).searchParams.get('castle'), await isHeist()], ['mousehold', true]);
   step('the castle’s bare address opens on the map too: from there a castle to walk in, back by its cog, and the campaign’s first tavern');
+
+  await context.setOffline(true);
+  await page.goto(`${origin}/heist/?free`);
+  await atTable();
+  assert.equal(await buildOf(), 'heist 1');
+  await page.goto(`${origin}/heist/`);
+  await page.waitForSelector('#map svg', limit);
+  await page.goto(`${origin}/castle/?seed=12&floors=2&paths=1&rooms=1`);
+  await made();
+  assert.deepEqual([await buildOf(), await isHeist()], ['castle 1', false]);
+  await page.goto(`${origin}/castle/`);
+  await page.waitForSelector('#map svg', limit);
+  assert.equal(new URL(page.url()).pathname, '/castle/map.html');
+  step('with no connection each opens as itself, and on its map');
 
   await page.goto(`${origin}/heist/?tavern=no&seed=12`);
   await made();
