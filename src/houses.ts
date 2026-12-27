@@ -5,7 +5,7 @@
 // told once for a seed, here, and each thread is told what the page has been (`src/castle/workshop.ts`).
 
 /** In the campaign's order, and then the two of free play. */
-export const HOUSE_NAMES = ['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank', 'nod', 'fleece'] as const;
+export const HOUSE_NAMES = ['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank', 'nod', 'fleece'] as const;
 export type HouseName = (typeof HOUSE_NAMES)[number];
 export type HouseChoice = HouseName | 'none';
 

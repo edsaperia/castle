@@ -70,8 +70,9 @@ body.in-change #look-hint {
   margin: 0;
   color: #fffdf8;
   font: 14px Georgia, serif;
-  text-shadow: 0 0 4px #000;
-  opacity: 0.6;
+  /* It has to be read over a cream tablecloth too. */
+  text-shadow: 0 0 2px #000, 0 0 5px #000, 0 0 10px #000;
+  opacity: 0.8;
   pointer-events: none;
 }
 

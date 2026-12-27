@@ -5,12 +5,14 @@ import type { PushRun } from './run';
 const SAID_FOR = 1.8;
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five'];
 
-export function taskOf(run: PushRun): string {
+/** The task; with a grille, what the plates are for. */
+export function taskOf(run: PushRun, hasGrille = false): string {
   const { board } = run.puzzle;
   const left = board.plates.filter((plate) => !run.state.crates.includes(plate)).length;
-  if (left === 0) return 'Every plate held down.';
+  if (left === 0) return hasGrille ? 'Every plate held down: the grille is up.' : 'Every plate held down.';
   const all = board.plates.length;
-  return `Push the crates on to the ${NUMBERS[all] ?? all} plates.`;
+  if (all === 1) return hasGrille ? 'A crate on the plate lifts the grille.' : 'Push the crate on to the plate.';
+  return hasGrille ? `Crates on the ${NUMBERS[all] ?? all} plates lift the grille.` : `Push the crates on to the ${NUMBERS[all] ?? all} plates.`;
 }
 
 /** What is left to do, in a word or two, for beside the clock. */
@@ -20,11 +22,11 @@ export function leftOf(run: PushRun): string | undefined {
   return left === 0 ? undefined : left === 1 ? 'one plate to go' : `${NUMBERS[left] ?? left} plates to go`;
 }
 
-export function saysNow(run: PushRun): string | undefined {
+export function saysNow(run: PushRun, hasGrille = false): string | undefined {
   const { happenings, time, holding, round, help } = run;
   const latest = happenings.at(-1);
   const just = (kind: string) => latest?.kind === kind && time - latest.at < SAID_FOR;
-  if (just('done') || run.took < run.time) return 'Held. Good dog.';
+  if (just('done') || run.took < run.time) return hasGrille ? 'The grille goes up. Good dog.' : 'Held. Good dog.';
   if (just('plate')) return 'That one’s held.';
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Back one.';
@@ -33,6 +35,7 @@ export function saysNow(run: PushRun): string | undefined {
   if (just('blocked')) {
     if (run.blocked === 'pull') return 'No room behind Dog to pull it.';
     if (run.blocked === 'crate') return holding ? 'It won’t go: something is behind it.' : 'It won’t go: something is behind it. Tap to take hold, then back away to pull.';
+    if (run.blocked === 'barrel') return 'Barrels: too heavy for Dog to shift. Find a way round.';
     return 'Stone: Dog can’t go that way.';
   }
   if (holding) return 'Holding on: back away to pull, or push on.';

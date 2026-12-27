@@ -15,7 +15,7 @@ TEXT = {      # who they are; the habit; the knock-out; what it is good for in p
     'nod': ('Cats. They were told it was a day job.', 'Falls asleep on his feet', 'Three snores and he wakes with a start, looks once each way, and is off again.', 'No change', 'He sits down. It is hard to say when it happened.'),
     'fleece': ('Sheep. If one goes, they all go.', 'Follows the one in front', 'They walk in a line. Only the first looks where he is going, and nobody looks back.', 'Quietly, in wool', 'He goes over with a soft sort of bump and lies there with his feet up. Nobody hears.'),
     'hoot': ('Owls. They stand still. That is the trouble.', 'His head goes all the way round', 'He never moves from his place: his head turns, slowly, right round, and stops where it began. Only the light in his hand stays put.', 'Runs down', 'His head goes round twice more by itself, and he sits.'),
-    'preen': ('Peacocks. The post has a mirror. They asked.', 'Stops at every mirror', 'And at every polished breastplate. Up goes the tail, and he sees nothing else for five seconds: nor can anybody see past him.', 'Faints beautifully', 'A sigh, half a turn, and down on his front, with his tail over him like a blanket.'),
+    'scratch': ('Bears. There is always an itch, and always a door-post.', 'Has a scratch', 'His back to a pillar and his eyes shut, he goes up and down and hums, for a fine long moment. But he is light on his feet, for a bear, when he hears something.', 'Down like a rug', 'Flat on his front, arms and legs out to the sides, as in front of a fire.'),
     'swank': ("Foxes. Fox's own family. They don't mention him.", 'Nose in the air', 'Drill to the inch, always on time. He looks over anything lower than his own chin.', 'Sits down in his ruff', 'His legs go out before him, quite straight, and his plume comes down last.'),
 }
 FONTS = '/usr/share/fonts/truetype/'
@@ -49,32 +49,22 @@ def frame(fs, yaw, w, h, el=6, margin=1.12, least=0, shift=0):
 def snap(n, w, h, s=None): shoot(PART(n), int(w * Q), int(h * Q), s or NS)
 
 
-def mirror(at, yaw):
-    m = bpy.data.materials.new('mirror'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Metallic'].default_value = 1; b.inputs['Roughness'].default_value = .02; b.inputs['Base Color'].default_value = (.86, .92, 1, 1)
-    t = np.linspace(0, 2 * math.pi, 28, endpoint=False); R = rz(yaw); quad([tuple(R @ A(math.cos(a) * .50, 0, 1.15 + math.sin(a) * .98) + A(*at)) for a in t], m)
-    M = Model(PROP); M.tube([(math.cos(a) * .53, .02, 1.15 + math.sin(a) * 1.01) for a in np.linspace(0, 2 * math.pi, 25)], [.045] * 25, 'root', BRASS, n=6, mat=METAL)
-    for g in (1, -1): M.box((g * .34, .05, .14), (.08, .42, .28), 'root', BRASS, mat=METAL, taper=.5)
-    return moved(M.finish(Pose(PROP)), R, at)
-
-
 def card(k):
-    hs = HOUSES[k]; a, b = hs['colours']; soft = tint({'swank': '#c9b78a', 'hoot': '#b9b3c4', 'preen': '#a9c46a', 'nod': '#dba0bd'}.get(k, hs['panel'][0]), .62)
+    hs = HOUSES[k]; a, b = hs['colours']; soft = tint({'swank': '#c9b78a', 'hoot': '#b9b3c4', 'scratch': '#7fa98c', 'nod': '#dba0bd'}.get(k, hs['panel'][0]), .62)
     # the guard
     f = figure(k); studio2(soft); [put(g, yaw=26) for g in f]; frame(f, 26, 700, 860, 5, 1.08); snap(k + '_front', 700, 860)
     f = figure(k); studio2(soft); [put(g, yaw=207) for g in f]; frame(f, 207, 460, 560, 5, 1.08); snap(k + '_back', 460, 560)
     # the habit
-    y = {'hoot': 0, 'preen': 40, 'drool': 38, 'fleece': 62, 'honk': 40}.get(k, 24); f = act(k, 0); studio2(tint(soft, .1)); allf = list(f)
+    y = {'hoot': 0, 'scratch': 40, 'drool': 38, 'fleece': 62, 'honk': 40}.get(k, 24); f = act(k, 0); studio2(tint(soft, .1)); allf = list(f)
     if k == 'honk': allf += [moved(g, rz(-118), A(-1.15, -.95, 0)) for g in act(k, 0)]
     if k == 'fleece':
         for i in (1, 2): allf += [moved(g, np.eye(3), A(.02 * i, .74 * i, 0)) for g in figure(k, marching, 'asleep')]
 
     for g in allf: put(g, yaw=y)
-    if k == 'preen':
-        q = rz(y) @ A(0, -1.55, 0); n = unit(unit(-q) + A(.10, -1, 0)); m = mirror(tuple(q), math.degrees(math.atan2(n[0], -n[1]))); put(m); allf.append(moved(m, rz(-y)))
-    frame([g for i, g in enumerate(allf) if i != 1 and not (k == 'honk' and i == 5) and not (k == 'fleece' and i % 3 == 1)] if k != 'dangle' else [allf[0], allf[2]], y, 700, 560, 7 if k != 'preen' else 5, 1.16); snap(k + '_habit', 700, 560)
+    frame([g for i, g in enumerate(allf) if i != 1 and not (k == 'honk' and i == 5) and not (k == 'fleece' and i % 3 == 1)] if k != 'dangle' else [allf[0], allf[2]], y, 700, 560, 7, 1.16); snap(k + '_habit', 700, 560)
     # knocked out
-    y = {'crumb': 82, 'fleece': 55, 'drool': 32, 'preen': 28}.get(k, 26); f = act(k, 1); studio2('#5a659a', True); [put(g, yaw=y) for g in f]
-    frame([g for i, g in enumerate(f) if not (k == 'dangle' and i == 2)], y, 700, 560, 36 if k == 'preen' else 14, 1.16); snap(k + '_out', 700, 560)
+    y = {'crumb': 82, 'fleece': 55, 'drool': 32, 'scratch': 28}.get(k, 26); f = act(k, 1); studio2('#5a659a', True); [put(g, yaw=y) for g in f]
+    frame([g for i, g in enumerate(f) if not (k == 'dangle' and i == 2)], y, 700, 560, 34 if k == 'scratch' else 14, 1.16); snap(k + '_out', 700, 560)
 
 
 def shield(d, x, y, w, field, fig, name, edge=BRASS):
@@ -160,14 +150,14 @@ def far(k):
     im.crop((cx - cw // 2, cy - ch // 2, cx + cw // 2, cy + ch // 2)).resize((int(500 * Q), int(360 * Q)), Image.LANCZOS).save(PART(k + '_far'))
 
 
-ORDER = ['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank', 'nod', 'fleece']      # as the campaign meets them (issue #161), and two to spare
+ORDER = ['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank', 'nod', 'fleece']      # as the campaign meets them (issue #161), and two to spare
 
 
 def parade():
     """All nine, in line, the seven of the campaign first."""
     studio2('#e9dcc0'); x = 0; all_ = []; xs = []
     for i, k in enumerate(ORDER):
-        x += .56; f = [moved(g, rz(16), A(x, .0, 0)) for g in figure(k)]; xs.append((k, x)); all_ += f; x += .56 + (.18 if k == 'preen' else 0); [put(g) for g in f]
+        x += .56; f = [moved(g, rz(16), A(x, .0, 0)) for g in figure(k)]; xs.append((k, x)); all_ += f; x += .56 + (.10 if k == 'scratch' else 0); [put(g) for g in f]
     frame(all_, 0, 2400, 700, 4, 1.03, shift=-.02); snap('parade', 2400, 700)
     im = Image.open(PART('parade')).convert('RGB'); o = Image.new('RGB', (im.width, im.height + int(78 * Q)), '#f6eedd'); o.paste(im, (0, 0)); d = ImageDraw.Draw(o); P0 = np.vstack([g['P'].reshape(-1, 3) for g in all_]); m, w = (P0[:, 0].max() + P0[:, 0].min()) / 2, bpy.context.scene.camera.data.ortho_scale
     for k, x in xs: n = HOUSES[k]['name']; f = font(46, True); d.text((((x - m) / w + .5) * im.width - d.textlength(n, font=f) / 2, im.height + 8 * Q), n, font=f, fill='#2f2a33')

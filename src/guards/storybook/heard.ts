@@ -13,7 +13,7 @@ export interface Due { readonly name: EffectName; readonly loud: number; readonl
 
 /** How long what leads on to something else takes, and what to (art/guards/moves.py). */
 const LEADS: Readonly<Record<string, readonly [seconds: number, to: string]>> = { fall: [1.3, 'asleep'], stirs: [2.4, 'seated asleep'], snorts: [1.5, 'seated'], 'nods off': [2.6, 'seated asleep'], slumps: [0.5, 'seated asleep'] };
-const BEGINS: Readonly<Partial<Record<HouseName, number>>> = { crumb: 0.7, dangle: 0.9, drool: 0.5, honk: 0.4, preen: 0.6, hoot: 0.3, swank: 0.4 };
+const BEGINS: Readonly<Partial<Record<HouseName, number>>> = { crumb: 0.7, dangle: 0.9, drool: 0.5, honk: 0.4, scratch: 0.9, hoot: 0.3, swank: 0.4 };
 const BUSY = /asleep|^habit|^fall$|^stirs$|^nods off$|^slumps$/;
 
 /** What he is at now, from what he was. Told of a movement once, he goes on to what follows of itself. */
@@ -34,7 +34,7 @@ export function doingOf(was: Doing, body: GuardBody, house: HouseName | undefine
 interface Cue { readonly name: EffectName; readonly at: readonly number[]; readonly every?: number; readonly loud?: number; readonly far?: number; readonly near?: number; readonly height?: number; readonly isThroughWalls?: boolean; readonly isNoVoice?: boolean }
 
 /** How far each is heard: a snore about the room and the next, but for Drool's. */
-const SNORES: Readonly<Record<HouseSound & `${string} snores`, number>> = { 'crumb snores': 7, 'dangle snores': 7, 'drool snores': 13, 'honk snores': 9, 'preen snores': 5, 'hoot snores': 8, 'swank snores': 7 };
+const SNORES: Readonly<Record<HouseSound & `${string} snores`, number>> = { 'crumb snores': 7, 'dangle snores': 7, 'drool snores': 13, 'honk snores': 9, 'scratch snores': 12, 'hoot snores': 8, 'swank snores': 7 };
 /** The breath in begins at three quarters of the round, as his chest is at its lowest. */
 const snoring = (house: HouseName, every: number, height: number): Cue => {
   const name = `${house} snores` as keyof typeof SNORES;
@@ -54,11 +54,8 @@ const HABITS: Readonly<Partial<Record<HouseName, Readonly<Record<string, readonl
   drool: { habit: [{ name: 'drool sniffs', at: [0.1], every: 1.7121, far: 9, height: 0.15 }] },
   // Three, as his neck goes out, and then a rest, though his neck goes on: Fox has to get a word in. No wall keeps it in.
   honk: { habit: [{ name: 'honk honks', at: [0, 0.77, 1.54], every: 4.25, near: 5, far: 34, height: 0.7, isThroughWalls: true }] },
-  preen: {
-    'habit begins': [{ name: 'quills rattle', at: [0.1], far: 11, isNoVoice: true }],
-    habit: [{ name: 'quills rattle', at: [1.4], every: 5.2, loud: 0.3, far: 7, isNoVoice: true }],
-    'habit ends': [{ name: 'quills rattle', at: [0], loud: 0.6, far: 9, isNoVoice: true }],
-  },
+  // Up his pillar and down it, twice in each round of the movement; and he hums.
+  scratch: { habit: [{ name: 'back rubs', at: [0.3], every: 1.2, far: 10, isNoVoice: true }, { name: 'scratch hums', at: [0.7], every: 4.8, far: 12, height: 0.7 }] },
   hoot: { habit: [{ name: 'neck clicks', at: TEETH, every: 7, far: 9, isNoVoice: true }] },
   swank: { habit: [{ name: 'swank hums', at: [0.6], every: 6.3, far: 8 }] },
 };

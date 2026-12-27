@@ -10,6 +10,12 @@ const filesOf = (tavern: TavernName) => Object.entries(FILES).filter(([path]) =>
 export const filesFor = ({ at, crew, freed, outfit }: Table): string[] =>
   [...filesOf(at), ...[...crew, ...(freed ? [freed] : [])].map((who) => outfitFile(who, outfit)).filter((url) => url !== undefined)];
 
+/** The pictures of a tavern's own table for the plan between two scenes (src/heist/scenes/), aslant and from straight above, if both are made. The corner's are the scenes' own. */
+export function planTableOf(tavern: TavernName, files: Readonly<Record<string, string>> = FILES): { readonly slant: string; readonly above: string } | undefined {
+  const [slant, above] = ['slant', 'above'].map((name) => files[`./pictures/${tavern}/${name}.webp`]);
+  return slant && above ? { slant, above } : undefined;
+}
+
 /** Has the site's service worker keep a table that has been seen, for a visit with no connection: on a first visit it was not there yet to see it asked for. */
 export function keepTable(table: Table): void {
   const keep = filesFor(table).map((url) => new URL(url, location.href).href);
