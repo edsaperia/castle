@@ -28,6 +28,8 @@ CANVAS = stuff('old canvas', 0x2f5a4c, 0x86a878, 0.6, scale=4, bump=0.1, coat=0.
 DUCK_WHITE = stuff('duck', 0xc9c0aa, 0xf6f0e0, 0.8, scale=12, bump=0.1)
 DUCK_BILL = stuff('duck bill', 0xb85a10, 0xf59a2c, 0.4, scale=10, bump=0.05)
 DUCK_COAT = stuff('duke coat', 0x101c4a, 0x2f4a9a, 0.7, scale=10, bump=0.1)
+FOX_FUR = stuff('fox', 0xa8400c, 0xf0792a, 0.8, scale=12, bump=0.1)
+DARK_CANVAS = stuff('dark canvas', 0x1c2a26, 0x46604e, 0.6, scale=4, bump=0.1, coat=0.3)
 ICING = [stuff(f'icing {k}', a, b, 0.4, scale=10, bump=0.05, coat=0.3) for k, (a, b) in enumerate(((0xc96a7c, 0xf7aab4), (0x7ab08c, 0xbfe6c4), (0xd6b04a, 0xf9e08a), (0x8a6ab0, 0xc9a8e6)))]
 CHERRY = stuff('cherry', 0x7a0a12, 0xd6222c, 0.12, scale=5, bump=0.02, coat=1)
 
@@ -152,6 +154,21 @@ def portrait():
         if thing.name.startswith('duke'):
             for v in thing.data.vertices:
                 v.co = at + Vector(((v.co.x - at.x) * 1.3, v.co.y - at.y, max(-high / 2, (v.co.z - at.z) * 1.3 + 0.01)))
+
+
+def other_portrait():
+    """A smaller one, that somebody has drawn the curtain over. The end of a tail is all that shows. Nobody mentions it."""
+    at, turn = Vector((WINDOW['x'] + WINDOW['wide'] / 2 + 0.29, BACK - 0.03, 1.99)), Matrix.Rotation(math.radians(-5), 3, 'Y')
+    wide, high, less = 0.29, 0.31, 0.86
+    p = lambda x, z, out=0.012: at + turn @ Vector((x, -out, z))
+    put('other canvas', box((wide, 0.014, high), at, turn), DARK_CANVAS, exported=False)
+    frame = [box((0.036, 0.034, high + 0.07), p(s * (wide / 2 + 0.016), 0), turn) for s in (-1, 1)] + [box((wide + 0.07, 0.034, 0.036), p(0, s * (high / 2 + 0.016)), turn) for s in (-1, 1)]
+    joined('other frame', frame, GILT, bevel=0.01, exported=False)
+    # A brush of a tail, that comes round from whoever is behind the curtain, and turns up at its end.
+    way = [(-0.05, -0.13), (0.02, -0.125), (0.075, -0.09), (0.104, -0.035), (0.106, 0.02), (0.092, 0.066), (0.072, 0.104)]
+    thick = [0.022, 0.034, 0.043, 0.047, 0.043, 0.03, 0.006]
+    put('other tail', tube([p(x * less, z * less, 0.02) for x, z in way[:5]], [r * less for r in thick[:5]], 12), FOX_FUR, smooth=True, exported=False)
+    put('other tail end', tube([p(x * less, z * less, 0.021) for x, z in way[4:]], [r * less for r in thick[4:]], 12), DUCK_WHITE, smooth=True, exported=False)
 
 
 def palm():
@@ -349,6 +366,7 @@ def build():
     walls()
     banquette()
     portrait()
+    other_portrait()
     palm()
     chandelier()
     waiter()

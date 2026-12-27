@@ -7,6 +7,7 @@ import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
+import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
 import { onlyPurposes, walksOf } from './askedRooms';
@@ -57,13 +58,18 @@ export interface Model {
   furniture?: { design: string; timber: Timber; depth: number };
   /** For a tapestry of arms: whose. */
   house?: { seed: number; house: number };
+  /** In a castle that is somebody's, the house whose livery a carpet, a banner or a tapestry is dyed in (#213). */
+  livery?: HouseName;
   /** For a painting: which of the castle's collection. Its kind says only whether it is wider than tall. */
   painting?: PaintingChoice;
 }
 
+/** What is dyed in the livery of the house whose castle it is (#213). */
+const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
+
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -147,7 +153,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** A castle keeps to two of the tapestry designs, and to a few versions of anything. */
   const designs = [...TAPESTRY_DESIGNS].sort((a, b) => chance(`tapestries ${a}`) - chance(`tapestries ${b}`)).slice(0, 2);
 
-  function add(model: Model, room: Room, at: Place, facing: number, block: Furnishing['block'] = null, more?: readonly Block[]) {
+  /** Whose castle this is, if anybody's: its carpets, banners and tapestries are dyed in their livery. */
+  const ownHouse = houseOf(plan.seed);
+  function add(given: Model, room: Room, at: Place, facing: number, block: Furnishing['block'] = null, more?: readonly Block[]) {
+    // A house's banners come in two forms of its arms (`liveryArms`), so two versions, each made once.
+    const model = ownHouse && LIVERY_KINDS.has(given.kind) ? { ...given, livery: ownHouse, ...(given.kind === 'Banner' && { version: given.version % 2 }) } : given;
     const key = modelKey(model);
     if (!numbers.has(key)) {
       numbers.set(key, models.length);
@@ -511,7 +521,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   }
 
   // The chambers' furniture (docs/FURNITURE.md).
-  const taste = tasteOf(chance);
+  const taste = tasteOf(chance, ownHouse);
   /** What each room chosen so far is for. */
   const purposes = new Map<string, Purpose>();
   const besides = new Map<string, Set<string>>();

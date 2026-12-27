@@ -49,6 +49,7 @@ import { createHardness } from './heist/hardness';
 import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
+import { planTableOf } from './tavern/files';
 import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell } from './minigames/names';
@@ -193,6 +194,7 @@ const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
 /** The change from one scene of the heist to the next (src/heist/scenes/). */
 const scenes = createScenes({
+  table: planTableOf(table.at),
   level: () => castle?.level,
   blueprint: () => blueprint,
   paws: () => fox.pawsAt(),
