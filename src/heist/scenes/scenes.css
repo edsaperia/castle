@@ -73,3 +73,8 @@ body.in-change #look-hint {
   opacity: 0.6;
   pointer-events: none;
 }
+
+/* The finished plan stays until the tavern is there under it (src/tavern/menu.css). */
+body.heist-ended #heist-plan {
+  z-index: 3;
+}

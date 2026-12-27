@@ -33,6 +33,8 @@ export interface PlanView {
 const NEAR = 22;
 /** Of the table, to begin with, in metres: the sheet, which is 0.66 m high, and a little round it. */
 const FRAMED = 0.8;
+/** How much of the way further in the offer shows: they find the rest for themselves. */
+const DEEPER = 0.4;
 const LINE = '#dbe9f5';
 const GOLD = '#ffd98a';
 const { above, plan: sheet } = places;
@@ -72,6 +74,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   const picture = document.createElement('img');
   picture.alt = '';
   picture.decoding = 'async';
+  picture.src = address;
   const glow = document.createElement('div');
   glow.className = 'glow';
   const lines = document.createElement('canvas');
@@ -97,7 +100,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
   /** Everything on the sheet, with where a place is on the picture and how many of its pixels a grid unit is. */
   function drawSheet(at: (place: OnSheet) => readonly [number, number] | undefined, unit: number, { way, tick, on }: Inked, time: number, hasMarks: boolean) {
     const { outline, floors } = blueprint!;
-    const { ways, marks, next } = progress!;
+    const { ways, marks, next, offer } = progress!;
     const thick = Math.max(1.4, Math.min(3.4, unit * 0.2));
     const stroke = (all: readonly (readonly OnSheet[])[], colour: string, width: number, alpha: number) => {
       pen.beginPath();
@@ -151,6 +154,28 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       }
       pen.restore();
     });
+    // The offer: the whole way out, which they know, and of the way further in only how it begins.
+    if (offer) {
+      const [out, deeper] = [ease(on * 2), ease(on * 2 - 1)];
+      pen.setLineDash([thick * 3.2, thick * 3]);
+      stroke([partOf(offer.out, out)], LINE, thick * 1.7, 0.95);
+      stroke([partOf(offer.deeper, deeper * DEEPER)], GOLD, thick * 1.7, 0.95);
+      pen.setLineDash([]);
+      for (const [words, line, share, colour] of [['Leave', offer.out, out, LINE], ['Go deeper', offer.deeper, deeper * DEEPER, GOLD]] as const) {
+        const end = share > 0 ? at(partOf(line, share).at(-1)!) : undefined;
+        if (!end || !hasMarks) continue;
+        pen.font = `${Math.max(14, unit * 1.3)}px Georgia, serif`;
+        [pen.textAlign, pen.textBaseline, pen.lineWidth, pen.globalAlpha] = ['center', words === 'Leave' ? 'top' : 'bottom', 4, share];
+        [pen.strokeStyle, pen.fillStyle] = ['#142a4a', colour];
+        const y = end[1] + (words === 'Leave' ? 6 : -6);
+        pen.strokeText(words, end[0], y);
+        pen.fillText(words, end[0], y);
+      }
+      const place = at(offer.out[0]);
+      if (place) token(place, offer.who, Math.max(13, unit * 1.3), 1, time);
+      const tip = way >= 1 && on < 1 ? at(on < 0.5 ? partOf(offer.out, out).at(-1)! : partOf(offer.deeper, deeper * DEEPER).at(-1)!) : undefined;
+      if (tip && hasMarks) quill(tip, Math.min(high * 0.34, 190), Math.sin(time * 17) * 0.05, 0);
+    }
     // The pen: along the way as it is inked, then across to who is next.
     if (next) {
       const from = ways.at(-1)?.line.at(-1) ?? next.at;
@@ -277,7 +302,6 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     get isShown() { return !box.hidden; },
     tall: NEAR,
     show(next, how) {
-      if (!picture.src) picture.src = address;
       [blueprint, progress, scale] = [next, how, sheetScale(next)];
       const { left, right, low, top } = next.extent;
       middle = [(left + right) / 2, (low + top) / 2];
@@ -290,7 +314,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       // In metres of the table. It begins a little nearer than the whole picture, and creeps in.
       const whole = Math.min(above.tall, (above.tall * above.aspect * high) / wide, FRAMED);
       const k = ease(down);
-      const to = progress.next?.at ?? middle;
+      const to = progress.next?.at ?? progress.offer?.out[0] ?? middle;
       const tall = Math.exp(mix(Math.log(whole * (1 - 0.05 * Math.min(1, inked.on + inked.way) * 0.5)), Math.log(NEAR * scale), k));
       // It goes to the place first, and then down, or the place would fly off the side.
       const [u, v] = [mix(middle[0], to[0], ease(down * 1.15)), mix(middle[1], to[1], ease(down * 1.15))];

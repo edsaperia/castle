@@ -22,7 +22,10 @@ import { animalNamed, fetchCrew } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
+import { createEscapeProps } from './heist/scenes/escapeProps';
+import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { createKeyLight } from './heist/scenes/keyLight';
+import { outsideOf } from './heist/scenes/outside';
 import { reachTo } from './crew/reach';
 import { metres } from './scale';
 import { createMotion, type Motion } from './crew/motion';
@@ -146,13 +149,45 @@ const scenes = createScenes({
     // The left paw on its left side, and the right on its right.
     return [reachTo(fox, pose, 0, [at.x - Math.cos(facing) * beside, at.y, at.z + Math.sin(facing) * beside]), reachTo(fox, pose, 1, [at.x + Math.cos(facing) * beside, at.y, at.z - Math.sin(facing) * beside])];
   },
+  head() {
+    const at = fox.attach('head');
+    at.updateWorldMatrix(true, false);
+    const [x, y, z] = at.matrixWorld.elements.slice(12);
+    return { x, y, z, turn: motion!.facing };
+  },
+  escapes: () => escapes,
+  become(who, { x, y, z, yaw }) {
+    fox.become(animalNamed(who));
+    startWalk({ ...placePlayer(x, y, z, yaw), standing: true });
+  },
+  prop: (kind, at) => escapeProps.show(kind, at),
   goOn: () => heistPlay.goOn(),
-  over: () => heistPlay.changed(),
+  over(isEnd) {
+    heistPlay.changed();
+    // The finished plan stays on the picture until the table is under it.
+    if (isEnd && !opening.hasTable) scenes.stop();
+  },
 }, canvas);
+/** How each of the crew gets away in this castle, looked for a little in each picture once its heist is planned (src/heist/scenes/). */
+let escapes: Escapes | undefined;
+let escapesLooked: Generator<void, Escapes> | undefined;
+const escapeProps = createEscapeProps((object, material) => view?.addFigure(object, material));
+/** The most of a picture's time given to it, in milliseconds. */
+const ESCAPES_SHARE = 2;
+function lookForEscapes() {
+  if (escapes || !castle || !blueprint || !heistPlay.plan) return;
+  escapesLooked ??= findEscapes(outsideOf(castle, blueprint, typeof heistPlay.openingClimb === 'object' ? heistPlay.openingClimb.climb : undefined));
+  for (const until = performance.now() + ESCAPES_SHARE; performance.now() < until;) {
+    const next = escapesLooked.next();
+    if (!next.done) continue;
+    [escapes, escapesLooked] = [next.value, undefined];
+    return;
+  }
+}
 let blueprint: Blueprint | undefined;
 const keyLight = createKeyLight();
-/** How strong it is in a shot. */
-const KEY = 0.9;
+/** How strong it is in a shot: more under the open sky, where nothing gives it back. */
+const KEY = { inside: 0.9, outside: 1.5 } as const;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
@@ -244,6 +279,7 @@ const opening = createOpening({
   choose: () => chooser.open(wanted),
   controls: () => openPanel(true),
   draw: (from) => view?.draw(from, 0),
+  home: () => scenes.stop(),
   addFigure: (object, material) => view?.addFigure(object, material),
   place(player) {
     minigames.stop();
@@ -353,6 +389,8 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
+    [escapes, escapesLooked] = [undefined, undefined];
+    scenes.stop();
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
@@ -590,6 +628,9 @@ function walkAndDraw(now: number) {
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
+    lookForEscapes();
+    // Started again, or switched off, in the middle of a change.
+    if (scenes.isPlaying && !heistPlay.isChanging) scenes.stop();
     // One scene is done and the next is somebody else's. The one who took the thing is seen to: no sooner is it said to be taken.
     if (heistPlay.isChanging && !scenes.isPlaying && blueprint && seenFrom) {
       const change = heistPlay.changeWith(blueprint.extent);
@@ -631,7 +672,7 @@ function walkAndDraw(now: number) {
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
-    keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY : 0);
+    keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();
@@ -786,6 +827,7 @@ Object.assign(window, {
     seekCut(t: number) { cutView.seek(t); },
     minigames,
     scenes,
+    get escapes() { return escapes; },
     music: heistMusic,
     /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
     hold(on: boolean) { isHeld = on; },

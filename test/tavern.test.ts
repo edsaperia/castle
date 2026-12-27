@@ -23,9 +23,9 @@ describe('the pictures of the room', () => {
     expect([info.field, info.aspect]).toEqual([places.field, places.aspect]);
   });
 
-  it('are one for each light on each layer, and small', () => {
+  it('are one for each light on each layer, and one of the table from above, and small', () => {
     const files = readdirSync(PICTURES);
-    expect(files.filter((name) => name.endsWith('.webp')).sort()).toEqual(['front-candle.webp', 'front-fire.webp', 'front-moon.webp', 'room-candle.webp', 'room-fire.webp', 'room-moon.webp']);
+    expect(files.filter((name) => name.endsWith('.webp')).sort()).toEqual(['above.webp', 'front-candle.webp', 'front-fire.webp', 'front-moon.webp', 'room-candle.webp', 'room-fire.webp', 'room-moon.webp']);
     const bytes = files.reduce((sum, name) => sum + statSync(`${PICTURES}/${name}`).size, 0);
     console.log(`the tavern's files: ${Math.round(bytes / 1000)} kB`);
     expect(bytes).toBeGreaterThan(50_000);

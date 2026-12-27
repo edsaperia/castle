@@ -52,7 +52,7 @@ export function roundOf(view: View, about: Spot): Round & { readonly aside: numb
   return { about, round, high, far, aside: wrap(view.yaw - Math.atan2(dx, dz)), under: view.pitch + Math.asin(dy / far) };
 }
 
-/** How near the camera comes to a face: 1 m, less than which is inside it. */
+/** How near the camera comes to a face on its way round: nearer than this, it does not go round. */
 const NEAREST = metres(0.75);
 /** The faces' heights over the feet, and so what a close shot looks at. */
 export const FACE: Readonly<Record<CrewName, number>> = { fox: metres(1.48), mouse: metres(0.98), bat: metres(1.02), dachshund: metres(1.22) };
@@ -91,7 +91,7 @@ export function closingShot(level: Level, from: View, subject: Subject, thing?: 
   const start = roundOf(from, about);
   let best = { round: subject.facing + BEFORE[0], high: 0.16 };
   let most = -Infinity;
-  for (const high of [0.16, 0.38, 0.6]) {
+  for (const high of [0.16, 0.38, 0.6, 0.95]) {
     BEFORE.forEach((off, i) => {
       const round = subject.facing + off;
       const free = clearTo(level, about, round, high, want) / want;
@@ -111,18 +111,18 @@ export function closingShot(level: Level, from: View, subject: Subject, thing?: 
     }
   }
   // Where there is no room to go round, or it was at the eye already, the picture is there at once, and moves in on them.
-  const isTight = way.room < metres(1) - 0.3 || start.far < metres(1);
+  const isTight = way.room < NEAREST - 0.15 || start.far < metres(1);
   const near = { round: best.round - Math.sign(way.turn || 1) * 0.35, high: best.high + 0.12 };
   return (share) => {
     if (isTight) {
       const k = 1 - (1 - Math.min(1, share)) ** 2;
       const [round, high] = [mix(near.round, best.round, k) + share * 0.08, mix(near.high, best.high, k)];
-      return viewOf({ about, round, high, far: Math.max(NEAREST, clearTo(level, about, round, high, want * (1.12 - 0.16 * k))) });
+      return viewOf({ about, round, high, far: clearTo(level, about, round, high, want * (1.12 - 0.16 * k)) });
     }
     const k = ease(share / 0.5);
     const drift = Math.max(0, share - 0.4) * 0.16 * Math.sign(way.turn || 1);
     const [round, high] = [start.round + way.turn * k + drift, mix(start.high, best.high, k) + way.over * Math.sin(Math.PI * k)];
-    const far = Math.max(NEAREST, Math.min(clearTo(level, about, round, high, want), mix(start.far, want, k)));
+    const far = Math.min(clearTo(level, about, round, high, want), mix(start.far, want, k));
     const view = viewOf({ about, round, high, far });
     return { ...view, yaw: view.yaw + start.aside * (1 - k), pitch: view.pitch + start.under * (1 - k) };
   };
@@ -157,14 +157,24 @@ export function openingShot(level: Level, subject: Subject, to: View): Shot {
     }
   }
   const start = best!;
-  const turn = wrap(end.round - start.round);
+  // By whichever side, and however high over them, there is the most room all the way.
+  const short = wrap(end.round - start.round);
+  let way = { turn: short, over: 0, room: -Infinity };
+  for (const turn of [short, short - Math.sign(short || 1) * 2 * Math.PI]) {
+    for (const over of [0, 0.45, 0.9]) {
+      const free = Array.from({ length: 12 }, (_, i) => (i + 0.5) / 12).map((k) => clearTo(level, about, start.round + turn * k, mix(start.high, end.high, k) + over * Math.sin(Math.PI * k), metres(1.6)));
+      const room = Math.min(...free) - Math.abs(turn) * 0.05 - over * 0.12;
+      if (room > way.room) way = { turn, over, room };
+    }
+  }
+  const { turn, over } = way;
   return (share) => {
     const k = ease((share - stays) / (1 - stays));
     // It is never quite still, even while it is wide.
     const creep = Math.min(share, stays) * 0.35 * Math.sign(turn || 1);
-    const [round, high] = [start.round + creep * (1 - k) + turn * k, mix(start.high, end.high, k)];
+    const [round, high] = [start.round + creep * (1 - k) + turn * k, mix(start.high, end.high, k) + over * Math.sin(Math.PI * k)];
     const want = mix(start.far * (1 - 0.1 * Math.min(1, share / stays)), end.far, k);
-    const far = k >= 1 ? end.far : Math.max(Math.min(NEAREST, want), Math.min(clearTo(level, about, round, high, Math.max(want, 1e-3)), want));
+    const far = k >= 1 ? end.far : Math.min(clearTo(level, about, round, high, Math.max(want, 1e-3)), want);
     const view = viewOf({ about, round, high, far });
     return { ...view, yaw: view.yaw + end.aside * k, pitch: view.pitch + end.under * k };
   };

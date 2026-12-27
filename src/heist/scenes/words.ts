@@ -24,5 +24,18 @@ export function nextWords(plan: Plan, beat: number, room: string | undefined, na
   return `Now the ${who}${here?.landmark && here !== there ? `, ${on} ${called(here, true)}` : ''}: ${goal}.`;
 }
 
+/** Of each as they get away; and with the plan blown. */
+const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
+  fox: ['The fox goes out the way it came in.', 'The fox does not wait to be shown out.'],
+  mouse: ['The mouse leaves by the road, as luggage.', 'The mouse leaves by the road. Quickly.'],
+  bat: ['The bat has never used a door.', 'The bat is over the roofs already.'],
+  dachshund: ['And the dachshund, from below.', 'Where the dachshund is, nobody looks: down.'],
+};
+export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
+
+/** Over the plan as far as they got, last of all. */
+export const homeWords = (end: 'crown' | 'left' | 'blown', carried: number): string => (
+  end === 'crown' ? 'That is all of it, to the crown. Home.' : end === 'left' ? (carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.') : carried ? 'Not all of it. But not nothing. Home.' : 'Home. Quietly.');
+
 /** The crew's own colours on the plan. */
 export const INKS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };

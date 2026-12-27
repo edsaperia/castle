@@ -21,23 +21,29 @@ export interface Progress {
   readonly marks: readonly Mark[];
   /** Who is next, where they are on the sheet, and the first of their way. */
   readonly next?: { readonly who: CrewName; readonly at: OnSheet; readonly floor: number };
+  /** Between two rounds: the way out from where they are, and the way further in. */
+  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[] };
   /** How far across the castle is, to draw things by. */
   readonly extent: Blueprint['extent'];
 }
 
-/** `done` is the number of beats done. `spots` is where each of the crew stands, in the drawing's coordinates. */
-export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' | 'y'>, spotOf: (who: CrewName) => { x: number; y: number; z: number } | undefined, extent: Blueprint['extent']): Progress {
-  const ways = plan.beats.slice(0, done).map(({ who, route, item }): Way => ({
+/** `done` is the number of beats done; `ended`, that nobody is next, and which beat the plan was blown on, if it was. `spots` is where each of the crew stands, in the drawing's coordinates. */
+export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' | 'y'>, spotOf: (who: CrewName) => { x: number; y: number; z: number } | undefined, extent: Blueprint['extent'], ended?: { readonly blownOn?: number }): Progress {
+  const ways = plan.beats.slice(0, done).filter((_, i) => i !== ended?.blownOn).map(({ who, route, item }): Way => ({
     who,
     line: [...route.path.map((id) => onSheet(graph.x[id], graph.y[id])), ...(item ? [onSheet(item.at.x, -item.at.z)] : [])],
     ...(item ? { thing: item.kind } : {}),
     isCrown: item?.kind === 'Crown',
   }));
-  const next = plan.beats[done];
+  const next = ended ? undefined : plan.beats[done];
   const at = next && spotOf(next.who);
   return {
     ways, extent,
-    marks: plan.beats.map(({ who, round = 1, item }, i) => ({ who, round, isCrown: item?.kind === 'Crown', state: i < done - 1 ? 'done' : i === done - 1 ? 'now' : i === done ? 'next' : 'to come' })),
+    // Getting out is no scene of the plan's, though its way is inked in.
+    marks: plan.beats.flatMap(({ kind, who, round = 1, item }, i): Mark[] => (kind === 'out' ? [] : [{
+      who, round, isCrown: item?.kind === 'Crown',
+      state: i === ended?.blownOn ? 'to come' : i < done - 1 ? 'done' : i === done - 1 ? 'now' : i === done && !ended ? 'next' : 'to come',
+    }])),
     ...(at ? { next: { who: next.who, at: onSheet(at.x, -at.z), floor: Math.floor(at.y / 2 + 0.2) + 1 } } : {}),
   };
 }
