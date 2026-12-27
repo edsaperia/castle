@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planningShare } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
-import { crewDeeds, endingHeadline, endingWords, endOf, furtherIn, offerHeld, offerNext, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
+import { crewDeeds, endingHeadline, endingWords, inHandWords, endOf, furtherIn, offerHeld, offerNext, offerTaken, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
 import type { ThingKind } from '../src/play/carry';
 
 /** A beat with only what the rounds read: its kind, round and thing. */
@@ -22,6 +22,19 @@ describe('the heist in rounds', () => {
     expect(isRoundEnd(leaving, 0)).toBe(false);
   });
 
+  it('takes the offer by the first room on one way and not the other, or by the end of one that is all on the other', () => {
+    const on = (at: number, rooms: number, { isAtEnd = false, still = 0 } = {}) => ({ at, segments: Array.from({ length: rooms }), isAtEnd, still });
+    // Through one door together, and then apart: a guide that has lost its way begins again at 0.
+    expect(offerTaken(on(0, 4), on(0, 3))).toBeUndefined();
+    expect(offerTaken(on(1, 4), on(1, 3))).toBeUndefined();
+    expect([offerTaken(on(2, 4), on(0, 3)), offerTaken(on(0, 4), on(2, 3))]).toEqual(['out', 'deeper']);
+    // The way deeper goes on through the way out: only by going up to it.
+    expect([offerTaken(on(2, 3), on(2, 6)), offerTaken(on(2, 3, { isAtEnd: true }), on(2, 6))]).toEqual([undefined, 'out']);
+    // The way out goes on through the place further in: only by stopping there, and not by passing.
+    const passing = on(3, 4, { isAtEnd: true, still: 0.1 });
+    expect([offerTaken(on(3, 9), on(3, 4)), offerTaken(on(3, 9), passing), offerTaken(on(3, 9), { ...passing, still: 0.6 })]).toEqual([undefined, undefined, 'deeper']);
+  });
+
   it('counts the loot: silver ewer 10 + reliquary 35 + jewelled book 30 = 75; what has no worth, 0', () => {
     expect(worth(['Silver ewer', 'Reliquary', 'Jewelled book'])).toBe(75);
     expect(worth(['Goblet'])).toBe(0);
@@ -40,6 +53,12 @@ describe('the heist in rounds', () => {
     expect(furtherIn(PLAN, 1)).toEqual(['Reliquary', 'Jewelled book', 'Crown']);
   });
 
+  it('says the time in minutes, to the half under five, and never more than there is', () => {
+    expect([1085, 300, 299, 150, 119, 90, 89, 60, 59.9, 40.4, 0, -13].map(inHandWords)).toEqual([
+      '18 minutes in hand', '5 minutes in hand', '4½ minutes in hand', '2½ minutes in hand', '1½ minutes in hand', '1½ minutes in hand', '1 minute in hand', '1 minute in hand',
+      '59 s in hand', '40 s in hand', '0 s in hand', '13 s behind',
+    ]);
+  });
   it('says what is held, what is next and how much time is in hand', () => {
     expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('Leave now with the silver ewer, worth 10, or go deeper for the reliquary and the jewelled book, worth 65 more. 40 s in hand.');
     expect(offerWords([], ['Crown'], -12.6)).toBe('Leave now with nothing, or go deeper for the crown, worth 200 more. 13 s behind.');

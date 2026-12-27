@@ -20,6 +20,8 @@ export interface CampaignHeist {
   readonly hardness: HardnessChoice;
   readonly name: string;
   toMap(): void;
+  /** Whether the heist that is over won the castle, by its verdict. Nothing is kept by asking. */
+  isWon(): boolean;
   /** What came of it, with its stars, which are kept; and what can be done now. */
   home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; choose(): void }[] };
 }
@@ -49,12 +51,17 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
     if (plan && clock.state === 'waiting') setOut = setOutOf(plan);
   });
 
+  const verdictNow = () => {
+    const { plan, end, story } = page.heist();
+    return plan && end ? verdictOn(setOut ?? setOutOf(plan), end, castle.frees && story?.freed) : undefined;
+  };
+
   return {
     castle, hardness, name: castle.name, toMap,
+    isWon: () => verdictNow()?.isWon ?? false,
     home(told, another) {
-      const { plan, end, story } = page.heist();
-      if (!plan || !end) return { told, choices: [{ label: 'Try again', choose: another }, { label: 'Back to the map', choose: toMap }] };
-      const verdict = verdictOn(setOut ?? setOutOf(plan), end, castle.frees && story?.freed);
+      const verdict = verdictNow();
+      if (!verdict) return { told, choices: [{ label: 'Try again', choose: another }, { label: 'Back to the map', choose: toMap }] };
       const opened = record.won(castle.id, verdict.stars);
       const own = { ...told, words: `${castle.name} ${verdict.isWon ? 'is won' : 'is not won'}. ${told.words}`, stars: { count: verdict.stars, next: verdict.next } };
       const again = { label: verdict.isWon ? 'Once more' : 'Try again', choose: another };

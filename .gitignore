@@ -1,4 +1,5 @@
 node_modules
+__pycache__
 dist
 *.log
 .DS_Store
@@ -8,3 +9,4 @@ frames/
 
 # What the fault hunter writes (docs/HUNTER.md).
 hunt-report/
+narrator-lines

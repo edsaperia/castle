@@ -255,7 +255,7 @@ async function keyScene(i: number, isTold: boolean) {
   if (key && key.key.hands.some(({ beat }) => beat === i)) {
     await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
     const { at, facing: out, hands } = key.key;
-    const floor = at.y - 1.25;
+    const floor = at.y - 0.6;
     if (key.handed === 0 && hands[0].beat === i) {
       // In its room, two steps from it and facing it, the line is "Take the key.", and it hangs there to be seen.
       // Off to the side of the door the key hangs by, so that the one played is not in front of it.
@@ -442,7 +442,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. \d+ s (in hand|behind)\.$/);
+    assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // On the screen: larger, what each way is for plain at a glance, and the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?Leave.+Go deeper.+(in hand|behind)(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)$/);
     const clear = await page.evaluate(() => {

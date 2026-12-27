@@ -5,7 +5,9 @@ import { createRng } from '../rng';
 import type { Underfoot } from '../castle/underfoot';
 import type { HeardAt } from '../sounds/ears';
 import type { GuardState } from './brain';
+import type { HouseName } from '../houses';
 import type { GuardBody } from './guards';
+import { doingOf, dueOf, NOTHING, type Doing } from './storybook/heard';
 
 /** Further off than this, 40 m, a guard is not listened to at all. */
 const FAR = 20;
@@ -29,26 +31,30 @@ function says(was: GuardState, now: GuardState): HeardAt['name'] | undefined {
   }
 }
 
-/** Called each picture, with the seconds since the last, it gives what is new. */
-export function createGuardEars(underfoot: (x: number, y: number, z: number) => Underfoot, seed = 1): (seconds: number, bodies: readonly GuardBody[], player: { x: number; y: number; z: number }) => HeardAt[] {
+/** Called each picture, with the seconds since the last, it gives what is new. Those of a `house` are heard doing what they do, too. */
+export function createGuardEars(underfoot: (x: number, y: number, z: number) => Underfoot, seed = 1, house?: HouseName): (seconds: number, bodies: readonly GuardBody[], player: { x: number; y: number; z: number }) => HeardAt[] {
   const rng = createRng(seed);
   const between = ([low, high]: readonly [number, number]) => low + rng() * (high - low);
-  interface Known { state: GuardState; steps: number; next: number; readonly pitch: number }
+  interface Known { state: GuardState; steps: number; next: number; doing: Doing; readonly pitch: number }
   let known: Known[] = [];
 
   return (seconds, bodies, player) => {
     // Others than before: they are met afresh.
-    if (known.length !== bodies.length) known = bodies.map(({ state, stride }) => ({ state, steps: Math.floor(stride + 0.5), next: between(MUTTERS) * rng(), pitch: 0.9 + 0.22 * rng() }));
+    if (known.length !== bodies.length) known = bodies.map(({ state, stride }) => ({ state, steps: Math.floor(stride + 0.5), next: between(MUTTERS) * rng(), doing: NOTHING, pitch: 0.9 + 0.22 * rng() }));
     return bodies.flatMap((body, i) => {
       const own = known[i];
       const [was, steps] = [own.state, Math.floor(body.stride + 0.5)];
       const isStep = steps > own.steps;
+      const before = own.doing;
+      own.doing = doingOf(before, body, house, seconds);
       [own.state, own.steps] = [body.state, steps];
       if (was !== body.state) own.next = between(body.state === 'chasing' ? SHOUTS : MUTTERS);
       else own.next -= seconds;
       const wants = own.next <= 0;
       if (wants) own.next = between(body.state === 'chasing' ? SHOUTS : MUTTERS);
-      if (Math.hypot(body.x - player.x, body.y - player.y, body.z - player.z) > FAR) return [];
+      const due = house ? dueOf(house, before, own.doing) : [];
+      const away = Math.hypot(body.x - player.x, body.y - player.y, body.z - player.z);
+      if (away > FAR && !due.some(({ far }) => away < far)) return [];
 
       const heard: HeardAt[] = [];
       const { surface, room = null } = underfoot(body.x, body.y, body.z);
@@ -56,9 +62,13 @@ export function createGuardEars(underfoot: (x: number, y: number, z: number) => 
         const isRunning = body.speed > WALK_SPEED * 1.3;
         heard.push({ name: `step on ${surface}`, loud: BOOTS.loud * (isRunning ? BOOTS.runs : 1) * (0.9 + 0.2 * rng()), pitch: BOOTS.pitch * (0.96 + 0.08 * rng()), at: { x: body.x, y: body.y, z: body.z }, near: BOOTS.near, far: BOOTS.far, room });
       }
-      const word = was !== body.state ? says(was, body.state) : !wants ? undefined : body.state === 'chasing' ? 'guard shouts' : body.state === 'patrolling' ? 'guard mutters' : undefined;
+      const word = was !== body.state ? says(was, body.state) : !wants ? undefined : body.state === 'chasing' ? 'guard shouts' : body.state === 'patrolling' && !own.doing.isBusy ? 'guard mutters' : undefined;
       // Each has a voice of his own.
       if (word) heard.push({ name: word, loud: 0.9 + 0.2 * rng(), pitch: own.pitch * (0.97 + 0.06 * rng()), at: { x: body.x, y: body.y + VOICE.height, z: body.z }, near: VOICE.near, far: VOICE.far, room });
+      // A snore is the same man's voice, and his feet and his biscuit are not a voice at all.
+      for (const { name, loud, near, far, height, isVoice, isThroughWalls } of due) {
+        heard.push({ name, loud: loud * (0.9 + 0.2 * rng()), pitch: (isVoice ? own.pitch : 1) * (0.97 + 0.06 * rng()), at: { x: body.x, y: body.y + height, z: body.z }, near, far, ...(!isThroughWalls && { room }) });
+      }
       return heard;
     });
   };

@@ -26,6 +26,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
   bat: ['flits to *', 'steals into *', 'slips into *'],
   dachshund: ['pads to *', 'noses into *', 'plods to *'],
 };
+/** The scene that lets a friend out: "First, I spring Mouse from the dungeon." */
+const springing = (name: string) => `springs ${name} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
@@ -50,8 +52,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
-      // A door unbarred for another, a key taken and brought (links.ts).
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other)]),
     ];
     return [
@@ -90,6 +92,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
     : key ? (beat.kind === 'key' ? keyDoes : passDoes)(key.for)
     : dark ? darkDoes(dark.for)
     : beat.kind === 'out' ? 'gets out'
+    : beat.friend ? springing(NAMES[beat.friend.who])
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)

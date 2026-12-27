@@ -2,16 +2,18 @@
 // (art/tavern/). A picture for each light, so that each can flicker or go out by itself. The crew's shadows by the candle are
 // not in the pictures: they move, so they are looked up here.
 import * as THREE from 'three';
-import info from './pictures/shapes.json';
-import frontCandle from './pictures/front-candle.webp';
-import frontFire from './pictures/front-fire.webp';
-import frontMoon from './pictures/front-moon.webp';
-import roomCandle from './pictures/room-candle.webp';
-import roomFire from './pictures/room-fire.webp';
-import roomMoon from './pictures/room-moon.webp';
-import shapesFile from './pictures/shapes.bin?url';
-import { LIGHTS, type LightName, type Strengths } from './lights';
+import { FILES } from './files';
+import { LIGHTS, type Strengths } from './lights';
 import { CANDLE } from './places';
+import type { TavernName } from './taverns';
+
+/** What `paint.py` writes beside each tavern's pictures. */
+interface Info {
+  readonly camera: readonly number[]; readonly lookAt: readonly number[]; readonly field: number; readonly aspect: number; readonly step: number;
+  readonly parts: Readonly<Record<PartName, PartInfo>>;
+  readonly pictures: Readonly<Record<'room' | 'front', { readonly at: readonly number[]; readonly most: Strengths }>>;
+}
+const INFOS = import.meta.glob<Info>('./pictures/*/shapes.json', { eager: true, import: 'default' });
 
 export type PartName = 'room' | 'front' | 'plan';
 export interface PartInfo { readonly corners: number; readonly size: number; readonly triangles: number }
@@ -119,19 +121,17 @@ export interface Room {
 }
 
 /** Fetches the pictures and the shapes. `sheet` is what is drawn on the plan. */
-export async function openRoom(sheet: THREE.Texture): Promise<Room> {
-  const files: Record<'room' | 'front', Record<LightName, string>> = {
-    room: { candle: roomCandle, fire: roomFire, moon: roomMoon }, front: { candle: frontCandle, fire: frontFire, moon: frontMoon },
-  };
+export async function openRoom(sheet: THREE.Texture, tavern: TavernName): Promise<Room> {
+  const [info, fileOf] = [INFOS[`./pictures/${tavern}/shapes.json`], (name: string) => FILES[`./pictures/${tavern}/${name}`]];
   const [file, room, front] = await Promise.all([
-    fetch(shapesFile).then((answer) => { if (!answer.ok) throw new Error(`The tavern's shapes cannot be fetched (${answer.status}).`); return answer.arrayBuffer(); }),
-    ...(['room', 'front'] as const).map((layer) => Promise.all(LIGHTS.map((light) => picture(files[layer][light])))),
+    fetch(fileOf('shapes.bin')).then((answer) => { if (!answer.ok) throw new Error(`The tavern's shapes cannot be fetched (${answer.status}).`); return answer.arrayBuffer(); }),
+    ...(['room', 'front'] as const).map((layer) => Promise.all(LIGHTS.map((light) => picture(fileOf(`${layer}-${light}.webp`))))),
   ]) as [ArrayBuffer, THREE.Texture[], THREE.Texture[]];
   const shapes = readShapes(file, info.parts, info.step);
 
   // The camera that the pictures were made through.
   const maker = new THREE.PerspectiveCamera(info.field, info.aspect, 0.1, 50);
-  maker.position.fromArray(info.camera);
+  maker.position.set(...info.camera as [number, number, number]);
   maker.lookAt(...info.lookAt as [number, number, number]);
   maker.updateMatrixWorld();
   const painted = new THREE.Matrix4().multiplyMatrices(maker.projectionMatrix, maker.matrixWorldInverse);
@@ -143,7 +143,7 @@ export async function openRoom(sheet: THREE.Texture): Promise<Room> {
     return new THREE.ShaderMaterial({
       vertexShader: VERTEX, fragmentShader: FRAGMENT, defines, side: THREE.DoubleSide,
       uniforms: {
-        painted: { value: painted }, strengths, ...shadow, sheet: { value: sheet }, box: { value: new THREE.Vector4(...at) },
+        painted: { value: painted }, strengths, ...shadow, sheet: { value: sheet }, box: { value: new THREE.Vector4(...at as [number, number, number, number]) },
         candleLit: { value: pictures[0] }, fireLit: { value: pictures[1] }, moonLit: { value: pictures[2] },
         most: { value: new THREE.Vector3(most.candle, most.fire, most.moon) },
       },

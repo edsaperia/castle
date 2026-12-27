@@ -740,4 +740,12 @@ def _dress(a, t, glad, wag, bars=False):
     return a.cloth(1 + 2 * max(0, glad))
 
 
-friends.add(clip, friends.Kin(F, body, _dress, wide=.080, snout=(0, -.374, .84), near=-.13, twist=1.8, cheek=-50, pokes=.026, pleads=17, flap=.45, girth=.14, arm=.272, out=.09, squat=.08), stand)
+def _hung(a, t, kick):
+    o = a.p.solved['hips'][1]
+    a.p.chain(F.TAIL, [o + A(x, y, z) for x, y, z in ((0, .09, -.03), (.02, .07, -.12), (.05, -.06, -.13), (.09, -.22, -.10), (.13, -.30, .03), (.17, -.32, .17), (.24, -.30, .27))])
+    a.hangs((3 * wave(t), 5 * wave(t, .1), 0))
+    a.ears(22 + 6 * kick, 4)
+    return a.cloth(8)
+
+
+friends.add(clip, friends.Kin(F, body, _dress, wide=.080, snout=(0, -.374, .84), near=-.13, twist=1.8, cheek=-50, pokes=.026, pleads=17, flap=.45, girth=.14, arm=.272, out=.09, squat=.08, held=.62, curls=1.3, hung=_hung), stand)

@@ -10,6 +10,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Lamp } from '../castle/lamps';
 import { HALF_WALL, wayThrough } from '../castle/measures';
+import { metres } from '../scale';
 import { NAMES } from './crewNames';
 import { kindOf } from './beats';
 import { linesAlong, type Guide } from './guide';
@@ -271,7 +272,7 @@ function withDoorLink(plan: Plan, guide: Guide): Plan {
 /** The rooms a key can hang in, by their names without floors. */
 const KEY_ROOMS: ReadonlySet<string> = new Set(['guard room', 'kitchen']);
 /** How far a key hangs up its wall, how much longer the way is reckoned without it (forcing the lock), how far one of the crew is sent for it, and how near it is taken from. */
-export const LINK_KEY = { high: 1.25, slower: 30, farthest: 45, reach: 1.0 } as const;
+export const LINK_KEY = { high: metres(1.2), slower: 30, farthest: 45, reach: 1.0 } as const;
 
 /** The places of the graph where a link's door stands. */
 function doorWays(graph: NavGraph, doors: readonly LinkDoor[]): Set<number> {

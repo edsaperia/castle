@@ -7,6 +7,7 @@ import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
 import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
+import type { Friend } from './friend';
 import type { Sign } from './signs';
 
 /**
@@ -74,6 +75,8 @@ export interface Beat {
   hour: number;
   /** For a beat that picks something up. */
   item?: PlanItem;
+  /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
+  friend?: Friend;
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
@@ -87,8 +90,6 @@ export interface Beat {
   leaves: Fact[];
   /** What it makes so for later ones. */
   links?: PlanLink[];
-  /** For a beat that springs somebody from the dungeon: who, from which of its cells, and how it is opened. */
-  friend?: { who: CrewMember; cell: number; by: 'keys' | 'lock' | 'wall' };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** For a beat in which a link's key comes to somebody (links.ts): how many of its hands it must have reached for the beat to be done. */
@@ -164,7 +165,10 @@ export interface WayOut {
 export interface Plan {
   /** The castle's seed: the same castle and seed always give the same plan. */
   seed: number;
+  /** Those who come in. */
   crew: CrewMember[];
+  /** Who is locked up here, to join them. */
+  friend?: CrewMember;
   beats: Beat[];
   /** For a castle built round its heist: where each of the crew starts. Without it, there is only the fox, at the gate. */
   starts?: Start[];
@@ -190,3 +194,7 @@ export interface LinkDark {
 
 /** The plan's whole target, in seconds. */
 export const totalTarget = (plan: Plan): number => plan.beats.reduce((sum, { target }) => sum + target, 0);
+
+/** Who is of the crew once so many of the plan's beats are done: those who came in, and whoever has been sprung by then. The beat it was blown on was not done. */
+export const crewAfter = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>, done: number, blownOn?: number): CrewMember[] =>
+  [...crew, ...beats.slice(0, done).flatMap(({ friend }, i) => (friend && i !== blownOn && !crew.includes(friend.who) ? [friend.who] : []))];
