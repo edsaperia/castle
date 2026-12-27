@@ -44,6 +44,7 @@ export function saysNow(run: ShotRun): string | undefined {
     // Until the first hit, and all through the first round, what the ring says is said in words too.
     if ((range.round === 1 || hitAt.every((one) => one === undefined)) && run.winding === 0) {
       if (run.isOn) return run.steady > 0.9 ? 'Gold: let go!' : 'Gold. Hold, to steady the bow.';
+      if (run.isShort) return 'A bolt falls as it flies. Aim a little higher.';
       if (run.steady > 0.9) return 'Bring the ring to a mark. Gold, and it will hit.';
     }
   } else if (!has('loosed')) return run.steady > 0.9 ? 'On a mark? Let go to shoot.' : 'No gold ring now. Trust your eye.';

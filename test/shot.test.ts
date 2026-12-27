@@ -157,6 +157,21 @@ describe('the shot', () => {
     expect(good.took).toBe(took);
   });
 
+  it('says to aim higher, before a bolt is wasted, when it is steady on a mark and would fall short', () => {
+    // At 12 m, 55 m/s: a bolt falls 23 cm, just past the edge of the lantern.
+    const run = startShot(ahead(12, 3), hall);
+    const said: (string | undefined)[] = [];
+    for (let i = 0; i < 120; i++) {
+      const [at, from] = [run.middle(0), run.camera];
+      const to = { x: at.x - from.x, y: at.y - from.y, z: at.z - from.z };
+      const [side, up] = [turnTo(run.yaw, Math.atan2(-to.x, -to.z)), Math.atan2(to.y, Math.hypot(to.x, to.z)) - run.pitch];
+      run.tick(TICK, { right: Math.max(-1, Math.min(1, -side / 0.03)), up: Math.max(-1, Math.min(1, up / 0.03)), press: false, isHeld: i > 60 });
+      said.push(saysNow(run));
+    }
+    expect(run.isOn).toBe(false);
+    expect(said.at(-1)).toBe('A bolt falls as it flies. Aim a little higher.');
+  });
+
   it('ends when the bolts are spent, at best badly', () => {
     const run = startShot(ahead(7), hall);
     for (let i = 0; i < 4; i++) {
