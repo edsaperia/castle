@@ -1,0 +1,32 @@
+// What is said during Dog's barge: the task, what matters just now, and how it went.
+import type { MinigameResult } from '../frame';
+import type { BargeRun } from './run';
+
+const SAID_FOR = 1.5;
+const NUMBERS = ['nothing', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const numbered = (count: number) => NUMBERS[count] ?? String(count);
+
+export const taskOf = (run: BargeRun): string => (run.burstAt === undefined ? 'Barge through the barricade.' : 'Through.');
+
+export function saysNow(run: BargeRun): string | undefined {
+  const { happenings, time, help, charges, crash, laid, wound, force } = run;
+  const latest = happenings.at(-1);
+  const just = (kind: string) => latest?.kind === kind && time - latest.at < SAID_FOR;
+  if (run.burstAt !== undefined) return crash > 2 ? `${numbered(crash)[0].toUpperCase()}${numbered(crash).slice(1)} at one go!` : 'Good dog.';
+  if (help) return `Follow the paw prints, and let go at ${numbered(help.force)}.`;
+  if (just('again')) return 'From the start.';
+  if (just('undo')) return 'Back one.';
+  if (just('held')) return laid.rink.door.bars === 3 ? 'It held: three bars take three.' : 'It held: two bars take two.';
+  if (charges === 0 && wound !== undefined && force === 1 && time > 1) return 'Hold on… and let go.';
+  if (charges === 0) return 'Point, hold to wind up, and let go.';
+  if ((just('spent') || just('thud')) && crash > 1) return `${numbered(crash)[0].toUpperCase()}${numbered(crash).slice(1)} at one go!`;
+  if (charges <= 2) return laid.start.crates.length > 0 ? 'Each jar takes one out of her. A crate takes the lot, and flies.' : charges === 1 ? 'Each jar takes one out of her.' : 'With nothing left in her, she stops at that jar.';
+  return undefined;
+}
+
+export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: boolean }, run: BargeRun): string {
+  if (isHelped) return 'Through, with a little help.';
+  if (run.charges <= run.laid.best.length) return grade === 'well' ? 'Through, in the fewest charges there are.' : 'Through, in the fewest charges, if not the quickest.';
+  if (grade === 'well') return 'Through, and quick about it.';
+  return grade === 'slowly' ? 'Through, in the end.' : 'Through. There is not much left of the room.';
+}

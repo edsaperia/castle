@@ -227,13 +227,20 @@ body.minigame-walks #minigame-now {
 
 /* One button, and a large one. What else is on the page keeps out of the way. */
 body.minigame:not(.minigame-walks) #crouch,
-body.minigame-walks #jump,
-body.minigame #look-hint,
+body.minigame-bare #jump,
+body.minigame:not(.minigame-walks) #look-hint,
 body.minigame #play-buttons,
 body.minigame #crosshair,
 body.minigame #play-status,
 body.minigame #help {
   display: none;
+}
+
+/* It would do what it is for now. */
+body.minigame-ready #jump {
+  background: #f4c95d;
+  color: #2f2b26;
+  border-color: #fff6dc;
 }
 
 /* Played with fingers on the picture: no stick and no button. */
@@ -249,6 +256,11 @@ body.minigame-by-touch #move-stick {
     width: 92px;
     height: 92px;
     font-size: 17px;
+  }
+
+  /* Where one walks and has a button too, Crouch is beside it. */
+  body.minigame-walks:not(.minigame-bare, .making) #crouch {
+    right: calc(124px + var(--safe-right));
   }
 }
 

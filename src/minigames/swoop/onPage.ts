@@ -6,7 +6,7 @@ import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import type { Minigame, Playing } from '../minigame';
-import { between } from '../push/onPage';
+import { craned } from '../crane';
 import { findHall, type Hall } from './hall';
 import { overHall, underFinger } from './picture';
 import { createSwoopEars } from './sounds';
@@ -114,7 +114,7 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
       }
       const near = chase(seconds);
       // As a crane moves; what is in sight is worked out from in the hall, until the eye is in there itself.
-      return down >= 1 ? near : { ...between(over, near, ease(down), hall.floor), sightFrom: over.sightFrom };
+      return down >= 1 ? near : { ...craned(over, near, ease(down), hall.floor), sightFrom: over.sightFrom };
     },
     get says() {
       const now = saysNow(run);
