@@ -75,7 +75,7 @@ export interface Motion {
   /**
    * Lets `seconds` pass for a player in this state. `facing`, if it is given, is where it must face (in first
    * person, where the player looks); otherwise it turns to the way it goes, or to the wall it climbs or what it aims at.
-   * `doing` is what the prototypes have its paws doing (`foxActs.ts`).
+   * `doing` is what the prototypes have its paws doing (`acts.ts`).
    */
   advance(player: Player, seconds: number, facing?: number, doing?: Doing): void;
   /** The pose now, with any joints given in place of the motion's own. */

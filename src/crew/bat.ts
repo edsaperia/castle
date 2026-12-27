@@ -159,7 +159,7 @@ function parts(): Part[] {
     for (const k of [0, 1, 2] as const) {
       const bone = `${name}${(k + 1) as 1 | 2 | 3}` as const;
       add(bone, 'wing', panel(side, k, 0));
-      add(bone, 'wingInside', panel(side, k, 0.006));
+      add(bone, 'wingInside', panel(side, k, 0.012));
       add(bone, 'finger', finger(side, k));
     }
     // The hook of the thumb, over the shoulder.

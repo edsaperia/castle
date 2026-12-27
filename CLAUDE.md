@@ -38,7 +38,8 @@ When this file describes the code differently from how it is, follow the code, s
   - Kitchens, stables and store rooms: chosen by `src/castle/workRooms.ts`; their pieces, and a library's, are more chamber furniture, made in `src/props/kitchen.ts`, `stables.ts`, `stores.ts` and `library.ts` ([docs/FURNITURE.md](docs/FURNITURE.md)).
   - `src/workshop/`: the page that shows the materials and the other props.
   - `src/player/`: the player ([docs/PLAYER.md](docs/PLAYER.md)). `src/walk/`: the ground it is tried on.
-  - The fox and the third-person camera: `src/player/foxModel.ts`, `foxMotion.ts` and `followCamera.ts`, with the *View* switch in `settings.ts` ([docs/FOX.md](docs/FOX.md)).
+  - The third-person camera: `src/player/followCamera.ts`, with the *View* switch in `settings.ts` ([docs/FOX.md](docs/FOX.md)).
+  - The crew the player can play as (fox, mouse, bat, dachshund): `src/crew/`, a file for each animal and a line in `crew.ts`; `figure.ts` draws any of them, `motion.ts` and `acts.ts` move them all ([docs/CREW.md](docs/CREW.md), [docs/FOX.md](docs/FOX.md)).
   - `src/play/`: prototypes of player abilities, off unless turned on: the crossbow, the grappling hook, climbing, carrying and wearing the crown, and the `hits` that other parts listen to ([docs/PROTOTYPES.md](docs/PROTOTYPES.md)). `src/prototypes/`: what every prototype shares: whether they are on, and what bolts can hit.
   - Guards (prototype mode, `?play`): `src/guards/` walks, senses and draws them, `src/castle/features/guards.ts` puts them in the castle, and `src/prototypes/` holds the mode switch and the targets bolts strike ([docs/GUARDS.md](docs/GUARDS.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
@@ -46,12 +47,13 @@ When this file describes the code differently from how it is, follow the code, s
   - Compound pillars: `src/castle/compoundPier.ts` (clustered piers in grand rooms, drawn by `dressCastle.ts` and the wide halls' and great arches' features) and `src/castle/vaultRibs.ts` (the wide vaults' ribs, from their shafts).
   - The chapel: chosen and laid out by `src/castle/chapel.ts` (the longest tall destination room; altar at the east end, pews, pulpit, lectern, font, tomb), its furniture made in `src/props/church.ts`, added by the `chapel` feature; `furnish.ts` leaves its room alone.
   - `src/castle/features/`: one file for each thing a castle has besides its walls, floors, roofs and land (doors, lamps, garden and the rest), listed in `src/castle/features.ts`. A new one needs its own files and one line there ([docs/CASTLE.md](docs/CASTLE.md), *Adding a feature*).
-  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/guards/view.ts`, `src/player/meshLevel.ts`, `src/player/foxModel.ts` and `src/play/playView.ts`.
-- **The pages:** `npm run dev` serves eleven:
+  - Three.js is used only by `src/render/`, `src/architecture/`, `src/materials/`, `src/props/`, `src/workshop/`, `src/furnishings/`, `src/walk/`, `src/lighting/`, `src/castle/`, `src/guards/view.ts`, `src/player/meshLevel.ts`, `src/crew/` (but not its `motion.ts`, `acts.ts` and `showing.ts`) and `src/play/playView.ts`.
+- **The pages:** `npm run dev` serves twelve:
   - `index.html`: the combined castle, the site's front page (`castle.html` only sends older links there).
   - `grid.html`: the sketch grid. `architecture.html`: the features. `topology.html`: the diagram of a topology.
   - `terrain.html`: the terrain. `materials.html`: the materials and props. `sky.html`: the sky.
   - `walk.html`: the player. `light.html`: light from the windows. `floorplan.html`: the floor plan. `furnishings.html`: furnishings that fit any space.
+  - `crew.html`: the crew side by side, in any pose.
 - **The checks:** `npm test`, `npm run typecheck` and `npm run build`. `npm test` runs the speed tests, whose names end `[timed]`, after the rest and one file at a time, so that heavy files running beside them don't slow them down. A new speed test is named the same way.
 - **Screenshots never go on `main`:** they go on the orphan branch `frames-store`, under `frames/pr<number>/`, and a pull request shows them by raw URL.
 - **Offline** (Ed, 2026-12-26: "Please make an offline mode so someone can use this when not connected to the internet (once downloaded) (phones are the priority)"): `src/offline/` ([docs/OFFLINE.md](docs/OFFLINE.md)) is a Vite plugin that adds to the built site, and only there, a service worker (`service-worker.js`), a web app manifest and the home-screen icons. After a change there, also run `node test/browser/offline.ts`, which CI does not.
@@ -121,4 +123,6 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **grounds** / **plot**: the lawns and garden plots round a castle / one square of them with a path round it: a lawn, beds, a knot garden or a maze.
 - **garden piece**: something that stands in a court or the grounds, such as a statue, fountain or hedge; **centrepiece**: the large one in the middle of a court; **avenue**: matching pairs beside the way to a gate. **knot garden**: low hedges in a pattern, with flowers between. **topiary**: a bush clipped to a shape. **arbour**: an arch over a path with roses on it.
 - **arms**: shields (**heater**, **round**, **kite**), weapons, a **trophy** (a fan of weapons behind a shield), a **weapon rack** and a **suit of armour**; a **guard room** is a chamber mostly hung with them.
+- **crew**: the animals the player can play as, which differ only in looks: **fox**, **mouse**, **bat** and **dachshund**, chosen by **Play as** in the cog. **habits**: an animal's own stride and its own way of standing, walking and falling. **reach**: how its paws get to what it climbs or hangs from.
+- **ruff**: the bat's thick collar of fur.
 - **purpose**: what a chamber is for, such as a bedchamber or a study, which decides its furniture. **four-poster**, **canopy**, **truckle** and **day bed**; **console table** (narrow, against a wall); **vanity** (a dressing table with a mirror); **washstand** (basin and ewer, or a stone sink).
