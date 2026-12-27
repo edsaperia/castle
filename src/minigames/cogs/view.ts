@@ -3,13 +3,16 @@
 // changes nothing in it. All of it is measured in the works' own units, from the middle of the bench.
 import * as THREE from 'three';
 import type { PolishName } from '../../materials/polishedMetal';
+import { portcullis } from '../../props/doors';
 import { boxLine, cutMetal, jewel, nail, screwHead, wheel } from '../../props/lockWorks';
 import { metres } from '../../scale';
 import type { BenchPlace } from '../bench';
+import { ease } from '../crane';
+import type { Gate } from '../gate';
 import { createPolishes } from '../polishes';
 import type { MinigameStage } from '../stage';
 import type { CogsRun } from './cogs';
-import { BOARD, HIGH, MIDDLE, SIZES, TEETH, TRAY, UNIT } from './measures';
+import { BOARD, HIGH, LIFTS, MIDDLE, SIZES, TEETH, TRAY, UNIT } from './measures';
 import type { Way, Wheel } from './works';
 
 export interface CogsView { draw(run: CogsRun, seconds: number): void; dispose(): void }
@@ -26,7 +29,7 @@ function cogShape(size: number): THREE.BufferGeometry {
   return wheel(teeth, size / (1 - (Math.PI * 0.65) / teeth), THICK).rotateZ(-Math.PI / (4 * teeth));
 }
 
-export function createCogsView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: CogsRun): CogsView {
+export function createCogsView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: CogsRun, gate?: Gate): CogsView {
   const { works } = run;
   const own = new THREE.Group();
   own.position.set(at.x, at.y, at.z);
@@ -119,12 +122,20 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
   flat.add(bell);
   mesh(new THREE.SphereGeometry(0.62, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), brass, bell, 0, 0, 0);
   mesh(nail(0.13), polish('steel'), bell, 0, 0, 0.6);
+  // The grille that it lifts, the castle's own iron, which goes up into the wall.
+  const grille = gate && library && portcullis(library, gate.way);
+  if (gate && grille) {
+    grille.position.set(gate.at.x, gate.at.y, gate.at.z);
+    grille.rotation.y = gate.yaw;
+    group.add(grille);
+  }
   let clock = 0;
 
   return {
     draw(now, seconds) {
       clock += seconds;
       const { turning, held, aim, since } = now;
+      if (gate && grille) grille.position.y = gate.at.y + gate.way.top * ease(((since ?? 0) - LIFTS.from) / LIFTS.takes);
       // What is jammed strains to and fro.
       const strain = turning.isJammed ? 0.025 * Math.sin(clock * 38) * (0.5 + 0.5 * Math.sin(clock * 5)) : 0;
       drive.rotation.z = now.fixed[0] + strain;
@@ -163,6 +174,8 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
     },
     dispose() {
       own.removeFromParent();
+      grille?.removeFromParent();
+      grille?.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
       for (const one of kept) one.dispose();
     },
   };
