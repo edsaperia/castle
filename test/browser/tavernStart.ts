@@ -49,6 +49,16 @@ function countGraphics() {
   Object.assign(window, { graphicsHeld: () => [...held].map(([canvas, all]) => ({ canvas: canvas.className || canvas.id, isThere: canvas.isConnected, mb: Math.round([...all.values()].reduce((sum, bytes) => sum + bytes, 0) / 1e6) })) });
 }
 await page.addInitScript(countGraphics);
+// When each stage began, and what the heist's words were a moment after the wall was reached.
+await page.addInitScript(() => {
+  const w = window as any;
+  w.began = {};
+  addEventListener('castle opening', (event) => {
+    const stage = (event as CustomEvent<string>).detail;
+    w.began[stage] = performance.now();
+    if (stage === 'wall') setTimeout(() => { const box = document.querySelector('#heist')!; w.onWall = { words: box.textContent, isFaded: box.classList.contains('faded') }; }, 400);
+  });
+});
 const held = async (when: string) => console.log(`    graphics memory ${when}: ${(await page.evaluate(() => (window as any).graphicsHeld()) as { canvas: string; isThere: boolean; mb: number }[]).map(({ canvas, isThere, mb }) => `${canvas} ${mb} MB${isThere ? '' : ' (gone)'}`).join(', ')}`);
 
 await page.goto(`http://localhost:4393/castle/?heist&seed=${seed}&weather=clear`);
@@ -138,12 +148,13 @@ await picture('start-air');
 await page.waitForFunction(() => !document.querySelector('#tavern'), null, limit);
 await held('in the air');
 // Longer than the heist's words stand before they fade: they are for the wall, and not for the way there.
-await page.waitForTimeout(5500);
+await page.waitForFunction(() => performance.now() - (window as any).began.air > 5500, null, limit);
 await page.touchscreen.tap(600, 200);
 await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.opening.stage), null, limit);
 await page.waitForTimeout(500);
-assert.match((await page.textContent('#heist'))!, /^Over the wall\./);
-assert.equal(await page.locator('#heist.faded').count(), 0, 'the words on the wall have faded before they are seen');
+const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean };
+assert.match(onWall.words, /^Over the wall\./);
+assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
 await picture('start-wall');
 const low = await page.evaluate(() => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]));
 const playedAs = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
