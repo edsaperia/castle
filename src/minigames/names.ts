@@ -17,6 +17,7 @@ export const NAMED = [
   { name: 'snatch', label: 'The snatch', words: 'Bat, round and round under a dungeon’s vault: the keys off their hook in passing, and then the lock.' },
   { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
   { name: 'swoop', label: 'One swoop', words: 'Bat, a hall of candles, and one line through them all: draw it, let go, and he flies it.' },
+  { name: 'roofs', label: 'Over the roofs', words: 'Bat’s kit, to try: run, leap, climb, swing on a hook and glide, anywhere on the castle.' },
   { name: 'swing', label: 'The swing', words: 'Bat, from chandelier to beam to bell rope, down halls and through arches: hold, let go, spin.' },
   { name: 'echo', label: 'The echo', words: 'Bat, in the dark: one cry shows what hangs and what stands ahead, and then he flies it from memory.' },
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
@@ -25,7 +26,6 @@ export const NAMED = [
   { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
   { name: 'brew', label: 'The recipe', words: 'Mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
   { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
-  { name: 'roofs', label: 'Over the roofs', words: 'Bat’s kit, to try: run, leap, climb, swing on a hook and glide, anywhere on the castle.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
