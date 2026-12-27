@@ -1,0 +1,88 @@
+// What the player sees of the heist: one line at a time in the top left, how far ahead or behind they are, and at the end
+// each beat's time against its target. Words only: no arrows, no markers, no map.
+import { behind, lateness, type Clock } from './clock';
+import type { Plan } from './plan';
+import { thingName } from './beats/pickUp';
+import { called, type NamedRoom } from './places';
+import './heist.css';
+
+export interface HeistHud {
+  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[]): void;
+  hide(): void;
+}
+
+/** "1:05", or "48 s". */
+const time = (seconds: number) => {
+  const whole = Math.round(seconds);
+  return whole < 60 ? `${whole} s` : `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+};
+
+export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<string, NamedRoom> | undefined, again: () => void): HeistHud {
+  const box = document.createElement('div');
+  box.id = 'heist';
+  box.setAttribute('role', 'status');
+  box.hidden = true;
+  page.append(box);
+  let shown = '';
+
+  /** Puts its content in, unless it is the same as before: the page is not rebuilt sixty times a second. */
+  function fill(key: string, build: () => Node[]) {
+    box.hidden = false;
+    if (key === shown) return;
+    shown = key;
+    box.replaceChildren(...build());
+  }
+  const line = (words: string, className?: string) => {
+    const p = document.createElement('p');
+    p.textContent = words;
+    if (className) p.className = className;
+    return p;
+  };
+  const button = () => {
+    const own = document.createElement('button');
+    own.type = 'button';
+    own.textContent = 'Start again';
+    own.addEventListener('click', () => {
+      own.blur();
+      again();
+    });
+    return own;
+  };
+
+  return {
+    show(plan, clock, carrying) {
+      if (!plan) return fill('making', () => [line('Making the plan…')]);
+      if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
+      const late = behind(plan, clock);
+      const status = `${lateness(late)}`;
+      const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
+      if (clock.state === 'waiting') {
+        return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
+      }
+      if (clock.state === 'running') {
+        const beat = plan.beats[clock.beat];
+        return fill(`${clock.beat} ${status}${held}`, () => [line(beat.words), line(`Beat ${clock.beat + 1} of ${plan.beats.length} · ${status}${held}`, `heist-clock${late > 0 ? ' is-behind' : ''}`)]);
+      }
+      const results = () => {
+        const list = document.createElement('ol');
+        plan.beats.forEach((beat, i) => {
+          const item = document.createElement('li');
+          const place = names()?.get(beat.where.room);
+          const took = clock.took[i];
+          const where = place ? called(place) : beat.where.room;
+          item.textContent = `${where[0].toUpperCase()}${where.slice(1)}: ${took === undefined ? '—' : time(took)} of ${time(beat.target)}`;
+          list.append(item);
+        });
+        return list;
+      };
+      if (clock.state === 'blown') {
+        return fill(`blown ${clock.beat}`, () => [line(`The plan is blown: ${lateness(late)}.`), results(), button()]);
+      }
+      return fill(`done ${clock.took.length}`, () => [line(`Done, ${lateness(late)}.`), results(), button()]);
+    },
+    hide() {
+      box.hidden = true;
+      shown = '';
+    },
+  };
+}
