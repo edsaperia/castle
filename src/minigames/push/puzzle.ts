@@ -187,6 +187,11 @@ export interface Puzzle {
   readonly best: number;
   /** First moves that lead no nearer to a solution. */
   readonly falseStarts: number;
+  /** Where it was chosen for needing thought: how many of a greedy player's moves go the long way, and how often such a player fails, 0 to 1. */
+  readonly detours?: number;
+  readonly greedyFails?: number;
+  /** Squares of the floor where barrels stand, which can't be moved: stone, for the puzzle. */
+  readonly barrels?: readonly number[];
 }
 
 /**
@@ -235,7 +240,64 @@ export function distanceOf(board: Board, depth: Map<number, number>, state: Push
  * backwards from the solution: plates are laid, and the crates are taken off them by moves played backwards. The dog
  * begins at `entry`. Of those that fit, the one with the most false starts is likeliest. Undefined if none fits.
  */
-export function makePuzzle(open: Board['open'], width: number, height: number, entry: number, count: number, best: readonly [number, number], rng: () => number, tries = 12): Puzzle | undefined {
+/** So many of the likeliest starts are played greedily, to find the one that most needs thinking. */
+const CANDIDATES = 40;
+
+/**
+ * How to tell how much a start needs thinking (greedy.ts): how many of a greedy player's moves go the long way, and how
+ * a greedy player does in `most` seconds. Given to `makePuzzle` from outside, so that this file needs nothing of that one.
+ */
+export interface Thinking {
+  readonly most: number;
+  /** So many squares of the floor made into things that can't be moved, such as stacked barrels, and so many ways of laying them tried. */
+  readonly stones?: number;
+  readonly layouts?: number;
+  detoursOf(board: Board, depth: Map<number, number>, start: PushState, most: number): number;
+  play(board: Board, start: PushState, most: number, rng: () => number): { isSolved: boolean };
+}
+
+export function makePuzzle(open: Board['open'], width: number, height: number, entry: number, count: number, best: readonly [number, number], rng: () => number, tries = 12, thinking?: Thinking): Puzzle | undefined {
+  if (!thinking?.stones) return makeOne(open, width, height, entry, count, best, rng, tries, thinking);
+  // Things that can't be moved, laid in several ways: the puzzle that most needs thinking of all of them.
+  let chosen: Puzzle | undefined;
+  for (let layout = 0; layout < (thinking.layouts ?? 1); layout++) {
+    const laid = withStones(open, width, height, entry, thinking.stones, rng);
+    const made = makeOne(laid, width, height, entry, count, best, rng, tries, thinking);
+    const puzzle = made && { ...made, barrels: [...laid.keys()].filter((square) => open[square] && !laid[square]) };
+    if (puzzle && (!chosen || worthOf(puzzle) > worthOf(chosen))) chosen = puzzle;
+  }
+  return chosen ?? makeOne(open, width, height, entry, count, best, rng, tries, thinking);
+}
+
+const worthOf = ({ detours = 0, greedyFails = 0 }: Puzzle) => detours * 2 + greedyFails * 16;
+
+/** `open` with `count` more of its squares made stone, at random, keeping the way in clear and every square joined to it. */
+export function withStones(open: Board['open'], width: number, height: number, entry: number, count: number, rng: () => number): Uint8Array {
+  const laid = Uint8Array.from(open);
+  for (let tries = 0, made = 0; made < count && tries < count * 20; tries++) {
+    const square = Math.floor(rng() * laid.length);
+    // Not on the way in or the square before it.
+    if (!laid[square] || square === entry || square === entry + width) continue;
+    laid[square] = 0;
+    const joined = new Uint8Array(laid.length);
+    const queue = [entry];
+    joined[entry] = 1;
+    for (let i = 0; i < queue.length; i++) {
+      for (const way of WAYS) {
+        const to = next({ width, height }, queue[i], way);
+        if (to >= 0 && laid[to] && !joined[to]) {
+          joined[to] = 1;
+          queue.push(to);
+        }
+      }
+    }
+    if (queue.length === laid.reduce((sum, one) => sum + one, 0)) made++;
+    else laid[square] = 1;
+  }
+  return laid;
+}
+
+function makeOne(open: Board['open'], width: number, height: number, entry: number, count: number, best: readonly [number, number], rng: () => number, tries: number, thinking?: Thinking): Puzzle | undefined {
   const floor = [...open.keys()].filter((square) => open[square] && square !== entry);
   for (let attempt = 0; attempt < tries; attempt++) {
     // Plates where the seed puts them, never on the way in.
@@ -256,8 +318,19 @@ export function makePuzzle(open: Board['open'], width: number, height: number, e
       const onPlates = one.crates.filter((crate) => plates.includes(crate)).length;
       return { start, best: one.depth, falseStarts, worth: falseStarts + one.depth * 0.5 - onPlates * 3 + rng() * 2 };
     }).sort((a, b) => b.worth - a.worth);
-    const { start, best: moves, falseStarts } = scored[0];
-    return { board, start, best: moves, falseStarts };
+    if (!thinking) {
+      const { start, best: moves, falseStarts } = scored[0];
+      return { board, start, best: moves, falseStarts };
+    }
+    // Of the likeliest, the one that most needs thinking: where going greedily goes the long way most often, and where a
+    // player who goes greedily, beginning again whenever it goes round, does not finish within `thinking.most` seconds.
+    const judged = scored.slice(0, CANDIDATES).map((one) => {
+      const detours = thinking.detoursOf(board, depth, one.start, one.best * 3);
+      const fails = thinking.play(board, one.start, thinking.most, rng).isSolved ? 0 : 1;
+      return { ...one, detours, fails, worth: one.worth + detours * 2 + fails * 16 };
+    }).sort((a, b) => b.worth - a.worth);
+    const { start, best: moves, falseStarts, detours, fails } = judged[0];
+    return { board, start, best: moves, falseStarts, detours, greedyFails: fails };
   }
   return undefined;
 }

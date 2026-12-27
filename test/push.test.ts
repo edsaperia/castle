@@ -263,6 +263,8 @@ describe('the push played', () => {
     run.tick(TICK, stick(LEFT));
     expect(run.moving?.what).toBe('push');
     expect(play(run)).toBe('push');
+    // Its own movement only: the whole figure no longer leans as well.
+    expect(pushing(floor, run).body.doing.flies).toBeUndefined();
     finish(run);
     run.tick(TICK, stick(LEFT));
     finish(run);

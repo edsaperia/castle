@@ -9,12 +9,11 @@ import { pushFloorIn, squareAt, type PushFloor } from './place';
 import { AHEAD, makePuzzle, type Way } from './puzzle';
 import { PROUD, startPush, type PushRun } from './run';
 import type { View } from '../../player/walk';
+import { detoursOf, playGreedily } from './greedy';
 import { createPushEars } from './sounds';
 import { createPushView, type PushView } from './view';
 import { leftOf, resultWords, saysNow, taskOf } from './words';
 
-/** How far the dog leans into a push, in radians. */
-const LEAN = 0.35;
 /** So long after the last try at a crate that won't go, the dog still leans on it, in seconds. */
 const LEANS = 0.7;
 /**
@@ -87,11 +86,11 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       return {
         ...spot(), standing: true, vy: 0,
         // Dog's own movements (#190): shoulder to it, teeth on it, leaning on one that won't go, and proud at the end. An
-        // animal without one goes on as if it were not asked. The whole figure leans too, as it did before they were made.
+        // animal without one goes on as if it were not asked.
         doing: isDone ? { feels: 'delighted' as const, play: 'proud' }
-          : isWorking ? { feels: 'straining' as const, play: moving.what === 'push' ? 'push' : 'pull', flies: { left: 0, up: moving.what === 'push' ? -LEAN : LEAN * 0.8 } }
-          : isLeaning ? { feels: 'straining' as const, play: 'lean on it', flies: { left: 0, up: -LEAN } }
-          : holding ? { feels: 'straining' as const, isCarrying: true, flies: { left: 0, up: LEAN * 0.4 } } : {},
+          : isWorking ? { feels: 'straining' as const, play: moving.what === 'push' ? 'push' : 'pull' }
+          : isLeaning ? { feels: 'straining' as const, play: 'lean on it' }
+          : holding ? { feels: 'straining' as const, isCarrying: true } : {},
       };
     },
     camera() {
@@ -147,6 +146,9 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
   };
 }
 
+/** How a round's puzzle is made to need thought: barrels laid in it, and a greedy player given three times the par to finish. */
+export const thinkingFor = (round: Round) => ({ most: PUSH[round].par * 3, stones: PUSH[round].stones, layouts: PUSH[round].layouts, detoursOf, play: playGreedily });
+
 /**
  * The puzzle a floor has for a round and a seed: as hard as the round asks, or as near to it as a smaller floor allows,
  * by asking for a little less at a time.
@@ -155,7 +157,7 @@ export function puzzleOn(floor: PushFloor, round: Round, seed: number) {
   const { crates, best } = PUSH[round];
   const rng = createRng((seed * 4451 + round * 131) ^ 0x2f1);
   for (let less = 0; less <= best[0] - 3; less += 2) {
-    const puzzle = makePuzzle(floor.open, floor.width, floor.height, floor.entry, less > best[0] / 2 ? Math.min(crates, 2) : crates, [best[0] - less, best[1] - less], rng, 6);
+    const puzzle = makePuzzle(floor.open, floor.width, floor.height, floor.entry, less > best[0] / 2 ? Math.min(crates, 2) : crates, [best[0] - less, best[1] - less], rng, 6, thinkingFor(round));
     if (puzzle) return puzzle;
   }
   return undefined;

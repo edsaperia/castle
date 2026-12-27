@@ -33,6 +33,7 @@ export function saysNow(run: PushRun): string | undefined {
   if (just('blocked')) {
     if (run.blocked === 'pull') return 'No room behind Dog to pull it.';
     if (run.blocked === 'crate') return holding ? 'It won’t go: something is behind it.' : 'It won’t go: something is behind it. Tap to take hold, then back away to pull.';
+    if (run.blocked === 'barrel') return 'Barrels: too heavy for Dog to shift. Find a way round.';
     return 'Stone: Dog can’t go that way.';
   }
   if (holding) return 'Holding on: back away to pull, or push on.';

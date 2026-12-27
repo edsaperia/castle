@@ -30,7 +30,7 @@ export interface PushRun {
   /** Whether there is a move to undo. */
   readonly canUndo: boolean;
   /** What stopped the last step that would not go: a crate with something behind it, no room to back into, or stone. */
-  readonly blocked: 'crate' | 'pull' | 'stone' | undefined;
+  readonly blocked: 'crate' | 'pull' | 'barrel' | 'stone' | undefined;
   /** The square of the crate a tap would take hold of now, if any: the one before the dog, or the only one beside it. */
   readonly wouldTake: number | undefined;
   tick(seconds: number, asked: Asked): void;
@@ -179,7 +179,7 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
       if (!holding) facing = way;
       if (done.what === 'blocked') {
         const ahead = next(board, state.dog, way);
-        blocked = holding && way === backOf(facing) ? 'pull' : ahead >= 0 && state.crates.includes(ahead) ? 'crate' : 'stone';
+        blocked = holding && way === backOf(facing) ? 'pull' : ahead >= 0 && state.crates.includes(ahead) ? 'crate' : puzzle.barrels?.includes(ahead) ? 'barrel' : 'stone';
         if (happenings.at(-1)?.kind !== 'blocked' || time - happenings.at(-1)!.at > 0.6) tell('blocked');
         return;
       }

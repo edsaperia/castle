@@ -93,8 +93,7 @@ ground a little under the floor fills what the rooms round it, not drawn from in
 Dog's own movements, made by the guards' designer (#190), asked for by name in `doing.play`: `push` while a crate moves
 ahead of it, `pull` while it backs away with one, `lean on it` while the stick holds it into one that won't go (for 0.7 s
 after each try), and `proud` at the end, with *straining* or *delighted* on its face. An animal without one of them goes
-on as if it were not asked. The whole figure also leans into a push and back from a pull, as the glide leans the bat;
-once the movements are in, that lean may be too much, and is one line to take out (`LEAN` in `onPage.ts`).
+on as if it were not asked. (Before they were made the whole figure leaned, as the glide leans the bat; that is gone.)
 
 ## What is heard (`sounds.ts`)
 
