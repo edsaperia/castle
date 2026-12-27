@@ -119,3 +119,39 @@ export function flagstonesShape(open: Uint8Array, width: number, size: number, s
   }
   return joined(parts);
 }
+
+/**
+ * Only the joints between the squares that are played on, dark lines to lie on the castle's own floor: each square's edge
+ * that is not shared with a square already drawn. As `flagstonesShape`, in rows of `width`, each `size` across.
+ */
+export function jointsShape(open: Uint8Array, width: number, size: number): THREE.BufferGeometry {
+  const line = size * 0.06;
+  const isOpen = (column: number, row: number) => column >= 0 && column < width && row >= 0 && open[row * width + column] === 1;
+  const parts: THREE.BufferGeometry[] = [];
+  for (let square = 0; square < open.length; square++) {
+    if (!open[square]) continue;
+    const [column, row] = [square % width, Math.floor(square / width)];
+    const [x, z] = [column * size, -row * size];
+    // The near and left edges always; the far and right ones where no square beyond will draw them.
+    parts.push(new THREE.PlaneGeometry(size + line, line).rotateX(-Math.PI / 2).translate(x, 0, z + size / 2));
+    parts.push(new THREE.PlaneGeometry(line, size + line).rotateX(-Math.PI / 2).translate(x - size / 2, 0, z));
+    if (!isOpen(column, row + 1)) parts.push(new THREE.PlaneGeometry(size + line, line).rotateX(-Math.PI / 2).translate(x, 0, z - size / 2));
+    if (!isOpen(column + 1, row)) parts.push(new THREE.PlaneGeometry(line, size + line).rotateX(-Math.PI / 2).translate(x + size / 2, 0, z));
+  }
+  return joined(parts.map((part) => tinted(part, 0x2a2420)));
+}
+
+/**
+ * Dark squares on the board where it is stone, under a pillar's stump or a piece of furniture, so that what is stone is
+ * whole squares of it: every square of a board `width` wide and `height` deep that `open` does not have. As
+ * `flagstonesShape`, the squares go along x and back along -z.
+ */
+export function stoneSquaresShape(open: Uint8Array, width: number, height: number, size: number): THREE.BufferGeometry | undefined {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let square = 0; square < width * height; square++) {
+    if (open[square]) continue;
+    const [column, row] = [square % width, Math.floor(square / width)];
+    parts.push(tinted(new THREE.PlaneGeometry(size * 0.96, size * 0.96).rotateX(-Math.PI / 2).translate(column * size, 0, -row * size), 0x15120f));
+  }
+  return parts.length > 0 ? joined(parts) : undefined;
+}

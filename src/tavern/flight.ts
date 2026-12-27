@@ -140,6 +140,25 @@ const WAYS: readonly Way[] = [
   ...[[1, 0], [0, 0], [-0.8, 0], [2.2, 0], [2, 1.1], [2, -1.1], [3.5, 1.1], [3.5, -1.1]].flatMap(([over, aside]) => [[9, 18], [9, 22], [12, 27], [12, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn, over, aside })))),
 ];
 
+/** How long the camera stays over whoever is on the wall, looking down it, and how long it takes to swing round to its own place. */
+const LOOKS_DOWN = { for: 1, swings: 1.1 } as const;
+
+/** A flight that ends `above`, looking straight down the wall, and then swings round to the camera's own place. */
+export function thenLookDown(flight: Flight, camera: View): Flight {
+  const above = flight.at(flight.seconds);
+  return {
+    seconds: flight.seconds + LOOKS_DOWN.for + LOOKS_DOWN.swings,
+    at(seconds) {
+      if (seconds <= flight.seconds) return flight.at(seconds);
+      const share = smooth(LOOKS_DOWN.for, LOOKS_DOWN.for + LOOKS_DOWN.swings, seconds - flight.seconds);
+      return {
+        x: mix(above.x, camera.x, share), y: mix(above.y, camera.y, share), z: mix(above.z, camera.z, share),
+        yaw: above.yaw + around(camera.yaw - above.yaw) * share, pitch: mix(above.pitch, camera.pitch, share),
+      };
+    },
+  };
+}
+
 /** A picture that turns faster than this makes one giddy, in radians a second. */
 const FASTEST_TURN = 2.3;
 /** Whether it never whips round, as it can where it passes right over whom it looks at. */

@@ -9,7 +9,7 @@ import { onPicture } from '../../tavern/flight';
 import { sheetScale } from '../../tavern/planSheet';
 import type { CrewName } from '../ask';
 import cells from './pieces.json';
-import { drawBars, drawDark, drawDoor, drawRing, drawRope, ropeFrom } from './links';
+import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
 import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
@@ -50,6 +50,10 @@ const GOLD = '#ffd98a';
 const APART = 0.082;
 /** Where a key lies by a pawn, in metres of the table: before its foot, a little to the side. */
 const LIES: OnSheet = [0.012, -0.05];
+/** How far in from the sheet's left side the column of scenes is, in metres of the table. */
+const COLUMN = 0.075;
+/** How faint a pawn goes that stands before what is told. */
+const FAINT = 0.28;
 /** An arm is long enough from its own side of the table for so much of the picture's width. */
 const [REACHED, SPARE] = [0.58, 0.05];
 /** Which way each paw goes back, on the picture: to its own side of the table. */
@@ -199,7 +203,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     for (const { kind, at: place, from, floor: own, isNew } of links) {
       const far = isNew ? ease(share(0.15, 0.85, gives)) : 1;
       if (kind === 'door') drawDoor(pen, at, place, blueprint!.floors[Math.max(0, Math.min(blueprint!.floors.length, own) - 1)], INKS[from], thick, far);
-      if (kind === 'rope') drawRope(pen, at, ropeFrom(place, middle), far);
+      if (kind === 'rope') drawRope(pen, at, ropeFrom(place, middle, besideColumn()), far);
     }
     if (hasMarks) column(at, marks, tick, on, time);
   }
@@ -232,6 +236,9 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       pen.fillText(words, x, y);
     }
   }
+
+  /** How far to the left a rope may lie: clear of the column of scenes, with its ticks and the coil's own half. */
+  const besideColumn = () => middle[0] - (sheet.wide / 2 - COLUMN - 0.062) / scale;
 
   /** A pawn or a paw, or its mirror image, out of the picture of them, its foot or its pencil's point at a place, a metre of the table being so many pixels. */
   const put = (kind: 'pawn' | 'paw', who: CrewName, to: OnPicture, metre: number, alpha = 1, isTurned = false) => lay(cells[kind][who], to, metre, alpha, isTurned);
@@ -298,7 +305,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
         if (isNew) told ??= { now: place, from: own, to: end };
       } else if (kind === 'rope') {
         // What is left of its coil goes with its end, and lies at the foot of the wall.
-        const line = ropeFrom(works, middle);
+        const line = ropeFrom(works, middle, besideColumn());
         const end = partOf(line, isNew ? ease(share(0.15, 0.85, gives)) : 1).at(-1)!;
         const coil = at(end);
         const seen = isNew ? share(0, 0.12, gives) : 1;
@@ -321,11 +328,15 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       const to = at([mix(u, side[0], back), mix(v, side[1], back)]);
       if (to && isTelling) lay(cells.thing.guard, to.at, to.unit / scale, stands * Math.min(share(0, 0.1, gives), 1 - share(0.1, 0.4, on)));
     }
+    /** What is told now, all along its way: a pawn that would hide it goes faint meanwhile. */
+    const seenNow = told ? [told.now, told.from, told.to] : [];
+    const telling = Math.min(share(0, 0.12, gives), 1 - share(0.05, 0.3, on));
+    const fades = (place: OnSheet, who: CrewName) => (who !== sprung && who !== caught?.who && seenNow.some((one) => isHidden(one, place, scale)) ? mix(1, FAINT, telling) : 1);
     if (stands > 0) {
       placed.map((one, i) => ({ ...one, place: spots[i] })).sort((a, b) => b.place[1] - a.place[1]).forEach(({ who, place, lift }) => {
         const to = at(place, lift);
         // At an offer, only the one who draws it stands out.
-        if (to) put('pawn', who, to.at, to.unit / scale, stands * (sprung === who ? share(0.1, 0.25, gives) : 1) * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
+        if (to) put('pawn', who, to.at, to.unit / scale, stands * (sprung === who ? share(0.1, 0.25, gives) : fades(place, who)) * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
         if (to && caught?.who === who) { pen.save(); drawBars(pen, to.at, (0.105 * to.unit) / scale, caught.isNew ? share(0.76, 1, gives) : 1); pen.restore(); }
       });
     }
@@ -401,7 +412,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
     const step = (top - foot) / Math.max(1, marks.length - 1);
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
-      const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - 0.075) / scale, middle[1] + (foot + step * i) / scale])!;
+      const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
       return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
     };
     marks.forEach(({ who, round, state, isCrown }, i) => {

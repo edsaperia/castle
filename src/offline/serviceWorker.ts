@@ -3,8 +3,8 @@
 // tsconfig of its own, because a worker's globals are not a page's.
 // What it does and why: docs/OFFLINE.md.
 
-/** The build this worker belongs to: its version, what its caches' names begin with, and each file of the site with its SHA-256. */
-declare const SITE: { version: string; cachePrefix: string; files: Record<string, string> };
+/** The build this worker belongs to: its version, what its caches' names begin with, each file of the site with its SHA-256, and those that are kept only once they have been asked for. */
+declare const SITE: { version: string; cachePrefix: string; files: Record<string, string>; later: Record<string, string> };
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const { cachePrefix } = SITE;
@@ -30,17 +30,22 @@ async function hashOf(bytes: ArrayBuffer) {
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+const remade = (bytes: ArrayBuffer, from: Response) =>
+  new Response(bytes, { headers: { 'content-type': from.headers.get('content-type') ?? '' } });
+
+/** What the versions before this one kept of an address, if it is still the same. */
+async function sameKept(address: string, hash: string): Promise<Response | undefined> {
+  const kept = await keptAt(address);
+  if (!kept) return undefined;
+  const bytes = await kept.arrayBuffer();
+  return await hashOf(bytes) === hash ? remade(bytes, kept) : undefined;
+}
+
 /** One file of this version: from the version before if it has not changed, or else from the site. */
 async function getFile(file: string, hash: string) {
   const address = addressOf(file);
-  const remade = (bytes: ArrayBuffer, from: Response) =>
-    new Response(bytes, { headers: { 'content-type': from.headers.get('content-type') ?? '' } });
-
-  const kept = await keptAt(address);
-  if (kept) {
-    const bytes = await kept.arrayBuffer();
-    if (await hashOf(bytes) === hash) return remade(bytes, kept);
-  }
+  const kept = await sameKept(address, hash);
+  if (kept) return kept;
   const fetched = await fetch(address, { cache: 'no-cache' });
   if (!fetched.ok) throw new Error(`${file} could not be fetched: ${fetched.status}`);
   const bytes = await fetched.arrayBuffer();
@@ -53,6 +58,11 @@ async function getFile(file: string, hash: string) {
 async function keepSite() {
   const files = await Promise.all(Object.entries(SITE.files).map(
     async ([file, hash]) => [addressOf(file), await getFile(file, hash)] as const));
+  // What was seen before is taken over, and what was not is not fetched.
+  for (const [file, hash] of Object.entries(SITE.later)) {
+    const kept = await sameKept(addressOf(file), hash);
+    if (kept) files.push([addressOf(file), kept]);
+  }
   await caches.delete(cacheName);
   try {
     const cache = await caches.open(cacheName);
@@ -69,16 +79,29 @@ async function dropOldVersions() {
   await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)));
 }
 
+/** A file that is kept only once it has been asked for: from the site, and kept from now on. */
+async function getLater(request: Request, file: string) {
+  const fetched = await fetch(request);
+  if (!fetched.ok) return fetched;
+  const bytes = await fetched.arrayBuffer();
+  if (await hashOf(bytes) === SITE.later[file]) {
+    // With no room for it, it is only not kept.
+    await caches.open(cacheName).then((cache) => cache.put(addressOf(file), remade(bytes, fetched))).catch(() => {});
+  }
+  return remade(bytes, fetched);
+}
+
 async function answer(request: Request) {
+  let file = '';
   try {
     const path = new URL(request.url).pathname.slice(new URL(worker.registration.scope).pathname.length);
-    const file = [path || 'index.html', `${path}.html`].find((name) => name in SITE.files) ?? path;
+    file = [path || 'index.html', `${path}.html`].find((name) => name in SITE.files) ?? path;
     const kept = await keptAt(addressOf(file));
     if (kept) return kept;
   } catch {
     // Whatever is wrong with what was kept, the site itself may still answer.
   }
-  return fetch(request);
+  return file in SITE.later ? getLater(request, file) : fetch(request);
 }
 
 /**
@@ -108,8 +131,22 @@ worker.addEventListener('install', (event) => {
 
 worker.addEventListener('activate', (event) => event.waitUntil(dropOldVersions()));
 
-// A page asks which version is keeping it (`updates.ts`).
-worker.addEventListener('message', ({ data, ports: [port] }) => { if (data === 'version') port?.postMessage(SITE.version); });
+/** Keeps files that a page has had before this worker was there to answer it, as on a first visit. */
+async function keepNow(addresses: unknown[]) {
+  const scope = worker.registration.scope;
+  await Promise.all(addresses.map(async (address) => {
+    const file = typeof address === 'string' && address.startsWith(scope) ? address.slice(scope.length) : '';
+    if (!(file in SITE.later) || await caches.match(addressOf(file), { cacheName })) return;
+    // The browser has just had it, so this seldom goes to the site.
+    await getLater(new Request(addressOf(file)), file).catch(() => {});
+  }));
+}
+
+worker.addEventListener('message', (event) => {
+  // A page asks which version is keeping it (`updates.ts`), or for files to be kept (`src/tavern/files.ts`).
+  if (event.data === 'version') event.ports[0]?.postMessage(SITE.version);
+  else if (Array.isArray(event.data?.keep)) event.waitUntil(keepNow(event.data.keep));
+});
 
 worker.addEventListener('fetch', (event) => {
   const { request } = event;

@@ -130,6 +130,29 @@ async function checkOtherPages() {
   await context.close();
 }
 
+/** Taverns are kept only once they are seen: one seen on a first visit opens offline, and another does not. */
+async function checkTaverns() {
+  const site = createSite(4394);
+  await site.deploy('first');
+  await site.start();
+  const { context, page, errors, picture } = await openPhone();
+  const shown = () => page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.shown || !document.querySelector<HTMLElement>('#note')!.hidden, null, limit);
+  await page.goto(`${site.address}tavern.html?castle=mousehold&seed=12&still=3`, limit);
+  await shown();
+  const barn = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map(({ url }) => url)))).flat().filter((url) => /(fox|mouse)1-.*glb$/.test(url)).length) as Promise<number>;
+  await page.waitForFunction(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map(({ url }) => url)))).flat().filter((url) => /(fox|mouse)1-.*glb$/.test(url)).length === 2, null, limit);
+  assert.equal(await barn(), 2, 'the fox’s outfit and its freed friend’s, and nobody else’s');
+  await context.setOffline(true);
+  await site.stop();
+  await page.reload();
+  await shown();
+  assert.equal(await page.isVisible('#note'), false);
+  await picture('offline-barn');
+  step('offline, a tavern seen on the first visit opens, outfits and all');
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
 async function checkUpdates() {
   const site = createSite(4392);
   await site.deploy('first');
@@ -256,7 +279,7 @@ async function checkUpdateButton() {
 }
 
 try {
-  if (process.argv[3] !== 'button') await Promise.all([checkCastle(), checkOtherPages(), checkUpdates()]);
+  if (process.argv[3] !== 'button') await Promise.all([checkCastle(), checkOtherPages(), checkTaverns(), checkUpdates()]);
   await checkUpdateButton();
 } finally {
   await browser.close();

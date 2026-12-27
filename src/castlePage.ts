@@ -15,14 +15,14 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { setGaolerInPlay } from './guards/live';
-import { nameHouse } from './houses';
+import { gaolerOf, setGaolerInPlay } from './guards/live';
+import { houseOf, nameHouse } from './houses';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
-import { animalNamed, fetchCrew } from './crew/crew';
+import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -49,6 +49,7 @@ import { createHardness } from './heist/hardness';
 import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
+import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell } from './minigames/names';
 import { createClatterPlay } from './clatter/play';
@@ -103,6 +104,9 @@ const heistMode = createHeistMode(location.search, (() => { try { return localSt
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
 const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
+/** The tavern near it, who is there and what the crew wear. */
+const table = tableAt(campaign?.castle.id);
+wearOutfit(table.outfit);
 const hardness = campaign?.hardness ?? createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
@@ -131,7 +135,9 @@ const sounds = createWorldSounds(deviceStore, speaker);
 sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
-let guardEars: ReturnType<typeof createGuardEars> | undefined;
+let [guardEars, gaolerEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
+/** How near the gaoler has to be for his snoring to be listened to, in grid units. */
+const GAOLER_HEARD = 12;
 wakeOnTouch(speaker, () => sounds.settings.isOn || (heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn)));
 // The guide's moments, as the music's short sounds: a step done the right way, and a wrong turn. A beat's place reached
 // the music hears for itself, from the clock.
@@ -330,6 +336,7 @@ const opening = createOpening({
     go() { minigames.isHeld = false; },
   },
   music: heistMusic.opening,
+  table: () => table,
   heist: heistPlay,
 });
 // In the air, what the first of them is to do, where there is a wall for it.
@@ -442,7 +449,7 @@ async function build(seed: number) {
     heistPlay.open(castle);
     minigames.open(castle, sky);
     underfoot = underfootIn(castle);
-    guardEars = createGuardEars(underfoot, castle.plan.seed);
+    [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
     opening.ready(castle, heistPlay.spotOf('fox'));
   } catch (error) {
@@ -644,11 +651,15 @@ function frame(now: number) {
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
   const guards = guardsPlay.bodies();
+  // The gaoler's snoring is heard about the dungeon, and all but nothing else of him.
+  const gaoler = castle && gaolerOf(castle.dressed)?.body;
+  const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0, hasClatter: clatter.clatter !== undefined,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined,
   });
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
+  if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
 function walkAndDraw(now: number) {

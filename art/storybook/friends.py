@@ -1,17 +1,23 @@
 """What any of the crew does with another: holding on to the bars of a cell, a wave out between them, a hug, and looking up for
-something that is dropped to it and catching it. Each animal's moves say how it is built and how it is dressed (`Kin`), and the
+something that is dropped to it and catching it; and with a guard: led off by the scruff, and the bonk that
+puts an end to that. Each animal's moves say how it is built and how it is dressed (`Kin`), and the
 movements are the same for all, in metres, from where it stands: it faces -y, and the paws are put in the world.
 
 Numbers the game must keep to are in docs/CREW.md, *Movements for the scenes*.
 """
 import math
+import numpy as np
 from acting import ease, keys, through, wave
-from crewkit import A, lerp
+from crewkit import A, euler, lerp
 
 BARS, APART = .40, .1286          # the bars' middle, before it, and one from the next (src/props/dungeon.ts); it stands before a gap
 HUGGED = 1.00                     # from its place to the other's
 SHORTEST, TALLEST = .62, 1.  # shoulders, in metres, that nobody's are under and over
 MOST = .48                        # how much taller one of them is than another at most, at the shoulder
+STRIKES = (1.2, 1.75)             # how high the helmets are that `bonk` and `bonk high` come down on, and how far before it:
+STRUCK_AT = 1.00
+LONG = .24                        # from its paws to the end that does it
+LANDS = .36                       # when: how far through
 CATCH = .15                       # when it lands, in `caught it`: how far through
 
 
@@ -20,12 +26,15 @@ class Kin:
     snout: the tip of its nose at rest. near, twist: where its shoulder is as
     it waves, and how far its body is turned for that. girth: from its middle to its front. squat: how far down
     its hips can go. turned: which way its head is at the bars, for a nose too long to go between them. lean: degrees it leans to them. pokes: metres
-    its nose is out. pleads: degrees it looks up, which lets short arms reach them. flap: how wide it waves."""
+    its nose is out. pleads: degrees it looks up, which lets short arms reach them. flap: how wide it waves.
+    held: how high its scruff is over the lowest of it, held up by that. curls: how much of a ball it
+    is then. hung(a, t, kick): its tail, ears and cloth then."""
 
-    def __init__(self, shape, body, dress, wide, snout, girth, arm, yaw=8, near=-.05, twist=1., out=.13, cheek=-55, squat=.10, turned=0., lean=0., pokes=.008, pleads=0., flap=1.):
+    def __init__(self, shape, body, dress, wide, snout, girth, arm, yaw=8, near=-.05, twist=1., out=.13, cheek=-55, squat=.10, turned=0., lean=0., pokes=.008, pleads=0., flap=1., held=.70, curls=1., hung=None):
         self.F, self.body, self.dress, self.wide, self.snout, self.girth, self.arm, self.yaw = shape, body, dress, wide, snout, girth, arm, yaw
         self.near, self.twist, self.out, self.cheek, self.squat = near, twist, out, cheek, squat
         self.turned, self.lean, self.pokes, self.pleads, self.flap = turned, lean, pokes, pleads, flap
+        self.held, self.curls, self.hung = held, curls, hung
         self.shoulder = shape.RIG.at('armL')[2] * shape.SCALE
         self.m = lambda metres: metres / shape.SCALE
 
@@ -156,7 +165,7 @@ def add(clip, kin, stand):
     if SH > SHORTEST:
         clip('hug low', 2.2, 48, near=4)(hugging(-MOST))
     if SH < TALLEST:
-        clip('hug high', 2.2, 48, near=4)(hugging(MOST))
+        clip('hug high', 2.2, 48, near=5)(hugging(MOST))
 
     # ------------------------------------------------------------ what Bat drops
 
@@ -205,6 +214,78 @@ def add(clip, kin, stand):
             at = A(m(x + .10 * start), m(y + .04 * start), m(z + .05 * start))
             a.put(s, lerp(at, a.spot(s, _home(kin)), drop), (1, .4, -.7), lerp(A(-.15 + .5 * start, -1, .25 + .5 * start), A(-.1, -.5, -1), drop), lerp(A(-.45, .15, 1), A(-1, 0, 0), drop))
         return kin.dress(a.curl(.10), t, .6 - 1.2 * ease((u - CATCH) / .3), 4)
+
+
+    # ------------------------------------------------------------ with a guard
+
+    @clip('held by the scruff', 2.4, 24, loops=True, near=6)
+    def held(t):
+        """As a kitten is: curled up, its feet well off the ground, turning a little one way and the other. A kick; it does no good."""
+        kick = math.sin(math.pi * min(1, max(0, (t - .50) / .30))) ** 2
+        run = kick * math.sin(2 * math.pi * 4 * t)
+        swing = wave(t)
+        scruff = A(0, .075, kin.F.RIG.at('neck')[2] * kin.F.SCALE + .02)
+
+        def make(at, z=0.):
+            return kin.body(at=(m(at[0]), m(at[1]), z), whole=(2 * wave(t, .2, 2), 3 * swing, 7 * wave(t, .1)), hips=(-34 * kin.curls - 5 * kick, 0, -4 * swing), spine=(16 * kin.curls, 0, 0), chest=(16 * kin.curls, 0, 0), neck=(8, 0, 0), head=(10 - 16 * kick, 5 * swing, 0))
+        a = placed(kin, make, (('neck', scruff), (0, 0)))
+        R, o = a.p.solved['neck']
+        up = kin.held - (R @ (scruff / F.SCALE - RIG.at('neck')) + o)[2] * F.SCALE
+        x, y = (a.p.solved['root'][1] - RIG.at('root'))[:2]
+        a = make((x * F.SCALE, y * F.SCALE), m(up))
+        H, o = a.p.solved['hips']
+        long = np.linalg.norm(RIG.at('shinL') - RIG.at('thighL')) + np.linalg.norm(RIG.at('footL') - RIG.at('shinL'))
+        for s, sg in (('L', 1), ('R', -1)):
+            # Knees up to its middle, feet hanging in from them.
+            to = a.p.solved['thigh' + s][1] + A(sg * .012, -.62 * long - .10 * long * sg * run, -.42 * long + .16 * long * sg * run)
+            a.leg(s, to, (sg * .35, -1, .55), euler(34 + 22 * sg * run, 0, 0))
+        for s, sg in (('L', 1), ('R', -1)):
+            a.put(s, a.spot(s, (m(.060), -m(.18), m(SH - .42 * kin.arm + .05 * sg * run))), a.way(s, (1, .3, -.7)), a.way(s, (-.25, -.75, -.75)), a.way(s, (-.2, .9, -.4)))
+        a.curl(.35)
+        return kin.hung(a, t, kick)
+
+    def bonking(high):
+        """high: how high the helmet is. One it can't reach, it goes up to."""
+        rises = max(0, high + .05 - (SH + .62 * kin.arm))
+        stoops = max(0, min(.10, SH + .10 * kin.arm - high))
+
+        def bonk(t):
+            back = float(keys(t, (0, 0), (.24, 1), (.28, 1), (LANDS, 0), (1, 0)))
+            hit = float(keys(t, (0, 0), (.28, 0), (LANDS, 1), (.44, .80), (.52, .92), (.72, 0), (1, 0)))
+            gather = float(keys(t, (0, 0), (.14, 1), (.24, .2), (.30, 0), (.62, 0), (.74, 1), (.90, 0), (1, 0)))
+            air = float(keys(t, (0, 0), (.16, 0), (.32, 1), (LANDS, 1), (.48, .85), (.70, 0), (1, 0)))
+            after = ease((t - .70) / .22)
+            tip = 1 - ease((t - .60) / .15) if t > .3 else ease(t / .22)
+            z = rises * air - .06 * gather * min(1, rises / .25 + .4) - stoops * hit
+            off = rises * air > .02
+            a = kin.body(at=(0, m(-.44 * hit), m(z + .03 * tip * (1 - gather)) - m(.012)), hips=(-5 * back + 10 * hit + 5 * after, 0, 0), spine=(-6 * back + 8 * hit, 0, 0), chest=(-10 * back + 10 * hit + 5 * after, 0, 0), neck=(4 * back - 4 * hit, 0, 0))
+            for s, sg in (('L', 1), ('R', -1)):
+                fwd = (.05 if s == 'L' else -.05)
+                lift = max(0, z, .05 * math.sin(math.pi * hit) if hit < 1 else 0)
+                a.foot(s, m(kin.wide), m(-fwd - .40 * hit), m(lift + (.05 * lift if s == 'L' else 0)), 40 * tip, kin.yaw, 10 + 30 * gather)
+            a.level_head((-12 * back + (10 if high < SH + .3 else -6) * hit + 14 * after, 0, 0), .92)
+            # The paws: over its head and behind, then out and down on to the helmet, then to its chest with it.
+            top = SH + z
+            behind = A(.028, .02 + .04 * kin.arm, top + .95 * kin.arm)
+            struck = A(.028, -(STRUCK_AT - LONG) , high + .06)
+            chest = A(.028, -(.10 + .42 * kin.arm), top - .30 * kin.arm)
+            rest = kin.F.SCALE * a.spot('L', _home(kin)) * A(1, 1, 1)
+            begin = lerp(chest, behind, ease(t / .22))
+            at = lerp(begin, struck, hit) if t < .55 else lerp(chest, struck, hit)
+            # Which way the thing in them points: up and back, over, and down on it.
+            tilt = lerp(lerp(20, -50, ease(t / .22)), 104, hit) if t < .55 else lerp(20, 104, hit)
+            c, k = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+            for s, d in (('L', .030), ('R', -.030)):
+                sg = 1 if s == 'L' else -1
+                # The left paw above the right one on it.
+                p = at + A(0, -k, c) * d
+                a.put(s, A(m(p[0]), m(p[1]), m(p[2])), (1, .4, -.35), (-.35, -c, -k), (-1, .3 * c, .3 * k))
+            a.curl(.85)
+            return kin.dress(a, t, .2 + .5 * hit + .3 * after, 10 * after)
+        return bonk
+
+    clip('bonk', .95, 24, marks={'lands': LANDS * .95}, near=5)(bonking(STRIKES[0]))
+    clip('bonk high', .95, 24, marks={'lands': LANDS * .95}, near=5)(bonking(STRIKES[1]))
 
 
 def _home(kin):
