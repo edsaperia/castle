@@ -5,14 +5,18 @@ import { machineRefusals, type Part } from '../src/machines/machine';
 import { outOfOrder, startMachine } from '../src/machines/run';
 import { metres } from '../src/scale';
 
-const PLACE: SpitPlace = { kitchen: 'kitchen', hall: 'hall', foot: { x: 3, y: 0, z: -2 }, yaw: 0.7, storey: 2 };
+const yaw = 0.7;
+const hearth = { foot: { x: 3, y: 0, z: -2 }, yaw };
+/** On the next wall but one, so many units along, which faces the hearth's at a right angle. */
+const waiterAt = (along: number) => ({ foot: { x: 3 - Math.sin(yaw) * along, y: 0, z: -2 - Math.cos(yaw) * along }, yaw: yaw + Math.PI / 2 });
+const PLACE: SpitPlace = { kitchen: 'kitchen', hall: 'hall', hearth, waiter: waiterAt(3), storey: 2 };
 const machine = greatSpit(PLACE);
 const named = (parts: readonly Part[], id: string) => parts.find((one) => one.id === id)!;
 const apart = ({ at: a }: Part, { at: b }: Part) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const going = (run: ReturnType<typeof startMachine>) => machine.parts.filter(({ id }) => run.stateOf(id) === 'going').map(({ id }) => id);
 
 describe.each([['to the right', false], ['to the left', true]])('the great spit, its waiter %s', (_, isMirrored) => {
-  const { parts, ...own } = greatSpit({ ...PLACE, isMirrored });
+  const { parts, ...own } = greatSpit({ ...PLACE, waiter: waiterAt(isMirrored ? -3 : 3) });
 
   it('is a machine that nothing is wrong with', () => {
     expect(machineRefusals({ ...own, parts })).toEqual([]);
@@ -24,12 +28,20 @@ describe.each([['to the right', false], ['to the left', true]])('the great spit,
     expect(a.rate * a.size).toBeCloseTo(-b.rate * b.size, 6);
   });
 
-  it('is all on one wall, its waiter on the side it is asked for', () => {
-    const [cos, sin] = [Math.cos(PLACE.yaw), Math.sin(PLACE.yaw)];
-    const out = ({ at }: Part) => (at.x - PLACE.foot.x) * cos - (at.z - PLACE.foot.z) * sin;
-    const along = ({ at }: Part) => -(at.x - PLACE.foot.x) * sin - (at.z - PLACE.foot.z) * cos;
-    for (const id of ['fan', 'small cog', 'great cog', 'spit wheel']) expect(out(named(parts, id)), id).toBeCloseTo(metres(SPIT.front), 6);
-    expect(along(named(parts, 'dumb waiter'))).toBeCloseTo(metres(isMirrored ? -SPIT.waiter.along : SPIT.waiter.along), 6);
+  it('has its wheels on the hearth’s wall, within one side of a cell and clear of its corners, the last on the waiter’s side', () => {
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const from = ({ at }: Part) => [at.x - hearth.foot.x, at.z - hearth.foot.z] as const;
+    const out = (one: Part) => { const [x, z] = from(one); return x * cos - z * sin; };
+    const along = (one: Part) => { const [x, z] = from(one); return -x * sin - z * cos; };
+    for (const id of ['fan', 'small cog', 'great cog', 'spit wheel']) {
+      const one = named(parts, id);
+      expect(out(one), id).toBeCloseTo(metres(SPIT.front), 6);
+      expect(Math.abs(along(one)) + one.size, id).toBeLessThan(metres(SPIT.wide) / 2);
+      expect(one.at.y + one.size, id).toBeLessThan(PLACE.storey - metres(0.3));
+    }
+    expect(Math.sign(along(named(parts, 'great cog')))).toBe(isMirrored ? -1 : 1);
+    expect(named(parts, 'dumb waiter').yaw).toBe(PLACE.waiter.yaw);
+    expect(named(parts, 'hall bell').at.y).toBeGreaterThan(PLACE.storey);
   });
 });
 
