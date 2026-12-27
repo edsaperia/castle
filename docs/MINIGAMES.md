@@ -137,7 +137,7 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 | 4 | 3 | 1 | 1 | 2 | 2 m | 16 cm |
 | 5 | 3 | 2 | 2 | 2 | 1.5 m | 14 cm |
 
-**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two.
+**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in nearly every castle at every round; where there is nowhere for three ropes, there are two. What can be reckoned is reckoned before a line is looked along, and a room has so many looks and no more.
 
 | File | |
 |---|---|
