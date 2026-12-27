@@ -318,7 +318,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan) return;
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
-        hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood });
+        hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, the ${cut.to}…` : before);
         return;
       }
       // After the crown: a last look at each of the others, where they stopped, one transition after another.

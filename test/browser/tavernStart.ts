@@ -177,6 +177,7 @@ const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.
 if (first !== 'fox') {
   // The picture cuts to them as it does later on: by an iris, for they have not been met, from the fox where it is.
   const kind = await (await page.waitForFunction(() => { const { heist, cut, hold } = (window as any).castleChecks; if (!heist.cut || !cut().isPlaying) return false; hold(true); return heist.cut.kind; }, null, { ...limit, polling: 'raf' })).jsonValue();
+  const saidMeanwhile = (await page.textContent('#heist'))!;
   for (const [name, t] of [['closing', 0.25], ['opening', 0.8]] as const) {
     await page.evaluate((t: number) => (window as any).castleChecks.seekCut(t), t);
     await page.waitForTimeout(pictures ? 700 : 100);
@@ -184,6 +185,7 @@ if (first !== 'fox') {
   }
   await page.evaluate(() => (window as any).castleChecks.hold(false));
   assert.equal(kind, 'iris');
+  assert.match(saidMeanwhile, new RegExp(`^Meanwhile, the ${first}…`));
   await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
   console.log(`    the heist cuts to the ${first}, whose beat is first, by an iris`);
