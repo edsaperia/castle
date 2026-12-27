@@ -22,7 +22,7 @@ import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from '
 import type { MinigamePlay } from '../minigames/play';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
-import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
+import { called, clearOf, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
 import { bearing, guideOn, type Cue, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
@@ -903,7 +903,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks });
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, clearOf(castle.dressed));
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.

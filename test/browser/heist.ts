@@ -258,13 +258,15 @@ async function keyScene(i: number, isTold: boolean) {
     const floor = at.y - 0.6;
     if (key.handed === 0 && hands[0].beat === i) {
       // In its room, two steps from it and facing it, the line is "Take the key.", and it hangs there to be seen.
-      // Straight out from it, so that it is seen over the head of the one played.
-      const back = { x: at.x + out[0] * 2.2, y: floor, z: at.z - out[1] * 2.2 };
-      await placeAt(back, facing(back, at));
-      if (isTold) await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Take the key.', null, { timeout: 10_000 });
-      if (pictures && isTold) {
-        await page.waitForTimeout(800);
-        await picture('heist-link-key-on-its-nail');
+      // Out from it and to each side in turn, so that the one played is not in front of it: one side is the door's.
+      for (const [n, side] of [1, -1].entries()) {
+        const back = { x: at.x + out[0] * 2 - out[1] * 0.8 * side, y: floor, z: at.z - out[1] * 2 - out[0] * 0.8 * side };
+        await placeAt(back, facing(back, at));
+        if (isTold && n === 0) await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Take the key.', null, { timeout: 10_000 });
+        if (pictures && isTold) {
+          await page.waitForTimeout(800);
+          await picture(`heist-link-key-on-its-nail-${n + 1}`);
+        }
       }
       const under = { x: at.x + out[0] * 0.5, y: floor, z: at.z - out[1] * 0.5 };
       await placeAt(under, facing(under, at));

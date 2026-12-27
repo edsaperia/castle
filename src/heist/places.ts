@@ -201,6 +201,19 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   }));
 }
 
+/**
+ * Whether a place by a wall is clear of everything the castle has put there: furniture, what hangs on the walls, and the
+ * leaves of its doors where they stand open against them. For a link's key to hang where it can be seen (links.ts).
+ */
+export function clearOf(dressed: DressedCastle): (x: number, y: number, height: number) => boolean {
+  const all = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.map(({ at, model }) => {
+    const { kind, width, furniture } = models[model];
+    // A door's leaf turns on its hinge, and lies along the wall as far as it is wide.
+    return { at, reach: (kind === 'Door leaf' || kind === 'Iron gate leaf' ? width : Math.max(width, furniture?.depth ?? 0) / 2) + 0.25 };
+  }));
+  return (x, y, height) => !all.some(({ at: [px, py, pz], reach }) => Math.abs(pz - height) < 1 && Math.hypot(px - x, py - y) < reach);
+}
+
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */
 export const called = ({ name, isOnly, short, isOnlyShort }: NamedRoom, isPassed = false): string =>
   (isPassed ? `${isOnlyShort ? 'the' : 'a'} ${short}` : `${isOnly ? 'the' : 'a'} ${name}`);

@@ -283,8 +283,15 @@ function doorWays(graph: NavGraph, doors: readonly LinkDoor[]): Set<number> {
   return ways;
 }
 
-/** Where a key hangs by a doorway, inside the room of `inside`: on the wall beside the door, halfway to the corner, at hand height. */
-function keyBy(graph: NavGraph, opening: FloorPlan['openings'][number], way: number, inside: number): Pick<LinkKey, 'at' | 'facing'> {
+/** Whether a place by a wall, in plan x and y at a floor's height, is clear for a key to hang over it (places.ts `clearOf`). */
+export type IsClear = (x: number, y: number, height: number) => boolean;
+
+/**
+ * Where a key hangs by a doorway, inside the room of `inside`: on the wall beside the door, at hand height, on the first
+ * stretch to either side that nothing stands in front of, or else on the nearest bare wall of the place inside the door
+ * that has such a stretch; undefined if there is none. Without `isClear`, halfway to the corner beside the door.
+ */
+function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
   const [[ax, ay], [bx, by]] = opening.edge;
   const long = Math.hypot(bx - ax, by - ay);
   const along = [(bx - ax) / long, (by - ay) / long];
@@ -292,10 +299,32 @@ function keyBy(graph: NavGraph, opening: FloorPlan['openings'][number], way: num
   let facing: [number, number] = [-along[1], along[0]];
   if ((graph.x[inside] - x) * facing[0] + (graph.y[inside] - y) * facing[1] < 0) facing = [-facing[0], -facing[1]];
   const { width } = wayThrough('doorway', long);
-  const aside = (width / 2 + long / 2) / 2;
   const off = HALF_WALL + 0.03;
-  const [px, py] = [x + along[0] * aside + facing[0] * off, y + along[1] * aside + facing[1] * off];
-  return { at: { x: px, y: graph.height[way] + LINK_KEY.high, z: -py }, facing };
+  const floor = graph.height[way];
+  const [near, far] = [width / 2 + 0.12, long / 2 - 0.06];
+  const tries = isClear ? [1, -1].flatMap((side) => [0.5, 0.8, 0.2, 1].map((share) => side * (near + (far - near) * share))) : [(width / 2 + long / 2) / 2];
+  for (const aside of tries) {
+    const [px, py] = [x + along[0] * aside + facing[0] * off, y + along[1] * aside + facing[1] * off];
+    if (isClear && (far < near || !isClear(px + facing[0] * 0.2, py + facing[1] * 0.2, floor))) continue;
+    return { at: { x: px, y: floor + LINK_KEY.high, z: -py }, facing };
+  }
+  if (!isClear) return undefined;
+  // Else on another bare wall of the place inside the door, the nearest first.
+  const cell = storeys.cells.get(graph.cell[inside]);
+  if (!cell) return undefined;
+  const [cx, cy] = cell.centre;
+  const isBare = (side: (typeof cell.sides)[number]) => { const stand = storeys.standing(graph.floor[inside], graph.cell[inside], side); return stand.kind === 'wall' && !stand.opening; };
+  const walls = cell.sides.filter((side) => side.length > 0.6 && isBare(side))
+    .map((side) => ({ side, far: Math.hypot((side.from[0] + side.to[0]) / 2 - x, (side.from[1] + side.to[1]) / 2 - y) })).sort((a, b) => a.far - b.far);
+  for (const { side: { from, to, length } } of walls) {
+    let inward: [number, number] = [-(to[1] - from[1]) / length, (to[0] - from[0]) / length];
+    if ((cx - from[0]) * inward[0] + (cy - from[1]) * inward[1] < 0) inward = [-inward[0], -inward[1]];
+    for (const share of [0.5, 0.3, 0.7]) {
+      const [px, py] = [from[0] + (to[0] - from[0]) * share + inward[0] * off, from[1] + (to[1] - from[1]) * share + inward[1] * off];
+      if (isClear(px + inward[0] * 0.2, py + inward[1] * 0.2, floor)) return { at: { x: px, y: floor + LINK_KEY.high, z: -py }, facing: inward };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -304,7 +333,7 @@ function keyBy(graph: NavGraph, opening: FloorPlan['openings'][number], way: num
  * Bat wherever Bat is one of the crew and is neither of them, else by whoever took it. A beat that already goes into such
  * a room takes the key there; otherwise the nearest of the others is sent for it. The one it is for opens the door with it.
  */
-function withKeyLink(plan: Plan, guide: Guide): Plan {
+function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear): Plan {
   const { graph, storeys, names } = guide;
   const doorways = new Map(storeys.plan.openings.filter(({ kind }) => kind === 'doorway').map((opening) => {
     const [[ax, ay], [bx, by]] = opening.edge;
@@ -314,14 +343,15 @@ function withKeyLink(plan: Plan, guide: Guide): Plan {
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
   const keyRooms = new Set([...names.values()].filter(({ short }) => KEY_ROOMS.has(short)).map(({ room }) => room));
   if (!keyRooms.size) return plan;
-  // Each doorway into a key room: its way, the place inside, and the opening.
-  const into: { way: number; inside: number; room: string; opening: FloorPlan['openings'][number] }[] = [];
+  // Each doorway into a key room with somewhere clear beside it for the key: its way, the place inside, the opening, and the key.
+  const into: { way: number; inside: number; room: string; opening: FloorPlan['openings'][number]; key: Pick<LinkKey, 'at' | 'facing'> }[] = [];
   for (const [key, opening] of doorways) {
     for (let way = 0; way < graph.kind.length; way++) {
       if (graph.kind[way] !== 'way' || keyOf(graph.floor[way], graph.x[way], graph.y[way]) !== key) continue;
       const inside = graph.next[way].find((id) => graph.kind[id] === 'cell' && keyRooms.has(graph.room[id]));
       const outside = graph.next[way].find((id) => graph.kind[id] === 'cell' && graph.room[id] !== graph.room[inside ?? -1] && !STAIRS.has(graph.roomKind[id]));
-      if (inside !== undefined && outside !== undefined) into.push({ way, inside, room: graph.room[inside], opening });
+      const hung = inside !== undefined && outside !== undefined ? keyBy(graph, storeys, opening, way, inside, isClear) : undefined;
+      if (hung) into.push({ way, inside: inside!, room: graph.room[inside!], opening, key: hung });
     }
   }
   const isNotLink = new Set(['out', 'unbar', 'key', 'pass']);
@@ -355,7 +385,7 @@ function withKeyLink(plan: Plan, guide: Guide): Plan {
             if (where.room === crossing.from || where.room === crossing.to) continue;
             // By the doorway the key hangs beside, and a step in.
             const to = routeTo(graph, from, [where.way], avoid, true);
-            const route = to && (to.path.at(-2) === where.inside ? to : joined(graph, to.path, [where.way, where.inside]));
+            const route = to && (to.path.at(-2) === where.inside ? joined(graph, to.path.slice(0, -1)) : joined(graph, to.path, [where.way, where.inside]));
             if (!route || route.path.length < 2 || route.length > LINK_KEY.farthest || (sent && sent.route.length <= route.length)) continue;
             sent = { who, where, route };
           }
@@ -407,7 +437,7 @@ function withKeyLink(plan: Plan, guide: Guide): Plan {
       for (let k = 0; k < added.length; k++) linked = walkOn(linked, guide, need + k, avoid);
       // The door, locked, opened from the side the one it is for comes from, towards them.
       const door: LinkDoor = { ...doorOf(graph, { ...crossing, from: crossing.to, to: crossing.from }, needAt, needAt), lock: 'key' };
-      const key: LinkKey = { ...keyBy(graph, where.opening, where.way, where.inside), room: where.room, hands, door: (linked.doors ?? []).length };
+      const key: LinkKey = { ...where.key, room: where.room, hands, door: (linked.doors ?? []).length };
       const fact = `key ${doorFact(door)}`;
       const at = { x: door.at[0], y: door.at[2], z: -door.at[1] };
       const takeLink: PlanLink = { words: keyWords(taker, other.who), for: other.who, kind: 'key', beat: needAt, at };
@@ -427,9 +457,10 @@ function withKeyLink(plan: Plan, guide: Guide): Plan {
 /**
  * The plan with its links: a door to unbar, and a key to take and bring to a locked door, each on the beat that makes it,
  * with the fact it leaves for the beat that needs it. Beats are put in where the plan has none that does it already.
+ * `isClear` says where by a wall the key can hang and be seen.
  */
-export function withLinks(plan: Plan, guide: Guide): Plan {
-  return withKeyLink(withDoorLink(plan, guide), guide);
+export function withLinks(plan: Plan, guide: Guide, isClear?: IsClear): Plan {
+  return withKeyLink(withDoorLink(plan, guide), guide, isClear);
 }
 
 /** How much longer a way through a room is reckoned with its lamps lit: creeping. */

@@ -11,7 +11,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { darkWords, doorFact, doorWords, everyLinkLine, findDoorLink, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
-import { marksOf, nameRooms } from '../src/heist/places';
+import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { LinkDoor, LinkKey, Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -77,7 +77,7 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
     guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
-    linked = withLinks(plan, guide);
+    linked = withLinks(plan, guide, clearOf(dressed));
     door = linked.doors?.[0];
     isShared = findDoorLink(plan, graph, dressed.storeys.plan) !== undefined;
     if (door) found.push(`${name} (${isShared ? 'a door both go through' : `${linked.beats[door.by].who} sent to unbar it`})`);
@@ -158,10 +158,15 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
     // In turn, and all before the beat that needs it; the last comes to them just before it.
     for (let k = 1; k < hands.length; k++) expect(hands[k].beat).toBeGreaterThanOrEqual(hands[k - 1].beat);
     expect(hands.at(-1)!.beat).toBe(locked.for - 1);
-    // The first goes within reach of it, in its room, on that floor.
+    // The first goes into the place by the door it hangs in, on that floor, a step from it (a place's middle is at most 1.3
+    // from its walls), and walks up to it there: the line says to take it (play.ts).
     const take = linked.beats[hands[0].beat];
-    const nearest = Math.min(...take.route.path.filter((id) => Math.abs(graph.height[id] - (key.at.y - LINK_KEY.high)) < 0.5).map((id) => Math.hypot(graph.x[id] - key.at.x, graph.y[id] + key.at.z)));
-    expect(nearest).toBeLessThanOrEqual(LINK_KEY.reach);
+    const nearest = Math.min(...take.route.path.filter((id) => graph.kind[id] === 'cell' && graph.room[id] === key.room && Math.abs(graph.height[id] - (key.at.y - LINK_KEY.high)) < 0.5).map((id) => Math.hypot(graph.x[id] - key.at.x, graph.y[id] + key.at.z)));
+    expect(nearest).toBeLessThanOrEqual(1.3 + LINK_KEY.reach);
+    // Where nothing stands in front of it: no furniture, nothing hung, no door's leaf laid back against the wall.
+    const { dressed } = of();
+    const [x, y] = [key.at.x + key.facing[0] * 0.2, -key.at.z + key.facing[1] * 0.2];
+    expect(clearOf(dressed)(x, y, key.at.y - LINK_KEY.high)).toBe(true);
     // Each after the first comes from where the one before was left to where the next is: whoever has it walks up to the other.
     for (let k = 1; k < hands.length; k++) {
       const beat = linked.beats[hands[k].beat];
