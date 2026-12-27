@@ -11,6 +11,7 @@ import { createRegards, faceOf, nodding, placeOf, SEAT_OF, sitting, SITTERS, typ
 import { COLOURS, type Strengths } from './lights';
 import { createLoot, disposeLoot } from './loot';
 import { FIRE, MOON_GOES, TABLE, type Place } from './places';
+import { TAVERNS } from './taverns';
 import { SHADOW_FAR, SHADOW_REACH, SHADOWS, type Room } from './room';
 
 /** Over the feet of a hanging bat, the ceiling it holds (src/crew/bat.ts), in metres. */
@@ -57,7 +58,7 @@ export interface TavernCrew {
   feel(mood: Mood): void;
   /** Puts what they brought back on the plan. */
   showLoot(kinds: readonly ThingKind[]): void;
-  /** Where each one's head is, in metres. */
+  /** Where the head of one who is there is, in metres. */
   headOf(who: Sitter): THREE.Vector3;
   /** All of them, posed, as triangles: for the scripts that make the pictures. */
   posed(): number[];
@@ -96,14 +97,14 @@ function soften(geometry: THREE.BufferGeometry, crease = 0.95) {
 }
 
 /** Fetches the crew's model files. One that cannot be had is drawn plain. */
-export const readyCrew = () => Promise.all(SITTERS.map((who) => animalNamed(who).model?.load()));
+export const readyCrew = (present: readonly Sitter[] = SITTERS) => Promise.all(present.map((who) => animalNamed(who).model?.load()));
 
 const REST = { left: 0, up: 0 };
 /** The motion's own pose, of which nothing is kept. */
 const NOBODYS = {} as Pose;
 
 /** Whoever has no model file by now sits there plain: wait for `readyCrew` first. */
-export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): TavernCrew {
+export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire: Place = TAVERNS.corner.fire, present: readonly Sitter[] = SITTERS): TavernCrew {
   const object = new THREE.Group();
   // The figures are in grid units; the tavern is in metres.
   const people = new THREE.Group();
@@ -114,7 +115,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
   const vector = (place: Place) => ({ value: new THREE.Vector3(...place) });
   const uniforms = {
     ...room.shadow, strengths: strengthsNow, fireAt: vector(FIRE), moonFrom: { value: new THREE.Vector3(...MOON_GOES).negate().normalize() },
-    candleColour: vector(COLOURS.candle), fireColour: vector(COLOURS.fire), moonColour: vector(COLOURS.moon),
+    candleColour: vector(COLOURS.candle), fireColour: vector(fire), moonColour: vector(COLOURS.moon),
   };
   const materials: THREE.Material[] = [];
   const inThisLight = (look: THREE.MeshLambertMaterialParameters = { vertexColors: true, side: THREE.DoubleSide }) => {
@@ -136,7 +137,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
   const pose = (who: Sitter, animal: Animal, time: number) => sitting(who, animal, time, mood);
   let mood: Mood = 'planning';
   let loot: THREE.Group | undefined;
-  const sat: Sat[] = SITTERS.map((who) => {
+  const sat: Sat[] = present.map((who) => {
     const named = animalNamed(who);
     const model = named.model?.model;
     // One whose file did not come stays plain, and is not changed at the table.
@@ -160,7 +161,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
     const paws = seat.paws.map((place, side) => (place ? reachTo(figure, at, side as 0 | 1, place) : undefined)) as [Limb | undefined, Limb | undefined];
     return { who, animal, figure, head: figure.attach('head').parent!, mesh, paws, look: { yaw: 0, pitch: 0 } };
   });
-  const regards = createRegards(seed);
+  const regards = createRegards(seed, present);
   const heads = Object.fromEntries(SITTERS.map((who) => [who, [0, 1.2, 0] as Place])) as Record<Sitter, Place>;
 
   // Their distances from the candle, drawn as a fish's eye sees them from there.

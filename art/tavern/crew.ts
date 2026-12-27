@@ -1,5 +1,5 @@
 // Writes the crew as they sit at the table, as triangles (an OBJ file, in metres), for room.py to throw their shadows:
-//   node art/tavern/crew.ts <file.obj>
+//   node art/tavern/crew.ts <file.obj> [the table in the page's address, such as 'castle=mousehold']
 // It needs a global Playwright, as the scripts in test/browser/ do.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ const server = await createServer({ logLevel: 'error', server: { port: 4391, str
 await server.listen();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 320, height: 160 } });
-await page.goto('http://localhost:4391/castle/tavern.html?seed=12&still=3');
+await page.goto(`http://localhost:4391/castle/tavern.html?seed=12&still=3&${process.argv[3] ?? ''}`);
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.shown, null, { timeout: 60_000 });
 const corners = (await page.evaluate(() => (window as any).tavern.posed())) as number[];
 const lines: string[] = [];

@@ -13,6 +13,10 @@ export interface View {
   readonly pitch: number;
   /** How far the eye is below where it is standing, as when crouched. */
   readonly lowered?: number;
+  /** Where what is in sight is worked out from, all round, if not from the eye: inside a room whose lid is off (`castle/lid.ts`). */
+  readonly sightFrom?: { readonly x: number; readonly y: number; readonly z: number };
+  /** Above 1, narrower than the page's own view, as from far off: so many times. */
+  readonly zoom?: number;
 }
 
 export interface Walk {
