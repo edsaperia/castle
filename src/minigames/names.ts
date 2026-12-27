@@ -19,3 +19,6 @@ export function askedFor(search: string): AskedFor | undefined {
   const turn = Math.max(0, Math.floor(Number(address.get('turn')) || 0));
   return { name, round, turn };
 }
+
+/** Whether the lock is asked for on a cell's door (`?minigame=fit&cell`), for which the castle has to have a dungeon, as one built round a heist does. */
+export const asksForCell = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('cell');

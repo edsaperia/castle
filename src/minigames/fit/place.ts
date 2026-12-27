@@ -4,6 +4,7 @@
 import { direction } from '../../architecture/plan';
 import type { ShutWay } from '../../castle/shutWays';
 import type { DoorPart } from '../../castle/doors';
+import type { Dungeon, OpenWay } from '../../castle/dungeon';
 import type { DressedCastle } from '../../castle/dressCastle';
 import { frameOf } from '../../castle/halfWall';
 import { FLOOR } from '../../castle/measures';
@@ -14,12 +15,18 @@ import { fits } from '../../play/body';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
-import { LOCK_HEIGHT, OFF_STRAPS } from './measures';
+import { CELL_DOOR } from '../../props/dungeon';
+import { LOCK_HEIGHT, OFF_LOCK_BOX, OFF_STRAPS } from './measures';
 
 export interface LockedDoor {
-  /** The leaf, as `src/props/doors.ts` makes it, and which of the doors' pieces it is. */
-  readonly door: DoorPart;
-  readonly piece: number;
+  /** The leaf, as `src/props/doors.ts` makes it, and which of the doors' pieces it is; or the door in the bars of a dungeon's cell, which draws itself, is solid until it is wide open, and swings by its `open`. */
+  readonly door?: DoorPart;
+  readonly piece?: number;
+  readonly cell?: Pick<OpenWay, 'open'>;
+  /** Whether its hinges are on the left, as it is seen from its front. */
+  readonly isLeft: boolean;
+  /** How far the lock is off the middle of the leaf's back. */
+  readonly off: number;
   /** The width of the leaf. */
   readonly width: number;
   /** The floor's height, in grid units. */
@@ -35,7 +42,7 @@ export interface LockedDoor {
   readonly lockAt: number;
   readonly bolt: 1 | -1;
   /** The way as nobody goes through it while it is shut. */
-  readonly way: ShutWay;
+  readonly way?: ShutWay;
   /** Where Mouse stands, and the way it looks: yaw, as the player has it. */
   readonly stand: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number };
 }
@@ -84,7 +91,7 @@ export function lockedDoors({ storeys, doors }: Pick<DressedCastle, 'storeys' | 
         const swing = hand === 'left' ? (turn < 0 ? turn + 2 * Math.PI : turn) : turn > 0 ? turn - 2 * Math.PI : turn;
         const [dx, dz] = [middle[0] - x, -middle[1] - z];
         found.push({
-          door, piece, width, base, into: room, before: outside.id,
+          door, piece, isLeft: hand === 'left', off: DOOR.thick + (door.isGrand ? OFF_STRAPS : 0), width, base, into: room, before: outside.id,
           shut: { hinge: shut, facing: shutFacing }, open: { hinge, facing }, swing,
           lockAt: width / 2, bolt: hand === 'left' ? 1 : -1,
           way: { at: [...middle, base], out: [d[1], -d[0]], half: way.width / 2, high: way.top, thick: DOOR.thick },
@@ -97,9 +104,28 @@ export function lockedDoors({ storeys, doors }: Pick<DressedCastle, 'storeys' | 
   return found;
 }
 
-/** The door for a seed: one of `room`'s, if a room is named. */
-export function doorFor(castle: Pick<DressedCastle, 'storeys' | 'doors'>, level: Level, seed: number, room?: string): LockedDoor | undefined {
-  const all = lockedDoors(castle, level).filter(({ into, before }) => room === undefined || into === room || before === room);
+/** In front of a cell's bars Mouse stands clear of the door, which swings out. */
+const STANDS_CLEAR = metres(1.3);
+
+/** The doors in the bars of a dungeon's cells, with whoever is locked up behind them, seen from the gaoler's room. */
+export function lockedCells({ room, cells }: Pick<Dungeon, 'room' | 'cells'>, level: Level): LockedDoor[] {
+  return cells.flatMap(({ room: into, door: { x, y, z, yaw, open } }) => {
+    // Out of the cell, in plan: the way that the door's front faces.
+    const out: Point = [-Math.sin(yaw), Math.cos(yaw)];
+    const facing = Math.atan2(out[1], out[0]);
+    const half = CELL_DOOR.width / 2;
+    const hinge: Point = [x + out[1] * half, -z - out[0] * half];
+    const stand = { x: x + out[0] * STANDS_CLEAR, y, z: z - out[1] * STANDS_CLEAR };
+    if (!fits(level, stand)) return [];
+    const [shut, turned] = [{ hinge, facing }, { hinge, facing: facing - CELL_DOOR.swing }];
+    return [{ cell: { open }, isLeft: true, off: OFF_LOCK_BOX, width: CELL_DOOR.width, base: y, into, before: room, shut, open: turned, swing: -CELL_DOOR.swing, lockAt: half, bolt: 1 as const, stand: { ...stand, yaw: yaw + Math.PI } }];
+  });
+}
+
+/** The door for a seed: one of `room`'s, if a room is named; without one, one of a dungeon's cells if it has any that can be stood before. */
+export function doorFor({ dressed, dungeon, level }: { dressed: Pick<DressedCastle, 'storeys' | 'doors'>; dungeon?: Pick<Dungeon, 'room' | 'cells'>; level: Level }, seed: number, room?: string): LockedDoor | undefined {
+  const cells = dungeon ? lockedCells(dungeon, level) : [];
+  const all = (room === undefined && cells.length ? cells : [...cells, ...lockedDoors(dressed, level)]).filter(({ into, before }) => room === undefined || into === room || before === room);
   return all[Math.floor(createRng(seed * 31 + 7)() * all.length)];
 }
 
@@ -110,14 +136,10 @@ export function leafAt({ shut, open, swing }: LockedDoor, k: number): { hinge: P
   return { hinge: [shut.hinge[0] + (open.hinge[0] - shut.hinge[0]) * early, shut.hinge[1] + (open.hinge[1] - shut.hinge[1]) * early], facing: shut.facing + swing * k };
 }
 
-/** How far the lock is off the back of the leaf. */
-export const lockOff = ({ door: { isGrand } }: LockedDoor): number => DOOR.thick + (isGrand ? OFF_STRAPS : 0);
-
 /** The middle of the lock, on the front of the shut leaf, in the drawing's coordinates, and the level way out of it. */
 export function lockPlace(locked: LockedDoor): { x: number; y: number; z: number; out: readonly [x: number, z: number] } {
-  const { shut: { hinge, facing }, lockAt, base, door: { hand } } = locked;
-  const off = lockOff(locked);
+  const { shut: { hinge, facing }, lockAt, base, isLeft, off } = locked;
   const front: Point = [Math.cos(facing), Math.sin(facing)];
-  const run: Point = hand === 'left' ? [-front[1], front[0]] : [front[1], -front[0]];
+  const run: Point = isLeft ? [-front[1], front[0]] : [front[1], -front[0]];
   return { x: hinge[0] + run[0] * lockAt + front[0] * off, y: base + LOCK_HEIGHT, z: -(hinge[1] + run[1] * lockAt + front[1] * off), out: [front[0], -front[1]] };
 }

@@ -25,6 +25,7 @@ import { groundsMap, lessMown, type Grounds } from './grounds';
 import { boundsOf, layGround, turnFor, type CastleGround } from './ground';
 import { makeLand, type Land } from './land';
 import { ballOf, MeshMaker, placed, shareCorners, type MeshData } from './meshData';
+import { openDungeon, withDungeonWays, type Dungeon } from './dungeon';
 import { landWithout, pitsMap, pitsOf } from './pits';
 import { isFelledFor, lawnLeft } from './secretPassage';
 import { Storeys, type Grille } from './storeys';
@@ -45,6 +46,8 @@ export interface Castle {
   ground: CastleGround;
   /** What features have on its land. */
   onLand: MadeOnLand;
+  /** Its dungeon, with what of it stands open. */
+  dungeon?: Dungeon;
   level: Level;
   start: Player;
 }
@@ -208,7 +211,8 @@ export function bothLevels(one: Level, other: Level): Level {
 export function createCastle(recipe: RecipeRequest, seed: number): Castle {
   const planned = planFor(recipe, seed);
   const [{ plan, dressed, level: stone }, { ground, onLand, start, level: land }] = [buildStone(recipe, seed, planned), buildLand(recipe, seed, planned)];
-  return { plan, dressed, ground, onLand, level: bothLevels(openMeshLevel(stone), openMeshLevel(land)), start };
+  const dungeon = openDungeon(dressed.dungeon?.places);
+  return { plan, dressed, ground, onLand, dungeon, level: withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), dressed.dungeon?.places, dungeon), start };
 }
 
 /** A castle's stone as plain data, which one thread can hand to another. */
@@ -256,6 +260,8 @@ export interface CastleShape {
   /** Where there is water near by. */
   waters: Waters;
   pits: Uint8Array<ArrayBuffer> | null;
+  /** Its dungeon, with what of it stands open. */
+  dungeon?: Dungeon;
 }
 /** And to walk in it. */
 export interface OpenCastle extends CastleShape {
@@ -265,10 +271,10 @@ export interface OpenCastle extends CastleShape {
 }
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits };
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places) };
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, level: withShutWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shut) };
+  return { ...shape, shut, level: withShutWays(withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

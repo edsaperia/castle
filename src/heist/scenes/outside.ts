@@ -23,6 +23,7 @@ export function outsideOf({ plan, level, land, toPlan, onLand, waters }: Pick<Op
     ...(foot && { wall: { foot, out: { x: Math.sin(foot.yaw), z: Math.cos(foot.yaw) } } }),
     gate: { x: (a[0] + b[0]) / 2, z: -(a[1] + b[1]) / 2 },
     road: onLand.approach,
+    passage: onLand['secret passage'],
     isWet: (x, z) => water.some((spot) => Math.abs(spot.x - x) < DRY && Math.abs(spot.z - z) < DRY),
   };
 }

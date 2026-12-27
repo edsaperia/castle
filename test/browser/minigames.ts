@@ -223,6 +223,27 @@ for (const [wide, high] of [[844, 390], [390, 844]]) {
   await own.context().close();
 }
 
+// A cell's door in a dungeon: shut until it is over, and open then.
+{
+  const own = await (await phone(844, 390)).newPage();
+  own.on('pageerror', (error: Error) => errors.push(error.message));
+  await own.goto('http://localhost:4396/castle/?minigame=fit&cell&round=1&seed=7');
+  await own.waitForFunction(() => (window as any).castleChecks?.minigames.playing?.run.time > 0.1, null, limit);
+  await picture('minigames-l2-the-cell', own);
+  const opened = await own.evaluate(() => {
+    const { playing } = (window as any).castleChecks.minigames;
+    const isCell = playing.locked.cell !== undefined;
+    for (let i = 0; i < 60 * 120 && playing.run.door < 0.5; i++) playing.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false });
+    (window as any).castleChecks.minigames.pace = 0;
+    return isCell;
+  });
+  assert.equal(opened, true);
+  await own.waitForTimeout(1500);
+  await picture('minigames-l3-the-cell-opens', own);
+  step('the lock is on a cell’s door in a castle with a dungeon');
+  await own.context().close();
+}
+
 // With none asked for, nothing of it.
 await page.goto('http://localhost:4396/castle/?seed=6&time=noon');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);

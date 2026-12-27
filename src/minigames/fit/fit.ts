@@ -49,6 +49,10 @@ export interface FitRun {
   readonly took: number;
   readonly par: number;
   readonly homes: number;
+  /** Whether what is in the hollow leaves no way to fill the rest of it. */
+  readonly isSpoilt: boolean;
+  /** Which way the last piece that was nearly home had to go. */
+  readonly nearly: 'higher' | 'lower' | 'to the left' | 'to the right' | undefined;
   /** From 0 to 1. */
   readonly bolt: number;
   readonly door: number;
@@ -78,6 +82,7 @@ export function startFit(puzzle: Puzzle): FitRun {
   let [time, took, back, wantsBack] = [0, 0, 1, 1];
   let fullAt: number | undefined;
   let helps = 0;
+  let nearly: FitRun['nearly'];
   /** The piece that was last tapped, where and when. */
   let tapped: { piece: number; at: Spot2; time: number } | undefined;
   /** How many things had happened when the loose pieces were last tidied. */
@@ -266,7 +271,13 @@ export function startFit(puzzle: Puzzle): FitRun {
     if (isOverLock) {
       // It has no room there: back to where it lay.
       piece.isFirst = false;
-      tell(placeFor(hold.piece, to, NEARLY) ? 'nearly' : 'slips', hold.piece);
+      const near = placeFor(hold.piece, to, NEARLY);
+      if (near) {
+        const goal = middleOf(hold.piece, { ...near, turn: piece.turn });
+        const [right, up] = [goal.x - to.x, goal.y - to.y];
+        nearly = Math.abs(up) >= Math.abs(right) ? (up > 0 ? 'higher' : 'lower') : right > 0 ? 'to the right' : 'to the left';
+      }
+      tell(near ? 'nearly' : 'slips', hold.piece);
     } else {
       piece.rest = onTray(hold.piece, to);
       tell('put down', hold.piece);
@@ -333,12 +344,16 @@ export function startFit(puzzle: Puzzle): FitRun {
     }
   }
 
-  /** Where a piece goes, with what is in the hollow now; or if that leaves no way to fill it, where it was cut from. */
-  function goesTo(i: number): Placed {
-    const laid = pieces.flatMap(({ slot, turn: now }, piece): Placed[] => (slot && piece !== i ? [{ piece, at: { ...slot, turn: now } }] : []));
+  /** A way to fill the hollow with what is in it now, but for one piece. It is only worked out again when that changes. */
+  function wayNow(but?: number): Placed[] | undefined {
+    const laid = pieces.flatMap(({ slot, turn: now }, piece): Placed[] => (slot && piece !== but ? [{ piece, at: { ...slot, turn: now } }] : []));
     const key = JSON.stringify(laid);
     if (key !== shown.key) shown = { key, way: waysToFill(puzzle, laid)[0] };
-    return shown.way?.find(({ piece }) => piece === i) ?? { piece: i, at: puzzle.pieces[i].home };
+    return shown.way;
+  }
+  /** Where a piece goes, with what is in the hollow now; or if that leaves no way to fill it, where it was cut from. */
+  function goesTo(i: number): Placed {
+    return wayNow(i)?.find(({ piece }) => piece === i) ?? { piece: i, at: puzzle.pieces[i].home };
   }
 
   /** A piece finds its own place. Those that lie where it goes, or that leave no way to fill the hollow, are put out. */
@@ -379,6 +394,8 @@ export function startFit(puzzle: Puzzle): FitRun {
     get time() { return time; },
     get took() { return fullAt === undefined ? time : took; },
     get homes() { return pieces.filter(({ slot }) => slot).length; },
+    get nearly() { return nearly; },
+    get isSpoilt() { return fullAt === undefined && wayNow() === undefined; },
     get bolt() { return fullAt === undefined ? 0 : smooth((time - fullAt - OPENS.bolt) / OPENS.slides); },
     get door() { return fullAt === undefined ? 0 : smooth((time - fullAt - OPENS.door) / OPENS.swings); },
     get result() { return result; },

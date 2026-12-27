@@ -29,6 +29,9 @@ export const FIT: Readonly<Record<Round, FitRound>> = {
 
 /** What a piece may be: so large, in squares, no longer or wider than this, and no longer times wider; and all of them together, longer times wider: there has to be room for them beside the lock. */
 export const PIECE = { least: 1.5, most: 5, longest: 3, box: 6, boxes: 46 } as const;
+/** So many seconds after the last thing done, with a piece where it leaves no way to fill the rest, that is said. */
+export const TELLS_WRONG = 5;
+
 /** No more ways than this to fill the hollow, or it would be no puzzle. */
 export const MOST_WAYS = 2;
 
@@ -54,7 +57,7 @@ export const PAWS = { pace: 1.7, reach: 0.34 } as const;
 export const PACE = { held: 38, home: 30, back: 11, helped: 5, turns: 20 } as const;
 
 /** Once it is full, in seconds from then: the works turn, the bolt goes back while the leather is rolled up, the door swings, and it is over. */
-export const OPENS = { rolls: 0.6, rolled: 1.05, bolt: 0.45, slides: 0.42, door: 1.15, swings: 1.5, over: 2.9 } as const;
+export const OPENS = { rolls: 0.85, rolled: 1.3, bolt: 0.75, slides: 0.42, door: 1.6, swings: 1.5, over: 3.6 } as const;
 
 /** One hand on the door, in grid units: the picture is 40 cm high at the lock. */
 export const HAND = metres(0.2);
@@ -62,6 +65,8 @@ export const HAND = metres(0.2);
 export const LOCK_HEIGHT = metres(1.02);
 /** So far off a grand door's planks, clear of its straps and studs. */
 export const OFF_STRAPS = metres(0.032);
+/** And so far off the middle of the bars of a cell's door, before the great box of its own lock. */
+export const OFF_LOCK_BOX = metres(0.08);
 /** How far the plate's front, and the pieces in it, are off the leaf, in hands: the picture is measured there. */
 export const FACE = 0.11;
 /** The eye: how far off it is for a height of one hand either way, by the page's angle of view, in hands. */

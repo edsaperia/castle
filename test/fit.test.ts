@@ -4,6 +4,7 @@ import { covers, layPuzzle, outlineOf, pairsAlike, quartersOf, shapeOf, turnedOn
 import { startFit, type FitRun } from '../src/minigames/fit/fit';
 import { HOLLOWS } from '../src/minigames/fit/hollows';
 import { FIT, HELP, OPENS, PICTURE, THUMB, TRAY } from '../src/minigames/fit/measures';
+import { saysNow } from '../src/minigames/fit/words';
 import { createFitEars } from '../src/minigames/fit/sounds';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { fingerFor, FITTERS, fitter, laidIn, metalOf, playOut, TICK, touch } from './helpers/fitters';
@@ -254,6 +255,7 @@ describe('a piece in the paws', () => {
     run.tick(TICK, touch('up', off));
     expect(run.pieces[piece].slot).toBeUndefined();
     expect(run.happenings.at(-1)).toMatchObject({ kind: 'nearly', piece });
+    expect(run.nearly).toBe(way < 0 ? 'higher' : 'lower');
   });
 
   it('is turned by each of several taps in one place, though it turns from under the finger', () => {
@@ -351,6 +353,11 @@ describe('the lock’s own help', () => {
       seen++;
       dragHome(run, { piece: 0, at: spoils });
       expect(laidIn(run)).toEqual([{ piece: 0, at: spoils }]);
+      expect(run.isSpoilt).toBe(true);
+      wait(run, 4.5);
+      expect(saysNow(run)).not.toMatch(/wrong place/);
+      wait(run, 1);
+      expect(saysNow(run)).toMatch(run.happenings.some(({ kind }) => kind === 'turned') ? /wrong place/ : /wrong place|Tap/);
       expect(playOut(run, undefined)).toBeDefined();
       expect(run.homes).toBe(5);
     }

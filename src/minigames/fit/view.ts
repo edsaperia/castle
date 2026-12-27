@@ -9,7 +9,7 @@ import type { MinigameStage } from '../stage';
 import { outlineOf, type At } from './cut';
 import type { FitRun } from './fit';
 import { EYE, FACE, HAND, LOCK_HEIGHT, OPENS, TRAY } from './measures';
-import { leafAt, lockOff, type LockedDoor } from './place';
+import { leafAt, type LockedDoor } from './place';
 
 /** `isClose` is whether the eye is where Mouse's own head is: its paws are only drawn then. */
 export interface FitView { draw(run: FitRun, seconds: number, isClose: boolean): void; dispose(): void }
@@ -28,10 +28,10 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
   const rng = createRng(seed * 23 + round);
   const pivot = new THREE.Group();
   stage.group.add(pivot);
-  const leaf = stage.leaf(locked.door, locked.before);
+  const leaf = locked.door && stage.leaf(locked.door, locked.before);
   if (leaf) pivot.add(leaf.object);
   const lock = new THREE.Group();
-  lock.position.set((locked.door.hand === 'left' ? 1 : -1) * locked.lockAt, LOCK_HEIGHT, lockOff(locked));
+  lock.position.set((locked.isLeft ? 1 : -1) * locked.lockAt, LOCK_HEIGHT, locked.off);
   lock.scale.setScalar(HAND);
   pivot.add(lock);
 
@@ -161,6 +161,14 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
     one.visible = false;
     return one;
   });
+  // A bright rim round a piece that will stay where it is if it is let go now.
+  const rimmed = see(0xfff0c0, 0.85);
+  const rims = pieces.map(({ turned: [first] }) => {
+    const one = mesh(cutFlat(outlineOf(first)!.map((line) => line.map(([x, y]): At => [(x - first.wide / 2) * square, (y - first.high / 2) * square])), -0.018), rimmed, lock);
+    one.visible = false;
+    one.renderOrder = 2;
+    return one;
+  });
   // A light that runs out from the hollow as the last piece goes home.
   const flash = see(0xffdf9a, 0, true);
   mesh(cutFlat(hollowLines.filter((_, i) => i === 0)), flash, lock, 0, 0, FACE + 0.02).visible = true;
@@ -246,6 +254,9 @@ export function createFitView(stage: MinigameStage, run: FitRun, locked: LockedD
         const onto = isHeld && Math.abs(at.x) < edge + 0.1 ? FACE + 0.012 : LIES.leather + 0.004;
         own.shadow.position.set(at.x + off * 0.7, at.y - off * 1.3, onto);
         own.shadow.rotation.z = own.turningPart.rotation.z;
+        rims[i].visible = isOver;
+        rims[i].position.set(own.body.position.x, own.body.position.y, z + PIECE_THICK * 0.6);
+        rims[i].rotation.z = own.turningPart.rotation.z;
       });
 
       const { glow } = now;

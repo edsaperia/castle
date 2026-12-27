@@ -1,6 +1,7 @@
 // Mouse's lock as the page plays it: the run on its door, with Mouse before it, an eye that comes in close and goes back
 // as the door swings, and words.
 import type { OpenCastle } from '../../castle/createCastle';
+import type { Level } from '../../player/level';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { Minigame, Playing, Seen } from '../minigame';
@@ -13,16 +14,38 @@ import { createFitView, type FitView } from './view';
 import { INTRO, resultWords, saysNow, TASK } from './words';
 
 /** Where the eye begins and ends: over Mouse's shoulder, so far out from the lock, to its side and over it. On the way it goes higher, over Mouse's head. */
-const BEHIND = { out: metres(2.05), side: metres(0.62), up: metres(0.55), over: metres(0.6) } as const;
+const BEHIND = { out: metres(2.05), side: metres(0.62), up: metres(0.55), over: metres(0.6), clear: metres(0.3), beside: metres(0.12) } as const;
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const smooth = (k: number) => { const own = Math.min(1, Math.max(0, k)); return own * own * (3 - 2 * own); };
 
-export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: FitRun; locked: LockedDoor } {
+/** The place for that eye: to whichever side of Mouse has the most room, and never in the stone or beyond it. */
+export function eyeBehind(locked: LockedDoor, level: Pick<Level, 'cast' | 'nearest'>): { x: number; y: number; z: number } {
+  const { stand } = locked;
+  const { x, y, z, out: [ox, oz] } = lockPlace(locked);
+  // Over Mouse's head, where there is room for certain.
+  const from = { x: stand.x, y: y + BEHIND.up, z: stand.z };
+  const eyes = [1, -1, 0].map((side) => {
+    const [dx, dz] = [x + ox * BEHIND.out + oz * BEHIND.side * side - from.x, z + oz * BEHIND.out - ox * BEHIND.side * side - from.z];
+    const long = Math.hypot(dx, dz);
+    const at = (free: number) => ({ x: from.x + (dx / long) * free, y: from.y, z: from.z + (dz / long) * free, free });
+    let free = Math.min(long, Math.max(0, (level.cast?.(from.x, from.y, from.z, dx / long, 0, dz / long, long + BEHIND.clear)?.distance ?? Infinity) - BEHIND.clear));
+    // Nor right beside a corner that the line only passes.
+    for (let { x: ex, z: ez } = at(free); free > 0 && level.nearest(ex, ez, from.y - BEHIND.beside, from.y + BEHIND.beside, BEHIND.beside); { x: ex, z: ez } = at(free)) free = Math.max(0, free - BEHIND.beside / 2);
+    return at(free);
+  });
+  const { free: _, ...best } = eyes.reduce((a, b) => (b.free > a.free + 0.02 ? b : a));
+  return best;
+}
+
+export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playing & { run: FitRun; locked: LockedDoor } {
   const run = startFit(puzzle);
+  // It may have been opened before.
+  locked.cell?.open(0);
   const { stand } = locked;
   const lock = lockPlace(locked);
   const [ox, oz] = lock.out;
+  const far = eyeBehind(locked, level);
   const ears = createFitEars(run, lock);
   let view: FitView | undefined;
   /** Seconds since it was begun, before the clock starts. */
@@ -40,7 +63,6 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
     // Near the lock Mouse's head would be in the way, and close to it only its paws are seen.
     isClose = k > 0.9;
     if (k >= 1) return { ...near, distance: 0 };
-    const far = { x: lock.x + ox * BEHIND.out + oz * BEHIND.side, y: lock.y + BEHIND.up, z: lock.z + oz * BEHIND.out - ox * BEHIND.side };
     const at = { x: mix(far.x, near.x, k), y: mix(far.y, near.y, k) + BEHIND.over * Math.sin(Math.PI * k) * (1 - k), z: mix(far.z, near.z, k) };
     const [dx, dy, dz] = [lock.x - at.x, lock.y - at.y, lock.z - at.z];
     return { ...at, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), ...(k > 0.4 && { distance: 0 }) };
@@ -53,13 +75,15 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
     tick(seconds, asked) {
       if (waited < comesIn) waited += seconds;
       else run.tick(seconds, asked);
+      // A cell's door swings by itself; it lets nobody through until it is wide open.
+      if (run.door > 0) locked.cell?.open(run.door);
     },
     get body() { return { ...stand, standing: true, vy: 0, doing: { feels: run.took < run.time ? 'delighted' as const : 'sly' as const } }; },
     camera,
     get says() {
-      const now = waited < comesIn ? undefined : saysNow(run);
+      const now = waited < comesIn ? undefined : saysNow(run, locked.cell !== undefined);
       const left = puzzle.pieces.length - run.homes;
-      return { task: TASK, left: left === 0 ? 'full' : left === 1 ? 'one piece' : `${left} pieces`, ...(now && { now }) };
+      return { task: TASK, left: left === 0 ? 'full' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
     intro: INTRO,
     button: 'Take',
@@ -72,7 +96,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, puzzle.pieces.length); },
     ends: stand,
-    shuts: locked.way,
+    ...(locked.way && { shuts: locked.way }),
     others: [],
     heard: ears,
     draw(stage, seconds) { (view ??= createFitView(stage, run, locked)).draw(run, seconds, isClose); },
@@ -85,8 +109,8 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle): Playing & { run: Fi
   };
 }
 
-export function fitIn({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number, room?: string): { locked: LockedDoor; puzzle: Puzzle } | undefined {
-  const locked = doorFor(dressed, level, seed, room);
+export function fitIn(castle: Pick<OpenCastle, 'dressed' | 'level' | 'dungeon'>, round: Round, seed: number, room?: string): { locked: LockedDoor; puzzle: Puzzle } | undefined {
+  const locked = doorFor(castle, seed, room);
   return locked && { locked, puzzle: layPuzzle(round, seed) };
 }
 
@@ -95,6 +119,6 @@ export const fit: Minigame = {
   label: 'The lock',
   begin(castle, round, seed, room) {
     const own = fitIn(castle, round, seed, room);
-    return own && fitting(own.locked, own.puzzle);
+    return own && fitting(own.locked, own.puzzle, castle.level);
   },
 };

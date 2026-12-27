@@ -193,7 +193,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
 
   for (const { floor, cell, side, hole, style } of blind.values()) shut(style, floor, storeys.cells.get(cell)!.sides[side], hole, LEAF.back + 0.01, idOf(storeys.at(floor, cell)));
   for (const { floor, between, edge, way, kind } of storeys.grilles) {
-    if (kind === 'railings' || kind === 'open arch') continue;
+    if (kind !== 'iron gate' && kind !== 'portcullis') continue;
     const side = sideOf(floor, between[0], edge)!.side;
     // One with a court beyond it is seen from the open, even where the room is too far off to be drawn.
     const isByCourt = between.some((cell) => !isIndoors(storeys.at(floor, cell)));
