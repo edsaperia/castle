@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import info from '../src/tavern/pictures/shapes.json';
+import info from '../src/tavern/pictures/corner/shapes.json';
 import places from '../src/tavern/places.json';
 import { animalNamed } from '../src/crew/crew';
 import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
@@ -12,7 +12,7 @@ import type { ThingKind } from '../src/play/carry';
 import { createLoot } from '../src/tavern/loot';
 import { readShapes } from '../src/tavern/room';
 
-const PICTURES = 'src/tavern/pictures';
+const PICTURES = 'src/tavern/pictures/corner';
 const file = readFileSync(`${PICTURES}/shapes.bin`);
 const shapes = readShapes(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info.parts, info.step);
 const boxOf = (geometry: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(geometry.getAttribute('position') as THREE.BufferAttribute);

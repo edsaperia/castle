@@ -15,6 +15,9 @@ from crewkit import CLOTH, FUR, hexrgb, unit, A
 
 Q = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # to the game's axes: it faces -z, its right is +x, up is +y
 F, MOVES = load(sys.argv[1])
+if '--outfit' in sys.argv:
+    from outfits import dressed
+    dressed(F, int(sys.argv[sys.argv.index('--outfit') + 1]))
 CLIPS = MOVES.CLIPS
 place = lambda p: (np.asarray(p, float) @ Q.T) * F.SCALE
 SIZE = 512

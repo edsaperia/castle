@@ -1,5 +1,5 @@
 // The tavern on a page of its own. Its address can name the castle, as the castle's page does (`?seed=12`), and for pictures:
-// `still=20` stops the time there, `view=mouse` puts the camera on somebody, `candle=out`, and `drawn` has the plan done.
+// `still=20` stops the time there, `view=mouse` puts the camera on somebody, `candle=out`, and `drawn` has the plan done. `at=hotel` is another tavern.
 import { readAddress } from '../castle/address';
 import { blueprintOf } from '../castle/blueprint';
 import { settle } from '../castle/wish';
@@ -13,6 +13,7 @@ import type { ThingKind } from '../play/carry';
 import { createWorldSounds } from '../sounds/world';
 import type { Sitter } from './crewAtTable';
 import { createTavern, type View } from './tavern';
+import { TAVERN_NAMES } from './taverns';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const [canvas, note] = [find<HTMLCanvasElement>('#view'), find('#note')];
@@ -27,7 +28,7 @@ const tell = (error: unknown) => {
 };
 
 async function open() {
-  const tavern = await createTavern(canvas);
+  const tavern = await createTavern(canvas, 1, TAVERN_NAMES.find((name) => name === address.get('at')));
   Object.assign(window, { tavern });
   const still = address.has('still') ? Number(address.get('still')) : undefined;
   let castles = 0;
