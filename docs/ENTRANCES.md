@@ -39,7 +39,7 @@ In grid units, 2 m each. The second number is for gates other than the front one
 - **Machicolations:** the battlements of the towers and the block stand out 0.27 on small stones, with dark holes between them.
 - **A gatehouse's towers** have pointed roofs inside their battlements in 55% of castles, at the front gate only.
 - **The doors** stand straight out along the passage's walls. One portcullis hangs in the gate's own arch as before, and another in the front arch. A porch has no portcullis, and its doors open as the castle's others do.
-- **The two torches of each gate** light the passage, or stand either side of the porch's door; a plain gate's hang over its open doors. The front gate has two iron lanterns outside besides (instead of the torches, if it is plain); [CASTLE.md](CASTLE.md), *Lanterns*.
+- **The two torches of each gate** light the passage, or stand either side of the porch's door. The front gate has two iron lanterns outside besides (instead of the torches, and over its open doors, if it is plain); [CASTLE.md](CASTLE.md), *Lanterns*.
 
 | Moat | |
 |---|---|

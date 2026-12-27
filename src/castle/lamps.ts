@@ -41,8 +41,8 @@ export const MOST_LAMPS_OUTSIDE = 8;
 export const LANTERN = { out: 0.3, light: 0.13, high: 0.36 } as const;
 /** How high the feet of the brackets are by the front gate: over the head of whoever goes in. */
 const LANTERN_HEIGHT = { gatehouse: 1.5, porch: 1.6 } as const;
-/** What lights a plain gate is over its great doors, which stand open against the wall. */
-const OVER_DOORS = 1.85;
+/** A plain gate's are over its great doors, which stand open against the wall, and under the banners. */
+const OVER_DOORS = 1.78;
 /** Round the front of a gatehouse's towers, from straight out towards the gate between them, in radians. */
 const ON_DRUM = 0.35;
 /** Beside an open window, clear of its casement, which is folded back; and its flame is so high over the sill. */
@@ -266,7 +266,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     const along = direction(p, q);
     const middle: Point = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
     return [-1, 1].map((side) => lamp('Wall torch', null,
-      [middle[0] + along[0] * side * 0.8 - inward[0] * HALF_WALL, middle[1] + along[1] * side * 0.8 - inward[1] * HALF_WALL, OVER_DOORS],
+      [middle[0] + along[0] * side * 0.8 - inward[0] * (HALF_WALL + 0.02), middle[1] + along[1] * side * 0.8 - inward[1] * (HALF_WALL + 0.02), TORCH_HEIGHT],
       Math.atan2(-inward[1], -inward[0])));
   }
 
@@ -285,7 +285,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     }
     if (porch) return [-1, 1].map((side) => lamp('Lantern', null, [...outOfFrame(entrance, side * (porch.halfWidth + PORCH_BUTTRESS.aside), porch.depth + PORCH_BUTTRESS.out), LANTERN_HEIGHT.porch], straight));
     // On the wall itself they are instead of the torches.
-    return gateTorches(0).map(({ at, facing }) => lamp('Lantern', null, at, facing));
+    return [-1, 1].map((side) => lamp('Lantern', null, [...outOfFrame(entrance, side * 0.8, HALF_WALL), OVER_DOORS], straight));
   }
 
   /** A lantern beside the window that a heist's climber comes in by, where there is more wall. */

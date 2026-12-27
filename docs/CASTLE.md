@@ -146,7 +146,7 @@ These parts are not features, and stay in files of their own:
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
 - **What has nothing under it**, a bridge or an overhanging room, stands on round arches and on piers down to the first thing that can carry them.
 
-- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, torches and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
+- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches (or lanterns) and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
 
 ## Grand architecture
