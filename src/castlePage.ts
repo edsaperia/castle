@@ -52,6 +52,7 @@ import { createOpening, overTheWall } from './tavern/opening';
 import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
 import { asksForCell } from './minigames/names';
+import { createGlobes, globesInPlay, globesOf, setGlobesInPlay } from './clatter/globes';
 import { createClatterPlay } from './clatter/play';
 import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
@@ -444,6 +445,7 @@ async function build(seed: number) {
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
     clatter.open(castle);
+    setGlobesInPlay(castle.dressed, createGlobes(globesOf(castle.dressed)));
     [escapes, escapesLooked] = [undefined, undefined];
     scenes.stop();
     heistPlay.open(castle);
@@ -696,6 +698,7 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
+    if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     lookForEscapes();
     // Started again, or switched off, in the middle of a change.
     if (scenes.isPlaying && !heistPlay.isChanging) scenes.stop();
