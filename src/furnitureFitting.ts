@@ -15,7 +15,7 @@ const HANGINGS = ['Red', 'Blue', 'Green'] as const;
  * back; all in metres. `depth` and `height` are of all there is of it, with the seat drawn up to it. `front` is the floor to
  * keep clear before it, and `sides` beside it, to use it; or all round it, if it stands out on the floor.
  */
-interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean; /** It lies flat, and is walked on. */ isFlat?: boolean }
+interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean; /** It lies flat, and is walked on. */ isFlat?: boolean; /** It hangs on the wall, so high over the floor. */ foot?: number }
 const MAKINGS = {
   'Four-poster bed': { designs: HANGINGS, widths: [1.9, 1.5], depth: 2.2, height: 2.3, front: 0.55, sides: 0.5 },
   'Canopy bed': { designs: HANGINGS, widths: [1.6, 1.3], depth: 2.1, height: 2.2, front: 0.55, sides: 0.5 },
@@ -58,6 +58,12 @@ const MAKINGS = {
   'Water trough': { designs: ['Stone'], widths: [1.7, 1.2], depth: 0.6, height: 0.6, front: 0.5 },
   Cart: { designs: ['With hay', 'Empty'], widths: [1.45], depth: 2.9, height: 1.5, lower: { Empty: 1.2 }, front: 0.35, isFree: true },
   Straw: { designs: ['Strewn'], widths: [2.4, 1.7], depth: 2.4, height: 0.03, front: 0, isFlat: true },
+  // A dungeon's.
+  'Cell bench': { designs: ['On chains'], widths: [1.7, 1.25], depth: 0.6, height: 1, front: 0.4, foot: 0.275 },
+  'Wall chain': { designs: ['With a tally', 'With a drawing'], widths: [0.8], depth: 0.07, height: 1.75, front: 0.4, foot: 0.78 },
+  'Gaoler table': { designs: ['With supper'], widths: [1.5, 1.15], depth: 1, height: 0.96, front: 0.8 },
+  'Key board': { designs: ['Three hooks'], widths: [0.7], depth: 0.09, height: 1.5, front: 0.4, foot: 1.34 },
+  'Turned portrait': { designs: ['Its face to the wall'], widths: [0.75], depth: 0.06, height: 1.8, front: 0.4, foot: 0.85 },
 } as const satisfies Record<string, Making>;
 
 export type FurnitureKind = keyof typeof MAKINGS;
@@ -65,11 +71,13 @@ export const FURNITURE_KINDS = Object.keys(MAKINGS) as FurnitureKind[];
 export const designsOf = (kind: FurnitureKind): readonly string[] => MAKINGS[kind].designs;
 /** Whether it only lies on the floor, to be walked over. */
 export const isFlat = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFlat;
+/** How high over the floor the lowest of it hangs, for what hangs on a wall. */
+export const footOf = (kind: FurnitureKind): number => metres((MAKINGS[kind] as Making).foot ?? 0);
 /** Whether it stands out on the floor. The rest stand with their backs to a wall. */
 export const isFreeStanding = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFree;
 
 /** Whether candles burn on it. */
-export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table';
+export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table' || kind === 'Gaoler table';
 /** Whether a fire burns in it. */
 export const hasFire = (kind: FurnitureKind): boolean => kind === 'Kitchen hearth';
 

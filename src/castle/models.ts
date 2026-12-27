@@ -19,6 +19,8 @@ import { FINE_WORK } from '../props/sheetWork';
 import { banquetTable, chair } from '../props/tables';
 import { wallTapestry } from '../props/wallTapestry';
 import type { Model } from './furnish';
+import { cellBars } from '../props/dungeon';
+import { wayThrough } from './measures';
 import { packGeometry, type PackedGeometry } from './packed';
 
 /** A picture from a prop's material. */
@@ -91,6 +93,8 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Pulpit': return pulpit(library);
     case 'Font': return font(library);
     case 'Tomb': return tomb(library);
+    // Every way with bars springs from the same height.
+    case 'Cell bars': return cellBars(library, { ...wayThrough(width > 1 ? 'greatGrille' : 'grille', 1), width, top: length });
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });
     default: return undefined;
   }

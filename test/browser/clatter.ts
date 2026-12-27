@@ -73,7 +73,7 @@ await page.evaluate(() => {
   const { heist } = (window as any).castleChecks;
   const noise = heist.noise;
   window.addEventListener('heist-noise', (event) => { (window as any).noise = (event as CustomEvent).detail; });
-  heist.noise = () => { const was = heist.clock.elapsed; noise(); (window as any).hush = heist.clock.elapsed - was; };
+  heist.noise = () => { const [was, left] = [heist.clock.elapsed, heist.countdown.left]; noise(); (window as any).hush = [heist.clock.elapsed - was, left - heist.countdown.left]; };
 });
 await page.keyboard.down('ShiftLeft');
 await page.keyboard.down('KeyW');
@@ -86,7 +86,8 @@ const after = await now();
 assert.equal(after.isOver, true);
 assert.deepEqual(after.broken, [{ who: after.who, kind: after.kind }]);
 assert.match(after.told[0], new RegExp(`^The ${after.who} knocked over a`));
-assert.ok(Math.abs(await page.evaluate(() => (window as any).hush) - 3) < 1e-6);
+for (const seconds of await page.evaluate(() => (window as any).hush)) assert.ok(Math.abs(seconds - 3) < 1e-6, `${seconds} s`);
+assert.equal(await page.textContent('#heist-countdown .heist-added'), '−3');
 assert.equal(await page.textContent('#clatter-notice'), 'Crash! Everyone freezes: 3 seconds lost.');
 assert.equal(await page.isVisible('#clatter-notice'), true);
 const noise = await page.evaluate(() => (window as any).noise);

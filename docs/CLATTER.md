@@ -11,7 +11,7 @@ Beside the ways of a heist stand things that can be knocked over: **vases** on p
 | Goes on leaning on it, for 0.9 s | Goes over |
 | Runs into it | Goes over at once, to the open side, where the camera sees it. The runner is thrown back a step, and flinches for half a second |
 
-One that goes over comes apart, each piece in its own time (the armour's helmet is last, and rolls on down the corridor, past whoever did it), and the pieces lie there until the heist begins again. They are in nobody's way then. A crash costs `HEIST.hush` on the clock, the same as any other noise in a heist, and a wince. It never ends a heist by itself. Home at the tavern says who knocked over what.
+One that goes over comes apart, each piece in its own time (the armour's helmet is last, and rolls on down the corridor, past whoever did it), and the pieces lie there until the heist begins again. They are in nobody's way then. A crash takes `HEIST.hush` (3 s) off the countdown, the same as any other noise in a heist, with "−3" beside it for a moment, and costs a wince. It never ends a heist by itself: the countdown always has a second left after one. Home at the tavern says who knocked over what.
 
 **What is said** (`notice.ts`), in the middle of the picture for a moment:
 

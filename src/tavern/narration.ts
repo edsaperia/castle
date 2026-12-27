@@ -1,5 +1,6 @@
 // What stands over the tavern's picture while nothing is chosen there: the narrator's lines, one at a time, and at the end of
 // a heist how it went. A press anywhere goes on; a button of its own skips the rest.
+import { NAMES } from '../heist/crewNames';
 import type { Line } from './briefing';
 import './narration.css';
 
@@ -49,7 +50,7 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
       said.replaceChildren(make('p', 'tavern-hint', 'Nearly ready…'));
       return;
     }
-    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', `The ${now.who}`)] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', 'Press to go on'));
+    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', NAMES[now.who])] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', 'Press to go on'));
     on(now);
   }
   const next = () => {
@@ -86,6 +87,8 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
 
 export interface Outcome {
   readonly words: string;
+  /** In the campaign, how many of the three stars it won, and what the next would take. */
+  readonly stars?: { readonly count: number; readonly next?: string };
   /** Each beat: where, how long it took, if it was done, and how long it had. */
   readonly beats: readonly { readonly where: string; readonly took: string | undefined; readonly target: string; readonly isLate: boolean }[];
   /** What was carried out, each with its worth, and all of it together. */
@@ -95,7 +98,7 @@ export interface Outcome {
 }
 
 /** How it went, with what can be done now. */
-export function showOutcome(into: HTMLElement, { words, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; choose(): void }[]): Narration {
+export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; choose(): void }[]): Narration {
   const box = make('div', 'tavern-outcome');
   const title = make('h2', '', words);
   title.setAttribute('role', 'status');
@@ -114,6 +117,14 @@ export function showOutcome(into: HTMLElement, { words, beats, haul, deeds }: Ou
   }));
   // What is on the table, and who did what: before the times, which matter less.
   const above: HTMLElement[] = [];
+  if (stars) {
+    const row = make('p', 'tavern-stars');
+    const drawn = make('span', '', '★'.repeat(stars.count) + '☆'.repeat(3 - stars.count));
+    drawn.setAttribute('role', 'img');
+    drawn.setAttribute('aria-label', `${stars.count} of 3 stars`);
+    row.append(drawn, ...(stars.next ? [make('small', '', stars.next)] : []));
+    above.push(row);
+  }
   if (haul) {
     const table = make('ul', 'tavern-haul');
     table.append(...haul.things.map(({ name, worth }) => {

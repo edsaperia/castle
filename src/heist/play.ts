@@ -33,7 +33,8 @@ import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
 import { onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
-import { awayWords, CROWNED, doneWords, homeWords } from './scenes/words';
+import { CROWNED, NAMES } from './crewNames';
+import { awayWords, doneWords, homeWords, OVER_THE_WALL } from './scenes/words';
 import type { Blueprint } from '../castle/blueprint';
 
 export interface HeistPlay {
@@ -581,7 +582,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         };
       }
       const to = plan.beats[beat + 1].who;
-      const item = plan.beats[beat].item;
+      const item = plan.beats[beat]?.item;
       const at = spots.get(to);
       return {
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: countdown.left < HURRIED, before: changes,
@@ -592,7 +593,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),
         progress: progressOf(plan, beat + 1, graph, standsAt, extent),
-        words: [doneWords(plan, beat, names), goalOf(plan, beat + 1, names).words],
+        words: [beat < 0 ? OVER_THE_WALL : doneWords(plan, beat, names), goalOf(plan, beat + 1, names).words],
       };
     },
     goOn() {
@@ -742,7 +743,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isToFly() && !cut && before === undefined && clock.state === 'waiting') return flyIn(false);
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
-        hud.show(plan, clock, held(), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, the ${cut.to}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, the ${cut.to}…` : before, ending());
+        hud.show(plan, clock, held(), clock.state === 'running' && !cut.isTry ? { words: `Meanwhile, ${NAMES[cut.to]}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, ${NAMES[cut.to]}…` : before, ending());
         return;
       }
       // The offer stands: the clock waits, and the player walks one way or the other.
@@ -768,8 +769,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Whoever got in first is not whose beat is first.
       const first = plan.beats[0]?.who;
       if (clock.state === 'waiting' && before === undefined && playing && first && first !== playing) {
-        cutTo(first, player);
-        hud.show(plan, clock, [], undefined, `Meanwhile, the ${first}…`);
+        // By the plan, as between any two scenes: no beat is done yet.
+        changing = { beat: -1, player, isOn: false, isFlown: first === 'bat' && flight !== undefined && flown === 'not yet' };
         return;
       }
       const room = here = roomOf(player);
