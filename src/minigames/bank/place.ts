@@ -26,8 +26,8 @@ export interface Bank extends Table {
 /** After so many rooms, one rope fewer will do. */
 const ENOUGH = 10;
 /** So many places to stand are tried in a room, and no more lines are looked along in it than this: some 35 ms on a computer. */
-const TRIES = 30;
-const MOST_CASTS = 3400;
+const TRIES = 24;
+const MOST_CASTS = 2700;
 /** Of the ropes near a place, no more than so many are thought of, the nearest first; and so many lines are looked along for walls. */
 const NEAREST = 24;
 const LINES = 60;
@@ -277,13 +277,13 @@ export function* findBank(storeys: Storeys, level: Level, round: Round, seed: nu
   // A castle with nowhere for them all may have somewhere for one fewer: the easiest is left out.
   let fewer: Bank | undefined;
   // Asked for by itself, with no room named, it may take its time.
-  const more = inRoom === undefined ? 3 : 1;
+  const [tries, most] = inRoom === undefined ? [90, 10200] : [TRIES, MOST_CASTS];
   for (const [n, { room }] of rooms.slice(0, 90).entries()) {
     if (fewer && n >= ENOUGH) break;
     const spots = yield* ropesOn(storeys, level, room.floor);
     yield;
     casts = 0;
-    for (let i = 0; i < Math.min(TRIES, room.cells.length * 7) * more && casts < MOST_CASTS * more; i++) {
+    for (let i = 0; i < Math.min(tries, room.cells.length * (inRoom === undefined ? 21 : 7)) && casts < most; i++) {
       const [cx, cy] = storeys.cells.get(room.cells[Math.floor(rng() * room.cells.length)])!.centre;
       const [x, z] = [cx + (rng() - 0.5) * metres(1.2), -cy + (rng() - 0.5) * metres(1.2)];
       const base = (room.floor - 1) * 2;
