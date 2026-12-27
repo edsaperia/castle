@@ -309,10 +309,10 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     if (caught < WATCHED * moments) return undefined;
 
     const hides = spots.flatMap((_, i) => (i !== start && isHidden(i) && left[i][0] < Infinity ? [i] : []));
-    // The way itself, from the first moment.
+    // The way itself, from the first moment: waiting still, for as long as that is no slower, rather than shuffling about.
     const way = [{ ...spots[start], at: 0 }];
     for (let [at, m, time] = [start, 0, 0]; at !== exit;) {
-      const best = [...steps[at], { to: at, takes: 1 }].find(({ to, takes: k }) => left[to][(m + k) % moments] === left[at][m] - k && isUnseen(at, to, m, k));
+      const best = [{ to: at, takes: 1 }, ...steps[at]].find(({ to, takes: k }) => left[to][(m + k) % moments] === left[at][m] - k && isUnseen(at, to, m, k));
       if (!best) return undefined;
       m = (m + best.takes) % moments;
       time += best.takes;

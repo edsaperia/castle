@@ -34,7 +34,7 @@ Ed's words: "guards that patrol the castle and can spot you / chase / catch / lo
 | `src/guards/guards.ts` | The guards at work: walking, sensing, catching. On their rounds and paths they move from place to place of the graph; running straight at the player they move by the player's own rules (`tick`), so they meet every wall the player meets |
 | `src/guards/tuning.ts` | Every number |
 | `src/guards/play.ts`, `live.ts`, `guards.css` | On the page: set going once a castle can be walked in, "Caught!", and the link to their drawing |
-| `src/guards/view.ts`, `src/materials/tabard.ts` | The drawing: seven instanced meshes for all of them (body, tabard, legs, lantern, glow, and two kinds of mark at a time), and the tabard's picture |
+| `src/guards/view.ts`, `src/materials/tabard.ts` | The drawing: eight instanced meshes for all of them (body, head, tabard, legs, lantern, glow, and two kinds of mark at a time), and the tabard's picture |
 | `src/castle/features/guards.ts` | The castle feature: paints the tabard with the flags, and draws the guards with the room they are in, or with the outside |
 | `src/prototypes/mode.ts`, `hits.ts` | Shared with the player-abilities prototype: the mode switch, and the targets a crossbow bolt can strike (`TARGETS.shoot(ray, stoneDistance)`) |
 

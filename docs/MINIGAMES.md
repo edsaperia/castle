@@ -1,6 +1,6 @@
 # Minigames
 
-Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**.
+Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**; the third, **past the guards**, is from his example of a scene's goal: "Here Mouse evades the guards".
 
 `minigames.html` plays one by itself: which, at which round, in which castle and at what hour. It opens the castle's page with `?minigame=climb&round=2&seed=6&time=night`; the card at the end has *Again*, the rounds either side and *Another wall*. With nothing asked for in the address, the castle is just as it was. The prototypes' switch is not needed.
 
@@ -82,6 +82,35 @@ Across a great hall, a court or a gate hall, over the fox's shoulder: put out th
 | `sounds.ts` | All that is heard ([SOUNDS.md](SOUNDS.md)) |
 
 A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts are gone makes it *badly* at best.
+
+
+## Past the guards (`src/minigames/evade/`)
+
+A walk whose way goes through a room that one or two guards walk their rounds in: a corridor, a hall, a court or a chamber. They are to be got past unseen. The player walks as always, by the stick or the keys, with *Crouch* and without *Jump*, and the camera is behind the shoulder.
+
+**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. The faint pool round his feet is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
+
+**Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
+
+**It is always possible** (`place.ts`). Rounds are tried at random in the room. For each, every place a metre apart is asked, for every third of a second of the round, whether it is seen. Then a way is looked for from every place at every moment, waiting where that helps, that stays unseen **by somebody so much early or late at any step of it** (the margin: 1.5 s in the first round, 0.6 s in the last). A room is taken only if
+
+- there is such a way from its start whenever one sets out, with no more than 22 s of waiting;
+- the start is never seen, and the guard can be seen from it for a fifth of his round at least;
+- whoever walks straight through is seen, from six moments in ten at least.
+
+| Round | Guards | See | Margin |
+| --- | --- | --- | --- |
+| 1 | 1 | 6 m | 1.5 s |
+| 2 | 1 | 7 m | 1.2 s |
+| 3 | 2 | 7 m | 1 s |
+| 4 | 2 | 8 m | 0.8 s |
+| 5 | 2 | 9 m | 0.6 s |
+
+None of these has been ruled on by Ed. All of them are in `measures.ts`. The heist's first round asks for round 1, its second for 2 and its third for 3, and for others where the rooms have none.
+
+**Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), never a moment. `?minigame=evade&round=1` opens it by itself.
+
+`test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` to `watches4.test.ts` walk every scene of 44 castles' heists by a script, on time and early and late by the whole margin. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 
 ## Tuning by playing
 

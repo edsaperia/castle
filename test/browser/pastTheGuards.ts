@@ -22,9 +22,13 @@ const step = (text: string) => console.log(`ok  ${text}`);
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
 const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4391, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
-const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
 const errors: string[] = [];
-page.on('pageerror', (error: Error) => errors.push(error.message));
+const open = async (deviceScaleFactor: number) => {
+  const own = await (await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  own.on('pageerror', (error: Error) => errors.push(error.message));
+  return own;
+};
+let page = await open(pictures ? 2 : 1);
 const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
 const read = <T>(words: string) => page.evaluate((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words) as Promise<T>;
 const until = (words: string, timeout = 30_000) => page.waitForFunction((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words, { timeout });
@@ -62,9 +66,12 @@ await page.reload();
 await isOpen();
 await until('minigames.isPlaying');
 await playEvadeOut(page, true);
-await until('minigames.playing.run.heldFor > 1.2', 120_000);
+// Time stands still there, for the picture.
+await until('minigames.playing.run.heldFor > 0.8 && ((minigames.pace = 0), true)', 120_000);
+await page.waitForFunction(() => /Got you/.test(document.querySelector('#minigame-now')!.textContent!));
+await page.waitForTimeout(1500);
 await picture('guards-2-by-the-scarf');
-assert.match((await page.textContent('#minigame-now'))!, /Got you/);
+await read('(minigames.pace = 1)');
 await until('minigames.playing.run.heldFor === undefined');
 assert.equal(await read('minigames.isPlaying'), true);
 step('whoever walks straight on is held up by the scarf, put back, and goes on');
@@ -80,13 +87,15 @@ await picture('guards-3-past');
 assert.match((await page.textContent('#minigame-card'))!, /nobody saw a thing.*in the plan.*Again.*Round 2.*Another room/s);
 step(`it is got past unseen: "${(await page.textContent('#minigame-card'))!.slice(0, 70)}…"`);
 
-// In a heist: each beat before it is done by standing where it ends.
+// In a heist, drawn small, for it is long and a page drawn slowly walks slowly: each beat before it is done by standing where it ends.
+await page.close();
+page = await open(1);
 await page.goto('http://localhost:4391/castle/?heist&tavern=no&seed=104&time=night&season=summer&weather=clear&slack=6000');
 await isOpen();
 await until('heist.plan?.beats.some(({ game }) => game?.watch)', 120_000);
 const own = await read<number>('heist.plan.beats.findIndex(({ game }) => game?.watch)');
 assert.ok(own > 0);
-for (let i = 0; i < 400 && await read<number>('heist.clock.beat') < own; i++) {
+for (let i = 0; i < 60 && await read<number>('heist.clock.beat') < own; i++) {
   if (await read('minigames.isPlaying && minigames.playing.run.range !== undefined')) {
     await playShotOut(page);
     await until('!minigames.isPlaying', 120_000);
@@ -98,7 +107,8 @@ for (let i = 0; i < 400 && await read<number>('heist.clock.beat') < own; i++) {
       if (!minigames.isPlaying && at) placePlayer(at.x, at.y + 0.02, at.z, 0);
     });
   }
-  await page.waitForTimeout(300);
+  // Long enough to land and be cut away from: a cut waits until they stand.
+  await page.waitForTimeout(2000);
 }
 await until(`heist.clock.beat === ${own} && !heist.isCutting`);
 assert.equal(await animal(), await read(`heist.plan.beats[${own}].who`));
