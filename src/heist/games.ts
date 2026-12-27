@@ -22,6 +22,14 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
 
 /** The rooms that a beat goes through, and the one it ends in, but where somebody is let out of a cell. */
 const roomsOf = ({ route, friend, where }: Beat) => [...route.through, ...(friend ? [] : [where.room])];
+/** Whether a beat before this one goes through the doorway that it goes on from a room by, either way: shut, it would stop them. */
+export function isUsedBefore(beats: readonly Beat[], i: number, room: string): boolean {
+  const wayOf = ({ route, where }: Beat) => [...route.through, where.room];
+  const own = wayOf(beats[i]);
+  const on = own[own.indexOf(room) + 1];
+  if (on === undefined) return false;
+  return beats.slice(0, i).some((beat) => { const way = wayOf(beat); return way.some((one, k) => (one === room && way[k + 1] === on) || (one === on && way[k + 1] === room)); });
+}
 const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
 
 /** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
@@ -70,7 +78,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     const places = bare.beats.flatMap((beat, i) => {
       if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && !mayReplace)) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
-      return [...new Set(roomsOf(beat))].filter((room) => !others.has(room)).map((room) => ({ beat, i, room, round: beat.round! }));
+      return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
       const seed = plan.seed * 31 + i;

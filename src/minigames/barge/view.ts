@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { barShape, chevronShape, jarShape, shardShape } from '../../props/bargeThings';
 import { crateShape, frameShape, plateShape } from '../../props/pushThings';
-import { SQUARE } from '../push/measures';
+import { TILE } from '../../grid/chequer';
 import type { Way } from '../push/puzzle';
 import type { MinigameStage } from '../stage';
 import { FORCES } from './measures';
@@ -15,6 +15,8 @@ import { createDogsSet, LIFT, ON_TILES, type Bit } from './set';
 export interface BargeView {
   /** `lift` is how far the room's lid is off, from 0 to 1, and `dog` where she is now. */
   draw(run: BargeRun, lift: number, dog: { x: number; y: number; z: number }): void;
+  /** As it stands with nobody playing; `isOpen` once the way out is, though she never burst it. */
+  idle(run: BargeRun, isOpen: boolean): void;
   dispose(): void;
 }
 
@@ -32,33 +34,38 @@ function shownOf({ ahead, round }: BargeRun): { way: Way; legs: readonly Pick<Le
 export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: BargeRun): BargeView {
   const { rink, barrels, start } = run.laid;
   const { door } = rink;
-  const set = createDogsSet(stage, floor, barrels, true, FORCES.length + door.bars);
+  const set = createDogsSet(stage, floor, barrels, FORCES.length + door.bars);
   const { many, put, at, turn, turnOf, glowing, barAt, wide, colours: { dull, lit } } = set;
-  const jars = many(jarShape(SQUARE), start.jars.length);
-  const crates = many(crateShape(SQUARE * 0.82), start.crates.length);
+  const jars = many(jarShape(TILE), start.jars.length);
+  const crates = many(crateShape(TILE * 0.82), start.crates.length);
   // The barricade's bars, which light up as she is wound up hard enough for them.
-  const bars = many(barShape(SQUARE), door.bars);
+  const bars = many(barShape(TILE), door.bars);
   for (let i = 0; i < door.bars; i++) {
-    bars.setMatrixAt(i, set.matrix.compose(set.place.set(barAt.x, barAt.y + SQUARE * (0.2 + (i + 0.5) * (0.78 / door.bars)), barAt.z), set.quarter.setFromAxisAngle(set.upright, turnOf(door.way)), set.size.set(wide, 1, 1)));
+    bars.setMatrixAt(i, set.matrix.compose(set.place.set(barAt.x, barAt.y + TILE * (0.2 + (i + 0.5) * (0.78 / door.bars)), barAt.z), set.quarter.setFromAxisAngle(set.upright, turnOf(door.way)), set.size.set(wide, 1, 1)));
   }
 
   // Where she would go: chevrons along her way and a crate's, a frame round each thing that would break, and her force.
-  const chevrons = many(chevronShape(SQUARE), floor.width * 3, glowing(0.85));
-  const frames = many(frameShape(SQUARE * 0.98), 8, glowing(0.8));
+  const chevrons = many(chevronShape(TILE), floor.width * 3, glowing(0.85));
+  const frames = many(frameShape(TILE * 0.98), 8, glowing(0.8));
   // Where she would stop: a ring of gold and her paw print, on that square.
-  const stop = many(plateShape(SQUARE * 0.95, true), 1, glowing(0.75));
+  const stop = many(plateShape(TILE * 0.95, true), 1, glowing(0.75));
 
   // What has been broken: every bit's flight is worked out as it breaks.
-  const shards = many(shardShape(SQUARE), start.jars.length * BITS);
+  const shards = many(shardShape(TILE), start.jars.length * BITS);
   const flights = new Map<number, { at: number; bits: Bit[] }>();
   let heard = -1;
 
-  return {
-    draw(now, lift, dog) {
-      set.lid(lift);
-      const { state, charging, time, wound, burstAt, broken } = now;
+  /** Everything that has flown lies still so long after, in seconds. */
+  const LATER = 60;
+  function show(now: BargeRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false) {
+      const isIdle = lift === undefined;
+      set.playing(!isIdle);
+      if (lift !== undefined) set.lid(lift);
+      const { state, charging, wound, broken } = now;
+      const time = isIdle ? now.time + LATER : now.time;
+      const burstAt = now.burstAt ?? (isOpen ? now.time : undefined);
       const ahead = shownOf(now);
-      const isAiming = !charging && burstAt === undefined;
+      const isAiming = !isIdle && !charging && burstAt === undefined;
 
       // The jars that stand: those of the state, but for the ones broken in the charge under way.
       const gone = new Set(broken.map(({ square }) => square));
@@ -84,7 +91,7 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
       let used = 0;
       for (const { square, at: when, way, speed } of broken) {
         let flight = flights.get(square);
-        if (flight?.at !== when) flights.set(square, flight = { at: when, bits: set.bitsOf(at(square), way, speed, BITS, SQUARE * 0.7, square * 97 + 5) });
+        if (flight?.at !== when) flights.set(square, flight = { at: when, bits: set.bitsOf(at(square), way, speed, BITS, TILE * 0.7, square * 97 + 5) });
         set.drawBits(shards, used, flight.bits, time - when);
         used += BITS;
       }
@@ -120,8 +127,10 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
       // Her force, over her while she winds up, and what the way out takes, over it.
       set.spots([
         ...(wound === undefined ? [] : set.overHead(dog, FORCES.length, (i) => now.force >= FORCES[i])),
-        ...(burstAt === undefined ? set.overWay(door.bars, (i) => isAtDoor && i < last.left, time) : []),
+        ...(!isIdle && burstAt === undefined ? set.overWay(door.bars, (i) => isAtDoor && i < last.left, time) : []),
       ]);
+
+      if (isIdle) return set.done(time);
 
       // Dust, behind her as she winds up and goes, and out of whatever is hit.
       const way = charging?.charge.way ?? now.facing;
@@ -131,7 +140,11 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
       }
       heard = now.happenings.at(-1)?.number ?? heard;
       set.done(time);
-    },
+  }
+
+  return {
+    draw: show,
+    idle: (now, isOpen) => show(now, undefined, floor.origin, isOpen),
     dispose: () => set.dispose(),
   };
 }

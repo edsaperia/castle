@@ -3,6 +3,7 @@
 // now and then, for a page with pictures to draw.
 import type { Rng } from '../../rng';
 import { backOf, next, WAYS, type Way } from '../push/puzzle';
+import { isWalkable } from '../barge/hall';
 import { PIECES, type PieceKind, type ToppleRound } from './measures';
 import { beyond, cascade, solve, walkable, type Hall, type Piece, type Plan } from './rules';
 
@@ -13,7 +14,7 @@ const KEPT = 12;
 const KINDS = Object.keys(PIECES) as PieceKind[];
 const shuffled = <One>(all: readonly One[], rng: Rng): One[] => all.map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one);
 
-export function* layTopple(floor: { open: Uint8Array; width: number; height: number; entry: number }, exit: { square: number; way: Way }, asked: ToppleRound, rng: Rng): Generator<void, LaidTopple | undefined> {
+export function* layTopple(floor: { open: Uint8Array; width: number; height: number; entry: number; ways?: readonly number[] }, exit: { square: number; way: Way }, asked: ToppleRound, rng: Rng): Generator<void, LaidTopple | undefined> {
   let best: { laid: LaidTopple; worth: number } | undefined;
   let good = 0;
   for (let k = 0; k < TRIES && good < KEPT; k++) {
@@ -26,6 +27,7 @@ export function* layTopple(floor: { open: Uint8Array; width: number; height: num
     const free = shuffled([...floor.open.keys()].filter((square) => floor.open[square] && !kept.has(square) && square !== floor.entry), rng);
     const barrels = free.splice(0, asked.barrels);
     const others = free.splice(0, asked.others).map((square): Piece => ({ square, kind: KINDS[Math.floor(rng() * 2)], way: Math.floor(rng() * 4) as Way, isDown: false }));
+    if (!isWalkable({ ...floor, ways: floor.ways ?? [] }, new Set([...barrels, ...others.map(({ square }) => square), ...pieces.map(({ square }) => square)]))) continue;
     const open = floor.open.slice();
     for (const square of barrels) open[square] = 0;
     const hall: Hall = { width: floor.width, height: floor.height, open, door: { ...exit, weight } };

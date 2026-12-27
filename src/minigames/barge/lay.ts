@@ -3,6 +3,7 @@
 // then, for a page with pictures to draw.
 import type { Rng } from '../../rng';
 import type { Way } from '../push/puzzle';
+import { isWalkable } from './hall';
 import type { BargeRound } from './measures';
 import { charge, solve, type BargeState, type Move, type Rink } from './rules';
 
@@ -19,15 +20,17 @@ export interface Laid {
 /** At most so many layings are tried, and of those that will do, the best of so many is kept. */
 const TRIES = 260;
 const KEPT = 14;
+/** On a larger floor there are more things, but no more than so many times as many. */
+const MORE = 1.35;
 /** A search looks no further than this many places while layings are tried. */
 const LOOKS = 5000;
 
-export function* layBarge(floor: { open: Uint8Array; width: number; height: number; entry: number }, exit: Exit, asked: BargeRound, rng: Rng): Generator<void, Laid | undefined> {
+export function* layBarge(floor: { open: Uint8Array; width: number; height: number; entry: number; ways?: readonly number[] }, exit: Exit, asked: BargeRound, rng: Rng): Generator<void, Laid | undefined> {
   // On a smaller floor, fewer things: as thickly as the round has them.
   const clear = floor.open.reduce((sum, one) => sum + one, 0);
-  const share = Math.min(1, clear / (asked.size[0] * asked.size[1] * 0.85));
+  const share = Math.min(MORE, clear / (asked.size[0] * asked.size[1] * 0.85));
   const round = { ...asked, jars: Math.max(4, Math.round(asked.jars * share)), barrels: Math.round(asked.barrels * share) };
-  const squares = [...floor.open.keys()].filter((square) => floor.open[square] && square !== floor.entry);
+  const squares = [...floor.open.keys()].filter((square) => floor.open[square] && square !== floor.entry && !floor.ways?.includes(square));
   let best: { laid: Laid; worth: number } | undefined;
   let nearest: { laid: Laid; off: number } | undefined;
   let good = 0;
@@ -40,6 +43,8 @@ export function* layBarge(floor: { open: Uint8Array; width: number; height: numb
     }
     const take = (count: number) => free.splice(0, count);
     const [barrels, crates, jars] = [take(round.barrels), take(round.crates), take(round.jars)];
+    // Whoever else comes through the hall can still get by.
+    if (!isWalkable({ ...floor, ways: floor.ways ?? [] }, new Set([...barrels, ...crates, ...jars]))) continue;
     const open = floor.open.slice();
     for (const square of barrels) open[square] = 0;
     const rink: Rink = { width: floor.width, height: floor.height, open, door: { ...exit, bars: round.bars } };

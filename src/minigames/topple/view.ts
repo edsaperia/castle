@@ -7,13 +7,13 @@ import { BIT_COLOURS, bookShape, discShape, pieceShape, STANDS } from '../../pro
 import { FORCES } from '../barge/measures';
 import type { BargeFloor } from '../barge/place';
 import { createDogsSet, LIFT, ON_TILES, type Bit } from '../barge/set';
-import { SQUARE } from '../push/measures';
+import { TILE } from '../../grid/chequer';
 import type { MinigameStage } from '../stage';
 import { PIECES, type PieceKind } from './measures';
 import { cascade, type Fall } from './rules';
 import type { ToppleRun } from './run';
 
-export interface ToppleView { draw(run: ToppleRun, lift: number, dog: { x: number; y: number; z: number }): void; dispose(): void }
+export interface ToppleView { draw(run: ToppleRun, lift: number, dog: { x: number; y: number; z: number }): void; /** As it stands with nobody playing. */ idle(run: ToppleRun, isOpen: boolean): void; dispose(): void }
 
 const KINDS = Object.keys(PIECES) as PieceKind[];
 const BITS = 14;
@@ -38,17 +38,17 @@ export function tipped({ struck }: Pick<Fall, 'struck'>, since: number, lasts: n
 
 export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: ToppleRun): ToppleView {
   const { hall, barrels } = run.laid;
-  const set = createDogsSet(stage, floor, barrels, false, FORCES.length + hall.door.weight + FORCES.length);
+  const set = createDogsSet(stage, floor, barrels, FORCES.length + hall.door.weight + FORCES.length);
   const { many, put, at, turn, turnOf, glowing, colours: { lit, wanted, dull } } = set;
   const total = run.laid.pieces.length;
-  const things = Object.fromEntries(KINDS.map((kind) => [kind, many(pieceShape(kind, SQUARE), total)])) as Record<PieceKind, THREE.InstancedMesh>;
-  const arrows = many(chevronShape(SQUARE * 0.8), total * 3, new THREE.MeshBasicMaterial({ vertexColors: false, transparent: true, opacity: 0.95, depthTest: false }));
+  const things = Object.fromEntries(KINDS.map((kind) => [kind, many(pieceShape(kind, TILE), total)])) as Record<PieceKind, THREE.InstancedMesh>;
+  const arrows = many(chevronShape(TILE * 0.8), total * 3, new THREE.MeshBasicMaterial({ vertexColors: false, transparent: true, opacity: 0.95, depthTest: false }));
   arrows.renderOrder = 4;
-  const discs = many(discShape(SQUARE), total, new THREE.MeshBasicMaterial({ color: 0x1f1710, transparent: true, opacity: 0.8, depthTest: false }));
+  const discs = many(discShape(TILE), total, new THREE.MeshBasicMaterial({ color: 0x1f1710, transparent: true, opacity: 0.8, depthTest: false }));
   discs.renderOrder = 3;
-  const frames = many(frameShape(SQUARE * 0.98), total, glowing(0.85));
-  const paws = many(pawsShape(SQUARE), 1, glowing(0.9));
-  const bits = many(bookShape(SQUARE), total * BITS);
+  const frames = many(frameShape(TILE * 0.98), total, glowing(0.85));
+  const paws = many(pawsShape(TILE), 1, glowing(0.9));
+  const bits = many(bookShape(TILE), total * BITS);
   const colour = new THREE.Color();
   const [blue, warn] = [new THREE.Color(0xf6efdc), new THREE.Color(0xffc648)];
   const flights = new Map<number, { at: number; bits: Bit[] }>();
@@ -56,10 +56,15 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
   const sideways = new THREE.Vector3(1, 0, 0);
   let heard = -1;
 
-  return {
-    draw(now, lift, dog) {
-      set.lid(lift);
-      const { pieces, falling, time, turning, rocked, wound, burstAt, beside, moving, help } = now;
+  const LATER = 60;
+  function show(now: ToppleRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false) {
+      const isIdle = lift === undefined;
+      set.playing(!isIdle);
+      if (lift !== undefined) set.lid(lift);
+      const { pieces, falling, turning, rocked, moving } = now;
+      const [wound, beside, help] = isIdle ? [] : [now.wound, now.beside, now.help];
+      const time = isIdle ? now.time + LATER : now.time;
+      const burstAt = now.burstAt ?? (isOpen ? now.time : undefined);
       const falls = new Map(falling?.cascade.falls.map((fall, i) => [fall.piece, { fall, i }]));
 
       // The things: standing, turning, rocking, coming down or down.
@@ -82,7 +87,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
         const { foot } = STANDS[piece.kind];
         const way = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
         // Over the front edge of its foot.
-        const [level, up] = [foot * (1 - Math.cos(over)) * SQUARE, foot * Math.sin(Math.max(0, over)) * SQUARE];
+        const [level, up] = [foot * (1 - Math.cos(over)) * TILE, foot * Math.sin(Math.max(0, over)) * TILE];
         const { x, y, z } = at(piece.square);
         set.quarter.setFromAxisAngle(set.upright, yaw).multiply(tilt.setFromAxisAngle(sideways, -over));
         things[piece.kind].setMatrixAt(counts[piece.kind]++, set.matrix.compose(set.place.set(x + way.x * level, y + ON_TILES + up, z + way.z * level), set.quarter, set.size.setScalar(1)));
@@ -95,10 +100,10 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
       // An arrow on top of each that stands, of as many marks as it reaches squares.
       let [marks, topped] = [0, 0];
       const isStill = !falling || falling.isOver;
-      if (burstAt === undefined) pieces.forEach((piece, i) => {
+      if (!isIdle && burstAt === undefined) pieces.forEach((piece, i) => {
         if (piece.isDown || (!isStill && falls.has(i))) return;
         const { reach } = PIECES[piece.kind];
-        const up = SQUARE * (STANDS[piece.kind].tall + 0.06);
+        const up = TILE * (STANDS[piece.kind].tall + 0.06);
         put(discs, topped++, at(piece.square), 0, up);
         for (let k = 0; k < reach; k++) {
           put(arrows, marks, at(piece.square, piece.way, (k - (reach - 1) / 2) * 0.17 + 0.04), turnOf(piece.way), up);
@@ -126,7 +131,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
         if (time < lands) return;
         const { square, kind } = pieces[piece];
         let flight = flights.get(piece);
-        if (flight?.at !== lands) flights.set(piece, flight = { at: lands, bits: set.bitsOf(at(square, way, Math.max(0.6, over * 0.7)), way, 5, BITS, SQUARE * 0.35, piece * 61 + 7, 0.9) });
+        if (flight?.at !== lands) flights.set(piece, flight = { at: lands, bits: set.bitsOf(at(square, way, Math.max(0.6, over * 0.7)), way, 5, BITS, TILE * 0.35, piece * 61 + 7, 0.9) });
         set.drawBits(bits, used, flight.bits, time - lands);
         for (let k = 0; k < BITS; k++) bits.setColorAt(used + k, colour.set(BIT_COLOURS[kind][k % BIT_COLOURS[kind].length]));
         used += BITS;
@@ -142,13 +147,15 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
       const needs = beside !== undefined && isWinding ? PIECES[pieces[beside].kind].takes : 0;
       set.spots([
         ...(isWinding ? set.overHead(dog, FORCES.length, (i) => force >= FORCES[i]) : []),
-        ...(burstAt === undefined ? set.overWay(hall.door.weight, (i) => i < Math.max(counted, promised), time) : []),
+        ...(!isIdle && burstAt === undefined ? set.overWay(hall.door.weight, (i) => i < Math.max(counted, promised), time) : []),
         ...(needs ? Array.from({ length: needs }, (_, i) => {
           const { x, y, z } = at(pieces[beside!].square);
           const c = (i - (needs - 1) / 2) * 0.26;
-          return { at: { x: x + floor.right.x * c * SQUARE, y, z: z + floor.right.z * c * SQUARE }, up: SQUARE * (STANDS[pieces[beside!].kind].tall + 0.5), size: 1, colour: force >= i + 1 ? lit : force >= needs ? dull : wanted };
+          return { at: { x: x + floor.right.x * c * TILE, y, z: z + floor.right.z * c * TILE }, up: TILE * (STANDS[pieces[beside!].kind].tall + 0.5), size: 1, colour: force >= i + 1 ? lit : force >= needs ? dull : wanted };
         }) : []),
       ]);
+
+      if (isIdle) return set.done(time);
 
       // Dust, behind her as she winds up and rams, and all along whatever comes down.
       if ((isWinding || moving?.isRam) && time - set.lastPuff() > 0.055) set.puff(dog, now.facing, -0.4, Math.sin(time * 91) * 0.16, time);
@@ -161,7 +168,11 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
       }
       heard = now.happenings.at(-1)?.number ?? heard;
       set.done(time);
-    },
+  }
+
+  return {
+    draw: show,
+    idle: (now, isOpen) => show(now, undefined, floor.origin, isOpen),
     dispose: () => set.dispose(),
   };
 }

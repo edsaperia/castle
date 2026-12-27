@@ -8,10 +8,12 @@ import { metres } from '../../scale';
 import { craned, ease } from '../crane';
 import type { Round } from '../frame';
 import type { Minigame, Playing, Spot } from '../minigame';
-import { SQUARE } from '../push/measures';
+import { TILE } from '../../grid/chequer';
 import { yawOf } from '../push/onPage';
 import { squareAt } from '../push/place';
 import { AHEAD } from '../push/puzzle';
+import { standFor, standingFor, type StandingView } from '../standing';
+import { hallStanding, type Hall } from './hall';
 import { layBarge, type Laid } from './lay';
 import { BARGE, WINDS } from './measures';
 import { anyBargeFloor, findBargeFloor, type BargeFloor, type OnTheWay } from './place';
@@ -30,7 +32,8 @@ const LID_SHARE = 0.6;
 const SHAKES: Readonly<Record<string, number>> = { breaks: metres(0.13), strikes: metres(0.14), thud: metres(0.11), held: metres(0.18), burst: metres(0.5) };
 const SHAKE_LASTS = 0.42;
 
-export function barging(floor: BargeFloor, run: BargeRun): Playing & { run: BargeRun; floor: BargeFloor } {
+/** `standing` is what of it stands in the castle already, whose drawing it then uses. */
+export function barging(floor: BargeFloor, run: BargeRun, standing?: Hall<StandingView & BargeView>): Playing & { run: BargeRun; floor: BargeFloor } {
   let view: BargeView | undefined;
   let [lift, off] = [0, 0];
   const ears = createBargeEars(run);
@@ -51,7 +54,7 @@ export function barging(floor: BargeFloor, run: BargeRun): Playing & { run: Barg
     const isThrough = state.dog === floor.door.square && facing === floor.door.way && run.last?.what === 'dog';
     if (burstAt !== undefined && isThrough) far += floor.door.gap + floor.door.through * (1 - Math.exp(-(time - burstAt) * 4.5));
     const [c, r] = AHEAD[facing];
-    return { x: from.x + (floor.right.x * c + floor.away.x * r) * far * SQUARE, y: from.y, z: from.z + (floor.right.z * c + floor.away.z * r) * far * SQUARE, yaw: yawOf(floor, facing) };
+    return { x: from.x + (floor.right.x * c + floor.away.x * r) * far * TILE, y: from.y, z: from.z + (floor.right.z * c + floor.away.z * r) * far * TILE, yaw: yawOf(floor, facing) };
   };
   return {
     round: run.round,
@@ -115,8 +118,12 @@ export function barging(floor: BargeFloor, run: BargeRun): Playing & { run: Barg
     },
     others: [],
     heard: ears,
-    draw(stage) { (view ??= createBargeView(stage, floor, run)).draw(run, off, spot()); },
+    draw(stage) {
+      if (standing) standing.isPlayed = true;
+      (standing?.view ?? (view ??= createBargeView(stage, floor, run))).draw(run, off, spot());
+    },
     dispose() {
+      if (standing) standing.isPlayed = false;
       view?.dispose();
       view = undefined;
     },
@@ -131,15 +138,42 @@ export const layOn = (floor: BargeFloor, round: Round, seed: number) => layBarge
 export interface LaidBarge { readonly floor: BargeFloor; readonly laid: Laid; readonly round: Round }
 
 /** One in a room on somebody's way, for a heist, with the barricade where the way goes on. */
-export function* bargeOnTheWay({ storeys }: Pick<DressedCastle, 'storeys'>, level: Level, round: Round, seed: number, room: string, way: OnTheWay): Generator<void, LaidBarge | undefined> {
-  const own = storeys.plan.rooms.find(({ id }) => id === room);
-  const floor = own && (yield* findBargeFloor(storeys, level, round, own, way));
+export function* bargeOnTheWay(dressed: Pick<DressedCastle, 'storeys' | 'workRooms'>, level: Level, round: Round, seed: number, room: string, way: OnTheWay): Generator<void, LaidBarge | undefined> {
+  const own = dressed.storeys.plan.rooms.find(({ id }) => id === room);
+  const floor = own && (yield* findBargeFloor(dressed, level, own, way));
   const laid = floor && (yield* layOn(floor, round, seed));
   // One charge from where she stands is no puzzle.
   return floor && laid && laid.best.length > 1 ? { floor, laid, round } : undefined;
 }
 
-const begun = ({ floor, laid, round }: LaidBarge) => barging(floor, startBarge(laid, round, BARGE[round].par, floor.door.gap));
+const runOf = ({ floor, laid, round }: LaidBarge) => startBarge(laid, round, BARGE[round].par, floor.door.gap);
+const begun = (laid: LaidBarge) => {
+  const own = standingFor(laid);
+  return own ? (own as Stands).play() : barging(laid.floor, runOf(laid));
+};
+
+type Stands = Hall<StandingView & BargeView> & { play(): Playing };
+/** All of it standing in the hall, from when the heist's plan has it there. */
+export function stand(place: LaidBarge): Stands {
+  const { floor, laid } = place;
+  const run = runOf(place);
+  let isOpen = false;
+  const own: Hall<StandingView & BargeView> = hallStanding({
+    floor, next: floor.beyond,
+    things: () => [
+      ...laid.barrels.map((square) => ({ square, wide: 0.7, high: metres(1.4) })),
+      ...run.state.crates.map((square) => ({ square, wide: 0.82, high: metres(0.8) })),
+      ...run.state.jars.map((square) => ({ square, wide: 0.6, high: metres(0.9) })),
+    ],
+    isOpen: () => isOpen || run.burstAt !== undefined,
+    open: () => { isOpen = true; },
+    show(stage) {
+      const view = createBargeView(stage, floor, run);
+      return { ...view, idle: () => view.idle(run, isOpen) };
+    },
+  });
+  return standFor(place, Object.assign(own, { play: () => barging(floor, run, own) }));
+}
 
 export const barge: Minigame = {
   name: 'barge',
@@ -150,6 +184,7 @@ export const barge: Minigame = {
     return floor && laid && begun({ floor, laid, round });
   },
   beginLaid: (_, laid) => begun(laid as LaidBarge),
+  stand: (laid) => stand(laid as LaidBarge),
 };
 
 function found<Found>(search: Generator<void, Found>): Found {

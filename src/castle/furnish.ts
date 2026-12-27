@@ -19,6 +19,7 @@ import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
+import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
@@ -211,6 +212,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const CELL = Math.SQRT2 * 1.2071;
 
   function layRug(room: Room, cells: readonly string[], way: number, kind: 'Large rug' | 'Runner') {
+    // Nobody hides a hall's chequered floor.
+    if (floorOf(room, workRooms, chance) === 'Chequered tile floor') return;
     const fit = fitCarpet(kind === 'Runner'
       ? { width: 0.7, length: cells.length * CELL - 0.5 }
       : { width: CELL - (HALF_WALL + ROUND_CARPET) * 2, length: Math.min(2, cells.length) * CELL - (HALF_WALL + ROUND_CARPET) * 2 }, kind);
