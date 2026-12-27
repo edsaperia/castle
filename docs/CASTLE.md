@@ -1,6 +1,6 @@
 # The combined castle
 
-The whole pipeline in one castle you can walk through: `index.html`, the site's front page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start on the road to the front gate, at the edge of the forest, and the crown is in the top room.
+The whole pipeline in one castle you can walk through: `index.html`. The site's bare address opens on the campaign's map ([CAMPAIGN.md](CAMPAIGN.md)); with anything after it, such as `?free` or a seed, it is this page (`castle.html` sends older links there, address and all). A recipe and a seed become a topology, a floor plan and a terrain; `src/castle/` dresses the plan as solid stone, puts it on the land and draws it. You start on the road to the front gate, at the edge of the forest, and the crown is in the top room.
 
 While a castle is made, the page draws its **blueprint**: the curtain wall, the rooms floor by floor from the ground up, the stairs, and each path from the front gate to the crown. The plan is ready long before the rest, so this only fills the wait, and it is cut short when the castle is ready.
 
@@ -146,7 +146,7 @@ These parts are not features, and stay in files of their own:
 - **Roofs** rise from every free edge of a stretch of roof, up to 1.8, and so make their own hips and valleys.
 - **What has nothing under it**, a bridge or an overhanging room, stands on round arches and on piers down to the first thing that can carry them.
 
-- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
+- **Every gate** of a castle that is symmetric about its middle can be walked in by, with paving, two torches (or lanterns) and great doors standing open ([DOORS.md](DOORS.md)), through a gatehouse or up the steps of a porch ([ENTRANCES.md](ENTRANCES.md)).
 - **An irregular wall** follows the edge of the very site it stands on, so there the land is made before the plan.
 
 ## Grand architecture
@@ -200,6 +200,7 @@ Ed asked for a dim castle, helped by candles, where "daylight through stained gl
 - **The sky's soft light** comes in by the windows and the ways out, and spills on from room to room. How much gets to each corner of each face is worked out when the castle is made.
 - **The sun or moon** shines in through the windows by the scene's one shadow map: the glass throws no shadow. What it lights takes the glass's colours from a second map, drawn once from where the sun is, with only the glass in it. So coloured light falls on floors, walls, columns and stairs in every room, for one more look-up in a picture.
 - **Lamps**: chandeliers in halls, torches in corridors and on stairs, candelabra in corners, and fireplaces. About half the rooms have one, and every chamber that a route goes through, by the way: torches on the walls nearest to it. Each stone is lit by the lamps of its own room only, at most 6, worked out for each pixel. They are looked up by the room's number, which each corner carries, so 100 lamps cost no more than 6, and none shines through a wall.
+- **Lanterns** show the castle's own stone by night: iron ones on brackets, either side of the front gate (on a gatehouse's towers, on a porch's corner buttresses, or over a plain gate's doors) and beside the window that a heist's climber comes in by. Their light is only 60 cm out from the wall, so it falls along the stone, and is gone after 14 m. At most 8 lamps (`MOST_LAMPS_OUTSIDE`) light what is in the open, for each of them is worked out for every pixel there: where two torches at every other gate would be too many, those gates have one each.
 - **The player's own light** (Ed: "The player should cast a little light in front of them") is a candle's, held low and ahead, that turns with the view and flickers like the others. It reaches 6 m, and a quarter as strongly behind. Each spot takes less of it the more light it has already, so it matters in the dark and hardly shows by day, in lit halls or on the colours under stained glass. It lights everything that Three.js lights, the land and the grass too, and costs one more small sum for each pixel within its reach.
 - **Shafts** come from the nearest 6 windows that the light shines through, 3 on a phone, by `src/lighting/` with its pools left out.
 - **Eyes** get used to the dark: indoors, light from outside counts for more under a dim sky, so that moonlight shows.

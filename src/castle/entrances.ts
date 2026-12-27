@@ -156,6 +156,8 @@ export function entrancesOf(plan: FloorPlan): readonly Entrance[] {
   return made;
 }
 
+/** The buttress on each front corner of a porch: how far its middle is outside the corner, and how far its face stands out from the front. */
+export const PORCH_BUTTRESS = { aside: 0.08, out: 0.16 };
 /** A porch's cheek walls, beside its steps. */
 export const CHEEK = 0.36;
 /** The paving that leads to the foot of a porch's steps. */

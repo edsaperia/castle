@@ -5,7 +5,8 @@
 //   curl -s "localhost:4390/do?out=/tmp/a&stick=1,0.5&press=0,0.6&for=1.2"    points the stick right and a little up, presses
 //     at 0 s and 0.6 s, for 1.2 s in all, and gives six pictures of it in one, and the words that were on the screen
 //   curl -sG localhost:4390/do -d out=/tmp/a --data-urlencode "touch=tap 120,200; drag 120,200 400,180"    for a minigame that is
-//     played on the picture: a finger's taps and drags, one after another, in pixels of the picture, 844 by 390 from its top left
+//     played on the picture: a finger's taps, holds (`hold 120,200`) and drags, one after another, in pixels of the picture, 844 by 390 from its top left
+//     `draw x,y x,y x,y x,y` goes through as many places as there are without lifting
 //   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
@@ -95,19 +96,31 @@ async function shoot(out: string, taken: { image: string; words: string; at?: nu
   return JSON.stringify({ picture: file, words: taken.map(({ words, at }) => (at === undefined ? words : `${at.toFixed(2)} s: ${words}`)) }, null, 1);
 }
 
-/** How long a tap and a drag take, with a moment after each. */
-const [TAP, DRAG, AFTER] = [0.1, 0.7, 0.35];
+/** How long a tap, a finger that stays and a drag take, with a moment after each. */
+const [TAP, HOLD, DRAG, AFTER] = [0.1, 0.8, 0.7, 0.35];
 
-/** What a finger does for `tap x,y; drag x,y x,y`, each with its moment. */
+/** What a finger does for `tap x,y; hold x,y; drag x,y x,y; draw x,y x,y x,y …`, each with its moment. */
 function fingers(words: string): { all: { at: number; kind: string; x: number; y: number }[]; takes: number } {
   let at = 0.05;
   const all = words.split(';').map((one) => one.trim()).filter(Boolean).flatMap((one) => {
     const [verb, ...places] = one.split(/\s+/);
-    const [from, to = from] = places.map((place) => place.split(',').map(Number));
-    if (!['tap', 'drag'].includes(verb) || [from, to].some((place) => place?.length !== 2 || place.some(Number.isNaN))) throw new Error(`Not a tap or a drag: ${one}`);
-    const [start, takes] = [at, verb === 'tap' ? TAP : DRAG];
+    const all = places.map((place) => place.split(',').map(Number));
+    // A line through many places, without lifting: 0.15 s from each to the next.
+    if (verb === 'draw') {
+      if (all.length < 2 || all.some((place) => place.length !== 2 || place.some(Number.isNaN))) throw new Error(`Not a line: ${one}`);
+      const begins = at;
+      const line = all.flatMap(([x, y], i) => (i === 0 ? [{ at: begins, kind: 'down', x, y }] : Array.from({ length: 5 }, (_, k) => ({ at: begins + (i - 1 + (k + 1) / 5) * 0.15, kind: 'move', x: all[i - 1][0] + ((x - all[i - 1][0]) * (k + 1)) / 5, y: all[i - 1][1] + ((y - all[i - 1][1]) * (k + 1)) / 5 }))));
+      at += (all.length - 1) * 0.15 + 0.1;
+      const [x, y] = all.at(-1)!;
+      const up = { at, kind: 'up', x, y };
+      at += AFTER;
+      return [...line, up];
+    }
+    const [from, to = from] = all;
+    if (!['tap', 'hold', 'drag'].includes(verb) || [from, to].some((place) => place?.length !== 2 || place.some(Number.isNaN))) throw new Error(`Not a tap, a hold or a drag: ${one}`);
+    const [start, takes] = [at, verb === 'tap' ? TAP : verb === 'hold' ? HOLD : DRAG];
     at += takes + AFTER;
-    const between = verb === 'tap' ? [] : [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((k) => ({ at: start + takes * k, kind: 'move', x: from[0] + (to[0] - from[0]) * Math.min(1, k / 0.7), y: from[1] + (to[1] - from[1]) * Math.min(1, k / 0.7) }));
+    const between = verb !== 'drag' ? [] : [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((k) => ({ at: start + takes * k, kind: 'move', x: from[0] + (to[0] - from[0]) * Math.min(1, k / 0.7), y: from[1] + (to[1] - from[1]) * Math.min(1, k / 0.7) }));
     return [{ at: start, kind: 'down', x: from[0], y: from[1] }, ...between, { at: start + takes, kind: 'up', x: to[0], y: to[1] }];
   });
   return { all, takes: at };
