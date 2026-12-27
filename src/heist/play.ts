@@ -13,7 +13,8 @@ import { beginScene, runDown, sceneSeconds, startCountdown, warningBetween, type
 import { createHeistHud } from './hud';
 import { setHeistInPlay, type ThingToTake } from './live';
 import { planFromAnswer, startsOf } from './fromAnswer';
-import { placeGames } from './games';
+import { beginsAt, placeScenes } from './watches';
+import { evading } from '../minigames/evade/onPage';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
@@ -195,7 +196,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The player has come over the top as the one who goes first: the clock starts there. */
   let isOver = false;
   /** The minigames being placed in the plan, once it is told. */
-  let placing: ReturnType<typeof placeGames> | undefined;
+  let placing: ReturnType<typeof placeScenes> | undefined;
   /** As it was made, and as it is played, by how hard it is to be. */
   let made: Plan | undefined;
   let plan: Plan | undefined;
@@ -439,11 +440,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function beginGame(asked: NonNullable<Beat['game']>): void {
     const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
     game = own;
-    const isBegun = minigames.begin(asked.name, asked.round, asked.seed, ({ seconds, noises }) => {
+    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!) : asked.name, asked.round, asked.seed, ({ seconds, noises, lost = 0 }) => {
       own.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
-      // The countdown ran while it was played: only the noises are taken off it now.
-      countdown = runDown(countdown, noises * HEIST.hush);
+      // The countdown ran while it was played: only the noises, and what was lost at one go, are taken off it now.
+      countdown = runDown(countdown, noises * HEIST.hush + lost);
       // The player may stand elsewhere in the room now.
       guiding = undefined;
     }, asked.room);
@@ -681,7 +682,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           made = planFromAnswer(castle.dressed, graph, castle.level, own)?.plan;
           if (made && flight) made = withFlight(made, flight);
           names = nameRooms(castle.dressed);
-          placing = made && placeGames(made, castle.dressed, castle.level, names);
+          placing = made && placeScenes(made, castle.dressed, castle.level, names, graph);
           marks = marksOf(castle.dressed, made?.signs);
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
@@ -759,7 +760,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
-        if (beat.game && game?.beat !== clock.beat && room === beat.game.room) {
+        if (beat.game && game?.beat !== clock.beat && beginsAt(beat.game, room, player)) {
           beginGame(beat.game);
           if (!game!.isOver) return;
         }

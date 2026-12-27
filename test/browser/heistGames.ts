@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playGlideOut } from '../helpers/playGlide.ts';
+import { playOut } from '../helpers/playOut.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
@@ -100,7 +101,7 @@ await until('heist.clock.state === "running"');
 // Past what is shown between the scenes, and further in at the offer, for the first beat is the whole of round 1 here. The
 // first beat may have a shot on its way, which is played first.
 while (await playBeat(page, 0) === 'minigame' && await read('minigames.playing.who !== "bat"')) {
-  await playShotOut(page);
+  await playOut(page);
   await until('!minigames.isPlaying', 120_000);
 }
 await skipChange(page);

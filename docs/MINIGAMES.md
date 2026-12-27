@@ -1,6 +1,6 @@
 # Minigames
 
-Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.)
+Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards".
 
 `minigames.html` plays one by itself: which, at which round, in which castle and at what hour. It opens the castle's page with `?minigame=climb&round=2&seed=6&time=night`; the card at the end has *Again*, the rounds either side and *Another wall*. With nothing asked for in the address, the castle is just as it was. The prototypes' switch is not needed.
 
@@ -121,6 +121,39 @@ The lantern's light goes to and fro across the way; whoever is in it is seen, wh
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,
 made backwards from its solution; how hard is the number of moves in the best one. Everything about it is in
 [PUSH.md](PUSH.md).
+
+## Past the guards (`src/minigames/evade/`)
+
+A walk whose way goes through a room that one or two guards walk their rounds in: a corridor, a hall, a court or a chamber. They are to be got past unseen. The player walks as always, by the stick or the keys, with *Crouch* and without *Jump*, and the camera is behind the shoulder.
+
+**It opens with a look at the way out,** 2.6 s of it, which a push of the stick ends, and the task then says where the doorway is from the way they face. They begin facing the guards. It is over once they are through the doorway.
+
+**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse. The faint pool round his feet is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
+
+**Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
+
+**It is always possible** (`place.ts`). Rounds are tried at random in the room. For each, every place a metre apart is asked, for every third of a second of the round, whether it is seen. Then a way is looked for from every place at every moment, waiting where that helps, that stays unseen **by somebody so much early or late at any step of it** (the margin: 1.5 s in the first round, 0.6 s in the last). A room is taken only if
+
+- there is such a way from its start whenever one sets out, with no more than 22 s of waiting;
+- the start is never seen, and a guard can be seen from it for half of the round at least, so that it can be learnt from there;
+- whoever walks straight through is noticed, from a third of the round's moments at least, and always when they set off as it opens: the rounds begin at such a moment, so there is always something to wait for;
+- there is somewhere to look at the way out from as it opens, with no guard before it.
+
+| Round | Guards | See | Margin |
+| --- | --- | --- | --- |
+| 1 | 1 | 6 m | 1.5 s |
+| 2 | 1 | 7 m | 1.2 s |
+| 3 | 2 | 7 m | 1 s |
+| 4 | 2 | 8 m | 0.8 s |
+| 5 | 2 | 9 m | 0.6 s |
+
+None of these has been ruled on by Ed. All of them are in `measures.ts`. The heist's first round asks for round 1, its second for 2 and its third for 3, and for others where the rooms have none.
+
+**Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), if there is only one such thing in the room, never a moment. A noise turns the head of every guard who hears it: `heist-noise` on the window, `detail: { at: { x, y, z }, carries }` in the drawing's coordinates and grid units, which is sent by whatever makes one. `?minigame=evade&round=1` opens it by itself.
+
+**Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has not been played by anybody new. Four of the six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
+
+`test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 
 ## Tuning by playing
 

@@ -1,0 +1,173 @@
+// The scene past the guards as the page plays it: the player's own walk and the camera behind them, with the guards on
+// their rounds, their light on the floor, and words.
+import type { OpenCastle } from '../../castle/createCastle';
+import { underfootIn } from '../../castle/underfoot';
+import type { Feeling } from '../../crew/acts';
+import { facing, yawTowards } from '../../guards/senses';
+import { createGuardEars } from '../../guards/sounds';
+import { called, marksOf, nameRooms } from '../../heist/places';
+import { createFollowCamera } from '../../player/followCamera';
+import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
+import type { View } from '../../player/walk';
+import { metres } from '../../scale';
+import { createEars, type HeardAt } from '../../sounds/ears';
+import type { Minigame, Playing } from '../minigame';
+import { startEvade, type EvadeRun } from './evade';
+import { watchIn, type Watch } from './place';
+import { withPeople } from './solid';
+import { createEvadeView, type EvadeView } from './view';
+import { EVADE } from './measures';
+import { habitOf, resultWords, saysNow, taskOf, wayOutOf, type Sight } from './words';
+
+/** Steps for each grid unit walked, as heard. */
+const STEPS = 2.6;
+/** The habit is said until then, after the rule about his light where that is told. */
+const HABIT = 12;
+const SAID_ANEW = 1;
+/** How far round them the camera may go while they are held up, the best first, and the room it would like there. */
+const HELD_FROM = [1.25, -1.25, 0.8, -0.8, 2, -2, 0] as const;
+const HELD_ROOM = metres(3);
+
+/** What a guard's habits can be told by in a castle: what hangs or stands in the room, and its windows. */
+function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight[] {
+  const { storeys, windows } = dressed;
+  return [
+    ...(marksOf(dressed).get(room) ?? []).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
+    ...windows.filter((window) => window.room === room).map(({ cell, side }) => {
+      const { from, to } = storeys.cells.get(cell)!.sides[side];
+      return { words: 'the window', x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
+    }),
+  ];
+}
+
+/** What lies past the way out, by name. */
+function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch): string | undefined {
+  const { storeys } = dressed;
+  const own = storeys.plan.rooms.find(({ id }) => id === room)!;
+  for (let k = 0; k < 12; k++) {
+    const angle = (k * Math.PI) / 6;
+    const there = storeys.at(own.floor, storeys.cellAt(exit.x + Math.cos(angle) * 0.4, -exit.z + Math.sin(angle) * 0.4));
+    if (typeof there !== 'object' || there.id === room) continue;
+    const name = nameRooms(dressed).get(there.id);
+    return name?.landmark ? called(name, true) : undefined;
+  }
+  return undefined;
+}
+
+/** A scene already found, as the page plays it. */
+export function evading(castle: OpenCastle, watch: Watch): Playing & { run: EvadeRun } {
+  const { level } = castle;
+  const run = startEvade(watch, level);
+  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
+  /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
+  function isBehind({ x, z }: { x: number; z: number }) {
+    const { player } = run;
+    const way = facing(player.yaw + aside);
+    return (player.x - x) * way.x + (player.z - z) * way.z > metres(0.4);
+  }
+  /** The side they are best seen from while they hang there: the first with room for the camera, or else the one with the most. */
+  function roomiest(): number {
+    const { x, y, z, yaw } = run.player;
+    const rooms = HELD_FROM.map((side) => {
+      const way = facing(yaw + side);
+      return { side, room: level.cast?.(x, y + EYE_HEIGHT, z, -way.x, 0, -way.z, HELD_ROOM)?.distance ?? HELD_ROOM };
+    });
+    return rooms.reduce((best, one) => (one.room > best.room ? one : best)).side;
+  }
+  const to = beyond(castle, watch);
+  /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
+  let where = { words: 'ahead', at: -Infinity };
+  /** The look at the way out, from a little nearer as it goes on. */
+  function glance(): View {
+    const { glance: from, exit } = watch;
+    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    const far = Math.hypot(door.x - from.x, door.z - from.z);
+    const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
+    return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };
+  }
+  const habit = habitOf(watch, sightsIn(castle, watch.room));
+  const underfoot = underfootIn(castle);
+  const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed)];
+  let view: EvadeView | undefined;
+  let [walked, listened, aside] = [0, 0, 0];
+  let from: number | undefined;
+
+  /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
+  const hearNoise = (event: Event) => {
+    const { at, carries } = (event as CustomEvent<{ at: { x: number; y: number; z: number }; carries: number }>).detail;
+    run.noise(at, carries);
+  };
+  globalThis.addEventListener?.('heist-noise', hearNoise);
+
+  const feeling = (): Feeling => (run.heldFor !== undefined || run.guards.some(({ state }) => state !== 'patrolling') ? 'afraid' : 'sly');
+  return {
+    round: watch.round,
+    tick(seconds, asked) {
+      run.tick(seconds, asked);
+      const { vx, vz } = run.player;
+      walked += Math.hypot(vx, vz) * seconds;
+    },
+    joins: run.joins,
+    isCutTo: true,
+    get body() {
+      const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
+      return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, doing: { feels: feeling() } };
+    },
+    camera(seconds) {
+      if (run.isLooking) return glance();
+      const { x, y, z, yaw, pitch, crouching } = run.player;
+      // While they hang there, from the side, where both of them can be seen.
+      if (run.heldFor === undefined) [aside, from] = [0, undefined];
+      else {
+        from ??= roomiest();
+        aside += (from - aside) * (1 - Math.exp(-5 * seconds));
+      }
+      const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds);
+      return isFirstPerson ? { ...at, isFirstPerson } : at;
+    },
+    get says() {
+      const now = saysNow(run) ?? (run.time < HABIT ? habit : undefined);
+      if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
+      return { task: taskOf(watch, to, where.words), ...(now && { now }) };
+    },
+    button: '',
+    meter: undefined,
+    meterName: '',
+    get seconds() { return run.took; },
+    par: run.par,
+    another: 'Another room',
+    counts: { clean: ['never once seen', ''], mistakes: ['caught once', 'times caught'] },
+    get result() { return run.result; },
+    get verdict() { return run.result && resultWords(run.result, run.wentRound); },
+    get ends() {
+      const { x, y, z, yaw } = run.player;
+      return { x, y, z, yaw };
+    },
+    get others() { return run.guards; },
+    heard(animal): readonly HeardAt[] {
+      const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
+      const seconds = run.time - listened;
+      listened = run.time;
+      return [
+        ...ears({ seconds, animal, at: { x, y, z }, steps: Math.floor(walked * STEPS), speed: Math.hypot(vx, vz), standing, crouching, vy, surface: underfoot(x, y, z).surface, doing: {} }),
+        ...guardEars(seconds, run.guards, { x, y, z }),
+      ];
+    },
+    draw(stage, seconds) { (view ??= createEvadeView(stage, run, level)).draw(run, seconds); },
+    dispose() {
+      globalThis.removeEventListener?.('heist-noise', hearNoise);
+      view?.dispose();
+      view = undefined;
+    },
+    run,
+  };
+}
+
+export const evade: Minigame = {
+  name: 'evade',
+  label: 'Past the guards',
+  begin(castle, round, seed, room) {
+    const watch = watchIn(castle.dressed.storeys, castle.level, round, seed, room);
+    return watch && evading(castle, watch);
+  },
+};

@@ -216,8 +216,14 @@ body.minigame #heist {
   display: none;
 }
 
+/* Where one walks the task takes two lines, and what matters just now is said under it. */
+body.minigame-walks #minigame-now {
+  top: calc(92px + var(--safe-top));
+}
+
 /* One button, and a large one. What else is on the page keeps out of the way. */
-body.minigame #crouch,
+body.minigame:not(.minigame-walks) #crouch,
+body.minigame-walks #jump,
 body.minigame #look-hint,
 body.minigame #play-buttons,
 body.minigame #crosshair,

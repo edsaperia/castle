@@ -13,8 +13,8 @@ import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
+import { playOut } from '../helpers/playOut.ts';
 import { NAMES } from '../../src/heist/crewNames.ts';
-import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -240,7 +240,7 @@ for (let i = 0; i < beats; i++) {
   // A shot in that room is played first, and then the player walks on to where the beat ends.
   while (await playBeat(page, i) === 'minigame') {
     if (await letBatIn(page)) continue;
-    await playShotOut(page);
+    await playOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
   }
 }

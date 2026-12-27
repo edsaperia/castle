@@ -7,8 +7,8 @@ import './minigames.css';
 export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void }
 
 export interface MinigameHud {
-  /** `intro` is said in place of what matters just now. */
-  show(playing: Playing, intro?: string): void;
+  /** `intro` is said in place of what matters just now. In a heist its own countdown is the clock, and there is none here. */
+  show(playing: Playing, intro?: string, isInHeist?: boolean): void;
   /** The end, with what can be done next, of one played by itself. */
   end(playing: Playing, result: MinigameResult): void;
   /** How it went, for a moment, in a heist, which goes on. */
@@ -71,14 +71,14 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   };
 
   return {
-    show(playing, intro) {
+    show(playing, intro, isInHeist = false) {
       card.hidden = true;
       box.hidden = false;
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
-      clock.classList.toggle('is-behind', playing.seconds > playing.par);
+      put(clock, isInHeist ? says.left ?? '' : `${says.left ? `${says.left} · ` : ''}${seconds(playing.seconds)} · the plan says ${seconds(playing.par)}`);
+      clock.classList.toggle('is-behind', !isInHeist && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
       now.classList.toggle('shown', words !== undefined);
@@ -96,6 +96,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
         aim.style.setProperty('--open', (1 - steady).toFixed(2));
         aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
       }
+      page.classList.toggle('minigame-walks', playing.button === '');
       if (jump) put(jump, playing.button);
       const own = playing.actions ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
@@ -149,7 +150,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-walks');
       if (jump) put(jump, jumpWords);
     },
   };
