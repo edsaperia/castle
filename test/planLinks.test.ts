@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Beat, Plan, PlanLink } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
-import { alongWall, ropeFrom, shading } from '../src/heist/scenes/links';
+import { alongWall, clearOf, isHidden, ropeFrom, shading } from '../src/heist/scenes/links';
 import { justDone, onSheet, progressOf } from '../src/heist/scenes/progress';
-import { planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
+import { isStillTold, planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
 import { caughtWords, doneWords, everyLastLine, sprungWords } from '../src/heist/scenes/words';
 
 const beat = (who: Beat['who'], round: number, more: Partial<Beat> = {}) => ({ kind: 'walk', who, round, where: { room: 'hall', floor: 1 }, route: { path: [0, 1], length: 1 }, ...more }) as unknown as Beat;
@@ -81,12 +81,24 @@ describe('when it is told', () => {
   });
   it('fits in the offer’s longer plan too', () => {
     const plan = timelineOf({ hasThing: true, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1];
-    expect(plan.seconds).toBeCloseTo(7.2, 6);
+    // Its own 7 s, for its words come only after what is told, and 1.7 s.
+    expect(plan.seconds).toBeCloseTo(8.7, 6);
     expect(planAt(1, TOLD.gives, true)).toMatchObject({ gives: 1, on: 1 });
-    // By hand: half way through what is told, after 0.54 of the offer's own 5.5 s, which stand still meanwhile.
-    const half = planAt((0.54 * 5.5 + 0.85) / 7.2, TOLD.gives, true);
+    // By hand: half way through what is told, after 0.54 of the offer's own 7 s, which stand still meanwhile.
+    const half = planAt((0.54 * 7 + 0.85) / 8.7, TOLD.gives, true);
     expect(half.gives).toBeCloseTo(0.5, 6);
     expect(half.own).toBe(0.54);
+  });
+  it('is said once, and then the next words, which are not broken into again', () => {
+    for (const [told, isOffer] of [[0, false], [0, true], [TOLD.gives, false], [TOLD.gives, true], [TOLD.leadsOff, false]] as const) {
+      const said = Array.from({ length: 101 }, (_, i) => isStillTold(i / 100, told, isOffer));
+      expect(said[0]).toBe(true);
+      expect(said[100]).toBe(false);
+      expect(said.slice(1).filter((one, i) => one !== said[i])).toHaveLength(1);
+    }
+    // The offer's own words are there for 3 s at the least.
+    const plan = timelineOf({ hasThing: false, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1].seconds;
+    expect(isStillTold(1 - 3 / plan, TOLD.gives, true)).toBe(false);
   });
 });
 
@@ -106,6 +118,25 @@ describe('what is drawn of it', () => {
       if (from[0]) expect(line.at(-1)![1]).toBeLessThan(from[1]);
     }
     for (const place of ropeFrom([1, 1], [1, 1])) expect(place.every(Number.isFinite)).toBe(true);
+  });
+  it('has a rope from the left side lie no further out than it may', () => {
+    const [free, held] = [-Infinity, -5.5].map((leftmost) => Math.min(...ropeFrom([-4, 0], [0, 0], leftmost).map(([u]) => u)));
+    expect(free).toBeLessThan(-6.8);
+    expect(held).toBeGreaterThan(-5.8);
+    // On the other side there is nothing to keep clear of.
+    expect(ropeFrom([4, 0], [0, 0], -5.5)).toEqual(ropeFrom([4, 0], [0, 0]));
+  });
+  it('is hidden by a pawn that stands before it, and by none beside it or beyond it', () => {
+    // By hand, at 0.01 m to a unit: a pawn hides 4.5 to each side of its foot, 2 before it and 10.5 beyond.
+    expect(isHidden([0, 6], [0, 0], 0.01)).toBe(true);
+    expect(isHidden([6, 6], [0, 0], 0.01)).toBe(false);
+    expect(isHidden([0, 12], [0, 0], 0.01)).toBe(false);
+    expect(isHidden([0, -3], [0, 0], 0.01)).toBe(false);
+  });
+  it('has no words over others: they go up as far as they must, and no further', () => {
+    const leave = { left: 100, right: 160, y: 200, size: 20 };
+    expect(clearOf({ left: 150, right: 260, y: 190, size: 20 }, [leave]).y).toBeCloseTo(177, 6);
+    for (const free of [{ left: 170, right: 260, y: 200, size: 20 }, { left: 100, right: 160, y: 150, size: 20 }]) expect(clearOf(free, [leave])).toEqual(free);
   });
   it('shades about its room’s middle', () => {
     for (const line of shading([10, 10])) for (const [u, v] of line) expect(Math.hypot(u - 10, v - 10)).toBeLessThan(2.8);
