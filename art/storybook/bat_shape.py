@@ -64,7 +64,7 @@ FACES = {
 }
 
 
-def head(M, face):
+def head(M, face, eyes=(.064, .072, .042), bare=False, brow=.012, slant=5, iris=('#e9ef8d', '#b9c94c'), browed='#c9a3bd'):
     f = {**FACE, **face}
     sm, puff = f['smile'], f['puff']
     skull = blend((ell((0, .01, .01), (.205, .180, .178)), 0),
@@ -98,7 +98,7 @@ def head(M, face):
     M.cap(s.row(0), bend(H + A(0, -.228, -.048)), 'head', lambda i: FURC_L, FUR, soft=.6)
     M.cap(s.row(-1), H + A(0, .19, .02), 'head', FURC_D, FUR, flip=True)
     # a tuft that will not lie down
-    for x, a, L in ((-.028, -26, .06), (.004, 4, .085), (.034, 30, .055)):
+    for x, a, L in () if bare else ((-.028, -26, .06), (.004, 4, .085), (.034, 30, .055)):
         b = H + A(x, -.035, .168)
         d = A(math.sin(rad(a)), -.25, math.cos(rad(a)))
         v = [M.vert(b + A(*q), 'head') for q in ((-.02, 0, 0), (.02, 0, 0), (0, .03, 0))] + [M.vert(b + d * L, 'head')]
@@ -117,9 +117,9 @@ def head(M, face):
         v = [M.vert(b + A(*q), 'head') for q in ((-.010, 0, .006), (.010, 0, .006), (0, .014, .004), (sd * .002, -.004, -.026))]
         for t in ((0, 1, 3), (1, 2, 3), (2, 0, 3)):
             M.tri(v[t[0]], v[t[2]], v[t[1]], TOOTH, EYE, .2)
-    lips(M, skull, H, bend, -.11, -.092, .034 * sm, .034 * sm, 76, MOUTH if f['jaw'] > 4 else '#3a1f30', .0036, dip=-.003, gape=0 if f['teeth'] else .0012 * max(0, f['jaw'] - 3))
+    lips(M, skull, H, bend, -.11, -.092, .034 * sm, .034 * sm, 40 if bare else 76, MOUTH if f['jaw'] > 4 else '#3a1f30', .0036, dip=-.003, gape=0 if f['teeth'] else .0012 * max(0, f['jaw'] - 3))
     gritted(M, skull, H, bend, -.11, -.094, 66, .032, 1.05, shown=bool(f['teeth']))
-    # the mask: a strip of dark felt over the eyes, winged at the temples
+    # the mask, which a hood does without: a strip of dark felt over the eyes, winged at the temples
     az = np.radians([-88, -64, -40, -18, 0, 18, 40, 64, 88])
     top = np.array([.128, .130, .122, .098, .072, .098, .122, .130, .128])
     bot = np.array([.050, -.030, -.055, -.040, -.012, -.040, -.055, -.030, .050])
@@ -133,10 +133,13 @@ def head(M, face):
     rows = np.array(rows)
     for e, sx in ((0, -1), (8, 1)):
         rows[:, e] = rows[:, e].mean(0) * .4 + rows[:, e] * .6 + A(sx * .035, .01, .035)
-    M.grid(bend(rows + H), 'head', MASK, False, CLOTH, flip=False, soft=.5)
+    if not bare:
+        M.grid(bend(rows + H), 'head', MASK, False, CLOTH, flip=False, soft=.5)
     for sd in (1, -1):
-        eye(M, sd, H + A(sd * .092, -.140, .030), (sd * .48, -1, .10), (.064, .072, .042), f, '#6b4a86', ('#e9ef8d', '#b9c94c'), brow='#c9a3bd', slant=5,
-            lash_tip=.2, lash_w=9, brow_beta=100, brow_out=1.24, brow_thick=.012, brow_len=(-40, 46), iris_r=62, pupil_r=36, white='#fbf7e6', lash='#170e20', skin_at=(skull, H), thick=1.16, shine=(-.42, .33))
+        eye(M, sd, H + A(sd * .092, -.140, .030), (sd * .48, -1, .10), eyes, f, FURC_D if bare else '#6b4a86', iris, brow=browed, slant=slant,
+            lash_tip=.2, lash_w=9, brow_beta=100, brow_out=1.24, brow_thick=brow, brow_len=(-40, 46), iris_r=62, pupil_r=36, white='#fbf7e6', lash='#170e20', skin_at=(skull, H), thick=1.16, shine=(-.42, .33))
+    if bare:
+        return s
     # ears like sails
     for sd, b, t in ((1, 'earL', 'tipL'), (-1, 'earR', 'tipR')):
         o = RIG.at(b) - A(sd * .02, 0, .06)

@@ -47,6 +47,7 @@ class Body:
 
 class Wardrobe:
     def __init__(self, M, body, rig, own, k=1.):
+        self.wide = set()   # the sheets that are brushed all over
         self.k = k          # how large its leathers are cut, beside a fox's
         self.M, self.B, self.R, self.own = M, body, rig, own      # own: its colour, light and dark
 
@@ -226,6 +227,8 @@ class Wardrobe:
                 ww.append({b: q for b, q in {head: 1 - k, neck: k}.items() if q > .02})
             P.append(ring), W.append(ww)
         s = M.grid(np.array(P), lambda r, c: W[r][c], lambda r, c: dark if r == 0 else col, True, CLOTH, soft=.45, flip=False)
+        self.brushed(s, col, 60, seed=31)
+        self.wide.add(M.S.index(s))
         M.cap(s.row(-1), A(*c) + A(0, .300, .010) * size, head, col, CLOTH, .45)
         M.tube([P[1][i % n] for i in range(n + 1)], [.0065 * float(np.mean(size))] * (n + 1), [W[1][i % n] for i in range(n + 1)], dark, n=4, mat=CLOTH, soft=.5)
         for a in (-.32, .32):       # a seam over the crown
@@ -270,6 +273,15 @@ class Wardrobe:
             self.M.box(t + A(math.cos(a) * .33, math.sin(a) * .33, -.83) * size, A(.15, .05, .64) * size, w, IRON_D if i % 3 else IRON, rz(math.degrees(a) + 90), METAL)
         self.M.tube([t + A(0, 0, -1.14) * size, t + A(0, 0, -1.28) * size], [.42 * size, .40 * size], w, IRON_D, n=6, tip=.001, base=True, mat=METAL, soft=.2)
 
+    def duster(self, c, size, w, normal, col=BRASS):
+        """Four rings and a bar, for the knuckles."""
+        n = unit(A(*normal))
+        x = unit(np.cross(A(0, 0, 1), n))
+        for i in range(4):
+            o = A(*c) + A(0, 0, (1.5 - i) * .52 * size) + x * (.10 if i in (1, 2) else 0) * size
+            self.M.tube([o + (x * math.cos(a) + A(0, 0, 1) * math.sin(a)) * .27 * size for a in np.linspace(0, 2 * math.pi, 8)], [.075 * size] * 8, w, col, n=4, mat=METAL)
+        self.M.tube([A(*c) - x * .42 * size + A(0, 0, z) * size for z in (.80, 0, -.80)], [.09 * size, .12 * size, .09 * size], w, col, n=5, tip=.03 * size, base=True, mat=METAL)
+
     # -- the brush
     def brushed(self, s, col, count=70, seed=8):
         """Long strokes down a sheet of cloth, a little lighter and darker, as folds and wear."""
@@ -294,7 +306,7 @@ class Wardrobe:
             q = p * 1000
             spot = math.sin(q[0] * .031 + seed[0]) * math.sin(q[1] * .037 + seed[1]) * math.sin(q[2] * .029 + seed[2]) + .55 * math.sin(q[0] * .083 + q[2] * .071 + seed[0])
             k = 1 + rough * spot + .13 * n[2]
-            if sid in broad:
+            if sid in broad or sid in self.wide:
                 # A wide sheet is brushed all over instead, or its squares would show.
                 self.M.T[i] = (a, b, c, shade(col, 1 + .04 * spot), mat, soft, sid)
                 continue
