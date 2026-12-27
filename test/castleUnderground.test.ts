@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE } from '../src/castle/createCastle';
 import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player/measures';
+import { settle } from '../src/castle/wish';
 import { Sightlines } from '../src/castle/sight';
 import { isBuilt } from '../src/castle/storeys';
 import type { LightWell, Room } from '../src/floorplan/floorPlan';
@@ -15,6 +16,8 @@ const CASES: [string, RecipeRequest, number][] = [
   ['the demo’s castle', { ...VALLEY, floorsBelow: 1 }, 8], ['the demo’s with two floors', { ...VALLEY, floorsBelow: 2 }, 13], ['another with two', { ...VALLEY, floorsBelow: 2 }, 4],
   ['one across a river', { ...VALLEY, siteKind: 'river', floorsBelow: 2 }, 10], ['a plain one with two floors', { floorsBelow: 2 }, 3],
   ['a mirrored one', { symmetry: 'mirror', floorsBelow: 2 }, 9], ['one that turns by halves', { symmetry: 'halfTurn', floorsBelow: 2 }, 3],
+  // The page's own, where nothing is asked for.
+  ['one with stairs in its courts', settle({}, 13), 13], ['one with four mirrors', settle({}, 18), 18],
 ];
 
 /** Every place on the ground floor and below that is come to from the gate, looked for on a fine grid: the heights walked at in each cell, to the nearest half. */

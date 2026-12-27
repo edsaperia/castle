@@ -1,6 +1,6 @@
 # Buttresses, and flying buttresses to walk under
 
-Piers against the castle's outside walls, and arches from its tall walls over to piers beyond (Ed, 2026-12-26: "It's cool when there are flying buttresses on higher levels and you can walk under them on high up open paths"). The recipe asks for them: `buttresses` is `none`, `some` or `many`. It is none unless asked for, and the demo's recipe has some.
+Piers against the castle's outside walls, and arches from its tall walls over to piers beyond (Ed, 2026-12-26: "It's cool when there are flying buttresses on higher levels and you can walk under them on high up open paths"). The recipe asks for them: `buttresses` is `none`, `some` or `many`. It is none unless asked for, and the page's own recipe has some.
 
 | File | What it does |
 |---|---|

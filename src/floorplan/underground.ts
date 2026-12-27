@@ -24,9 +24,11 @@ const MOST = {
 /** So many ways of digging one part are tried before it is given up. */
 const TRIED = 40;
 /** Sizes in cells: the least and the most. A cell is about 12 m². */
-const CELLS = { crypt: [4, 10], cellar: [4, 7], storeRoom: [2, 3], passage: [3, 7], dip: [3, 13], sunkenFloor: 6 } as const;
+const CELLS = { crypt: [4, 10], cellar: [4, 7], storeRoom: [2, 3], passage: [3, 7], dip: [3, 13], sunkenFloor: 4 } as const;
 /** What is left of a chamber that gives up a corner for a stair. With `usual` rooms there are smaller ones. */
 const LEFT_OF_CHAMBER = 3;
+/** And of a court that has a house for one: 100 m². */
+const LEFT_OF_COURT = 9;
 /** A sunken hall has at least so many walls to the open, for its high windows. */
 const LIT_WALLS = 2;
 
@@ -69,7 +71,8 @@ class Digger {
   private readonly beside = new Map<string, Beside[]>();
   private readonly byPlace = new Map<string, string>();
   private readonly rng: Rng;
-  private readonly motions: readonly Motion[];
+  /** What takes a thing to each of its images. Where no whole set has a place, one is dug by itself, and this is only the first. */
+  private motions: readonly Motion[];
   /** Cells where nobody digs: over a river or a gorge, and next to it. */
   private readonly banks = new Set<string>();
   private readonly solid = new Set<string>();
@@ -110,11 +113,13 @@ class Digger {
     const below = this.plan.recipe.floorsBelow as 1 | 2;
     const most = MOST[below];
     // The hardest to find a place for first.
-    this.sendRouteDown(most.dips);
-    this.sinkHalls(most.sunkenHalls);
-    const parts = this.digParts(0, most.parts, () => this.shaftsFrom(1));
-    if (parts > 0) this.digParts(-1, most.deeper, () => this.shaftsFrom(0));
-    this.openWells(most.wells);
+    this.withImagesOrAlone(() => { this.sendRouteDown(most.dips); return this.dips.size > 0; });
+    this.withImagesOrAlone(() => { this.sinkHalls(most.sunkenHalls); return this.sunken.length > 0; });
+    // From a house in a court only where no room has space for a stair.
+    const hasParts = this.withImagesOrAlone(() => this.digParts(0, most.parts, () => this.shaftsFrom(1)) > 0)
+      || this.withImagesOrAlone(() => this.digParts(0, 1, () => this.shaftsFrom(1, false, 'courtyard')) > 0);
+    if (hasParts && most.deeper > 0) this.withImagesOrAlone(() => this.digParts(-1, most.deeper, () => this.shaftsFrom(0)) > 0);
+    this.withImagesOrAlone(() => { this.openWells(most.wells); return this.wells.length > 0; });
     const lowest = Math.min(1, ...this.rooms.map(({ floor }) => floor));
     return {
       ...this.plan, rooms: this.rooms, openings: this.openings, stairs: this.stairs, routes: this.routes,
@@ -189,6 +194,17 @@ class Digger {
     return `${(c - d) % 2 === 0 ? 'main' : 'gap'}:${c - d},${c + d}`;
   }
 
+  /** Digs a kind of thing with all its images, as the castle's symmetry has them; or, if nowhere has space for them all, without. */
+  private withImagesOrAlone(dig: () => boolean): boolean {
+    if (dig()) return true;
+    if (this.motions.length === 1) return false;
+    const { motions } = this;
+    this.motions = MOTIONS.none;
+    const isDug = dig();
+    this.motions = motions;
+    return isDug;
+  }
+
   /** Does something for a castle's part and for each of its images, or for none of them if one can't be had. */
   private forImages(put: (image: (cell: string) => string) => boolean, isGood: () => boolean = () => true): boolean {
     const before = { rooms: this.rooms, openings: this.openings, stairs: this.stairs, routes: this.routes, sunken: this.sunken, wells: this.wells, dips: new Set(this.dips) };
@@ -237,11 +253,13 @@ class Digger {
       const isAlong = on.length <= 1 && on.every((cell) => ['corridor', 'gateHall'].includes(this.in(upper, cell)!.kind) || isWayThrough(this.in(upper, cell)!)) && nextTo(head).every((cell) => cell === before || cell === foot);
       return isRoute && own.connection !== null && isSameWay(own.connection, this.in(upper, foot)?.connection ?? null) && isAlong;
     }
+    if (own.kind === 'courtyard') return !isRoute && from === own && this.in(upper, foot) === own && ways.length === 0 && this.hasSpaceForHouse(own, [head, foot]);
     if (own.kind !== 'chamber' || this.in(upper, foot) !== own) return false;
+    // A room that a route goes through can give up a corner of its own, to a stair that is come to in that room.
+    if (own.connection !== null && own !== from) return false;
     if (isRoute) {
-      // From a corridor, the gate hall, or a room that the route goes through, which can give up a corner of its own.
-      if (!['corridor', 'gateHall'].includes(from.kind) && !isWayThrough(from) || own.connection !== null && own !== from) return false;
-    } else if (!['corridor', 'greatHall', 'chamber', 'courtyard'].includes(from.kind) || own.connection !== null) return false;
+      if (!['corridor', 'gateHall'].includes(from.kind) && !isWayThrough(from)) return false;
+    } else if (!['corridor', 'greatHall', 'chamber', 'courtyard'].includes(from.kind) || this.routes.some((route) => route.some(({ floor, cell }) => floor === upper && (cell === head || cell === foot)))) return false;
     // A sunken hall's floor is lower than a stair's head.
     if (this.sunken.some(({ room }) => room === from.id || room === own.id)) return false;
     const left = own.cells.filter((cell) => cell !== head && cell !== foot);
@@ -249,13 +267,26 @@ class Digger {
     return ways.length === 0 && this.isConnected(left) && left.length >= (this.plan.recipe.roomSizes === 'usual' ? 1 : LEFT_OF_CHAMBER);
   }
 
+  /** Whether a small house for a stair can stand on two cells of a court, with room left to go all round the rest. */
+  private hasSpaceForHouse(court: Room, own: readonly string[]): boolean {
+    const left = court.cells.filter((cell) => !own.includes(cell));
+    const isOpen = own.every((cell) => this.isUnderSky(cell) && !this.isByOutsideStair(cell) && !this.wells.some((well) => well.cell === cell));
+    return isOpen && left.length >= LEFT_OF_COURT && this.spreadOpen(1, left[0], new Set(left)).size === left.length && !this.routes.some((route) => route.some(({ floor, cell }) => floor === 1 && own.includes(cell)));
+  }
+
+  /** Whether a stair up a wall of a court stands in a cell or next to it. */
+  private isByOutsideStair(cell: string): boolean {
+    const stairs = new Set(this.plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map((side) => side.cell)));
+    return stairs.has(cell) || this.beside.get(cell)!.some(({ id }) => stairs.has(id));
+  }
+
   private isSquare(cell: string): boolean {
     return this.cells.get(cell)!.cell.shape === 'tiltedSquare';
   }
 
   /** Every place for a stair down from a floor. */
-  private shaftsFrom(upper: number, isRoute = false): Shaft[] {
-    const heads = upper === 1 ? this.rooms.filter(({ kind, floor }) => kind === 'chamber' && floor === 1).flatMap(({ cells }) => cells)
+  private shaftsFrom(upper: number, isRoute = false, from: RoomKind = 'chamber'): Shaft[] {
+    const heads = upper === 1 ? this.rooms.filter(({ kind, floor }) => kind === from && floor === 1).flatMap(({ cells }) => cells)
       : [...this.cells.keys()].filter((cell) => this.isFree(upper, cell));
     return heads.flatMap((head) => this.beside.get(head)!.flatMap(({ id: before }) => {
       const foot = this.onFrom(before, head);
@@ -664,13 +695,12 @@ class Digger {
 
   /** Opens shafts from courts into the rooms right under them, one at most for each room. */
   private openWells(most: number) {
-    const stairs = new Set(this.plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map(({ cell }) => cell)));
     /** Whether people can still go everywhere in a court, past a well in the middle of one of its cells. */
     const leavesWay = (cell: string) => {
       const court = this.in(1, cell)!;
       const taken = new Set([cell, ...this.wells.map((well) => well.cell)]);
       const left = court.cells.filter((one) => !taken.has(one));
-      return left.length > 0 && this.isConnected(left) && this.waysThrough(1, cell).length === 0 && !stairs.has(cell) && this.beside.get(cell)!.every(({ id }) => !stairs.has(id));
+      return left.length > 0 && this.isConnected(left) && this.waysThrough(1, cell).length === 0 && !this.isByOutsideStair(cell);
     };
     const put = (cell: string): boolean => {
       const room = this.in(0, cell);

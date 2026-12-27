@@ -6,6 +6,7 @@ import { stairDeck, WALKWAY_REACH } from '../src/floorplan/walkways';
 import type { Point } from '../src/grid/grid';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { firstPlan } from '../src/castle/createCastle';
+import { settle } from '../src/castle/wish';
 import { gather, roomAt, spotKey, walkable, walks } from './helpers/floorPlans';
 import { countSeparatePaths } from './helpers/separatePaths';
 
@@ -196,5 +197,13 @@ describe('walkways and cloisters on a plan', () => {
       compared += walkways.length;
     }
     expect(compared).toBeGreaterThan(30);
+  });
+
+  it('leave every room a name of its own, where two cloisters are cut from one court', () => {
+    for (const seed of [131, 195]) {
+      const { rooms, cloisters } = firstPlan({ ...settle({}, seed), floorsBelow: 0 }, seed);
+      expect(cloisters.length).toBeGreaterThan(1);
+      expect(new Set(rooms.map(({ id }) => id)).size).toBe(rooms.length);
+    }
   });
 });
