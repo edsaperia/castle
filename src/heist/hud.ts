@@ -51,9 +51,9 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   face.id = 'heist-countdown';
   face.setAttribute('aria-live', 'off');
   face.hidden = true;
-  const [digits, plus] = [document.createElement('span'), document.createElement('span')];
-  [digits.className, plus.className] = ['heist-time', 'heist-added'];
-  face.append(digits, plus);
+  const [digits, plus, why] = ['heist-time', 'heist-added', 'heist-why'].map((name) => { const own = document.createElement('span'); own.className = name; return own; });
+  why.textContent = 'time for this scene';
+  face.append(digits, plus, why);
   page.append(face);
   let [faceShown, left] = ['', 0];
   let fading: ReturnType<typeof setTimeout> | undefined;
@@ -153,7 +153,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       const isLost = view.lost !== undefined && view.lost.ago < COUNTDOWN.shown && !(isAdded && view.added!.ago < view.lost.ago);
       // The first time, what it is for as well, and for longer.
       const isFirst = view.isFirst === true && view.added !== undefined && view.added.ago < FIRST_SHOWN;
-      const beside = isLost ? `−${view.lost!.seconds}` : isFirst ? `+${clockFace(view.added!.seconds)}: time for this scene` : isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      const beside = isLost ? `−${view.lost!.seconds}` : isFirst || isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      why.hidden = !isFirst || isLost;
       const key = `${clockFace(view.left)} ${beside} ${view.left <= COUNTDOWN.low}`;
       if (key === faceShown) return;
       // A new addition flies in, from below.

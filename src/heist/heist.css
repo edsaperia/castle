@@ -200,6 +200,23 @@
   font-size: 22px;
 }
 
+/* The first time, what it is: under it, for beside it are the directions. */
+#heist-countdown .heist-why {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding: 2px 8px 3px;
+  border-radius: 0 0 6px 6px;
+  background: rgb(36 32 28 / 72%);
+  color: #b9e3a8;
+  font: 14px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+#heist-countdown .heist-why[hidden] {
+  display: none;
+}
+
 #heist-countdown .heist-added.is-lost {
   color: #ffb3a0;
 }
