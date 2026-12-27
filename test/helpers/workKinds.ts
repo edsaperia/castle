@@ -5,3 +5,6 @@ export const WORK_KINDS: ReadonlySet<string> = new Set<FurnitureKind>([
   'Kitchen hearth', 'Bread oven', 'Work table', 'Pan rack', 'Water butt', 'Barrels', 'Sacks', 'Crates', 'Bottle rack', 'Ropes', 'Firewood',
   'Tall bookcase', 'Bookcase and ladder', 'Reading table', 'Stalls', 'Tack rail', 'Hay heap', 'Water trough', 'Cart', 'Straw',
 ]);
+
+/** What only a dungeon has, which only a castle built round a heist has. */
+export const DUNGEON_KINDS: ReadonlySet<string> = new Set<FurnitureKind>(['Cell bench', 'Wall chain', 'Gaoler table', 'Key board']);

@@ -5,6 +5,7 @@ import { designsOf, fitFurniture, type FurnitureKind, type Space } from '../furn
 import type { MaterialLibrary } from '../materials/library';
 import { canopyBed, dayBed, fourPoster, singleBed, truckleBed } from './beds';
 import { chest, consoleTable, desk, dresser, vanity, wardrobe } from './cabinets';
+import { cellBench, gaolerTable, keyBoard, wallChain } from './dungeon';
 import { inMetres, type FurnitureOptions, type Joinery, type Order } from './furnitureWork';
 import { cardTable, chessTable, globeOnStand } from './pastimes';
 import { bookcase, bookcaseAndLadder, readingTable } from './library';
@@ -21,6 +22,7 @@ const BUILDERS: Record<FurnitureKind, (order: Order) => Joinery> = {
   Barrels: barrels, Sacks: sacks, Crates: crates, 'Bottle rack': bottleRack, Ropes: ropes, Firewood: firewood,
   'Tall bookcase': bookcase, 'Bookcase and ladder': bookcaseAndLadder, 'Reading table': readingTable,
   Stalls: stalls, 'Tack rail': tackRail, 'Hay heap': hayHeap, 'Water trough': waterTrough, Cart: cart, Straw: strewnStraw,
+  'Cell bench': cellBench, 'Wall chain': wallChain, 'Gaoler table': gaolerTable, 'Key board': keyBoard,
 };
 
 /** The largest of a kind that fits a space, or nothing if none does. */

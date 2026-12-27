@@ -119,7 +119,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const floors = floorsFor(own, asked.ways, topology.floors);
     return own.map(({ id }, i) => [id, floors[i]] as const);
   }));
-  const taken = new Set([...stopRooms.values()].map(({ id }) => id));
+  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell')].map(({ id }) => id));
   const neighboursOf = (stop: CriticalStop) => {
     const own = asked.stops.filter(({ who }) => who === stop.who);
     const at = own.indexOf(stop);

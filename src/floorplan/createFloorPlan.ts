@@ -18,6 +18,7 @@ import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Latt
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { CLOSET, layRoomsOnRoutes } from './routeRooms';
+import { withDungeon } from './dungeon';
 import { digUnderground } from './underground';
 import { vary } from './vary';
 import { addWalkways } from './walkways';
@@ -174,7 +175,8 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   for (const { id, purpose } of asked.stops) if (!FOUND_LATER.has(purpose) && !dropped.has(id)) drop(id, 'There was no castle with all of it.');
   return withAnswer(createFloorPlan({ ...recipe, criticalRoute: null }, seed, { radius, searches, edge }), createTopology({ ...recipe, criticalRoute: null }, seed));
 
-  function withAnswer(plan: FloorPlan, topology: Topology): FloorPlan {
+  function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
+    const plan = asked.dungeon ? withDungeon(dug) : dug;
     const critical = answerCritical(plan, asked, topology, dropped);
     // Each is answered as it was asked.
     return { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };

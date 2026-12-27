@@ -58,6 +58,11 @@ const MAKINGS = {
   'Water trough': { designs: ['Stone'], widths: [1.7, 1.2], depth: 0.6, height: 0.6, front: 0.5 },
   Cart: { designs: ['With hay', 'Empty'], widths: [1.45], depth: 2.9, height: 1.5, lower: { Empty: 1.2 }, front: 0.35, isFree: true },
   Straw: { designs: ['Strewn'], widths: [2.4, 1.7], depth: 2.4, height: 0.03, front: 0, isFlat: true },
+  // A dungeon's.
+  'Cell bench': { designs: ['On chains'], widths: [1.7, 1.25], depth: 0.6, height: 1, front: 0.4 },
+  'Wall chain': { designs: ['With a tally'], widths: [0.9], depth: 0.12, height: 1.75, front: 0.4 },
+  'Gaoler table': { designs: ['With supper'], widths: [1.5, 1.15], depth: 1, height: 0.99, front: 0.35 },
+  'Key board': { designs: ['A ring of keys'], widths: [0.7], depth: 0.12, height: 1.75, front: 0.4 },
 } as const satisfies Record<string, Making>;
 
 export type FurnitureKind = keyof typeof MAKINGS;
@@ -69,7 +74,7 @@ export const isFlat = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Maki
 export const isFreeStanding = (kind: FurnitureKind): boolean => !!(MAKINGS[kind] as Making).isFree;
 
 /** Whether candles burn on it. */
-export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table';
+export const hasCandles = (kind: FurnitureKind, design: string): boolean => kind === 'Desk' || kind === 'Card table' || (kind === 'Console table' && design === 'Candlesticks') || kind === 'Reading table' || kind === 'Gaoler table';
 /** Whether a fire burns in it. */
 export const hasFire = (kind: FurnitureKind): boolean => kind === 'Kitchen hearth';
 

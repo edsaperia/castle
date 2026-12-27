@@ -38,8 +38,8 @@ export interface CriticalStop {
 const ROOM_OF: Record<WayIn, StopPurpose | null> = { 'over the wall': 'wall-walk', 'from above': null, 'in a chest': 'store room', underneath: 'cellar' };
 
 /** The same ask with what each way in means for its stop's room. */
-export const withWaysIn = ({ stops, ways }: CriticalRoute): CriticalRoute => ({
-  ways, stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
+export const withWaysIn = ({ stops, ways, dungeon }: CriticalRoute): CriticalRoute => ({
+  ways, ...(dungeon ? { dungeon } : {}), stops: stops.map((stop) => (stop.wayIn && ROOM_OF[stop.wayIn] ? { ...stop, purpose: ROOM_OF[stop.wayIn]! } : stop)),
 });
 
 /** The way from a stop to the same one's next. */
@@ -55,6 +55,8 @@ export interface CriticalWay {
 }
 
 export interface CriticalRoute {
+  /** Whether the castle is to have a dungeon, for whoever is caught. It is on nobody's route. */
+  dungeon?: boolean;
   stops: readonly CriticalStop[];
   ways: readonly CriticalWay[];
 }
