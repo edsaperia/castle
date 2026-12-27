@@ -50,6 +50,7 @@ import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
 import { climbing } from './minigames/climb/onPage';
+import { asksForCell } from './minigames/names';
 import { createMinigamePlay } from './minigames/play';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
@@ -361,6 +362,7 @@ async function build(seed: number) {
   // What is not asked for is left to the seed.
   const recipe = settle(wanted, seed);
   const isHeist = heistMode.isOn();
+  const isRoundHeist = isHeist || asksForCell(location.search);
   const own = ++latest;
   seedNow = seed;
   const began = performance.now();
@@ -379,7 +381,7 @@ async function build(seed: number) {
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
-    const planned = workshop.make('plan', { recipe, seed, isHeist }).then((plan) => {
+    const planned = workshop.make('plan', { recipe, seed, isHeist: isRoundHeist }).then((plan) => {
       // The plan may be of a seed after the one asked for.
       nameHouse(plan.seed, recipe.house);
       return plan;
@@ -394,7 +396,7 @@ async function build(seed: number) {
     const features = new Map(FEATURES.filter(({ paint }) => paint).map(({ name }) => [name, planned.then((plan) => workshop.make('paint', { feature: name, seed: plan.seed }))]));
     const land = planned.then((plan) => workshop.make('land', { recipe, plan }));
     for (const work of [land, ...features.values()]) work.catch(() => {});
-    const { solids, ...stone } = await workshop.make('stone', { recipe, seed, isHeist });
+    const { solids, ...stone } = await workshop.make('stone', { recipe, seed, isHeist: isRoundHeist });
     if (own !== latest) return;
     // All that the stone decides, at once, each on a thread of its own.
     const level = workshop.make('level', solids, { isGiven: true });
@@ -704,7 +706,7 @@ function walkAndDraw(now: number) {
       const pose = motion!.pose();
       fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
       minigames.draw(seconds, fox.pawsAt());
-    }
+    } else if (isInMinigame) minigames.draw(seconds, { x: own.x, y: own.y, z: own.z });
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));

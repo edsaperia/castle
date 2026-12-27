@@ -8,6 +8,7 @@ A clip that covers ground says how much in `goes` (metres in one time through), 
 ground, so that the feet stay where they are put. `loops` goes round.
 """
 import math
+import friends
 import numpy as np
 import fox_shape as F
 from acting import Actor, Taking, through, ease, hold as _hold, keys, lifted, repertoire, step, wave
@@ -791,3 +792,14 @@ def on_to_sill(t):
     grip(knee, edge - .200, .19).level_head((-4, 0, 0)).tail(-70, 0, 8, 0, tip=.35).cloth(14)
     end = crouch(0)
     return through(t, F.RIG, (0, hang_), (.16, dip), (.30, half), (.44, up), (.66, knee), (.94, end), (1, end))
+
+
+# ---------------------------------------------------------------- with another of them
+
+def _dress(a, t, glad, wag, bars=False):
+    a.tail(-44 + 26 * glad, 8, 17 + 4 * glad, 4, wag=wag, t=t, n=2, along=.07, tip=.35)
+    a.ears(8 - 8 * glad, 4)
+    return a.cloth(2 + 3 * max(0, glad), 0, .8, t)
+
+
+friends.add(clip, friends.Kin(F, lambda **k: Actor(F, **k), _dress, wide=.10, snout=(0, -.479, 1.40), girth=.15, arm=.437, squat=.36), stand)

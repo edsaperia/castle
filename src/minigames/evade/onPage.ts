@@ -123,7 +123,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
       const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds);
-      return isFirstPerson ? { ...at, isFirstPerson } : at;
+      return isFirstPerson ? { ...at, distance: 0 } : at;
     },
     get says() {
       const now = saysNow(run) ?? (run.time < HABIT ? habit : undefined);

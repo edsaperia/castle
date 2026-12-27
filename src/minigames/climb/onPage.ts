@@ -195,7 +195,7 @@ function feelingOf({ doing, grip, guard, spot, streak }: ClimbRun): Feeling {
   return streak > 1 ? 'sly' : 'alert';
 }
 
-function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & { run: ClimbRun } {
+function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   const run = startClimb(climb);
   const { wall } = climb;
   let view: ClimbView | undefined;
@@ -268,7 +268,6 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
     meterName: 'Grip',
     get seconds() { return run.time; },
     par: run.par,
-    isUnhurried,
     another: 'Another wall',
     counts: { clean: ['one clean spring', 'clean springs'], mistakes: ['one fall', 'falls'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
@@ -290,7 +289,7 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
 }
 
 /** A climb already laid, as the page plays it: the heist's opening. */
-export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own, true);
+export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own);
 
 export const climb: Minigame = {
   name: 'climb',
