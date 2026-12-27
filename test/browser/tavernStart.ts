@@ -63,8 +63,9 @@ await page.addInitScript(() => {
     // In the picture it is reached in, and after the next two.
     // The minigame's words, while the heist's own wait.
     const words = () => { const box = document.querySelector<HTMLElement>('#minigame')!; return { words: box.hidden ? '' : box.textContent, isFaded: false }; };
-    const atOnce = words();
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { w.onWall = { ...words(), atOnce: atOnce.words }; })));
+    const heist = document.querySelector<HTMLElement>('#heist')!;
+    const atOnce = { ...words(), heist: heist.hidden ? '' : heist.textContent };
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { w.onWall = { ...words(), atOnce: atOnce.heist }; })));
   });
 });
 const held = async (when: string) => console.log(`    graphics memory ${when}: ${(await page.evaluate(() => (window as any).graphicsHeld()) as { canvas: string; isThere: boolean; mb: number }[]).map(({ canvas, isThere, mb }) => `${canvas} ${mb} MB${isThere ? '' : ' (gone)'}`).join(', ')}`);
@@ -161,6 +162,7 @@ await page.touchscreen.tap(600, 200);
 await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.opening.stage), null, limit);
 await page.waitForTimeout(500);
 const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
+assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
 assert.match(onWall.words, /^Up the wall, and over the top\./);
 assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
 assert.equal(await page.isVisible('#heist'), false);
@@ -194,7 +196,8 @@ await page.evaluate(() => {
 });
 await page.waitForFunction(() => (window as any).castleChecks.opening.stage === 'over', null, limit);
 const climbed = await page.evaluate(() => (window as any).castleChecks.sounds.heard) as string[];
-assert.ok(climbed.length > 0, 'nothing is heard on the wall');
+// By the climb's own sounds, and not by the walk's as well.
+assert.ok(climbed.includes('leap') && climbed.includes('paws catch') && !climbed.includes('step on grass'), `heard on the wall: ${climbed.join(', ')}`);
 console.log(`    heard on the wall: ${[...new Set(climbed)].join(', ')}`);
 const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats[0].who) as string;
 if (first !== 'fox') {
