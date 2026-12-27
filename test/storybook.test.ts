@@ -20,7 +20,7 @@ import { placePlayer, type Player } from '../src/player/movement';
 const KNOWN = [
   { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.85, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
   { name: 'mouse', tall: [1.32, 1.4], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
-  { name: 'bat', tall: [1.4, 1.5], hips: 0.33, goes: { walk: 0.5, run: 1.3, creep: 0.62 }, holdsAt: 0.45, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
+  { name: 'bat', tall: [1.4, 1.5], hips: 0.33, goes: { walk: 0.76, run: 1.3, creep: 0.74 }, holdsAt: 0.45, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
 ] as const;
 
 it('knows every one of the crew that has a model file', () => expect(KNOWN.map(({ name }) => name)).toEqual(CREW.filter(({ model }) => model).map(({ name }) => name)));

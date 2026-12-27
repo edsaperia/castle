@@ -68,7 +68,7 @@ export interface Temper {
   readonly looks: Feeling;
   /** In a long fall: fear, unless it can fly. */
   readonly falls?: Feeling;
-  /** How quickly a jump takes over from what it was doing, a share a second: 16, unless there are wings to unfold. */
+  /** How quickly a jump and a landing take over from what it was doing, a share a second: 16, unless there are wings to unfold. */
   readonly leaps?: number;
   /** How fast the head turns to what it looks at, a share a second, and how long it is content to stand. */
   readonly turns: number;
@@ -384,7 +384,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       const isShort = clips[one.clip].seconds < 1;
       // It is over by degrees too, in its last part.
       if (one.at > (isShort ? 0.62 : 0.93)) one.isLeaving = true;
-      one.weight = ramp(one.weight, !one.isLeaving, one.isLeaving ? (isShort ? 0.2 : 0.3) : one.clip === 'land' || one.clip === 'over the edge' ? 0.07 : isShort ? 0.1 : 0.35);
+      one.weight = ramp(one.weight, !one.isLeaving, one.isLeaving ? (isShort ? 0.2 : 0.3) : one.clip === 'land' || one.clip === 'over the edge' ? 1.12 / (temper.leaps ?? 16) : isShort ? 0.1 : 0.35);
     }
     once = once.filter(({ isLeaving, weight }) => !isLeaving || weight > 0);
 

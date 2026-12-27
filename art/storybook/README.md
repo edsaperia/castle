@@ -1,6 +1,6 @@
 # The storybook crew's files
 
-These scripts make `src/crew/storybook/fox.glb` and `mouse.glb`: each animal's model, its skeleton, its clips and the shapes of its face. How the game plays them is in [docs/CREW.md](../../docs/CREW.md), *An animal from a model file*. Nothing here is part of the site.
+These scripts make `src/crew/storybook/fox.glb`, `mouse.glb` and `bat.glb`: each animal's model, its skeleton, its clips and the shapes of its face. How the game plays them is in [docs/CREW.md](../../docs/CREW.md), *An animal from a model file*. Nothing here is part of the site.
 
 ## Running them
 
@@ -23,8 +23,8 @@ After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as th
 | `crewkit.py` | The modelling kit: lofted shapes, a sculpted head, eyes with lids, paws, cloth that hangs, and `Pose`, which bends a skeleton. Any animal can use it. |
 | `guild.py`, `render.py` | Colours and pictures shared with the contest's drawings (issue #107). |
 | `acting.py` | What clips are made with: curves through keys, feet that stay where they are put, paws put on things, tail and cloth. |
-| `fox_shape.py`, `mouse_shape.py` | An animal: bones, body, clothes, faces (`FACES`), and what trails and hangs. |
-| `fox_moves.py`, `mouse_moves.py` | Its 29 clips, a function each. |
+| `fox_shape.py`, `mouse_shape.py`, `bat_shape.py` | An animal: bones, body, clothes, faces (`FACES`), and what trails and hangs. |
+| `fox_moves.py`, `mouse_moves.py`, `bat_moves.py` | Its 29 clips, a function each. |
 | `export.py` | Writes the file. |
 | `strip.py`, `measure.py` | Film strips, and measurements: into the floor or a wall, paws off a hold, feet that slip, and the fastest turn of any bone, which shows a joint that flips. |
 

@@ -171,6 +171,13 @@ def preen(t):
     return a
 
 
+def between(a, b, k):
+    """A direction `k` of the way from one to another, at one pace however far apart they are."""
+    a, b = unit(a), unit(b)
+    x = math.acos(max(-1, min(1, float(a @ b))))
+    return a if x < 1e-3 else (a * math.sin((1 - k) * x) + b * math.sin(k * x)) / max(math.sin(x), 1e-3)
+
+
 def blend(a, s, k, *ways, bend=(0, .1, 0)):
     """A wing part of the way from how it hangs to how it is spread."""
     sg = 1 if s == 'L' else -1
@@ -180,15 +187,17 @@ def blend(a, s, k, *ways, bend=(0, .1, 0)):
         # Both lengths of a rib, each from where it is now.
         was = [a.p.solved[f'{b}{i}{s}'][0] @ A(0, 0, -1) for b in ('rib', 'web')]
         for b, now, to in zip(('rib', 'web'), was, (out, unit(out + R @ A(sg * bend[0], bend[1], bend[2])))):
-            a.lay(f'{b}{i}{s}', lerp(now, to, k))
+            a.lay(f'{b}{i}{s}', between(now, to, k))
     return a
 
 
-def waddle(t, reach, duty, lift, drop, bounce, lean, sway, roll, twist, wide, yaw, land, push, tuck=40):
-    a = body(at=(sway * wave(t, -.02), 0, -drop - bounce * cos(t, .04, 2)), hips=(lean, -roll * wave(t, -.02), -twist * cos(t)))
+def waddle(t, reach, duty, lift, drop, bounce, lean, sway, roll, twist, wide, yaw, land, push, tuck=40, held=0.):
+    # held: how much it stays over each foot before it goes to the other.
+    over = lambda late: (1 + held) * wave(t, late) / math.sqrt(1 + (held * (2 + held)) * wave(t, late) ** 2)
+    a = body(at=(sway * over(.02), 0, -drop - bounce * cos(t, .10, 2)), hips=(lean, -roll * over(.02), -twist * cos(t)))
     p = a.p
-    p.rots['spine'] = euler(0, -roll * .5 * wave(t, .02), twist * .4 * cos(t))
-    p.rots['chest'] = euler(0, -roll * .3 * wave(t, .06), twist * .4 * cos(t))
+    p.rots['spine'] = euler(0, -roll * .3 * over(.06), twist * .4 * cos(t))
+    p.rots['chest'] = euler(0, roll * .25 * over(.10), twist * .4 * cos(t))
     p.solved = None
     p.solve()
     for side, ph in (('L', t), ('R', t + .5)):
@@ -197,27 +206,28 @@ def waddle(t, reach, duty, lift, drop, bounce, lean, sway, roll, twist, wide, ya
     return a
 
 
-WALK, RUN, CREEP = .50, 1.30, .62
+WALK, RUN, CREEP = .76, 1.30, .74
 
 
-@clip('walk', WALK / 1.4, 20, loops=True, goes=WALK)
+@clip('walk', WALK / 1.4, 32, loops=True, goes=WALK)
 def walk(t):
-    """All side to side and hardly any forward, toes in, with the hem held out of the way in both paws and the head held high."""
-    duty = .54
-    a = waddle(t, m(WALK) * duty, duty, .030, .022, .008, 2, .034, 13, 9, .060, -16, 4, 34)
+    """All side to side: it throws itself from one foot to the other, toes in, hangs there a moment with its cloak filling, and goes over to
+    the other. The hem is held out of the way in both paws and the head held high."""
+    duty = .38
+    a = waddle(t, m(WALK) * duty, duty, .034, .046, -.014, 2, .052, 17, 12, .064, -16, 4, 38, 34, held=.55)
     a.level_head((-7 + 1.5 * cos(t, .15, 2), 5 * wave(t, .06), 0), .85)
     for s, sg in (('L', 1), ('R', -1)):
         clasped(a, s, out=.02, up=.012 * sg * wave(t, .1))
     a.curl(.5)
     a.swivel((6 + 6 * cos(t, .2, 2), 2), (6 + 6 * cos(t, .3, 2), 2), 5 * cos(t, .35, 2))
-    return a.cloak(.45, .45, sway=(.050 * wave(t, .16), .035, 0), hem=.085, full=1.05)
+    return a.cloak(.45, .45, sway=(.075 * wave(t, .14), .035, .02 * cos(t, .30, 2)), hem=.085, full=1.08)
 
 
 @clip('run', RUN / 3.5, 32, loops=True, goes=RUN)
 def run(t):
     """Bad steps that the air keeps taking away from it: the wings beat once for each pair, and between them it is nearly flying."""
     duty = .22
-    a = waddle(t, m(RUN) * duty, duty, .022, .022, -.024, 24, .012, 5, 7, .050, -8, 2, 36, 34)
+    a = waddle(t, m(RUN) * duty, duty, .024, .040, -.020, 24, .012, 5, 7, .050, -8, 2, 34, 34)
     a.level_head((-3 + 3 * cos(t, .3, 2), 0, 0), .9)
     beat = wave(t, .04)                 # up at 1, down at -1
     late = wave(t, .16)
@@ -234,7 +244,7 @@ def hiding(a, y=0., look=0.):
     """One wing drawn up before its face, to look over; the other let hang behind."""
     p = a.p
     o = p.solved['chest'][1]
-    a.hand('L', (-.055, o[1] - .285 + y, o[2] + .165), (1, -.35, .1), (-1, 0, .1), (0, 1, 0), of='world')
+    a.hand('L', (-.060, o[1] - .275 + y, o[2] + .300), (1, -.25, .25), (-1, 0, .1), (0, 1, 0), of='world')
     a.hand('R', (.250, o[1] + .02, o[2] - .02), (.6, .8, 0), (.5, .3, -.8), (0, .3, -1), of='world')
     a.curl(.45, .1)
     return a
@@ -242,9 +252,9 @@ def hiding(a, y=0., look=0.):
 
 def screen(a, sway=0., hem=.075):
     """The cloak as it hangs from those paws: the left wing across its front."""
-    a.cloak(.1, .50, sway=(.6 * sway, .04, 0), hem=hem, start=(-3, -58), billow=.17)
+    a.cloak(.1, .50, sway=(.6 * sway, .05, 0), hem=hem, start=(-3, -58), billow=.19)
     p = a.p
-    for i, (x, y) in enumerate(((.20, .24), (.27, .04), (.20, -.22), (-.03, -.31), (-.24, -.25))):
+    for i, (x, y) in enumerate(((.20, .24), (.27, .04), (.25, -.17), (.06, -.33), (-.31, -.22))):
         top = p.solved[f'rib{i}L'][1]
         end = p.solved['root'][1] * A(1, 1, 0) + A(x + sway, y, hem)
         while np.linalg.norm(end - top) < F.RIB_LONG[i] * .97:
@@ -262,11 +272,11 @@ def crouch(t):
     b = wave(t, 0, 2)
     l = float(keys(t, (0, 0), (.20, 0), (.25, 1), (.50, 1), (.56, 0), (1, 0), loop=True))
     y = float(keys(t, (0, -16), (.34, -16), (.46, 20), (.80, 20), (.92, -16), (1, -16)))
-    a = body(at=(0, .030, -.088 + .002 * b), hips=(24, 0, 0), spine=(8, 0, 0), chest=(8, 0, -8), neck=(-6, 0, 0))
-    a.foot('L', .090, -.050, 0, 0, 4, 28).foot('R', .085, .050, 0, 24, 4, 28)
+    a = body(at=(0, .020, -.142 + .002 * b), hips=(12, 0, 0), spine=(8, 0, 0), chest=(10, 0, -8), neck=(-6, 0, 0))
+    a.foot('L', .100, -.045, 0, 0, 8, 44).foot('R', .095, .035, 0, 20, 8, 44)
     a.level_head((-2 + .6 * b, 5, y), .95)
     hiding(a)
-    a.swivel((0, 30 * l), (0, 34 * (1 - l) - 8))
+    a.swivel((26 - 22 * l, 30 * l), (4 + 22 * l, 34 * (1 - l) - 8), 8)
     return screen(a)
 
 
@@ -274,7 +284,7 @@ def crouch(t):
 def creep(t):
     """On tiptoe, very tall steps, wing before its face like a villain in a play."""
     duty = .60
-    a = waddle(t, m(CREEP) * duty, duty, .075, .052, .012, 17, .020, 5, 7, .056, 2, -6, 40, 34)
+    a = waddle(t, m(CREEP) * duty, duty, .072, .066, .014, 10, .030, 8, 8, .056, 2, -6, 40, 34, held=.3)
     a.level_head((-3 + 3 * cos(t, .2, 2), 5 * wave(t, .1), -7), .95)
     hiding(a, .008 * cos(t, .1, 2))
     a.swivel((-2, 22 + 12 * wave(t, .1)), (-2, 22 - 12 * wave(t, .1)))
@@ -380,11 +390,11 @@ def fall(t):
     return a
 
 
-@clip('land', .66, 22)
+@clip('land', .76, 24)
 def land(t):
     """Down on one knee, or nearly, with the wings closing round it like a curtain; and up out of it like the same curtain going up."""
     k = float(keys(t, (0, .4), (.20, 1), (.42, .92), (1, 0)))
-    open_ = 1 - ease(t / .42)
+    open_ = 1 - ease(t / .58)
     a = body(at=(0, .020 * k, -.110 * k - .008), hips=(24 * k, 0, 0), spine=(8 * k, 0, 0), chest=(12 * k - 4, 0, 0), neck=(-4 * k, 0, 0))
     a.foot('L', .085, -.050 * k - .01, 0, 0, 2, 26 * k).foot('R', .078, .055 * k, 0, 30 * k, 2, 14 * k)
     a.level_head((14 * k - 6 * (1 - k), 0, 0), .85)
@@ -463,7 +473,7 @@ def under(t, going):
     a.swivel((-6, 4), (-6, 4), -4)
     # Wrapped as its chest has it, whichever way up that is.
     for s in 'LR':
-        a.fan(s, (.10, .42, -1), (.42, .26, -1), (.34, .02, -1), (.24, -.16, -1), (-.05, -.16, -1), bend=(-.30, -.32, 0))
+        a.fan(s, (.12, .40, -1), (.36, .26, -1), (.22, .04, -1), (.10, -.06, -1), (-.22, -.04, -1), bend=(-.55, -.50 if s == 'L' else -.46, 0))
     return a
 
 
@@ -496,8 +506,8 @@ def roping(t, going, pulled=0.):
         lift = lifted(u, duty) * going
         a.hand(q, (.040 + .03 * lift, .012 + .02 * lift, GRIP + (.038 if q == 'L' else -.038) + r * hold(u, duty)), (1, .35, -.35), (-.42, -.95, .30), (-.95, .35, 0), of='world')
     y = .015 + .20 * pulled
-    a.leg('L', (.040, y - .012 * kick, GRIP - .850 + .045 * kick + .04 * pulled), (.9, -1, .2), euler(8 + 46 * pulled, 0, -26))
-    a.leg('R', (-.040, y + .014 - .012 * kick, GRIP - .890 + .045 * kick + .01 * pulled), (-.9, -1, .2), euler(8 + 50 * pulled, 0, 26))
+    a.leg('L', (.040, y - .012 * kick, GRIP - .790 + .050 * kick + .04 * pulled), (.9, -1, .2), euler(-14 + 60 * pulled, 0, -34))
+    a.leg('R', (-.040, y + .014 - .012 * kick, GRIP - .835 + .050 * kick + .01 * pulled), (-.9, -1, .2), euler(-14 + 64 * pulled, 0, 34))
     a.curl(.95)
     back = .30 + 1.5 * pulled
     for s, sg in (('L', 1), ('R', -1)):
@@ -580,12 +590,12 @@ def aim(t):
     b = wave(t) * .5
     a = upright(b, 0, 3)
     a.foot('L', .085, .050, 0, 0, 12, 6).foot('R', .080, -.060, 0, 0, 2, 6)
-    a.hand('R', (.050, -.330, SHOULDER + .045 + .003 * b), (1, .4, -.5), (0, -1, 0), (-.6, 0, -.8), of='world')
+    a.hand('R', (.085, -.345, SHOULDER + .105 + .003 * b), (1, .4, -.5), (0, -1, 0), (-.6, 0, -.8), of='world')
     a.hand('L', (.330, .090, .600), (.3, .9, -.5), (.6, .6, -.1), (0, .2, -1))
     a.curl(.3, .10)
     a.level_head((2, 6, 4), 1)
     a.swivel((10, 12), (2, 0))
-    a.cloak(.8, .55, sway=(0, .03, 0))
+    a.cloak(.8, 1.15, sway=(0, .03, 0))
     return blend(a, 'L', .55, (.12, .75, -.9), (.45, .85, -.8), (.70, .85, -.6), (.85, .85, -.4), (.95, .75, -.2))
 
 
@@ -598,12 +608,12 @@ def shot(t):
     p.solved = None
     p.solve()
     a.foot('L', .085, .050, 0, 0, 12, 6).foot('R', .080, -.060, 0, 0, 2, 6)
-    a.hand('R', (.050, -.330 + .03 * k, SHOULDER + .045 + .06 * k), (1, .4, -.5), (0, -1, .5 * k), (-.6, 0, -.8), of='world')
+    a.hand('R', (.085, -.345 + .03 * k, SHOULDER + .105 + .06 * k), (1, .4, -.5), (0, -1, .5 * k), (-.6, 0, -.8), of='world')
     a.hand('L', (.330, .090, .600), (.3, .9, -.5), (.6, .6, -.1), (0, .2, -1))
     a.curl(.3, .10)
     a.level_head((2 - 4 * k, 6, 4), 1)
     a.swivel((10 + 14 * k, 12), (2 + 14 * k, 0), 8 * k)
-    a.cloak(.8, .55, sway=(0, .03 + .03 * k, 0))
+    a.cloak(.8, 1.15, sway=(0, .03 + .03 * k, 0))
     return blend(a, 'L', .55 + .2 * k, (.12, .75, -.9), (.45, .85, -.8), (.70, .85, -.6), (.85, .85, -.4), (.95, .75, -.2))
 
 
@@ -614,7 +624,7 @@ def throw(t):
     a = body(at=(-.02 * out, -.045 * out, -.030 * out - .008), hips=(8 * out - 1, 0, 12 * out), spine=(4 * out, 0, 10 * out), chest=(-5 - 4 * out, 0, 16 * out), neck=(2, 0, 0))
     a.foot('R', .078, .015 - .125 * out, .022 * math.sin(math.pi * min(1, t / .2)) + .022 * math.sin(math.pi * max(0, min(1, (t - .62) / .26))), 0, 4).foot('L', .080, -.02 + .070 * out, 0, 26 * out, 8)
     a.level_head((-8 * out, -4 * out, -8 * out), .95)
-    a.hand('R', lerp(A(.085, -.230, .520), A(.235, -.330, .740), out), (1, .4, -.6), lerp(A(-.45, -.9, .3), A(.35, -.9, .35), out), lerp(A(-.6, .4, 0), A(-.4, 0, .9), out))
+    a.hand('R', lerp(A(.085, -.230, .520), A(.290, -.290, .830), out), (1, .4, -.6), lerp(A(-.45, -.9, .3), A(.35, -.9, .35), out), lerp(A(-.6, .4, 0), A(-.4, 0, .9), out))
     clasped(a, 'L')
     a.curl(.5, .5 * (1 - ease(t / .12)) + .05)
     a.swivel((12 * out, 0), (12 * out, 0), 6 * out)
@@ -648,9 +658,9 @@ def sit(t):
     seat = m(.46) + .065
     a = body(at=(0, .02, seat - HIP), hips=(-6 + 12 * lean, 0, 0), spine=(4, 0, 6 * lean), chest=(-3 - .8 * b + 5 * lean, -5 * lean, 10 * lean), neck=(2, 0, 0), head=(-4 - 6 * lean, 6 - 12 * lean, -10 + 26 * lean))
     for q, sg in (('L', 1), ('R', -1)):
-        a.leg(q, (sg * .072, -.155 + .012 * sg * wave(t, 0, 3) * (1 - lean), seat - .135), (0, -1, .6), euler(4 + 10 * sg * wave(t, .05, 3) * (1 - lean), 0, -sg * 12))
+        a.leg(q, (sg * .110, -.185 + .012 * sg * wave(t, 0, 3) * (1 - lean), seat - .100), (sg * .5, -1, 1.1), euler(4 + 10 * sg * wave(t, .05, 3) * (1 - lean), 0, -sg * 12))
     clasped(a, 'R', up=.01)
     a.hand('L', lerp(A(.085, -.205, .565), A(.150, -.265, .560), lean), (1, .2, -.6), (-.5, -.6, .4), (-.3, .7, .1))
     a.curl(.5)
     a.swivel((2, 4 + 34 * l), (3, 10 * lean))
-    return a.cloak(.30, .20, sway=(0, .02, 0), hem=.12)
+    return a.cloak(1.05, .90, sway=(0, .05, 0), hem=.12, full=1.15)
