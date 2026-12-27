@@ -16,6 +16,7 @@ export function createEchoEars(run: EchoRun): (animal: string) => HeardAt[] {
       if (kind === 'rises') add('leap', 0.8, 0.8);
       else if (kind === 'cries') add('breath out', 0.7, 2);
       else if (kind === 'rings') add('clean spring', 0.8, hangs ? 1.5 : 0.75);
+      else if (kind === 'nears') add('clean spring', 0.3, 2);
       else if (kind === 'dips' || kind === 'climbs') add('leaves', 0.35, kind === 'dips' ? 0.8 : 1.1);
       else if (kind === 'past') add('clean spring', isClose ? 0.7 : 0.4, pitchOf(row) * 0.75);
       else if (kind === 'brushes') add('paws scrabble', 1, hangs ? 1.4 : 0.8);

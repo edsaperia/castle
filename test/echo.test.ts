@@ -86,6 +86,18 @@ describe('the echo', () => {
     expect(run.result!.quality).toBeLessThan(plays(startEcho(courseOf(3)!)).result!.quality - 0.09);
   });
 
+  it('says in the dark that the next thing comes, a second before it does', () => {
+    const run = plays(startEcho(courseOf(2)!), 0.9);
+    const { happenings, passed } = run;
+    const near = happenings.filter(({ kind }) => kind === 'nears');
+    expect(near.map(({ thing }) => thing)).toEqual(run.course.things.map((_, i) => i));
+    // As he gathers speed again after a cry he is a little longer about it.
+    for (const { thing, at } of near) {
+      expect(passed[thing!]!.at - at).toBeGreaterThan(0.85);
+      expect(passed[thing!]!.at - at).toBeLessThan(1.6);
+    }
+  });
+
   it('is worth more for one who changes late', () => {
     const [early, late] = [plays(startEcho(courseOf(1)!), 2.6), plays(startEcho(courseOf(1)!), 1.45)];
     expect([early.brushes, late.brushes]).toEqual([0, 0]);
