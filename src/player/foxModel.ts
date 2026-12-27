@@ -100,7 +100,7 @@ function parts(): Part[] {
   add('chest', 'leather', blob(0.2, 0.06, 0.13, 0, 0.17, 0, 8, 4));
   // The crossbow's strap, across the chest from the right shoulder, and the crossbow (#72's own shape) on the back.
   add('chest', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(-0.62).translate(0, 0.06, -0.176));
-  add('chest', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(0.62).translate(0, 0.06, 0.29));
+  add('slung', 'leatherDark', new THREE.BoxGeometry(0.04, 0.46, 0.012).rotateZ(0.62).translate(0, 0.06, 0.29));
   add('slung', 'own', crossbowShape().scale(METRES_PER_UNIT, METRES_PER_UNIT, METRES_PER_UNIT).rotateX(Math.PI / 2).translate(0, -0.05, 0.31));
   // Raised to the right shoulder, the butt at the shoulder and the bow ahead, aimed along the bone.
   add('raised', 'own', crossbowShape().scale(METRES_PER_UNIT, METRES_PER_UNIT, METRES_PER_UNIT).translate(0, -0.02, -0.17));
