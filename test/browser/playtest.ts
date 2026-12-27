@@ -28,6 +28,8 @@ await page.goto(`${site}?heist&slack=900&seed=${seedText}&time=noon&season=summe
 const limit = { timeout: 300_000 };
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
+// The keys' help is for the first look; a playtester moves by command.
+await page.addStyleTag({ content: '#help { display: none !important; }' });
 
 // Into the gate hall, facing on into the castle from the gate: the walk up the road is not what is being tried.
 await page.evaluate(() => {
