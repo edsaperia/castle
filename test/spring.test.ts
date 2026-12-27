@@ -12,7 +12,9 @@ import { NAMES } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheBars, comingOut, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { nameRooms } from '../src/heist/places';
+import { kindOf } from '../src/heist/beats';
+import { bearing, sideWords } from '../src/heist/guide';
+import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
@@ -56,9 +58,9 @@ describe('the ask', () => {
   });
 });
 
-// Of each: the first seed, and those whose way to the jail was once shut: by an outside stair, and by goods in the jail's
-// own doorway. 240 seeds were tried when it was made, and all of them have their jail (docs/HEIST.md).
-describe.each([[0, 1], [0, 9], [1, 12], [1, 24], [2, 1], [2, 9], [2, 24]] as const)('campaign castle %i, seed %i', (which, seed) => {
+// Of each: the first seed, and those whose way to the jail an outside stair in a court would shut (Belfry Crag 11 and
+// Houndsmoor 32), with others. 240 seeds were tried when it was made, and all of them have their jail (docs/HEIST.md).
+describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
   const { frees, recipe: wish } = FIRST_THREE[which];
   const recipe = settle(wish, seed);
   let planned: Planned;
@@ -201,6 +203,13 @@ function wayOver(level: Level, { x, y, z }: Player, [toX, toY]: Point): Waypoint
 }
 
 describe('the words of it', () => {
+  it('say which door the keys are for, as the player stands', () => {
+    const friend = { who: 'bat', cell: 1, by: 'keys', node: 0 } as const;
+    const act = (door?: string) => kindOf('spring').act({} as NamedRoom, undefined, friend, door);
+    expect(act()).toBe('find the keys, and let Bat out');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('you have the keys. Now Bat’s door, on your left');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('you have the keys. Now Bat’s door, behind you');
+  });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {

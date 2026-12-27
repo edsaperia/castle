@@ -22,7 +22,7 @@ import type { MinigamePlay } from '../minigames/play';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
-import { bearing, guideOn, type Cue, type Guiding } from './guide';
+import { bearing, guideOn, sideWords, type Cue, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
@@ -326,6 +326,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!whispered.has(who)) line = { who, words: WHISPERS[who] };
       whispered.add(who);
     }
+  }
+
+  /** With the keys in hand, where the door is that they are for, as the player stands: there may be other cells. */
+  function doorFrom({ friend }: Beat, { x, z, yaw }: Player): string | undefined {
+    const dungeon = castle?.dungeon;
+    if (!friend || !dungeon?.keys.isTaken) return undefined;
+    const { door } = dungeon.cells[friend.cell];
+    return sideWords(bearing({ x, y: -z }, yaw, { x: door.x, y: -door.z }));
   }
 
   /** Holding on to the bars, until the door begins to go; and to whoever they see, waving through them. */
@@ -901,7 +909,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       let setting: Guiding | undefined;
       if (clock.state === 'running' || (clock.state === 'waiting' && playing && before === undefined)) {
         const beat = plan.beats[clock.beat];
-        const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item, beat.friend, castle.dungeon?.keys.isTaken);
+        const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
         const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, clock.state === 'running' ? guiding : undefined, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
         if (clock.state === 'running') guiding = told.state;
