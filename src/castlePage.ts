@@ -22,6 +22,7 @@ import { createFoxMotion, type FoxMotion } from './player/foxMotion';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { LIMITS, type ViewKind } from './player/settings';
+import { setUpTurnedSliders } from './player/turnedSliders';
 import { createWalk, type View, type Walk } from './player/walk';
 import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
@@ -297,6 +298,7 @@ for (const name of ['look', 'move'] as const) {
     show();
   });
 }
+setUpTurnedSliders(element('#sensitivities'), page);
 const invertUp = element<HTMLInputElement>('#invert-up');
 invertUp.checked = settings.isUpInverted;
 invertUp.addEventListener('change', () => set({ isUpInverted: invertUp.checked }));

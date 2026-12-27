@@ -352,7 +352,19 @@ body:has(#diagnostic) #making {
   margin: 0;
   accent-color: #4d463c;
   /* Up and down still scrolls the panel. */
-  touch-action: var(--pan-up-and-down);
+  touch-action: pan-y;
+}
+
+/* On a page drawn sideways the sliders are moved by src/player/turnedSliders.ts. A browser counts the ways of a drag by the
+   glass, so there the page's up and down is across. The same words as in walkPage.css. */
+@media (pointer: coarse) and (orientation: portrait) {
+  #sensitivities {
+    touch-action: pan-x;
+  }
+
+  #sensitivities input[type='range'] {
+    pointer-events: none;
+  }
 }
 
 #view-kind .tick,

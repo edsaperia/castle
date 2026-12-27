@@ -7,8 +7,6 @@
   --safe-right: env(safe-area-inset-right);
   --safe-bottom: env(safe-area-inset-bottom);
   --safe-left: env(safe-area-inset-left);
-  /* A browser counts these by the screen, not by the page as it is turned. */
-  --pan-up-and-down: pan-y;
 }
 
 body {
@@ -149,29 +147,28 @@ body #controls {
    the top of the phone to the left. The same words are in src/player/drawnPage.ts, which finds a touch on the turned page. */
 @media (pointer: coarse) and (orientation: portrait) {
   :root {
-    --drawn-wide: 100cqh;
-    --drawn-high: 100cqw;
+    --drawn-wide: 100dvh;
+    --drawn-high: 100dvw;
     --safe-top: env(safe-area-inset-right);
     --safe-right: env(safe-area-inset-bottom);
     --safe-bottom: env(safe-area-inset-left);
     --safe-left: env(safe-area-inset-top);
-    --pan-up-and-down: pan-x;
   }
 
-  /* As large as what is fixed to the screen, and what the lengths above are shares of. */
+  /* As large as what is fixed to the screen, which `body` is then sized by exactly: a phone's `dvh` may leave out its status bar. */
   html {
     position: fixed;
     inset: 0;
     container-type: size;
   }
 
-  /* All that is fixed to the page is fixed to this, and turns with it. */
-  body {
+  /* All that is fixed to the page is fixed to this, and turns with it. `:root` makes it outrank style.css, as above. */
+  :root body {
     position: absolute;
     top: 0;
     left: 100%;
-    width: var(--drawn-wide);
-    height: var(--drawn-high);
+    width: 100cqh;
+    height: 100cqw;
     transform: rotate(90deg);
     transform-origin: 0 0;
   }

@@ -2,6 +2,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TURNED_WHERE, turnedPlace } from '../src/player/drawnPage';
+import { sliderValue } from '../src/player/turnedSliders';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 const sheetsOf = (page: string) => [...read(page).matchAll(/rel="stylesheet" href="\/([^"]+)"/g)].map(([, file]) => file);
@@ -17,6 +18,7 @@ describe('a page drawn sideways', () => {
 
   it('is turned by the stylesheet exactly where the controls think it is', () => {
     expect(read('src/walkPage.css')).toContain(`@media ${TURNED_WHERE} {`);
+    expect(read('src/castlePage.css')).toContain(`@media ${TURNED_WHERE} {`);
     for (const page of TURNED_PAGES) expect(sheetsOf(page)).toContain('src/walkPage.css');
   });
 
@@ -33,5 +35,13 @@ describe('a page drawn sideways', () => {
       .filter((line) => !/^ +--(safe|drawn)-\w+: /.test(line) && !/^\s*(\/\*|from the)/.test(line))
       .filter((line) => /env\(safe-area|\d[sld]?v(w|h|min|max)\b/.test(line)).map((line) => `${file}: ${line.trim()}`));
     expect(found).toEqual([]);
+  });
+});
+
+describe('a slider on a page drawn sideways', () => {
+  it('is at its ends when the finger is, or past them, and half way in the middle', () => {
+    const slider = { left: 100, right: 216 };
+    const at = (x: number) => sliderValue(x, slider, 16, 25, 300);
+    expect([at(0), at(108), at(158), at(208), at(400)]).toEqual([25, 25, 162.5, 300, 300]);
   });
 });
