@@ -55,7 +55,7 @@ const HILLS = [[718, 500, 66, 34], [1176, 500, 50, 30], [430, 560, 10, 30], [125
 /** The coast, from the foot of the sheet to the foot of the sheet, with two bays. */
 const COAST = places(424, 723, 452, 712, 500, 706, 560, 712, 612, 692, 646, 646, 660, 596, 694, 562, 742, 550, 788, 570, 804, 616, 816, 664, 860, 692, 930, 686, 1000, 694, 1062, 688, 1094, 650, 1086, 606, 1112, 560, 1166, 540, 1218, 558, 1240, 608, 1232, 656, 1246, 694, 1300, 704, 1360, 712, 1392, 723);
 /** The river, from the snow to the sea, under the bridge that a castle is on. */
-const RIVER = places(1062, 214, 1052, 262, 1068, 310, 1046, 366, 1052, 416, 1018, 462, 1002, 512, 1010, 548, 1046, 572, 1076, 594, 1095, 606);
+const RIVER = places(1062, 214, 1052, 262, 1068, 310, 1046, 366, 1052, 416, 1010, 462, 981, 512, 984, 546, 1016, 566, 1066, 586, 1095, 606);
 
 /** Which of it is known: a drawing for each, and its place. */
 const seen = (lie: Lie, all: readonly Place[], draw: (place: Place, i: number) => string, room: number) => all
@@ -101,7 +101,7 @@ function compass(): string {
 const ship = () => shape(-17, -4, 17, -6, 11, 4, -11, 4) + line(-5, -4, -5, -32) + line(7, -5, 7, -26) + blob(-5, -30, 6, -26, 5, -14, -5, -11) + blob(7, -24, 16, -20, 15, -12, 7, -9) + faintBend(-24, 6, -12, 4, 0, 7, 12, 4, 25, 7);
 
 /** The stones by the road, and whose stretch of it each is on. */
-const MILESTONES: readonly (readonly [whose: number, x: number, y: number, says: string])[] = [[0, 74, 646, 'I'], [1, 236, 484, 'II'], [2, 402, 522, 'III'], [3, 618, 538, 'IV'], [4, 806, 512, 'V'], [5, 1068, 508, 'VI'], [6, 1290, 500, 'VII']];
+const MILESTONES: readonly (readonly [whose: number, x: number, y: number, says: string])[] = [[0, 74, 646, 'I'], [1, 236, 484, 'II'], [2, 402, 522, 'III'], [3, 618, 538, 'IV'], [4, 806, 512, 'V'], [5, 1068, 508, 'VI'], [6, 1272, 492, 'VII']];
 const milestone = (says: string) => shape(-9, 8, -9, -7, -5, -13, 4, -13, 9, -7, 9, 8) + faint(-14, 9, 14, 9) + `<text class="stone" y="3">${says}</text>`;
 /** The title, on a ribbon, and how far things are. */
 const title = () => {
@@ -120,7 +120,7 @@ const NAMES: readonly (readonly [whose: number, words: string, kind: string, alo
   [4, 'River Itch', 'sea-name is-small', [1090, 330, 1092, 390, 1066, 462]],
   [4, 'The Unsalted Sea', 'sea-name', [830, 718, 950, 712, 1080, 718]],
   [5, 'The Cold Shoulders', 'land-name', [790, 208, 896, 204, 1010, 212]],
-  [6, 'Somebody Else’s Mountains', 'land-name is-small', [1336, 210, 1460, 217, 1588, 207]],
+  [6, 'Somebody Else’s Mountains', 'land-name is-small', [1336, 203, 1460, 210, 1588, 200]],
 ];
 
 /** What is said of those not known yet. */

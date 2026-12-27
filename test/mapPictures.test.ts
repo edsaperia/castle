@@ -52,6 +52,17 @@ describe.each(CASTLES.map((castle) => [castle.name, castle] as const))('on the m
   });
 });
 
+it('each castle is plainly larger than the one before it, wider or higher and never less', () => {
+  const sizes = CASTLES.map((castle) => { const { left, right, top } = reachOf(CASTLE_PICTURES[castle.id].castle().replace(/<path class="(?:ink is-(?:fine|water)|sea)"[^>]*>/g, '')); return { wide: right - left, high: -top }; });
+  for (const [i, { wide, high }] of sizes.slice(1).entries()) {
+    expect(wide, CASTLES[i + 1].name).toBeGreaterThan(sizes[i].wide * 0.97);
+    expect(high, CASTLES[i + 1].name).toBeGreaterThan(sizes[i].high);
+    expect(wide * high, CASTLES[i + 1].name).toBeGreaterThan(sizes[i].wide * sizes[i].high * 1.1);
+  }
+  expect(sizes[6].wide).toBeGreaterThan(sizes[0].wide * 2);
+  expect(sizes[6].high).toBeGreaterThan(sizes[0].high * 2);
+});
+
 it('no two castles or taverns on the map are drawn alike', () => {
   for (const all of [CASTLES.map(({ id }) => CASTLE_PICTURES[id].castle()), CASTLES.map(({ id }) => TAVERN_PICTURES[id]())]) expect(new Set(all).size).toBe(7);
 });

@@ -16,9 +16,7 @@ import { TAVERN_PICTURES } from './tavernPictures';
 
 export const SHEET = { wide: 1600, high: 740 } as const;
 /** Where the castles stand along the road, first to last: the middle of each one's foot. */
-const SPOTS: readonly Place[] = [[150, 500], [330, 318], [524, 512], [724, 318], [944, 512], [1180, 318], [1430, 486]];
-/** How wide a sketch is for each unit of a castle's size. */
-const WIDE = 6.6;
+const SPOTS: readonly Place[] = [[150, 500], [330, 318], [524, 512], [724, 318], [944, 512], [1180, 318], [1424, 520]];
 /** The crew's pencils and pawns, as on the plan. */
 export const CREW_COLOURS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };
 
@@ -26,7 +24,8 @@ export const CREW_COLOURS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52'
 const ROOFS: Readonly<Record<string, string>> = { crumb: '#7fa9bd', dangle: '#cf8136', drool: '#6f88b8', honk: '#b8574a', scratch: '#cf9a35', hoot: '#c9c2ae', swank: '#b5862c' };
 
 export const spotOf = (castle: CampaignCastle): Place => SPOTS[CASTLES.indexOf(castle)];
-export const wideOf = ({ recipe }: CampaignCastle) => (recipe.size ?? 24) * WIDE;
+/** How wide it is drawn: more than its size alone would have it, so that each is seen to be larger than the last. */
+export const wideOf = ({ recipe: { size = 24 } }: CampaignCastle) => 80 + (size - 14) * 11;
 
 const star = (x: number, y: number, r: number): Place[] => Array.from({ length: 11 }, (_, i): Place => {
   const [a, own] = [(i * Math.PI) / 5 - Math.PI / 2, i % 2 ? r * 0.44 : r];
@@ -44,7 +43,7 @@ function sketch(castle: CampaignCastle): string {
 /** How far under its walls the land that a castle stands on reaches. */
 const under = ({ recipe }: CampaignCastle) => (recipe.siteKind === 'crag' ? 44 : recipe.siteKind === 'gorge' ? 40 : recipe.siteKind === 'river' ? 34 : recipe.entrance === 'moat' ? 26 : 4);
 /** How high it is, to the points of its towers. */
-export const tall = ({ recipe: { floors = 4 } }: CampaignCastle) => 76 + floors * 17;
+export const tall = ({ recipe: { size = 24, floors = 4 } }: CampaignCastle) => 21 + floors * 24 + (size - 14) * 3;
 /** Where its tavern stands, below it and a little to the left: the middle of its foot. */
 export const tavernSpot = (castle: CampaignCastle): Place => { const [x, y] = spotOf(castle); return [x - wideOf(castle) * 0.2, y + under(castle) + 72]; };
 /** Where the way up to the gate leaves the road. */
