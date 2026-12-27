@@ -4,13 +4,14 @@ import { createBlueprintView } from './castle/blueprintView';
 import { createChooser } from './castle/chooser';
 import { createCastleMaterials } from './castle/castleMaterials';
 import { createCastleView, type CastleView } from './castle/castleView';
-import { openShape, openToWalk, withSite, type OpenCastle } from './castle/createCastle';
+import { openShape, openToWalk, type OpenCastle } from './castle/createCastle';
 import { createModelStore, type ModelStore } from './castle/furnishingsView';
 import { FEATURES, propsOf } from './castle/features';
 import type { Model } from './castle/furnish';
 import { crewFor, FOR_FURNISHINGS, LIBRARY_SEED, MATERIAL_SHARES } from './castle/tasks';
 import { createCopyBox } from './castle/copyText';
 import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './castle/diagnostic';
+import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import { createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
@@ -168,8 +169,8 @@ function startWalk(start = castle?.start) {
 
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */
 async function build(seed: number) {
-  // What is asked for can leave the site to the seed.
-  const recipe = withSite(wanted, seed);
+  // What is not asked for is left to the seed.
+  const recipe = settle(wanted, seed);
   const isHeist = heistMode.isOn();
   const own = ++latest;
   seedNow = seed;

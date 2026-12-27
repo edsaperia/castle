@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
-import { buildLand, buildStone, DEMO_RECIPE, openCastle, packLand, packStone } from '../src/castle/createCastle';
+import { buildLand, buildStone, openCastle, packLand, packStone } from '../src/castle/createCastle';
 import { layTile, makeLand, MOST_IN_TILE, type Land } from '../src/castle/land';
 import { createCastleMaterials } from '../src/castle/castleMaterials';
 import { buffersIn } from '../src/castle/packed';
 import { LIBRARY_SEED, TASKS } from '../src/castle/tasks';
 import { createMaterialLibrary } from '../src/materials/library';
 import { varietyOf } from '../src/materials/variedMaterial';
+import { PAGE_RECIPE, refusalsFor, settle } from '../src/castle/wish';
 import { heightAt } from '../src/terrain/heightfield';
 import { generateTerrain } from '../src/terrain/terrain';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
@@ -114,32 +115,42 @@ describe('the materials handed from one thread to another', () => {
 });
 
 describe('the address of a castle', () => {
-  it('asks for that castle again, sky and all, and says nothing of what is as the demo has it', () => {
-    const recipe = { ...DEMO_RECIPE, floors: 5, symmetry: 'halfTurn', curtainWall: 'octagonal', symmetryDegree: 'core' } as const;
+  /** A castle like the page's, with its symmetry and wall settled. Seed 9 and seed 77 stand in a valley. */
+  const PLAIN = { ...PAGE_RECIPE, symmetry: 'none', curtainWall: 'square', siteKind: 'valley' } as const;
+
+  it('asks for that castle again, sky and all, and says nothing of what the page would settle by itself', () => {
+    const recipe = { ...PLAIN, floors: 5, symmetry: 'halfTurn', curtainWall: 'octagonal', symmetryDegree: 'core' } as const;
     const address = writeAddress('?floors=9&time=dusk', recipe, 77);
     expect(address).toBe('floors=5&time=dusk&symmetry=halfTurn&degree=core&wall=octagonal&seed=77');
-    expect(readAddress(`?${address}`)).toEqual({ recipe, seed: 77, sky: { time: 'dusk' } });
-    expect(writeAddress('', DEMO_RECIPE, 5)).toBe('seed=5');
+    expect(readAddress(`?${address}`)).toEqual({ recipe: { floors: 5, symmetry: 'halfTurn', symmetryDegree: 'core', curtainWall: 'octagonal' }, seed: 77, sky: { time: 'dusk' } });
+    expect(settle(readAddress(`?${address}`).recipe, 77)).toEqual(recipe);
+    expect(writeAddress('', PLAIN, 9)).toBe('symmetry=none&wall=square&seed=9');
   });
 
   it('can ask for nothing grand', () => {
-    const recipe = { ...DEMO_RECIPE, greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, roomSizes: 'usual' } as const;
-    expect(writeAddress('', recipe, 9)).toBe('arches=0&towers=0&wells=0&descents=0&sizes=usual&seed=9');
-    expect(readAddress('?arches=0&towers=0&wells=0&descents=0&sizes=usual&seed=9').recipe).toEqual(recipe);
+    const recipe = { ...PLAIN, greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, roomSizes: 'usual', magic: 0 } as const;
+    const address = writeAddress('', recipe, 9);
+    // The magic goes by itself, with nothing left to work on.
+    expect(address).toBe('arches=0&towers=0&wells=0&descents=0&symmetry=none&wall=square&sizes=usual&seed=9');
+    expect(settle(readAddress(`?${address}`).recipe, 9)).toEqual(recipe);
   });
 
-  it('leaves out what the demo has and a castle like that cannot, unless it is asked for', () => {
-    // Three floors are too few for an arch, or to go down; a quarter turn gives every path a stairwell, and none is left to go down.
-    expect(readAddress('?floors=3').recipe).toMatchObject({ floors: 3, descents: 0, stairwells: 1, greatArches: 0, greatTowers: 2 });
-    expect(readAddress('?symmetry=quarterTurn').recipe).toMatchObject({ symmetry: 'quarterTurn', descents: 0, stairwells: 1, greatArches: 2 });
-    expect(readAddress('?floors=3&arches=2').recipe).toMatchObject({ floors: 3, greatArches: 2, descents: 1 });
-    expect(readAddress('?floors=1').recipe).toMatchObject({ floors: 1, descents: 1 });
+  it('leaves out what the page would like and a castle like that cannot have, unless it is asked for', () => {
+    const settled = (search: string) => settle(readAddress(`${search}&wall=square`).recipe, 9);
+    // Three floors are too few for an arch, or to go down; a quarter turn leaves no space for four stairwells.
+    expect(settled('?floors=3&symmetry=none')).toMatchObject({ floors: 3, descents: 0, stairwells: 1, greatArches: 0, greatTowers: 2, magic: 2 });
+    expect(settled('?symmetry=quarterTurn')).toMatchObject({ symmetry: 'quarterTurn', descents: 0, stairwells: 0, greatArches: 2 });
+    expect(settled('?symmetry=quarterTurn&wells=1')).toMatchObject({ symmetry: 'quarterTurn', descents: 0, stairwells: 1, greatArches: 2 });
+    // What can't be had is passed on, and refused for nothing else.
+    expect(settled('?floors=3&arches=2')).toMatchObject({ floors: 3, greatArches: 2 });
+    expect(refusalsFor(readAddress('?floors=3&arches=2').recipe)).toEqual([expect.stringContaining('Great arches carry rooms over at least 2 floors')]);
+    expect(settled('?floors=1')).toMatchObject({ floors: 1 });
   });
 
   it('can ask for everything grand', () => {
-    const recipe = { ...DEMO_RECIPE, greatArches: 3, greatTowers: 3, towerRise: 4, stairwells: 2, descents: 2, scales: 2, magic: 3, roomSizes: 'grand', curtainWall: 'octagonal' } as const;
+    const recipe = { ...PLAIN, greatArches: 3, greatTowers: 3, towerRise: 4, stairwells: 2, descents: 2, scales: 2, magic: 3, roomSizes: 'grand', curtainWall: 'octagonal' } as const;
     const address = writeAddress('', recipe, 9);
-    expect(address).toBe('arches=3&towers=3&rise=4&wells=2&descents=2&scales=2&magic=3&wall=octagonal&sizes=grand&seed=9');
-    expect(readAddress(`?${address}`)).toEqual({ recipe, seed: 9, sky: {} });
+    expect(address).toBe('arches=3&towers=3&rise=4&wells=2&descents=2&scales=2&magic=3&symmetry=none&wall=octagonal&sizes=grand&seed=9');
+    expect(settle(readAddress(`?${address}`).recipe, 9)).toEqual(recipe);
   });
 });
