@@ -9,19 +9,24 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 /** Of the scene just done. */
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>): string {
   const { item, where } = plan.beats[beat];
-  if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is yours.`;
+  if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.`;
   const place = names.get(where.room);
   return place ? `${capital(called(place))}, as planned.` : 'As planned.';
 }
 
 /** Of each as they get away; and with the plan blown. */
 const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
-  fox: ['Fox goes out the way in.', 'Fox does not wait to be shown out.'],
+  fox: ['I go out the way I came.', 'I don’t wait to be shown out.'],
   mouse: ['Mouse leaves by the road, as luggage.', 'Mouse leaves by the road. Quickly.'],
   bat: ['Bat has never used a door.', 'Bat is over the roofs already.'],
   dachshund: ['And Dog, from below.', 'Where Dog is, nobody looks: down.'],
 };
 export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
+
+/** Every line of the escapes and of the way home, for whoever records them. */
+export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), CROWNED, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
+/** And over the plan once the crown is theirs. */
+export const CROWNED = 'We have the crown.';
 
 /** Over the plan as far as they got, last of all. */
 export const homeWords = (end: 'crown' | 'left' | 'blown', carried: number): string => (

@@ -12,7 +12,7 @@ import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
-import { goalOf } from '../src/heist/scenes/goals';
+import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
 import { onSheet, partOf, progressOf } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
@@ -107,7 +107,7 @@ describe('what is on the plan', () => {
 describe('what is said', () => {
   const names = new Map([['hall', { room: 'hall', kind: 'hall', name: 'guard room', isOnly: true, landmark: 'the arms' } as unknown as NamedRoom]]);
   it('is what is ours', () => {
-    expect(doneWords(PLAN, 0, names)).toBe('The book is yours.');
+    expect(doneWords(PLAN, 0, names)).toBe('The book is ours.');
     expect(doneWords(PLAN, 1, names)).toMatch(/guard room, as planned\.$/);
   });
   it('at the end is never of more than was carried out', () => {
@@ -234,6 +234,8 @@ describe('a camera round somebody', () => {
 describe('the goal of a scene', () => {
   const SEEDS = Array.from({ length: 48 }, (_, seed) => seed);
   const KINDS = ['Silver ewer', 'Salt cellar', 'Reliquary', 'Jewelled book', 'Golden king', 'Astrolabe', 'Scent bottle', 'Jewel casket'] as const;
+  /** What rooms are called in these heists, the way they are said. */
+  const PLACES = [...new Set(SEEDS.flatMap((seed) => writeAsk(seed).stops.map(({ purpose }) => `the ${purpose === 'way' ? 'great hall' : purpose}`)))];
   const room = (name: string) => ({ room: name, kind: 'hall', name, isOnly: true }) as unknown as NamedRoom;
   /** A heist as they are written: its stops in order, one after the other. */
   const heistOf = (seed: number) => {
@@ -249,17 +251,22 @@ describe('the goal of a scene', () => {
   };
   it('is one short sentence for every scene of 48 heists, that says who and what, and promises only what is there', () => {
     const said = new Set<string>();
+    const every = new Set(everyGoal(KINDS.map((kind) => LOOT[kind]!.name), PLACES));
     for (const seed of SEEDS) {
       const { plan, names } = heistOf(seed);
       plan.beats.forEach((own, i) => {
         const { joins, words, does } = goalOf(plan, i, names);
-        expect(words).toMatch(/^(First,|Next,|Then|Here|Last of all,) (Fox|Mouse|Bat|Dog) .+\.$/);
+        expect(words).toMatch(/^(First,|Next,|Then|Here|Last of all,) (I|Mouse|Bat|Dog) .+\.$/);
         expect(words.split(' ').length, words).toBeLessThanOrEqual(10);
         expect(joins === 'First,').toBe(i === 0);
         expect(joins === 'Last of all,').toBe(own.item?.kind === 'Crown');
         // The thing is named if and only if there is one, and no guard, rope or window is.
         for (const kind of KINDS) expect(does.includes(LOOT[kind]!.name), words).toBe(own.item?.kind === kind);
         expect(words).not.toMatch(/guard(?! room)|rope|window|climb|shot|paw\b/);
+        // Of the one who tells it, "I", and the verb goes with it.
+        expect(words.includes(' I ')).toBe(own.who === 'fox');
+        expect(words).not.toMatch(/ I \w+s /);
+        expect(every.has(words), words).toBe(true);
         said.add(does.replace(/ the .*/, ''));
       });
       const joins = plan.beats.map((_, i) => goalOf(plan, i, names).joins);

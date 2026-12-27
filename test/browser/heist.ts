@@ -261,7 +261,7 @@ for (let i = 0; i < count; i++) {
       assert.deepEqual(seen.parts.filter((part) => part !== 'above'), ['closing', 'plan', 'down', ...(isByAir ? [] : ['opening'])]);
       assert.ok(seen.clock.every((one) => one === seen.clock[0]), `no clock runs in a change: ${JSON.stringify(seen.clock)}`);
       assert.ok(seen.isOver.every(Boolean), 'nothing is over the picture in a change');
-      assert.match(seen.said.join(' | '), /(is yours|as planned)\. \| (Next,|Then|Here|Last of all,) (Fox|Mouse|Bat|Dog) .+\.$/);
+      assert.match(seen.said.join(' | '), /(is ours|as planned)\. \| (Next,|Then|Here|Last of all,) (I|Mouse|Bat|Dog) .+\.$/);
       step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
     }
   }
@@ -314,7 +314,7 @@ assert.equal(await heist<string>('heist.clock.state'), 'done');
 const ending = await change();
 assert.equal(ending.parts[0], 'closing');
 assert.equal(ending.parts.at(-1), 'plan');
-for (const name of ['Fox', 'Mouse', 'Bat', 'Dog']) assert.ok(ending.said.some((words) => words.includes(name)), `${name} is seen to get away: ${JSON.stringify(ending)}`);
+for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(ending.said.some((words) => words.includes(name)), `${name} is seen to get away: ${JSON.stringify(ending)}`);
 assert.deepEqual(await heist<unknown[]>('heist.others()'), []);
 step(`at the end each of them is seen to get away: "${ending.said.join(' ')}"`);
 assert.equal(offered.length, 2, `an offer after each round but the last: ${JSON.stringify(offered)}`);

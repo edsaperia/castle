@@ -178,11 +178,14 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The player, as they are now: whoever is next, once the plan is shown. */
   let here: Player | undefined;
 
+  /** The words are gone: told to the window too, for a narrator who holds other lines back for them. */
+  const hush = () => { says.hidden = true; globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words: '', hold() {} } })); };
   const say = (words: string, who = change?.to) => {
-    if (says.textContent === words && !says.hidden) return;
+    if (says.hidden ? !words : says.textContent === words) return;
+    if (!words) return hush();
     says.textContent = words;
-    says.hidden = !words;
-    if (!words || !change) return;
+    says.hidden = false;
+    if (!change) return;
     const began = time;
     const own = change;
     const detail: Says = { words, to: who, hold: (seconds) => {
@@ -222,7 +225,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     putAway();
     [shots, isHeldAtEnd, index] = [[], false, 0];
     planView.hide();
-    [says.hidden, skipWords.hidden] = [true, true];
+    if (!says.hidden) hush();
+    skipWords.hidden = true;
     body.classList.remove('in-change', 'heist-ended');
     [change, timeline, part, closing, opening, cut, start, stand, arms, grip, doing, facing, own] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {}, undefined, undefined];
     holding = { out: 0, up: 0, away: 0 };
@@ -499,7 +503,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       says.textContent = words;
       says.hidden = false;
       globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words, to: who, hold() {} } }));
-      setTimeout(() => { if (!change && says.textContent === words) says.hidden = true; }, seconds * 1000);
+      setTimeout(() => { if (!change && !says.hidden && says.textContent === words) hush(); }, seconds * 1000);
     },
     stop,
     seek(to) { time = Math.max(time, to); },

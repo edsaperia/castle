@@ -32,7 +32,7 @@ import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
 import { onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
-import { awayWords, doneWords, homeWords } from './scenes/words';
+import { awayWords, CROWNED, doneWords, homeWords } from './scenes/words';
 import { LATE } from './cuts';
 import type { Blueprint } from '../castle/blueprint';
 
@@ -485,7 +485,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayWords(who, isBlown) })),
           progress: progressOf({ ...plan, beats }, plan.beats.length, graph, standsAt, extent, { blownOn: leaving?.blownOn }),
-          words: [endingHeadline(held(), isBlown, leaving?.round ?? 1, leaving?.rounds ?? 1), homeWords(how, held().length)],
+          words: [how === 'crown' ? CROWNED : endingHeadline(held(), isBlown, leaving?.round ?? 1, leaving?.rounds ?? 1), homeWords(how, held().length)],
         };
       }
       if (changing.isOffer && offer) {

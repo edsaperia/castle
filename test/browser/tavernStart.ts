@@ -257,7 +257,7 @@ await until('home');
 await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, limit);
 assert.equal(await page.isVisible('#heist-plan'), false);
 const waysOut = await page.evaluate(() => (window as any).ways) as string[];
-for (const name of ['Fox', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
+for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
