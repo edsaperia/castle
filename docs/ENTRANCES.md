@@ -55,6 +55,7 @@ In grid units, 2 m each. The second number is for gates other than the front one
 | Gate | The gatehouse's front arch again, in one of its sides |
 
 - **A moat is wet on open land, and dry on a crag, a headland or by a gorge,** where no water would stand. There the ditch is cut across the front only, and runs out at the cliffs on both sides; with more gates than one it goes all round.
+- **No lake runs in over it,** nor over the lower ground before a porch: one that would is let down until it stands 0.25 under that ground (`letDown` in `ground.ts`), and keeps what lies deeper as a pond.
 - **Nobody is caught in it.** The water is shallow enough to wade, and the banks can be climbed. It only looks deep (`murk`).
 - **The drawbridge** hangs on two chains from the front arch and lands on a stone bridge, which crosses the rest of the moat on one arch.
 - **The barbican's gate is in its side,** left or right by the seed, so that everybody turns on the way in and sees the gatehouse over the water from there.
@@ -66,6 +67,7 @@ Every entrance but a plain gate has a paved road up to it, 1.9 wide. Its first 1
 
 The way on past the posts (`carryOn`) is the cheapest over a net of places 1.5 apart: climbing costs most, and it keeps 2 clear of water, the moat and stone, on every side. It goes on for 18 at least, to a place with nine trees within 4.5, and the whole road is never longer than 52, which with the way in is under 40 seconds at the fast pace. With no wood in reach it goes as far towards trees as it may. Bends past the posts are no tighter than 3 to their middle. Trees are cut back only 2.1 from the middle of the road, so that they stand close beside it.
 
+- **It is never under a lake.** Where it goes over water it is a low causeway, its bed 0.2 over the surface. If it cannot climb so high in time, a lake there is let down below it, and a stream is a ford 0.3 deep. Otherwise the bounds that keep the player out of deep water would shut the road off, as they did in one castle in 30 (`test/roadsToTheGate.test.ts`).
 - **It bends as far to one side as the land lets it,** up to 58°, for the castle to be seen at an angle. `layApproach` tries 13 ways, and weighs the bend against the ground that would have to be cut or filled, and against water. On the narrow ridge of a crag it goes nearly straight.
 - **It climbs with the land, evened out over a few steps.** Where it is steeper than 1 in 5 it has steps, in flights of three or more, none higher than 0.165.
 - **The land is shaped to it:** level across for 2.4 either side and a little sunk, then running out to its own height. The grass beside it is worn to earth (`bare`), and no tree stands near it, or between its foot and the gate.
