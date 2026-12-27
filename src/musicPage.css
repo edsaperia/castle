@@ -1,0 +1,171 @@
+/* The music's page: a card for each theme, then each player. */
+/* It does not use style.css, which is for pages that are one picture and never scroll. */
+body {
+  margin: 0;
+  background: #ece6da;
+  font: 16px/1.4 system-ui, sans-serif;
+  color: #2f2b26;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px max(16px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  line-height: 1.4;
+}
+
+h1,
+h2,
+.theme h3 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: normal;
+}
+
+h1 { margin: 0; font-size: 28px; }
+h2 { margin: 28px 0 8px; font-size: 22px; }
+main > p { margin: 4px 0 16px; }
+
+button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.theme {
+  margin-bottom: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #faf7f0;
+}
+
+.theme h3 { margin: 0; font-size: 22px; }
+.theme p { margin: 6px 0 12px; }
+
+.theme .play {
+  min-width: 104px;
+  border-color: #6e2f27;
+  background: #6e2f27;
+  color: #fffdf8;
+}
+
+.theme .now {
+  display: inline-block;
+  margin-left: 12px;
+  color: #5c554c;
+}
+
+.theme progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 12px 0 0;
+  accent-color: #6e2f27;
+}
+
+.theme .players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.players button {
+  padding: 0 12px;
+  font-size: 15px;
+}
+
+.players button[aria-pressed='false'] {
+  border-style: dashed;
+  background: none;
+  color: #6b6458;
+  text-decoration: line-through;
+}
+
+.heist {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #d8cfbf;
+}
+
+.theme .heist .play {
+  border-color: #2f4a63;
+  background: #2f4a63;
+}
+
+.heist .behind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.heist input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: #2f4a63;
+}
+
+.heist output {
+  display: block;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.who button[aria-pressed='true'] {
+  border-color: #2f4a63;
+  background: #dfe6ec;
+}
+
+.theme:not(.on) :is(progress, .players) { display: none; }
+
+#settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+#volume { accent-color: #6e2f27; }
+
+#settings label,
+#performance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#settings small { flex-basis: 100%; color: #5c554c; }
+#seed { font-variant-numeric: tabular-nums; }
+
+#band {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#band li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+#band button { flex: none; min-width: 76px; }
+#band strong { display: block; font-weight: 600; }
+#band strong::first-letter { text-transform: uppercase; }
