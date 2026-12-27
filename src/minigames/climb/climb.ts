@@ -61,7 +61,7 @@ export interface ClimbRun {
    * and `isNow` is so for as long as a press is a clean spring. Undefined when there is none to come.
    */
   readonly moment: { closes: number; isNow: boolean } | undefined;
-  /** Whether a plain leap goes to a hold from where the paws are, or are about to land. */
+  /** Whether a leap pressed now goes to a hold from where the paws are, or are about to land: further while it would be a clean spring. */
   inReach(hold: number): boolean;
   /** What has become of a hold: crumbling or tearing from 0 to 1, and whether its loose stone has gone. */
   wear(hold: number): number;
@@ -165,7 +165,7 @@ export function startClimb(climb: Climb): ClimbRun {
   function inReach(hold: number): boolean {
     const here = doing.kind === 'holds' || doing.kind === 'lies' ? doing.hold : doing.kind === 'leaps' || doing.kind === 'reaches' ? doing.to : undefined;
     if (here === undefined || hold === here || gone.has(hold) || holds[hold].kind === 'beam') return false;
-    return effort(holds[hold].u - holds[here].u, holds[hold].v - holds[here].v) <= LEAP;
+    return effort(holds[hold].u - holds[here].u, holds[hold].v - holds[here].v) <= furthestNow(moment?.isNow ?? false);
   }
 
   const furthestNow = (isClean: boolean) => LEAP * (isClean ? SPRING.further : 1);

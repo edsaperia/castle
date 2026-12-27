@@ -43,6 +43,14 @@ describe('what helps whoever climbs for the first time', () => {
     const run = startClimb(drawn(holds));
     expect(holds.map((_, i) => run.inReach(i))).toEqual([false, true, false, false]);
   });
+  it('while a press is a clean spring, those further off are told of too', () => {
+    const run = startClimb(drawn([['ledge', 5, 3], ['stone', 4, 3.9], ['stone', 4, 5.6], ['top', 4, 7]]));
+    run.tick(TICK, { ...NOTHING_ASKED, right: -0.74, up: 0.67, press: true });
+    until(run, () => run.moment?.isNow === true);
+    expect(run.inReach(2)).toBe(true);
+    pass(run, 1.2);
+    expect(isOn(run, 1) && run.inReach(2)).toBe(false);
+  });
   it('in the first round alone, a leap where nothing is in reach goes to what is, further round', () => {
     const up: Asked = { ...NOTHING_ASKED, right: 0.35, up: 0.94, press: true };
     const [first, second] = [startClimb(drawn(holds, 1)), startClimb(drawn(holds, 2))];

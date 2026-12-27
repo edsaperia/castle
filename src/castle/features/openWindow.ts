@@ -81,7 +81,8 @@ function curtain(window: CastleWindow, material: THREE.Material, wind: number) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'Curtain';
   mesh.frustumCulled = false;
-  const blow = (seconds: number) => {
+  /** `near` is from 0 to 1 as one comes close: it is drawn aside, out of the way of whoever comes in. */
+  const blow = (seconds: number, near = 0) => {
     const gust = 0.55 + 0.45 * Math.min(1, wind * 1.6) + 0.12 * Math.sin(seconds * 0.9) + 0.08 * Math.sin(seconds * 2.3);
     for (let j = 0, i = 0; j <= CURTAIN.down; j++) {
       const down = j / CURTAIN.down;
@@ -90,10 +91,10 @@ function curtain(window: CastleWindow, material: THREE.Material, wind: number) {
         // Folds that run down it, and waves that run out to its end.
         const fold = Math.sin(across * FOLDS) * metres(0.06);
         const wave = Math.sin(down * 7 - seconds * 3.4 + across * 1.7) * metres(0.13) * down * down;
-        const out = -HALF_WALL - metres(0.06) + fold * (1 - down * 0.5) + (CURTAIN.out + HALF_WALL) * gust * down ** 1.7;
+        const out = -HALF_WALL - metres(0.06) + fold * (1 - down * 0.5) + (CURTAIN.out + HALF_WALL) * gust * down ** 1.7 * (1 - near);
         // It clears the sill where it goes over it.
         const drop = high * (0.86 * down - 0.1 * down * down) + wave;
-        places.setXYZ(i, -width / 2 + wide * across + metres(0.12) * down * Math.sin(seconds * 1.3 + down * 3), top - metres(0.12) - drop, out + wave * 0.6);
+        places.setXYZ(i, -width / 2 + wide * across * (1 - 0.7 * near) + metres(0.12) * (1 - near) * down * Math.sin(seconds * 1.3 + down * 3), top - metres(0.12) - drop, out + wave * 0.6);
       }
     }
     places.needsUpdate = true;
@@ -115,7 +116,7 @@ const glowMaterial = (strength: number) => new THREE.ShaderMaterial({
     void main() {
       float near = max(0.0, 1.0 - length(at));
       // Close to, one sees the lit room itself.
-      gl_FragColor = vec4(warm * near * near * near * (0.35 + 0.65 * smoothstep(1.0, 4.0, far)), 1.0);
+      gl_FragColor = vec4(warm * near * near * near * smoothstep(1.6, 4.2, far), 1.0);
       #include <colorspace_fragment>
     }`,
 });
@@ -127,7 +128,7 @@ export const openWindow = feature({
   // Whoever walks in the room is kept from falling out of it.
   solids: (own) => own.map(({ at: [x, y], yaw, width, foot, top }) => new THREE.BoxGeometry(width, top - foot, 0.02).translate(0, (foot + top) / 2, 0).rotateY(yaw).translate(x, 0, -y)),
 
-  view: () => ({ castle: { dressed }, sky }) => {
+  view: ({ camera }) => ({ castle: { dressed }, sky }) => {
     const window = dressed.windows.find(({ isOpen }) => isOpen);
     if (!window) return {};
     const group = new THREE.Group();
@@ -148,7 +149,10 @@ export const openWindow = feature({
     group.add(glow);
     return {
       outside: group,
-      move: blow,
+      move(seconds) {
+        const far = Math.hypot(camera.position.x - x, camera.position.y - window.foot - 0.5, camera.position.z + y);
+        blow(seconds, 1 - THREE.MathUtils.smoothstep(far, 1.4, 3));
+      },
       dispose: () => { for (const one of [wood, pane, cloth, light]) one.dispose(); },
     };
   },
