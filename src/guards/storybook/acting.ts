@@ -29,7 +29,8 @@ const RUNS = 1.95;
 /** Radians a second from which he shuffles round. */
 const TURNS = 0.7;
 /** Movements that go on in another when they are done. */
-const THEN: Readonly<Record<string, string>> = { fall: 'asleep', 'hold up': 'holding', 'habit begins': 'habit', 'habit ends': 'stand', 'get up': 'stand', alarm: 'stand' };
+const THEN: Readonly<Record<string, string>> = { fall: 'asleep', 'hold up': 'holding', 'habit begins': 'habit', 'habit ends': 'stand', 'get up': 'stand', alarm: 'stand',
+  stirs: 'seated asleep', snorts: 'seated', 'nods off': 'seated asleep', slumps: 'seated asleep', rises: 'stand' };
 const STILL = { left: 0, up: 0 };
 const BLINK = 0.13;
 

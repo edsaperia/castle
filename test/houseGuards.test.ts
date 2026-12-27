@@ -5,11 +5,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readAddress, writeAddress } from '../src/castle/address';
 import { newStance, readModel, sampleClip, type Model } from '../src/crew/storybook/readModel';
 import type { GuardBody } from '../src/guards/guards';
+import { createGaoler, GAOLER_TAKES, loudnessOf } from '../src/guards/gaoler';
 import { createGuardActing } from '../src/guards/storybook/acting';
 import { GUARD_MODELS } from '../src/guards/storybook/houses';
 import { createHouseGuard } from '../src/guards/storybook/view';
 import { HOUSE_NAMES, houseOf, nameHouse, namedHouses, takeHouses } from '../src/houses';
 import { housesOf } from '../src/materials/flags';
+import { HANGING_BAR, hangingBar } from '../src/props/hangingBar';
 import { readRecipe } from '../src/recipe/recipe';
 import { metres } from '../src/scale';
 
@@ -20,7 +22,8 @@ const models = Object.fromEntries(HOUSES.map((house) => [house, read(house)]));
 
 const STILL: GuardBody = { x: 0, y: 0, z: 0, yaw: 0, state: 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0, hasLantern: true };
 const TICK = 1 / 60;
-const EVERY = ['stand', 'walk', 'lead', 'run', 'turn', 'wonder', 'alarm', 'hold up', 'holding', 'fall', 'asleep', 'get up', 'habit begins', 'habit', 'habit ends'];
+const EVERY = ['stand', 'walk', 'lead', 'run', 'turn', 'wonder', 'alarm', 'hold up', 'holding', 'fall', 'asleep', 'get up', 'habit begins', 'habit', 'habit ends',
+  'seated asleep', 'seated', 'stirs', 'snorts', 'nods off', 'slumps', 'rises'];
 
 /** The lowest of him, in metres, of the corners that go mostly with none of some bones. */
 function lowest(guard: ReturnType<typeof createHouseGuard>, model: Model, without: readonly string[]): number {
@@ -41,8 +44,8 @@ describe.each(HOUSES)('House %s', (house) => {
   const model = models[house];
 
   it('has a small file with every movement, whose rounds close', () => {
-    expect(files[house].byteLength).toBeLessThan(215_000);
-    expect(model.triangles.length / 3).toBeLessThan(3800);
+    expect(files[house].byteLength).toBeLessThan(245_000);
+    expect(model.triangles.length / 3).toBeLessThan(4000);
     for (const name of EVERY) expect(model.clips[name], name).toBeDefined();
     const [first, last] = [newStance(model), newStance(model)];
     for (const clip of Object.values(model.clips).filter(({ loops }) => loops)) {
@@ -104,6 +107,22 @@ describe.each(HOUSES)('House %s', (house) => {
     guard.dispose();
   });
 
+  it('sits at the gaoler’s table on his stool, with his head on it and no lower', () => {
+    const guard = createHouseGuard(model);
+    const gaoler = createGaoler({ at: { x: 0, y: 0, z: 0, yaw: 0 }, soundness: 1, hasKeys: true });
+    for (let i = 0; i < 20; i++) guard.show(gaoler.body, 1 / 10, 1, true);
+    expect(guard.acting.clip).toBe('seated asleep');
+    const head = guard.at('head', new THREE.Vector3()).divideScalar(metres(1));
+    // The table's edge is 0.64 m before his place, and its top 0.74 m up.
+    expect(-head.z).toBeGreaterThan(0.64);
+    expect(-head.z).toBeLessThan(1.3);
+    expect(head.y).toBeGreaterThan(0.74);
+    expect(head.y).toBeLessThan(1.15);
+    expect(lowest(guard, model, ['halberd', 'lantern', 'treat', 'tail3', 'tail4'])).toBeGreaterThan(-0.03);
+    for (const [name, seconds] of Object.entries(GAOLER_TAKES)) expect(model.clips[name].seconds, name).toBeCloseTo(seconds, 3);
+    guard.dispose();
+  });
+
   it('does what a scene tells him once, and what follows of itself', () => {
     const acting = createGuardActing(model);
     const seen: string[] = [];
@@ -123,6 +142,82 @@ it('Crumb has a biscuit in his habit, and only there', () => {
   expect(acting.showsTreat).toBe(false);
   for (let i = 0; i < 90; i++) acting.tick(TICK, { ...STILL, act: { clip: 'habit begins' } });
   expect([acting.clip, acting.showsTreat, acting.put('lantern') !== undefined]).toEqual(['habit', true, true]);
+});
+
+it('Dangle hangs by his feet from his bar, with his lantern on it', () => {
+  const guard = createHouseGuard(models.dangle);
+  for (let i = 0; i < 40; i++) guard.show({ ...STILL, act: { clip: 'habit' } }, 1 / 20, 1, true);
+  const [head, lantern] = (['head', 'lantern'] as const).map((bone) => guard.at(bone, new THREE.Vector3()).divideScalar(metres(1)));
+  const [bar, body] = [new THREE.Box3().setFromObject(hangingBar()), new THREE.Box3()];
+  const mesh = guard.object.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+  const [index, at, feet] = [mesh.geometry.getAttribute('skinIndex'), new THREE.Vector3(), ['footL', 'footR'].map((name) => models.dangle.bones.findIndex((bone) => bone.name === name))];
+  for (let i = 0; i < index.count; i++) if (feet.includes(index.getX(i))) body.expandByPoint(mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld).clone());
+  // The highest of his feet is at the bar, within 4 cm; his head and all of him is under it, and in front of the wall.
+  expect(Math.abs(body.max.y / metres(1) - HANGING_BAR.high)).toBeLessThan(0.04);
+  expect(head.y).toBeLessThan(HANGING_BAR.high - 0.7);
+  expect(Math.abs(lantern.y - HANGING_BAR.high)).toBeLessThan(0.04);
+  expect(Math.abs(lantern.x)).toBeLessThan(HANGING_BAR.half);
+  // Its stays are let into the wall a little.
+  expect(bar.max.z / metres(1) - HANGING_BAR.out).toBeGreaterThanOrEqual(0);
+  expect(bar.max.z / metres(1) - HANGING_BAR.out).toBeLessThan(0.02);
+  guard.dispose();
+});
+
+describe('the gaoler', () => {
+  const at = { x: 1, y: 2, z: 3, yaw: 0 };
+  const wait = (one: ReturnType<typeof createGaoler>, seconds: number) => { for (let t = 0; t < seconds; t += TICK) one.tick(TICK); };
+
+  it('sleeps through anything if he sleeps soundly, and only stirs', () => {
+    const one = createGaoler({ at, soundness: 1 });
+    for (let i = 0; i < 40; i++) { one.hears(1); wait(one, 0.5); expect(['asleep', 'stirring']).toContain(one.state); }
+    one.knockDown();
+    expect([one.state, one.body.act!.clip]).toEqual(['down', 'seated asleep']);
+  });
+
+  it('stirs first, and wakes if the noise goes on', () => {
+    const one = createGaoler({ at, soundness: 0.25 });
+    one.hears(0.55);
+    expect([one.state, one.body.act!.clip]).toEqual(['stirring', 'stirs']);
+    wait(one, GAOLER_TAKES.stirs + 0.1);
+    expect(one.state).toBe('asleep');
+    one.hears(0.55);
+    one.hears(0.55);
+    expect([one.state, one.body.act!.clip]).toEqual(['awake', 'snorts']);
+    one.rise();
+    expect([one.state, one.body.act!.clip]).toEqual(['up', 'rises']);
+    one.reset();
+    expect([one.state, one.roused]).toEqual(['asleep', 0]);
+  });
+
+  it('has a crash as loud as it is near: one in his room makes the soundest sleeper stir, and one out of reach does not', () => {
+    const crash = (x: number) => ({ at: { x: at.x + x, y: at.y, z: at.z }, carries: metres(12) });
+    expect(loudnessOf(crash(0), at)).toBe(1);
+    expect(loudnessOf(crash(metres(6)), at)).toBeCloseTo(0.7);
+    expect(loudnessOf(crash(metres(12.1)), at)).toBe(0);
+    const one = createGaoler({ at, soundness: 0.25 });
+    one.hears(loudnessOf(crash(metres(13)), at));
+    expect(one.state).toBe('asleep');
+    const sound = createGaoler({ at, soundness: 1 });
+    sound.hears(loudnessOf(crash(metres(2)), at));
+    expect(sound.state).toBe('stirring');
+  });
+
+  it('forgets a small noise, and nods off again when nothing follows', () => {
+    const one = createGaoler({ at, soundness: 0.25 });
+    for (let i = 0; i < 20; i++) { one.hears(0.2); wait(one, 2.5); expect(one.state).toBe('asleep'); }
+    one.hears(1);
+    expect(one.state).toBe('awake');
+    wait(one, 10);
+    expect([one.state, one.body.act!.clip]).toEqual(['asleep', 'nods off']);
+  });
+
+  it('has his keys until they are taken, and again when it all begins afresh', () => {
+    const one = createGaoler({ at, soundness: 1, hasKeys: true });
+    one.takeKeys();
+    expect(one.body.hasKeys).toBe(false);
+    one.reset();
+    expect(one.body).toMatchObject({ ...at, hasKeys: true, isBareheaded: true });
+  });
 });
 
 describe('whose castle it is', () => {

@@ -8,7 +8,7 @@ export function flatWall(): ClimbWall {
   const topAt = (u: number) => ({ u, v: walk + metres(0.6), arrival: { x: u, y: walk, z: -metres(1.2), yaw: 0 } });
   return {
     pieces: [{ start: 0, length: width, from: [0, 0], right: [1, 0], out: [0, -1] }],
-    width, foot, air: metres(5.6), walk, tops: [2, 4.5, 7, 9.5, 12].map((u) => topAt(metres(u))),
+    width, foot, air: metres(5.6), walk, goal: 'battlements', tops: [2, 4.5, 7, 9.5, 12].map((u) => topAt(metres(u))),
     proud: Array.from({ length: rows }, () => Array.from({ length: Math.round(width / SQUARE) }, () => 0)),
   };
 }
