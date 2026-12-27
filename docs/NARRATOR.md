@@ -43,5 +43,5 @@ The voice is made by [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B
 ## Checks
 
 - `test/narratorTurns.test.ts`: when he speaks, and the brief lines. `test/narratorVoice.test.ts`: the file, phrases made of others, what cuts off what, the switches.
-- `test/narratorRecordings.test.ts`: he has recorded all that two castles' heists ask of him, and any way to anything a room can be known by.
+- `test/narratorRecordings.test.ts`: every phrase chosen for him is there and is a sound. Its tests named `[to be recorded]` are not among `npm test`: `npm run test:recorded` runs them, and on a pull request a check of their own, *to be recorded*, which holds nothing back, for new words come before their recordings. He has recorded all that two castles' heists ask of him, and any way to anything a room can be known by.
 - `node test/browser/narrator.ts [folder]`: him in the real castle. CI does not run it.

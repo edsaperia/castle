@@ -15,7 +15,10 @@ const VERBS = [...new Set(everyGoal(['*'], ['*']).filter((line) => line.includes
 export const SELDOM: readonly string[] = everyGoal(THINGS, EVERY_WORD.rooms.flatMap(({ name }) => [`the ${name}`, `a ${name}`]).filter((name) => !/^a (stables|open|crown)/.test(name)));
 
 export const ALWAYS: readonly string[] = [
-  ...VERBS, 'Then, here, last of all.', ...everyLastLine(),
+  ...VERBS, 'Then, here, last of all.',
+  // The links between their scenes (#194).
+  ...['Mouse', 'Bat', 'Dog', 'Fox'].map((name) => `${name} unbars the door, so that ${name} can come through.`), 'I unbar the door, so that I can come through. Unbar the door. On to the door.',
+  'I climb, to an open window high up.', ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
   ...THINGS.flatMap((thing) => [`The ${thing}.`, `The ${thing} is ours.`]),

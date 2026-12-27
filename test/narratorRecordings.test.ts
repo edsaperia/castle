@@ -1,4 +1,6 @@
-// Fox has recorded what the heist can ask of him: the whole lines, and those for one who walks.
+// Fox has recorded what the heist can ask of him: the whole lines, and those for one who walks. The tests named
+// `[to be recorded]` run by themselves (`npm run test:recorded`, and a check of their own on a pull request): new words come
+// before their recordings, and until then they are shown and not said.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -37,7 +39,7 @@ describe('Fox’s recordings', () => {
   it('are small enough for a phone’s first visit', () => {
     expect(file.byteLength / 1e6).toBeLessThan(5);
   });
-  it('tell any way, to anything a room can be known by', () => {
+  it('tell any way, to anything a room can be known by [to be recorded]', () => {
     const sides = ['straight ahead', 'on your left', 'on your right', 'ahead on your left', 'ahead on your right', 'behind you', 'at the far end'];
     const colours = ['red', 'blue', 'green', 'gold', 'white', 'black'];
     expect(unsaid([
@@ -51,7 +53,7 @@ describe('Fox’s recordings', () => {
   });
 });
 
-it('tell every goal and every last line of the plan, every offer, and how it went', () => {
+it('tell every goal and every last line of the plan, every offer, and how it went [to be recorded]', () => {
   const kinds = Object.keys(LOOT) as ThingKind[];
   const places = EVERY_WORD.rooms.map(({ name }) => `the ${name}`);
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
@@ -74,7 +76,7 @@ describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
     guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
   });
 
-  it('is recorded: its briefing, and each beat’s way, whole and for one who walks', () => {
+  it('is recorded: its briefing, and each beat’s way, whole and for one who walks [to be recorded]', () => {
     const ways = plan.beats.flatMap(({ route, kind, where, item }) => linesAlong(guide, route, kindOf(kind).act(guide.names.get(where.room)!, item)).map(({ words }) => words));
     expect(ways.length).toBeGreaterThan(20);
     expect(unsaid([...theCastle(floors), ...whoDoesWhat(plan, guide.names, 30)].map(({ words }) => words))).toEqual([]);

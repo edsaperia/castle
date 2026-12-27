@@ -18,13 +18,13 @@ const ATOMS = [
   ...['nine', 'ten', 'eleven', 'twelve'].map((n) => `${n} floors,`),
   ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
   ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
-  'into a room with,', 'into a corridor with,', 'into a dark room.', 'into a dark corridor.',
+  'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
   ...EVERY_WORD.sights.map((sight) => `${sight}.`),
   ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
   ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
     const way = ['court'].includes(name) ? 'out into' : ['bridge', 'wall-walk'].includes(name) ? 'onto' : 'into';
     // There is never a second crown room, and "a stables" is not said.
-    return [...['the', ...(['crown room', 'stables', 'open stairwell'].includes(name) ? [] : ['a'])].flatMap((one) => [`${way} ${one} ${name}.`, `${one} ${name},`]), ...(landmark ? [`look for ${landmark}.`] : [])];
+    return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables', 'open stairwell'].includes(name) ? [] : ['a'])].flatMap((one) => [`${way} ${one} ${name}.`, `${one} ${name},`]), ...(landmark ? [`look for ${landmark}.`] : [])];
   }),
 ];
 
