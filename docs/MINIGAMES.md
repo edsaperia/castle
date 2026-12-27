@@ -73,7 +73,7 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 
 **Fresh players** (five, in stopped steps from still pictures): three before those helps took 31, 44 and 73 s, with one to several falls, and marked the opening 3, 3 and 2.5 of 5; two after them took 28 and 32 s, with one fall between them, and marked it 3 and 3.5. All liked the lit window and going in at it. Nobody felt very high up, and the moment for a clean spring cannot be judged from stills.
 
-**How many castles have one:** 38 of the seeds 1 to 40, with a walk of 51 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
+**How many castles have one:** 38 of the seeds 1 to 40, with a walk of 48 m on average from the window to the fox's first room, against 121 m from the battlements before. The climb itself is 6 to 10.7 m up, and 17 to 33 s in the plan. By itself a castle has one in 6 of 10; `firstHeistPlan` goes on to the next seed's castle, up to five, until one has.
 
 Of the first 15 castles that the page makes, 14 have a wall to climb; the other, with an irregular wall over a gorge, has none, and says so. In an octagonal wall the climb is 7 m wide and shorter. A castle of four floors or fewer has a curtain wall only one storey high, and its climb is a traverse with no swing.
 
