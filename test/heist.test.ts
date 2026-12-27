@@ -6,6 +6,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
+import { answerFromCastle, planFromAnswer, writeAsk } from '../src/heist/fromAsk';
 import { FEATURES } from '../src/castle/features';
 import { followWay } from '../src/heist/following';
 import { floorName, nameRooms } from '../src/heist/places';
@@ -179,11 +180,105 @@ describe('a plan for a castle', () => {
     const problems = checkPlan(broken, dressed, graph, level).join('\n');
     expect(problems).toMatch(/beat 1 .*needs "a door unlocked", which no beat before leaves/);
     expect(problems).toMatch(/beat 2 .*no such room/);
-    expect(problems).toMatch(/beat 3 .*does not start where the beat before ended/);
+    expect(problems).toMatch(/beat 3 .*does not start where fox’s beat before ended/);
     expect(problems).toMatch(/beat 3 .*its way is broken/);
     expect(problems).toMatch(/beat 3 .*its words name courtyard-99, which is not on the way/);
     // With a slower way, a fact no one leaves is no fault.
     expect(checkPlan({ ...plan, beats: [{ ...first, needs: ['a door unlocked'], slower: { 'a door unlocked': 40 } }] }, dressed, graph, level)).toEqual([]);
+  });
+});
+
+describe('a heist written first, and what a castle gives of it', () => {
+  it('asks for the gate hall first and the crown room last, both musts, and a way between each of the crew’s stops', () => {
+    const ask = writeAsk(5, 2);
+    expect(ask.crew).toEqual(['fox', 'bat']);
+    expect([ask.stops[0].purpose, ask.stops[0].rank, ask.stops.at(-1)!.purpose, ask.stops.at(-1)!.rank]).toEqual(['gate hall', 'must', 'crown room', 'must']);
+    // Five beats between them, the bat's first stop where it starts, so eight stops in all.
+    expect(ask.stops.filter(({ isStart }) => isStart).map(({ who }) => who)).toEqual(['bat']);
+    expect(ask.stops).toHaveLength(8);
+    // Every way joins two stops of the same one of the crew, the gate hall counting as the fox's.
+    const byId = new Map(ask.stops.map((stop) => [stop.id, stop]));
+    for (const { from, to } of ask.ways) expect(byId.get(from)!.who).toBe(byId.get(to)!.who);
+    // Stops less the first stop of each: eight less two.
+    expect(ask.ways).toHaveLength(6);
+    // At each way a true sign and a false one, the same kind, telling different things.
+    for (const way of ask.ways) {
+      const [t, f] = ask.signs.filter((sign) => sign.way.from === way.from && sign.way.to === way.to);
+      expect([t.isTrue, f.isTrue, t.kind === f.kind, t.subject === f.subject]).toEqual([true, false, true, false]);
+    }
+    expect(writeAsk(5, 2)).toEqual(ask);
+    expect(writeAsk(6, 2).stops.map(({ purpose }) => purpose)).not.toEqual(ask.stops.map(({ purpose }) => purpose));
+  });
+
+  it('is told as a plan from the answer alone, every stop given in its room, and passes every check', () => {
+    each(({ dressed, graph, level }) => {
+      const ask = writeAsk(dressed.plan.seed);
+      const answer = answerFromCastle(ask, dressed, graph);
+      const { plan, dropped } = planFromAnswer(ask, answer, dressed, graph, level);
+      const given = answer.stops.filter((one) => one.given);
+      // A beat in each room given, the gate hall's aside, where the fox starts.
+      expect(plan.beats.map(({ where }) => where.room)).toEqual(given.slice(1).map((one) => (one.given ? one.rooms[0] : '')));
+      expect(dropped).toHaveLength(answer.stops.length - given.length);
+      expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+      const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
+      expect(plan.beats.at(-1)!.where.room).toBe(crownRoom);
+      for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route)).not.toContain(crownRoom);
+    });
+  });
+
+  it('keeps each beat to the rooms of the way given, or says it could not', () => {
+    let tried = 0;
+    each(({ dressed, graph, level }) => {
+      const ask = writeAsk(dressed.plan.seed);
+      const answer = answerFromCastle(ask, dressed, graph);
+      // The stand-in gives each way as the shortest; take out of one a room it passes, as a builder might give another way.
+      const i = answer.ways.findIndex((way) => way.given && way.rooms.length > 2);
+      const way = answer.ways[i];
+      if (!way?.given) return;
+      const left = way.rooms[Math.floor(way.rooms.length / 2)];
+      const other = { ...way, rooms: way.rooms.filter((room) => room !== left) };
+      const ways = answer.ways.map((one, k) => (k === i ? other : one));
+      const { plan, unkept } = planFromAnswer(ask, { ...answer, ways }, dressed, graph, level);
+      const to = answer.stops.find((one) => one.asked.id === way.asked.to)!;
+      const beat = plan.beats.find(({ where }) => to.given && where.room === to.rooms[0])!;
+      tried++;
+      // Kept to the way given if it can be walked; else the shortest, and the plan says the way was not kept.
+      const isKept = roomsOf(graph, beat.route).every((room) => other.rooms.includes(room));
+      expect(isKept || unkept.some((line) => line.startsWith(`the way to the ${to.asked.purpose}: the way given cannot be walked`))).toBe(true);
+    });
+    expect(tried).toBeGreaterThan(0);
+  });
+
+  it('drops a stop the castle cannot give, and says why', () => {
+    const [{ dressed, graph, level }] = heists;
+    const ask = writeAsk(1);
+    // A castle has one crown room: a second can't be given.
+    const second = { ...ask.stops.at(-1)!, id: 'x1' };
+    const asked = { ...ask, stops: [...ask.stops, second] };
+    const answer = answerFromCastle(asked, dressed, graph);
+    const one = answer.stops.find(({ asked: { id } }) => id === 'x1')!;
+    expect(one.given).toBe(false);
+    if (!one.given) expect(one.why).toMatch(/no crown room/);
+    const { plan, dropped } = planFromAnswer(asked, answer, dressed, graph, level);
+    const before = planFromAnswer(ask, answerFromCastle(ask, dressed, graph), dressed, graph, level);
+    expect(dropped).toEqual([...before.dropped, 'crown room: no crown room that the words can name alone can be got to']);
+    expect(plan.beats).toEqual(before.plan.beats);
+    expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+  });
+
+  it('keeps each of a crew of two on their own way, from where they start', () => {
+    each(({ dressed, graph, level }) => {
+      const ask = writeAsk(dressed.plan.seed, 2);
+      const { plan } = planFromAnswer(ask, answerFromCastle(ask, dressed, graph), dressed, graph, level);
+      const answer = answerFromCastle(ask, dressed, graph);
+      // The bat's first beat sets out from the court where it waits; checkPlan follows each of them from there.
+      const court = answer.stops.find(({ asked }) => asked.who === 'bat' && asked.isStart)!;
+      const bat = plan.beats.find(({ who }) => who === 'bat');
+      if (court.given && bat) expect(graph.room[bat.route.path[0]]).toBe(court.rooms[0]);
+      expect(plan.beats.every(({ who }) => ask.crew.includes(who))).toBe(true);
+      expect(plan.beats.some(({ who }) => who === 'bat')).toBe(true);
+      expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+    });
   });
 });
 

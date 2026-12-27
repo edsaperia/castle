@@ -8,11 +8,11 @@ export const placesIn = (graph: NavGraph, room: string, reachable: ReadonlySet<n
 
 /**
  * The shortest way from a place to the nearest of some others, with the rooms it passes through; undefined if none.
- * Places in `avoid` are kept off it, if there is a way without them.
+ * Places in `avoid` are kept off it, if there is a way without them; if `isStrict`, always.
  */
-export function routeTo(graph: NavGraph, from: number, to: readonly number[], avoid?: ReadonlySet<number>): PlanRoute | undefined {
+export function routeTo(graph: NavGraph, from: number, to: readonly number[], avoid?: ReadonlySet<number>, isStrict = false): PlanRoute | undefined {
   const around = avoid?.size ? { ...graph, next: graph.next.map((next, id) => (avoid.has(id) ? [] : next.filter((other) => !avoid.has(other)))) } : undefined;
-  const path = (around && findPathToAny(around, from, new Set(to))) ?? findPathToAny(graph, from, new Set(to));
+  const path = (around && findPathToAny(around, from, new Set(to))) ?? (isStrict && around ? undefined : findPathToAny(graph, from, new Set(to)));
   if (!path) return undefined;
   const rooms: string[] = [];
   for (const id of path) if (graph.room[id] && rooms.at(-1) !== graph.room[id]) rooms.push(graph.room[id]);
