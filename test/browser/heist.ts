@@ -41,6 +41,11 @@ await picture('heist-0-the-road');
 const [box, cog] = await Promise.all(['#heist', '#cog'].map((selector) => page.locator(selector).boundingBox()));
 assert.ok(box && cog && (box.x + box.width < cog.x || box.y > cog.y + cog.height), `the words at ${JSON.stringify(box)}, the cog at ${JSON.stringify(cog)}`);
 step(`a plan of ${count} beats is made; the player is asked to walk up, and the clock waits for the gate`);
+// The words leave the road to the castle after a few seconds.
+await page.waitForFunction(() => document.querySelector('#heist')?.classList.contains('faded'), null, { timeout: 15_000 });
+await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '0', null, { timeout: 5_000 });
+await picture('heist-0-the-road-later');
+step('a few seconds on, the words fade from the road');
 
 // Into the gate hall: the clock starts.
 const firstWords = await heist<string>('heist.plan.beats[0].stages[0].words');
@@ -52,8 +57,9 @@ const intoTheGateHall = () => page.evaluate(() => {
 await intoTheGateHall();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 await page.waitForFunction((first: string) => document.querySelector('#heist')!.textContent!.includes(first), firstWords, { timeout: 10_000 });
+await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
 await picture('heist-1-at-the-gate');
-step(`at the gate the clock starts, and the first stage shows: "${firstWords}"`);
+step(`at the gate the clock starts, and the words come back with the first stage: "${firstWords}"`);
 // Into the first stage's room: the line goes on to the next stage.
 const stages = await heist<{ room: string; words: string }[]>('heist.plan.beats[0].stages');
 if (stages.length >= 2) {
@@ -93,6 +99,10 @@ for (let i = 0; i < count; i++) {
   }
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
+// The crown is gone from its stand, picture after picture: the prototypes, which put it back each picture while they
+// are off, are drawn before the heist (src/castle/features.ts), and the heist hides it after them.
+await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+assert.equal(await heist<boolean>('heist.isCrownOnStand'), false);
 // The crown, gone from its stand once taken: seen from a step back from where it was reached.
 if (pictures) {
   const last = count - 1;
@@ -109,7 +119,7 @@ const result = await words();
 assert.match(result, /^Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
-step(`each beat's first stage shows in turn; the last ends the heist: "${result.slice(0, 120)}…"`);
+step(`each beat's first stage shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
 
 // Start again, and wait at the gate too long: the plan is blown.
 await page.click('#heist button');

@@ -93,7 +93,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
     // A room got to only the long way round the crown room is left for another: the crown room is kept for the last.
     if (place !== crownRoom) {
       const straight = routeTo(graph, at, ends);
-      if (!straight || roomsOf(graph, found).includes(crownRoom!.room) || found.length > straight.length * DETOUR + 10) return false;
+      if (!straight || (crownRoom && roomsOf(graph, found).includes(crownRoom.room)) || found.length > straight.length * DETOUR + 10) return false;
     }
     // To a thing, the last few steps from the graph to where it can be reached; and from one, the steps back.
     const way = ways.find(({ from }) => from === found.path.at(-1));
