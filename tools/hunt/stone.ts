@@ -55,7 +55,7 @@ const DENSE_PLACES = [0.35, 0.7];
  * into the stone, such as where a vault, a wall and an arch fail to meet by a corner.
  */
 export function denseLookFindings(castle: Built): Finding[] {
-  const { tree, owners } = facesOf(castle.dressed, true);
+  const { tree, owners } = facesOf(castle.dressed);
   const { storeys } = castle.dressed;
   const isInside = insideOf(tree);
   const ray = new THREE.Ray();
@@ -155,7 +155,7 @@ function ceilingsOf({ plan }: Built, tree: ReturnType<typeof facesOf>['tree']): 
  * outside that can be seen from there.
  */
 export function vaultFindings(castle: Built): Finding[] {
-  const { tree, owners } = facesOf(castle.dressed, true);
+  const { tree, owners } = facesOf(castle.dressed);
   const { storeys } = castle.dressed;
   const sightlines = new Sightlines(storeys);
   const ray = new THREE.Ray();
@@ -215,7 +215,7 @@ function isWellInside([x, y]: readonly [number, number], outline: readonly (read
  * one, meet at different heights.
  */
 export function vaultStepFindings(castle: Built): Finding[] {
-  const { tree, owners } = facesOf(castle.dressed, true);
+  const { tree, owners } = facesOf(castle.dressed);
   const { storeys } = castle.dressed;
   const ray = new THREE.Ray();
   const up = new THREE.Vector3(0, 1, 0);
@@ -269,7 +269,7 @@ const SEAM_STEP = 0.05;
  * vaults of the two cells meet, along the same arch or none, and so must be at one height, both seen from the front.
  */
 export function vaultSeamFindings(castle: Built): Finding[] {
-  const { tree, owners } = facesOf(castle.dressed, true);
+  const { tree, owners } = facesOf(castle.dressed);
   const materials = materialsOf(castle.dressed);
   const isInside = insideOf(tree);
   const ray = new THREE.Ray();
