@@ -33,6 +33,15 @@ class Full(Exception):
     pass
 
 
+def landings(pose, pictures=96):
+    """How far through a clip each foot comes down on the floor (and each front paw, of one that goes on them), for the sound of it."""
+    from strip import BONES, WT, bent
+    foot = [WT[:, [BONES.index(b) for b in on]].sum(1) > .5 for on in (('footL',), ('footR',), ('handL', 'fingL'), ('handR', 'fingR'))]
+    drawn = [bent(pose(i / pictures)) for i in range(pictures)]
+    down = np.array([[P[on, 2].min() * F.SCALE < .008 for on in foot] for P in drawn])
+    return sorted(round(i / pictures, 3) for i in range(pictures) for k in range(4) if down[i, k] and not down[i - 1, k])
+
+
 def picture(M):
     """The painted cloth, as large as it goes in the picture."""
     for size in (1, .9, .8, .7):
@@ -291,7 +300,7 @@ def main(out):
         move = np.array(move)
         add(0, 'translation', move + np.array(nodes[0]['translation']), 'VEC3', np.abs(move - move[0]).max() < 1e-4, np.array(nodes[0]['translation']))
         anims.append({'name': name, 'samplers': samplers, 'channels': channels})
-        about[name] = {'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {})}
+        about[name] = {'seconds': round(c['seconds'], 4), 'loops': c['loops'], **({'goes': round(c['goes'], 4)} if c['goes'] else {}), **({'lands': landings(c['pose'])} if name in ('walk', 'run', 'creep') else {})}
 
     g.shared = None
     image = g.view(png)

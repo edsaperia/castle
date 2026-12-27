@@ -15,22 +15,37 @@ export function withOpenWells(plan: FloorPlan): FloorPlan {
   const made: Room[] = [];
   /** What the rooms that are gone are part of now, for the ways of a critical route. */
   const nowIn = new Map<string, string>();
+  /** The landings that were cells of longer corridors, by floor and cell. */
+  const cutOff = new Set<string>();
   for (const { cells, landings, from, to, isMagic } of plan.stairwells) {
     const all = new Set(cells);
     const storeys = plan.rooms.filter(({ kind, cells: own }) => kind === 'stairwell' && all.has(own[0]));
-    const doors = landings.map((cell, i) => plan.rooms.find((room) => room.floor === from + i && room.cells.length === 1 && room.cells[0] === cell)!);
+    const doors = landings.map((cell, i) => plan.rooms.find((room) => room.floor === from + i && room.cells.includes(cell))!);
+    /** Takes a landing's room away. Of a longer corridor only the landing goes, and the rest of it stays. */
+    const takeLanding = (door: Room, i: number) => {
+      const own = made.find(({ id }) => id === door.id) ?? door;
+      if (own.cells.length > 1) {
+        cutOff.add(`${from + i} ${landings[i]}`);
+        const rest = { ...own, cells: own.cells.filter((cell) => cell !== landings[i]) };
+        if (own === door) made.push(rest);
+        else made[made.indexOf(own)] = rest;
+      }
+      gone.add(door);
+    };
     const { id, connection } = storeys.find(({ floor }) => floor === from)!;
     storeys.forEach((room) => gone.add(room));
     if (!isMagic) {
-      doors.forEach((room) => gone.add(room));
-      for (const room of [...storeys, ...doors]) nowIn.set(room.id, id);
+      doors.forEach(takeLanding);
+      for (const room of [...storeys, ...doors.filter(({ cells: own }) => own.length === 1)]) nowIn.set(room.id, id);
       made.push({ id, kind: 'stairwell', floor: from, floorsHigh: to - from + 1, openToSky: false, cells: [...cells], place: null, connection });
     } else if (from === 1) {
-      gone.add(doors[0]);
+      takeLanding(doors[0], 0);
       made.push({ id, kind: 'courtyard', floor: 1, floorsHigh: 1, openToSky: true, cells: [...cells], place: null, connection });
     }
   }
-  const joined: FloorPlan = { ...plan, rooms: [...plan.rooms.filter((room) => !gone.has(room)), ...made], openings: [...plan.openings, ...walkwayDoors(plan)], ...(plan.critical ? { critical: renamed(plan.critical, nowIn) } : {}) };
+  // Where a corridor went on from a landing with nothing between, there is an arch now, as between any two stretches.
+  const openings = plan.openings.map((one) => (one.kind === 'open' && one.between.some((cell) => cutOff.has(`${one.floor} ${cell}`)) ? { ...one, kind: 'arcade' as const } : one));
+  const joined: FloorPlan = { ...plan, rooms: [...plan.rooms.filter((room) => !gone.has(room)), ...made], openings: [...openings, ...walkwayDoors(plan)], ...(plan.critical ? { critical: renamed(plan.critical, nowIn) } : {}) };
   known.set(plan, joined);
   known.set(joined, joined);
   return joined;

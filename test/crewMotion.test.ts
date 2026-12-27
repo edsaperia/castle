@@ -108,6 +108,26 @@ describe.each(CREW.map((animal) => [animal.name, animal] as const))('the %s', (n
       expect(Math.abs(strides(1.75) - KNOWN[name].jogging)).toBeLessThanOrEqual(1);
     });
 
+    it('counts a step each time a leg is furthest forward, and none standing still', () => {
+      const motion = createMotion(0, animal.habits);
+      const [forward, counted]: number[][] = [[], []];
+      const swings: (readonly [number, number])[] = [];
+      for (let i = 0; i < 240; i++) {
+        const before = motion.steps;
+        motion.advance({ ...moving(0, -0.7), z: (-0.7 * i) / 60 }, 1 / 60);
+        if (motion.steps > before) counted.push(i);
+        const { legs } = motion.pose();
+        swings.push([legs[0].swing, legs[1].swing]);
+      }
+      for (let i = 60; i < 239; i++) for (const leg of [0, 1] as const) if (swings[i - 1][leg] < swings[i][leg] && swings[i][leg] >= swings[i + 1][leg]) forward.push(i);
+      expect(forward.length).toBeGreaterThan(4);
+      for (const own of forward) expect(Math.min(...counted.map((step) => Math.abs(step - own))), `picture ${own}`).toBeLessThanOrEqual(3);
+      expect(counted.filter((step) => step >= 60).length - forward.length).toBeLessThanOrEqual(1);
+      const before = motion.steps;
+      run(motion, { ...moving(0, 0), z: (-0.7 * 239) / 60 }, 2);
+      expect(motion.steps).toBe(before);
+    });
+
     it('does not walk on the spot against a wall, though it still turns to face it', () => {
       const motion = createMotion(0, animal.habits);
       const pushing = run(motion, moving(0.7, 0), 2, true).slice(30);
