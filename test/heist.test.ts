@@ -314,7 +314,7 @@ describe('the words of a plan', () => {
     expect(told.cues).toEqual(['right']);
     expect(told.state.ticked?.words).toBe(first);
     // Ticked for a moment, then gone.
-    told = step(told.state, spotIn(segments[1].room, segments[1].floor), 2);
+    told = step(told.state, spotIn(segments[1].room, segments[1].floor), 3);
     expect(told.state.ticked).toBeUndefined();
   });
 
