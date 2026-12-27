@@ -7,6 +7,7 @@ import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { Room } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
 import { spotOn } from './loot';
+import type { Sign } from './signs';
 
 /** Something to be picked up that a room has, on what, and where its foot is in the drawing's coordinates. */
 export interface Source { kind: ThingKind; on: string; at: { x: number; y: number; z: number }; /** How far round it is turned, to face as its table does. */ turn?: number }
@@ -58,6 +59,8 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Golden king', from: ['Chess table'], on: 'the chess table' } } },
   { fits: (c) => has(c, 'Portrait painting', 5), reading: { name: 'portrait gallery', landmark: 'the rows of portraits' } },
   { fits: (c) => has(c, 'Desk') && has(c, 'Bookshelf'), reading: { name: 'study', landmark: 'the desk', take: { kind: 'Astrolabe', from: ['Desk'], on: 'the desk' } } },
+  { fits: (c, { kind }) => kind === 'crypt' && has(c, 'Tomb'), reading: { name: 'crypt', landmark: 'the tombs' } },
+  { fits: (c, { kind }) => kind === 'cellar' && (has(c, 'Barrels') || has(c, 'Crates')), reading: { name: 'cellar', landmark: 'the barrels and crates' } },
   { fits: (c) => has(c, 'Barrels') || has(c, 'Crates'), reading: { name: 'store room', landmark: 'the barrels and crates' } },
 ];
 
@@ -72,10 +75,10 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   stairwell: { name: 'open stairwell', landmark: 'the flights round the open middle' },
 };
 /** What is worth naming on the way. */
-const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'corridor']);
+const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'cellar', 'corridor']);
 
 const FLOORS = ['ground floor', 'first floor', 'second floor', 'third floor', 'fourth floor', 'fifth floor', 'sixth floor', 'seventh floor', 'eighth floor', 'ninth floor', 'tenth floor', 'eleventh floor'];
-export const floorName = (floor: number): string => FLOORS[floor - 1] ?? `floor ${floor}`;
+export const floorName = (floor: number): string => (floor === 0 ? 'floor below ground' : floor === -1 ? 'second floor below ground' : undefined) ?? FLOORS[floor - 1] ?? `floor ${floor}`;
 
 /** Where a thing can stand on a piece, in the drawing's coordinates. */
 function placeOn({ piece: { at: [x, y, z], facing }, model }: { piece: Furnishing; model: Model }): { x: number; y: number; z: number } | undefined {
@@ -86,14 +89,23 @@ function placeOn({ piece: { at: [x, y, z], facing }, model }: { piece: Furnishin
 }
 
 /** Something to see in a room, to tell a way out by: "the door beside a tapestry". Where it stands, in plan. */
-export interface Mark { words: string; x: number; y: number }
+export interface Mark {
+  words: string;
+  x: number;
+  y: number;
+  /** For a sign (signs.ts), which is named wherever it is by the way out: the room beyond the way out it hangs by. */
+  isSign?: true;
+  to?: string;
+  /** And the floor it is on. */
+  floor?: number;
+}
 const MARKS: Partial<Record<FurnishingKind, string>> = {
   Tapestry: 'a tapestry', 'Suit of armour': 'a suit of armour', Banner: 'a banner', 'Portrait painting': 'a portrait', 'Landscape painting': 'a painting',
   Trophy: 'a trophy of arms', 'Weapon rack': 'a weapon rack', Bookshelf: 'a bookshelf', 'Kitchen hearth': 'the hearth', Lectern: 'a lectern', Altar: 'the altar',
 };
 
-/** The things to see in each room that a way out can be told by, by room. */
-export function marksOf(dressed: DressedCastle): Map<string, Mark[]> {
+/** The things to see in each room that a way out can be told by, by room, with the heist's signs if it has some. */
+export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Map<string, Mark[]> {
   const marks = new Map<string, Mark[]>();
   for (const { props: { models, pieces } } of propsOf(dressed)) {
     for (const piece of pieces) {
@@ -101,6 +113,7 @@ export function marksOf(dressed: DressedCastle): Map<string, Mark[]> {
       if (words) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
     }
   }
+  for (const { room, floor, to, colour, door } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, to, floor }]);
   return marks;
 }
 

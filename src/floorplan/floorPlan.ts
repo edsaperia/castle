@@ -16,15 +16,16 @@ import type { CastleRecipe } from '../recipe/recipe';
  * - `stairTower`: a spiral stair in an octagon. `straightStair`: a flight over two tilted squares.
  * - `stairwell`: one storey of an open stairwell, all but its landing. Only the lowest has a floor.
  * - `courtyard`: open ground inside the curtain wall. `cloister`: a vaulted walk round part of one, open to it by arches.
+ * - `crypt`, `cellar`, `storeRoom`: rooms below ground. The ways between them are corridors.
  */
 export type RoomKind =
   | 'gateHall' | 'topRoom' | 'destinationRoom' | 'greatHall' | 'chamber' | 'towerRoom'
-  | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard' | 'cloister';
+  | 'corridor' | 'bridge' | 'wallWalk' | 'stairTower' | 'straightStair' | 'stairwell' | 'courtyard' | 'cloister' | 'crypt' | 'cellar' | 'storeRoom';
 
 export interface Room {
   id: string;
   kind: RoomKind;
-  /** The floor it is entered on. Floor 1 is the ground. */
+  /** The floor it is entered on. Floor 1 is the ground, 0 the first below it, and −1 the second. */
   floor: number;
   /** How many floors it rises through. Its cells are taken on each of them. */
   floorsHigh: number;
@@ -218,6 +219,35 @@ export interface Cloister {
   garth: string;
 }
 
+/** A hall whose floor lies below the ground, with steps down to it inside each of its doors. Its walls stand as high as before. */
+export interface SunkenHall {
+  room: string;
+  /** How far down its floor is, in grid units: half a storey. */
+  depth: number;
+  /** The cell that each flight takes, and the door's edge that it goes down from. The rest of the hall is its floor. */
+  steps: { cell: string; edge: [Point, Point] }[];
+}
+
+/** A square shaft from the middle of a court's cell down into the room right under it. */
+export interface LightWell {
+  room: string;
+  court: string;
+  cell: string;
+  at: Point;
+  /** Half its side. It is square to the cell. */
+  half: number;
+}
+
+/** What lies below ground. Its rooms, openings and stairs are listed with the others, on floors 0 and −1. */
+export interface Underground {
+  /** The lowest floor with a room on it: 1 if there was no space for any below ground. */
+  lowest: number;
+  sunkenHalls: SunkenHall[];
+  lightWells: LightWell[];
+  /** The routes that go down from the ground floor and up again, by their numbers in `routes`. */
+  dips: number[];
+}
+
 export interface FloorLayout {
   floor: number;
   /** The cut of every grid square in the footprint. */
@@ -287,6 +317,8 @@ export interface FloorPlan {
   cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;
+  /** In a castle that asks for floors below ground. `floors` are only those from the ground up. */
+  underground?: Underground;
   /** One for each of the topology's paths, in its order. */
   routes: Route[];
   /** Whether the whole plan is its own image across the diagonal x = y through the gate. */

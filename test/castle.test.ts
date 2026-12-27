@@ -9,7 +9,7 @@ import { settle } from '../src/castle/wish';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
-import { each, facesOf, look } from './helpers/castleChecks';
+import { each, facesOf, look, flatGround } from './helpers/castleChecks';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 
 /** Whole castles on their land, one on each kind of site. */
@@ -27,8 +27,7 @@ const RECIPES: [RecipeRequest, number][] = [
 const ON_THE_FLAT = RECIPES.map(([recipe, seed]) => {
   const plan = firstPlan(recipe, seed);
   const dressed = dressCastle(plan);
-  const flat = new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
-  return { plan, dressed, level: createMeshLevel([flat, ...castleSolids(dressed)]), start: startBefore(plan), ground: null };
+  return { plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), start: startBefore(plan), ground: null };
 });
 const EVERY = [...ON_LAND, ...ON_THE_FLAT];
 
@@ -88,6 +87,9 @@ describe('the ways through', () => {
       const edges = [...plan.openings, { floor: 1, edge: plan.gate.edge, kind: 'gate' as const, between: [plan.gate.cell, 'outside'] }];
       for (const { floor, edge: [p, q], kind, between } of edges) {
         const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        // Within a sunken hall the floor is lower.
+        const [one, other] = between.map((cell) => (floor === 1 ? dressed.storeys.sunken.get(cell) : undefined));
+        const base = (floor - 1) * 2 - (one && other ? one.depth : 0);
         const [nx, ny] = [-(q[1] - p[1]) / length, (q[0] - p[0]) / length];
         const inFlight = between.every((cell) => dressed.storeys.at(floor, cell) === dressed.storeys.at(floor, between[0]))
           && plan.stairs.some(({ room, kind: stair }) => stair === 'straight' && plan.rooms.find(({ id }) => id === room)!.cells.includes(between[0]) && Math.abs(plan.rooms.find(({ id }) => id === room)!.floor - floor + 0.5) < 1);
@@ -97,14 +99,14 @@ describe('the ways through', () => {
         const middle = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const;
         const { models, pieces } = dressed.furnishings;
         const table = kind === 'open' && pieces.find(({ model, at, block, facing }) => models[model].kind === 'Trestle table'
-          && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < block!.to
+          && at[2] === base && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < block!.to
           // And it really lies through here, not in the next row.
           && Math.abs((middle[0] - at[0]) * Math.sin(facing) - (middle[1] - at[1]) * Math.cos(facing)) < 0.1);
         if (table) {
           expect(plan.routes.flat().filter((spot) => spot.floor === floor && between.includes(spot.cell))).toEqual([]);
           const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
           for (const side of [-0.475, 0.475]) {
-            expect(level.nearest(middle[0] + ex * side, -(middle[1] + ey * side), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, HALF_WIDTH), `beside the table between ${between.join(' and ')} on floor ${floor}`).toBeUndefined();
+            expect(level.nearest(middle[0] + ex * side, -(middle[1] + ey * side), base + STEP, base + HEIGHT, HALF_WIDTH), `beside the table between ${between.join(' and ')} on floor ${floor}`).toBeUndefined();
           }
           continue;
         }
@@ -112,23 +114,28 @@ describe('the ways through', () => {
         // court still leads to every other is tested in garden.test.ts.
         const court = dressed.storeys.at(floor, between[0]);
         const isInCourt = kind === 'open' && typeof court === 'object' && court.kind === 'courtyard' && dressed.storeys.at(floor, between[1]) === court;
+        // A light well takes the middle of its cell. That one gets past it is tried in castleUnderground.test.ts.
+        if (isInCourt && plan.underground?.lightWells.some(({ cell }) => between.includes(cell))) {
+          expect(plan.routes.flat().filter((spot) => spot.floor === floor && between.includes(spot.cell))).toEqual([]);
+          continue;
+        }
         if (isInCourt && dressed.garden.covered.some((ground) => fromLine(middle, ground) < ground.radius + 0.3)) {
           expect(plan.routes.flat().filter((spot) => spot.floor === floor && between.includes(spot.cell))).toEqual([]);
           continue;
         }
         // The leaf of an open door can stand at one end of a long open side that no route goes through. A clear 1 m is left to pass it.
-        const leaf = kind === 'open' && dressed.doors.pieces.some(({ block, at }) => block && at[2] === (floor - 1) * 2 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.7);
+        const leaf = kind === 'open' && dressed.doors.pieces.some(({ block, at }) => block && at[2] === base && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < 0.7);
         const isWalked = plan.routes.some((route) => route.some((spot, i) => i > 0 && spot.floor === floor && between.includes(spot.cell) && between.includes(route[i - 1].cell) && spot.cell !== route[i - 1].cell));
         // Furniture may stand in the open middle of a chamber, off every route. That every way into such a room can still
-        // be walked to from every other, and to each piece, is tried in castleFurniture.test.ts, and what a chapel keeps clear in chapel.test.ts.
+        // be walked to from every other, and to each piece, is tried in castleFurniture.test.ts, what a chapel keeps clear in chapel.test.ts, and that all of a crypt is come to in castleUnderground.test.ts.
         const chamber = dressed.storeys.at(floor, between[0]);
-        if (kind === 'open' && !isWalked && typeof chamber === 'object' && (pieces.some(({ room, model }) => room === chamber.id && models[model].furniture) || dressed.chapel.pieces.some(({ room }) => room === chamber.id))) continue;
+        if (kind === 'open' && !isWalked && typeof chamber === 'object' && (pieces.some(({ room, model }) => room === chamber.id && models[model].furniture) || [...dressed.chapel.pieces, ...dressed.crypts.pieces].some(({ room }) => room === chamber.id))) continue;
         // So can a stair up a court's wall, which takes up half of the cells it stands in. Beside that a clear 80 cm is left.
         const stair = kind === 'open' && floor === 1 && plan.walkways.some(({ kind: one, sides }) => one === 'outsideStair' && sides.some(({ cell }) => between.includes(cell)));
         if ((leaf || stair) && !isWalked && length > 1.5) {
           const [ex, ey] = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
           const isFree = (side: number, reach = 0.25) => [-0.24, -0.12, 0, 0.12, 0.24].every((across) =>
-            level.nearest(middle[0] + ex * side + nx * across, -(middle[1] + ey * side + ny * across), (floor - 1) * 2 + STEP, (floor - 1) * 2 + HEIGHT, reach) === undefined);
+            level.nearest(middle[0] + ex * side + nx * across, -(middle[1] + ey * side + ny * across), base + STEP, base + HEIGHT, reach) === undefined);
           if (!isFree(0, HALF_WIDTH)) { if (stair) besideStairs++; else besideDoors++; }
           expect([-0.4, -0.35, -0.3, -0.2, 0, 0.2, 0.3, 0.35, 0.4].some((side) => isFree(side, stair ? 0.2 : 0.25)), `beside the door or the stair between ${between.join(' and ')} on floor ${floor}`).toBe(true);
           continue;
@@ -136,7 +143,6 @@ describe('the ways through', () => {
         // The crown's own stand is a little further in than this.
         for (const across of between.includes(plan.crown.cell) ? [-0.12, 0, 0.12] : [-0.24, -0.12, 0, 0.12, 0.24]) {
           const [x, z] = [(p[0] + q[0]) / 2 + nx * across, -((p[1] + q[1]) / 2 + ny * across)];
-          const base = (floor - 1) * 2;
           const where = `${kind} between ${between.join(' and ')} on floor ${floor}`;
           const ground = level.surfaceBelow(x, z, base + STEP + 0.05, base - STEP - 0.05);
           expect(ground, `the floor in the ${where}`).toBeDefined();
@@ -317,7 +323,7 @@ describe('the address', () => {
     const { recipe, seed, sky } = readAddress('?seed=12&floors=5&paths=3&rooms=0&symmetry=mirror&wall=square&site=crag&entrance=porch&arches=1&buttresses=many');
     expect({ recipe: settle(recipe, 12), seed, sky }).toEqual({
       // With one path on each side of the mirror, both climb by a stairwell, and none is left to go down.
-      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', curtainWall: 'square', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', chapel: 'long', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'many' },
+      seed: 12, sky: {}, recipe: { floors: 5, pathsToTopRoom: 3, otherDestinationRooms: 0, symmetry: 'mirror', curtainWall: 'square', siteKind: 'crag', entrance: 'porch', roomSizes: 'large', chapel: 'long', greatArches: 1, greatTowers: 2, stairwells: 1, descents: 0, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'many', floorsBelow: 1 },
     });
   });
 

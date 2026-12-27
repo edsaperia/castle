@@ -11,6 +11,8 @@ export interface RailingsOptions {
   hasBase?: boolean;
   /** An arch that they fill, up to its stone. Without one they stand free, with spears along the top. */
   way?: ArchedWay;
+  /** How high they stand, where they stand free. */
+  tall?: number;
 }
 
 const { height, bar, rail, spear, base, baseThick, post, postHeight } = RAILINGS;
@@ -20,20 +22,20 @@ const LET_IN = metres(0.03);
 /** A square bar set cornerwise, to catch the light. */
 const upright = (x: number, from: number, to: number) => new THREE.BoxGeometry(bar, to - from, bar).rotateY(Math.PI / 4).translate(x, (from + to) / 2, 0);
 
-export function railings(library: MaterialLibrary, width: number, { hasBase = false, way }: RailingsOptions = {}): THREE.Group {
+export function railings(library: MaterialLibrary, width: number, { hasBase = false, way, tall = height }: RailingsOptions = {}): THREE.Group {
   const parts = new Parts(library);
   const [foot, bars] = [hasBase ? base : 0, fitRailings(width)];
   const low = foot + metres(0.12);
-  const topRail = way ? way.springing : height - spear - metres(0.1);
+  const topRail = way ? way.springing : tall - spear - metres(0.1);
   if (hasBase && !way) {
     parts.add('Carved stone', box(width, base - metres(0.08), baseThick, 0, (base - metres(0.08)) / 2));
     parts.add('Carved stone', box(width, metres(0.08), baseThick + metres(0.08), 0, base - metres(0.04)));
   }
   for (let k = 0; k < bars; k++) {
     const x = ((k + 0.5) / bars - 0.5) * width;
-    const top = way ? heightIn(way, x + way.width / 2) + LET_IN : height - spear;
+    const top = way ? heightIn(way, x + way.width / 2) + LET_IN : tall - spear;
     parts.add('Wrought iron', upright(x, hasBase ? foot - LET_IN : metres(0.05), top));
-    if (!way) parts.add('Wrought iron', new THREE.ConeGeometry(bar * 1.15, spear, 4, 1).translate(x, height - spear / 2, 0));
+    if (!way) parts.add('Wrought iron', new THREE.ConeGeometry(bar * 1.15, spear, 4, 1).translate(x, tall - spear / 2, 0));
   }
   for (const y of [low, low + metres(0.22), topRail]) parts.add('Wrought iron', box(width + LET_IN * 2, rail, rail * 0.5, 0, y));
   return parts.build('Railings');

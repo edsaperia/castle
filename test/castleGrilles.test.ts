@@ -9,8 +9,7 @@ import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick } from '../src/player/movement';
-import { each, facesOf } from './helpers/castleChecks';
-import { flatLand } from './helpers/grandChecks';
+import { each, facesOf, flatGround } from './helpers/castleChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** In grid units of 2 m. */
@@ -24,7 +23,7 @@ for (const [recipe, seed] of [[DEMO_RECIPE, 1], [DEMO_RECIPE, 12], [{ ...USUAL_R
   beforeAll(() => {
     const dressed = dressings.at(-1)!;
     // The courts' ground is the land's, which is level there.
-    castles.push({ plan: dressed.plan, dressed, level: createMeshLevel([flatLand(), ...castleSolids(dressed)]), ...facesOf(dressed), sightlines: new Sightlines(dressed.storeys) });
+    castles.push({ plan: dressed.plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), ...facesOf(dressed, true), sightlines: new Sightlines(dressed.storeys) });
   });
 }
 

@@ -148,7 +148,7 @@ describe('an address from before the seed chose', () => {
   /** As the page settled it then. */
   const THEN: RecipeRequest = {
     floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, greatArches: 2, greatTowers: 2, towerRise: 2, stairwells: 1, descents: 1, scales: 1, magic: 0, cloisters: 1,
-    symmetryDegree: 'full', curtainWall: 'square', roomSizes: 'large', chapel: 'any', walkways: 'some', buttresses: 'some', entrance: 'any',
+    symmetryDegree: 'full', curtainWall: 'square', roomSizes: 'large', chapel: 'any', walkways: 'some', buttresses: 'some', entrance: 'any', floorsBelow: 0,
   };
 
   it('gives the same castle if it names everything', () => {
@@ -163,7 +163,10 @@ describe('an address from before the seed chose', () => {
     }
   });
 
-  it('and one that names its rooms’ sizes has no long chapel unless it says so, but the form’s has', () => {
+  it('and one that names its rooms’ sizes has no long chapel and nothing below the ground unless it says so, but the form’s has', () => {
+    expect(settle(readAddress('?sizes=grand').recipe, 3).floorsBelow).toBe(0);
+    expect(settle(readAddress('?sizes=grand&below=2').recipe, 3).floorsBelow).toBe(2);
+    expect(settle({ roomSizes: 'grand' }, 3).floorsBelow).toBe(1);
     expect(settle(readAddress('?sizes=grand').recipe, 3).chapel).toBe('any');
     expect(settle(readAddress('?sizes=grand&chapel=long').recipe, 3).chapel).toBe('long');
     expect(settle({ roomSizes: 'grand' }, 3).chapel).toBe('long');

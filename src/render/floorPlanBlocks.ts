@@ -23,6 +23,9 @@ export const ROOM_COLOURS: Record<RoomKind | 'solid', number> = {
   stairwell: 0x5f7f86,
   courtyard: 0x8fae73,
   cloister: 0xd9c7a0,
+  crypt: 0x6f7a8c,
+  cellar: 0x9a7f63,
+  storeRoom: 0xb59b74,
   solid: 0x9b958b,
 };
 
@@ -42,6 +45,7 @@ const ARCH_COLOUR = 0xd9d2c0;
 /** Held by magic. */
 const MAGIC_COLOUR = 0x9fd8d2;
 const FLIGHT_STEPS = 15;
+const SUNKEN_STEPS = 10;
 /** How far the bed of a river or a gorge lies under the ground here, as on the land's own sites. */
 export const CHANNEL_DEPTH = { river: 2, gorge: 9 } as const;
 
@@ -87,6 +91,7 @@ class Faces {
 }
 
 export interface FloorBlocks {
+  floor: number;
   /** The floor with others shown above it, and as the highest floor shown, with all its walls cut down. */
   under: THREE.BufferGeometry;
   highest: THREE.BufferGeometry;
@@ -94,7 +99,7 @@ export interface FloorBlocks {
 
 const near = (one: Cell, other: Cell) => Math.abs(one.u - other.u) <= 2 && Math.abs(one.v - other.v) <= 2;
 
-/** The whole plan as blocks, one pair of geometries for each floor, in plan coordinates with z upwards. With a focus, only what is in it. */
+/** The whole plan as blocks, one pair of geometries for each floor from the lowest, in plan coordinates with z upwards. With a focus, only what is in it. */
 export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorBlocks[] {
   const used = new Set([...plan.rooms.flatMap(({ cells }) => cells), ...plan.floors.flatMap(({ solid }) => solid)]);
   // Every floor has the same cuts, so a cell's sides are worked out once.
@@ -126,7 +131,14 @@ export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorB
 
   const isGate = (cell: string, from: Point) => plan.gates.some((gate) => gate.cell === cell && gate.edge.some((end) => distance(end, from) < 1e-6));
 
-  return plan.floors.map(({ floor }) => {
+  const { lowest = 1, sunkenHalls = [], lightWells = [] } = plan.underground ?? {};
+  /** How far under the ground floor a cell of a sunken hall is, and the open cell that its steps go on to, if it has some. */
+  const sunken = new Map(sunkenHalls.flatMap(({ room, depth, steps }) => plan.rooms.find(({ id }) => id === room)!.cells
+    .map((cell) => [cell, { depth, edge: steps.find((one) => one.cell === cell)?.edge }] as const)));
+  const wells = new Map(lightWells.map((well) => [well.cell, well]));
+  const all = Array.from({ length: plan.floors.length + 1 - lowest }, (_, i) => lowest + i);
+
+  return all.map((floor) => {
     const base = (floor - 1) * FLOOR_HEIGHT;
     const build = (isHighest: boolean) => {
       const faces = new Faces();
@@ -143,12 +155,17 @@ export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorB
         const colour = colours[room.kind];
         // Nothing underfoot in a hall's upper storey, or where a stair comes up.
         const isOpenBelow = room.kind === 'stairwell' && wellsAbove.has(room.id);
-        if (floor === room.floor && !isOpenBelow) faces.prism(cell.outline, base - (floor === 1 ? 0 : SLAB), base + 0.01, colour, false);
+        const sunk = floor === 1 ? sunken.get(id) : undefined;
+        const well = floor === 1 ? wells.get(id) : undefined;
+        if (sunk) drawSunkenCell(faces, cell, sunk, base, colour);
+        else if (well) drawWellCell(faces, cell, well.half, base, colour);
+        else if (floor === room.floor && !isOpenBelow) faces.prism(cell.outline, base - (floor === 1 ? 0 : SLAB), base + 0.01, colour, false);
         if (room.kind === 'courtyard') continue;
         // In the open, a stairwell held by magic has no walls.
         if (room.kind === 'stairwell' && (magicWells.has(room.id) || isBared)) continue;
         const above = owner.get(`${floor + 1} ${id}`);
         const height = room.openToSky ? PARAPET : !isHighest && above ? FLOOR_HEIGHT - SLAB : CUT_HEIGHT;
+        if (sunk) drawWalls(faces, sides.get(id)!, base - sunk.depth, sunk.depth, colour, (neighbour, length) => (length >= 0.99 && owner.get(`1 ${neighbour}`) === room ? 'open' : 'wall'));
         drawWalls(faces, sides.get(id)!, base, height, colour, (neighbour, length, from) => {
           if (neighbour === undefined && floor === 1 && isGate(id, from)) return 'arcade';
           const other = neighbour === undefined ? undefined : owner.get(`${floor} ${neighbour}`);
@@ -177,7 +194,41 @@ export function buildBlocks(plan: FloorPlan, focus: Focus | null = null): FloorB
       }
       return faces.geometry();
     };
-    return { under: build(false), highest: build(true) };
+    return { floor, under: build(false), highest: build(true) };
+  });
+}
+
+/** A cell of a sunken hall: its floor under the ground, with its walls going down to it, or the steps to it from a door. */
+function drawSunkenCell(faces: Faces, cell: Cell, { depth, edge }: { depth: number; edge?: readonly [Point, Point] }, base: number, colour: THREE.Color) {
+  const floor = base - depth;
+  faces.prism(cell.outline, floor - SLAB, floor + 0.01, colour, false);
+  if (!edge) return;
+  const [door, middle] = [along(...edge, 0.5), middleOf(cell)];
+  const [way, long] = [direction(door, middle), 2 * distance(door, middle)];
+  const [across, half] = [leftOf(way), distance(...edge) / 2 - HALF_WALL];
+  const at = (s: number, w: number): Point => [door[0] + way[0] * s + across[0] * w, door[1] + way[1] * s + across[1] * w];
+  const pale = colour.clone().lerp(new THREE.Color(0xffffff), 0.35);
+  for (let i = 0; i < SUNKEN_STEPS; i++) {
+    const [from, to] = [(i * long) / SUNKEN_STEPS, ((i + 1) * long) / SUNKEN_STEPS];
+    faces.prism([at(from, -half), at(to, -half), at(to, half), at(from, half)], floor, base - (i * depth) / SUNKEN_STEPS, pale);
+  }
+}
+
+/** A cell of a court with a light well in its middle, and a low rail round that. */
+function drawWellCell(faces: Faces, cell: Cell, half: number, base: number, colour: THREE.Color) {
+  const [x, y] = middleOf(cell);
+  const hole = cell.outline.map(([px, py]): Point => {
+    // Square to the cell, whose corners are all as far from its middle.
+    const share = (half * Math.SQRT2) / distance([px, py], [x, y]);
+    return [x + (px - x) * share, y + (py - y) * share];
+  });
+  const iron = new THREE.Color(0x3b3f45);
+  cell.outline.forEach((from, i) => {
+    const next = (i + 1) % hole.length;
+    faces.prism([from, cell.outline[next], hole[next], hole[i]], base - SLAB, base + 0.01, colour);
+    const inward = leftOf(direction(hole[i], hole[next]));
+    const out = ([px, py]: Point): Point => [px - inward[0] * 0.05, py - inward[1] * 0.05];
+    faces.prism([out(hole[i]), out(hole[next]), hole[next], hole[i]], base, base + PARAPET, iron);
   });
 }
 

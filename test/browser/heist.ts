@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -156,6 +157,13 @@ for (let i = 0; i < count; i++) {
     isThingSeen = true;
   }
   await placeAt(end);
+  // A minigame in that room is played first.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+    await playShotOut(page);
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    await placeAt(end);
+  }
   if (i === 0) {
     // The place reached said bigger, for a moment: read as it shows.
     const arrived = await (await page.waitForFunction(() => {
@@ -215,6 +223,8 @@ for (const cue of ['right', 'arrived', ...(isWrongTried ? ['wrong'] : [])]) asse
 step(`the cues for sounds were sent: ${[...new Set(heard)].join(', ')}`);
 // The cuts between the crew: each begun, its picture changed and ended, and the copy of the last picture not empty (an
 // iPhone hands back an empty one if it is not taken in the picture it is drawn in).
+// Counted once the last looks after the crown are over, for each of those is a cut too.
+await page.waitForFunction(() => { const { heist } = (window as any).castleChecks; return !heist.isCutting && !heist.isLastLooking; }, null, limit);
 const cuts: { kind: string; from: string; to: string; phase: string }[] = await page.evaluate(() => (window as any).cuts);
 const kinds = [...new Set(cuts.map(({ kind }) => kind))];
 if (new Set(whose).size > 1) {

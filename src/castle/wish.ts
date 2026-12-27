@@ -16,7 +16,7 @@ export type SettledRecipe = RecipeRequest & Pick<CastleRecipe, 'symmetry' | 'cur
  */
 export const PAGE_RECIPE = {
   floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, entrance: 'any', roomSizes: 'large', chapel: 'long', greatArches: 2, greatTowers: 2,
-  stairwells: 1, descents: 1, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'some',
+  stairwells: 1, descents: 1, magic: 2, walkways: 'some', cloisters: 1, buttresses: 'some', floorsBelow: 1,
 } as const satisfies RecipeRequest;
 
 const WALLS: readonly CurtainWall[] = ['square', 'octagonal', 'irregular', 'concentric'];

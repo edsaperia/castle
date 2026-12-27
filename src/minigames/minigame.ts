@@ -27,6 +27,8 @@ export interface Playing {
   /** Where it is seen from, `seconds` after the last picture. */
   camera(seconds: number): View;
   readonly says: Says;
+  /** What is said first when a heist begins it, for the player was walking a moment ago. */
+  readonly intro?: string;
   /** What the button does now. */
   readonly button: string;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */
@@ -58,6 +60,6 @@ export interface Minigame {
   readonly name: Name;
   /** As a person would call it. */
   readonly label: string;
-  /** Begins it somewhere in the castle, or says that the castle has no place for it. The same castle, round and seed always give the same. */
-  begin(castle: OpenCastle, round: Round, seed: number): Playing | undefined;
+  /** Begins it somewhere in the castle, in `room` if one is named, or says that the castle has no place for it. The same castle, round and seed always give the same. */
+  begin(castle: OpenCastle, round: Round, seed: number, room?: string): Playing | undefined;
 }

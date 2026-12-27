@@ -55,7 +55,7 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     // The thing: in the room, and standing on something there.
     if (beat.item) {
       const { x, y, z } = beat.item.at;
-      const here = storeys.at(Math.floor(y / 2 + 0.2) + 1, storeys.cellAt(x, -z));
+      const here = storeys.under(x, y, z);
       if (!isRoom(here) || here.id !== beat.where.room) say(`the ${beat.item.kind} is not in the room`);
       // Its foot is on a piece of the room's furniture, at one of the places that are known to be bare (loot.ts). What the
       // player meets of a piece is a plain block round all that is on it, so that says nothing of how high its top is.

@@ -2,6 +2,7 @@
 // wrap these. Places go in as plan coordinates (x, y on the ground, z up) and are kept in the drawing's (y up).
 import type * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
+import { cutOut } from './cutOut';
 import { extentOf, type Extent } from './extents';
 
 export type Place = readonly [x: number, y: number, z: number];
@@ -268,6 +269,20 @@ export class MeshMaker {
         const faces = isInside ? [[b, a, d], [b, d, c]] : [[a, b, c], [a, c, d]];
         if (r0 > 1e-9) sheet.index.push(...faces[0]);
         if (r1 > 1e-9) sheet.index.push(...faces[1]);
+      }
+    }
+  }
+
+  /** What other makers have made, but for what of it is within some convex outlines in plan. */
+  addOutside(meshes: readonly MeshData[], holes: readonly (readonly (readonly [number, number])[])[]): void {
+    for (const { material, positions, normals, uvs, index } of meshes) {
+      const sheet = this.sheet(material);
+      // In the plan's coordinates, and then as they are drawn.
+      const cornerOf = (i: number) => [positions[i * 3], -positions[i * 3 + 2], positions[i * 3 + 1], ...[0, 1, 2].map((k) => normals[i * 4 + k] / 127), uvs[i * 2], uvs[i * 2 + 1]];
+      for (let i = 0; i < index.length; i += 3) {
+        for (const piece of cutOut([0, 1, 2].map((k) => cornerOf(index[i + k])), holes)) {
+          for (let k = 2; k < piece.length; k++) for (const [x, y, z, nx, ny, nz, u, v] of [piece[0], piece[k - 1], piece[k]]) sheet.drawn(x, z, -y, nx, ny, nz, u, v);
+        }
       }
     }
   }

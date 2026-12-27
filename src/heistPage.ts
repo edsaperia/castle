@@ -8,7 +8,9 @@ import { dressCastle } from './castle/dressCastle';
 import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
-import { planFromAnswer } from './heist/fromAnswer';
+import { planFromAnswer, startsOf } from './heist/fromAnswer';
+import { withGames } from './heist/games';
+import { findOpeningClimb, OPENING_ROUND, startsOver } from './heist/openingClimb';
 import { called, floorName, marksOf, nameRooms } from './heist/places';
 import { linesAlong } from './heist/guide';
 import { kindOf } from './heist/beats';
@@ -35,9 +37,14 @@ function show(seed: number) {
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
-    const { plan, dropped, unkept } = planFromAnswer(dressed, graph, level)!;
+    const own = startsOf(dressed, graph);
+    const looking = findOpeningClimb({ dressed, level }, graph, own.find(({ who }) => who === 'fox'), OPENING_ROUND, dressed.plan.seed);
+    let found = looking.next();
+    while (!found.done) found = looking.next();
+    const { plan: told, dropped, unkept } = planFromAnswer(dressed, graph, level, found.value ? startsOver(own, found.value, graph) : own)!;
     const names = nameRooms(dressed);
-    const marks = marksOf(dressed);
+    const plan = withGames(told, dressed, level, names);
+    const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
     const params = new URLSearchParams(writeAddress(location.search, recipe, dressed.plan.seed));
@@ -50,7 +57,7 @@ function show(seed: number) {
       bar.className = beat.kind.replace(' ', '-');
       bar.style.flex = `${beat.target} 0 0`;
       bar.title = beat.words;
-      bar.textContent = `${i + 1} ${beat.who}: ${beat.kind}\n${clock(beat.target)}`;
+      bar.textContent = `${i + 1} ${beat.who}: ${beat.kind}${beat.game ? ` + ${beat.game.name}` : ''}\n${clock(beat.target)}`;
       bar.style.whiteSpace = 'pre';
       timeline.append(bar);
 

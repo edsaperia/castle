@@ -36,7 +36,9 @@ import { createPrototypeMode } from './prototypes/mode';
 import { createHardness } from './heist/hardness';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
+import { climbing } from './minigames/climb/onPage';
 import { createMinigamePlay } from './minigames/play';
+import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
@@ -87,7 +89,7 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   // On the way in, over the wall, the opening has the player, as the fox, whoever's beat is first.
   fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
-}, hardness);
+}, hardness, minigames);
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
@@ -130,7 +132,8 @@ let cutCopied: boolean | undefined;
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
 const waiting = new Map<string, { figure: Figure; motion: Motion }>();
 function drawOthers(seconds: number, isNobodyIn: boolean) {
-  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [];
+  // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
+  const others = heistPlay.isOn && !isNobodyIn ? heistPlay.others().filter(({ who }) => who !== fox.animal.name) : [];
   for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
   for (const { who, at } of others) {
     let one = waiting.get(who);
@@ -222,7 +225,11 @@ const opening = createOpening({
     startWalk(player);
     fox.become(animalNamed('fox'));
   },
-  arrive: () => heistPlay.arrive('fox', walk!.player),
+  arrive: (late) => heistPlay.arrive('fox', walk!.player, late),
+  climb: {
+    lay: (climb, done) => minigames.hold((own) => climbing(own, climb), ({ noises }) => done(noises * HEIST.hush)),
+    go() { minigames.isHeld = false; },
+  },
   music: heistMusic.opening,
   heist: heistPlay,
 });
@@ -551,7 +558,7 @@ function walkAndDraw(now: number) {
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
-    heistPlay.advance(seconds, walk.player, !isClimbing ? undefined : opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
+    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
@@ -578,7 +585,7 @@ function walkAndDraw(now: number) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
       fox.apply(motion!.pose());
-      if (!isClimbing) minigames.draw(seconds, fox.pawsAt());
+      minigames.draw(seconds, fox.pawsAt());
     }
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
@@ -730,6 +737,8 @@ Object.assign(window, {
     opening,
     /** The last cut's copy of the picture: whether it had anything in it, and the copy itself. */
     cut: () => ({ copied: cutCopied, copy: cutView.copy, isPlaying: cutView.isPlaying, progress: cutView.progress }),
+    /** Who of the crew is drawn besides the player. */
+    drawn: () => [...waiting].filter(([, { figure }]) => figure.object.visible).map(([who]) => who),
     /** Puts the cut playing part of its way, to look at it: with the castle held, it stays there. */
     seekCut(t: number) { cutView.seek(t); },
     minigames,

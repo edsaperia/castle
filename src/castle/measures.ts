@@ -19,6 +19,8 @@ export const LEDGE = { proud: 0.05, deep: 0.15 } as const;
 export const INNER_LEDGE = { proud: 0.06, deep: 0.1 } as const;
 /** How far outside walls go into the ground, which is not quite level. */
 export const FOOTING = 0.6;
+/** And over a room below the ground, whose vault is close under it. */
+export const OVER_ROOM = 0.06;
 
 /**
  * A way or a window through a wall: an arch over upright sides. Both halves of a wall take it from its edge's length

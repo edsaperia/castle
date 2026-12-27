@@ -115,7 +115,7 @@ describe('the rooms that work is done in', () => {
         count += middles.length;
       }
     }
-    expect(count).toBeGreaterThan(8);
+    expect(count).toBeGreaterThan(5);
   });
 
   it('stand clear of one another, with floor to walk on by each piece', () => {

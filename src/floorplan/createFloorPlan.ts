@@ -18,6 +18,7 @@ import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Latt
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { CLOSET, layRoomsOnRoutes } from './routeRooms';
+import { digUnderground } from './underground';
 import { vary } from './vary';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
@@ -47,6 +48,8 @@ export interface FloorPlanOptions {
    * from the plan's x axis: `siteEdge` measures it on a terrain. Without it, the wall follows an edge made up here.
    */
   edge?: readonly number[];
+  /** Routes, by number, that are to stay just as they are laid: nothing dug below the ground moves or cuts them (`underground.ts`). */
+  keptRoutes?: readonly number[];
 }
 
 /**
@@ -55,7 +58,7 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius = SITE_RADIUS, searches = SEARCHES, edge, keptRoutes }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
@@ -72,7 +75,7 @@ export function createFloorPlan(request: RecipeRequest, seed: number, { radius =
     for (let attempt = 0; attempt < ATTEMPTS && effort.left > 0; attempt++) {
       effort.left -= grandWork;
       const plan = tryFloorPlan(reading.recipe, withChapel && (attempt < CHAPEL_ATTEMPTS || attempt % 2 === 0) ? withChapel : topology, seed, { radius, edge }, attempt, effort);
-      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return plan;
+      if (plan && (!canCross(reading.recipe) || findCrossings(plan).length > 0)) return digUnderground(plan, { keptRoutes });
     }
   } catch (error) {
     if (!(error instanceof OutOfEffort)) throw error;
@@ -153,7 +156,8 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
         const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES_OF_MUSTS, effort);
         if (!plan || (canCross(recipe) && findCrossings(plan).length === 0)) continue;
-        const answered = withAnswer(plan, topology);
+        // What is dug under it moves none of the ways that were asked for.
+        const answered = withAnswer(digUnderground(plan, { keptRoutes: plan.routes.map((_, i) => i) }), topology);
         // Such as a room to come into from above that has been built round since. The cellar's passage no try can bring.
         const isShort = answered.critical!.stops.some(({ given, asked: { id, rank, wayIn } }) => !given && rank === 'must' && wayIn !== 'underneath' && !dropped.has(id));
         if (!isShort) return answered;
