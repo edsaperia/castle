@@ -478,12 +478,16 @@ const signedArea = (points: readonly (readonly [number, number])[]) => points.re
 const TOUCH = 0.01;
 /** Pieces of more faces than this are not looked at. */
 const BIG_PIECE = 2000;
+/** Land this near under a piece's corner has it lying on it. */
+const ON_LAND = 0.05;
+/** Further from anything than this, 2 m, is far. */
+const MOST_AWAY = 1;
 
 /**
  * Pieces of stone that touch nothing else: the faces of each mesh are joined into pieces through the corners they
  * share, and a piece none of whose faces comes within reach of another piece's faces, or of the land, is floating.
  */
-export function floatingFindings({ dressed }: Built, isOnLand: (x: number, y: number, z: number) => boolean = () => false): Finding[] {
+export function floatingFindings({ dressed }: Built, landAt: (x: number, y: number, z: number) => number | undefined = () => undefined): Finding[] {
   const { tree } = facesOf(dressed);
   const found: Finding[] = [];
   let firstFace = 0;
@@ -517,7 +521,8 @@ export function floatingFindings({ dressed }: Built, isOnLand: (x: number, y: nu
       // A piece as big as this is part of the walls, which stand.
       if (faces.size > BIG_PIECE) continue;
       const corner = (k: number) => new THREE.Vector3().fromArray(p, k * 3);
-      if (own.some((k) => { const at = corner(k); return isOnLand(at.x, -at.z, at.y); })) continue;
+      const overLand = Math.min(...own.map((k) => { const at = corner(k); return at.y - (landAt(at.x, -at.z, at.y) ?? -Infinity); }));
+      if (overLand < ON_LAND) continue;
       // Most pieces have a corner on another's face, which is quick to find; the rest are measured face to face.
       const near = new THREE.Vector3();
       const isCornerOn = own.some((k) => {
@@ -548,8 +553,18 @@ export function floatingFindings({ dressed }: Built, isOnLand: (x: number, y: nu
         },
       });
       if (touches) continue;
+      // How far it is from anything says how badly it shows: a finial a hair over its post, or a stone in mid-air.
+      let away = Math.min(MOST_AWAY, overLand);
+      for (const k of own) {
+        const at = corner(k);
+        tree.shapecast({
+          intersectsBounds: (box) => box.distanceToPoint(at) < away,
+          intersectsTriangle: (triangle, face) => { if (!faces.has(face)) away = Math.min(away, triangle.closestPointToPoint(at, near).distanceTo(at)); return false; },
+        });
+      }
       const at = corner(own[0]);
-      found.push({ kind: 'floating piece', at: [at.x, -at.z, at.y], room: owner, detail: `${faces.size} faces of ${mesh.material} of ${owner} touch nothing else`, size: faces.size });
+      const cm = Math.round(away * 200);
+      found.push({ kind: 'floating piece', at: [at.x, -at.z, at.y], room: owner, detail: `${faces.size} faces of ${mesh.material} of ${owner} are ${cm} cm from anything else`, size: cm });
     }
     firstFace += index.length / 3;
   }

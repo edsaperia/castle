@@ -26,13 +26,13 @@ export function putTogether({ plan, dressed, level: stoneLevel }: Stone, { groun
   const land = openMeshLevel(landLevel);
   const level = bothLevels(openMeshLevel(stoneLevel), land);
   const props = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ block }) => block).map(({ model, at }) => ({ kind: models[model].kind, at })));
-  // On the land, or in it.
-  const isOnLand = (x: number, y: number, z: number) => land.surfaceBelow(x, -y, z + 3, z - 0.05) !== undefined;
-  return { plan, dressed, ground, built: { plan, dressed }, walkable: { plan, level, start, approach: ground.approach, props }, isOnLand };
+  /** How high the land is under a place, or over it if the place is in the land. */
+  const landAt = (x: number, y: number, z: number) => land.surfaceBelow(x, -y, z + 3, z - 20);
+  return { plan, dressed, ground, built: { plan, dressed }, walkable: { plan, level, start, approach: ground.approach, props }, landAt };
 }
 
 /** What each check finds in a castle, asked for by its name. */
-export function checksOf({ plan, ground, built, walkable, isOnLand }: ReturnType<typeof buildToHunt>): Record<CheckName, () => Finding[]> {
+export function checksOf({ plan, ground, built, walkable, landAt }: ReturnType<typeof buildToHunt>): Record<CheckName, () => Finding[]> {
   return {
     'look': () => lookFindings(built),
     'dense look': () => denseLookFindings(built),
@@ -40,7 +40,7 @@ export function checksOf({ plan, ground, built, walkable, isOnLand }: ReturnType
     'vault seams': () => vaultSeamFindings(built),
     'vault steps': () => vaultStepFindings(built),
     'z-fighting': () => zFightingFindings(built),
-    'floating': () => floatingFindings(built, isOnLand),
+    'floating': () => floatingFindings(built, landAt),
     'degenerate': () => degenerateFindings(built),
     'routes': () => routeFindings(walkable),
     'rooms': () => roomFindings(walkable),
