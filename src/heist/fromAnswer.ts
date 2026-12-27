@@ -9,6 +9,7 @@ import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
 import { linesAlong } from './guide';
+import type { Friend } from './friend';
 import { HEIST } from './measures';
 import type { Beat, Plan, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
@@ -93,6 +94,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const [dropped, unkept]: string[][] = [[], []];
   for (const one of critical.stops) if (!one.given) (askedOf(one).wayIn ? unkept : dropped).push(`${askedOf(one).who}'s ${askedOf(one).wayIn ?? askedOf(one).purpose}: ${one.why}`);
 
+  const { frees } = dressed.storeys.plan.recipe;
   const walkers = new Map<CrewName, Walker>(starts.map(({ who, node }) => [who, { at: node, stepBack: 0, hour: HEIST.firstHour }]));
   const beats: Beat[] = [];
   const waysOut: WayOut[] = [];
@@ -103,29 +105,53 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     for (const one of played) {
       const stop = askedOf(one);
       if (!one.given || stop.round !== round) continue;
-      const walker = walkers.get(stop.who);
+      // Whoever has only just been sprung goes on from the jail; if they have not been, it is the other's after all.
+      const who = stop.playedBy && walkers.has(stop.playedBy) ? stop.playedBy : stop.who;
+      const walker = walkers.get(who);
       const place = names.get(one.room);
       if (!walker || !place?.landmark) {
-        dropped.push(`${stop.who}'s ${stop.purpose}: ${walker ? 'nothing there tells it from another room' : `${stop.who} has nowhere to start`}`);
+        dropped.push(`${stop.who}'s ${stop.purpose}: ${walker ? 'nothing there tells it from another room' : `${who} has nowhere to start`}`);
         continue;
       }
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       if (stop.thing && !hasThing) unkept.push(`the ${stop.thing.toLowerCase()} in the ${stop.purpose}: it has none`);
-      const beat = tryBeat(stop, place, { ...walker, hour }, hasThing);
+      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, place, walker) : undefined;
+      const beat = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend);
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
         continue;
       }
       beats.push(beat.beat);
-      walkers.set(stop.who, beat.walker);
+      walkers.set(who, beat.walker);
+      if (friend) walkers.set(friend.who, { ...beat.walker });
       hour = beat.walker.hour;
     }
     for (const { who, by, where } of starts) waysOut.push(wayOut(who, by, where.room, round));
   }
 
-  function tryBeat(stop: HeistStop, place: NamedRoom, walker: Walker, hasThing: boolean): ReturnType<typeof beatIn> {
-    const by = (find: Parameters<typeof beatIn>[5]) => (hasThing ? beatIn(making, walker, place, 'pick up', stop.who, find, stop.round) : undefined)
-      ?? beatIn(making, walker, place, 'walk', stop.who, find, stop.round);
+  /** Whoever is locked up, in the cell whose door is seen best from where one comes in, and how much further it is by way of the keys. */
+  function friendIn(who: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number } | undefined {
+    const { cells, keys } = dressed.dungeon!.places;
+    const inRoom = placesIn(graph, place.room, inside);
+    const come = routeTo(graph, walker.at, inRoom, crownPlaces)?.path.at(-1);
+    if (come === undefined) return undefined;
+    const [x, y, height] = [graph.x[come], graph.y[come], graph.height[come] + 0.7];
+    const seen = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }, cell) => {
+      const front = { x: ax + ox * 0.4, y: ay + oy * 0.4 };
+      const [dx, dy] = [front.x - x, front.y - y];
+      const far = Math.hypot(dx, dy);
+      const isHidden = far > 0.01 && level.cast?.(x, height, -y, dx / far, 0, -dy / far, far) !== undefined;
+      return { cell, front, by: far + (isHidden ? 100 : 0) };
+    }).sort((a, b) => a.by - b.by)[0];
+    const to = (spot: { x: number; y: number }) => (id: number) => Math.hypot(graph.x[id] - spot.x, graph.y[id] - spot.y);
+    const nearest = (away: (id: number) => number) => [...inRoom].sort((a, b) => away(a) - away(b))[0];
+    const [node, byKeys] = [nearest(to(seen.front)), nearest(to({ x: keys.x, y: -keys.z }))];
+    return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };
+  }
+
+  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number }): ReturnType<typeof beatIn> {
+    const by = (find: Parameters<typeof beatIn>[5]) => (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
+      ?? beatIn(making, walker, place, 'walk', who, find, stop.round);
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
     const way = critical!.ways.find(({ asked }) => asked.to === stop.id);
     let made: ReturnType<typeof by>;
@@ -156,6 +182,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const guide = { graph, storeys: dressed.storeys, names, marks: making.marks };
   const signs = signsFor(dressed, guide, level, beats.map(({ route }) => route), seed);
   const signed = { ...guide, marks: marksOf(dressed, signs) };
-  for (const beat of beats) beat.stages = linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item)).map(({ room, words }) => ({ room, words }));
-  return { plan: { seed, crew: starts.map(({ who }) => who), beats, starts, signs, waysOut }, dropped, unkept };
+  for (const beat of beats) beat.stages = linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item, beat.friend)).map(({ room, words }) => ({ room, words }));
+  const friend = beats.find((beat) => beat.friend)?.friend?.who;
+  return { plan: { seed, crew: starts.map(({ who }) => who), ...(friend ? { friend } : {}), beats, starts, signs, waysOut }, dropped, unkept };
 }

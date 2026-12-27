@@ -98,12 +98,12 @@ describe.each([['below the ground, with a loose wall', 7, true], ['below the gro
 
   it('has keys that can be taken, and all of it put back as it was', () => {
     shutAll();
-    expect(dungeon.keys!.isTaken).toBe(false);
-    dungeon.keys!.take();
+    expect(dungeon.keys.isTaken).toBe(false);
+    dungeon.keys.take();
     dungeon.cells[0].door.open(1);
-    expect(dungeon.keys!.isTaken).toBe(true);
+    expect(dungeon.keys.isTaken).toBe(true);
     dungeon.reset();
-    expect(dungeon.keys!.isTaken).toBe(false);
+    expect(dungeon.keys.isTaken).toBe(false);
     expect(dungeon.cells.map(({ door, breach }) => [door.share, breach?.share ?? 0])).toEqual(dungeon.cells.map(() => [0, 0]));
   });
 
@@ -113,7 +113,7 @@ describe.each([['below the ground, with a loose wall', 7, true], ['below the gro
     expect(roomAt(places.gaoler)).toBe(places.room);
     expect(roomAt(places.table)).toBe(places.room);
     expect(places.table.y).toBeGreaterThan(places.gaoler.y + 0.3);
-    expect(roomAt(places.keys!)).toBe(places.room);
+    expect(roomAt(places.keys)).toBe(places.room);
     for (const { room, captive } of places.cells) {
       expect(roomAt(captive)).toBe(room);
       // Somebody can stand there.
@@ -124,7 +124,8 @@ describe.each([['below the ground, with a loose wall', 7, true], ['below the gro
 
 describe('the dungeons of heist castles', () => {
   const plans: FloorPlan[] = [];
-  for (const seeds of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16]]) beforeAll(() => { for (const seed of seeds) plans.push(planFor(settle({}, seed), seed, true).plan); });
+  // Each on its own: a hook has 10 s.
+  for (let seed = 1; seed <= 16; seed++) beforeAll(() => { plans.push(planFor(settle({}, seed), seed, true).plan); });
 
   it('are in every one of them', () => { for (const plan of plans) expect(plan.dungeon, `${plan.seed}`).toBeDefined(); });
 
@@ -175,8 +176,8 @@ describe('a castle whose heist is to spring somebody', () => {
     ],
     ways: [{ from: 'in', to: 'jail', climb: 'down', mostRooms: 30, rank: 'must' }, { from: 'jail', to: 'crown', climb: 'up', mostRooms: 60, rank: 'must' }],
   };
-  let plans: FloorPlan[];
-  beforeAll(() => { plans = [3, 5, 8, 14].map((seed) => planFor({ ...settle({}, seed), symmetryDegree: 'outline', criticalRoute }, seed).plan); });
+  const plans: FloorPlan[] = [];
+  for (const seed of [3, 5, 8, 14]) beforeAll(() => { plans.push(planFor({ ...settle({}, seed), symmetryDegree: 'outline', criticalRoute }, seed).plan); });
 
   it('has the jail as a stop on the way, though nobody asked for a dungeon besides', () => {
     for (const { critical, dungeon, seed } of plans) {

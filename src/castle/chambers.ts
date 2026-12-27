@@ -162,6 +162,12 @@ export class RoomFloor {
         }
       });
     }
+    // In a jail that somebody is to be sprung from, along every way in and across it: whoever comes goes to its keys, too.
+    if (room.purpose === 'dungeon' && storeys.plan.recipe.frees) {
+      for (const { floor: on, between, edge: [from, to] } of storeys.plan.openings) {
+        if (on === floor) for (const id of between) if (cells.has(id)) this.kept.push(strip([...storeys.cells.get(id)!.centre], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], ROUTE));
+      }
+    }
     const corners = [...posts.values()].map(({ at }) => at);
     const [left, right] = [Math.min(...corners.map(([x]) => x)), Math.max(...corners.map(([x]) => x))];
     const [low, high] = [Math.min(...corners.map(([, y]) => y)), Math.max(...corners.map(([, y]) => y))];

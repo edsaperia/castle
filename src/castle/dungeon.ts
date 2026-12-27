@@ -28,8 +28,8 @@ export interface DungeonPlaces {
   breach: { room: string; way: ShutWay } | null;
   /** By their table, facing it. */
   gaoler: Spot;
-  /** Where the ring of keys hangs, or null where there was no wall for its board. */
-  keys: Spot | null;
+  /** Where the ring of keys hangs: on its board, or where there was no wall for that, on the bars beside the first cell's door. */
+  keys: Spot;
   /** The free end of the table's top. */
   table: { x: number; y: number; z: number };
 }
@@ -41,7 +41,7 @@ export interface OpenWay extends Spot { readonly share: number; open(share: numb
 export interface Keys extends Spot { readonly isTaken: boolean; take(): void }
 
 export interface Dungeon extends Pick<DungeonPlaces, 'room' | 'isBelow' | 'gaoler' | 'table'> {
-  keys: Keys | null;
+  keys: Keys;
   cells: readonly { room: string; captive: Spot; door: OpenWay; breach: OpenWay | null }[];
   /** The room the loose wall is come to from. */
   breachFrom: string | null;
@@ -63,6 +63,12 @@ export function dungeonGrilles({ dungeon }: { dungeon?: DungeonPlan }): Grille[]
     ...cells.map(({ from, cell, edge }): Grille => ({ floor, between: [from, cell], edge, way: wayOf(edge), kind: 'cell bars' })),
     ...(breach ? [{ floor, between: [breach.cell, breach.from] as [string, string], edge: breach.edge, way: 'grille' as const, kind: 'loose stones' as const }] : []),
   ];
+}
+
+/** Beside a door, on the side of its lock, a little out from the bars. */
+function onTheBars({ at: [x, y], out: [ox, oy], half }: ShutWay, base: number): Spot {
+  const [aside, before] = [half + metres(0.03), metres(0.07)];
+  return spotAt([x + ox * before - oy * aside, y + oy * before + ox * aside], base + KEYS_AT.up, [ox, oy]);
 }
 
 /** Which way a side's wall is gone through, from one cell to the one across it. */
@@ -108,7 +114,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
     room: dungeon.room, isBelow: dungeon.floor < 1, cells,
     breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK } },
     gaoler: spotAt(gaoler, base, table ? [-face(table)[0], -face(table)[1]] : cells[0].door.out),
-    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : null,
+    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[0].door, base),
     table: { x: top[0], y: base + (table ? metres(GAOLER_TABLE.top) : 0), z: -top[1] },
   };
 }
@@ -126,7 +132,7 @@ export function openDungeon(places: DungeonPlaces | null | undefined): Dungeon |
   const ways = cells.map(({ room: own, captive, door, hasBreach }) => ({ room: own, captive, door: wayOf(door), breach: hasBreach ? loose : null }));
   return {
     room, isBelow, gaoler, table, breachFrom: breach?.room ?? null, cells: ways,
-    keys: keys && { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; } },
+    keys: { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; } },
     reset() {
       isTaken = false;
       for (const { door, breach: wall } of ways) { door.open(0); wall?.open(0); }
