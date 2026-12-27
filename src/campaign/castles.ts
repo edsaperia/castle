@@ -35,27 +35,27 @@ const PLAIN = {
 export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
-    recipe: { house: 'crumb', ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'valley', entrance: 'gatehouse' },
+    recipe: { house: 'crumb', ...PLAIN, climbingTower: 'one', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'valley', entrance: 'gatehouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {
     id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy',
-    recipe: { house: 'dangle', ...PLAIN, size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch' },
+    recipe: { house: 'dangle', ...PLAIN, climbingTower: 'one', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch' },
     sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual',
-    recipe: { house: 'drool', ...PLAIN, size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', siteKind: 'valley', entrance: 'gatehouse' },
+    recipe: { house: 'drool', ...PLAIN, climbingTower: 'one', size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', siteKind: 'valley', entrance: 'gatehouse' },
     sky: { season: 'autumn', weather: 'overcast', time: 'night' },
   },
   {
     id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual',
-    recipe: { house: 'honk', ...PLAIN, size: 20, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', siteKind: 'valley', entrance: 'moat' },
+    recipe: { house: 'honk', ...PLAIN, climbingTower: 'one', size: 20, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', siteKind: 'valley', entrance: 'moat' },
     sky: { season: 'spring', weather: 'clear', time: 'dawn' },
   },
   {
     id: 'peacock-bridge', name: 'Peacock Bridge', setting: 'across a river', hardness: 'usual',
-    recipe: { house: 'preen', ...PLAIN, size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
+    recipe: { house: 'preen', ...PLAIN, climbingTower: 'one', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {

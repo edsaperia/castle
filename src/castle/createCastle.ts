@@ -75,7 +75,8 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
- * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have.
+ * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have, unless it
+ * asks for a tower to climb.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   let spare: FloorPlan | undefined;
@@ -83,7 +84,8 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     if (beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
-      if (plan.floors.length < LEAST_FLOORS || climbWindowOf(plan)) return plan;
+      // A tower built for the climb always has its window, which spares dressing the castle to find out.
+      if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS ? recipe.climbingTower !== 'one' : climbWindowOf(plan))) return plan;
       spare ??= plan;
     }
     if (tried >= HEIST.castlesTried) return spare ?? plan;
