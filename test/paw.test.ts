@@ -46,15 +46,24 @@ describe('the steady paw', () => {
     expect(run.dip).toBe(0);
   });
 
-  it('gives a second for a ring set down just before the breath, and wakes him a little when it is scraped along', () => {
-    const early = pawOut(1, 1, paws('master', 1));
-    expect(early.isFree).toBe(true);
-    // One who sets out late over each bend comes down at the last moment.
-    const late = [1, 2, 3, 4, 5, 6].map((seed) => pawOut(4, seed, paws('master', seed)));
-    const whisker = late.find(({ whiskers }) => whiskers > 0)!;
-    expect(whisker).toBeDefined();
-    expect(kinds(whisker)).toContain('free');
-    expect(WHISKER.gives).toBe(1);
+  it('gives a second for a ring let go just before the breath, and rouses him when it is scraped along', () => {
+    // Brought to the next dip, and let go so long before his breath.
+    const letGo = (before: number) => {
+      const run = startPaw(1, 1);
+      const to = run.wire.dips[1];
+      for (let i = 0; i < 600 && (run.far < to - 0.004 || run.until > before); i++) {
+        const at = run.placed(onWire(run.wire, Math.min(to, run.far + 0.015)));
+        const [dx, dy] = [at.x - run.ring.x, at.y - run.ring.y];
+        const push = Math.min(1, Math.hypot(dx, dy) / 0.01) / (Math.hypot(dx, dy) || 1);
+        run.tick(TICK, { ...HOLD, right: dx * push, up: dy * push });
+      }
+      run.tick(TICK, NOTHING_ASKED);
+      return run;
+    };
+    const [late, early] = [letGo(0.3), letGo(0.9)];
+    expect([late.dip, late.whiskers, late.clinks]).toEqual([1, 1, 0]);
+    expect([early.dip, early.whiskers, early.clinks]).toEqual([1, 0, 0]);
+    expect(late.took).toBeLessThan(early.took + 0.6 - WHISKER.gives + 0.1);
     const scraped = startPaw(3, 2);
     pass(scraped, 3, { ...HOLD, up: 1 });
     expect(kinds(scraped)).toContain('stirred');

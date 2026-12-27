@@ -104,23 +104,23 @@ export function startPaw(round: Round, seed: number): PawRun {
     return { x: at.x, y: at.y - gap };
   };
 
+  /** Left on a dip further than any before. What counts for a whisker is the moment it is let go, and not when it hangs still. */
+  function reaches(within: number, isLetGo: boolean) {
+    const on = wire.dips.findIndex((at) => Math.abs(at - far) < within);
+    if (on <= dip) return;
+    dip = on;
+    tell('new dip');
+    if (!isLetGo || breath >= own.still || until() > WHISKER.within) return;
+    whiskers++;
+    given += WHISKER.gives;
+    slow = WHISKER.lasts;
+    tell('whisker');
+  }
   function setDown() {
     isHeld = isTouching = false;
     speed = 0;
     tell('set down');
-  }
-  /** Left on a dip further than any before. */
-  function rests() {
-    const on = wire.dips.findIndex((at) => Math.abs(at - far) < 0.03);
-    if (on <= dip) return;
-    dip = on;
-    tell('new dip');
-    if (until() < WHISKER.within + 0.12) {
-      whiskers++;
-      given += WHISKER.gives;
-      slow = WHISKER.lasts;
-      tell('whisker');
-    }
+    if (stirring === undefined) reaches(0.045, true);
   }
   function clink(seconds: number, isNew: boolean) {
     if (isNew && time - clinkedAt > CLINKS) {
@@ -201,7 +201,7 @@ export function startPaw(round: Round, seed: number): PawRun {
         far = Math.min(wire.long - 0.06, Math.max(0.02, far + speed * seconds));
       } else {
         speed = 0;
-        rests();
+        reaches(0.03, false);
       }
       ring = hangs();
     }
