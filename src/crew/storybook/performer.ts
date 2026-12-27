@@ -351,6 +351,10 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       if (onFoot && isStill && low < 0.3) begin('pick up');
       passing = { feels: 'delighted', left: 1.6 };
     }
+    if (doing.took) {
+      if (onFoot && isStill && low < 0.3) begin('pick up');
+      passing = { feels: 'delighted', left: 2 };
+    }
     wasCarrying = doing.isCarrying === true;
     carry = ramp(carry, wasCarrying && !doing.aim, 0.28);
     aim = ramp(aim, doing.aim !== undefined, 0.24);

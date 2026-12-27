@@ -17,6 +17,9 @@ export const CREW: readonly Animal[] = [
   DACHSHUND,
 ];
 
+/** Fetches every model file that is not here yet, for a page that changes from one of the crew to another as it goes. */
+export const fetchCrew = (): void => { for (const { model } of CREW) void model?.load(); };
+
 /** The animal of that name, or the fox. */
 export const animalNamed = (name: string): Animal => CREW.find((animal) => animal.name === name) ?? CREW[0];
 export const plainAnimalNamed = (name: string): Animal => PLAIN_CREW.find((animal) => animal.name === name) ?? FOX;

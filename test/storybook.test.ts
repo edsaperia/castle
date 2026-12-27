@@ -386,6 +386,17 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       expect(faceAfter(180, () => ({ player: at(0, 0, 0), doing: { isCarrying: true } })).delighted ?? 0).toBeLessThan(0.1);
     });
 
+    it('is delighted when it takes something in a heist, and stoops for it if it stands', () => {
+      const clips = new Set<string>();
+      let face: Readonly<Record<string, number>> = {};
+      play(100, (i) => ({ player: at(0, 0, 0), doing: { ...(i === 60 && { took: true }) } }), (pose) => {
+        face = pose.performance!.face;
+        for (const { clips: played, weight } of pose.performance!.layers) for (const { clip } of played) if (weight > 0.5) clips.add(clip);
+      });
+      expect(face.delighted).toBeGreaterThan(0.9);
+      expect(clips).toContain('pick up');
+    });
+
     it('shows what it is asked to, whatever else is going on', () => {
       for (const feels of ['alert', 'sly', 'afraid', 'delighted', 'straining'] as const) {
         const face = faceAfter(40, (i) => ({ player: at(0, i * 0.35 * TICK, 0, { standing: false }), doing: { ...WALL_AHEAD, feels } }));

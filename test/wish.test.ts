@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readAddress, writeAddress } from '../src/castle/address';
+import { readAddress, wishAfter, writeAddress } from '../src/castle/address';
 import { choicesFor, goneWithout, refusalsFor, settle, type Wish } from '../src/castle/wish';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
@@ -130,6 +130,16 @@ describe('the address of a castle whose seed chose its symmetry and wall', () =>
   it('keeps what was asked for and would otherwise give way', () => {
     const wish: Wish = { symmetry: 'mirror', curtainWall: 'concentric', descents: 1 };
     expect(writeAddress('', settle(wish, 1), 1)).toBe('descents=1&symmetry=mirror&wall=concentric&seed=1');
+  });
+});
+
+describe('the castles after the one an address opened', () => {
+  it('have a symmetry and a wall of their own after a link to one castle, and keep the rest of what it names', () => {
+    expect(wishAfter(readAddress('?floors=5&symmetry=eightfold&wall=octagonal&seed=12'))).toEqual({ floors: 5 });
+  });
+
+  it('are all as an address asks that names no seed', () => {
+    expect(wishAfter(readAddress('?floors=5&symmetry=eightfold&wall=octagonal'))).toEqual({ floors: 5, symmetry: 'eightfold', curtainWall: 'octagonal' });
   });
 });
 

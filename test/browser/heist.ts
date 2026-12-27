@@ -1,8 +1,9 @@
 // The heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/heist.ts [folder for pictures, or -]
-// With `?heist`, a plan is made and its first line asks the player to walk up to the castle; the clock starts at the gate;
+// With `?heist`, the castle is built round its heist, and the player starts as the fox on the wall-walk; the clock starts as
+// they set out; each next beat puts the player where its own one of the crew is, as that animal;
 // each beat's line shows in turn as the player reaches each place; the last ends the heist with each beat's time against
-// its target; and a plan left too long is blown, and *Start again* puts the player back on the road. The box of words
+// its target; and a plan left too long is blown, and *Start again* puts the player back at the start. The box of words
 // keeps clear of the cog. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -43,7 +44,7 @@ step('the timeline page scrolls to its last beat on a phone');
 await page.goto('http://localhost:4398/castle/?heist&seed=3&time=noon&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
-await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts at the gate'), null, limit);
+await page.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const count = await heist<number>('heist.plan.beats.length');
 assert.ok(count >= 4, `${count} beats`);
 assert.equal(await heist<string>('heist.clock.state'), 'waiting');
@@ -51,26 +52,26 @@ await picture('heist-0-the-road');
 // The box of words keeps clear of the cog.
 const [box, cog] = await Promise.all(['#heist', '#cog'].map((selector) => page.locator(selector).boundingBox()));
 assert.ok(box && cog && (box.x + box.width < cog.x || box.y > cog.y + cog.height), `the words at ${JSON.stringify(box)}, the cog at ${JSON.stringify(cog)}`);
-step(`a plan of ${count} beats is made; the player is asked to walk up, and the clock waits for the gate`);
-// The words leave the road to the castle after a few seconds.
-await page.waitForFunction(() => document.querySelector('#heist')?.classList.contains('faded'), null, { timeout: 15_000 });
-await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '0', null, { timeout: 5_000 });
-await picture('heist-0-the-road-later');
-step('a few seconds on, the words fade from the road');
+const starts = await heist<{ who: string; by: string; at: { x: number; y: number; z: number } }[]>('heist.plan.starts');
+assert.deepEqual(starts.map(({ who }) => who), ['fox', 'mouse', 'bat', 'dachshund']);
+const here = () => page.evaluate(() => { const { heist, fox } = (window as any).castleChecks; return { ...heist.player, animal: fox().animal }; }) as Promise<{ x: number; y: number; z: number; animal: string }>;
+const isAt = async (spot: { x: number; z: number }, animal: string) => {
+  // The player is where the last picture had them.
+  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  const now = await here();
+  assert.ok(Math.hypot(now.x - spot.x, now.z - spot.z) < 0.3 && now.animal === animal, `the ${now.animal} at ${now.x}, ${now.z}, and not the ${animal} at ${spot.x}, ${spot.z}`);
+};
+await isAt(starts[0].at, 'fox');
+step(`a plan of ${count} beats is made; the player is the fox on the wall-walk, and the clock waits for them to set out`);
 
-// Into the gate hall: the clock starts.
+// A few steps along: the clock starts.
 const firstWords = await heist<string>('heist.plan.beats[0].stages[0].words');
-const intoTheGateHall = () => page.evaluate(() => {
-  const { castle, placePlayer } = (window as any).castleChecks;
-  const [x, y] = castle().dressed.storeys.cells.get(castle().plan.gate.cell).centre;
-  placePlayer(x, 0.02, -y, 0);
-});
-await intoTheGateHall();
+const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
+await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 await page.waitForFunction((first: string) => document.querySelector('#heist')!.textContent!.includes(first), firstWords, { timeout: 10_000 });
-await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
-await picture('heist-1-at-the-gate');
-step(`at the gate the clock starts, and the words come back with the first stage: "${firstWords}"`);
+await picture('heist-1-setting-out');
+step(`the clock starts, with the first stage: "${firstWords}"`);
 // Into the first stage's room: the line goes on to the next stage.
 const stages = await heist<{ room: string; words: string }[]>('heist.plan.beats[0].stages');
 if (stages.length >= 2) {
@@ -88,6 +89,9 @@ if (stages.length >= 2) {
 
 // Each beat in turn, by putting the player where its way ends; before the first thing is taken, a look at it.
 let isThingSeen = false;
+const whose = await heist<string[]>('heist.plan.beats.map(({ who }) => who)');
+/** Where each of the crew was last. */
+const last = new Map(starts.map(({ who, at }) => [who, at]));
 for (let i = 0; i < count; i++) {
   const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
   const item = await heist<{ at: { x: number; y: number; z: number } } | undefined>(`heist.plan.beats[${i}].item`);
@@ -103,10 +107,14 @@ for (let i = 0; i < count; i++) {
   }
   await placeAt(end);
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
+  last.set(whose[i], end);
   if (i < count - 1) {
+    // The picture is of whoever is next, where they were.
+    await isAt(last.get(whose[i + 1])!, whose[i + 1]);
     const next = await heist<string>(`heist.plan.beats[${i + 1}].stages[0].words`);
     await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), next, { timeout: 10_000 });
-    if (i < 2) await picture(`heist-${i + 2}-beat-${i + 2}`);
+    if (pictures) await page.waitForTimeout(600);
+    if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);
   }
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
@@ -116,9 +124,9 @@ await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => re
 assert.equal(await heist<boolean>('heist.isCrownOnStand'), false);
 // The crown, gone from its stand once taken: seen from a step back from where it was reached.
 if (pictures) {
-  const last = count - 1;
-  const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${last})`);
-  const crown = await heist<{ x: number; y: number; z: number }>(`heist.plan.beats[${last}].item.at`);
+  const crownBeat = count - 1;
+  const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${crownBeat})`);
+  const crown = await heist<{ x: number; y: number; z: number }>(`heist.plan.beats[${crownBeat}].item.at`);
   const [dx, dz] = [end.x - crown.x, end.z - crown.z];
   const far = Math.hypot(dx, dz) || 1;
   // From the free eye (x and y in plan, z up), for in third person the fox would stand before the stand.
@@ -135,8 +143,9 @@ step(`each beat's first stage shows in turn; the last, the crown, takes it off i
 // Start again, and wait at the gate too long: the plan is blown.
 await page.click('#heist button');
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'waiting', null, { timeout: 10_000 });
-step('Start again puts the player back on the road, with the clock waiting');
-await intoTheGateHall();
+step('Start again puts the player back at the start, with the clock waiting');
+await isAt(starts[0].at, 'fox');
+await setOut();
 const firstTarget = await heist<number>('heist.plan.beats[0].target');
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'blown', null, { timeout: (firstTarget + 60) * 1000 });
 assert.match(await words(), /^The plan is blown: \d+ s behind\./);

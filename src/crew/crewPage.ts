@@ -108,6 +108,8 @@ function draw(size?: readonly [number, number], nearer = 1) {
     figure.place(0, up, 0, 0, 0);
     figure.apply(motion.pose());
     figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) one.material = isDark ? shape : figure.material; });
+    // What it has thrown is gone.
+    if (pose.set === 'thing') thing.visible = pose.at(time).doing?.isCarrying === true;
     if (thing.visible) {
       const { x, y, z } = figure.pawsAt();
       stand.worldToLocal(thing.position.set(x, y - metres(0.125), z));
