@@ -220,6 +220,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
    */
   function withWaysLit(room: Room, own: readonly Lamp[]): readonly Lamp[] {
     if (room.openToSky || LEFT_DARK.has(room.kind) || room.purpose === 'dungeon cell') return own;
+    // A room that was asked for, a kitchen and a stable want their walls for what they are.
+    if (own.length && (room.purpose || workRooms.get(room.id))) return own;
     const ways = waysOut(room);
     if (!ways.length) return own;
     const lamps = [...own];

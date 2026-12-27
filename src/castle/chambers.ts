@@ -154,6 +154,10 @@ export class RoomFloor {
     }
     // Along every route, from the middle of each cell to the ways on.
     for (const route of walksOf(storeys.plan)) {
+      // Where it begins or ends there is room to stand, too.
+      for (const { floor: on, cell } of [route[0], route.at(-1)!]) {
+        if (on === floor && cells.has(cell)) this.kept.push({ at: [...storeys.cells.get(cell)!.centre], run: [1, 0], long: ROUTE, wide: ROUTE });
+      }
       route.forEach((spot, i) => {
         const next = route[i + 1];
         if (!next || spot.floor !== floor || next.floor !== floor) return;

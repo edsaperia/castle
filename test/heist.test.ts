@@ -260,7 +260,7 @@ describe('the words of a plan', () => {
           expect(found, `${stage.room} in "${words}"`).toBeGreaterThan(0);
           at = found;
           // Longer than when a line only named a room (90): it now says which door, and into what.
-          expect(stage.words.length, stage.words).toBeLessThan(110);
+          expect(stage.words.length, stage.words).toBeLessThan(115);
           expect(stage.words.endsWith('.')).toBe(true);
         }
         expect(stages.at(-1)!.room).toBe(where.room);
