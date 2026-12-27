@@ -23,7 +23,7 @@ import slant from './pictures/slant.webp';
 import './scenes.css';
 
 /** What is drawn on the sheet: how much of the last way is drawn, whether its thing is ticked, how far what is told besides has got (what was made so for another), how far it has gone on to the next, and how much of the table is left before the castle. */
-export interface Inked { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly table: number; /** The way that was pressed, and how far it is inked and the other rubbed out. */ readonly chosen?: { readonly way: Answer; readonly share: number } }
+export interface Inked { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly table: number; /** How much of what did not go by the plan is rubbed out, and in the middle of a scene how much of the other line is drawn. */ readonly rubs?: number; readonly draws?: number; /** The way that was pressed, and how far it is inked and the other rubbed out. */ readonly chosen?: { readonly way: Answer; readonly share: number } }
 
 export interface PlanView {
   /** `asks`: the offer is answered here, by a press on one of two buttons. */
@@ -68,6 +68,8 @@ const COLUMN = 0.075;
 const [TICKS, EDGE, SAID] = [0.045, 0.02, 0.78];
 /** How far apart its scenes are at the most. */
 const FURTHEST = 0.085;
+/** In the middle of a scene the sheet is seen so much nearer, over the two lines, but no nearer than this share of it. */
+const NEARER = 0.5;
 /** How faint a pawn goes that stands before what is told. */
 const FAINT = 0.28;
 /** An arm is long enough from its own side of the table for so much of the picture's width. */
@@ -159,6 +161,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   /** Metres of the table to a grid unit of the castle. */
   let scale = 1;
   let middle: OnSheet = [0, 0];
+  /** Where it did not go by the plan: the line that was, and the other. */
+  let [was, instead]: OnSheet[][] = [[], []];
   /** Where an offer's words are, once for each showing: they stay while the paw draws. */
   let labels: { readonly wide: number; readonly high: number; readonly all: readonly Placed[] } | undefined;
   let [wide, high, dense] = [1, 1, 1];
@@ -170,6 +174,17 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   let inkedLast: Inked['chosen'];
   /** How much of a way is still there to be seen: the one that was not pressed is rubbed out. */
   const leftOf = (way: Answer, chosen: Inked['chosen']) => (chosen && chosen.way !== way ? 1 - ease(chosen.share * 1.6) : 1);
+
+  /** What there is to see of the two lines in the middle of a scene: its middle, in metres of the table from the sheet's, and what share of the picture's usual size holds it. */
+  function seenNear(): { readonly at: OnSheet; readonly share: number } {
+    if (!progress?.bend?.now) return { at: [0, 0], share: 1 };
+    const [us, vs] = [0, 1].map((k) => [...was, ...instead].map((place) => (place[k] - middle[k]) * scale));
+    const [left, right, low, top] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+    // With room for a pawn on the uppermost, and for the narrator's words under the lowest.
+    const share = Math.min(1, Math.max(NEARER, (right - left + 0.2) / (FRAMED * 1.6), (top - low + 0.3) / FRAMED));
+    const goes = (1 - share) / (1 - NEARER);
+    return { at: [((left + right) / 2) * goes, ((low + top) / 2) * goes], share };
+  }
 
   function fit() {
     Object.assign(box.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px` });
@@ -203,7 +218,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
 
   /** Everything on the sheet, but for what stands on it. */
-  function drawSheet(at: At, unit: number, { way, tick, gives, on }: Inked, time: number, hasMarks: boolean) {
+  function drawSheet(at: At, unit: number, { way, tick, gives, on, rubs = 1, draws = 1 }: Inked, time: number, hasMarks: boolean) {
     const { marks, next, links } = progress!;
     const thick = Math.max(1.3, Math.min(3.2, unit * 0.19));
     const floor = Math.min(blueprint!.floors.length, Math.max(1, next?.floor ?? 1));
@@ -211,6 +226,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     for (const { kind, at: place, isNew } of links) if (kind === 'dark') drawDark(pen, at, place, isNew ? ease(gives * 1.15) : 1);
     pencil(at, floors.get(floor)!, thick * 0.75);
     pencil(at, outer, thick * 1.35);
+    drawBend(at, thick, rubs, draws);
     progress!.ways.forEach(({ who, thing, isCrown }, i) => {
       const isLast = i === ways.length - 1;
       const part = [partOf(ways[i], isLast ? way : 1)];
@@ -255,6 +271,23 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       if (kind === 'rope') drawRope(pen, at, ropeFrom(place, middle, besideColumn()), far);
     }
     if (hasMarks) column(at, marks, tick, on, time);
+  }
+
+  /** A line that is not to be after all: rubbed out from its end, with a smear left of it; and the other, which was pencilled faintly under it all the time, gone over in colour. */
+  function drawBend(at: At, thick: number, rubs: number, draws: number) {
+    const { bend } = progress!;
+    if (!bend) return;
+    stroke(at, [was], INKS[bend.was.who], thick * 3.4, 0.1 * rubs);
+    stroke(at, [partOf(was, 1 - rubs)], '#142a4a', thick * 2.8, 0.4);
+    stroke(at, [partOf(was, 1 - rubs)], INKS[bend.was.who], thick * 1.5, 0.9);
+    // After a scene it is the way that was walked, and is inked as any other.
+    const under = bend.now ? instead : ways.at(-1)!;
+    pen.setLineDash([thick * 2.4, thick * 2.2]);
+    stroke(at, [under], LINE, thick * 0.9, 0.5 * ease(rubs * 1.5) * (1 - draws * 0.5));
+    pen.setLineDash([]);
+    if (!bend.now) return;
+    stroke(at, [partOf(instead, draws)], '#142a4a', thick * 2.8, 0.5);
+    stroke(at, [partOf(instead, draws)], INKS[bend.now.who], thick * 1.8, 0.95);
   }
 
   /** The offer: the whole way out, which they know, and of the way further in only how it begins; both by the one pencil, over the pawns. */
@@ -347,8 +380,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
 
   /** The pawns where everybody is, and whichever paw has something to do. */
-  function drawPieces(at: At, { way, tick, gives, on, chosen }: Inked, down: number, stands: number, time: number) {
-    const { pawns, next, offer, ways: walked, links, sprung, caught } = progress!;
+  function drawPieces(at: At, { way, tick, gives, on, chosen, rubs = 1, draws = 1 }: Inked, down: number, stands: number, time: number) {
+    const { pawns, next, offer, ways: walked, links, sprung, caught, bend } = progress!;
     const last = walked.at(-1);
     const isEnd = !next && !offer;
     /** Where the pencil is, along the way being drawn; its pawn comes just behind it. */
@@ -357,6 +390,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       let place = own;
       let lift = 0;
       if (last && who === last.who && tip && !isEnd && way < 1) place = partOf(ways.at(-1)!, Math.max(0, way - 0.05)).at(-1)!;
+      // The one who comes instead goes along with the pencil.
+      if (bend?.now && bend.now.who === who && draws > 0) place = partOf(instead, Math.max(0, draws - 0.05)).at(-1)!;
       if (goes) {
         const k = ease(share(0.1 + i * 0.12, 0.6 + i * 0.12, on));
         place = [mix(own[0], goes[0], k), mix(own[1], goes[1], k)];
@@ -435,7 +470,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       placed.map((one, i) => ({ ...one, place: spots[i] })).sort((a, b) => b.place[1] - a.place[1]).forEach(({ who, place, lift }) => {
         const to = at(place, lift);
         // At an offer, only the one who draws it stands out.
-        if (to) put('pawn', who, to.at, to.unit / scale, stands * (sprung === who ? share(0.1, 0.25, gives) : fades(place, who)) * (offer && who !== offer.who && who !== sprung ? mix(1, 0.4, share(0, 0.2, on)) : 1));
+        if (to) put('pawn', who, to.at, to.unit / scale, stands * (sprung === who ? share(0.1, 0.25, gives) : fades(place, who)) * (bend?.now && who !== bend.now.who ? (who === bend.was.who ? 0.75 : FAINT) : 1) * (offer && who !== offer.who && who !== sprung ? mix(1, 0.4, share(0, 0.2, on)) : 1));
         if (to && caught?.who === who) { pen.save(); drawBars(pen, to.at, (0.105 * to.unit) / scale, caught.isNew ? share(0.76, 1, gives) : 1); pen.restore(); }
       });
     }
@@ -453,6 +488,13 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       put('paw', who, [to.at[0] + BACK[who][0] * off * (isTurned ? -1 : 1), to.at[1] + BACK[who][1] * off], to.unit / scale, Math.min(1, stands * 1.5), isTurned);
     };
     if (isEnd) return;
+    // Rubbed out by whoever drew it, and the other drawn by Fox, whose plan it is.
+    if (bend && rubs < 1) return reach(bend.was.who, partOf(was, 1 - rubs).at(-1)!, Math.min(share(-0.12, 0, rubs), bend.now ? 1 - share(0.9, 1, rubs) : 1), 0.005 * Math.abs(Math.sin(time * 14)));
+    if (bend?.now) {
+      // From one side for all of it: his own, unless some of it is too far off for his arm.
+      const furthest = Math.max(...instead.map((place) => at(place)!.at[0]));
+      return reach('fox', partOf(instead, draws).at(-1)!, Math.min(share(-0.12, 0.06, draws), 1 - share(0.93, 1, draws)), 0.004 * Math.max(0, Math.sin(time * 19)), isAcross('fox', furthest));
+    }
     if (offer && tip) {
       const [out, deeper] = [partOf(offer.out, ease(on * 2)), partOf(offer.deeper, ease(on * 2 - 1) * DEEPER)];
       if (chosen) reach(offer.who, partOf(chosen.way === 'out' ? out : deeper, chosen.share).at(-1)!, Math.min(share(-0.1, 0.12, chosen.share), 1 - share(0.92, 1, chosen.share)));
@@ -567,6 +609,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       if (blueprint !== next) [outer, floors] = [sketched(next.outline), new Map()];
       [blueprint, progress, scale, labels] = [next, how, sheetScale(next), undefined];
       ways = how.ways.map(({ line }) => wandering(line));
+      [was, instead] = [how.bend?.was.line ?? [], how.bend?.now?.line ?? []].map((line) => wandering(line));
       const { left, right, low, top } = next.extent;
       middle = [(left + right) / 2, (low + top) / 2];
       box.hidden = false;
@@ -581,10 +624,12 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const [tips, goes, k] = [ease(share(0, 0.5, down)), ease(share(0.08, 0.85, down)), ease(share(0.12, 1, down))];
       const drift = inked.on + inked.way;
       const whole = Math.min(FRAMED, (FRAMED * 2.1 * high) / wide) * (1 - 0.025 * Math.max(0, drift));
+      /** In the middle of a scene: how near, and over what. */
+      const near = seenNear();
       const camera: TableCamera = {
-        at: [(to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.036 * (1 - goes)],
+        at: [near.at[0] + (to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), near.at[1] + (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.036 * (1 - goes)],
         pitch: mix(PITCH.slant, PITCH.above, tips),
-        tall: Math.exp(mix(Math.log(whole), Math.log(NEAR * scale), k)),
+        tall: Math.exp(mix(Math.log(whole * near.share), Math.log(NEAR * scale), k)),
       };
       const own = project(camera, wide, high);
       const at: At = ([u, v], lift = 0) => { const { at: place, metre } = own((u - middle[0]) * scale, (v - middle[1]) * scale, lift); return { at: place, unit: metre * scale }; };

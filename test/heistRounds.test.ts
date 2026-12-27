@@ -81,7 +81,7 @@ describe('the heist in rounds', () => {
 
   it('ends by saying what was got away with, and what was left', () => {
     expect(endingWords(['Silver ewer'], ['Reliquary', 'Jewelled book', 'Crown'], false, 1, 3)).toBe('Out after round 1 of 3, away with the silver ewer, worth 10. Left further in: the reliquary, the jewelled book and the crown.');
-    expect(endingWords(['Silver ewer', 'Reliquary'], ['Jewelled book', 'Crown'], true, 2, 3)).toBe('Blown in round 2, but away with the silver ewer and the reliquary, worth 45. Left further in: the jewelled book and the crown.');
+    expect(endingWords(['Silver ewer', 'Reliquary'], ['Jewelled book', 'Crown'], true, 2, 3)).toBe('…and that’s why we didn’t try that.');
     expect(endingWords(['Silver ewer', 'Reliquary', 'Jewelled book', 'Crown'], [], false, 3, 3)).toBe('We have the crown. Away with the silver ewer, the reliquary, the jewelled book and the crown, worth 275.');
   });
 
@@ -123,8 +123,7 @@ describe('the heist in rounds', () => {
     expect(endingHeadline(['Crown'], false, 3, 3)).toBe('We have the crown.');
     expect(endingHeadline(['Silver ewer'], false, 1, 3)).toBe('Out after round 1 of 3.');
     expect(endingHeadline([], false, 1, 3)).toBe('Out after round 1 of 3, with nothing.');
-    expect(endingHeadline(['Silver ewer'], true, 2, 3)).toBe('Blown in round 2, but not empty-handed.');
-    expect(endingHeadline([], true, 1, 3)).toBe('Blown in round 1, and away with nothing.');
+    expect(endingHeadline(['Silver ewer'], true, 2, 3)).toBe('…and that’s why we didn’t try that.');
   });
 
   it('gives the end as data, for the escapes: which end, and each one’s way, room and what they carried', () => {

@@ -1,5 +1,6 @@
 // A castle of the campaign on the castle's page (`?castle=mousehold`): what is asked for and how hard it is come from the
 // list, a try is always at a new seed, and coming home adds the stars and the way back to the map.
+import { INSTEAD_OF_THAT } from '../heist/scenes/wentWrong';
 import { createHardness, type HardnessChoice } from '../heist/hardness';
 import type { HeistPlay } from '../heist/play';
 import type { Outcome } from '../tavern/narration';
@@ -67,6 +68,8 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
     home(told, another) {
       const verdict = verdictNow();
       if (!verdict) return { told, choices: [{ label: 'Try again: another castle', choose: another }, { label: 'Back to the map', choose: toMap }] };
+      // A plan that was blown was never tried: no stars are lost by it, nor shown.
+      if (page.heist().end?.kind === 'blown') return { told: { ...told, deeds: [...(told.deeds ?? []), ...(verdict.next ? [verdict.next] : [])] }, choices: [{ label: INSTEAD_OF_THAT, choose: another }, { label: 'Back to the map', choose: toMap }] };
       const opened = record.won(castle.id, verdict.stars);
       const own = { ...told, words: `${castle.name} ${verdict.isWon ? 'is won' : 'is not won'}. ${told.words}`, stars: { count: verdict.stars, next: verdict.next } };
       const again = { label: verdict.isWon ? 'Once more' : 'Try again: another castle', choose: another };

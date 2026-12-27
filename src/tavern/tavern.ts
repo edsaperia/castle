@@ -38,6 +38,10 @@ export interface Tavern {
   address(who: Sitter | undefined): void;
   /** They are back: with so many things to put on the plan, or with nothing. Unless they are glad, as they are with anything at all or with a castle won, the candle burns low. The table stands to the left, for what is written on the right. */
   back(loot: readonly ThingKind[], isGlad?: boolean): void;
+  /** They never left it: over the plan, which will not do, the candle lower than before. The table stands to the left, as when they are back. */
+  stillThere(): void;
+  /** Fox takes a new sheet, and lays it over the old one. */
+  newSheet(): void;
   /** They sit down to plan, the table clear. */
   sitDown(): void;
   /** Blows the candle out, or lights it. */
@@ -58,6 +62,8 @@ export interface Tavern {
 const [ACROSS, UP] = [3.25, 2.12];
 /** How bright the candle is when they come back with nothing. */
 const LOW = 0.5;
+/** And how bright once it has burnt lower, over a plan that will not do. */
+const LOWER = 0.72;
 /** How far to the left the picture stands then, as a share of its width, where it is wider than it is tall. */
 const ASIDE = 0.15;
 /** From the camera to what it looks at, in metres. */
@@ -82,6 +88,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
   let [time, lit, size] = [0, 1, ''];
   let isLit = true;
   let isLow = false;
+  let burns = 1;
   let isAside = false;
   let view: View = 'all';
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -114,7 +121,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
   function pass(seconds: number) {
     time += seconds;
     // A candle blown out goes at once; one that is lit takes.
-    lit += ((isLit ? (isLow ? LOW : 1) : 0) - lit) * (1 - Math.exp(-seconds * (isLit ? 2.5 : 14)));
+    lit += ((isLit ? (isLow ? LOW : burns) : 0) - lit) * (1 - Math.exp(-seconds * (isLit ? 2.5 : 14)));
     const burning = flicker(time, own);
     strengths = { ...burning, candle: burning.candle * lit };
 
@@ -171,6 +178,12 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
       crew.feel(isLow ? 'sorry' : 'glad');
       crew.showLoot(loot);
     },
+    stillThere() {
+      [isLow, isAside, burns] = [false, true, LOWER];
+      crew.feel('planning');
+      crew.showLoot([]);
+    },
+    newSheet: () => sheet.layAnother(),
     sitDown() {
       [isLow, isAside] = [false, false];
       crew.feel('planning');

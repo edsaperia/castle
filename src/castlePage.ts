@@ -17,7 +17,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { gaolerOf, setGaolerInPlay } from './guards/live';
+import { gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -233,6 +233,11 @@ const scenes = createScenes({
     startWalk({ ...placePlayer(x, y, z, yaw), standing: true });
   },
   prop: (kind, at) => escapeProps.show(kind, at),
+  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [body], lightOf: () => 1 }); },
+  stops() {
+    heistMusic.stopDead();
+    sounds.quiet();
+  },
   goOn: () => heistPlay.goOn(),
   answer: (way) => heistPlay.answer(way),
   opens: () => heistPlay.opens(),
@@ -766,6 +771,8 @@ function sayTheirOwn() {
   const { stage } = opening;
   if (stage === 'table' || stage === 'home') {
     const { clock, plan, taken } = heistPlay;
+    // Nobody has a word to say of what never happened.
+    if (stage === 'home' && heistPlay.end?.kind === 'blown') return;
     const moment = stage === 'table' ? 'table' : clock.state === 'done' && taken.length ? 'home' : 'nothing';
     // Once Fox has said how it went.
     if (greeted.has(stage) || (stage === 'home' && (toldAtHome === undefined || performance.now() - toldAtHome < 1000 || narrator.voice.isSpeaking))) return;
@@ -794,6 +801,8 @@ function walkAndDraw(now: number) {
     if (walk) heistPlay.advance(0, walk.player, '');
     return;
   }
+  // The picture has stopped, with a paw on somebody's collar: it stays as it is, and nothing goes on but Fox's voice.
+  if (scenes.isStopped) return scenes.advance(shown, () => walk!);
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook();
@@ -804,7 +813,8 @@ function walkAndDraw(now: number) {
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
-    const isInMinigame = !isClimbing && minigames.isPlaying;
+    // One that begins under the plan, held, waits there for it.
+    const isInMinigame = !isClimbing && !scenes.isPlaying && minigames.isPlaying;
     const flier = isInMinigame ? minigames.playing?.who : undefined;
     if (flier && fox.animal.name !== flier) fox.become(animalNamed(flier));
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
