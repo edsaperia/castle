@@ -66,7 +66,14 @@ describe('what is heard of a guard', () => {
     const hear = ears(2);
     const pair = (state: GuardState) => [guard({ state }), guard({ state, x: 5 })];
     hear(0, pair('patrolling'), HERE);
-    const [one, other] = hear(0, pair('suspicious'), HERE).filter(({ name }) => !isBoot(name));
-    expect(Math.abs(one.pitch - other.pitch)).toBeGreaterThan(0.005);
+    // He says it a little differently each time, by 3% at the most, but the two are further apart than that.
+    const said = Array.from({ length: 20 }, () => {
+      const both = hear(0, pair('suspicious'), HERE).filter(({ name }) => !isBoot(name));
+      hear(0, pair('patrolling'), HERE);
+      return both;
+    });
+    const [one, other] = [0, 1].map((k) => said.reduce((sum, both) => sum + both[k].pitch, 0) / said.length);
+    expect(Math.abs(one - other)).toBeGreaterThan(0.03);
+    for (const both of said) expect(Math.abs(both[0].pitch / one - 1)).toBeLessThan(0.05);
   });
 });
