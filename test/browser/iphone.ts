@@ -1,7 +1,7 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views]
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | sideways]
 // With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `crown`, only the
-// crown; with `views`, only the third-person view and its switch.
+// crown; with `views`, only the third-person view and its switch; with `sideways`, only the page drawn sideways.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -26,6 +26,9 @@ const browser = await chromium.launch();
 function actAsIPhone() {
   const { get } = Object.getOwnPropertyDescriptor(PointerEvent.prototype, 'pointerId')!;
   Object.defineProperty(PointerEvent.prototype, 'pointerId', { get() { return get!.call(this) - 1_438_265_983; } });
+  // There is no pointer lock, and a click does not say that it was a touch.
+  delete (Element.prototype as { requestPointerLock?: unknown }).requestPointerLock;
+  Object.defineProperty(PointerEvent.prototype, 'pointerType', { get() { return this.type === 'click' ? undefined : 'touch'; } });
   const capture = Element.prototype.setPointerCapture;
   Element.prototype.setPointerCapture = function (id) { capture.call(this, id + 1_438_265_983); };
   Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
@@ -36,13 +39,13 @@ function actAsIPhone() {
   }
 }
 
-async function openPhone(isIPhone: boolean, more = '') {
-  const context = await browser.newContext({ viewport: { width: 844, height: 340 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+async function openPhone(isIPhone: boolean, more = '', viewport = { width: 844, height: 340 }) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   if (isIPhone) await context.addInitScript(actAsIPhone);
   const page = await context.newPage();
   const session = await context.newCDPSession(page);
   return {
-    context, page,
+    context, page, session,
     open: () => page.goto(address + more),
     made: () => page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit),
     place: async () => (await page.getAttribute('#view', 'data-player')).split(' ').map(Number) as number[],
@@ -527,8 +530,183 @@ async function views() {
   await context.close();
 }
 
+/** Ed's phone: its page as the home-screen app has it, upright, and held sideways. */
+const [LONG, SHORT] = [874, 402];
+const [UPRIGHT, WIDE] = [{ width: SHORT, height: LONG }, { width: LONG, height: SHORT }];
+/** Where the glass is touched for a place on the drawn page, whose top is along the right edge of the upright phone. */
+const onGlass = (x: number, y: number) => ({ x: SHORT - y, y: x });
+
+/** With the rotation locked, the page is upright and the phone is not: all of it is drawn sideways, and works so. */
+async function sideways() {
+  const [upright, wide] = await Promise.all([openPhone(true, '&debug', UPRIGHT), openPhone(true, '&debug', WIDE)]);
+  const { page, touch } = upright;
+  // The notch is at the top of the phone, and the home bar at its foot; on its side, at the left and the right.
+  await upright.session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34, left: 0, right: 0 } });
+  await wide.session.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 0, left: 62, right: 34 } });
+  await Promise.all([upright.open(), wide.open()]);
+  await page.waitForFunction(() => document.querySelector('#blueprint')!.classList.contains('shown'));
+  await upright.picture('sideways-blueprint');
+  await Promise.all([upright.made(), wide.made()]);
+
+  type Box = { left: number; top: number; right: number; bottom: number };
+  /** Where everything that shows is, on the page as it is drawn. */
+  const boxes = (of: typeof page, isTurned: boolean, inside = 'body') => of.evaluate(([turned, within, across]: [boolean, string, number]) => Object.fromEntries([...document.querySelectorAll(`${within} [id], ${within} .play-button`)]
+    .filter((one) => one.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !['diagnostic', 'version', 'this-castle'].includes(one.id) && !one.closest('svg'))
+    .map((one) => {
+      const { left, top, right, bottom } = one.getBoundingClientRect();
+      return [one.id || one.className, turned ? { left: top, top: across - right, right: bottom, bottom: across - left } : { left, top, right, bottom }];
+    })), [isTurned, inside, SHORT]) as Promise<Record<string, Box>>;
+  async function areSame(what: string, inside?: string) {
+    const [a, b] = await Promise.all([boxes(page, true, inside), boxes(wide.page, false, inside)]);
+    assert.deepEqual(Object.keys(a), Object.keys(b), what);
+    for (const [name, box] of Object.entries(a)) for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+      assert.ok(Math.abs(box[side] - b[name][side]) < 1, `${what}: ${name} has its ${side} at ${box[side]}, not ${b[name][side]}`);
+    }
+    return a;
+  }
+  const shown = await areSame('the page');
+  assert.deepEqual(shown.view, { left: 0, top: 0, right: LONG, bottom: SHORT });
+  for (const name of ['cog', 'move-stick', 'crouch', 'jump', 'look-hint']) assert.ok(shown[name], `${name} shows`);
+  assert.equal(shown.cog.right, LONG - 8 - 34);
+  await upright.picture('sideways-upright-page');
+  await wide.picture('sideways-wide-page');
+  step(`an upright page is drawn sideways, just as a wide one is: ${Object.keys(shown).length} parts in the same places, clear of the notch`);
+
+  const clear = (all: Record<string, Box>) => {
+    for (const [name, { left, top, right, bottom }] of Object.entries(all)) {
+      if (!/^(crouch|jump|cog|play-button.*)$/.test(name)) continue;
+      const hint = all['look-hint'];
+      assert.ok(right <= hint.left || left >= hint.right || bottom <= hint.top || top >= hint.bottom, `${name} is clear of the hint to swipe`);
+    }
+  };
+  clear(shown);
+
+  // The same thumbs in the same drawn places.
+  const drawn = (of: typeof page) => of.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))); }));
+  const walked = async (phone: typeof upright, at: (x: number, y: number) => { x: number; y: number }) => {
+    const [x, , z, yaw] = await phone.place();
+    await phone.touch('touchStart', at(600, 150));
+    await phone.touch('touchMove', at(650, 150));
+    await phone.touch('touchMove', at(700, 150));
+    await phone.touch('touchEnd');
+    await drawn(phone.page);
+    const turnedTo = (await phone.place())[3];
+    await phone.touch('touchStart', at(200, 300));
+    await phone.touch('touchMove', at(200, 240));
+    await phone.page.waitForFunction(([fromX, fromZ]: number[]) => {
+      const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
+      return Math.hypot(nowX - fromX, nowZ - fromZ) > 0.5;
+    }, [x, z], { timeout: 20_000 });
+    const stick = await boxes(phone.page, phone === upright);
+    await phone.touch('touchEnd');
+    const [toX, , toZ] = await phone.place();
+    return { yaw: turnedTo, turned: Math.atan2(Math.sin(turnedTo - yaw), Math.cos(turnedTo - yaw)), heading: Math.atan2(-(toX - x), -(toZ - z)), stick: stick['move-stick'] };
+  };
+  const [a, b] = await Promise.all([walked(upright, onGlass), walked(wide, (x, y) => ({ x, y }))]);
+  assert.ok(Math.abs(a.turned - turnOf(100)) < 0.01, `a swipe of 100 px along the drawn page turned ${a.turned}`);
+  assert.equal(a.yaw, b.yaw);
+  assert.ok(Math.abs(Math.sin(a.heading - a.yaw)) < 0.05 && Math.cos(a.heading - a.yaw) > 0, `forward is where the player looks: ${a.heading}, ${a.yaw}`);
+  assert.ok(Math.abs(Math.sin(a.heading - b.heading)) < 0.05 && Math.cos(a.heading - b.heading) > 0, `the same way: ${a.heading}, ${b.heading}`);
+  // The ring has followed the thumb a little.
+  assert.deepEqual(a.stick, b.stick);
+  assert.ok(Math.abs((a.stick.left + a.stick.right) / 2 - 200) < 1, 'the ring is under the thumb');
+  step('a swipe along the drawn page turns the head, a push up the drawn stick walks forward, and both pages walk the same way');
+
+  // Everything that can be pressed is hit where it is drawn, by a finger on the glass.
+  const press = async (name: string) => {
+    const { left, right, top, bottom } = (await boxes(page, true))[name];
+    const at = onGlass((left + right) / 2, (top + bottom) / 2);
+    assert.equal(await page.evaluate(({ x, y }: { x: number; y: number }) => document.elementFromPoint(x, y)!.closest('[id], .play-button')!.id.replace(/^t(ee|oo)th$/, 'cog'), at), name);
+    await touch('touchStart', at);
+    await touch('touchEnd');
+  };
+  await press('crouch');
+  await page.waitForFunction(() => document.querySelector('#crouch')!.classList.contains('held'));
+  await press('crouch');
+  const ground = (await upright.place())[1];
+  await press('jump');
+  await page.waitForFunction((from: number) => Number(document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ')[1]) > from + 0.05, ground, limit);
+  await Promise.all([press('cog'), wide.page.tap('#cog')]);
+  await page.waitForSelector('#start-again');
+  await page.locator('#hint-read').click();
+  await wide.page.locator('#hint-read').click();
+  await areSame('the menu', '#options');
+  await upright.picture('sideways-menu');
+  step('the buttons are hit where they are drawn, and the menu is where a wide page has it');
+
+  // The menu is scrolled up the drawn page, and a slider is dragged along it.
+  const scrolled = (selector: string) => page.evaluate((one: string) => document.querySelector(one)!.scrollTop, selector);
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await touch('touchStart', onGlass(...from));
+    for (let k = 1; k <= 8; k++) await touch('touchMove', onGlass(from[0] + ((to[0] - from[0]) * k) / 8, from[1] + ((to[1] - from[1]) * k) / 8));
+    await touch('touchEnd');
+  };
+  const menu = (await boxes(page, true)).controls;
+  await drag([menu.left + 4, 330], [menu.left + 4, 150]);
+  await page.waitForFunction(() => document.querySelector('#controls')!.scrollTop > 50, null, limit);
+  await page.locator('#look-sensitivity').scrollIntoViewIfNeeded();
+  const slider = (await boxes(page, true))['look-sensitivity'];
+  const [middle, kept] = [(slider.top + slider.bottom) / 2, await scrolled('#controls')];
+  assert.equal(await page.textContent('#look-percent'), '100%');
+  await drag([slider.left + (slider.right - slider.left) * 0.3, middle], [slider.right - 2, middle]);
+  assert.equal(await page.textContent('#look-percent'), '300%');
+  assert.equal(await scrolled('#controls'), kept);
+  await drag([slider.right - 2, middle], [slider.left + 2, middle]);
+  assert.equal(await page.textContent('#look-percent'), '25%');
+  await upright.picture('sideways-slider');
+  step('a drag up the drawn menu scrolls it, and one along a slider moves the slider');
+
+  // The phone turns its own page, and back, with the menu open.
+  const before = { player: await upright.place(), made: await page.getAttribute('#view', 'data-made'), scroll: await scrolled('#controls') };
+  for (const size of [WIDE, UPRIGHT]) {
+    await page.setViewportSize(size);
+    await drawn(page);
+    assert.deepEqual(await page.evaluate(() => { const { clientWidth, clientHeight } = document.querySelector('#view')!; return [clientWidth, clientHeight]; }), [LONG, SHORT]);
+    assert.deepEqual({ player: await upright.place(), made: await page.getAttribute('#view', 'data-made'), scroll: await scrolled('#controls') }, before);
+    assert.ok(await page.isVisible('#start-again'));
+  }
+  step('when the phone turns its own page, and back again, the player, the castle and the open menu stay');
+
+  // The box that asks for a castle is lifted out of the page by the browser, and is turned all the same.
+  for (const phone of [upright, wide]) {
+    await phone.page.locator('#choose').scrollIntoViewIfNeeded();
+    await phone.page.tap('#choose');
+  }
+  const asks = await areSame('the chooser', '#chooser');
+  assert.ok(asks['close-chooser'] && asks.floors.left > 0 && asks.floors.right < LONG);
+  await upright.picture('sideways-chooser');
+  await drag([300, 330], [300, 100]);
+  await page.waitForFunction(() => document.querySelector('#chooser')!.scrollTop > 50, null, limit);
+  await page.locator('#close-chooser').scrollIntoViewIfNeeded();
+  await page.tap('#close-chooser');
+  step('the box to choose a castle is drawn sideways too, fits, and scrolls');
+
+  // With the prototypes on there are four more buttons.
+  await page.evaluate(() => document.querySelector<HTMLElement>('#prototypes')!.click());
+  await page.reload();
+  await upright.made();
+  await page.evaluate(() => { document.querySelector<HTMLElement>('#look-hint')!.hidden = false; });
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
+  const playing = await boxes(page, true);
+  assert.equal(Object.keys(playing).filter((name) => name.startsWith('play-button')).length, 5);
+  clear(playing);
+  await upright.picture('sideways-prototypes');
+  step('the hint to swipe is clear of every button, with the prototypes on and off');
+
+  // What goes wrong is told the right way up as well.
+  await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#view')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
+  await page.waitForFunction(() => /stopped the graphics/.test(document.querySelector('#making')!.textContent!), null, limit);
+  const notice = (await boxes(page, true)).making;
+  assert.ok(notice.right - notice.left > notice.bottom - notice.top && notice.left > 0 && notice.right < LONG, `the notice: ${JSON.stringify(notice)}`);
+  await upright.picture('sideways-notice');
+  assert.match(await upright.panel(), /^Errors: none$/m);
+  step('a notice of what went wrong is drawn sideways, and none of this threw an error');
+  await Promise.all([upright.context.close(), wide.context.close()]);
+}
+
 try {
-  if (process.argv[3] === 'prototypes') await prototypes();
+  if (process.argv[3] === 'sideways') await sideways();
+  else if (process.argv[3] === 'prototypes') await prototypes();
   else if (process.argv[3] === 'crown') await wearsCrown();
   else if (process.argv[3] === 'views') await views();
   else if (process.argv[3] !== 'swipes') {
@@ -538,8 +716,9 @@ try {
     await prototypes();
     await wearsCrown();
     await views();
+    await sideways();
   }
-  if (!['prototypes', 'crown', 'views'].includes(process.argv[3])) await swipes();
+  if (!['prototypes', 'crown', 'views', 'sideways'].includes(process.argv[3])) await swipes();
 } finally {
   await browser.close();
   await server.close();

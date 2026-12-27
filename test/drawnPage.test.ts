@@ -1,0 +1,37 @@
+// The page that a phone held sideways is drawn, though its own page is upright (src/player/drawnPage.ts).
+import { globSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { TURNED_WHERE, turnedPlace } from '../src/player/drawnPage';
+
+const read = (file: string) => readFileSync(file, 'utf8');
+const sheetsOf = (page: string) => [...read(page).matchAll(/rel="stylesheet" href="\/([^"]+)"/g)].map(([, file]) => file);
+const TURNED_PAGES = ['index.html', 'walk.html'];
+
+describe('a page drawn sideways', () => {
+  it('has its top left corner at the top right of the phone, and its bottom right at the bottom left', () => {
+    const phone = { top: 0, right: 390 };
+    expect(turnedPlace({ clientX: 390, clientY: 0 }, phone)).toEqual({ x: 0, y: 0 });
+    expect(turnedPlace({ clientX: 0, clientY: 844 }, phone)).toEqual({ x: 844, y: 390 });
+    expect(turnedPlace({ clientX: 290, clientY: 700 }, phone)).toEqual({ x: 700, y: 100 });
+  });
+
+  it('is turned by the stylesheet exactly where the controls think it is', () => {
+    expect(read('src/walkPage.css')).toContain(`@media ${TURNED_WHERE} {`);
+    for (const page of TURNED_PAGES) expect(sheetsOf(page)).toContain('src/walkPage.css');
+  });
+
+  // Those are the phone's own, which are the wrong ones once the page is turned.
+  it('is laid out by its own size and margins, never by the screen\'s', () => {
+    const elsewhere = new Set(globSync('*.html').filter((page) => !TURNED_PAGES.includes(page)).flatMap(sheetsOf));
+    const own = new Set(TURNED_PAGES.flatMap(sheetsOf));
+    // Every stylesheet but those that only other pages have, so that a new part of the castle's page is looked at too.
+    const sheets = globSync('src/**/*.css').filter((file) => own.has(file) || !elsewhere.has(file));
+    expect(sheets).toEqual(expect.arrayContaining(['src/walkPage.css', 'src/castlePage.css', 'src/play/play.css', 'src/guards/guards.css']));
+    // `style.css` is every page's, and what it says of margins is said again for these two in `walkPage.css`.
+    const found = sheets.filter((file) => file !== 'src/style.css').flatMap((file) => read(file).split('\n')
+      // Where they are named, once for each way up.
+      .filter((line) => !/^ +--(safe|drawn)-\w+: /.test(line) && !/^\s*(\/\*|from the)/.test(line))
+      .filter((line) => /env\(safe-area|\d[sld]?v(w|h|min|max)\b/.test(line)).map((line) => `${file}: ${line.trim()}`));
+    expect(found).toEqual([]);
+  });
+});

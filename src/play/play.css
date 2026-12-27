@@ -63,7 +63,7 @@
 #play-status {
   position: fixed;
   z-index: 1;
-  top: calc(12px + env(safe-area-inset-top));
+  top: calc(12px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
   color: #faf7f0;
@@ -117,8 +117,8 @@
   .playing:not(.making) #play-buttons {
     position: fixed;
     z-index: 2;
-    right: calc(12px + env(safe-area-inset-right));
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    right: calc(12px + var(--safe-right));
+    bottom: calc(12px + var(--safe-bottom));
     display: grid;
     grid-template-columns: repeat(2, 56px);
     gap: 10px;
