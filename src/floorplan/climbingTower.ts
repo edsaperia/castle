@@ -4,9 +4,9 @@
 // to. It is put on a plan that is finished, dug and answered, and moves nothing of it: a castle that asks for one is the
 // same castle, with one more tower.
 import { planCellsOf } from '../architecture/planCells';
-import type { Point } from '../grid/grid';
+import { cutAt, makeCutMap, type Point } from '../grid/grid';
 import type { FloorPlan, Opening, Room } from './floorPlan';
-import { cellId, centreOf, cutsFor, DIRECTIONS, makeLattice, sharedEdge } from './lattice';
+import { cellId, centreOf, DIRECTIONS, makeLattice, sharedEdge } from './lattice';
 
 /** The room of its window is no higher than this, however high the castle: it is to be on the way in, not a climb down again. */
 const HIGHEST = 4;
@@ -103,13 +103,10 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
 
   const { own, door, floor: entry, stair } = best;
   const to = Math.min(plan.floors.length, Math.max(entry + 1, Math.min(HIGHEST, plan.recipe.floors)));
-  octagons.add(stair);
-  const newCuts = cutsFor(lattice, octagons, plan.footprint.radius);
-  const beside = new Set([stair, ...lattice.neighbours[stair]]);
-  const recut = (opening: Opening): Opening => {
-    const [one, other] = opening.between.map((cell) => byId.get(cell)!);
-    return beside.has(one) && beside.has(other) || beside.has(one) !== beside.has(other) && (beside.has(one) || beside.has(other)) ? { ...opening, edge: sharedEdge(lattice, octagons, one, other)! } : opening;
-  };
+  // The four grid squares round the stair are cut to make it an octagon. All others stay just as they are.
+  const [u, v] = [lattice.a(stair) - lattice.b(stair), lattice.a(stair) + lattice.b(stair)];
+  const newCuts = makeCutMap(cuts, (column, row) => (column >= u - 1 && column <= u && row >= v - 1 && row <= v ? (u % 2 === 0 ? 'octagon' : 'offset') : cutAt(cuts, column, row)!));
+  const isStair = new Set([stair]);
   const left = own.filter((cell) => cell !== stair);
   // Some numbers may be left out, of rooms that were joined to others.
   const lastOf = (kind: Room['kind']) => Math.max(0, ...plan.rooms.filter((room) => room.kind === kind).map((room) => Number(room.id.split('-')[1])));
@@ -118,7 +115,7 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
   const plain = { openToSky: false, place: null, connection: null };
   const rooms = storeys.map((floor, i): Room => ({ id: `chamber-${chambers + i + 1}`, kind: 'chamber', floor, floorsHigh: 1, cells: left.map(id), ...plain }));
   const stairs: Room = { id: `stairTower-${towers + 1}`, kind: 'stairTower', floor: entry, floorsHigh: storeys.length, cells: [id(stair)], ...plain };
-  const way = (floor: number, kind: Opening['kind'], one: number, other: number): Opening => ({ floor, kind, between: [id(one), id(other)], edge: sharedEdge(lattice, octagons, one, other)! });
+  const way = (floor: number, kind: Opening['kind'], one: number, other: number): Opening => ({ floor, kind, between: [id(one), id(other)], edge: sharedEdge(lattice, isStair, one, other)! });
   // The stair's door is on its side along the wall, by the way in.
   const foot = own[1];
   return {
@@ -126,7 +123,7 @@ export function withClimbingTower(plan: FloorPlan): FloorPlan {
     floors: plan.floors.map((one) => ({ ...one, cuts: newCuts, solid: one.floor < entry ? [...one.solid, ...own.map(id)] : one.solid })),
     rooms: [...plan.rooms, ...rooms, stairs],
     openings: [
-      ...plan.openings.map(recut),
+      ...plan.openings,
       way(entry, 'doorway', door, foot),
       ...storeys.flatMap((floor) => [
         way(floor, 'doorway', foot, stair),

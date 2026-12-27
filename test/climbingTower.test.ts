@@ -1,11 +1,14 @@
 // The tower that a heist's fox goes up in the campaign's small castles (docs/FLOORPLAN.md, *The climbing tower*).
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { planCellsOf } from '../src/architecture/planCells';
 import { castleNamed } from '../src/campaign/castles';
 import { buildLand, castleSolids, planFor } from '../src/castle/createCastle';
 import { climbWindowOf, dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
-import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { withClimbingTower } from '../src/floorplan/climbingTower';
+import type { Channel, FloorPlan } from '../src/floorplan/floorPlan';
+import type { Point } from '../src/grid/grid';
 import type { Climb } from '../src/minigames/climb/holds';
 import { climbToWindow } from '../src/minigames/climb/onPage';
 import type { Level } from '../src/player/level';
@@ -76,13 +79,53 @@ describe('the climbing tower', () => {
       expect(without.climbingTower).toBeUndefined();
       expect(asked.rooms.slice(0, without.rooms.length)).toEqual(without.rooms);
       expect(asked.rooms.length - without.rooms.length).toBe(asked.climbingTower!.rooms.length + 1);
-      expect(asked.openings.slice(0, without.openings.length).map(({ edge: _, ...way }) => way)).toEqual(without.openings.map(({ edge: _, ...way }) => way));
+      expect(asked.openings.slice(0, without.openings.length)).toEqual(without.openings);
       for (const part of ['critical', 'dungeon', 'underground', 'routes', 'crown', 'gate', 'walkways', 'air'] as const) expect(asked[part], part).toEqual(without[part]);
     }
   });
 
-  it('has a doorway wherever the plan says there is a way: every edge is as long as one, though the stair takes its corners off what is beside it', () => {
-    for (const seed of [1, 2, 3, 4, 5]) for (const { edge: [[ax, ay], [bx, by]] } of heistPlan('mousehold', seed).openings) expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(0.99);
+  it('takes the corners off the cells beside its stair, and leaves every other cell of the castle the shape it was', () => {
+    for (const seed of [1, 2, 3, 4, 5, 8]) {
+      const plan = heistPlan('mousehold', seed);
+      const without = planFor({ ...recipeOf('mousehold', seed), climbingTower: 'none' }, seed, true).plan;
+      const [now, before] = [plan, without].map(({ floors }) => planCellsOf(floors[0].cuts));
+      const [a, b] = placeOf(plan.rooms.find(({ id }) => id === plan.climbingTower!.stair)!.cells[0]);
+      const changed = [...before.keys()].filter((id) => JSON.stringify(now.get(id)!.cell.outline) !== JSON.stringify(before.get(id)!.cell.outline));
+      expect(changed.sort(), `seed ${seed}`).toEqual([[a, b], [a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]].map(cellAt).sort());
+      expect(plan.openings.slice(0, without.openings.length)).toEqual(without.openings);
+      for (const { floor, solid } of without.floors) expect(plan.floors[floor - 1].solid.slice(0, solid.length)).toEqual(solid);
+    }
+  });
+
+  describe('goes elsewhere on the wall', () => {
+    /** Mousehold as it is before its tower is put on it, and the middle of the tower's front, in plan. */
+    const bare = planFor({ ...recipeOf('mousehold', 2), climbingTower: 'none' }, 2, true).plan;
+    const usual = withClimbingTower(bare).climbingTower!;
+    const centres = usual.cells.map((id) => planCellsOf(bare.floors[0].cuts).get(id)!.centre);
+    const cellsOf = (plan: FloorPlan) => withClimbingTower(plan).climbingTower?.cells.join();
+
+    it('when something stands three cells before its front', () => {
+      const [back, front] = [usual.cells[1], usual.cells[4]].map(placeOf);
+      const before = cellAt(front.map((one, k) => one + (one - back[k]) * 3));
+      const built = { ...bare, floors: bare.floors.map((one) => (one.floor === 1 ? { ...one, solid: [...one.solid, before] } : one)) };
+      expect(cellsOf(built)).not.toBe(usual.cells.join());
+    });
+
+    it('when a river runs there', () => {
+      const [x, y] = centres[4];
+      // Channels run through the middle: this one towards the tower, and no wider than a cell.
+      const channel: Channel = { kind: 'river', lowest: 2, keepOnBridge: false, angle: Math.atan2(y, x), halfWidth: 0.5, cells: [], bridges: [] };
+      expect(cellsOf({ ...bare, channel })).not.toBe(usual.cells.join());
+    });
+
+    it('when the secret passage goes out under it', () => {
+      const [[bx, by], [fx, fy]] = [centres[1], centres[4]];
+      const length = Math.hypot(fx - bx, fy - by);
+      const out = [(fx - bx) / length, (fy - by) / length] as const;
+      const from = [bx - out[0] * 4, by - out[1] * 4] as const;
+      const wayUnder = { room: 'cellar-1', cell: '', beyond: '', edge: [from, from] as [Point, Point], out, clearAt: 4 };
+      expect(cellsOf({ ...bare, underground: { ...bare.underground!, wayUnder } })).not.toBe(usual.cells.join());
+    });
   });
 
   it('is only in a heist’s castle', () => {
