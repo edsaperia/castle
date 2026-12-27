@@ -61,6 +61,18 @@ describe('what is heard of a guard', () => {
     expect(said('stunned')).toEqual([]);
   });
 
+  it('is a bonk where another of the crew has come up behind him, and then a snore with each breath', () => {
+    const hear = ears();
+    hear(0, [guard()], HERE);
+    const lies = (clip: string) => [guard({ state: 'stunned', down: 1, act: { clip } })];
+    expect(names(hear(0, lies('fall'), HERE))).toEqual(['bonk']);
+    const night = Array.from({ length: 1200 }, () => names(hear(0.05, lies('asleep'), HERE))).flat();
+    expect(new Set(night)).toEqual(new Set(['guard snores']));
+    // In a minute.
+    expect(night.length).toBeGreaterThan(14);
+    expect(night.length).toBeLessThan(21);
+  });
+
   it('is nothing from far off, and nothing all at once as he comes near', () => {
     const hear = ears();
     hear(0, [guard({ x: 30 })], HERE);

@@ -22,7 +22,7 @@ export const EFFECT_LEVELS: Readonly<Record<EffectName, number>> = {
   'breath in': -23, 'breath out': -24, gasps: -19, strains: -19, 'catches a breath': -23, 'heart beats': -17, 'bow is ready': -17,
   'glass breaks': -12, 'flame goes out': -21, 'rope is cut': -13, 'sack lands': -9, 'bell rings': -12,
   'armour clinks': -19, 'armour lands': -8, 'vase chinks': -19, 'vase breaks': -7, 'lid rings': -15,
-  'guard mutters': -17, 'guard shouts': -7, 'guard grumbles': -14, 'guard groans': -13, thunder: -9,
+  'guard mutters': -17, 'guard shouts': -7, 'guard grumbles': -14, 'guard groans': -13, bonk: -8, 'guard snores': -17, thunder: -9,
   ...mapped(({ level }) => level),
   blackbird: -22, sparrows: -25, rook: -22, owl: -19, 'owl calls': -22,
 };
