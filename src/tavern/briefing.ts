@@ -2,6 +2,7 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { CrewName } from '../heist/ask';
+import { CROWNED } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
 import { LOOT } from '../heist/loot';
@@ -74,7 +75,7 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   };
   return {
     ...told,
-    words: told?.words ?? (clock.state === 'done' ? `You have the crown. ${capital(late)}.` : `The plan is blown: ${late}.`),
+    words: told?.words ?? (clock.state === 'done' ? `${CROWNED} ${capital(late)}.` : `The plan is blown: ${late}.`),
     beats: plan.beats.map(({ where, target }, i) => {
       const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };

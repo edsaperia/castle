@@ -1,3 +1,4 @@
+import { NAMES } from './heist/crewNames';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
@@ -719,7 +720,7 @@ function walkAndDraw(now: number) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
       heistPlay.beginCut();
-      cutView.play(cut.kind, `The ${cut.to}`, cut.side);
+      cutView.play(cut.kind, NAMES[cut.to], cut.side);
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);

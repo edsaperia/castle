@@ -10,6 +10,7 @@ import { isInPit, PITS_MAP } from '../src/castle/pits';
 import { Sightlines } from '../src/castle/sight';
 import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
+import { dachshundByPassage } from '../src/heist/scenes/escapes';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
 import { BODY_HEIGHT, BODY_RADIUS, EYE_HEIGHT, STEP_HEIGHT } from '../src/player/measures';
@@ -56,6 +57,27 @@ describe.each([
     // On the ground now, as high as that lies.
     if (mouth !== 'fallen') expect(player.y).toBeCloseTo(passageLand(land.ground, planned.plan).heightAt(player.x, -player.z), 1);
     walkTo(level, player, [...out.reverse(), { at: inside, height: -2, name: 'the cellar' }]);
+  });
+
+  it('is how the dachshund gets away in a heist, unless it has fallen in: up its steps, seen from the head’s coming out to the end', () => {
+    const outside = { level, passage, gate: { x: 0, z: 0 }, trees: [], extent: { left: 0, right: 0, low: 0, top: 0 }, isWet: () => false };
+    const escape = dachshundByPassage(outside);
+    expect(escape === undefined).toBe(mouth === 'fallen');
+    if (!escape) return;
+    const { at, camera, seconds } = escape;
+    const [first, last] = [at(0).body, at(seconds).body];
+    expect(last.y - first.y).toBeGreaterThan(0.3);
+    // On the floor all the way, and at the end on the ground beyond the mouth.
+    for (let time = 0; time <= seconds; time += 0.1) {
+      const { x, y, z } = at(time).body;
+      // Two pieces of ground may meet just under it, with nothing between: then a hair to the side.
+      const floor = level.surfaceBelow(x, z, y + 0.35, y - 0.35) ?? level.surfaceBelow(x + 0.01, z + 0.01, y + 0.35, y - 0.35) ?? NaN;
+      expect(Math.abs(floor - y), `at ${time.toFixed(1)} s`).toBeLessThan(0.17);
+      const eye = camera(time);
+      expect(level.nearest(eye.x, eye.z, eye.y - 0.05, eye.y + 0.05, 0.05), `the camera at ${time.toFixed(1)} s`).toBeUndefined();
+    }
+    const along = (last.x - passage.from[0]) * passage.out[0] + (-last.z - passage.from[1]) * passage.out[1];
+    expect(along).toBeGreaterThan(passage.end + 0.5);
   });
 
   it('has head room all the way, and is only wide enough for one', () => {
