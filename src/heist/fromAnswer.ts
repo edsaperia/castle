@@ -1,10 +1,12 @@
 // The plan told from what a castle gave of its heist's ask (`plan.critical`, docs/CRITICAL_ROUTE.md), by making and not by
 // searching: each beat in the room that was given, by the way that was given. What was not given is dropped, and the plan
 // says so.
+import { openDungeon } from '../castle/dungeon';
 import type { DressedCastle } from '../castle/dressCastle';
+import { lockedCells } from '../minigames/fit/place';
 import type { Level } from '../player/level';
 import type { CriticalAnswer } from '../floorplan/floorPlan';
-import { findPathToAny, reachable, type NavGraph, type Solid } from '../guards/navigation';
+import { findPathToAny, reachable, type NavGraph } from '../guards/navigation';
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
@@ -85,7 +87,7 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
  * the plan says so. Undefined if the castle was built round none. `starts` is
  * where each of them starts, if not where `startsOf` has them. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid & Pick<Level, 'cast'>, starts: Start[] = startsOf(dressed, graph)): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Level, starts: Start[] = startsOf(dressed, graph)): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
@@ -119,7 +121,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
       }
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       if (stop.thing && !hasThing) unkept.push(`the ${stop.thing.toLowerCase()} in the ${stop.purpose}: it has none`);
-      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, place, walker) : undefined;
+      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
       const beat = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend);
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
@@ -134,7 +136,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   }
 
   /** Whoever is locked up, in the cell whose door is seen best from where one comes in, and how much further it is by way of the keys. */
-  function friendIn(who: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number } | undefined {
+  function friendIn(who: CrewName, by: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number } | undefined {
     const { cells, keys } = dressed.dungeon!.places;
     const inRoom = placesIn(graph, place.room, inside);
     const come = routeTo(graph, walker.at, inRoom, crownPlaces)?.path.at(-1);
@@ -150,6 +152,9 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     const to = (spot: { x: number; y: number }) => (id: number) => Math.hypot(graph.x[id] - spot.x, graph.y[id] - spot.y);
     const nearest = (away: (id: number) => number) => [...inRoom].sort((a, b) => away(a) - away(b))[0];
     const [node, byKeys] = [nearest(to(seen.front)), nearest(to({ x: keys.x, y: -keys.z }))];
+    // Mouse goes straight to the door, if there is room before it to be at its lock.
+    const isPicked = by === 'mouse' && lockedCells(openDungeon(dressed.dungeon!.places)!, level).some(({ into }) => into === cells[seen.cell].room);
+    if (isPicked) return { who, cell: seen.cell, by: 'lock', node, lock: { round: starts.length > 2 ? 2 : 1, seed: seed * 31 + 11 }, past: 0 };
     return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };
   }
 

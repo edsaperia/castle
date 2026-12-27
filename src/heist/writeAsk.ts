@@ -76,6 +76,8 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
   let turn = 0;
   rounds.forEach(({ beats: [least, most], height: own, rooms }, i) => {
     const count = least + Math.floor(rng() * (most - least + 1));
+    // Whoever is locked up is let out by one who has a way of their own with a cell, where there is one: Fox has only the keys.
+    if (frees && i === 0 && turns.length > 1 && (count - 1) % turns.length === 0) turn = 1;
     for (let k = 0; k < count; k++) {
       const who = turns[turn++ % turns.length];
       const id = `s${stops.length + 1}`;

@@ -4,6 +4,7 @@ import type { NavGraph, Solid } from '../guards/navigation';
 import { BODY_RADIUS } from '../player/measures';
 import type { CrewName } from './ask';
 import { kindOf } from './beats';
+import { FIT } from '../minigames/fit/measures';
 import type { Friend } from './friend';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, PlanItem, PlanRoute } from './plan';
@@ -114,9 +115,11 @@ export function beatIn(making: Making, walker: Walker, place: NamedRoom, kindNam
   const act = kind.act(place, item, friend);
   const { words, named } = wordsFor(graph, route, place, act, names);
   const stages = linesAlong({ graph, storeys, names, marks }, route, act).map(({ room, words }) => ({ room, words }));
-  const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1));
+  // A lock takes its own time in place of looking for the keys.
+  const allowance = friend?.lock ? HEIST.allowance.walk + FIT[friend.lock.round].par : HEIST.allowance[kindName] * (round ? ROUNDS[round - 1].allowance : 1);
+  const target = Math.round(route.length / HEIST.pace + allowance);
   const beat: Beat = {
-    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, by: friend.by, node: friend.node } } : {}),
+    kind: kindName, who, ...(round ? { round } : {}), where: { room: place.room, floor: place.floor }, hour: walker.hour, ...(item ? { item } : {}), ...(friend ? { friend: { who: friend.who, cell: friend.cell, by: friend.by, node: friend.node, ...(friend.lock ? { lock: friend.lock } : {}) } } : {}),
     route, target, needs: [], leaves: [], slower: {}, words, stages, named: { rooms: named, landmark: place.landmark! },
   };
   return { beat, walker: { at: route.path.at(-1)!, stepBack: way?.extra ?? 0, hour: walker.hour + target / 3600 } };

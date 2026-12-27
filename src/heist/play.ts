@@ -27,7 +27,7 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, 
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
-import { atTheBars, comingOut, letOut, WHISPERS, type Freed } from './friend';
+import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
@@ -262,6 +262,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let seenBy = new Set<CrewName>();
   const whispered = new Set<CrewName>();
   let waved = 0;
+  /** The lock of the friend's door cannot be played in this castle. */
+  let isLockShut = false;
   let met = new Set<CrewName>();
   /**
    * After a round, the offer (rounds.ts): its words, and the guide along each way, out and deeper. Then, once taken or
@@ -288,6 +290,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     castle?.dungeon?.reset();
     [prisoners, freed, line, seenBy, waved] = [new Map(), undefined, undefined, new Set(), 0];
     whispered.clear();
+    isLockShut = false;
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
@@ -345,12 +348,29 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     }
   }
 
-  /** With the keys in hand, where the door is that they are for, as the player stands: there may be other cells. */
+  /** With the keys in hand, or for Mouse in the jail with no need of them, where the door is that is left to find, as the player stands: there may be other cells. */
   function doorFrom({ friend }: Beat, { x, z, yaw }: Player): string | undefined {
     const dungeon = castle?.dungeon;
-    if (!friend || !dungeon?.keys.isTaken) return undefined;
+    if (!friend || !dungeon || !(isPicked(friend) ? here === dungeon.room : dungeon.keys.isTaken)) return undefined;
     const { door } = dungeon.cells[friend.cell];
     return sideWords(bearing({ x, y: -z }, yaw, { x: door.x, y: -door.z }));
+  }
+
+  /** Whether a cell is opened by its lock; if that cannot be played where it is, the keys do. */
+  const isPicked = ({ by }: Friend) => by === 'lock' && !isLockShut;
+
+  /** Mouse at the door of whoever is locked up: the lock begins, and as it is filled the door swings open. */
+  function beginLock({ cell, lock }: Friend): void {
+    const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
+    game = own;
+    const isBegun = minigames.begin('fit', lock!.round, lock!.seed, ({ seconds, noises }) => {
+      own.isOver = true;
+      clock = { ...clock, elapsed: clock.elapsed + seconds + noises * HEIST.hush };
+      countdown = runDown(countdown, noises * HEIST.hush);
+      guiding = undefined;
+    }, castle!.dungeon!.cells[cell].room);
+    if (isBegun) hud.hide();
+    else [own.isOver, isLockShut] = [true, true];
   }
 
   /** Holding on to the bars, until the door begins to go; and to whoever they see, waving through them. */
@@ -895,7 +915,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { dungeon } = castle;
         if (beat.friend && dungeon) {
           const hadKeys = dungeon.keys.isTaken;
-          isFree = letOut(dungeon, beat.friend, player, seconds);
+          const isOpen = dungeon.cells[beat.friend.cell].door.share >= 1;
+          if (isPicked(beat.friend) && !isOpen && isAtDoor(dungeon, beat.friend, player)) {
+            beginLock(beat.friend);
+            if (!game!.isOver) return;
+          }
+          isFree = isPicked(beat.friend) ? isOpen : letOut(dungeon, beat.friend, player, seconds);
           if (dungeon.keys.isTaken && !hadKeys) cue('right');
           if (isFree) {
             freed = comingOut(dungeon, beat.friend, castle.level);

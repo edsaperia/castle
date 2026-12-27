@@ -85,18 +85,32 @@ for (const [castle, seed, who, name] of CASTLES) {
   await picture('1-wave');
   step(`${castle}: ${name} waves through the bars, and whispers`);
 
-  await put(places.door);
-  await page.waitForTimeout(1500);
-  assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
-  await put(places.keys);
-  await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
-  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
-  await put(places.door);
+  const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
+  if (by === 'lock') {
+    // Mouse needs no keys: at the door the lock begins. Left alone it fills itself in the end, which goes faster here.
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`pick the lock on ${one}’s door, `), name, limit);
+    await put(places.door);
+    await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
+    await page.waitForTimeout(2500);
+    await picture('1-lock');
+    await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 6; });
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), false);
+  } else {
+    await put(places.door);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
+    await put(places.keys);
+    await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
+    await put(places.door);
+  }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
   await page.waitForFunction(() => (window as any).castleChecks.scenes.time > 2.4, null, limit);
   await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one}`), name, limit);
   await picture('2-out');
-  step(`${castle}: the keys, the door, and ${name} is out`);
+  step(`${castle}: ${by === 'lock' ? 'the lock' : 'the keys'}, the door, and ${name} is out`);
 
   // On a slow machine the plan may have gone by already, while the last picture was taken.
   await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);
