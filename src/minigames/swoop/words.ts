@@ -9,7 +9,7 @@ export const inWords = (count: number) => NUMBERS[count] ?? String(count);
 const upper = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
 
 export function taskOf({ doing }: SwoopRun): string {
-  return doing === 'draws' ? 'Put out every candle in one swoop.' : doing === 'flies' ? 'Hold to roll. Let go before a candle.' : 'And a bow.';
+  return doing === 'draws' ? 'Put out every candle in one swoop.' : doing === 'flies' ? 'Hold to roll, but not where the line is red.' : 'And a bow.';
 }
 
 export function saysNow({ time, doing, happenings, lit, taken, line, isDrawing, isShown }: SwoopRun): string | undefined {
