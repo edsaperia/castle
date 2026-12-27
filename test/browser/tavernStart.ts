@@ -253,7 +253,7 @@ const looks = await page.evaluate(() => { const { cuts, began } = window as any;
 assert.equal(looks.ends.length, plan.crew.length - 1);
 assert.ok(looks.home - looks.ends.at(-1)! > 1500, `home ${looks.home - looks.ends.at(-1)!} ms after the last look began`);
 await page.waitForSelector('.tavern-outcome', limit);
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+ s ahead\.$/);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^You have the crown\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 // What was carried out, each with its worth, and in all; and a line for what each of the crew did.
 assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
@@ -289,7 +289,7 @@ while (await page.evaluate(() => (window as any).castleChecks.heist.clock.state)
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
 // Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. \d+ s behind\.$/);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. The time ran out\.$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');

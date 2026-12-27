@@ -1,5 +1,5 @@
 // How tense the music is, from how far ahead of the plan or behind it the player is. All the figures are here. They are
-// shares of the time that blows the plan (`HEIST.blownAfter`), so they follow whatever that is set to.
+// shares of the time in hand to begin with (`HEIST.inHand`), so they follow whatever that is set to.
 import { HEIST } from '../../heist/measures';
 
 export interface Tension {
@@ -12,10 +12,10 @@ export interface Tension {
 
 export const TENSIONS: readonly Tension[] = [
   { name: 'Swagger', from: -Infinity, pace: 0.97 },
-  { name: 'On plan', from: -HEIST.blownAfter / 2, pace: 1 },
-  { name: 'Slipping', from: HEIST.blownAfter / 6, pace: 1.06 },
-  { name: 'Nearly blown', from: HEIST.blownAfter / 2, pace: 1.13 },
-  { name: 'Blown', from: HEIST.blownAfter, pace: 1.27 },
+  { name: 'On plan', from: -HEIST.inHand / 2, pace: 1 },
+  { name: 'Slipping', from: HEIST.inHand / 6, pace: 1.06 },
+  { name: 'Nearly blown', from: HEIST.inHand / 2, pace: 1.13 },
+  { name: 'Blown', from: HEIST.inHand, pace: 1.27 },
 ];
 export const ON_PLAN = 1;
 export const BLOWN = TENSIONS.length - 1;
