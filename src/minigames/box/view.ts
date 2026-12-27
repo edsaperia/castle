@@ -1,11 +1,11 @@
 // The drawing of the puzzle box: a leather-bound box on a block of stone, the bolts in the grooves of its lid, and what
 // is in it. A rough one. It reads the run, and changes nothing in it. The lid is measured in its own squares.
 import * as THREE from 'three';
-import { brushedLines, polishedBall, POLISHES, type PolishName } from '../../materials/polishedMetal';
 import { band, boxLine, cutMetal, jewel, nail, setting } from '../../props/lockWorks';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import { ease } from '../crane';
+import { createPolishes } from '../polishes';
 import type { MinigameStage } from '../stage';
 import type { BoxRun } from './box';
 import { WIDE } from './lid';
@@ -28,23 +28,7 @@ export function createBoxView({ group, library }: MinigameStage, { at, away }: B
   group.add(own);
   const kept: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(one: T): T => { kept.push(one); return one; };
-  const picture = (pixels: Uint8Array<ArrayBuffer>, isBall: boolean) => {
-    const made = keep(new THREE.DataTexture(pixels, 128, 128));
-    made.colorSpace = isBall ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    made.magFilter = THREE.LinearFilter;
-    made.minFilter = THREE.LinearMipmapLinearFilter;
-    made.generateMipmaps = true;
-    if (!isBall) made.wrapS = made.wrapT = THREE.RepeatWrapping;
-    made.needsUpdate = true;
-    return made;
-  };
-  const lines = picture(brushedLines(run.seed), false);
-  lines.repeat.set(0.4, 0.9);
-  const balls = new Map<PolishName, THREE.Texture>();
-  const polish = (name: PolishName, colour = 0xffffff) => {
-    if (!balls.has(name)) balls.set(name, picture(polishedBall(POLISHES[name]), true));
-    return keep(new THREE.MeshMatcapMaterial({ matcap: balls.get(name)!, map: lines, color: colour, fog: false }));
-  };
+  const polish = createPolishes(run.seed, keep);
   const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, to: THREE.Object3D, x = 0, y = 0, z = 0) => {
     const made = new THREE.Mesh(keep(geometry), material);
     made.position.set(x, y, z);
