@@ -6,7 +6,7 @@ import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
 import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
 import { CREW, type Crew } from '../src/music/game/tunes';
-import { CASTLE_MUSIC, createHeistMusic, cueAfter, momentOf, type HeistToHear } from '../src/music/heistMusic';
+import { CASTLE_MUSIC, createHeistMusic, cueAfter, knockAt, momentOf, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
 import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
@@ -113,7 +113,7 @@ describe('the score', () => {
   const times = (one: Asked, count: number): Asked[] => Array.from({ length: count }, () => one);
 
   it('goes from the road through the gate without starting the tune again', () => {
-    expect(run([['road', 0], ['road', 0], ['in play', 0], ['in play', 8], ['in play', -20]])).toEqual(['road 0', 'road 1', 'on plan 2', 'slipping 3', 'swagger 4']);
+    expect(run([['road', 0], ['road', 0], ['in play', 0], ['in play', 8], ['in play', -40]])).toEqual(['road 0', 'road 1', 'on plan 2', 'slipping 3', 'swagger 4']);
   });
 
   it('holds its breath in the crown room, unless it is nearly blown', () => {
@@ -379,5 +379,20 @@ describe('the music follows the heist', () => {
     isWanted = true;
     for (const kind of ['pointerup', 'touchend', 'click', 'keydown', 'pointerdown', 'touchstart']) page.dispatchEvent(new Event(kind));
     expect(wakes).toBe(4);
+  });
+});
+
+describe('the countdown’s last seconds', () => {
+  it('are knocked one by one, the last three harder, and never as time is added', () => {
+    const heard: (string | undefined)[] = [];
+    let before = 12;
+    for (let tenth = 119; tenth >= 0; tenth--) {
+      const knock = knockAt(before, tenth / 10);
+      if (knock) heard.push(knock);
+      before = tenth / 10;
+    }
+    expect(heard).toEqual([...Array(7).fill('last seconds'), ...Array(3).fill('last three')]);
+    expect(knockAt(4, 9.5)).toBeUndefined();
+    expect(knockAt(Infinity, 5)).toBe('last seconds');
   });
 });

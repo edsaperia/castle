@@ -23,6 +23,8 @@ export interface Narrator {
   set(change: Partial<Telling>): void;
   /** Each picture: what there is to say in the heist, if anything. */
   follow(seconds: number, now: ToSay | undefined): void;
+  /** Says a warning at once. If it cuts off the heist's line, that is said again after it, briefly. */
+  warn(line: string): void;
   /** Says a line of a scene of its own (the briefing, the plan between scenes) at once, and `hold` hears how many seconds it takes. With no line, stops, and the heist's go on. */
   tell(line: string | undefined, hold?: (seconds: number) => void): void;
   /** Says the heist's line again. */
@@ -36,6 +38,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
   let telling = readTelling(store);
   /** A scene of its own is being told, line by line, and the heist's lines wait. */
   let isTelling = false;
+  let latest: ToSay | undefined;
   voice.onSpeaking = under;
   let shown: string | undefined;
   /** Words switched off are shown all the same whenever the line cannot be heard: the way is never lost with them. */
@@ -58,11 +61,17 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
     },
     follow(seconds, now) {
       show(now?.words);
+      latest = now;
       if (!telling.voice || isTelling) return;
       // A line's turn waits for the voice: it is not used up in silence.
       if (!voice.canBeHeard) return;
       const said = turns.advance(seconds, now, voice.isSpeaking);
       if (said) voice.say(said.words, said.when);
+    },
+    warn(line) {
+      if (!telling.voice || isTelling || !voice.canBeHeard) return;
+      const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
+      voice.say(rest ? `${line} ${rest}` : line, 'now');
     },
     tell(line, hold) {
       show(line);

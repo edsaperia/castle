@@ -52,7 +52,7 @@ function inTheHeist(theme: Theme): HTMLElement {
   const label = make('label', 'behind');
   const words = make('output', '', 'on time');
   const slider = make('input');
-  Object.assign(slider, { type: 'range', min: '-25', max: '35', step: '1', value: '0', ariaLabel: 'How far behind the plan' });
+  Object.assign(slider, { type: 'range', min: '-40', max: '35', step: '1', value: '0', ariaLabel: 'How far behind the plan' });
   label.append(make('span', '', 'Ahead'), slider, make('span', '', 'Behind'));
   const who = make('div', 'who');
   const crew = crewOf(music);

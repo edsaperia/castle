@@ -8,11 +8,14 @@ import type { GameMusic } from './tunes';
 
 export type CueName =
   | 'taken' | 'beat done' | 'stage done' | 'wrong way'
+  /** One for each of the countdown's last seconds, and one for each of the last three. */
+  | 'last seconds' | 'last three'
   /** The film's cuts between the crew: a **wipe** sweeps, an **iris** closes in, a **straight cut** is one hit. */
   | 'wipe' | 'iris' | 'straight cut';
 
 export const CUES: Readonly<Record<CueName, string>> = {
   taken: 'something is taken', 'beat done': 'a beat is done', 'stage done': 'the right way', 'wrong way': 'the wrong way',
+  'last seconds': 'one of the last ten seconds', 'last three': 'one of the last three',
   wipe: 'a wipe', iris: 'an iris', 'straight cut': 'a straight cut',
 };
 
@@ -36,6 +39,9 @@ function write(cue: CueName, [first, second, third, top]: readonly string[], per
     case 'beat done': return { parts: { psaltery: [note(0, 1, first), note(1, 2, third, { accent: true })], 'finger snaps': strokes('.x') }, level: { psaltery: 2 } };
     case 'stage done': return { parts: { psaltery: [note(0, 1, third, { short: true })] }, level: { psaltery: -3 } };
     case 'wrong way': return { parts: { bombard: [note(0, 1, down(second, 2), { short: true }), note(1, 2, down(first, 2))] }, level: { bombard: -1 } };
+    // A knock on wood and skin, as a clock that has begun to be heard; and then with the drum's rattle and a note over it.
+    case 'last seconds': return { parts: { 'frame drum': strokes('D'), 'finger snaps': strokes('x') }, level: { 'frame drum': 2, 'finger snaps': 6 } };
+    case 'last three': return { parts: { 'frame drum': strokes('D'), tabor: strokes('x'), bombard: [note(0, 0.75, down(first, 2), { short: true, accent: true })] }, level: { 'frame drum': 4, tabor: 4, bombard: 1 } };
     case 'wipe': return { parts: { psaltery: [first, second, third, top].map((name, i) => note(i * 0.3, i === 3 ? 2 : 0.3, name)), tabor: strokes('..x') }, level: { psaltery: 2, tabor: 1 } };
     case 'iris': return { parts: { recorder: [note(0, 0.75, top), note(0.75, 0.75, third, { slurred: true }), note(1.5, 2, second, { slurred: true })], 'finger cymbals': strokes('..x') }, level: { recorder: -1, 'finger cymbals': 3 } };
     case 'straight cut': return { parts: { 'frame drum': strokes('D'), tabor: strokes('x') }, level: { 'frame drum': 3, tabor: 3 } };

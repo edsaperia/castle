@@ -30,6 +30,12 @@ export function forTheEar(line: string): string {
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
 export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, brief: forTheEar(words), step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
 
+/** What Fox says as the countdown runs down past a moment, `before` being what was left the picture before. */
+export function warningAt(before: number, left: number): string | undefined {
+  if (before > 10 && left <= 10 && left > 0) return 'Ten seconds. Quickly, now.';
+  return before > 30 && left <= 30 && left > 10 ? 'Thirty seconds.' : undefined;
+}
+
 /** Over a cut to another of the crew. */
 export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, the ${who}…`, step: `cut to ${who}` });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyOf, phrasesOf } from '../src/narrator/phrases';
-import { forTheEar } from '../src/heist/spoken';
+import { forTheEar, warningAt } from '../src/heist/spoken';
 import { createTurns, HESITATES, SETTLES, type ToSay } from '../src/narrator/turns';
 
 describe('a line’s phrases', () => {
@@ -88,4 +88,15 @@ describe('a line for the ear', () => {
     ['The door straight ahead, into the library.', 'The door straight ahead, into the library.'],
     ['Keep going: one more, to the third floor.', 'Keep going: one more, to the third floor.'],
   ])('of “%s”', (line, brief) => expect(forTheEar(line)).toBe(brief));
+});
+
+it('warns once as each of the countdown’s last moments passes, and not as time is added', () => {
+  const said: string[] = [];
+  let before = Infinity;
+  for (const left of [45, 31, 30.1, 29.9, 20, 60, 30, 10.1, 9.9, 5, 0]) {
+    const warning = warningAt(before, left);
+    if (warning) said.push(`${left}: ${warning}`);
+    before = left;
+  }
+  expect(said).toEqual(['29.9: Thirty seconds.', '30: Thirty seconds.', '9.9: Ten seconds. Quickly, now.']);
 });

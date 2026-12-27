@@ -21,16 +21,17 @@ Each begins with two to four players, ends with the whole band, and stops dead b
 Ed, 2026-12-27: "It should have a few different levels of tension depending how far ahead/behind you are and maybe themes for each character". `music.html` plays each theme this way under *Play the heist*, with a slider from ahead to behind. In `src/music/game/`:
 
 - **Eight bars go round**, on one bass and one set of chords. Over them each of the crew has a tune on their own instrument: the fox's on the lute (sly and smooth), the mouse's on the recorder (quick, nervous, in small steps), the bat's on the vielle (long notes and sudden drops) and the dachshund's on the bombard (low, dogged, dignified). Any can take over at any bar, and any of them fit together. *On Soft Paws* has all four; the other themes have the fox's and the mouse's (`tunes.ts`).
-- **Five levels** (`tension.ts`), whose edges are shares of the time that blows the plan (`HEIST.blownAfter`, 30 s now), so they move with it:
+- **Five levels** (`tension.ts`), by the seconds left on the heist's countdown:
 
 | Level | From | Pace | What changes (`atLevel.ts`) |
 |---|---|---|---|
-| Swagger | ahead by more than 15 s | 0.97 | the tune full of ornaments, the drums light |
-| On plan | up to 15 s ahead | 1 | as written |
-| Slipping | 5 s behind | 1.06 | busier drums, the bass's steps doubled, each phrase broken off early |
-| Nearly blown | 15 s behind | 1.13 | scraps of the tune over a fast drum and a drone that climbs |
-| Blown | 30 s behind | 1.27 | two bars in which it all falls down, then the whole tune at a scramble |
+| Swagger | more than 60 s left | 0.97 | the tune full of ornaments, the drums light |
+| On plan | 60 s left | 1 | as written |
+| Slipping | 29 s left | 1.06 | busier drums, the bass's steps doubled, each phrase broken off early |
+| Nearly blown | the last 10 s | 1.13 | scraps of the tune over a fast drum and a drone that climbs |
+| Blown | none left | 1.27 | two bars in which it all falls down, then the whole tune at a scramble |
 
+- **The last ten seconds** have a knock each, on wood and skin, in time with the bar; the last three with the drum's rattle and a low note (`knockAt`).
 - The levels are made from the written tunes **by rule**, so a new character's tune can be played at every level without writing it five times.
 - **A change waits for the bar line** and carries on from the same place in the eight bars. Coming back down needs 2 s past the edge, so it does not flicker (`tension.ts`).
 

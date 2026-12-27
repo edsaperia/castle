@@ -11,6 +11,7 @@ import { FLIGHT_SECONDS, openingScore, performOpening, type OpeningScore } from 
 import { performHeist, SCENES } from './game/scenes';
 import { scoreFor, type Moment, type Score } from './game/score';
 import { CREW, GAME_MUSIC, type Crew } from './game/tunes';
+import { LAST_SECONDS } from './game/tension';
 import type { Performance } from './perform';
 import { BEGINS_AFTER, createMusicPlayer, type MusicPlayer } from './player';
 
@@ -28,6 +29,15 @@ export interface HeistToHear {
   readonly room: string | undefined;
   /** Seconds left on the countdown, if there is one: the levels follow it in place of how far behind. */
   readonly left?: number;
+  /** Whether the countdown is running now. */
+  readonly isCounting?: boolean;
+}
+
+/** The knock as the countdown comes to a new whole second, `before` being what was left the picture before. */
+export function knockAt(before: number, left: number): 'last seconds' | 'last three' | undefined {
+  const second = Math.ceil(left);
+  if (left >= before || left <= 0 || second > LAST_SECONDS || second === Math.ceil(before)) return undefined;
+  return second > 3 ? 'last seconds' : 'last three';
 }
 
 /** Where the heist has got to, for the music; nothing while there is no plan. */
@@ -100,6 +110,8 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
   /** The band has played its last bar, and waits for a new start. */
   let isOver = false;
   let beat = 0;
+  /** What was left on the countdown in the picture before. */
+  let left = Infinity;
   const seed = 1;
   const performances = new Map<Crew, readonly Performance[]>();
   const played = (own: Crew) => performances.get(own) ?? performances.set(own, performHeist(CASTLE_MUSIC, seed, own)).get(own)!;
@@ -226,8 +238,11 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
           const cue = cueAfter(plan!, clock.beat);
           if (cue) this.cue(cue);
         }
+        const knock = heist.isCounting && heist.left !== undefined ? knockAt(left, heist.left) : undefined;
+        if (knock) this.cue(knock);
       }
       beat = clock.beat;
+      left = heist.left ?? Infinity;
     },
   };
 }

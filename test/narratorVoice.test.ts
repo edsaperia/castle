@@ -198,6 +198,14 @@ describe('the narrator', () => {
   it('has both on at first, and whatever was kept', () => {
     for (const kept of [undefined, 'null', 'nonsense', '3']) expect(make(kept).narrator.telling).toEqual({ voice: true, words: true });
   });
+  it('warns at once, and says the line it cut off again, briefly', () => {
+    const { said, narrator, voice } = make();
+    narrator.follow(1, { step: 'a', words: 'The whole.', brief: 'Brief.' });
+    narrator.warn('Thirty seconds.');
+    (voice as { isSpeaking: boolean }).isSpeaking = true;
+    narrator.warn('Ten seconds.');
+    expect(said).toEqual(['now: Thirty seconds.', 'now: Ten seconds. Brief.']);
+  });
   it('says a scene’s own line at once, over the heist’s, which waits until it is over', () => {
     const { said, narrator } = make();
     narrator.tell('Tonight.');

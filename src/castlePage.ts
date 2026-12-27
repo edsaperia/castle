@@ -45,6 +45,7 @@ import { createSpeaker, wakeOnTouch } from './sounds/speaker';
 import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createWorldSounds } from './sounds/world';
+import { warningAt } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
@@ -557,6 +558,8 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (isInMinigame) sounds.hear(minigames.heard(fox.animal.name));
 }
+/** What was left on the heist's countdown in the picture before. */
+let leftBefore = Infinity;
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   const shown = Math.max(0, now - before) / 1000;
@@ -590,6 +593,9 @@ function walkAndDraw(now: number) {
     const took = heistPlay.taken.length > hadTaken;
     heistMusic.follow(heistPlay, fox.animal.name);
     narrator.follow(seconds, isInMinigame || opening.hasPlayer && !isClimbing ? undefined : heistPlay.toSay);
+    const warning = heistPlay.isCounting ? warningAt(leftBefore, heistPlay.left) : undefined;
+    if (warning) narrator.warn(warning);
+    leftBefore = heistPlay.left;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
     const isThird = settings.view === 'third' || isInMinigame || isClimbing;
