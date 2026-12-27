@@ -1,7 +1,7 @@
 // The heist written first, from a seed: who goes where in which round, before there is a castle. The castle is then built
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
-import { DEFAULT_RECIPE, readRecipe, type LootChoice, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, readRecipe, type Captive, type LootChoice, type RecipeRequest } from '../recipe/recipe';
 import type { Climb, CriticalWay, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
@@ -32,6 +32,8 @@ const PICKED = 0.7;
 /** Things passed at most between two stops on one floor, for each floor climbed, and from the wall, as castles can give them (#106). */
 const MOST_LEVEL = 8;
 const MOST_PER_FLOOR = 13;
+/** To the jail and from it, which is wherever the castle has it. */
+const MOST_TO_JAIL = 24;
 
 function shuffled<T>(items: readonly T[], rng: () => number): T[] {
   const own = [...items];
@@ -58,8 +60,9 @@ function putSomethingIn(round: HeistStop[], another: (stop: HeistStop) => StopPu
 /**
  * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
  * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
+ * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot): HeistAsk {
+export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -89,7 +92,15 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       const thing = THINGS[purpose] && rng() < PICKED ? THINGS[purpose] : undefined;
       stops.push({ id, who, round, purpose, where: { height, near: 'the stop before' }, isOnly: purpose !== 'way', ...(thing ? { thing } : {}), rank: 'would like' });
     }
-    putSomethingIn(stops.filter((stop) => stop.round === i + 1), (stop) => {
+    const played = stops.filter((stop) => stop.round === i + 1);
+    if (frees && i === 0) {
+      const last = played.pop()!;
+      left.add(last.purpose);
+      delete last.thing;
+      Object.assign(last, { purpose: 'dungeon', isOnly: true, rank: 'must' });
+    }
+    if (frees && i === 1 && played.length > 1) played[0].playedBy = frees;
+    putSomethingIn(played, (stop) => {
       // Another room makes another castle, so where it is not asked for, the castles of heists with every round stay as they were.
       if (rounds.length === ROUNDS.length && loot === 'chance') return undefined;
       const other = [...left].find((one) => rooms.includes(one) && THINGS[one] && (ONLY_ON[one]?.includes(stop.where.height) ?? true));
@@ -103,10 +114,10 @@ export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, rou
       const from = own[i];
       const floors = LEVELS.indexOf(to.where.height) - LEVELS.indexOf(from.where.height);
       const climb: Climb = from.wayIn === 'over the wall' ? 'down' : floors > 0 ? 'up' : floors < 0 ? 'down' : 'level';
-      return { from: from.id, to: to.id, climb, mostRooms: climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
+      return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
     });
   });
-  return { stops, ways, dungeon: true };
+  return { stops, ways, dungeon: true, ...(frees ? { frees } : {}) };
 }
 
 /**
@@ -128,5 +139,5 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot) };
+  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees) };
 }

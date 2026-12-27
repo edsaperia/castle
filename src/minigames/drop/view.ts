@@ -6,7 +6,7 @@ import { lightByCarried } from '../../castle/carriedLight';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { DropRun } from './drop';
-import { FLYING, MARK, ringOf } from './measures';
+import { FLYING, MARK, ringOf, SLOWS } from './measures';
 import type { ThingName } from './things';
 
 export interface DropView { draw(run: DropRun, seconds: number): void; dispose(): void }
@@ -92,7 +92,7 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
   const heldMesh = new THREE.Mesh(shapeOf(drop.things[0].name), material);
   root.add(heldMesh);
   const lying: THREE.Mesh[] = [];
-  const maps = [rounds((r) => Math.max(band(r, 0.8, 0.11), r < 0.2 ? 1 : 0), (r) => 0.6 * Math.max(band(r, 0.8, 0.2), r < 0.3 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.88, 0.08) * 0.95 + Math.max(0, 1 - r) * 0.15, (r) => 0.6 * band(r, 0.88, 0.15))];
+  const maps = [rounds((r) => Math.max(band(r, 0.8, 0.11), r < 0.2 ? 1 : 0), (r) => 0.6 * Math.max(band(r, 0.8, 0.2), r < 0.3 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.87, 0.12) + Math.max(0, 1 - r) * 0.15, (r) => 0.6 * band(r, 0.86, 0.19))];
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const decal = (map: THREE.Texture, order: number) => {
     const own = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: order < 3, fog: false });
@@ -184,8 +184,10 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
         ring.visible = isFor;
         ring.position.set(spot.x, spot.y + OVER * 0.7, spot.z);
         ring.scale.setScalar(ringOf(size) / RING_EDGE);
-        ring.material.color.copy(colour);
-        ring.material.opacity = 0.8 + 0.15 * Math.sin(time * 4);
+        // It lights up as the mark comes to it.
+        const near = falls ? Math.max(0, 1 - Math.max(0, Math.hypot(falls.x - spot.x, falls.z - spot.z) - size) / SLOWS.within) : 0;
+        ring.material.color.copy(colour).lerp(falls?.isOn && near === 1 ? ON : NEARLY, near);
+        ring.material.opacity = near > 0 ? 1 : 0.8 + 0.15 * Math.sin(time * 4);
       });
       const burst = run.happenings.filter(({ kind, thing }) => (kind === 'knocked' || kind === 'missed') && thing?.name === 'flour').at(-1);
       const age = burst ? time - burst.at : 9;

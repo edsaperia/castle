@@ -52,6 +52,15 @@ describe('the campaign’s castles', () => {
     }
   });
 
+  it('ask for more scenes past the guards the further along they are, and for none in the first', () => {
+    expect(CASTLES.map(({ recipe }) => recipe.watches)).toEqual([0, 1, 1, 1, 2, 2, 3]);
+    for (const { recipe } of CASTLES) expect(recipe.watches).toBeLessThanOrEqual(recipe.rounds!);
+  });
+
+  it('have no snow on their ground but on a crag or in winter', () => {
+    for (const { id, recipe, sky } of CASTLES) expect(recipe.ground === 'green', id).toBe(recipe.siteKind !== 'crag' && sky.season !== 'winter');
+  });
+
   it('grow along the road, and each of the crew is there from the castle after the one that frees them', () => {
     const sizes = CASTLES.map(({ recipe }) => recipe.size!);
     expect(sizes).toEqual([...sizes].sort((a, b) => a - b));

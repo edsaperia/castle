@@ -91,7 +91,8 @@ function upATower(plan: FloorPlan): FloorPlan | undefined {
   const cells = planCellsOf(plan.floors[0].cuts);
   const rng = createRng(plan.seed * 4591 + 29);
   const listed = new Set([...plan.arches, ...(plan.channel?.bridges ?? [])].flatMap(({ rooms }) => rooms));
-  const rooms = plan.rooms.filter(({ id, kind, floor, floorsHigh, cells: own, place, connection, purpose }) => kind === 'chamber' && floor >= LOWEST_UP && floorsHigh === 1 && own.length > LEFT && own.length <= LARGEST && !place && !connection && !purpose && !listed.has(id));
+  const reached = withoutTheCrown(plan);
+  const rooms = plan.rooms.filter(({ id, kind, floor, floorsHigh, cells: own, place, connection, purpose }) => reached.has(id) && kind === 'chamber' && floor >= LOWEST_UP && floorsHigh === 1 && own.length > LEFT && own.length <= LARGEST && !place && !connection && !purpose && !listed.has(id));
   const found = rooms.flatMap((room) => {
     const own = new Set(room.cells);
     const used = new Set([
@@ -110,6 +111,20 @@ function upATower(plan: FloorPlan): FloorPlan | undefined {
     });
   }).sort((a, b) => b.by - a.by)[0];
   return found && made(plan, found.room, found.left, [found.site], null);
+}
+
+/** The rooms that can be come to from the gate without going through the crown's. */
+function withoutTheCrown(plan: FloorPlan): ReadonlySet<string> {
+  const at = new Map(plan.rooms.flatMap((room) => Array.from({ length: room.floorsHigh }, (_, i) => room.cells.map((cell) => [`${room.floor + i} ${cell}`, room] as const)).flat()));
+  const joined = [...plan.openings.map(({ floor, between }) => between.map((cell) => at.get(`${floor} ${cell}`))), ...plan.stairs.map(({ bottom, top }) => [bottom, top].map(({ floor, cell }) => at.get(`${floor} ${cell}`)))];
+  const next = new Map<string, string[]>();
+  for (const [a, b] of joined) {
+    if (!a || !b || a === b || a.kind === 'topRoom' || b.kind === 'topRoom') continue;
+    next.set(a.id, [...(next.get(a.id) ?? []), b.id]).set(b.id, [...(next.get(b.id) ?? []), a.id]);
+  }
+  const seen = new Set(plan.rooms.filter(({ kind }) => kind === 'gateHall').map(({ id }) => id));
+  for (const here of seen) for (const there of next.get(here) ?? []) seen.add(there);
+  return seen;
 }
 
 function isJoined(own: readonly string[], cells: ReadonlyMap<string, PlanCell>): boolean {

@@ -52,6 +52,19 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     if (graph.room[end] !== beat.where.room) say('its way does not end in the room');
     ats.set(beat.who, end);
 
+    // Whoever is sprung: the last thing in its round, from a cell with its keys in the jail. They go on from there.
+    if (beat.friend) {
+      const { friend } = beat;
+      const jail = dressed.dungeon?.places;
+      if (!jail || jail.room !== beat.where.room) say('there is no jail there');
+      else if (!jail.cells[friend.cell]) say(`the jail has no cell ${friend.cell}`);
+      if (plan.beats[i + 1] && plan.beats[i + 1].round === beat.round) say('it is not the last of its round');
+      if (ats.has(friend.who)) say(`${friend.who} is not locked up`);
+      if (plan.friend !== friend.who) say(`the plan does not say that ${friend.who} joins it`);
+      if (friend.node !== end) say('it does not end before the cell');
+      ats.set(friend.who, end);
+    }
+
     // The thing: in the room, and standing on something there.
     if (beat.item) {
       const { x, y, z } = beat.item.at;

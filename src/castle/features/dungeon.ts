@@ -2,7 +2,7 @@
 // other furniture, and `dungeon.ts` says where everything is.
 import * as THREE from 'three';
 import { distance } from '../../architecture/plan';
-import { CELL_DOOR, cellDoorShape, IRON, keyRingShape } from '../../props/dungeon';
+import { bundleShape, COLOURS_OF, CELL_DOOR, cellDoorShape, IRON, keyRingShape } from '../../props/dungeon';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import type { RoomLamp } from '../daylight';
@@ -76,16 +76,27 @@ export const dungeon = feature({
       return { leaf, state: play.cells[i].door, share: 0 };
     });
     const { keys } = play;
-    const ring = keys && new THREE.Mesh(keyRingShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
-    if (ring && keys) {
-      ring.receiveShadow = true;
-      ring.position.set(keys.x, keys.y, keys.z);
-      ring.rotation.y = keys.yaw + Math.PI;
-      lightInRoom(ring, light, dressed.roomNumbers.get(places.room)!, 0.1);
-      object.add(ring);
+    const ring = new THREE.Mesh(keyRingShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    ring.receiveShadow = true;
+    ring.position.set(keys.x, keys.y, keys.z);
+    ring.rotation.y = keys.yaw + Math.PI;
+    lightInRoom(ring, light, dressed.roomNumbers.get(places.room)!, 0.1);
+    object.add(ring);
+    // The things of whoever is to be sprung from here, in their own colour, on the gaoler's table.
+    const { frees } = dressed.storeys.plan.recipe;
+    const bundle = frees && places.hasTable ? new THREE.Mesh(bundleShape(COLOURS_OF[frees]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })) : undefined;
+    if (bundle) {
+      bundle.receiveShadow = true;
+      bundle.position.set(play.table.x, play.table.y, play.table.z);
+      bundle.rotation.y = play.gaoler.yaw + 0.5;
+      lightInRoom(bundle, light, dressed.roomNumbers.get(places.room)!, 0.1);
+      object.add(bundle);
     }
     let inSight: ReadonlySet<string> = new Set();
-    const showKeys = () => { if (ring && keys) ring.visible = !keys.isTaken && inSight.has(places.room); };
+    const showKeys = () => {
+      ring.visible = !keys.isTaken && inSight.has(places.room);
+      if (bundle) bundle.visible = !play.things.isGone && inSight.has(places.room);
+    };
     const loose = play.cells.find(({ breach }) => breach)?.breach;
     const wall = places.breach && loose && looseWall(places.breach.way, library.get('Carved stone').map!, library.span('Carved stone'));
     let fallen = 0;

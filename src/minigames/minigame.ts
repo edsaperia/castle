@@ -80,6 +80,8 @@ export interface Playing {
   readonly friends?: readonly Friend[];
   /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
   readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
+  /** What it leaves behind once it is over, for the heist to keep and draw as it was left (agreed on #94). */
+  readonly leaves?: MinigameLeaves;
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */
   heard?(animal: string): readonly HeardAt[];
   /** Draws what is its own. `paws` is between the paws of the body as it is drawn. */
@@ -91,6 +93,29 @@ export interface Minigame {
   readonly name: Name;
   /** As a person would call it. */
   readonly label: string;
-  /** Begins it somewhere in the castle, in `room` if one is named, or says that the castle has no place for it. The same castle, round and seed always give the same. */
-  begin(castle: OpenCastle, round: Round, seed: number, room?: string): Playing | undefined;
+  /**
+   * Begins it somewhere in the castle, in `room` if one is named, or says that the castle has no place for it. The same
+   * castle, round and seed always give the same. `ask` is what the heist wants it to make so (#94); one that cannot is
+   * played as if nothing were asked.
+   */
+  begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
 }
+
+/** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */
+export interface MinigameLeaves {
+  readonly room: string;
+  /** Where each crate stands at the end, on the floor, in the drawing's coordinates. */
+  readonly crates: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
+  readonly fact?: 'grille up' | 'way clear' | 'step built';
+}
+
+/**
+ * What a heist can ask a minigame to make so, for a later beat (agreed on #94): a plate held down that lifts the grille
+ * in a doorway, written as the castle writes an opening; a crate left as a step below a ledge; or a way through a room
+ * cleared. Dog's push makes the first; the other two are not made yet.
+ */
+export type MinigameAsk =
+  | { readonly kind: 'plate'; readonly grille: { readonly floor: number; readonly between: readonly [string, string] } }
+  | { readonly kind: 'step'; readonly under: { readonly x: number; readonly y: number; readonly z: number } }
+  | { readonly kind: 'clear'; readonly way: readonly string[] };

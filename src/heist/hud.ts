@@ -97,8 +97,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
-        if (before) return fill(`waiting ${before}`, () => [line(before), line(`${plan.beats.length} beats`, 'heist-clock')]);
-        if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
+        if (before) return fill(`waiting ${before}`, () => [line(before, 'heist-line'), line(`${plan.beats.length} beats`, 'heist-clock')]);
+        if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words, 'heist-line'), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running' && told?.offer) {

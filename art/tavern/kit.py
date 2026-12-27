@@ -216,7 +216,9 @@ def tube(points, radius, sides=8):
         other = along.cross(side)
         for k in range(sides):
             angle = 2 * math.pi * k / sides
-            vertices.append(point + (side * math.cos(angle) + other * math.sin(angle)) * radii[i])
+            # Round, or so wide across and so thick.
+            wide, thick = radii[i] if isinstance(radii[i], tuple) else (radii[i], radii[i])
+            vertices.append(point + side * math.cos(angle) * wide + other * math.sin(angle) * thick)
     for i in range(len(points) - 1):
         for k in range(sides):
             a, b = i * sides + k, i * sides + (k + 1) % sides

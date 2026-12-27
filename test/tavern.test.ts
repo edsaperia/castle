@@ -1,5 +1,5 @@
 // The tavern (docs/TAVERN.md): its files, how the four sit, where they look, and how its lights burn.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import places from '../src/tavern/places.json';
@@ -12,6 +12,8 @@ import type { ThingKind } from '../src/play/carry';
 import { createLoot } from '../src/tavern/loot';
 import { readShapes } from '../src/tavern/room';
 import { ANY_TABLE, homeAt, tableAt, wordsFor } from '../src/tavern/tables';
+import { planTableOf } from '../src/tavern/files';
+import { webpSize } from './helpers/webpSize';
 import { TAVERN_NAMES } from '../src/tavern/taverns';
 
 /** Every tavern there are pictures of, and what its files hold. */
@@ -32,7 +34,8 @@ describe.each(TAVERN_FILES)('the pictures of the $name', ({ name, folder: PICTUR
   });
 
   it('are one for each light on each layer, and small', () => {
-    const files = readdirSync(PICTURES);
+    // The table's own two, for the plan between scenes, are checked with whose table it is.
+    const files = readdirSync(PICTURES).filter((name) => !['slant.webp', 'above.webp'].includes(name));
     expect(files.filter((name) => name.endsWith('.webp')).sort()).toEqual(['front-candle.webp', 'front-fire.webp', 'front-moon.webp', 'room-candle.webp', 'room-fire.webp', 'room-moon.webp']);
     const bytes = files.reduce((sum, name) => sum + statSync(`${PICTURES}/${name}`).size, 0);
     console.log(`the ${name}'s files: ${Math.round(bytes / 1000)} kB`);
@@ -231,8 +234,26 @@ describe('a table with empty places', () => {
     tables.slice(0, 3).forEach((table, i) => expect(homeAt(table, true)).toEqual(tables[i + 1].crew));
     expect(wordsFor(tables[1])).toContain('A fox and a mouse sit round a table');
     // Each its own tavern, and clothes no worse than at the castle before.
-    expect(tables.slice(0, 3).map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds']);
-    expect(tables.slice(0, 3).map(({ outfit }) => outfit)).toEqual([1, 2, 3]);
+    expect(tables.map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds', 'harbour', 'inn', 'lodge', 'hotel']);
+    expect(tables.map(({ outfit }) => outfit)).toEqual([1, 2, 2, 2, 2, 2, 2]);
+  });
+
+  it('has a table of its own for the plan between two scenes only where both its pictures are made, each as large as the corner\'s', () => {
+    const files = { './pictures/barn/slant.webp': 'barn aslant', './pictures/barn/above.webp': 'barn above', './pictures/inn/slant.webp': 'inn aslant' };
+    expect(planTableOf('barn', files)).toEqual({ slant: 'barn aslant', above: 'barn above' });
+    expect(planTableOf('inn', files)).toBeUndefined();
+    expect(planTableOf('corner', files)).toBeUndefined();
+    for (const { id } of CASTLES) {
+      const { at } = tableAt(id);
+      const own = ['slant', 'above'].map((name) => `src/tavern/pictures/${at}/${name}.webp`).filter((path) => existsSync(path));
+      expect(own.length === 0 || own.length === 2, at).toBe(true);
+      expect(planTableOf(at) !== undefined, at).toBe(own.length === 2);
+      for (const path of own) {
+        const corner = webpSize(`src/heist/scenes/pictures/${path.split('/').at(-1)}`);
+        expect(webpSize(path), path).toEqual(corner);
+        expect(statSync(path).size, path).toBeLessThan(100_000);
+      }
+    }
   });
 
   it('is all four in the smoky corner for any other castle, in what they have always worn', () => {

@@ -301,7 +301,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. \d+ s (in hand|behind)\.$/);
+    assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // On the screen: larger, what each way is for plain at a glance, and the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?Leave.+Go deeper.+(in hand|behind)(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)$/);
     const clear = await page.evaluate(() => {

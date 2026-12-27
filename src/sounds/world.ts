@@ -48,6 +48,8 @@ export interface WorldSounds {
   set(change: Partial<SoundSettings>): void;
   /** Called with every change of the switch or the volume, and at once: the volume, or 0 while it is off. */
   onVolume(act: (volume: number) => void): void;
+  /** Goes down a little while the narrator speaks, and up again. */
+  duck(isDown: boolean): void;
   /** A castle that can be walked in now. */
   open(world: World): void;
   /** Nothing is heard until the next castle. */
@@ -90,6 +92,8 @@ const THROUGH = { gain: 0.3, hertz: 520 };
 const OPEN = 18000;
 /** What is left of the rain under a roof. */
 const ROOF = 0.4;
+/** What is left of it all under the narrator's voice: a little less. */
+const UNDER_A_VOICE = 0.7;
 /** How often what goes on by itself is seen to, in seconds. */
 const EVERY = 0.12;
 /** At most this many sounds of the player's at once: a page that stood still does not catch up on its steps. */
@@ -114,7 +118,8 @@ const bufferOf = (rate: number, ...sides: Float32Array<ArrayBuffer>[]) => {
 export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
   let settings = readSound(store, KEY);
   const listeners: ((volume: number) => void)[] = [];
-  const volume = () => (settings.isOn ? settings.volume : 0);
+  let isDucked = false;
+  const volume = () => (settings.isOn ? settings.volume * (isDucked ? UNDER_A_VOICE : 1) : 0);
   let world: World | undefined;
   let hears: ReturnType<typeof createEars> | undefined;
   let birds: ReturnType<typeof createBirds> | undefined;
@@ -259,6 +264,12 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       for (const act of listeners) act(volume());
       if (settings.isOn) make();
       else hush();
+    },
+    duck(isDown) {
+      if (isDown === isDucked) return;
+      isDucked = isDown;
+      mixer?.all.gain.setTargetAtTime(volume(), mixer.context.currentTime, isDown ? 0.08 : 0.3);
+      for (const act of listeners) act(volume());
     },
     onVolume(act) {
       listeners.push(act);
