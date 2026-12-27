@@ -91,7 +91,9 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
       for (let along = SIGN.width / 2 + 0.06; along <= side.length - SIGN.width / 2 - 0.06; along += STEP) {
         const [x, y] = [side.from[0] + run[0] * along, side.from[1] + run[1] * along];
         const far = Math.hypot(x - exit.x, y - exit.y);
-        if (far > within.furthest || others.some((other) => Math.hypot(x - other.x, y - other.y) < far + within.nearer) || signs.some(({ at }) => Math.hypot(at.x - x, at.z + y) < APART)) continue;
+        // Nearer to it than to any other from where it hangs, on the wall's face.
+        const [fx, fy] = [x + inward[0] * HALF_WALL, y + inward[1] * HALF_WALL];
+        if (far > within.furthest || others.some((other) => Math.hypot(fx - other.x, fy - other.y) < Math.hypot(fx - exit.x, fy - exit.y) + within.nearer) || signs.some(({ at }) => Math.hypot(at.x - x, at.z + y) < APART)) continue;
         HEIGHTS.forEach((height, k) => {
           const score = far + k * 0.12;
           places.push({ at: { x: x + inward[0] * BEFORE, y: ground + height, z: -(y + inward[1] * BEFORE) }, turn: Math.atan2(inward[0], -inward[1]), score });

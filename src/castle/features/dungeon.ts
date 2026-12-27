@@ -19,7 +19,6 @@ declare module '../feature' {
 /** What comes in to a cell through its bars from the gaoler's lamp. */
 const THROUGH_BARS = { strength: 0.5, reach: 3.6 };
 /** A door swings this far open, out of its cell. */
-const SWING = (100 * Math.PI) / 180;
 /** The loose stones of the wall: so many in a row, each about so high, and within the wall's own thickness. */
 const STONES = { across: 3, high: metres(0.3), thick: HALF_WALL * 1.8, joint: metres(0.012), rough: metres(0.025), letIn: metres(0.04) };
 const PALE = [0xa39a8a, 0x8f8778, 0xb3a994, 0x9b9484];
@@ -108,7 +107,7 @@ export const dungeon = feature({
       },
       move() {
         showKeys();
-        for (const door of doors) if (door.share !== door.state.share) turned(door.leaf, -SWING * (door.share = door.state.share));
+        for (const door of doors) if (door.share !== door.state.share) turned(door.leaf, -CELL_DOOR.swing * (door.share = door.state.share));
         if (wall && loose && fallen !== loose.share) wall.fall(fallen = loose.share);
       },
       dispose() {
