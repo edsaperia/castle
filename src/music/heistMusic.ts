@@ -3,6 +3,7 @@
 // picture; other parts of the heist call `cue` for a short sound (the names are in game/cues.ts).
 import type { Plan } from '../heist/plan';
 import { behind, type Clock } from '../heist/clock';
+import { HEIST } from '../heist/measures';
 import { readSound, saveSound, type SoundSettings, type Store } from '../sounds/soundSwitch';
 import type { TavernAir } from '../sounds/tavernAir';
 import { cuesFor, type CueName, type Cues } from './game/cues';
@@ -25,12 +26,15 @@ export interface HeistToHear {
   readonly clock: Clock;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
+  /** Seconds left on the countdown, if there is one: the levels follow it in place of how far behind. */
+  readonly left?: number;
 }
 
 /** Where the heist has got to, for the music; nothing while there is no plan. */
-export function momentOf({ isOn, plan, clock, room }: HeistToHear): { readonly moment: Moment; readonly behind: number } | undefined {
+export function momentOf({ isOn, plan, clock, room, left }: HeistToHear): { readonly moment: Moment; readonly behind: number } | undefined {
   if (!isOn || !plan?.beats.length) return undefined;
-  const late = behind(plan, clock);
+  // With the countdown, as much in hand as at the start is *On plan*, and none left is *Blown*.
+  const late = left === undefined ? behind(plan, clock) : HEIST.inHand - left;
   if (clock.state === 'waiting') return { moment: 'road', behind: 0 };
   if (clock.state === 'done') return { moment: 'done', behind: late };
   const last = plan.beats.length - 1;

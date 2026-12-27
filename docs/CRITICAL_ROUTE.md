@@ -9,7 +9,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
   - `over the wall`: the nearest stretch of the wall-walk. The way on is down or up, as high as the wall is.
   - `from above`: a room on one of the high floors, of the purpose asked for, with a wall to the open air.
   - `in a chest`: a store room on the ground floor, by a court if it can be, with a chest in it.
-  - `underneath`: not given yet. It needs a passage from a cellar.
+  - `underneath`: the cellar that the secret passage leads from, with the wall it is in as the `entry` ([UNDERGROUND.md](UNDERGROUND.md)). Not given where the castle has none.
 - **Rounds** (`round`, from 1): after each the whole crew leaves or goes on deeper (Ed, 2026-12-27). The castle doesn't choose how deep a round goes: the stops' heights do.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 

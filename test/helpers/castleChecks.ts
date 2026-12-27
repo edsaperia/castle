@@ -37,6 +37,12 @@ export function facesOf(dressed: DressedCastle, hasGround = false): Faces {
 function makeFaces({ rooms, outside, storeys }: DressedCastle, hasGround: boolean): Faces {
   const land = hasGround && flatGround(storeys);
   const ground = land ? [{ id: 'outside', mesh: { positions: land.getAttribute('position').array as Float32Array, index: land.getIndex()!.array as Uint32Array } }] : [];
+  // The secret passage is made with the land. In its place there is earth, just past its door.
+  const way = hasGround && storeys.plan.underground?.wayUnder;
+  if (way) {
+    const [[ax, ay], [bx, by]] = way.edge.map(([x, y]) => [x + way.out[0] * 0.05, y + way.out[1] * 0.05]);
+    ground.push({ id: 'outside', mesh: { positions: new Float32Array([ax, -2.2, -ay, bx, -2.2, -by, bx, 0, -by, ax, 0, -ay]), index: new Uint32Array([0, 1, 2, 0, 2, 3]) } });
+  }
   const all = [...ground, ...[...rooms].flatMap(([id, meshes]) => meshes.map((mesh) => ({ id, mesh }))), ...outside.flat().filter(({ material }) => material !== 'Ledge plants' && material !== 'Water' && material !== 'Flowers').map((mesh) => ({ id: 'outside', mesh }))];
   const positions = new Float32Array(all.reduce((sum, { mesh }) => sum + mesh.positions.length, 0));
   const index = new Uint32Array(all.reduce((sum, { mesh }) => sum + mesh.index.length, 0));

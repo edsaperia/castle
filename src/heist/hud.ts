@@ -1,6 +1,7 @@
-// What the player sees of the heist: one line at a time in the top left, how far ahead or behind they are, and at the end
+// What the player sees of the heist: one line at a time in the top left, the countdown at the top in the middle, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
-import { behind, lateness, type Clock } from './clock';
+import type { Clock } from './clock';
+import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
 import type { Plan } from './plan';
 import { thingName } from './beats/pickUp';
@@ -13,10 +14,15 @@ export interface Told { words: string; mood: Mood; ticked?: string; arrived?: st
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
 export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
 
+/** The countdown as shown: seconds left, and the last addition with how long ago it was made. */
+export interface CountdownView { left: number; added?: { seconds: number; ago: number } }
+
 export interface HeistHud {
   /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
    * `ending`, at the end, says what was got away with, above the plan's own result. */
   show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string, ending?: string): void;
+  /** The countdown, always on the screen while it runs, or put away. */
+  countdown(view: CountdownView | undefined): void;
   hide(): void;
 }
 
@@ -36,6 +42,16 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   box.hidden = true;
   page.append(box);
   let shown = '';
+  // The countdown: large, at the top in the middle, clear of the thumbs and the cog.
+  const face = document.createElement('div');
+  face.id = 'heist-countdown';
+  face.setAttribute('aria-live', 'off');
+  face.hidden = true;
+  const [digits, plus] = [document.createElement('span'), document.createElement('span')];
+  [digits.className, plus.className] = ['heist-time', 'heist-added'];
+  face.append(digits, plus);
+  page.append(face);
+  let [faceShown, left] = ['', 0];
   let fading: ReturnType<typeof setTimeout> | undefined;
 
   /**
@@ -78,8 +94,6 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       }
       if (!plan) return fill(`making ${before}`, () => [line(before ?? 'Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
-      const late = behind(plan, clock);
-      const status = `${lateness(late)}`;
       const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
         if (before) return fill(`waiting ${before}`, () => [line(before, 'heist-line'), line(`${plan.beats.length} beats`, 'heist-clock')]);
@@ -113,10 +127,10 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const goal = place ? `: to ${called(place)}${climb}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
-        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words} ${status}${held}`, () => [
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}${held}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal} · ${status}${held}`, `heist-clock${status.includes('behind') ? ' is-behind' : ''}`),
+          line(`${plan.crew.length > 1 ? `The ${plan.beats[clock.beat].who} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal}${held}`, 'heist-clock'),
         ]);
       }
       const results = () => {
@@ -131,12 +145,25 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         });
         return list;
       };
-      if (clock.state === 'blown') {
-        return fill(`blown ${clock.beat}`, () => [line(`The plan is blown: ${lateness(late)}.`), results(), button()]);
-      }
-      return fill(`done ${clock.took.length} ${ending ?? ''}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(`Done, ${lateness(late)}.`), results(), button()]);
+      // What was left on the countdown at the end, in place of how far ahead or behind.
+      const spare = left > 0 ? `Done, with ${clockFace(left)} to spare.` : 'Done, as time ran out.';
+      if (clock.state === 'blown') return fill(`blown ${clock.beat}`, () => [line('Time ran out: the plan is blown.'), results(), button()]);
+      return fill(`done ${clock.took.length} ${ending ?? ''} ${spare}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(spare), results(), button()]);
+    },
+    countdown(view) {
+      face.hidden = !view;
+      if (!view) return;
+      left = view.left;
+      const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
+      const key = `${clockFace(view.left)} ${isAdded ? view.added!.seconds : ''} ${view.left <= COUNTDOWN.low}`;
+      if (key === faceShown) return;
+      faceShown = key;
+      digits.textContent = clockFace(view.left);
+      plus.textContent = isAdded ? `+${clockFace(view.added!.seconds)}` : '';
+      face.classList.toggle('is-low', view.left <= COUNTDOWN.low);
     },
     hide() {
+      face.hidden = true;
       box.hidden = true;
       shown = '';
       clearTimeout(fading);

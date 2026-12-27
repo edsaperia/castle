@@ -33,7 +33,7 @@ describe('the briefing', () => {
       { who: 'mouse', words: 'You ride in at the gate, shut up in a chest. A guard room.' },
       { who: 'fox', words: 'You go over the wall. The library, for the book; then the crown room, for the crown.' },
       { who: 'bat', words: 'You fly in, high up, and wait. There may yet be need of you.' },
-      { words: 'About three minutes for all of it. Fall 20 seconds behind, and the plan is blown.' },
+      { words: 'About three minutes for all of it. 20 seconds in hand to begin with, and more as each of you sets out. If the time runs out, the plan is blown.' },
     ]);
   });
 
@@ -74,9 +74,9 @@ describe('how it went', () => {
 
   it('after leaving or a scramble, says what came of it in a few words, what was carried out with its worth, and what each did', () => {
     // A salt cellar (15) and a reliquary (35): 50 in all. 45 of 50 and 70 of 60: 5 s behind.
-    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary, worth 50.', headline: 'Out after round 2 of 3.', carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['The fox took the reliquary.'] };
+    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary, worth 50.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['The fox took the reliquary.'] };
     const { words, haul, deeds } = outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story);
-    expect(words).toBe('Out after round 2 of 3. 5 s behind.');
+    expect(words).toBe('Out after round 2 of 3. 0:43 to spare.');
     expect(haul).toEqual({ things: [{ name: 'Golden salt cellar', worth: 15 }, { name: 'Reliquary', worth: 35 }], worth: 50 });
     expect(deeds).toEqual(['The fox took the reliquary.']);
   });
