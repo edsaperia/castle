@@ -231,7 +231,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
         // Its joints are all this pose's, and a face that acts is a performance with no clips; but one that hangs does so by its own clip.
         const hang = SEAT_OF[one.who].hangs ? one.animal.model?.model?.clips.hang : undefined;
         one.figure.apply(one.animal.model ? { ...posed, performance: {
-          of: hang ? posed : NOBODYS, layers: hang ? [{ clips: [{ clip: 'hang', at: (time / hang.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
+          of: hang ? posed : NOBODYS, layers: hang ? [{ clips: [{ clip: 'hang', at: (time / hang.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, inMouth: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
           face: faceOf(one.who, time, regards.addressed === one.who ? 'addressed' : mood),
         } } : posed);
         // Nobody brings a crossbow to the table.
