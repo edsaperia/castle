@@ -857,6 +857,17 @@ async function form() {
   await open();
   assert.deepEqual([await value('symmetry'), await value('wall'), await value('site'), await value('wells')], ['quarterTurn', 'square', 'any', '0']);
   step('the form opens again with what was chosen');
+
+  // A link names the symmetry and the wall of its castle, and *New castle* has others.
+  await page.goto('http://localhost:4395/castle/?seed=8863&symmetry=mirror&wall=square');
+  await phone.made();
+  await page.tap('#cog');
+  await page.tap('#new-castle');
+  await page.waitForFunction(() => document.body.classList.contains('making'));
+  await phone.made();
+  await open();
+  assert.deepEqual([await value('symmetry'), await value('wall')], ['any', 'any']);
+  step('after a link, New castle leaves the symmetry and the wall to the seed again');
   await context.close();
 }
 
