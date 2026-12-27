@@ -19,7 +19,7 @@ const pictures = process.argv[2];
 const outDir = mkdtempSync(join(tmpdir(), 'campaign-'));
 process.env.SITE = 'heist';
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
-const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4398, strictPort: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4402, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
@@ -82,7 +82,7 @@ async function getOut() {
 }
 
 try {
-  await page.goto('http://localhost:4398/heist/');
+  await page.goto('http://localhost:4402/heist/');
   await page.waitForSelector('#map svg', limit);
   assert.equal(new URL(page.url()).pathname, '/heist/map.html');
   assert.deepEqual([await castles(), await record()], [['mousehold'], null]);
