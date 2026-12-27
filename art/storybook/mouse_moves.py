@@ -712,7 +712,7 @@ def at_lock(t):
     return a.cloth(4)
 
 
-clip('at a lock', 3.0, 60, loops=True)(at_lock)
+clip('at a lock', 3.0, 48, loops=True)(at_lock)
 
 
 def it_gives(t):
@@ -729,7 +729,7 @@ def it_gives(t):
     return through(t, F.RIG, (0, at_lock(0)), (.10, at_lock(0)), (.26, freed(.075, -20, 0, .440)), (.38, freed(.0, 0)), (.50, freed(0, 52, 5)), (.62, freed(0, 52, 5)), (.78, freed(0, -50, -5)), (.86, freed(0, -50, -5)), (1, freed(0, 0, 0, .395, .7)))
 
 
-clip('it gives', 1.4, 42)(it_gives)
+clip('it gives', 1.4, 36, near=3)(it_gives)
 
 
 # ---------------------------------------------------------------- with another of them

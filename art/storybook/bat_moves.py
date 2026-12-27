@@ -569,7 +569,7 @@ def over(t):
 
 def upright(b=0., turn=0., lean=0.):
     a = body(at=(0, 0, -.008), hips=(-1, 0, 0), spine=(lean * .5, 0, turn * .4), chest=(-5 - b + lean * .5, 0, turn * .6), neck=(2, 0, 0), head=(-3, 0, -turn * .5))
-    feet(a, yaw=-6, squat=.10)
+    feet(a, yaw=-6)
     return a.swivel((3, 3), (3, 3))
 
 
@@ -807,7 +807,7 @@ def holds(a, swing=0., aside=0., open_=0., draw=0.):
     return a
 
 
-@clip('fly laden', .62, 28, loops=True)
+@clip('fly laden', .62, 24, loops=True, near=3)
 def fly_laden(t):
     """It is heavier than it looks, and so is every beat: deeper, slower, and the thing drags its feet down after each."""
     beat, late = wave(t, 0), wave(t, .13)
@@ -828,12 +828,12 @@ def gliding_laden(t, bank=0.):
     return holds(a, .020 * wave(t, .1, 2), -.050 * bank + .012 * wave(t, 0, 1), 0, .6)
 
 
-clip('glide laden', 3.2, 32, loops=True)(gliding_laden)
-clip('bank left laden', 3.2, 32, loops=True)(lambda t: gliding_laden(t, 1))
-clip('bank right laden', 3.2, 32, loops=True)(lambda t: gliding_laden(t, -1))
+clip('glide laden', 3.2, 32, loops=True, near=3)(gliding_laden)
+clip('bank left laden', 3.2, 32, loops=True, near=3)(lambda t: gliding_laden(t, 1))
+clip('bank right laden', 3.2, 32, loops=True, near=3)(lambda t: gliding_laden(t, -1))
 
 
-@clip('let go', .70, 28, marks={'gone': .22})
+@clip('let go', .70, 24, marks={'gone': .22}, near=3)
 def let_go(t):
     """A look down; the feet open; and up it goes without the weight, its legs coming in behind it."""
     def loosed(rise, legs, look, lift):
@@ -849,7 +849,7 @@ def let_go(t):
     return through(t, F.RIG, (0, gliding_laden(0)), (.20, loosed(-.02, 0, 26, .2)), (.32, loosed(.02, 1, 26, -.5)), (.62, loosed(.09, .6, 4, -.2)), (1, gliding(0)))
 
 
-@clip('bow', 1.8, 45)
+@clip('bow', 1.8, 48, near=3)
 def bow(t):
     """For whoever it is too grand to hug, though not to have fetched: one wing swept right out, the other across its middle, down
     it goes, and one eye up to see how that was taken."""

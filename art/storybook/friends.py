@@ -10,6 +10,7 @@ from crewkit import A, lerp
 
 BARS, APART = .40, .1286          # the bars' middle, before it, and one from the next (src/props/dungeon.ts); it stands before a gap
 HUGGED = 1.00                     # from its place to the other's
+SHORTEST, TALLEST = .62, 1.  # shoulders, in metres, that nobody's are under and over
 MOST = .48                        # how much taller one of them is than another at most, at the shoulder
 CATCH = .15                       # when it lands, in `caught it`: how far through
 
@@ -70,7 +71,7 @@ def add(clip, kin, stand):
             grip(kin, a, s, APART * 1.5, SH + z)
         return a.curl(.9)
 
-    @clip('behind bars', 4., 48, loops=True)
+    @clip('behind bars', 4., 48, loops=True, near=3)
     def behind_bars(t):
         """Its nose out between two of them, and a paw round the one on either side; back a little, to look one way along the passage and
         the other; and its nose out again, with a sigh."""
@@ -97,7 +98,7 @@ def add(clip, kin, stand):
         a.curl(.05, .9)
         return kin.dress(a, t, .5, 12, True)
 
-    @clip('waves through', 1.8, 45)
+    @clip('waves through', 1.8, 48, near=3)
     def waves_through(t):
         """Somebody it knows! A paw goes out, and waves until it is seen."""
         gone = lambda y: _drawn(kin, at_bars(t, .03, kin.turned), t, y)
@@ -150,9 +151,12 @@ def add(clip, kin, stand):
         ends = lambda t: through(t, RIG, (0, stand(0)), (.10, hug), (.92, hug), (1, stand(0)))
         return ends
 
-    clip('hug', 2.2, 55)(hugging(0))
-    clip('hug low', 2.2, 55)(hugging(-MOST))
-    clip('hug high', 2.2, 55)(hugging(MOST))
+    clip('hug', 2.2, 48, near=4)(hugging(0))
+    # The tallest has nobody to reach up to, nor the shortest anybody to stoop to.
+    if SH > SHORTEST:
+        clip('hug low', 2.2, 48, near=4)(hugging(-MOST))
+    if SH < TALLEST:
+        clip('hug high', 2.2, 48, near=4)(hugging(MOST))
 
     # ------------------------------------------------------------ what Bat drops
 
@@ -169,13 +173,13 @@ def add(clip, kin, stand):
             a.put(s, (m(x - .010 * close + sg * .022 * sway), m(y), m(z + up - dip * 1.5 - .08 * close)), (1, .4, -.7), (-.15, -1, .25 + .2 * up), lerp(A(-.45, .15, 1), A(-1, .12, .25), close))
         return a.curl(.15 + .4 * close)
 
-    @clip('look up for it', 2., 40, loops=True)
+    @clip('look up for it', 2., 24, loops=True, near=3)
     def look_up(t):
         """Where is it? It goes from one foot to the other under it, with its paws out."""
         a = cupped(t, .012 * wave(t, 0, 2), 0, wave(t))
         return kin.dress(a, t, .6, 10)
 
-    @clip('caught it', 1., 30, marks={'caught': CATCH})
+    @clip('caught it', 1., 24, marks={'caught': CATCH}, near=3)
     def caught(t):
         """The paws go up to meet it, down with it, and there it is."""
         meet = float(keys(t, (0, 0), (CATCH, 1), (.24, 0), (1, 0)))
@@ -184,6 +188,23 @@ def add(clip, kin, stand):
         close = ease((t - CATCH) / .12)
         a = cupped(t, .06 * meet, min(.10, kin.squat) * dip, 0, look, close)
         return kin.dress(a, t, .6 + .4 * ease((t - .5) / .3), 24 * close)
+
+
+    @clip('missed it', 1.3, 24, marks={'fell': CATCH}, near=3)
+    def missed(t):
+        """It went by. A start back, the paws where it should have been, a look down at where it is; and the paws come down."""
+        u = t * 1.3
+        start = float(keys(u, (0, 0), (CATCH, 0), (.30, 1), (.60, .35), (1.3, 0)))
+        look = float(keys(u, (0, 1), (CATCH, 1), (.42, -.9), (1.3, -.8)))
+        drop = ease((u - .75) / .5)
+        a = kin.body(at=(0, m(.012 + .05 * start), m(-.014)), hips=(-3 - 5 * start, 0, 0), spine=(-2 + 6 * drop, 0, 0), chest=(-6 * max(look, 0) - 6 * start + 10 * drop, 0, 0), neck=(4 * drop, 0, 0))
+        kin.feet(a, 0, 0, l=(.02, .025), r=(-.02 - .07 * ease((u - CATCH) / .15), .025), knee=8, lift=(0, .03 * math.sin(math.pi * ease((u - CATCH) / .15))))
+        a.level_head((-30 * look if look > 0 else -26 * look, 0, -8 * ease((u - .5) / .3)), .95)
+        x, y, z = CUP
+        for s in 'LR':
+            at = A(m(x + .10 * start), m(y + .04 * start), m(z + .05 * start))
+            a.put(s, lerp(at, a.spot(s, _home(kin)), drop), (1, .4, -.7), lerp(A(-.15 + .5 * start, -1, .25 + .5 * start), A(-.1, -.5, -1), drop), lerp(A(-.45, .15, 1), A(-1, 0, 0), drop))
+        return kin.dress(a.curl(.10), t, .6 - 1.2 * ease((u - CATCH) / .3), 4)
 
 
 def _home(kin):

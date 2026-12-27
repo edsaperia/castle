@@ -734,20 +734,20 @@ def shoving(t, moving=1., strain=0.):
 
 
 clip('push', SHOVE / 3.1, 24, loops=True, goes=SHOVE)(shoving)
-clip('lean on it', 1.3, 26, loops=True)(lambda t: shoving(t, 0., wave(t, 0, 2)))
+clip('lean on it', 1.3, 24, loops=True)(lambda t: shoving(t, 0., wave(t, 0, 2)))
 
 
 @clip('pull', SHOVE / 2.8, 24, loops=True, goes=SHOVE)
 def pull(t):
     """Teeth in its top edge, a paw either side of them, haunches down, and backwards, like any dog with a rope."""
-    duty = .64
+    duty = .54
     reach = m(SHOVE) * duty
     tug = cos(t, .15, 2)
     a = body(at=(.010 * wave(t), .225 + .012 * tug, .275 - HIP), hips=(22 - 2 * tug, 0, 0), belly=(6, 3 * wave(t), 0), spine=(8, 0, 0), chest=(6, -3 * wave(t), 0), neck=(4, 0, 0))
     for s, late in (('L', 0), ('R', .5)):
         # It goes backwards, so its paws do too.
-        y, z, q = step(-(t + late), reach * .5, reach * .5, duty, .040, 0, 14, 24)
-        a.foot(s, .135, .060 + y, z, q, 16, 34)
+        y, z, q = step(-(t + late), reach * .5, reach * .5, duty, .034, 0, 14, 24)
+        a.foot(s, .135, .170 + y, z, q, 16, 34)
         a.put(s, (.175, CRATE + .055, m(.82) + .012), (1, .5, -.4), (-.1, -1, -.1), (-.2, -.1, -1))
     a.level_head((6 + 4 * tug, 7 * wave(t), 0), .95)
     a.curl(.7)
@@ -755,7 +755,7 @@ def pull(t):
     return a.tail(-40, 0, 12, 0, wag=22, t=t, n=2, along=.07, tip=.2)
 
 
-@clip('proud', 2.5, 50)
+@clip('proud', 2.5, 48, near=3)
 def proud(t):
     """Up; dusts one paw on its coat; chest out, nose in the air, and the tail says the rest."""
     up = float(keys(t, (0, 0), (.22, 1), (1, 1)))

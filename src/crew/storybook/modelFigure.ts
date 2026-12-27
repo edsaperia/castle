@@ -162,6 +162,9 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
   };
   const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt) };
 
+  /** Under the ball of each foot. */
+  const soles = (['L', 'R'] as const).map((s) => { const [x, , z] = rest[number[`foot${s}`]].toArray(); return hung(`foot${s}`, x, 0, z - 0.03); });
+
   const mouth = model.mouthAt && hung('head', ...model.mouthAt);
   let inMouth = 0;
 
@@ -320,6 +323,11 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       const [left, right] = [attachments.handL.getWorldPosition(new THREE.Vector3()), attachments.handR.getWorldPosition(new THREE.Vector3())];
       const between = left.lerp(right, 0.5);
       return mouth && inMouth > 0 ? between.lerp(mouth.getWorldPosition(right), inMouth) : between;
+    },
+    feetAt() {
+      object.updateMatrixWorld(true);
+      const [left, right] = soles.map((sole) => sole.getWorldPosition(new THREE.Vector3()));
+      return left.lerp(right, 0.5);
     },
     dispose() {
       geometry.dispose();
