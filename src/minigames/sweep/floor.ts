@@ -4,7 +4,7 @@
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
-import { DASH, FOX, LARGEST, REST, ROWS, SWEEP } from './measures';
+import { DASH, FOX, LARGEST, NARROW, REST, ROWS, SWEEP } from './measures';
 
 export interface On { readonly far: number; readonly side: number }
 export interface Light extends On {
@@ -35,7 +35,9 @@ export function lanesFor(round: Round, seed: number, half: number): Lanes | unde
   const own = SWEEP[round];
   const long = lengthFor(round);
   const pool = Math.min(LARGEST, own.pool * half);
-  for (let turn = 0; turn < 12; turn++) {
+  // On a narrow floor two lights against each other, or a large one along the way, would leave nowhere to be.
+  const isNarrow = half < NARROW;
+  for (let turn = 0; turn < 5; turn++) {
     const rng = createRng((seed * 4391 + round * 61 + turn * 7907) ^ 0x4d2b);
     const every = () => own.every[0] + (own.every[1] - own.every[0]) * rng();
     const lights: Light[] = [];
@@ -44,12 +46,12 @@ export function lanesFor(round: Round, seed: number, half: number): Lanes | unde
       const base: Light = { far, side: 0, swings: half - metres(0.2), isAlong: false, every: every(), phase: rng(), pool };
       lights.push(base);
       // The second of a pair comes against the first, and is smaller, so that there is a gap between them as they part.
-      if (i >= own.rows - own.pairs) lights.push({ ...base, phase: base.phase + 0.5, pool: base.pool * 0.7 });
+      if (!isNarrow && i >= own.rows - own.pairs) lights.push({ ...base, phase: base.phase + 0.5, pool: base.pool * 0.7 });
     });
     if (own.along && rows.length > 1) {
       const middle = (rows[0] + rows[rows.length - 1]) / 2;
       const side = (rng() < 0.5 ? -1 : 1) * half * 0.45;
-      lights.push({ far: middle, side, swings: (rows[rows.length - 1] - rows[0]) / 2 + metres(0.6), isAlong: true, every: every() * 1.9, phase: rng(), pool: pool * 0.8 });
+      lights.push({ far: middle, side, swings: (rows[rows.length - 1] - rows[0]) / 2 + metres(0.6), isAlong: true, every: every() * 1.9, phase: rng(), pool: pool * (isNarrow ? 0.6 : 0.8) });
     }
     const strips = [0, ...rows.slice(1).map((far) => far - ROWS.apart / 2), long];
     const lanes: Lanes = { round, half, long, lights, strips };
@@ -61,7 +63,7 @@ export function lanesFor(round: Round, seed: number, half: number): Lanes | unde
 
 export interface Step extends On { readonly leaves: number; readonly lands: number }
 const MOMENT = 0.1;
-const LONGEST = 24;
+const LONGEST = 14;
 const SIDES = [-1, -0.5, 0, 0.5, 1];
 /** A way through that stays dark by a paw's breadth all along: dashes from strip to strip, each at its moment. */
 export function wayThrough({ lights, strips, half }: Lanes, from: number, start: On = { far: 0, side: 0 }, spare = metres(0.08)): Step[] | undefined {

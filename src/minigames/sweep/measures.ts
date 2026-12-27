@@ -28,6 +28,8 @@ export const LINGERS = 1.3;
 export const CAMERA = { behind: metres(2.5), up: metres(2), pitch: -0.4, nearest: metres(1.6) } as const;
 /** No pool is larger, however wide the floor. */
 export const LARGEST = metres(1.05);
+/** Less than this to each side of the middle is a narrow floor. */
+export const NARROW = metres(1.45);
 /** Lanterns hang this high at the lowest, and no higher than that. */
 export const HANGS = { least: metres(2.3), most: metres(3.4) } as const;
 
