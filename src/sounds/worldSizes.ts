@@ -1,5 +1,5 @@
 // What `worldWorker.ts` makes and `world.ts` plays.
-import type { EffectName, LoopName } from './effects';
+import { mapped, type EffectName, type LoopName } from './effects';
 
 type Samples = Float32Array<ArrayBuffer>;
 /** What the worker is asked to make, and the mixer's sampling rate if the echo is wanted, which has to have it. */
@@ -23,6 +23,7 @@ export const EFFECT_LEVELS: Readonly<Record<EffectName, number>> = {
   'glass breaks': -12, 'flame goes out': -21, 'rope is cut': -13, 'sack lands': -9, 'bell rings': -12,
   'armour clinks': -19, 'armour lands': -8, 'vase chinks': -19, 'vase breaks': -7, 'lid rings': -15,
   'guard mutters': -17, 'guard shouts': -7, 'guard grumbles': -14, 'guard groans': -13, bonk: -8, 'guard snores': -17, thunder: -9,
+  ...mapped(({ level }) => level),
   blackbird: -22, sparrows: -25, rook: -22, owl: -19, 'owl calls': -22,
 };
 export const LOOP_LEVELS: Readonly<Record<LoopName, number>> = { fire: -36, torch: -40, wind: -30, rain: -31, river: -30, lapping: -39, sea: -29, fountain: -36 };

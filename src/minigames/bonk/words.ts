@@ -1,11 +1,13 @@
 // What is said while a friend is led off: who, what matters just now, and how it went.
+import type { CrewName } from '../../heist/ask';
+import { NAMES } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { BonkRun } from './bonk';
 
 const SAID_FOR = 2;
 
-/** `friend` is whoever is in his grip, by name, where that is known. */
-export const taskOf = (friend: string | undefined): string => `He’s got ${friend ?? 'your friend'}. Up behind him, and bonk.`;
+/** `friend` is whoever is in his grip, where that is known. Fox is the one who tells it. */
+export const taskOf = (friend: CrewName | undefined): string => `He’s got ${!friend ? 'your friend' : friend === 'fox' ? 'me' : NAMES[friend]}. Up behind him, and bonk.`;
 
 export function saysNow(run: BonkRun): string | undefined {
   const { happenings, time, guard, canBonk, isFreed } = run;
@@ -22,7 +24,7 @@ export function saysNow(run: BonkRun): string | undefined {
 }
 
 /** In a heist, where `friend` has a name, whoever is not freed gets loose by themselves (src/heist/capture.ts). */
-export function resultWords({ clean }: MinigameResult, isFreed: boolean, friend?: string): string {
-  if (!isFreed) return friend ? `No bonk. ${friend} has wriggled loose, but it took a while.` : 'Gone, and your friend with him.';
+export function resultWords({ clean }: MinigameResult, isFreed: boolean, friend?: CrewName): string {
+  if (!isFreed) return friend ? `No bonk. ${friend === 'fox' ? 'I have' : `${NAMES[friend]} has`} wriggled loose, but it took a while.` : 'Gone, and your friend with him.';
   return clean ? 'One bonk, and nobody the wiser.' : 'Got him, in the end.';
 }

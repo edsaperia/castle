@@ -5,6 +5,7 @@ import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
 import { facing, yawTowards } from '../../guards/senses';
 import { createGuardEars } from '../../guards/sounds';
+import { houseOf } from '../../houses';
 import { called, marksOf, nameRooms } from '../../heist/places';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
@@ -13,7 +14,6 @@ import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
 import type { CrewName } from '../../heist/ask';
-import { NAMES } from '../../heist/crewNames';
 import { byTheScarf, ledOff } from './caught';
 import { startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
@@ -82,7 +82,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
-  const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed)];
+  const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed, houseOf(castle.plan.seed))];
   let view: LanternLight | undefined;
   let [walked, listened, aside] = [0, 0, 0];
   let from: number | undefined;
@@ -121,7 +121,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return isFirstPerson ? { ...at, distance: 0 } : at;
     },
     get says() {
-      const now = saysNow(run, company && NAMES[company.who]) ?? (run.time < HABIT ? habit : undefined);
+      const now = saysNow(run, company?.who) ?? (run.time < HABIT ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words), ...(now && { now }) };
     },

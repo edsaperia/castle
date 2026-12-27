@@ -4,7 +4,6 @@ import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
 import { createGuardEars } from '../../guards/sounds';
-import { NAMES } from '../../heist/crewNames';
 import type { CrewName } from '../../heist/ask';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
@@ -38,7 +37,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
   const run = startBonk(lead, level, holdsOf(house, friend));
   const follow = createFollowCamera(level);
   const underfoot = underfootIn(castle);
-  const [ears, guardEars] = [createEars(lead.seed), createGuardEars(underfoot, lead.seed)];
+  const [ears, guardEars] = [createEars(lead.seed), createGuardEars(underfoot, lead.seed, house)];
   let light: LanternLight | undefined;
   let [walked, listened] = [0, 0];
   let shot: View | undefined;
@@ -75,7 +74,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     },
     get says() {
       const now = saysNow(run);
-      return { task: taskOf(friend && NAMES[friend]), ...(now && { now }) };
+      return { task: taskOf(friend), ...(now && { now }) };
     },
     button: 'Bonk',
     walksToo: true,
@@ -86,7 +85,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     another: 'Another way',
     counts: { clean: ['not a sound', ''], mistakes: ['noticed once', 'times noticed'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.isFreed === true, friend && NAMES[friend]); },
+    get verdict() { return run.result && resultWords(run.result, run.isFreed === true, friend); },
     get ends() {
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };

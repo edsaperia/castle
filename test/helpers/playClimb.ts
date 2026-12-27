@@ -10,7 +10,7 @@ export const playClimbOut = (page: Page): Promise<void> => page.evaluate(() => {
   const way = holds.map((_: unknown, i: number) => i).filter((i: number) => holds[i].isOnWay);
   const tick = playing.tick;
   let pressed = -1;
-  playing.tick = (seconds: number) => {
+  const act = (seconds: number) => {
     const { doing } = run;
     const asked = { right: 0, up: 0, press: false, isHeld: false };
     if (doing.kind === 'swings') asked.press = run.aim?.hold === way[way.indexOf(doing.beam) + 1];
@@ -23,5 +23,10 @@ export const playClimbOut = (page: Page): Promise<void> => page.evaluate(() => {
       if (asked.press) pressed = run.time;
     }
     tick.call(playing, seconds, asked);
+  };
+  // It looks thirty times a second, however long a slow machine takes over a picture: with one press a second nobody gets up.
+  playing.tick = (seconds: number) => {
+    const looks = Math.max(1, Math.ceil(seconds * 30));
+    for (let i = 0; i < looks; i++) act(seconds / looks);
   };
 });

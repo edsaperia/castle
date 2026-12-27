@@ -9,7 +9,7 @@ import { byTheScarf, ledOff } from '../src/minigames/evade/caught';
 import { startEvade } from '../src/minigames/evade/evade';
 import { watchIn } from '../src/minigames/evade/place';
 import { EVADE } from '../src/minigames/evade/measures';
-import { saysNow } from '../src/minigames/evade/words';
+import { nabbed, saysNow } from '../src/minigames/evade/words';
 import type { CrewName } from '../src/heist/ask';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type Asked, type Rescue } from '../src/heist/capture';
 import { HEIST } from '../src/heist/measures';
@@ -85,7 +85,7 @@ describe.each([103, 104, 111])('somebody caught in castle %i', (seed) => {
         const run = startEvade(watch, level, onCaught);
         const said = new Set<string | undefined>();
         const tick = run.tick;
-        run.tick = (seconds, stick) => { tick(seconds, stick); said.add(saysNow(run, 'Mouse')); };
+        run.tick = (seconds, stick) => { tick(seconds, stick); said.add(saysNow(run, 'mouse')); };
         if (playEvade(run, late).timesCaught) return { run, said };
       }
       throw new Error('never caught');
@@ -94,6 +94,7 @@ describe.each([103, 104, 111])('somebody caught in castle %i', (seed) => {
     expect(taken.run.result).toMatchObject({ isTaken: true, lost: 0, mistakes: 1 });
     expect(taken.run.time - taken.run.happenings.at(-1)!.at).toBeCloseTo(EVADE.takenFor, 1);
     expect([...taken.said]).toContain('Oh dear. Mouse has been nabbed.');
+    expect([nabbed('fox'), nabbed(undefined)]).toEqual(['Oh dear. I have been nabbed.', 'Oh dear. One of us has been nabbed.']);
     expect([...back.said]).not.toContain('Oh dear. Mouse has been nabbed.');
     expect(back.run.result?.isTaken).toBeUndefined();
     expect(back.run.happenings.map(({ kind }) => kind)).toContain('put back');
