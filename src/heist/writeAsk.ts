@@ -66,13 +66,13 @@ const GRAND: Record<Exclude<GrandFeature, 'none'>, { purpose: StopPurpose; heigh
 
 /**
  * The castle's grand feature as a place of the heist's: the room of one of its stops. That is the stop that is for it
- * already, or else the deepest at one of its heights. It has something to take that is nowhere else in the heist.
+ * already, or else the deepest at one of its heights, or a less deep one where so many are passed over for a crossing's sake. It has something to take that is nowhere else in the heist.
  */
-function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): CriticalPlace {
+function placeFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[], passedOver = 0): CriticalPlace {
   const { purpose, heights, least, things } = GRAND[is];
   const free = stops.filter((stop) => !stop.wayIn && stop.purpose !== 'dungeon' && stop.purpose !== 'crown room');
   const fits = free.filter(({ where: { height } }) => heights.includes(height));
-  const stop = free.find((one) => one.purpose === purpose) ?? fits.at(-1) ?? free.at(-1)!;
+  const stop = free.find((one) => one.purpose === purpose) ?? [...free.filter((one) => !fits.includes(one)), ...fits].at(-1 - passedOver) ?? free.at(-1)!;
   const thing = things.find((one) => stops.every((other) => other === stop || other.thing !== one)) ?? things[0];
   Object.assign(stop, { purpose, isOnly: true, thing, rank: 'must', where: { ...stop.where, height: heights.includes(stop.where.height) ? stop.where.height : heights[0] } });
   return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, ...(least ? { least } : {}), rank: 'must' };
@@ -110,11 +110,11 @@ function sharedPlaceFor(is: Exclude<GrandFeature, 'none'>, stops: HeistStop[]): 
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
 export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, feature: GrandFeature = 'none', hasClimbingTower = false, crossings = 0): HeistAsk {
-  const ask = (order: readonly CrewName[] | null, isFeatureShared: boolean) => askIn(order, seed, crewSize, roundsAsked, loot, frees, feature, hasClimbingTower, crossings, isFeatureShared);
-  const own = ask(null, crossings > 0);
+  const ask = (order: readonly CrewName[] | null, passedOver: number | null) => askIn(order, seed, crewSize, roundsAsked, loot, frees, feature, hasClimbingTower, crossings, passedOver);
+  const own = ask(null, crossings > 0 ? null : 0);
   if (!crossings || goodOf(own) === BEST) return own;
   // With somebody to cross, another order of turns than the one rolled, if that has Dog and another of them stop in one room, or two of them in the grand feature.
-  const others = [null, ...ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize)))].flatMap((order) => (feature === 'none' ? [ask(order, false)] : [ask(order, true), ask(order, false)]));
+  const others = [null, ...ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize)))].flatMap((order) => (feature === 'none' ? [ask(order, 0)] : [null, 0, 1, 2, 3, 4].map((passedOver) => ask(order, passedOver))));
   return others.reduce((one, other) => (goodOf(other) > goodOf(one) ? other : one), own);
 }
 
@@ -127,8 +127,8 @@ const BEST = 3;
 
 const ordersOf = <T,>(items: readonly T[]): T[][] => (items.length ? items.flatMap((one, i) => ordersOf([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [one, ...rest])) : [[]]);
 
-/** The ask with the turns after the first of them in an order, or as they are rolled. */
-function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number, roundsAsked: number, loot: LootChoice, frees: Captive | null, feature: GrandFeature, hasClimbingTower: boolean, crossings: number, isFeatureShared: boolean): HeistAsk {
+/** The ask with the turns after the first of them in an order, or as they are rolled; and the grand feature for two of them if it can be, or for the one whose stop is left when so many are passed over. */
+function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number, roundsAsked: number, loot: LootChoice, frees: Captive | null, feature: GrandFeature, hasClimbingTower: boolean, crossings: number, passedOver: number | null): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -178,7 +178,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
   // From the climbing tower one comes down to the wall-walk. The first stop is on that floor, and not up another stair.
   const first = stops.find(({ who, wayIn }) => who === 'fox' && !wayIn);
   if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
-  const grand = feature === 'none' ? [] : [isFeatureShared ? sharedPlaceFor(feature, stops) ?? placeFor(feature, stops) : placeFor(feature, stops)];
+  const grand = feature === 'none' ? [] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0)];
   const ways = crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => {
