@@ -119,7 +119,7 @@ Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder.
 
 ## Minigames
 
-At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its way: `games.ts` takes a finished plan and gives it back with them, each in a room that the beat goes through or ends in and that has a place for one. It is a part of the beat (`beat.game`) and not a kind of beat, for halls and courts are walked through, and most rooms walked *to* are too small. The heist's rounds ask for the minigame's rounds 2, 3 and 4, and for easier ones where the rooms are too small.
+At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its way, and at most one a rough one: `games.ts` takes a finished plan and gives it back with them, each in a room that the beat goes through or ends in and that has a place for one. It is a part of the beat (`beat.game`) and not a kind of beat, for halls and courts are walked through, and most rooms walked *to* are too small. The heist's rounds ask for the minigame's rounds 2, 3 and 4, and for easier ones where the rooms are too small.
 
 - **It begins as the player comes into the room,** and the heist's words go away. The clock stands, and then goes on by what the shot took, and 3 s more for each bolt gone wide (`HEIST.hush`). The beat's target has the shot's own time added.
 - **Then the same beat goes on,** from where the shot was taken. However badly it goes, the heist does. One who gets there without coming through the room has no shot.
@@ -128,6 +128,17 @@ At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its 
 Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
 **The scenes past the guards** (`watches.ts`, [MINIGAMES.md](MINIGAMES.md)) come after the shots: at most one in each round, and no more in all than the recipe's `watches` (0 to 3; 3 if it is left out), the later rounds before the earlier, never in the first beat, nor in one with a shot or the bat's flight, and only in a room that the beat goes through and that a way past has been found for. Which of the crew has it is as it falls out: all four can. `beat.game.watch` is the whole scene as it was found. It begins as the player comes within 2 m of its start, a little before the room, where the guards can be watched from; or as they come into the room close by it. Whoever comes in by some other way has no scene, for its beginning would snatch them across the room. The clock goes on by what it took, being caught included, and the beat's target has the time it is meant to take instead of that part of the walk. Of 48 castles (seeds 100 to 147), 35 have at least one, 63 in all.
+
+**The list, and how a new one is added** (`src/heist/games/`; Ed, 2026-12-27: "Put the rough puzzles in the game - better to test in situ"). Each minigame that a heist places by the rooms on somebody's way has a file of its own there and a line in `list.ts`. The file says (`HeistGame` in `game.ts`):
+
+- `name`, and `who` it belongs to: it is placed only in a beat of theirs. Without `who`, in anybody's.
+- `isRough`, while it is being tried.
+- `harder`: which of its own rounds each round of the heist may ask for, the wished one first.
+- `place(castle, { room, round, seed, beat })`: whether that room will do. A generator that stops every few milliseconds, and says no as soon as it can, for it is asked of many rooms. It gives the `par` in seconds, the `task` in a sentence, and, if it is to begin just as it was found, all of that as `laid`: the minigame's own `beginLaid(castle, laid)` then begins it with nothing looked for.
+
+**The rough ones** (`placeRough` in `games.ts`) come after the shots and the scenes past the guards: at most one in a round, none twice, the least seen on this device first (`tried.ts` keeps the count). They go on beats that have no minigame; where a castle has room for one only where another is, it is there instead, so that every heist has one if its castle can. **None can spoil a heist:** after 30 seconds there is *Leave it*, which costs that time and nothing else; an error in one, as it is placed, begun or played, ends it and the heist goes on; and its noises take nothing off the countdown.
+
+**A link straight to one:** `?heist&try=swoop&seed=6` is a heist that has it, by whatever name is in the list, without the table and begun at its beat: whoever's it is stands a few steps from the room, and what comes before is done. Without a place for it in that castle, the next seeds are tried, six at most. `node test/browser/tried.ts <name> <seed>` checks that it begins, and the ways out.
 
 ### Caught
 

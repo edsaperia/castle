@@ -26,6 +26,16 @@ export interface CampaignHeist {
   home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; choose(): void }[] };
 }
 
+/** The way back to the map in the cog's panel, before *New castle*. */
+export function offerMap(panel: HTMLElement, go: (address: string) => void = (address) => location.assign(address)): void {
+  const map = document.createElement('button');
+  map.type = 'button';
+  map.id = 'to-map';
+  map.textContent = 'Back to the map';
+  map.addEventListener('click', () => go(mapFrom()));
+  panel.querySelector('#new-castle')?.before(map);
+}
+
 export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | 'setItem'>, page: CampaignPage, go: (address: string) => void = (address) => location.assign(address)): CampaignHeist | undefined {
   const castle = castleNamed(new URLSearchParams(search).get('castle'));
   if (!castle) return undefined;
@@ -35,12 +45,7 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
   hardness.set(castle.hardness);
   const toMap = () => go(mapFrom());
 
-  const map = document.createElement('button');
-  map.type = 'button';
-  map.id = 'to-map';
-  map.textContent = 'Back to the map';
-  map.addEventListener('click', toMap);
-  page.panel.querySelector('#new-castle')?.before(map);
+  offerMap(page.panel, go);
   // The same castle twice would be learnt by heart, and another kind of castle is for free play.
   for (const id of ['start-again', 'choose']) page.panel.querySelector<HTMLElement>(`#${id}`)?.toggleAttribute('hidden', true);
 

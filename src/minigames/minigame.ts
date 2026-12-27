@@ -11,10 +11,10 @@ import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge' | 'bank';
 
-/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
-export type Seen = View & { readonly distance?: number };
+/** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
+export type Seen = View & { readonly distance?: number; readonly body?: number };
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
@@ -110,6 +110,8 @@ export interface Minigame {
    * played as if nothing were asked.
    */
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
+  /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
+  beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */
@@ -118,7 +120,7 @@ export interface MinigameLeaves {
   /** Where each crate stands at the end, on the floor, in the drawing's coordinates. */
   readonly crates: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe';
 }
 
 /**
