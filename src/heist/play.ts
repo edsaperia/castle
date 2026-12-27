@@ -546,7 +546,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** What to do with a link's key, said in place of the way's own line while it is near: "Take the key.", "Give Dog the key.", "Unlock the door." */
-  function keyLine(player: Player): string | undefined {
+  function keyLine(player: Player, room: string | undefined): string | undefined {
     const isNear = (at: { x: number; z: number } | undefined) => at !== undefined && Math.hypot(at.x - player.x, at.z - player.z) <= KEY_TOLD;
     for (const one of keys) {
       const { hands } = one.key;
@@ -558,8 +558,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         continue;
       }
       if (clock.beat !== next.beat && !(one.handed === 0 && clock.beat >= next.beat)) continue;
-      // Near it, on its floor: a key hung on the far wall of a big room is not yet worth the line.
-      if (one.handed === 0 && playing === next.who && isNear(one.key.at) && Math.abs(player.y - (one.key.at.y - LINK_KEY.high)) < 1.2) return KEY_LINES.near;
+      // In its room: not through its wall from the next.
+      if (one.handed === 0 && playing === next.who && room === one.key.room) return KEY_LINES.near;
       if (one.handed > 0 && playing === next.who && isNear(spots.get(hands[one.handed - 1].who))) return KEY_LINES.near;
       if (one.handed > 0 && playing === hands[one.handed - 1].who && isNear(spots.get(next.who))) return KEY_LINES.give(next.who);
     }
@@ -1069,7 +1069,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Blown, the way out is a scramble, and said so.
       // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
       const isAtDoor = clock.state === 'running' && plan.beats[clock.beat]?.kind === 'unbar' && room === plan.beats[clock.beat].where.room;
-      const keyWords = clock.state === 'running' && !leaving ? keyLine(player) : undefined;
+      const keyWords = clock.state === 'running' && !leaving ? keyLine(player, room) : undefined;
       keyLineNow = keyWords;
       const words = guiding && (keyWords ?? (isAtDoor ? DOOR_LINES.near : leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words));
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
