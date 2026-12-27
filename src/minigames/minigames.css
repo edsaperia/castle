@@ -241,3 +241,58 @@ body.minigame #help {
     font-size: 17px;
   }
 }
+
+/* A minigame's own small buttons: with a mouse, at the foot of the picture in the middle; on a phone, small and round, just
+   over the big button by the right thumb (below). */
+#minigame-actions {
+  position: fixed;
+  z-index: 2;
+  bottom: calc(10px + var(--safe-bottom, 0px));
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+@media (pointer: coarse) {
+  body.minigame:not(.making) #minigame-actions {
+    right: calc(20px + var(--safe-right));
+    bottom: calc(20px + 92px + 10px + var(--safe-bottom));
+    left: auto;
+    flex-direction: row-reverse;
+    transform: none;
+  }
+
+  body.minigame:not(.making) #minigame-actions button {
+    width: 52px;
+    min-width: 0;
+    height: 52px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 12px;
+    line-height: 1.1;
+  }
+}
+
+#minigame-actions[hidden],
+.making #minigame-actions {
+  display: none;
+}
+
+#minigame-actions button {
+  min-width: 64px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.5px solid rgb(250 247 240 / 70%);
+  border-radius: 8px;
+  background: rgb(36 32 28 / 72%);
+  color: #faf7f0;
+  font: 14px/1.2 system-ui, sans-serif;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#minigame-actions button:disabled {
+  opacity: 0.4;
+}

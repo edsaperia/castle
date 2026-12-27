@@ -101,6 +101,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       alone();
     },
     leave: () => { location.href = 'minigames.html'; },
+    act(name) { if (playing && !playing.result && !isHeld) playing.act?.(name); },
   });
 
   // The button is held for as long as any of them is: a finger on the right half, the mouse, the round button or Space.
@@ -115,7 +116,12 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
   for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => held.delete(`pointer ${pointerId}`));
-  window.addEventListener('keydown', ({ code, repeat }) => { if (code === 'Space' && !repeat) press(code); });
+  window.addEventListener('keydown', ({ code, repeat }) => {
+    if (code === 'Space' && !repeat) press(code);
+    // A minigame's own small buttons have keys of their own.
+    const action = !repeat && playing && !playing.result && !isHeld ? playing.actions?.find(({ key }) => key === code) : undefined;
+    if (action && !action.isOff) playing!.act?.(action.name);
+  });
   window.addEventListener('keyup', ({ code }) => held.delete(code));
   // What is let go while the page is not looking is never heard of.
   window.addEventListener('blur', () => held.clear());

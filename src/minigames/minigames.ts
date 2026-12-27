@@ -2,6 +2,7 @@
 import { climb } from './climb/onPage';
 import { evade } from './evade/onPage';
 import { glide } from './glide/onPage';
+import { push } from './push/onPage';
 import { shot } from './shot/onPage';
 import type { Minigame } from './minigame';
 
@@ -9,6 +10,7 @@ export const MINIGAMES: readonly Minigame[] = [
   climb,
   shot,
   glide,
+  push,
   evade,
 ];
 

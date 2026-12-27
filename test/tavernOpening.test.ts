@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blueprintOf } from '../src/castle/blueprint';
-import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import { castleSolids, firstPlan, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createHardness, HARDNESS, paced } from '../src/heist/hardness';
 import type { Beat, Plan } from '../src/heist/plan';
@@ -14,6 +14,8 @@ import type { Player, Wish } from '../src/player/movement';
 import { createWalk } from '../src/player/walk';
 import { createRng } from '../src/rng';
 import type { Grip } from '../src/play/climb';
+import { climbStart, climbToWindow } from '../src/minigames/climb/onPage';
+import { settle } from '../src/castle/wish';
 import { flightTo, isClear, onPicture, overhead, type Flight } from '../src/tavern/flight';
 import { atOnce, climbOn, climbUp, findFoothold, type Foothold } from '../src/tavern/foothold';
 import { sheetScale } from '../src/tavern/planSheet';
@@ -134,6 +136,39 @@ describe('on a real castle', () => {
     expect(high).toBeGreaterThanOrEqual(6);
     expect(high).toBeLessThanOrEqual(12);
     expect(rises.some(({ spire }) => spire > 0)).toBe(true);
+  });
+});
+
+describe('the flight to a window high in the castle', () => {
+  let level: Level;
+  let end: ReturnType<typeof climbStart>;
+  let flight: Flight | undefined;
+  let plan: ReturnType<typeof planFor>['plan'];
+  let dressed: DressedCastle;
+  // Each step in a hook of its own, for CI's machines are slow.
+  beforeAll(() => { plan = planFor(settle({}, 2), 2, true).plan; });
+  beforeAll(() => { dressed = dressCastle(plan); });
+  beforeAll(() => {
+    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    end = climbStart(climbToWindow({ dressed, level }, 1, dressed.plan.seed)!);
+    const drawn = blueprintOf(dressed.plan);
+    const { x, y, z } = end.body;
+    flight = atOnce(flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera: end.camera, fox: { x, y: y + 0.6, z } }, level));
+  });
+
+  it('comes over the roofs, down before the wall to where the climb begins, and through no stone', () => {
+    const last = flight!.at(flight!.seconds);
+    for (const key of ['x', 'y', 'z', 'yaw', 'pitch'] as const) expect(last[key], key).toBeCloseTo(end.camera[key]);
+    expect(isClear(flight!, level)).toBe(true);
+    // 20 m over it or more while it goes round, and then down.
+    expect(flight!.at(flight!.seconds * 0.5).y).toBeGreaterThan(last.y + 10);
+  });
+
+  it('never whips round', () => {
+    for (let time = 1 / 60; time <= flight!.seconds; time += 1 / 60) {
+      const turned = flight!.at(time).yaw - flight!.at(time - 1 / 60).yaw;
+      expect(Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) * 60, `at ${time.toFixed(2)} s`).toBeLessThan(2.5);
+    }
   });
 });
 

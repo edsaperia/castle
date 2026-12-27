@@ -5,6 +5,7 @@ export const NAMED = [
   { name: 'climb', label: 'The climb', words: 'Up the castle’s outside wall, by paw and hook, and over the top.' },
   { name: 'shot', label: 'The shot', words: 'Lanterns, ropes and bells across a hall or a court, by crossbow.' },
   { name: 'glide', label: 'The glide', words: 'The bat, down out of the sky, through rings of fireflies, and in at a high window.' },
+  { name: 'push', label: 'The push', words: 'Dog shifts crates over a store room’s floor, pushing and pulling, until every plate is held down.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
 ] as const;
 

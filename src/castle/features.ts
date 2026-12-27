@@ -24,6 +24,7 @@ import { lamps } from './features/lamps';
 import { lightWells } from './features/lightWells';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
+import { openWindow } from './features/openWindow';
 import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
@@ -65,6 +66,7 @@ export const FEATURES: readonly AnyFeature[] = [
   garden,
   cloths,
   mouldings,
+  openWindow,
   wallParts,
   guards,
   heist,

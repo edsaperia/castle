@@ -9,7 +9,7 @@ import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide' | 'evade';
+export type Name = 'climb' | 'shot' | 'glide' | 'push' | 'evade';
 
 export interface Spot { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }
 
@@ -41,6 +41,10 @@ export interface Playing {
   readonly intro?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
+  readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
+  /** One of those pressed. */
+  act?(name: string): void;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */
   readonly meter: number | undefined;
   /** What the meter is of, in a word. */
