@@ -88,6 +88,20 @@ its way into is left as it is. The lid comes off from 8 m over the floor down to
 camera's way up, and goes on again over the last 60% of its way down, so that the room is never across the picture. Dark
 ground a little under the floor fills what the rooms round it, not drawn from inside, would leave as sky.
 
+## Dog's bearing
+
+Dog's own movements, made by the guards' designer (#190), asked for by name in `doing.play`: `push` while a crate moves
+ahead of it, `pull` while it backs away with one, `lean on it` while the stick holds it into one that won't go (for 0.7 s
+after each try), and `proud` at the end, with *straining* or *delighted* on its face. An animal without one of them goes
+on as if it were not asked. The whole figure also leans into a push and back from a pull, as the glide leans the bat;
+once the movements are in, that lean may be too much, and is one line to take out (`LEAN` in `onPage.ts`).
+
+## What is heard (`sounds.ts`)
+
+Sounds there are already: a step on stone for each square walked; a scrape (*paws scrabble*) and a thud (*sack lands*)
+for each crate moved; a clunk (*stone lands*) and a note for each plate held, each a step higher; a soft knock when it
+won't go; and a high note at the end.
+
 ## The files
 
 | File | |
