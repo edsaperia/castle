@@ -17,6 +17,12 @@ export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
 const PLAN = { inked: [0.04, 0.44], ticked: [0.42, 0.54], on: [0.54, 1], told: 0.54 } as const;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
 
+/** Whether the plan's words are still of the scene just done, and all it told besides; the offer's own words take longer to read. */
+export function isStillTold(share: number, told: number, isOffer = false): boolean {
+  const { own, gives } = planAt(share, told, isOffer);
+  return told > 0 ? gives < 1 : own < (isOffer ? 0.25 : 0.55);
+}
+
 /** How far each thing on the plan has got, at a share of its part, `told` seconds of which are for what is told. */
 export function planAt(share: number, told: number, isOffer = false): { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly own: number } {
   const part = told / (told + (isOffer ? OFFERED : SECONDS.plan));

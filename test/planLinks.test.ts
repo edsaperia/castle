@@ -5,7 +5,7 @@ import type { Beat, Plan, PlanLink } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
 import { alongWall, ropeFrom, shading } from '../src/heist/scenes/links';
 import { justDone, onSheet, progressOf } from '../src/heist/scenes/progress';
-import { planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
+import { isStillTold, planAt, timelineOf, TOLD } from '../src/heist/scenes/timeline';
 import { caughtWords, doneWords, everyLastLine, sprungWords } from '../src/heist/scenes/words';
 
 const beat = (who: Beat['who'], round: number, more: Partial<Beat> = {}) => ({ kind: 'walk', who, round, where: { room: 'hall', floor: 1 }, route: { path: [0, 1], length: 1 }, ...more }) as unknown as Beat;
@@ -78,6 +78,13 @@ describe('when it is told', () => {
   it('is none of the time where there is nothing to tell', () => {
     for (const share of [0, 0.5, 0.54, 1]) expect(planAt(share, 0).gives).toBe(0);
     expect(planAt(1, 0)).toMatchObject({ way: 1, tick: 1, on: 1 });
+  });
+  it('says one thing and then the next, and never goes back to the first', () => {
+    for (const [told, isOffer] of [[0, false], [0, true], [TOLD.gives, false], [TOLD.gives, true], [TOLD.leadsOff, true]] as const) {
+      const said = Array.from({ length: 101 }, (_, i) => isStillTold(i / 100, told, isOffer));
+      expect(said.filter((one, i) => i > 0 && one !== said[i - 1])).toEqual([false]);
+      expect(said[0]).toBe(true);
+    }
   });
   it('fits in the offer’s longer plan too', () => {
     const plan = timelineOf({ hasThing: true, isLate: false, isOffer: true, told: TOLD.gives }).pieces[1];
