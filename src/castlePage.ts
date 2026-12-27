@@ -17,7 +17,8 @@ import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
 import { gaolerOf, setGaolerInPlay } from './guards/live';
 import { houseOf, nameHouse } from './houses';
-import { createMaterialLibrary } from './materials/library';
+import { stoneOf } from './materials/houseStone';
+import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
@@ -317,10 +318,12 @@ let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
 /** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
-const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', names, { thread: k + 1 })))
+const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
   .then((shares) => new Map(shares.flatMap((share) => [...share])));
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', null)])
   .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
+/** What the castle that is shown is built of. */
+let builtOf = stoneOf(wanted.house);
 const drawing = materials.then((ready) => {
   view = createCastleView(canvas, ready);
   view.addFigure(fox.object, fox.material);
@@ -432,6 +435,10 @@ async function build(seed: number) {
   nameHouse(seed, recipe.house);
   // The panes of glass depend on the seed alone, so they can be painted while the castle is planned.
   if (own > 1) void workshop.make('glass', { seed, tiles: [] });
+  const stoneAsked = stoneOf(recipe.house);
+  // A castle of another house, or of none, is of other stone. Its pictures take the last one's place.
+  const rebuilt = stoneAsked === builtOf ? undefined : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names: names.filter((name) => (BUILT_OF as readonly string[]).includes(name)), house: recipe.house }, { thread: k + 1 })));
+  rebuilt?.catch(() => {});
   try {
     // Planning is quick, and the stone is made from the same plan. A recipe that is refused is refused by the stone too.
     const planned = workshop.make('plan', { recipe, seed, isHeist: isRoundHeist }).then((plan) => {
@@ -461,6 +468,12 @@ async function build(seed: number) {
     reach('painting the walls');
     const shownIn = await drawing;
     if (own !== latest) return;
+    if (rebuilt) {
+      const [shares, { rebuild }] = await Promise.all([rebuilt, materials]);
+      if (own !== latest) return;
+      rebuild(new Map(shares.flatMap((share) => [...share])));
+      builtOf = stoneAsked;
+    }
     reach('putting it together');
     sheet.finish();
     const shape = openShape(stone, outdoors);
