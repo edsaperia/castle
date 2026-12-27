@@ -4,7 +4,7 @@ import { startEvade } from '../src/minigames/evade/evade';
 import { EVADE, tuningOf, WATCHING } from '../src/minigames/evade/measures';
 import { offLine, watchIn, type Watch } from '../src/minigames/evade/place';
 import { lengthOf, poseAt, type GuardRound } from '../src/minigames/evade/round';
-import { habitOf, saysNow, taskOf, wayOutOf } from '../src/minigames/evade/words';
+import { besideOf, habitOf, saysNow, taskOf, wayOutOf } from '../src/minigames/evade/words';
 import { ROUNDS } from '../src/minigames/frame';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 import { playEvade, stickFor } from './helpers/playEvade';
@@ -255,6 +255,11 @@ describe('past the guards', () => {
     // Two of them, and nobody could tell which.
     expect(habitOf(watch, [{ words: 'the window', x: post.x, y: -post.z }, { words: 'the window', x: post.x + 9, y: -post.z }])).toBeUndefined();
     expect(habitOf(watch, [{ words: 'the window', x: post.x + 40, y: -post.z }])).toBeUndefined();
+    // The way out by the nearest thing beside it that there is only one of.
+    const beside = (words: string, off: number) => ({ words, x: watch.exit.x + off, y: -watch.exit.z });
+    expect(besideOf(watch, [beside('the window', 0.4), beside('the window', 20), beside('the tapestry', 0.9), beside('the shield', 0.7)])).toBe('the shield');
+    expect(besideOf(watch, [beside('the tapestry', 5)])).toBeUndefined();
+    expect(taskOf(watch, 'the kitchen', 'on your left', 'the shield')).toBe('Past the guard, unseen, and out by the doorway by the shield, on your left, to the kitchen.');
     const run = blunder();
     while (run.heldFor! < 1) run.tick(TICK, STILL);
     expect(saysNow(run)).toBe('“Got you!” By the scarf, too.');

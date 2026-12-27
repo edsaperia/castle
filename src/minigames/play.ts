@@ -148,6 +148,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   };
   surface.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' && page.placeOf(event).x < page.width / 2) return;
+    // Where one walks, the right thumb looks round: only the button itself is a press.
+    if (playing?.walksToo) return;
     press(`pointer ${event.pointerId}`);
   });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
@@ -312,7 +314,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       else card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
     },
     get doing() { return guarded(() => playing?.body.doing, undefined) ?? {}; },
-    get facing() { return guarded(() => (playing?.body.walks ? undefined : playing?.body.yaw ?? 0), 0); },
+    get facing() { return guarded(() => (playing?.body.walks ? playing.body.faces : playing?.body.yaw ?? 0), 0); },
     view(own, seconds) {
       if (playing && !playing.result && (!isHeld || isSeen)) {
         const game = playing;
