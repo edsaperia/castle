@@ -303,7 +303,7 @@ for (let i = 0; i < count; i++) {
     const offer = await heist<string>('heist.offer');
     assert.match(offer, /^Leave now with .*, or go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
-    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(in hand|behind)$/);
+    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
       const box = document.querySelector('#heist')!.getBoundingClientRect();
       const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });
