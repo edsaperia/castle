@@ -1,7 +1,7 @@
 // The tavern (docs/TAVERN.md): its files, how the four sit, where they look, and how its lights burn.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import info from '../src/tavern/pictures/shapes.json';
 import places from '../src/tavern/places.json';
 import { createTavernCrew } from '../src/tavern/crew';
@@ -65,6 +65,14 @@ describe('the four at the table', () => {
     figures[SITTERS.indexOf(who)].traverse((one) => { if (one.name === name) found = one; });
     return found!.getWorldPosition(new THREE.Vector3());
   };
+
+  it('waits for no model file, which would change a figure after it was fitted to its seat, its light and its shadow', () => {
+    const fetched = vi.fn(() => Promise.reject(new Error('nothing to fetch')));
+    vi.stubGlobal('fetch', fetched);
+    createTavernCrew({ shadow: { crewShadow: { value: null }, candleAt: { value: new THREE.Vector3() } } }, 1).dispose();
+    vi.unstubAllGlobals();
+    expect(fetched).not.toHaveBeenCalled();
+  });
 
   it.each(['fox', 'mouse', 'dachshund'] as const)('has the %s on its seat, with both paws on the table and its feet off the ceiling and over the floor', (who) => {
     // By hand, in metres: how high each seat is.
