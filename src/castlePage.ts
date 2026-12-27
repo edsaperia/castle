@@ -439,7 +439,7 @@ function walkAndDraw(now: number) {
     if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.
     if (castle && guardsPlay.advance(seconds, walk.player)) startWalk();
-    if (!opening.isFlying) heistPlay.advance(seconds, walk.player, isClimbing ? 'Push forward to climb over the wall. The clock starts at the top.' : undefined);
+    if (!opening.isFlying) heistPlay.advance(seconds, walk.player, isClimbing ? 'Over the wall. The clock starts at the top.' : undefined);
     heistMusic.follow(heistPlay, fox.animal.name);
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();

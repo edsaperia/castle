@@ -21,7 +21,7 @@ import { createWalk, type View, type Walk } from '../player/walk';
 import type { PrototypeMode } from '../prototypes/mode';
 import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { flightTo, onPicture, overhead, type Flight } from './flight';
-import { climbOn, findLanding, type Landing } from './landing';
+import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { createMenu, type Menu, type Setting } from './menu';
 import { sheetScale } from './planSheet';
 import { createTavern, DIVE, type Tavern } from './tavern';
@@ -80,8 +80,9 @@ const SEARCH_SHARE = 5;
 const BLOWN_AT = 0.86;
 /** Seconds in the air in which the plan's lines fade from the castle, from and to. */
 const LINES_FADE = [0.7, 3.2] as const;
-/** Over the last of the flight the camera goes over to the page's own, which follows the fox, in seconds. */
+/** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
+const BACK = 1.1;
 
 const named = (word: string) => word[0].toUpperCase() + word.slice(1);
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
@@ -98,11 +99,16 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let whole: HTMLElement | undefined;
   let lines: HTMLCanvasElement | undefined;
   let skip: HTMLElement | undefined;
+  /** Beside the stick on the wall: how to climb. */
+  let push: HTMLElement | undefined;
+  /** The camera on the wall, and how much of the way back from it to the page's own is left once the fox is over. */
+  let onWall: View | undefined;
+  let back = 0;
   /** Counts the times it is opened, so that a tavern that comes too late is let go. */
   let opened = 0;
   /** The search for the wall and the way to it, while it goes on, and what it found. */
   let search: Generator<void, void> | undefined;
-  let landing: Landing | undefined;
+  let foothold: Foothold | undefined;
   let flight: Flight | undefined;
   /** The other three, for as long as the flight lasts. */
   let waiting: Waiting | undefined;
@@ -112,12 +118,24 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let isOut = false;
   /** `?tavern=no` is for whoever wants the road, such as the browser checks. */
   const isWanted = new URLSearchParams(location.search).get('tavern') !== 'no';
+  /** Where the climber is, and how long the last picture stood. */
+  let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
+  let lasted = 0;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
 
   function go(next: Stage) {
     [stage, since] = [next, 0];
     body.classList.toggle('at-table', next !== 'wall' && next !== 'over');
+    body.classList.toggle('on-wall', next === 'wall');
+    push?.remove();
+    push = undefined;
+    if (next === 'wall') {
+      push = document.createElement('p');
+      push.id = 'tavern-push';
+      push.textContent = matchMedia('(pointer: coarse)').matches ? 'Push up to climb' : 'Hold W to climb';
+      body.append(push);
+    }
     window.dispatchEvent(new CustomEvent('castle opening', { detail: next }));
   }
 
@@ -204,9 +222,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   function leave() {
     waiting?.dispose();
     waiting = undefined;
-    if (castle && landing) {
-      page.place(landing.player);
-      grip = { on: 'wall', out: { ...landing.out, y: 0 } };
+    if (castle && foothold) {
+      page.place(foothold.player);
+      standing = foothold.player;
+      grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
       go('wall');
     } else go('over');
   }
@@ -219,10 +238,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** Looks for the wall and the way in to it, a little at a time. */
   function* look(at: OpenCastle, drawn: Blueprint): Generator<void, void> {
-    landing = yield* findLanding(at);
+    foothold = yield* findFoothold(at);
     // With no wall that can be climbed, the flight ends on the road, behind the fox.
-    const player = landing?.player ?? at.start;
-    const camera = createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
+    const player = foothold?.player ?? at.start;
+    const camera = foothold ? climbView(foothold, player) : createFollowCamera(at.level).follow(createWalk(at.level, player).view(), 0);
     flight = yield* flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { x: player.x, y: player.y + 0.6, z: player.z } }, at.level);
     yield;
     waiting?.dispose();
@@ -292,10 +311,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     toHear: { isOn: true, plan: { seed: 0, crew: ['fox'], beats: [{} as Beat] }, clock: startClock(), room: undefined },
     get stage() { return stage; },
     get isFlying() { return stage === 'air'; },
-    get doing() { return stage === 'air' && landing || stage === 'wall' ? { hold: { on: 'wall' as const, out: [landing!.out.x, landing!.out.z] as const } } : undefined; },
+    get doing() { return stage === 'air' && foothold || stage === 'wall' ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
 
     making(next) {
-      [castle, search, landing, flight, warmed] = [undefined, undefined, undefined, undefined, 0];
+      [castle, search, foothold, flight, warmed] = [undefined, undefined, undefined, undefined, 0];
       waiting?.dispose();
       waiting = undefined;
       menu?.tell('');
@@ -334,6 +353,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
     advance(seconds) {
       since += seconds;
+      lasted = seconds;
       for (const until = performance.now() + SEARCH_SHARE; search && performance.now() < until;) if (search.next().done) search = undefined;
       if (isForWall && !search) {
         isForWall = false;
@@ -366,8 +386,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         if (share < 1) return true;
         page.draw(above());
         whole!.classList.add('is-leaving');
-        page.place((landing?.player ?? castle.start));
-        if (landing) grip = { on: 'wall', out: { ...landing.out, y: 0 } };
+        page.place((foothold?.player ?? castle.start));
+        standing = foothold?.player ?? standing;
+        if (foothold) grip = { on: 'wall', out: { ...foothold.out, y: 0 } };
         if (flight && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
           go('air');
           skip = document.createElement('p');
@@ -376,7 +397,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
           body.append(skip);
         } else {
           close();
-          go(landing ? 'wall' : 'over');
+          go(foothold ? 'wall' : 'over');
         }
         return false;
       }
@@ -387,12 +408,14 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (stage !== 'air' && stage !== 'wall') return false;
       if (stage === 'wall' && !grip) {
         go('over');
+        back = 1;
         return false;
       }
       const isHeld = stage === 'air';
       walk.advance(seconds, STAND_STILL, (player) => {
-        if (isHeld || !grip || !castle || !landing) return player;
-        const next = climbOn(castle.level, player, grip, landing.player.y, wish);
+        if (isHeld || !grip || !castle || !foothold) return player;
+        const next = climbOn(castle.level, player, grip, foothold.player.y, wish);
+        standing = next.player;
         grip = next.grip;
         return { ...next.player, yaw: player.yaw, pitch: player.pitch };
       });
@@ -400,6 +423,20 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     },
 
     view(own) {
+      const between = (one: View, other: View, share: number) => ({
+        ...own, x: mix(one.x, other.x, share), y: mix(one.y, other.y, share), z: mix(one.z, other.z, share),
+        yaw: one.yaw + around(other.yaw - one.yaw) * share, pitch: mix(one.pitch, other.pitch, share), distance: 10, isFirstPerson: false,
+      });
+      if (stage === 'wall' && foothold) {
+        // The page's eye is over the feet, so the camera rises with the climber as smoothly as they do.
+        onWall = climbView(foothold, { x: standing.x, y: standing.y, z: standing.z });
+        return between(onWall, onWall, 0);
+      }
+      if (stage === 'over' && onWall && back > 0) {
+        back = Math.max(0, back - lasted / BACK);
+        const k = 1 - back;
+        return between(onWall, own, k * k * (3 - 2 * k));
+      }
       if (stage !== 'air' || !flight) return own;
       const left = flight.seconds - since;
       const now = flight.at(since);
@@ -417,19 +454,16 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         close();
         waiting?.dispose();
         waiting = undefined;
-        go(landing ? 'wall' : 'over');
+        go(foothold ? 'wall' : 'over');
         return own;
       }
-      const k = Math.max(0, 1 - left / HAND_OVER);
-      const share = k * k * (3 - 2 * k);
-      return {
-        ...own, x: mix(now.x, own.x, share), y: mix(now.y, own.y, share), z: mix(now.z, own.z, share),
-        yaw: now.yaw + around(own.yaw - now.yaw) * share, pitch: mix(now.pitch, own.pitch, share), distance: 10, isFirstPerson: false,
-      };
+      // On the road, where there is no wall to climb, the page's own camera follows on from it.
+      const k = foothold ? 0 : Math.max(0, 1 - left / HAND_OVER);
+      return between(now, own, k * k * (3 - 2 * k));
     },
 
     again() {
-      if (page.mode.isOn() && isWanted && landing && (stage === 'wall' || stage === 'over')) leave();
+      if (page.mode.isOn() && isWanted && foothold && (stage === 'wall' || stage === 'over')) leave();
     },
   };
 

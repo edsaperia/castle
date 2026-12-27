@@ -15,7 +15,7 @@ import { createWalk } from '../src/player/walk';
 import { createRng } from '../src/rng';
 import type { Grip } from '../src/play/climb';
 import { flightTo, isClear, onPicture, overhead, type Flight } from '../src/tavern/flight';
-import { atOnce, climbOn, climbUp, findLanding, type Landing } from '../src/tavern/landing';
+import { atOnce, climbOn, climbUp, findFoothold, type Foothold } from '../src/tavern/foothold';
 import { sheetScale } from '../src/tavern/planSheet';
 import { skylineOf } from '../src/tavern/skyline';
 import { DIVE } from '../src/tavern/tavern';
@@ -46,27 +46,27 @@ describe('the plan’s lines and the real castle', () => {
 
 describe('on a real castle', () => {
   let castle: { dressed: DressedCastle; plan: DressedCastle['storeys']['plan']; level: Level };
-  let landing: Landing;
+  let foothold: Foothold;
   let flight: Flight;
   beforeAll(() => {
     const plan = firstPlan({ ...USUAL_RECIPE, floors: 3, pathsToTopRoom: 1, otherDestinationRooms: 2 }, 6);
     const dressed = dressCastle(plan);
     const ground = new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     castle = { dressed, plan, level: createMeshLevel([ground, ...castleSolids(dressed)]) };
-    landing = atOnce(findLanding(castle))!;
-    const camera = createFollowCamera(castle.level).follow(createWalk(castle.level, landing.player).view(), 0);
+    foothold = atOnce(findFoothold(castle))!;
+    const camera = createFollowCamera(castle.level).follow(createWalk(castle.level, foothold.player).view(), 0);
     const drawn = blueprintOf(plan);
-    flight = atOnce(flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { ...landing.player, y: landing.player.y + 0.6 } }, castle.level))!;
+    flight = atOnce(flightTo(drawn, DIVE.tall / sheetScale(drawn), { camera, fox: { ...foothold.player, y: foothold.player.y + 0.6 } }, castle.level))!;
   });
 
   it('there is a wall to climb: the fox is off the ground, outside, facing it, and a player who pushes forward gets over', () => {
-    const { x, y, z, yaw } = landing.player;
+    const { x, y, z, yaw } = foothold.player;
     expect(y).toBeGreaterThan(0.4);
     const { storeys } = castle.dressed;
     expect(storeys.isInside(storeys.cellAt(x, -z)!)).toBe(false);
     // Straight ahead, within an arm's length, is stone.
     expect(castle.level.cast!(x, y + 0.5, z, -Math.sin(yaw), 0, -Math.cos(yaw), 0.4)).toBeDefined();
-    const over = climbUp(castle.level, landing)!;
+    const over = climbUp(castle.level, foothold)!;
     expect(over.height).toBeGreaterThan(1.9);
     expect(over.seconds).toBeLessThan(20);
   });
@@ -74,13 +74,13 @@ describe('on a real castle', () => {
   it('nobody falls off it, whatever they push', () => {
     const rng = createRng(4);
     for (let one = 0; one < 6; one++) {
-      let player: Player = landing.player;
-      let grip: Grip | undefined = { on: 'wall', out: { ...landing.out, y: 0 } };
+      let player: Player = foothold.player;
+      let grip: Grip | undefined = { on: 'wall', out: { ...foothold.out, y: 0 } };
       let wish: Wish = { right: 0, forward: 0, fast: false };
       for (let tick = 0; tick < 600 && grip; tick++) {
         if (tick % 40 === 0) wish = { right: rng() * 2 - 1, forward: rng() * 2 - 1, fast: false };
-        ({ player, grip } = climbOn(castle.level, player, grip, landing.player.y, wish));
-        expect(player.y).toBeGreaterThanOrEqual(landing.player.y);
+        ({ player, grip } = climbOn(castle.level, player, grip, foothold.player.y, wish));
+        expect(player.y).toBeGreaterThanOrEqual(foothold.player.y);
       }
     }
   });
@@ -88,7 +88,7 @@ describe('on a real castle', () => {
   it('the flight begins straight over it, ends where the player sees the fox from, and never jumps', () => {
     const [first, last] = [flight.at(0), flight.at(flight.seconds)];
     expect(first.pitch).toBeCloseTo(-Math.PI / 2, 6);
-    expect(Math.hypot(last.x - landing.player.x, last.z - landing.player.z)).toBeLessThan(2);
+    expect(Math.hypot(last.x - foothold.player.x, last.z - foothold.player.z)).toBeLessThan(2);
     // 8 to 12 seconds, as it was asked for.
     expect(flight.seconds).toBeGreaterThanOrEqual(8);
     expect(flight.seconds).toBeLessThanOrEqual(12);
@@ -121,7 +121,7 @@ describe('on a real castle', () => {
     expect(isClear(flight, inTheWay)).toBe(false);
     const lid = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, 8, 0)]);
     const drawn = blueprintOf(castle.plan);
-    expect(atOnce(flightTo(drawn, 40, { camera: flight.at(flight.seconds), fox: landing.player }, lid))).toBeUndefined();
+    expect(atOnce(flightTo(drawn, 40, { camera: flight.at(flight.seconds), fox: foothold.player }, lid))).toBeUndefined();
   });
 
   it('the castle in the window is as high as this one, and as wide', () => {

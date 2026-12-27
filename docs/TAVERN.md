@@ -8,7 +8,7 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 2. ***Let's go.*** If the castle is not ready, the button says *Nearly ready…* and the scene goes on until it is.
 3. **Down to the plan** (2.6 s). The camera goes down until it is straight over the sheet, and the candle goes out, so that only the plan's lines are left, glowing. They lie just where the real castle's walls are from above, for the two pictures are of one size.
 4. **The flight** (11 s, one shot): the lines fade from the castle as the camera backs off, goes round it, passes the other three where they wait (the mouse in a chest on a cart at the gate, the bat on the battlements, the dachshund digging at the foot of the wall, each with a lantern), and comes in to the fox on the wall. *Press to skip* goes straight there. Whoever has asked their device for less motion gets a cut.
-5. **The wall.** The player has the fox part of the way up. Pushing forward climbs; nobody falls. At the top the heist's clock starts, and they walk.
+5. **The wall.** The player has the fox part of the way up. The camera is straight out from the wall, with the top in sight, and the words by the stick are *Push up to climb*. Nobody falls. At the top the heist's clock starts, and they walk.
 
 *Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
 
@@ -17,12 +17,12 @@ The game's opening scene (#94): "The four meet in a smoky corner of a tavern to 
 | `opening.ts` | All of that in order; the castle's page tells it what is made, and lets it have the picture, the camera and the paws |
 | `menu.ts`, `menu.css` | The words at the table and their cards |
 | `flight.ts` | The way round the castle, as plain numbers, tried against the castle's own stone. Twelve ways are tried, the lowest and closest first |
-| `landing.ts` | Finds a stretch of outside wall that can be climbed to the top, away from the gate, and climbs it |
+| `foothold.ts` | Finds a stretch of outside wall that can be climbed to the top, away from the gate, and climbs it |
 | `waiting.ts` | The other three, placed where the flight sees them well |
 | `skyline.ts` | The castle in the window: the outline of the one on the plan |
 | `src/heist/hardness.ts` | *Easy*, *Usual* and *Hard*: how much time each beat has, and how far behind blows the plan |
 
-**For the climb** ([#113](https://github.com/edsaperia/castle/pull/113)): `landing.ts` is a plain climb until the minigame takes over. `look` in `opening.ts` is the one place that asks where the fox is and where the camera ends; it is to take `climbStart` there, and begin the minigame in `leave` and at the end of `view`.
+**For the climb** ([#113](https://github.com/edsaperia/castle/pull/113)): `foothold.ts` is a plain climb until the minigame takes over. `look` in `opening.ts` is the one place that asks where the fox is and where the camera ends; it is to take `climbStart` there, and begin the minigame in `leave` and at the end of `view`.
 
 **For the music:** the road's music plays from the first tap at the table, and there are two sounds, as the start is pressed and as the candle goes out. Each change of stage is told to the window as a `castle opening` event.
 
@@ -82,7 +82,7 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 
 - **To fetch:** about 480 kB of pictures and shapes, and 27 kB of code (11 kB packed) besides Three.js.
 - **To draw:** 38,000 triangles in 14 draws, of which the crew are two thirds, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second on its own page, at up to 1.75 pixels to a point, or 1.5 on a phone.
-- **To keep:** MEMORY
+- **To keep:** 61 MB of graphics memory on a phone, and 95 MB on a computer, counted from what the page asks for. Beside it a phone holds 22 MB of the castle while that is made, and 116 MB once it is drawn, so 177 MB just before the flight. All of the table's goes back as the plan's lines fade.
 - It has not been tried on a real phone.
 
 ## Checks

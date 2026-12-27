@@ -270,6 +270,28 @@ body.at-table #choose {
   color: #e6d2a4;
 }
 
+/* On the wall, beside the stick, in place of the hint to look round and the buttons that do nothing there. */
+#tavern-push {
+  position: fixed;
+  z-index: 1;
+  left: calc(160px + var(--safe-left));
+  bottom: calc(74px + var(--safe-bottom));
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgb(18 11 6 / 62%);
+  color: #f4e6c8;
+  font: 18px Georgia, 'Times New Roman', serif;
+  pointer-events: none;
+}
+
+body.on-wall #look-hint,
+body.on-wall #help,
+body.on-wall #jump,
+body.on-wall #crouch {
+  visibility: hidden;
+}
+
 /* In the air: a press goes straight to the wall. */
 #tavern-skip {
   position: fixed;

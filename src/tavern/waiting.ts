@@ -82,7 +82,7 @@ function lantern(): THREE.Object3D {
   map.colorSpace = THREE.SRGBColorSpace;
   map.needsUpdate = true;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  glow.scale.setScalar(2.6);
+  glow.scale.setScalar(4.2);
   const flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd9a0 }));
   return new THREE.Group().add(glow, flame);
 }
@@ -103,6 +103,8 @@ export function createWaiting(castle: OpenCastle, flight: Flight): Waiting {
   };
   const animal = (name: string, at: Spot, facing: number, pose: (time: number) => Pose) => {
     const figure = createFigure(animalNamed(name));
+    // Its lantern is no light of the castle's, so it glows a little itself.
+    figure.material.emissive.setHex(0x3d230c);
     figure.place(at.x, at.y, at.z, facing, -100);
     figures.push({ object: figure.object, material: figure.material });
     moves.push((time) => figure.apply(pose(time)));

@@ -8,13 +8,23 @@ import { climbTick, type Grip } from '../play/climb';
 import type { Level } from '../player/level';
 import { BODY_HEIGHT, BODY_RADIUS } from '../player/measures';
 import type { Player, Wish } from '../player/movement';
+import type { View } from '../player/walk';
 
-export interface Landing {
+export interface Foothold {
   /** The one on the wall, facing it, in the drawing's coordinates. */
   readonly player: Player;
   /** The way out of the wall. */
   readonly out: { readonly x: number; readonly z: number };
 }
+
+/**
+ * Where the camera is while somebody climbs: straight out from the wall, 4.6 m, and looking a little up, so that the climber
+ * is low in the picture and what they climb to is over them.
+ */
+export function climbView({ out }: Pick<Foothold, 'out'>, { x, y, z }: { x: number; y: number; z: number }): View {
+  return { x: x + out.x * CAMERA_OUT, y: y + 0.62, z: z + out.z * CAMERA_OUT, yaw: Math.atan2(out.x, out.z), pitch: 0.17 };
+}
+const CAMERA_OUT = 2.3;
 
 const TICK = 1 / 60;
 const UP: Wish = { forward: 1, right: 0, fast: false };
@@ -41,9 +51,9 @@ export function climbOn(level: Level, player: Player, grip: Grip, lowest: number
 }
 
 /** Climbs straight up from a place, as a player would who only pushes forward: how many seconds it takes to stand on top, and how high that is, if it can be done. */
-export function climbUp(level: Level, landing: Landing): { seconds: number; height: number } | undefined {
-  let { player } = landing;
-  let grip: Grip | undefined = { on: 'wall', out: { ...landing.out, y: 0 } };
+export function climbUp(level: Level, foothold: Foothold): { seconds: number; height: number } | undefined {
+  let { player } = foothold;
+  let grip: Grip | undefined = { on: 'wall', out: { ...foothold.out, y: 0 } };
   for (let ticks = 1; ticks < LONGEST / TICK; ticks++) {
     const before = player.y;
     ({ player, grip } = climbOn(level, player, grip, -Infinity, UP));
@@ -65,10 +75,10 @@ export function atOnce<T>(search: Generator<void, T>): T {
  * The best stretch of wall to climb in by: high, with air before it, away from the gate. Castles may have none. It stops
  * every so often, for the page to draw a picture.
  */
-export function* findLanding({ dressed: { storeys }, plan, level }: Pick<OpenCastle, 'dressed' | 'plan' | 'level'>): Generator<void, Landing | undefined> {
+export function* findFoothold({ dressed: { storeys }, plan, level }: Pick<OpenCastle, 'dressed' | 'plan' | 'level'>): Generator<void, Foothold | undefined> {
   const along = (a: Point, b: Point, share: number): Point => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
   const gate = along(plan.gate.edge[0], plan.gate.edge[1], 0.5);
-  const found: { landing: Landing; worth: number; walk: number }[] = [];
+  const found: { foothold: Foothold; worth: number; walk: number }[] = [];
   for (const cell of storeys.cells.values()) {
     if (storeys.isInside(cell.id) || storeys.isOverChannel(cell.id)) continue;
     for (const side of cell.sides) {
@@ -101,15 +111,15 @@ export function* findLanding({ dressed: { storeys }, plan, level }: Pick<OpenCas
         });
         if (!isOpen) continue;
         const player: Player = { x: at.x, y: foot, z: at.z, yaw: Math.atan2(out.x, out.z), pitch: 0, vx: 0, vy: 0, vz: 0, standing: false };
-        found.push({ landing: { player, out }, worth: (hasWalk ? 100 : 0) + (walk - ground) * 3 + Math.min(far, 14) * 0.3, walk });
+        found.push({ foothold: { player, out }, worth: (hasWalk ? 100 : 0) + (walk - ground) * 3 + Math.min(far, 14) * 0.3, walk });
       }
     }
   }
   found.sort((a, b) => b.worth - a.worth);
   // The top is a merlon as a rule, with the wall-walk a step down behind it.
-  for (const { landing, walk } of found.slice(0, TRIED)) {
+  for (const { foothold, walk } of found.slice(0, TRIED)) {
     yield;
-    if ((climbUp(level, landing)?.height ?? -Infinity) > walk - 0.1) return landing;
+    if ((climbUp(level, foothold)?.height ?? -Infinity) > walk - 0.1) return foothold;
   }
   return undefined;
 }

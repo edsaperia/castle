@@ -41,7 +41,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     box.replaceChildren(...build());
     box.classList.remove('faded');
     clearTimeout(fading);
-    if (key.startsWith('waiting') || key === 'making') fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
+    if (key.startsWith('waiting') || key.startsWith('making')) fading = setTimeout(() => box.classList.add('faded'), ON_THE_ROAD * 1000);
   }
   const line = (words: string, className?: string) => {
     const p = document.createElement('p');
@@ -61,14 +61,14 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying, stage, before = 'Walk up to the castle. The clock starts at the gate.') {
-      if (!plan) return fill('making', () => [line('Making the plan…')]);
+    show(plan, clock, carrying, stage, before) {
+      if (!plan) return fill(`making ${before}`, () => [line(before ?? 'Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       const late = behind(plan, clock);
       const status = `${lateness(late)}`;
       const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
-        return fill(`waiting ${before}`, () => [line(before), line(`${plan.beats.length} beats`, 'heist-clock')]);
+        return fill(`waiting ${before}`, () => [line(before ?? 'Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running') {
         const words = stage ?? plan.beats[clock.beat].stages[0].words;

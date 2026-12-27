@@ -93,11 +93,11 @@ function flying(start: View, end: FlightEnd, reach: number, { wide, high, turn }
     const angle = from + swept * smooth(0.06, 0.86, t);
     const closing = smooth(0.5, 0.9, t);
     const far = mix(out * smooth(0, 0.42, t), endFar, closing);
-    const height = mix(mix(start.y, high, smooth(0.02, 0.55, t)), camera.y + RUN_IN * 0.4, closing);
+    const height = mix(mix(start.y, high, smooth(0.02, 0.72, t)), camera.y + RUN_IN * 0.4, closing);
     const arriving = smooth(0.66, 1, t);
     const place = { x: middle.x + Math.cos(angle) * far - (bx / back) * RUN_IN * arriving, y: height - RUN_IN * 0.4 * arriving, z: middle.z + Math.sin(angle) * far - (bz / back) * RUN_IN * arriving };
     // First the castle, then the one on its wall, and at the very end just as the player will see it.
-    const onFox = smooth(0.5, 0.86, t);
+    const onFox = smooth(0.4, 0.74, t);
     const low = Math.min(5, high * 0.4) * smooth(0, 0.4, t);
     const seen = looking(place, { x: mix(middle.x, fox.x, onFox), y: mix(low, fox.y, onFox), z: mix(middle.z, fox.z, onFox) }, start.yaw);
     const last = smooth(0.86, 1, t);
@@ -128,7 +128,7 @@ export function isClear(flight: Flight, level: Level): boolean {
 }
 
 /** The ways tried, the finest first: close and low, then wider and higher, each one way round and the other. */
-const WAYS: readonly Way[] = [[9, 9], [12, 12], [9, 15], [16, 18], [12, 26], [20, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn })));
+const WAYS: readonly Way[] = [[6, 6], [9, 9], [12, 12], [9, 15], [16, 18], [12, 26], [20, 34]].flatMap(([wide, high]) => [1, -1].map((turn) => ({ wide, high, turn })));
 
 /** The flight, or nothing where every way is barred: then the picture must cut. It stops between the ways it tries, for the page to draw a picture. */
 export function* flightTo(blueprint: Pick<Blueprint, 'extent'>, tall: number, end: FlightEnd, level: Level): Generator<void, Flight | undefined> {

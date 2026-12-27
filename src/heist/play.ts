@@ -125,7 +125,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           map = roomMap(castle.dressed.storeys);
           reset();
         }
-        hud.show(undefined, clock, []);
+        hud.show(undefined, clock, [], undefined, before);
         return;
       }
       if (!plan) return;
