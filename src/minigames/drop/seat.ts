@@ -77,10 +77,17 @@ export function* seatsFor(drop: Drop, level: Level): Generator<void, Seat> {
   return best?.seat ?? { x: middle.x, y: oval.y + metres(0.6), z: middle.z, yaw: 0, pitch: -0.9 };
 }
 
-/** The seat as it leans after the bat: a little that way, and looking a little more. */
-export function leaning(seat: Seat, { oval }: Drop, at: Vec): View {
+/** How far the look follows the bat from the middle of its way, as shares: the most that keeps everybody in the picture. */
+const LOOKS = [0.42, 0.34, 0.26, 0.18, 0.1, 0];
+/** Well in the picture: under the words, and not at its edges. */
+const isWellIn = ({ across, up, ahead }: ReturnType<typeof inPicture>) => ahead > 0 && Math.abs(across) < 0.88 && up > -0.8 && up < UNDER_WORDS;
+
+/** The seat as it leans after the bat: a little that way, but never so far that any of `keeps` is lost, whom what is held is for. */
+export function leaning(seat: Seat, { oval }: Drop, at: Vec, keeps: readonly Vec[] = []): View {
   const [x, z] = [at.x - oval.x, at.z - oval.z];
-  const LOOKS = 0.42;
-  const [lx, ly, lz] = [oval.x + x * LOOKS - seat.x, oval.floor + (oval.y - oval.floor) * 0.42 - seat.y, oval.z + z * LOOKS - seat.z];
-  return { x: seat.x, y: seat.y, z: seat.z, yaw: Math.atan2(-lx, -lz), pitch: Math.atan2(ly, Math.hypot(lx, lz)) };
+  const looking = (looks: number): View => {
+    const [lx, ly, lz] = [oval.x + x * looks - seat.x, oval.floor + (oval.y - oval.floor) * 0.42 - seat.y, oval.z + z * looks - seat.z];
+    return { x: seat.x, y: seat.y, z: seat.z, yaw: Math.atan2(-lx, -lz), pitch: Math.atan2(ly, Math.hypot(lx, lz)) };
+  };
+  return looking(LOOKS.find((looks) => keeps.every((one) => isWellIn(inPicture(looking(looks), one)))) ?? 0);
 }

@@ -73,9 +73,15 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
     });
   }
 
+  /** Whom what is held is for, or the next thing: they are kept in the picture. */
+  function keeps() {
+    const { which, guards } = run;
+    const next = run.held ?? drop.things[which];
+    return next?.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map(({ at }) => at);
+  }
   /** From its seat, leaning after her. */
   function camera(seconds: number): View {
-    const want = leaning(seat, drop, run.at);
+    const want = leaning(seat, drop, run.at, keeps());
     const share = seen ? 1 - Math.exp(-CAMERA.leans * seconds) : 1;
     seen = { yaw: seen ? seen.yaw + turnBy(seen.yaw, want.yaw) * share : want.yaw, pitch: seen ? seen.pitch + (want.pitch - seen.pitch) * share : want.pitch };
     return { ...want, ...seen };

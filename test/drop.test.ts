@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { onRound, startDrop, type DropRun } from '../src/minigames/drop/drop';
 import { FALLING, HELP, MARK, MEASURES, ringOf } from '../src/minigames/drop/measures';
+import { inPicture, leaning } from '../src/minigames/drop/seat';
 import { onOval } from '../src/minigames/drop/space';
 import { resultWords, saysNow, taskOf } from '../src/minigames/drop/words';
 import { ROUNDS } from '../src/minigames/frame';
@@ -240,6 +241,20 @@ describe('a guard who walks', () => {
     }
     expect(told.green).toBeGreaterThan(3);
     expect(told.white).toBeGreaterThan(3);
+  });
+});
+
+describe('the seat', () => {
+  it('leans after the bat, but never so far that whoever the thing is for is lost', () => {
+    const drop = dropOf();
+    const friend = { x: 0.6, y: 0, z: 2.7 };
+    const far = { x: 0, y: OVAL.y, z: -OVAL.half[1] };
+    const free = leaning(drop.seat, drop, far);
+    expect(free.pitch).toBeGreaterThan(leaning(drop.seat, drop, OVAL).pitch);
+    // As the picture goes, she would be below its foot.
+    expect(inPicture(free, friend).up).toBeLessThan(-0.8);
+    const kept = leaning(drop.seat, drop, far, [friend]);
+    expect(inPicture(kept, friend).up).toBeGreaterThan(-0.8);
   });
 });
 
