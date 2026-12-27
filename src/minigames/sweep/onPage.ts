@@ -1,5 +1,6 @@
 // The sweep as the page plays it: Fox on the floor as a body that crouches and runs, and the picture behind.
 import type { Minigame, Playing } from '../minigame';
+import { metres } from '../../scale';
 import { CAMERA, DASH } from './measures';
 import { findGallery, placeAt, yawOf, type Gallery } from './place';
 import { startSweep, type SweepRun } from './sweep';
@@ -36,7 +37,7 @@ function play(gallery: Gallery): Playing & { run: SweepRun } {
       side += (run.fox.side - side) * k;
       // Where there is little room behind the start, it draws back as Fox goes.
       const behind = Math.min(CAMERA.behind, gallery.behind + Math.max(0, far));
-      const { x, y, z } = placeAt(gallery, { far: far - behind, side: side * 0.55 }, CAMERA.up);
+      const { x, y, z } = placeAt(gallery, { far: far - behind, side: side * 0.55 }, Math.min(CAMERA.up, gallery.hangs + metres(0.05)));
       return { x, y, z, yaw, pitch: CAMERA.pitch };
     },
     get says() {
@@ -44,9 +45,9 @@ function play(gallery: Gallery): Playing & { run: SweepRun } {
       return { task: TASK, ...(now && { now }) };
     },
     intro: 'Lanterns, all down the way. Through the dark, then.',
-    get button() { return run.isHeld ? 'Let go' : 'Hold'; },
+    get button() { return run.caught !== undefined ? 'Seen' : run.isHeld ? 'Let go' : 'Hold'; },
     get meter() { return 1 - run.seen; },
-    meterName: 'Unseen',
+    meterName: 'Dark',
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',

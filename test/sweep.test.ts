@@ -16,9 +16,9 @@ const M = metres(1);
 const pass = (run: SweepRun, seconds: number, asked = NOTHING_ASKED) => { for (let i = 0; i < Math.round(seconds / TICK); i++) run.tick(TICK, asked); };
 const kinds = (run: SweepRun) => run.happenings.map(({ kind }) => kind);
 /** One pool of light that stands still, 1 m wide to each side, so far along and to the right. */
-const still = (far: number, side: number): Light => ({ far: far * M, side: side * M, swings: 0, isAlong: false, every: 4, phase: 0, pool: M });
-const floor = (lights: Light[], long = 9): Lanes => ({ round: 1, half: 2 * M, long: long * M, lights, strips: [0, long * M] });
-const dash = (run: SweepRun, right = 0, up = 1) => {
+const still = (far: number, side: number): Light => ({ far: far * M, side: side * M, swings: 0, every: 4, phase: 0, pool: M });
+const floor = (lights: Light[], long = 9): Lanes => ({ round: 1, half: 2 * M, long: long * M, lights, strips: [0, 3 * M, 6 * M, long * M].filter((far, i, all) => i === 0 || far > all[i - 1]) });
+const dash = (run: SweepRun, right = 0, up = 0) => {
   pass(run, 0.2, { ...NOTHING_ASKED, right, up, isHeld: true });
   run.tick(TICK, { ...NOTHING_ASKED, right, up });
   pass(run, 1.2);
@@ -26,12 +26,16 @@ const dash = (run: SweepRun, right = 0, up = 1) => {
 
 describe('the sweep', () => {
   it('dashes where the stick points when the button is let go, and is across at the far end', () => {
-    const run = startSweep(floor([], 5));
+    const run = startSweep(floor([], 6.5));
     pass(run, 0.5, { ...NOTHING_ASKED, up: 1 });
     expect(run.fox.far).toBe(0);
     dash(run);
-    expect(run.fox.far).toBeCloseTo(3.1 * M, 1);
-    dash(run);
+    expect(run.fox.far).toBeCloseTo(3 * M);
+    // To another side of the same dark place, and then over two rows at once.
+    dash(run, 1, -1);
+    expect(run.fox.far).toBeCloseTo(3 * M);
+    expect(run.fox.side).toBeGreaterThan(1.7 * M);
+    dash(run, 0, 1);
     pass(run, 1);
     expect(kinds(run)).toContain('across');
     expect(run.result?.grade).toBe('well');

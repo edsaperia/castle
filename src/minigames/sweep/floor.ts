@@ -8,9 +8,8 @@ import { DASH, FOX, LARGEST, NARROW, REST, ROWS, SWEEP } from './measures';
 
 export interface On { readonly far: number; readonly side: number }
 export interface Light extends On {
-  /** How far it swings to each side of there, across the way or along it. */
+  /** How far it swings to each side of there, across the way. */
   readonly swings: number;
-  readonly isAlong: boolean;
   readonly every: number;
   readonly phase: number;
   readonly pool: number;
@@ -18,9 +17,8 @@ export interface Light extends On {
 export interface Lanes { readonly round: Round; readonly half: number; readonly long: number; readonly lights: readonly Light[]; /** The middles of the dark strips between rows, from the start to the end. */ readonly strips: readonly number[] }
 
 /** Where the middle of a pool is. */
-export function poolAt({ far, side, swings, isAlong, every, phase }: Light, time: number): On {
-  const by = swings * Math.sin((time / every + phase) * 2 * Math.PI);
-  return isAlong ? { far: far + by, side } : { far, side: side + by };
+export function poolAt({ far, side, swings, every, phase }: Light, time: number): On {
+  return { far, side: side + swings * Math.sin((time / every + phase) * 2 * Math.PI) };
 }
 /** How far a place is out of the nearest light: under 0 it is in it. */
 export const darkness = (lights: readonly Light[], { far, side }: On, time: number, size = 1): number =>
@@ -35,7 +33,7 @@ export function lanesFor(round: Round, seed: number, half: number): Lanes | unde
   const own = SWEEP[round];
   const long = lengthFor(round);
   const pool = Math.min(LARGEST, own.pool * half);
-  // On a narrow floor two lights against each other, or a large one along the way, would leave nowhere to be.
+  // On a narrow floor two lights against each other would leave nowhere to be.
   const isNarrow = half < NARROW;
   for (let turn = 0; turn < 5; turn++) {
     const rng = createRng((seed * 4391 + round * 61 + turn * 7907) ^ 0x4d2b);
@@ -43,16 +41,11 @@ export function lanesFor(round: Round, seed: number, half: number): Lanes | unde
     const lights: Light[] = [];
     const rows = Array.from({ length: own.rows }, (_, i) => ROWS.first + ROWS.apart * i);
     rows.forEach((far, i) => {
-      const base: Light = { far, side: 0, swings: half - metres(0.2), isAlong: false, every: every(), phase: rng(), pool };
+      const base: Light = { far, side: 0, swings: half - metres(0.2), every: every(), phase: rng(), pool };
       lights.push(base);
       // The second of a pair comes against the first, and is smaller, so that there is a gap between them as they part.
       if (!isNarrow && i >= own.rows - own.pairs) lights.push({ ...base, phase: base.phase + 0.5, pool: base.pool * 0.7 });
     });
-    if (own.along && rows.length > 1) {
-      const middle = (rows[0] + rows[rows.length - 1]) / 2;
-      const side = (rng() < 0.5 ? -1 : 1) * half * 0.45;
-      lights.push({ far: middle, side, swings: (rows[rows.length - 1] - rows[0]) / 2 + metres(0.6), isAlong: true, every: every() * 1.9, phase: rng(), pool: pool * (isNarrow ? 0.6 : 0.8) });
-    }
     const strips = [0, ...rows.slice(1).map((far) => far - ROWS.apart / 2), long];
     const lanes: Lanes = { round, half, long, lights, strips };
     // From whatever moment it is begun.
@@ -68,7 +61,7 @@ const SIDES = [-1, -0.5, 0, 0.5, 1];
 /** A way through that stays dark by a paw's breadth all along: dashes from strip to strip, each at its moment. */
 export function wayThrough({ lights, strips, half }: Lanes, from: number, start: On = { far: 0, side: 0 }, spare = metres(0.08)): Step[] | undefined {
   const wide = half - FOX;
-  const spots: On[] = [start, ...strips.flatMap((far) => (far > start.far + metres(0.3) ? SIDES.map((k) => ({ far, side: k * wide })) : []))];
+  const spots: On[] = [start, ...strips.flatMap((far) => (far > start.far - 1e-6 ? SIDES.map((k) => ({ far, side: k * wide })) : []))];
   const last = strips[strips.length - 1];
   const isDark = (at: On, time: number) => darkness(lights, at, time) > spare;
   interface Node { spot: number; at: number; before: Node | undefined; leaves: number }
@@ -93,7 +86,8 @@ export function wayThrough({ lights, strips, half }: Lanes, from: number, start:
       const here = spots[node.spot];
       spots.forEach((there, i) => {
         const long = Math.hypot(there.far - here.far, there.side - here.side);
-        if (there.far < here.far - 1e-6 || long < DASH.least || long > DASH.most) return;
+        // To another side of the same dark place, to the next, or over two rows at once.
+        if (there.far < here.far - 1e-6 || long < 1e-6 || there.far - here.far > ROWS.apart * 2 + 1e-6) return;
         const takes = long / DASH.pace;
         for (let k = 1; k <= 6; k++) {
           const t = k / 6;

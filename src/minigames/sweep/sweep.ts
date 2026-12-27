@@ -1,9 +1,10 @@
 // The sweep itself (docs/MINIGAMES.md), tick by tick, as plain numbers, so that a script can play it. The stick points a
-// dash, its way and how far; holding the button crouches for it, and letting go goes. In the light too long, Fox is seen,
+// dash to the next dark place, to which side of it, and pushed up, to the one after; holding the button crouches for it,
+// and letting go goes. In the light too long, Fox is seen,
 // and is back in the last dark place. Past the edge of a light by a whisker, time slows and a second comes back.
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { darkness, type Lanes, type On } from './floor';
-import { BACK, DASH, FOX, HELPS, LINGERS, REST, SEEN, SWEEP, THERE, WHISKER } from './measures';
+import { ASKS, BACK, DASH, FOX, HELPS, LINGERS, REST, SEEN, SWEEP, WHISKER } from './measures';
 
 export type SweepKind = 'crouched' | 'dashed' | 'landed' | 'whisker' | 'seen' | 'across';
 export interface SweepRun {
@@ -36,26 +37,25 @@ export interface SweepRun {
 /** A turn of the lights for each row, less a little, and a look at them all first. */
 export const parOf = ({ round }: Lanes): number => {
   const { rows, every } = SWEEP[round];
-  return Math.round(5 + rows * ((every[0] + every[1]) / 2) * 0.6);
+  return Math.round(4 + rows * ((every[0] + every[1]) / 2) * 0.5);
 };
 const LONGEST = 4;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export function startSweep(lanes: Lanes): SweepRun {
-  const { lights, half, long } = lanes;
+  const { lights, half, long, strips } = lanes;
   const par = parOf(lanes);
   const happenings: Happening<SweepKind>[] = [];
   let [time, clock, given] = [0, 0, 0];
   let fox: On = { far: 0, side: 0 };
   let safe: On = fox;
   let dash: { from: On; to: On; k: number; long: number; nearest: number; wasLit: boolean; isTold: boolean } | undefined;
-  let aims: On = { far: DASH.most, side: 0 };
+  let aims: On = { far: strips[1], side: 0 };
   let [isHeld, rested, seen, size, slow] = [false, 0, 0, 1, 0];
   let caught: number | undefined;
   let [whiskers, times] = [0, 0];
   let overAt: number | undefined;
   let isAcross = false;
-  let isSpent = false;
   let result: MinigameResult | undefined;
   const tell = (kind: SweepKind) => {
     happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time });
@@ -64,11 +64,10 @@ export function startSweep(lanes: Lanes): SweepRun {
   const dark = () => darkness(lights, fox, time, size);
 
   function aim({ right, up }: Asked) {
-    const push = Math.hypot(right, up);
-    // With the stick let be, straight on and all the way.
-    const [ahead, aside] = push < 0.15 ? [1, 0] : [up / push, right / push];
-    const far = push < 0.15 ? DASH.most : DASH.least + (DASH.most - DASH.least) * Math.min(1, (push - 0.15) / 0.8);
-    aims = { far: clamp(fox.far + ahead * far, 0, long), side: clamp(fox.side + aside * far, -half + FOX, half - FOX) };
+    const here = strips.findIndex((far) => Math.abs(far - fox.far) < 0.05);
+    const on = up < ASKS.near ? 0 : up > ASKS.far ? 2 : 1;
+    const to = strips[Math.min(strips.length - 1, Math.max(0, here) + on)];
+    aims = { far: to, side: Math.abs(right) < 0.12 ? fox.side : clamp(right / 0.92, -1, 1) * (half - FOX) };
   }
 
   function step(seconds: number, asked: Asked) {
@@ -80,11 +79,9 @@ export function startSweep(lanes: Lanes): SweepRun {
       return;
     }
     clock += seconds;
-    if (!asked.isHeld) isSpent = false;
     if (caught !== undefined) {
       caught += seconds;
       isHeld = false;
-      isSpent = asked.isHeld;
       // Nothing sees Fox while they look the wrong way.
       if (caught < BACK) return;
       caught = undefined;
@@ -109,7 +106,7 @@ export function startSweep(lanes: Lanes): SweepRun {
         dash = undefined;
         rested = 0;
         tell('landed');
-        if (fox.far >= long - THERE) {
+        if (fox.far >= long - 0.01) {
           isAcross = true;
           overAt = time;
           tell('across');
@@ -119,7 +116,7 @@ export function startSweep(lanes: Lanes): SweepRun {
     } else {
       rested += seconds;
       aim(asked);
-      const holds = asked.isHeld && !isSpent;
+      const holds = asked.isHeld;
       if (holds && !isHeld) tell('crouched');
       if (isHeld && !holds && rested >= REST) {
         const far = Math.hypot(aims.far - fox.far, aims.side - fox.side);
@@ -134,8 +131,8 @@ export function startSweep(lanes: Lanes): SweepRun {
     if (now < 0) seen += seconds / SEEN.after;
     else {
       seen = Math.max(0, seen - seconds / SEEN.forgets);
-      // A dark place that stays dark for a moment is one to come back to.
-      if (!dash && rested > 0.25 && now > 0.05) safe = fox;
+      // Whatever the lights do, no dark place between rows is ever lit.
+      if (!dash) safe = fox;
     }
     if (seen >= 1) {
       times++;

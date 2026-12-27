@@ -7,13 +7,14 @@ const SAID_FOR = 1.4;
 export function saysNow(run: SweepRun): string | undefined {
   const { happenings, time } = run;
   if (run.isAcross) return 'Across.';
-  if (run.caught !== undefined) return '“Who’s there?” Back into the dark.';
+  if (run.caught !== undefined) return '“Who’s there?”';
   const latest = happenings.at(-1);
   if (latest?.kind === 'whisker' || happenings.some(({ kind, at }) => kind === 'whisker' && time - at < SAID_FOR)) return 'By a whisker! A second back.';
   if (run.seen > 0.15 && run.dark < 0) return 'In the light!';
   const dashes = happenings.filter(({ kind }) => kind === 'dashed').length;
-  if (dashes === 0) return run.isHeld ? 'Point the paw print where it is dark, and let go.' : 'Hold, to make ready for a dash.';
-  if (dashes === 1 && run.lanes.round === 1) return 'Watch the light swing. Go as it leaves.';
+  if (dashes === 0) return run.isHeld ? 'Left or right: your side. Let go as the light leaves.' : 'Hold, to make ready for a dash.';
+  if (dashes === 1 && run.lanes.round === 1) return 'Red dots are in the light just now.';
+  if (dashes === 2 && run.lanes.round <= 2) return 'Push up, to go past two lights at once.';
   return undefined;
 }
 

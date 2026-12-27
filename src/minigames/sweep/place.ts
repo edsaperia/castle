@@ -23,6 +23,8 @@ export interface Gallery {
   readonly behind: number;
 }
 
+const SHIFTS = [[0, 0], [0, -0.35], [0, 0.35], [-0.7, 0]] as const;
+
 export const placeAt = ({ start, way }: Pick<Gallery, 'start' | 'way'>, { far, side }: On, up = 0): Vec =>
   ({ x: start.x + way.x * far - way.z * side, y: start.y + up, z: start.z + way.z * far + way.x * side });
 export const yawOf = ({ way }: Pick<Gallery, 'way'>): number => Math.atan2(-way.x, -way.z);
@@ -33,7 +35,8 @@ export function* findGallery(storeys: Storeys, level: Level, round: Round, seed:
   const rng = createRng((seed * 8219 + round * 353) ^ 0x7e05);
   const long = lengthFor(round);
   const STEP = metres(0.45);
-  const rooms = storeys.plan.rooms.filter((room) => isRoom(room) && !room.openToSky && room.kind !== 'wallWalk' && (inRoom === undefined || room.id === inRoom))
+  // Not under a gate's portcullis, which would hang before the picture.
+  const rooms = storeys.plan.rooms.filter((room) => isRoom(room) && !room.openToSky && room.kind !== 'wallWalk' && room.kind !== 'gateHall' && (inRoom === undefined || room.id === inRoom))
     .map((room) => ({ room, worth: rng() + Math.min(8, room.cells.length) * 0.15 })).sort((a, b) => b.worth - a.worth);
   for (const { room } of rooms) {
     yield;
@@ -43,10 +46,13 @@ export function* findGallery(storeys: Storeys, level: Level, round: Round, seed:
       const y = level.surfaceBelow(cx, -cy, base + metres(0.6), base - metres(1.2));
       if (y === undefined) continue;
       const turn = rng() * 7;
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 24 * SHIFTS.length; i++) {
         const at = turn + (i / 24) * 2 * Math.PI;
         const way = { x: Math.cos(at), z: Math.sin(at) };
-        const start: Vec = { x: cx, y, z: -cy };
+        // From the middle of the cell, and from a little to either side of it and behind it.
+        const [far, side] = SHIFTS[Math.floor(i / 24)];
+        const start = placeAt({ start: { x: cx, y, z: -cy }, way }, { far, side });
+        if (i % 8 === 7) yield;
         const frame = { start, way };
         // First of all the middle of it, which most ways fail.
         const eye = placeAt(frame, { far: 0, side: 0 }, metres(1));

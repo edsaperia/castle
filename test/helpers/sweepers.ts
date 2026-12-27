@@ -2,7 +2,7 @@
 // kind can. An instrument for tuning, and for the tests.
 import { NOTHING_ASKED, type Asked } from '../../src/minigames/frame';
 import { wayThrough, type Lanes, type Step } from '../../src/minigames/sweep/floor';
-import { DASH } from '../../src/minigames/sweep/measures';
+import { FOX } from '../../src/minigames/sweep/measures';
 import { startSweep, type SweepRun } from '../../src/minigames/sweep/sweep';
 import { createRng } from '../../src/rng';
 import { metres } from '../../src/scale';
@@ -30,25 +30,28 @@ export function sweeper(name: keyof typeof SKILLS, seed: number): Sweeper {
   const skill: Skill = SKILLS[name];
   const rng = createRng(seed * 277 + 3);
   let step: Step | undefined;
-  let [goes, off, from] = [0, { far: 0, side: 0 }, 0];
+  let [goes, off, from] = [0, { side: 0 }, 0];
   let wait = skill.looks;
   return (run) => {
     if (run.dash || run.caught !== undefined || run.isAcross) {
       [step, wait] = [undefined, skill.looks];
       return NOTHING_ASKED;
     }
+    // Let go where it already was, nothing comes of it, and it looks again.
+    if (step && run.time > goes + 0.2) [step, wait] = [undefined, skill.looks];
     if ((wait -= TICK) > 0) return NOTHING_ASKED;
     if (!step) {
       step = (wayThrough(run.lanes, run.time, run.fox, skill.spare) ?? wayThrough(run.lanes, run.time, run.fox))?.[0];
       if (!step) { wait = 0.2; return NOTHING_ASKED; }
       from = run.time;
       goes = Math.max(run.time + 0.06, step.leaves + Math.abs(normal(rng)) * skill.late);
-      off = { far: normal(rng) * skill.aims, side: normal(rng) * skill.aims };
+      off = { side: normal(rng) * skill.aims };
     }
-    const to = { far: Math.min(run.lanes.long + metres(0.2), step.far + off.far) - run.fox.far, side: step.side + off.side - run.fox.side };
-    const long = Math.hypot(to.far, to.side) || 1;
-    const push = Math.min(1, 0.15 + (0.8 * (Math.min(long, DASH.most) - DASH.least)) / (DASH.most - DASH.least) + 0.002);
-    const asked = { right: (to.side / long) * push, up: (to.far / long) * push, press: false };
+    const here = run.lanes.strips.findIndex((far) => Math.abs(far - run.fox.far) < 0.05);
+    const there = run.lanes.strips.findIndex((far) => Math.abs(far - step!.far) < 0.05);
+    const wide = run.lanes.half - FOX;
+    const side = Math.max(-1, Math.min(1, (step.side + off.side) / wide)) * 0.92;
+    const asked = { right: Math.abs(side) < 0.13 && Math.abs(run.fox.side) > 0.02 ? 0.13 : side, up: there - here === 2 ? 1 : there === here ? -1 : 0, press: false };
     return { ...asked, isHeld: run.time < goes || run.time - from < 0.04 };
   };
 }
