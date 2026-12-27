@@ -294,9 +294,13 @@ function middling(name: Parameters<typeof playerNamed>[0], round: Round): number
 describe('the skill of it', () => {
   it('lets anybody up the first round who points and presses with care', () => expect(middling('careful', 1)).toBeGreaterThan(0.7));
   it('is worth getting better at', () => {
-    const [master, careful, poor] = (['master', 'careful', 'poor'] as const).map((name) => middling(name, 5));
-    expect(master).toBeGreaterThan(careful + 0.2);
-    expect(careful).toBeGreaterThan(poor);
+    const [master, careful, poor] = (['master', 'careful', 'poor'] as const).map((name) => middling(name, 3));
+    expect(master).toBeGreaterThan(careful + 0.1);
+    expect(careful).toBeGreaterThan(poor + 0.1);
+  });
+  it('takes a master to go up the last round well', () => {
+    expect(middling('master', 5)).toBeGreaterThan(0.7);
+    expect(middling('careful', 5)).toBeLessThan(0.7);
   });
   it('is no use pressing wildly', () => {
     expect(middling('masher', 2)).toBeLessThan(0.35);
