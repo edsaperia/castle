@@ -1,6 +1,6 @@
 # Minigames
 
-Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards". Bat has a second, **the drop**. Two are the others' own: **the lock** is Mouse's, and **the push** is Dog's.
+Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards". Bat has a second, **the drop**. Two are the others' own: **the lock** is Mouse's, and **the push** is Dog's. Since then each of the crew is given a family of puzzles built on the classics (#222); Mouse's are **the trap floor**, **the puzzle box**, **the clockwork** and **the recipe**.
 
 `minigames.html` plays one by itself: which, at which round, in which castle and at what hour. It opens the castle's page with `?minigame=climb&round=2&seed=6&time=night`; the card at the end has *Again*, the rounds either side and *Another wall*. With nothing asked for in the address, the castle is just as it was. The prototypes' switch is not needed.
 
@@ -343,7 +343,55 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `view.ts`, `src/props/lockWorks.ts`, `src/materials/polishedMetal.ts` | The drawing. The metal takes its light from a painted ball (a "matcap"), so it shines by night as by day |
 | `onPage.ts`, `words.ts`, `sounds.ts` | The eye that comes in and goes back, what is said, and what is heard |
 
-Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Until those movements are in its model it stands as usual. Close up only the lock's own two paws are drawn.
+Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Close up only the lock's own two paws are drawn.
+
+## The trap floor (`src/minigames/trap/`)
+
+Mouse's second, and rough (#222): *Minesweeper* on a real room's floor. Some of its stones are **false**, and a lever is at the far side. Three stones to every two metres.
+
+**The skill:** a number says how many of the eight stones round it are false. **Tap** a stone, and Mouse runs there over those that are known, treads on it and listens; where nothing is heard, the stones round it open by themselves. **Hold** a stone to put a **peg** in it, carry one there from the **pouch**, or tap the pouch to have pegs in hand. Tap a number whose false stones are all pegged, and Mouse runs over the rest beside it. Taps wait their turn. With keys: the arrows and Space, and R pegs.
+
+A false stone tips: Mouse hangs from its edge for 3.2 s and is heard, and the stone is known from then on. After one and a half times the par, a stone that must be sound starts to shine. At the lever the false stones lock, one after another, and the floor is safe for whoever comes next.
+
+| Round | Of the stones, false | What has to be worked out | How often | Par |
+|---|---|---|---|---|
+| 1 | 14% | one number at a time | 5 to 10 times | 30 s |
+| 2 | 17% | one number at a time | 6 to 14 | 45 s |
+| 3 | 19% | two numbers together | 12 to 22 | 60 s |
+| 4 | 20.5% | two numbers together | 16 to 30 | 75 s |
+| 5 | 22% | two numbers together | 20 to 42 | 90 s |
+
+**It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. It is on any floor that the push could have (`place.ts`), 6 by 4 m at least, but for stones that something stands on. 16 of castles 1 to 24 had one on Mouse's way.
+
+## The puzzle box (`src/minigames/box/`)
+
+Mouse's third, and rough (#222): bars that slide past each other, the classic of the car park, as the **bolts** in the lid of a box. Each slides along its own length, under the finger, as far as the others let it. **With the gold one all the way to the right** the box opens by itself. A bolt in the way of one that is pushed shakes; *Undo* takes back a slide, *Again* all of them. One bolt moved twice in a row has made one slide.
+
+The fewest slides are 3 or 4, 5 or 6, 7 or 8, 9 to 11 and 12 to 15 in the five rounds, and the par 25, 40, 55, 75 and 90 s. After one and a quarter times the par the next bolt to slide shines, with where to, worked out from wherever one has got to.
+
+The **lids** (`lids.ts`, 24 for a round, and each the other way up as well) are made beforehand by `npm run boxes` (`tools/box/make.ts`, 15 s), so nothing has to be looked for as it begins; a test solves every one. The box stands on a metre of clear floor (`src/minigames/bench.ts`, which the next two share): every one of castles 1 to 24 has a place on Mouse's way.
+
+## The clockwork (`src/minigames/cogs/`)
+
+Mouse's fourth, and rough (#222): gear trains. A clock lies open on a bench: a blue wheel that drives, a gold one or two that are to turn as the arrow on them shows, pegs, and loose **cogs** of five sizes. **Drag a cog onto a peg:** if it touches one that turns, it turns at once, the other way about. The arrow is green when a wheel turns as shown, and red when it turns the wrong way: then it takes one cog more, or one less. Three in a ring jam. What is in the way of a cog is ringed in red.
+
+| Round | Cogs needed, and to spare | Gold wheels | Pegs that lead there the wrong way | Par |
+|---|---|---|---|---|
+| 1 | 2 | 1 | no | 25 s |
+| 2 | 3 | 1 | no | 40 s |
+| 3 | 4 and 1 | 1 | yes | 55 s |
+| 4 | 5 and 1 | 2 | yes | 75 s |
+| 5 | 6 | 2 | yes | 90 s |
+
+`works.ts` makes each from a train that works, checks that no fewer cogs would do, and turns every wheel so that its teeth are in the other's gaps. After one and a quarter times the par, one cog after another finds its own peg.
+
+## The recipe (`src/minigames/brew/`)
+
+Mouse's fifth, and rough (#222): *Mastermind* with bottles. It is `brew` in the code, for a castle has a recipe already. **Put bottles in the rack** in an order, by tapping or dragging; one let go on another changes places with it. **Tap the pot**, and the smoke says how near that was: **gold** for a bottle in its place, **blue** for one that belongs in another, none for the rest. In rounds 1 and 2 each bottle's smoke is over it; from round 3 all of it comes out of the pot together, and the words count it. A slate keeps every try. Once it is right the brew turns to gold.
+
+Three bottles of 4, 6, 5 and 6 in rounds 1 to 4, and four of 6 in round 5; the par is 25, 40, 60, 75 and 90 s. After one and a quarter times the par, one bottle after another goes to its own place and stays.
+
+Heists ask for these three one round harder than their own: fresh players found the first ones easy.
 
 ## The bonk (`src/minigames/bonk/`)
 
@@ -384,6 +432,8 @@ Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 
 - `test/climb.test.ts`: the rules of the climb on walls drawn by hand; that every way laid at every round can be climbed by plain leaps; that the players come out in the order of their skill, and wild pressing does badly; and on a real castle, that holds are on bare stone and clear of the banners, that it ends standing on the wall-walk, and that it begins in the open.
 - `test/shot.test.ts`: the same for the shot, in a bare hall; and on a real castle, that every round has a place with every mark in plain sight.
 - `test/fit.test.ts`: the lock's cuts over 200 seeds in every round, its rules, its help, and players in the order of their skill. `test/fitCastle.test.ts`: the doors it is on, in three castles.
+- `test/trap.test.ts`, `box.test.ts`, `cogs.test.ts` and `brew.test.ts`: Mouse's four puzzles: their rules, their help, and that every one that is laid can be solved, by a solver. `test/trapCastle.test.ts` and the others so named: where they are in a heist's castle, and each solved there by a finger on the picture.
+- `node test/browser/mouse.ts [folder]`: those four in the built page, solved by touch. CI does not run it.
 - `test/glide.test.ts`: the rules of the glide on ways drawn by hand; that it always ends inside; that players come out in the order of their skill; how fast the picture may turn. `test/glideCastle.test.ts`: on a real castle on its land, that the way, the rings, the bat and the camera are clear of stone, however it is flown.
 - `test/bonk.test.ts`: the guard's walk and his looks back; that a patient player always does it, in every round, one who runs at him mostly doesn't, and one who does nothing never does. `test/watches1.test.ts` and `watches2.test.ts`: that every castle has a place for it.
 - `test/drop.test.ts`: the drop's rules over a floor drawn by hand: where things fall, that green is a hit wherever a guard is on his round, its help, its words. `test/dropCastle.test.ts`: in a castle built round its heist, that the air, the floor and the view are clear, that everybody can be hit, and that it always ends.
