@@ -1,6 +1,6 @@
 # The campaign
 
-Seven castles on a road, from small to large. Winning one opens the next, and the better the loot the more stars (Ed, 2026-12-27, [#161](https://github.com/edsaperia/castle/issues/161)). It is what https://edsaperia.github.io/heist/ opens on. The code is `src/campaign/`.
+Seven castles on a road, from small to large. Winning one opens the next, and the better the loot the more stars (Ed, 2026-12-27, [#161](https://github.com/edsaperia/castle/issues/161)). It is what https://edsaperia.github.io/castle/ opens on, and the heist's own site. The code is `src/campaign/`.
 
 ## What the player sees
 
@@ -58,7 +58,7 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 
 ## Addresses
 
-`./?castle=mousehold` is a castle's tavern (with `&heist` on the castle's own site, whose map is at `/castle/map.html`); a seed after it gives that very castle. `./?free` is free play on the heist's site. `map.html?from=mousehold` is the map, with the crew walking on from there.
+`./?castle=mousehold` is a castle's tavern (with `&heist` on the castle's own site, whose map is at `/castle/map.html`); a seed after it gives that very castle. `./?free` is free play on the heist's site; on the castle's own that is `./?heist`, and `./?free` is a castle only to walk in. The cog in every castle has *Back to the map*. `map.html?from=mousehold` is the map, with the crew walking on from there.
 
 ## Not there yet
 

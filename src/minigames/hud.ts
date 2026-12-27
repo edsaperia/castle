@@ -7,8 +7,8 @@ import './minigames.css';
 export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void }
 
 export interface MinigameHud {
-  /** `isAlone` for one played by itself, which has its own clock: a heist's runs beside the cog. `intro` is said in place of what matters just now. */
-  show(playing: Playing, isAlone: boolean, intro?: string): void;
+  /** `isAlone` for one played by itself, which has its own clock: a heist's runs beside the cog. `intro` is said in place of what matters just now, and `buttons` are the small ones, if they are not only its own. */
+  show(playing: Playing, isAlone: boolean, intro?: string, buttons?: Playing['actions']): void;
   /** The end, with what can be done next, of one played by itself. */
   end(playing: Playing, result: MinigameResult): void;
   /** How it went, for a moment, in a heist, which goes on. */
@@ -71,7 +71,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   };
 
   return {
-    show(playing, isAlone, intro) {
+    show(playing, isAlone, intro, buttons = playing.actions) {
       card.hidden = true;
       box.hidden = false;
       page.classList.add('minigame');
@@ -101,7 +101,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.toggle('minigame-bare', playing.button === '');
       page.classList.toggle('minigame-ready', playing.isReady === true);
       if (jump) put(jump, playing.button);
-      const own = playing.actions ?? [];
+      const own = buttons ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
       actions.hidden = own.length === 0;
       if (are !== actionsAre) {

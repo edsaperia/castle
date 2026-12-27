@@ -264,6 +264,8 @@ for (const [wide, high] of [[844, 390], [390, 844]]) {
   own.on('pageerror', (error: Error) => errors.push(error.message));
   await own.goto('http://localhost:4396/castle/?minigame=fit&round=1&seed=6');
   await own.waitForFunction(() => (window as any).castleChecks?.minigames.playing?.run.time > 0.1, null, limit);
+  // The eye is where Mouse's head is, so nothing of Mouse is before the lock.
+  await own.waitForFunction(() => (window as any).castleChecks.fox().isDrawn === false, null, limit);
   if (wide > high) await picture('minigames-l1-the-lock', own);
   const finger = await own.context().newCDPSession(own);
   // The page is drawn 844 by 390 on both: turned a quarter clockwise on the upright one.

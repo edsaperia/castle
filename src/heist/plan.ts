@@ -81,7 +81,11 @@ export interface Beat {
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
-    watch?: Watch };
+    watch?: Watch;
+    /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
+    laid?: unknown;
+    /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
+    isRough?: true };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
