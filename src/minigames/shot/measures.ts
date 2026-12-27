@@ -35,7 +35,7 @@ export const ROPE = metres(1.3);
 /** What hangs swings to and fro in this long. */
 export const SWINGS_IN = 2.5;
 /** A hit nearer the middle than this share of the size is dead centre. */
-export const CENTRE = 0.4;
+export const CENTRE = 0.3;
 /** After the last hit, or the last bolt, it is over in this long. */
 export const LINGERS = 1.1;
 
@@ -59,9 +59,9 @@ export interface ShotRound {
 }
 
 export const SHOT: Readonly<Record<Round, ShotRound>> = {
-  1: { targets: ['lantern', 'lantern'], far: [metres(6), metres(8)], swing: 0, sway: degrees(1), breath: 3, spare: 3, shows: true },
+  1: { targets: ['lantern', 'lantern'], far: [metres(6), metres(8)], swing: metres(0.1), sway: degrees(1), breath: 3, spare: 3, shows: true },
   2: { targets: ['lantern', 'bell'], far: [metres(6.5), metres(10)], swing: metres(0.15), sway: degrees(1.3), breath: 2.7, spare: 3, shows: true },
-  3: { targets: ['lantern', 'lantern', 'bell'], far: [metres(7.5), metres(12)], swing: metres(0.26), sway: degrees(1.6), breath: 2.4, spare: 4, shows: false },
+  3: { targets: ['lantern', 'lantern', 'bell'], far: [metres(7.5), metres(12)], swing: metres(0.26), sway: degrees(1.6), breath: 2.4, spare: 4, shows: true },
   4: { targets: ['lantern', 'rope', 'bell'], far: [metres(8.5), metres(14)], swing: metres(0.34), sway: degrees(1.9), breath: 2.1, spare: 4, shows: false },
   5: { targets: ['lantern', 'rope', 'bell'], far: [metres(10), metres(17)], swing: metres(0.45), sway: degrees(2.3), breath: 1.8, spare: 3, shows: false },
 };
