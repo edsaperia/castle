@@ -64,7 +64,7 @@ Ed, 2026-12-27: "Once we have multiple character models we can cut between them 
 
 `signs.ts` hangs them once the beats' ways are known, for the forks those ways pass; `Plan.signs` holds them, `marksOf` gives them to the guide, and the lines are told again. The shield itself is `src/props/signShield.ts`.
 
-- The colours are red, blue, green, gold, black and white, dealt by the seed, no two alike in a room.
+- The colours are red, blue, green, gold, black and white, dealt by the seed (`signColours.ts`). Two in one room always differ in how light they look, by 12 at least of the 100 from black to white, by day and by candlelight, to usual eyes and to those that cannot tell red from green. So red and blue, which are as light as each other, never hang in one room.
 - A sign hangs on flat, bare wall, so much nearer its own way out than any other (1 m) that nobody can take it for another's, 1.2 m from the next sign, and clear of the castle's own arms, which have shields too.
 - One by a wrong way out, which the words never name, need only be nearest to its own.
 - The player must be able to see all of it without looking far up or down: on coming in, a step or two inside, or from the floor before the way out.

@@ -12,10 +12,8 @@ import { EYE_HEIGHT } from '../player/measures';
 import { createRng } from '../rng';
 import { exitsOf, turningsOf, type Exit, type Guide, type Spot, type Turning } from './guide';
 import type { PlanRoute } from './plan';
+import { areUnlike, SIGN_COLOURS, type SignColour } from './signColours';
 
-/** The colours, which a player can tell apart across a dim room, and the words for them. */
-export const SIGN_COLOURS = ['red', 'blue', 'green', 'gold', 'black', 'white'] as const;
-export type SignColour = (typeof SIGN_COLOURS)[number];
 /** How large a sign is, in grid units: 48 by 60 cm. */
 export const SIGN = { width: 0.24, height: 0.3 } as const;
 
@@ -146,7 +144,7 @@ export function signsFor(dressed: DressedCastle, guide: Guide, level: Partial<Ra
     const here = signs.filter((sign) => sign.room === room && sign.floor === floor);
     if (here.some(({ to, door }) => isSame({ to, ...door }, exit))) return;
     const rng = createRng([...`${seed} ${room} ${floor}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) | 0, 7));
-    const colour = SIGN_COLOURS.map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one).find((one) => here.every((sign) => sign.colour !== one));
+    const colour = SIGN_COLOURS.map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one).find((one) => here.every((sign) => areUnlike(sign.colour, one)));
     const others = exitsOf(guide.storeys, room, floor, guide.graph).filter((other) => !isSame(other, exit));
     const place = colour && placeBy(guide, rays, hung, here, room, floor, exit, others, spot, isNamed ? NAMED : UNNAMED);
     if (!place) return;

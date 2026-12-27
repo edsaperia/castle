@@ -8,11 +8,12 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { exitsOf, linesAlong, turningsOf, wayOut, type Guide } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
-import { SIGN, SIGN_COLOURS, signsFor, type Sign } from '../src/heist/signs';
+import { areUnlike, LIGHTER, lightnesses, SIGN_COLOURS, SIGN_PAINTS } from '../src/heist/signColours';
+import { SIGN, signsFor, type Sign } from '../src/heist/signs';
 import type { Level } from '../src/player/level';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { SHIELD_COLOURS, signShield } from '../src/props/signShield';
+import { signShield } from '../src/props/signShield';
 
 /** Castles as the page rolls them. */
 describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed) => {
@@ -46,7 +47,7 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   it('are by wrong ways out too, in colours unlike each other within a room', () => {
     // Never one alone, which would mark the right door without a word.
     for (const own of roomed()) expect(own.length).toBeGreaterThan(1);
-    for (const own of roomed()) expect(new Set(own.map(({ colour }) => colour)).size).toBe(own.length);
+    for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(areUnlike(a.colour, b.colour), `${a.colour} and ${b.colour}`).toBe(true)));
   });
 
   it('are nearer their own way out than any other, and those the words name much nearer', () => {
@@ -137,7 +138,30 @@ describe('the shield of a sign', () => {
     }
   });
 
-  it('has a colour of its own for each word', () => {
-    expect(new Set(SIGN_COLOURS.map((colour) => SHIELD_COLOURS[colour])).size).toBe(SIGN_COLOURS.length);
+});
+
+describe('the colours of the signs', () => {
+  it('look as light as they should: white 100, black near 0, and red darker to eyes without the cones for red', () => {
+    // In daylight white is 100 to all eyes; by candlelight, which is orange, a little less to some.
+    for (const one of lightnesses(0xffffff).slice(0, 3)) expect(one).toBeCloseTo(100, 0);
+    for (const one of lightnesses(0xffffff)) expect(one).toBeGreaterThan(90);
+    for (const one of lightnesses(0x000000)) expect(one).toBe(0);
+    // The usual figure for pure red in daylight is 53.
+    const [usual, withoutRed] = lightnesses(0xff0000);
+    expect(usual).toBeCloseTo(53.2, 0);
+    expect(withoutRed).toBeLessThan(usual - 5);
+  });
+
+  it('hold a pair apart by lightness, not by hue', () => {
+    // As the signs first were painted: red and green that are alike to eyes that lack the cones for either.
+    const [red, green] = [lightnesses(0xb81c1c), lightnesses(0x1c9440)];
+    expect(Math.min(...red.map((one, i) => Math.abs(one - green[i])))).toBeLessThan(LIGHTER);
+    for (const colour of SIGN_COLOURS) expect(areUnlike(colour, colour)).toBe(false);
+  });
+
+  it('leave enough that differ for a room with five signs', () => {
+    const most = (chosen: typeof SIGN_COLOURS): number => Math.max(chosen.length, ...SIGN_COLOURS.filter((one) => chosen.every((other) => areUnlike(one, other))).map((one) => most([...chosen, one])));
+    expect(most([])).toBeGreaterThanOrEqual(5);
+    expect(new Set(Object.values(SIGN_PAINTS)).size).toBe(SIGN_COLOURS.length);
   });
 });

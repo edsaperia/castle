@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { heistInPlay } from '../../heist/live';
 import { LOOT } from '../../heist/loot';
+import { SIGN_PAINTS } from '../../heist/signColours';
 import type { Sign } from '../../heist/signs';
 import type { ThingKind } from '../../play/carry';
 import { playStage } from '../../play/stage';
 import { thingShape } from '../../props/playThings';
-import { SHIELD_COLOURS, signShield } from '../../props/signShield';
+import { signShield } from '../../props/signShield';
 import { feature } from '../feature';
 
 const KINDS = (Object.keys(LOOT) as ThingKind[]).filter((kind) => kind !== 'Crown');
@@ -47,7 +48,7 @@ export const heist = feature({
       signs.slice(0, MOST_SIGNS).forEach((sign, i) => {
         turned.makeRotationY(sign.turn).setPosition(sign.at.x, sign.at.y, sign.at.z);
         for (const mesh of shields) mesh.setMatrixAt(i, turned);
-        shields[0].setColorAt(i, colour.set(SHIELD_COLOURS[sign.colour]));
+        shields[0].setColorAt(i, colour.set(SIGN_PAINTS[sign.colour]));
       });
       for (const mesh of shields) {
         mesh.count = Math.min(signs.length, MOST_SIGNS);

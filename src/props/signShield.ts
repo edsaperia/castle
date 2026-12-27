@@ -2,11 +2,8 @@
 // shapes, so that all the faces are one draw, each in its colour, and all the rims another.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SIGN, type SignColour } from '../heist/signs';
+import { SIGN } from '../heist/signs';
 import { metres } from '../scale';
-
-/** As they are painted: strong, for they are seen by candlelight, which is orange. */
-export const SHIELD_COLOURS: Record<SignColour, number> = { red: 0xb81c1c, blue: 0x1f55d6, green: 0x1c9440, gold: 0xe8a818, black: 0x17171a, white: 0xf4f2ec };
 
 /** A heater shield's outline, its middle at 0, 0, at a share of its size. */
 function outline(share: number): THREE.Shape {
