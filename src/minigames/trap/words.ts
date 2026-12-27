@@ -16,11 +16,11 @@ export function saysNow({ happenings, time, cursor, isPegging }: TrapRun): strin
   if (latest('far')) return 'Too far to reach. One beside those you know.';
   if (latest('pegged')) return 'That one’s pegged. Hold it to take the peg out.';
   if (latest('shows')) return 'The one that shines sounds solid.';
-  if (isPegging) return 'Pegs in hand: tap the false ones, then the pouch again.';
+  if (isPegging) return 'Pegs in hand. Tap the pouch to put them by.';
   const steps = happenings.filter(({ kind }) => kind === 'steps').length;
-  if (steps === 0 && !has('pegs')) return time % 9 < 5 ? 'A number counts the false ones in the eight round it.' : cursor === undefined ? 'Tap a stone that must be sound.' : 'Space tries a stone, R pegs it.';
+  if (steps === 0 && !has('pegs')) return time % 9 < 5 ? 'A number: the false ones in the eight round it.' : cursor === undefined ? 'Tap a stone that must be sound.' : 'Space tries a stone, R pegs it.';
   if (!has('pegs')) return cursor === undefined ? 'Hold a stone to peg it as false.' : 'R pegs a stone as false.';
-  if (!has('sweeps')) return cursor === undefined ? 'All of a number’s false ones pegged? Tap the number.' : 'All of a number’s false ones pegged? Space on the number.';
+  if (!has('sweeps')) return cursor === undefined ? 'All its false ones pegged? Tap a number.' : 'All its false ones pegged? Space on a number.';
   return undefined;
 }
 

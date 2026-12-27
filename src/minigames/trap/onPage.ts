@@ -106,4 +106,8 @@ export const trap: Minigame = {
     const floor = place && layFloor(place.board, round, seed);
     return place && floor && crossing(place, floor, castle.level);
   },
+  beginLaid({ level }, laid) {
+    const { place, floor } = laid as { place: TrapPlace; floor: TrapFloor };
+    return crossing(place, floor, level);
+  },
 };

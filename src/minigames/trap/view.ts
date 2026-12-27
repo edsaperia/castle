@@ -17,7 +17,7 @@ const [KNEE, KEPT, OVER] = [metres(0.45), metres(2.2), metres(8)];
 const THICK = metres(0.09);
 /** A stone nobody has trodden on stands so much higher than one that is chalked. */
 const PROUD = metres(0.05);
-const COLOURS = { unknown: 0x8f8576, known: 0xf2ead8, locked: 0xf2d999, held: 0xd9b06a, peg: 0xc23b2b, shown: 0xffd27a } as const;
+const COLOURS = { unknown: 0x857b6c, known: 0xfff6e6, locked: 0xf2d999, held: 0xd9b06a, peg: 0xc23b2b, shown: 0xffd27a } as const;
 /** As those who have played the classic know them, but for chalk on pale stone. */
 const NUMBERS = ['#2f63b8', '#2f7d3c', '#c0352b', '#5b3590', '#8a4a1d', '#1f7f86', '#3a3a3a', '#777777'];
 
@@ -68,7 +68,7 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
   const frame = add(new THREE.Mesh(keep(new THREE.RingGeometry(STONE * 0.6, STONE * 0.7, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }))));
   const glow = keep(new THREE.MeshLambertMaterial({ color: 0x8a5a34, emissive: 0x3a2412 }));
   const pouch = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(STONE * 0.62, STONE * 0.5, STONE * 0.22, 12)), glow));
-  const lamp = add(new THREE.PointLight(0xffdcae, 4 * (board.wide / 9) ** 2, 0, 2));
+  const lamp = add(new THREE.PointLight(0xffdcae, 5.5 * (board.wide / 9) ** 2, 0, 2));
   const middle = stoneAt(ground, (board.wide - 1) / 2, (board.high - 1) / 2);
   lamp.position.set(middle.x, middle.y + 1.7 * (board.wide / 9), middle.z);
   const under = add(new THREE.Mesh(keep(new THREE.CircleGeometry(metres(60), 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x16130f }))));
@@ -79,7 +79,7 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
   const lever = add(new THREE.Group());
   lever.add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.12), metres(1.15), metres(0.12)).translate(0, metres(0.57), 0)), iron), new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.17), 14, 10).translate(0, metres(1.2), 0)), red));
   const [matrix, spot, lie, size, colour] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Color()];
-  stones.forEach((stone, i) => { const { x, y, z } = at(stone); bed.setMatrixAt(i, matrix.compose(spot.set(x, y + 0.003, z), upright, size)); });
+  stones.forEach((stone, i) => { const { x, y, z } = at(stone); bed.setMatrixAt(i, matrix.compose(spot.set(x, y + PROUD, z), upright, size)); });
   let clock = 0;
 
   return {

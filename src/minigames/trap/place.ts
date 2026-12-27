@@ -12,6 +12,8 @@ import { STONE, TO_EACH } from './measures';
 
 export interface TrapPlace { readonly ground: PushFloor; readonly board: Board; readonly close: View }
 
+/** Mouse's own height, under which a stone has to be clear. */
+const HEAD = metres(1.2);
 /** Behind Mouse's shoulder: so far back at most, so high, and looking down so much. */
 const CLOSE = { back: metres(1.8), high: metres(1.25), pitch: -0.32 } as const;
 
@@ -29,20 +31,22 @@ export function stoneOn({ origin, right, away }: PushFloor, { wide, high, open }
   return column >= 0 && row >= 0 && column < wide && row < high && open[stone] ? stone : undefined;
 }
 
-export function boardOn(ground: PushFloor): Board {
+export function boardOn(ground: PushFloor, level: Pick<OpenCastle['level'], 'nearest'>): Board {
   const [wide, high] = [Math.floor(ground.width * TO_EACH), Math.floor(ground.height * TO_EACH)];
   const open = new Uint8Array(wide * high);
   for (let row = 0; row < high; row++) for (let column = 0; column < wide; column++) {
     // A stone may lie over two squares each way, all of which have to be clear.
     const over = [column, column + 1 - 1e-6].flatMap((c) => [row, row + 1 - 1e-6].map((r) => Math.floor(r / TO_EACH) * ground.width + Math.floor(c / TO_EACH)));
-    open[row * wide + column] = over.every((square) => ground.open[square]) ? 1 : 0;
+    // Where four squares meet, something may stand that is in none of them.
+    const { x, y, z } = stoneAt(ground, column, row);
+    open[row * wide + column] = over.every((square) => ground.open[square]) && !level.nearest(x, z, y + metres(0.08), y + HEAD, STONE * 0.45) ? 1 : 0;
   }
   return { wide, high, open };
 }
 
-export function trapPlaceIn({ dressed: { storeys, workRooms }, level }: OpenCastle, round: Round, seed: number, room?: string): TrapPlace | undefined {
+export function trapPlaceIn({ dressed: { storeys, workRooms }, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number, room?: string): TrapPlace | undefined {
   const ground = pushFloorIn(storeys, workRooms, level, round, seed, room);
-  return ground && { ground, board: boardOn(ground), close: ground.close };
+  return ground && { ground, board: boardOn(ground, level), close: ground.close };
 }
 
 /** Low behind Mouse on a stone, looking the way it is to cross, as far back as the room lets it. */
