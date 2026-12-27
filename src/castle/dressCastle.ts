@@ -9,6 +9,7 @@ import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, 
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
 import { chapelRooms } from './chapel';
+import { chooseClimbWindow, isUnderIt, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
 import { cloisterArches } from './cloisters';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
@@ -68,6 +69,8 @@ export interface Shell {
   readonly standing: readonly Point[];
   /** Where slits and ivy are on the outside walls, and whatever else keeps a banner off. */
   readonly onWalls: readonly OnWall[];
+  /** The window that a heist's climber comes in by, and the wall under it, if the castle has one that will do. */
+  readonly climbTo?: ClimbWindow;
 }
 
 /** A castle with its walls, its roofs and all that its features have made, each under the feature's name. */
@@ -95,6 +98,8 @@ const PATCH = 3.6;
 const DOWN_A_WELL = 1.5;
 /** The foot of a sunken hall's windows, which are high over its own floor. */
 const JUST_OVER_GROUND = 0.3;
+/** The open window that a heist's climber comes in by, over its room's floor. */
+const CLIMBED_TO = { sill: 0.5, top: 1.6 } as const;
 const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };
 /** The shares of towers that have lost their spires, and of wall-tops that are broken. */
 const BROKEN_TOWERS = 0.13;
@@ -122,6 +127,7 @@ class Dresser {
   private readonly windowHoles = new Map<string, { hole: Hole; window: CastleWindow }>();
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
   private readonly plan: FloorPlan;
+  private readonly climbTo: ClimbWindow | undefined;
   /** The vaults and corbels under what is carried over open space, by `floor cell` of the storey they are in. */
   private readonly undersides = new Map<string, readonly Facet[]>();
   /** The light wells, by the cell they are in. */
@@ -156,8 +162,15 @@ class Dresser {
       for (const { floor, cells, facets } of vaults?.({ plan: whole, storeys: this.storeys }) ?? []) for (const id of cells) this.undersides.set(`${floor} ${id}`, facets);
     }
     this.chapel = chapelRooms(this.plan, this.storeys).candidates[0]?.id;
+    this.climbTo = chooseClimbWindow(this.storeys, this.roofs, (room, cell, i) => {
+      const side = cell.sides[i];
+      return !this.isBlind(this.storeys, room.floor, cell.id, i) && !this.hasWay(room.floor, cell.id, side) && !this.along.isAlong(this.storeys, room.floor, cell.id, i)
+        && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
+    });
     this.chooseWindows();
     this.castle = this.building();
+    // No banner hangs over the wall that is climbed.
+    if (this.climbTo) this.onWalls.push(this.climbTo.wall);
   }
 
   dress(): DressedCastle {
@@ -186,9 +199,9 @@ class Dresser {
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
     bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
-    const { windows, roofs, workRooms, wideCeilings, standing, onWalls } = this.castle;
+    const { windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo } = this.castle;
     return {
-      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls,
+      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo,
       plan: this.whole, storeys, rooms, roomNumbers, outside,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       propLight: Object.fromEntries(props.map(({ name, light }) => [name, light()])),
@@ -214,7 +227,7 @@ class Dresser {
       addOutside: (name, maker) => { this.patches.set(name, maker); },
       takeWall: (stretch) => { this.onWalls.push(stretch); },
       standOnGround: (at) => { this.standing.push(at); },
-      windows: this.windows, roofs: this.roofs, blind: this.blind, standing: this.standing, onWalls: this.onWalls,
+      windows: this.windows, roofs: this.roofs, blind: this.blind, climbTo: this.climbTo, standing: this.standing, onWalls: this.onWalls,
       wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
     };
   }
@@ -291,7 +304,6 @@ class Dresser {
   private chooseWindows() {
     const { storeys, plan } = this;
     // Who comes in from above has a window to come in by.
-    const climbedTo = new Set((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.asked.wayIn === 'by a window' ? [stop.room] : [])));
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
     for (const room of plan.rooms) {
       if (room.openToSky || room.kind === 'cloister') continue;
@@ -306,8 +318,9 @@ class Dresser {
       for (const id of room.cells) {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
-          if (side.length < 0.99 || kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share)) return;
-          const covered = (floor: number) => (steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
+          const isClimbedTo = this.climbTo?.room === room.id && this.climbTo.cell === id && this.climbTo.side === i;
+          if (side.length < 0.99 || !isClimbedTo && (kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share))) return;
+          const covered = (floor: number) => (this.climbTo && isUnderIt(storeys, this.climbTo, floor, side) || steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
           const add = (floor: number, count: number, foot: number, highest: number) => {
@@ -322,7 +335,7 @@ class Dresser {
             }));
             if (point < (count > 1 ? 0 : foot) + width + 0.1) return;
             const [low, high] = [(floor - 1) * FLOOR + foot, (floor + count - 2) * FLOOR + point];
-            const window = { room: room.id, cell: id, side: i, floor, storeys: count, width, foot: low, top: high, tile: this.glassOf(room, `${id} ${i} ${floor}`, width, high - low), ...(climbedTo.has(room.id) && wayIn?.cell === id && wayIn.beyond === side.beyond && floor === room.floor ? { isOpen: true } : {}) };
+            const window = { room: room.id, cell: id, side: i, floor, storeys: count, width, foot: low, top: high, tile: this.glassOf(room, `${id} ${i} ${floor}`, width, high - low), ...(isClimbedTo ? { isOpen: true } : {}) };
             this.windows.push(window);
             const springing = point - (width * Math.sqrt(3)) / 2;
             const holes: Hole[] = count === 1 ? [{ width, springing, top: point, sill: foot }] : [
@@ -330,6 +343,10 @@ class Dresser {
             ];
             holes.forEach((hole, k) => this.windowHoles.set(`${floor + k} ${id} ${i}`, { hole, window }));
           };
+          if (isClimbedTo) {
+            add(room.floor, 1, CLIMBED_TO.sill, CLIMBED_TO.top);
+            return;
+          }
           for (let floor = room.floor; floor <= top; floor++) {
             // A window stands clear of any roof below it, if that leaves it enough height.
             const low = covered(floor) > 0 ? covered(floor) + 0.12 : 0;

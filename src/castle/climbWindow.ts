@@ -1,0 +1,157 @@
+// The window that a heist's climber comes in by (docs/MINIGAMES.md, *The climb*): a high one, over a tall, straight wall
+// with open air before it. What stands before a wall (towers, spires, roofs) is only known once the stone is dressed, so it
+// is chosen then, among all the high rooms, for the shortest way on to the climber's first stop. Then the dressing opens
+// that window and keeps buttresses, banners and other windows off the wall below it.
+import { direction, distance, leftOf } from '../architecture/plan';
+import type { Room } from '../floorplan/floorPlan';
+import type { Point } from '../grid/grid';
+import type { OnWall } from './dressCastle';
+import { FLOOR, HALF_WALL } from './measures';
+import type { RoofCell } from './roofs';
+import { isRoom, type PlanCell, type Side, type Storeys } from './storeys';
+
+/** Lower than this, 12 m over the ground, it is not high. */
+const LOWEST = 4;
+/** Clear storeys of wall under it, open air straight out from it in grid units, and width of straight wall: the least that will do, and the most that is any better. */
+const CLEAR = { least: 2, most: 5 } as const;
+const AIR = { least: 2.4, most: 4.5, step: 0.35 } as const;
+const WIDE = { least: 2.3, most: 6, step: 0.1 } as const;
+/** No more cells than this from it to the first stop, about 90 m: the climb is the opening, and not a long walk after it. */
+const FURTHEST = 38;
+/** The least width of the wall it is in. */
+const LEAST_SIDE = 1.2;
+/** What stands so near a walkway's wall may be on the walkway. */
+const WALKWAY = 0.7;
+/** The wall is climbed no nearer than this to its ends, where another may stand out from it. */
+const ENDS = 0.2;
+/** The window's middle is so far from both ends of it. */
+const BESIDE = 0.5;
+/** What each is worth, in cells walked to the first stop. */
+const WORTH = { storey: 8, air: 2, wide: 1.5, room: 5 } as const;
+/** Not a window to come in by: outside, or no floor to drop on to. */
+const NOT_IN: ReadonlySet<Room['kind']> = new Set(['bridge', 'wallWalk', 'stairTower', 'straightStair', 'stairwell', 'topRoom', 'courtyard', 'cloister', 'gateHall']);
+
+export interface ClimbWindow {
+  readonly room: string;
+  readonly floor: number;
+  readonly cell: string;
+  readonly side: number;
+  /** The wall that is climbed, from its left end as seen from inside, up to the top of the window's storey. */
+  readonly wall: OnWall;
+}
+
+/** How many cells it is on foot from a room to every other, but not through the top room. */
+function walkFrom(storeys: Storeys, room: string): ReadonlyMap<string, number> {
+  const { plan, cells } = storeys;
+  const next = new Map<string, string[]>();
+  const join = (one: string, other: string) => {
+    for (const [a, b] of [[one, other], [other, one]]) next.set(a, [...(next.get(a) ?? []), b]);
+  };
+  for (const { floor, between: [one, other] } of plan.openings) join(`${floor} ${one}`, `${floor} ${other}`);
+  for (const { bottom, top } of plan.stairs) join(`${bottom.floor} ${bottom.cell}`, `${top.floor} ${top.cell}`);
+  const own = plan.rooms.find(({ id }) => id === room);
+  const steps = new Map<string, number>((own?.cells ?? []).map((cell) => [`${own!.floor} ${cell}`, 0]));
+  for (const [key, far] of steps) {
+    const [at, cell] = key.split(' ');
+    const floor = Number(at);
+    const here = storeys.at(floor, cell);
+    const beside = cells.get(cell)!.sides.flatMap(({ beyond }) => (beyond !== undefined && isRoom(here) && storeys.at(floor, beyond) === here ? [`${floor} ${beyond}`] : []));
+    for (const to of [...beside, ...(next.get(key) ?? [])]) {
+      if (steps.has(to)) continue;
+      const [f, c] = to.split(' ');
+      const there = storeys.at(Number(f), c);
+      if (isRoom(there) && there.kind !== 'topRoom') steps.set(to, far + 1);
+    }
+  }
+  return steps;
+}
+
+/** The best window to climb to in a castle whose heist has someone come in by one, if it has any that will do. `isFree` says whether a wall can have a window. */
+export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, isFree: (room: Room, cell: PlanCell, side: number) => boolean): ClimbWindow | undefined {
+  const { stops } = storeys.plan.critical ?? { stops: [] };
+  const who = stops.find(({ asked }) => asked.wayIn === 'by a window')?.asked.who;
+  const first = stops.find((stop) => stop.given && stop.asked.who === who && !stop.asked.wayIn);
+  if (who === undefined || !first?.given) return undefined;
+  const steps = walkFrom(storeys, first.room);
+  let best: { window: ClimbWindow; cost: number } | undefined;
+  for (const room of storeys.plan.rooms) {
+    if (room.floor < LOWEST || room.openToSky || NOT_IN.has(room.kind)) continue;
+    for (const id of room.cells) {
+      const far = steps.get(`${room.floor} ${id}`);
+      if (far === undefined || far > FURTHEST) continue;
+      const cell = storeys.cells.get(id)!;
+      cell.sides.forEach((side, i) => {
+        if (side.length < LEAST_SIDE || !isFree(room, cell, i)) return;
+        const found = wallBelow(storeys, roofs, room.floor, side);
+        if (!found) return;
+        const { clear, air, wall } = found;
+        const wide = distance(wall.from, wall.to);
+        const cost = far - WORTH.storey * clear - WORTH.air * air - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0);
+        if (!best || cost < best.cost - 1e-9) best = { window: { room: room.id, floor: room.floor, cell: id, side: i, wall }, cost };
+      });
+    }
+  }
+  return best?.window;
+}
+
+/** Whether a balcony, or a stair up a wall, is at a place in the open on a floor. */
+const isAtWalkway = ({ plan: { walkways } }: Storeys, one: number, at: Point) => walkways.some(({ kind, floor, sides }) =>
+  (kind === 'outsideStair' ? one <= floor : one === floor) && sides.some(({ edge: [from, to] }) => {
+    const along = direction(from, to);
+    const s = Math.max(0, Math.min(distance(from, to), (at[0] - from[0]) * along[0] + (at[1] - from[1]) * along[1]));
+    return Math.hypot(from[0] + along[0] * s - at[0], from[1] + along[1] * s - at[1]) < WALKWAY;
+  }));
+
+/** The plain wall under and beside a side of a high room, if it is one to climb. */
+function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side): { clear: number; air: number; wall: OnWall } | undefined {
+  const along = direction(from, to);
+  const inwards = leftOf(along);
+  const place = (s: number, out: number): Point => [from[0] + along[0] * s - inwards[0] * out, from[1] + along[1] * s - inwards[1] * out];
+  const isOpen = (one: number, at: Point) => {
+    const cell = storeys.cellAt(...at);
+    return storeys.at(one, cell) === undefined && !roofs.has(`${one} ${cell}`) && !isAtWalkway(storeys, one, at);
+  };
+  const hasAir = (one: number, s: number) => [0.35, 0.8, 1.2, 1.6, 2, AIR.least].every((out) => isOpen(one, place(s, out)));
+  /** Whether there is wall on a floor so far along it, with air before it. */
+  const isWall = (one: number, s: number) => {
+    const inside = storeys.at(one, storeys.cellAt(...place(s, -HALF_WALL - 0.15)));
+    return (inside === 'solid' || isRoom(inside) && !inside.openToSky) && hasAir(one, s);
+  };
+  const middle = length / 2;
+  if (!hasAir(floor, middle)) return undefined;
+  let clear = 0;
+  while (clear < CLEAR.most && floor - clear > 1 && isWall(floor - clear - 1, middle)) clear++;
+  if (clear < CLEAR.least) return undefined;
+  const floors = Array.from({ length: CLEAR.least + 1 }, (_, i) => floor - i);
+  let air: number = AIR.most;
+  for (const one of floors) for (let out = AIR.step; out < air; out += AIR.step) if (!isOpen(one, place(middle, out))) air = out;
+  if (air < AIR.least) return undefined;
+  const reach = (way: 1 | -1) => {
+    let s = middle;
+    while (Math.abs(s + way * WIDE.step - middle) <= WIDE.most / 2 + 1 && hasAir(floor, s + way * WIDE.step) && floors.slice(1).every((one) => isWall(one, s + way * WIDE.step))) s += way * WIDE.step;
+    return s;
+  };
+  const [near, end] = [reach(-1) + ENDS, reach(1) - ENDS];
+  if (end - near < WIDE.least || Math.min(middle - near, end - middle) < BESIDE) return undefined;
+  return { clear, air, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - clear) * FLOOR, high: floor * FLOOR } };
+}
+
+/** Whether a side of a cell is right under the window that is climbed to: there is no other window in that part of the wall. */
+export function isUnderIt(storeys: Storeys, { cell, side, floor: top, wall: { low } }: ClimbWindow, floor: number, { from, to }: Pick<Side, 'from' | 'to'>): boolean {
+  const own = storeys.cells.get(cell)!.sides[side];
+  const middle = ([ax, ay]: Point, [bx, by]: Point): Point => [(ax + bx) / 2, (ay + by) / 2];
+  return floor < top && floor * FLOOR > low && distance(middle(from, to), middle(own.from, own.to)) < 0.3;
+}
+
+/** Whether something that goes from one place in plan to another, between two heights, stands before the wall that is climbed or its window. */
+export function isBeforeClimb({ wall }: ClimbWindow, from: Point, to: Point, low: number, high: number): boolean {
+  if (high <= wall.low || low >= wall.high) return false;
+  const along = direction(wall.from, wall.to);
+  const inwards = leftOf(along);
+  const length = distance(wall.from, wall.to);
+  return [0, 0.25, 0.5, 0.75, 1].some((share) => {
+    const [dx, dy] = [from[0] + (to[0] - from[0]) * share - wall.from[0], from[1] + (to[1] - from[1]) * share - wall.from[1]];
+    const [s, out] = [dx * along[0] + dy * along[1], -(dx * inwards[0] + dy * inwards[1])];
+    return s > -0.4 && s < length + 0.4 && out > -0.1 && out < AIR.most;
+  });
+}

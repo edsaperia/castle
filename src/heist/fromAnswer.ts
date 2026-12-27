@@ -127,7 +127,9 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     const by = (find: Parameters<typeof beatIn>[5]) => (hasThing ? beatIn(making, walker, place, 'pick up', stop.who, find, stop.round) : undefined)
       ?? beatIn(making, walker, place, 'walk', stop.who, find, stop.round);
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
-    const way = critical!.ways.find(({ asked }) => asked.to === stop.id);
+    // The way given from their way in is no use to one who came in elsewhere: the dressing chooses the window climbed to.
+    const isElsewhere = (from: string) => played.every((one) => one.asked.id !== from) && !critical!.stops.some((one) => one.given && one.asked.id === from && one.room === graph.room[walker.at]);
+    const way = critical!.ways.find(({ asked }) => asked.to === stop.id && !isElsewhere(asked.from));
     let made: ReturnType<typeof by>;
     if (way?.given) {
       const allowed = new Set(way.rooms);

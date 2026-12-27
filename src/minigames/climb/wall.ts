@@ -2,7 +2,8 @@
 // place on it is `u` along it, to the right as one faces it, and `v` up, both in grid units; `at` gives it back in the
 // drawing's coordinates. What stands on the wall (windows, ledges, buttresses) is found by trying the castle's own stone,
 // so nothing here has to know how the wall was built.
-import { direction, leftOf } from '../../architecture/plan';
+import { direction, distance, leftOf } from '../../architecture/plan';
+import type { ClimbWindow } from '../../castle/climbWindow';
 import { pointKey, isRoom, type Storeys } from '../../castle/storeys';
 import type { Point } from '../../grid/grid';
 import type { Level } from '../../player/level';
@@ -43,7 +44,6 @@ export interface ClimbWall {
 export const SQUARE = metres(0.25);
 /** Narrower than this, and there is no choice of way up. */
 const NARROWEST = metres(6);
-const NARROW = metres(4.6);
 const WIDEST = metres(14);
 /** A corner sharper than this hides what is round it. */
 const SHARPEST = (50 * Math.PI) / 180;
@@ -189,17 +189,12 @@ const coversOn = (covers: readonly Cover[], { left, right }: Stretch) => {
   return covers.filter(({ at, width }) => Math.hypot(at[0] - x, at[1] - y) < 0.9 + width / 2);
 };
 
-/** An open window, as far as a climb to it goes: the open side that it is on, its sill's height and the floor of its room. */
-export interface OpenWindow { readonly cell: string; readonly side: number; readonly floor: number; readonly foot: number }
-
 /** A window is climbed to over so much of its wall, at the most and at the least, and from so far over whatever is below. */
 const RISE = metres(10.4);
 const LEAST_RISE = metres(6.8);
 const OVER_ROOFS = metres(0.6);
 /** The free air wanted before a wall so high up, for a camera further off. */
 const HIGH_AIR = metres(9);
-/** The wall under a window is looked at so many storeys down. */
-const STOREYS_UNDER = 3;
 
 /** A run of wall looked at closely; undefined if it cannot be climbed. `sill` is the height of the window it is climbed to, if it is to one, and `at` where along it that is. */
 function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[], leaves: Leaves, window?: { sill: number; at: number; floor: number; low: number }): ClimbWall | undefined {
@@ -213,7 +208,8 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
   const walk = window ? window.sill : run[0].storeys * 2;
   const lowest = window ? Math.max(window.sill - RISE, window.low) : 0;
   // The wall's face is half its thickness out from the plan's line: found where most of it is.
-  const depths = pieces.flatMap((piece) => [0.2, 0.33, 0.6, 0.78].map((share) => lowest + share * (walk - lowest)).map((v) => proudAt(level, pieces, piece.start + piece.length / 2, v) ?? 0)).sort((a, b) => a - b);
+  const places = window ? [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((share) => share * width) : pieces.map((piece) => piece.start + piece.length / 2);
+  const depths = places.flatMap((u) => [0.2, 0.33, 0.6, 0.78].map((share) => lowest + share * (walk - lowest)).map((v) => proudAt(level, pieces, u, v) ?? 0)).sort((a, b) => a - b);
   const face = depths[depths.length >> 1];
   pieces = pieces.map((piece) => ({ ...piece, from: [piece.from[0] + piece.out[0] * face, piece.from[1] + piece.out[1] * face] }));
 
@@ -301,48 +297,15 @@ function topAt(level: Level, pieces: readonly Piece[], { sill, at, floor }: { si
   return undefined;
 }
 
-/** The wall under an open window, if it can be climbed: as wide as it is straight, up to a climb's width. */
-export function wallUnder(storeys: Storeys, level: Level, { cell, side, floor, foot }: OpenWindow, { covers, leaves }: OnThem): ClimbWall | undefined {
+/** The wall under a castle's open window (`src/castle/climbWindow.ts`), if it can be climbed. `sill` is the window's own height and `at` its middle in plan. */
+export function wallUnder(level: Level, { wall: { from, to, low }, floor }: Pick<ClimbWindow, 'wall' | 'floor'>, sill: number, at: Point, { covers, leaves }: OnThem): ClimbWall | undefined {
   if (!level.cast) return undefined;
-  const { beyond, from, to } = storeys.cells.get(cell)!.sides[side];
-  const floors = Array.from({ length: STOREYS_UNDER }, (_, i) => floor - 1 - i).filter((one) => one > 0);
-  // Every side of an open cell that has the building's wall on it, and air before it, all the way down.
-  const all = [...storeys.cells.values()].flatMap((open) => (floors.some((one) => storeys.at(one, open.id) !== undefined) ? [] : open.sides.flatMap((own): Stretch[] => {
-    const isWall = floors.every((one) => {
-      const stand = storeys.standing(one, open.id, own);
-      return stand.kind === 'wall' && !stand.opening;
-    });
-    if (!isWall) return [];
-    const way = direction(own.to, own.from);
-    return [{ left: own.to, right: own.from, length: own.length, way, out: leftOf([-way[0], -way[1]]), storeys: floors.length }];
-  })));
-  const isOwn = ({ left, right }: Stretch) => [from, to].every((end) => [left, right].some((one) => pointKey(one) === pointKey(end)));
-  const run = runs(all).find((one) => one.some(isOwn));
-  if (!run || beyond === undefined) return undefined;
-  const k = run.findIndex(isOwn);
-  // How far down each side of it is open air before it, for the camera, and no lower than what lies at its foot.
-  const lows = run.map((one) => {
-    const pieces = [{ start: 0, length: one.length, from: one.left, right: one.way, out: one.out }];
-    const isOpen = (v: number) => [0.15, 0.5, 0.85].every((share) => {
-      const { x, y, z, yaw } = placeOn({ pieces }, one.length * share, v, FURTHEST_OUT + metres(0.2));
-      return !level.cast!(x, y, z, Math.sin(yaw), 0, Math.cos(yaw), LEAST_AIR + SPARE);
-    });
-    let low = foot + metres(0.5);
-    while (low > foot - RISE && isOpen(low - metres(0.5))) low -= metres(0.5);
-    return low;
-  });
-  const isClear = (i: number) => lows[i] <= foot - LEAST_RISE;
-  if (!isClear(k)) return undefined;
-  // As much of the run as a climb wants, with the window near its middle.
-  let [first, last] = [k, k];
-  const widthOf = (a: number, b: number) => run.slice(a, b + 1).reduce((sum, { length }) => sum + length, 0);
-  for (;;) {
-    const sides = [[first - 1, last], [first, last + 1]].filter(([a, b]) => a >= 0 && b < run.length && isClear(a) && isClear(b) && widthOf(a, b) <= WIDEST);
-    if (!sides.length) break;
-    [first, last] = sides.sort((x, y) => Math.abs(widthOf(x[0], k - 1) - widthOf(k + 1, x[1])) - Math.abs(widthOf(y[0], k - 1) - widthOf(k + 1, y[1])))[0];
-  }
-  if (widthOf(first, last) < NARROW) return undefined;
-  return survey(level, run.slice(first, last + 1), covers, leaves, { sill: foot, at: widthOf(first, k - 1) + run[k].length / 2, floor: (floor - 1) * 2, low: Math.max(...lows.slice(first, last + 1)) });
+  const [length, way] = [distance(from, to), direction(from, to)];
+  const [left, right] = [from, to];
+  // Its inside is on the left as one goes along it, which is ahead of one who faces it.
+  const [ix, iy] = leftOf(way);
+  const along = (at[0] - left[0]) * way[0] + (at[1] - left[1]) * way[1];
+  return survey(level, [{ left, right, length, way, out: [-ix, -iy], storeys: 0 }], covers, leaves, { sill, at: along, floor: (floor - 1) * 2, low });
 }
 
 /** Part of a run no wider than a climb wants. */

@@ -21,7 +21,7 @@ const M = metres(1);
 function drawn(holds: readonly (readonly [HoldKind, number, number])[], round: Round = 2): Climb {
   const wall = flatWall();
   const [, u, v] = holds.at(-1)!;
-  return { wall, round, seed: 1, length: 1, top: { ...wall.tops[0], u: u * M, v: v * M }, holds: holds.map(([kind, u, v]): Hold => ({ kind, u: u * M, v: v * M, isOnWay: true })) };
+  return { wall, round, seed: 1, length: 1, starts: 0, top: { ...wall.tops[0], u: u * M, v: v * M }, holds: holds.map(([kind, u, v]): Hold => ({ kind, u: u * M, v: v * M, isOnWay: true })) };
 }
 const RIGHT = { ...NOTHING_ASKED, right: 1 };
 const LEAP: Asked = { ...RIGHT, press: true };

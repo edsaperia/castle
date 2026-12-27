@@ -54,7 +54,7 @@ type Laid = { -readonly [K in keyof Hold]: Hold[K] };
 /** A wall one storey high has no room to swing. */
 const SWING_ROOM = metres(4);
 /** Under a window the wall may be narrow, and the legs with it. */
-const LEAST_LEG = metres(2.2);
+const LEAST_LEG = metres(1.7);
 /** The last leg is so far under the top. */
 const LAST_RISE = metres(1.95);
 /** The way goes to and fro across the wall in legs, one so far over the last that not even a clean spring goes from one to the next. */
@@ -114,7 +114,11 @@ function tryWay(wall: ClimbWall, own: ClimbRound, top: Top, rng: Rng): { holds: 
       }
     }
     if (!isTurning && room < LEAP * 0.5) {
-      if (swingLegs.has(leg)) return undefined;
+      if (swingLegs.has(leg)) {
+        // A window may be over a wall with no room for one.
+        if (wall.goal !== 'window') return undefined;
+        swingLegs.delete(leg);
+      }
       // Up to the next leg, or to the top.
       leg = Math.min(legs - 1, leg + 1);
       level = Math.min(level + apart, top.v - metres(0.5));
