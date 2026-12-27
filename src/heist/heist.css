@@ -11,6 +11,13 @@
   color: #faf7f0;
   font: 15px/1.35 Georgia, 'Times New Roman', serif;
   text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+  transition: opacity 0.8s;
+}
+
+/* On the road, after a few seconds: the walk up is the castle's to show. */
+#heist.faded {
+  opacity: 0;
+  pointer-events: none;
 }
 
 #heist[hidden],

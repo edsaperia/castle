@@ -1,7 +1,8 @@
 // The things a heist's plan asks the player to pick up (src/heist/), drawn where the plan says they are while a heist is
-// on, and gone once taken. The crown is the castle's own, on its stand.
+// on, and gone once taken. The crown is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
 import { heistInPlay } from '../../heist/live';
+import { playStage } from '../../play/stage';
 import { thingShape } from '../../props/playThings';
 import { feature } from '../feature';
 
@@ -34,6 +35,9 @@ export const heist = feature({
           mesh.setMatrixAt(mesh.count++, place.makeTranslation(at.x, at.y, at.z));
         }
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
+        // The crown is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
+        // the prototypes' in the list, so this holds over their putting it back each picture.
+        if (play?.things.some(({ kind, isTaken }) => kind === 'Crown' && isTaken) && playStage.crownOnStand) playStage.crownOnStand.visible = false;
       },
       dispose() {
         for (const mesh of meshes.values()) {
