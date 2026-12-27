@@ -159,6 +159,9 @@ const OFFER_RISK = new URLSearchParams(globalThis.location?.search ?? '').has('c
 const CLOSE_BY = 1;
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
 
+/** How long a line of theirs is on the screen, in seconds, as the page has it. */
+const LINE_SHOWN = 3;
+
 /** How long a beat's place is said done, in seconds. */
 const ARRIVED = 2;
 
@@ -284,7 +287,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let prisoners = new Map<CrewName, number>();
   /** The one who has just been let out, until that is seen; what is still to be said; who has seen the player; and for how long there has been waving. */
   let freed: Freed | undefined;
-  let line: { words: string; who: CrewName } | undefined;
+  let lines: { words: string; who: CrewName }[] = [];
+  /** For how long the line just said is still on the screen, in seconds: the next waits for it, but for one that cannot wait. */
+  let lineLeft = 0;
+  const speak = (who: CrewName, words: string, isUrgent = false) => { [lines, lineLeft] = isUrgent ? [[{ who, words }], 0] : [[...lines, { who, words }], lineLeft]; };
   let seenBy = new Set<CrewName>();
   const whispered = new Set<CrewName>();
   let waved = 0;
@@ -315,7 +321,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     castle?.dungeon?.reset();
-    [prisoners, freed, line, seenBy, waved] = [new Map(), undefined, undefined, new Set(), 0];
+    [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
@@ -369,7 +375,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isHidden) { seenBy.delete(who); continue; }
       if (!seenBy.has(who)) waved = 0;
       seenBy.add(who);
-      if (!whispered.has(who)) line = { who, words: WHISPERS[who] };
+      if (!whispered.has(who)) speak(who, WHISPERS[who]);
       whispered.add(who);
     }
   }
@@ -383,7 +389,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const far = Math.hypot(dx, dy, dz);
     // What it stands on may be in the way of its foot, but no wall.
     if (far > CROWN_SEEN || castle.level.cast?.(x, y + 0.7, z, dx / far, dy / far, dz / far, far - 0.3) !== undefined) return;
-    [hasSeenCrown, line] = [true, { who: playing, words: LATER }];
+    hasSeenCrown = true;
+    speak(playing, LATER);
   }
 
   /** By the gaoler's table: whoever runs there rouses him, and whoever he sees then is had up, for so many seconds. */
@@ -391,7 +398,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const dungeon = castle?.dungeon;
     const gaoler = castle && gaolerOf(castle.dressed);
     if (!dungeon || !gaoler?.canWake || !playing || !castle) return;
-    if (!isWarned && room === dungeon.room) [isWarned, line] = [true, { who: playing, words: SLEEPER_SAYS.near }];
+    if (!isWarned && room === dungeon.room) {
+      isWarned = true;
+      speak(playing, SLEEPER_SAYS.near);
+    }
     const { x, y, z } = gaoler.body;
     const isClear = () => {
       const [dx, dy, dz] = [player.x - x, player.y + (player.crouching ? 0.3 : 0.55) - (y + 0.65), player.z - z];
@@ -400,10 +410,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     };
     const tells = sleeper.tick(seconds, gaoler, player, isClear);
     if (!tells) return;
-    line = { who: playing, words: SLEEPER_SAYS[tells] };
+    speak(playing, SLEEPER_SAYS[tells], true);
     if (tells !== 'sees') return;
     clock = { ...clock, elapsed: clock.elapsed + SLEEPER.costs };
-    if (isCounting) countdown = loseTime(countdown, SLEEPER.costs);
+    // Once the plan is blown there is no countdown to take it off.
+    if (!leaving?.isBlown) countdown = loseTime(countdown, SLEEPER.costs);
   }
 
   /** Whether a beat's minigame is still to be met: not once it is over, nor once they are in its room by some other way. */
@@ -909,8 +920,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return { x: door.x - Math.sin(door.yaw) * 0.03, y: door.y + 0.62, z: door.z - Math.cos(door.yaw) * 0.03 };
     },
     takeLine() {
-      const said = line;
-      line = undefined;
+      if (lineLeft > 0) return undefined;
+      const said = lines.shift();
+      if (said) lineLeft = LINE_SHOWN;
       return said;
     },
     open(next) {
@@ -928,6 +940,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     },
     advance(seconds, player, before) {
       seen = player;
+      lineLeft = Math.max(0, lineLeft - seconds);
       toSay = before ? { words: before, step: before } : undefined;
       const now = performance.now();
       const share = planningShare(now - drawnAt);
