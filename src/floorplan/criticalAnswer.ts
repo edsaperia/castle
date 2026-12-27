@@ -56,6 +56,11 @@ class RoomGraph {
     return { rooms: rooms.reverse(), passed: end.passed };
   }
 
+  /** The same for getting out, which may start in the top room itself. */
+  wayOut(from: string, to: string): { rooms: string[]; passed: number } | null {
+    return from === to ? { rooms: [from], passed: 0 } : this.way(from, to);
+  }
+
   private search(from: string, to: string | null, shut: ReadonlySet<string>) {
     const best = new Map<string, { passed: number; before: string | null }>([[from, { passed: 0, before: null }]]);
     const done = new Set<string>();
@@ -206,6 +211,19 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     return { asked: way, given: true, ...first, second: answer };
   };
 
+  /** One gets out over the wall wherever somebody got in there, and by a window only if one came in by it. */
+  function findWaysOut(): CriticalAnswer['waysOut'] {
+    const places = asked.stops.flatMap(({ id, who, wayIn }) => (entries.has(id) ? [{ who, by: wayIn!, room: found.get(id)!.id }] : []));
+    const lastOf = new Map<string, CriticalStop>();
+    for (const stop of asked.stops) if (stop.round !== undefined && found.has(stop.id)) lastOf.set(`${stop.who} ${stop.round}`, stop);
+    return [...lastOf.values()].map(({ id, who, round }) => {
+      const from = found.get(id)!.id;
+      const outs = [{ by: 'gate' as const, room: gateHall.id }, ...places.filter((one) => one.by === 'over the wall' || one.who === who)]
+        .flatMap(({ by, room }) => { const way = graph.wayOut(from, room); return way ? [{ who, round: round!, from: id, by, ...way }] : []; });
+      return outs.reduce((least, one) => (one.passed < least.passed ? one : least));
+    });
+  }
+
   return {
     stops: asked.stops.map((stop) => {
       const room = found.get(stop.id);
@@ -215,6 +233,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     }),
     ways: asked.ways.map(answerWay),
     forks,
+    waysOut: findWaysOut(),
     meetings: findMeetings(plan, topology),
   };
 }

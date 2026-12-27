@@ -10,6 +10,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
   - `from above`: a room on one of the high floors, of the purpose asked for, with a wall to the open air.
   - `in a chest`: a store room on the ground floor, by a court if it can be, with a chest in it.
   - `underneath`: not given yet. It needs a passage from a cellar.
+- **Rounds** (`round`, from 1): after each the whole crew leaves or goes on deeper (Ed, 2026-12-27). The castle doesn't choose how deep a round goes: the stops' heights do.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
 These are the parts of `src/heist/ask.ts` that the generator reads. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
@@ -32,6 +33,7 @@ The ground floor takes no more than about four stops. If no castle is found with
 - **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. A way in over the wall or from above has its `entry`: the cell they come to, and the open one beyond its edge. From above there is nearly always a large window there, unless a roof stands close against it. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
   Whoever doesn't come by the gate keeps out of its hall, but where every other way is longer than was asked.
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
+- **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.
 - **`meetings`**: rooms between the paths of two of the crew, on the floors that both walk.
 
 A room's id is its id in `plan.rooms`. In `storeys.plan`, which has each open stairwell as one room, the stairwell's landings have another.

@@ -155,6 +155,27 @@ describe('castles for many asks', () => {
     expect(given(all).length / all.length).toBeGreaterThan(0.85);
   });
 
+  it('have a way out from where each of the crew stands after every round, by the gate or by the way somebody came in', () => {
+    let count = 0;
+    for (const { ask, critical, plan } of made) {
+      const rooms = new Map(plan.rooms.map((room) => [room.id, room]));
+      const at = roomAt(plan);
+      const joined = new Set(gather(walks(plan), (key) => at.get(key)!.id).flatMap(([a, b]) => [`${a} ${b}`, `${b} ${a}`]));
+      const room = new Map(given(critical.stops).map((one) => [one.asked.id, one.room]));
+      const wanted = new Set(ask.stops.filter(({ id, round }) => round !== undefined && room.has(id)).map(({ who, round }) => `${who} ${round}`));
+      expect(critical.waysOut.map(({ who, round }) => `${who} ${round}`).sort()).toEqual([...wanted].sort());
+      for (const { from, by, who, rooms: passed } of critical.waysOut) {
+        count++;
+        expect(passed[0]).toBe(room.get(from));
+        expect(passed.slice(1).filter((one, i) => !joined.has(`${passed[i]} ${one}`))).toEqual([]);
+        if (by === 'gate') expect(rooms.get(passed.at(-1)!)!.kind).toBe('gateHall');
+        else if (by === 'over the wall') expect(rooms.get(passed.at(-1)!)!.kind).toBe('wallWalk');
+        else expect([by, passed.at(-1)]).toEqual(['from above', room.get(ask.stops.find((one) => one.who === who)!.id)]);
+      }
+    }
+    expect(count).toBeGreaterThan(40);
+  });
+
   it('have short ways: half of those on one floor pass 5 things at most, and half of those one floor up or down 8', () => {
     const passed = (floors: number) => made.flatMap(({ critical }) => given(critical.ways).flatMap(({ asked, passed: count }) => {
       const [from, to] = [asked.from, asked.to].map((id) => given(critical.stops).find((one) => one.asked.id === id)!.floor);
@@ -286,6 +307,10 @@ describe('an ask that cannot be read', () => {
     expect(criticalRefusals({ stops: ASK.stops, ways: [way('s1', 's9', 'up')] })).toEqual(['The critical route has a way from "s1" to "s9", and one of them is no stop.']);
     expect(criticalRefusals({ stops: ASK.stops, ways: [way('s1', 's4', 'up')] })).toEqual(['The critical route has a way from "s1" to "s4", which are stops of two of the crew.']);
     expect(criticalRefusals({ stops: [{ ...ASK.stops[1], wayIn: 'by balloon' as 'from above' }], ways: [] })).toEqual(['The critical route\'s stop "s2" is come in to "by balloon", which is no way in.']);
+    const rounds = (...all: number[]) => criticalRefusals({ stops: all.map((round, i) => ({ ...stop(`r${i}`, 'fox', 'way', 'low'), round })), ways: [] });
+    expect(rounds(1, 1, 2, 3)).toEqual([]);
+    expect(rounds(2, 1)).toEqual(['The critical route\'s stop "r1" is in round 1, after one of round 2.']);
+    expect(rounds(0)).toEqual(['The critical route\'s stop "r0" is in round 0. Rounds are 1, 2, 3 and so on.']);
     const reading = readRecipe({ criticalRoute: { stops: [{ ...ASK.stops[1], purpose: 'dungeon' as 'way' }], ways: [] } });
     expect(reading).toEqual({ ok: false, refusals: ['The critical route\'s stop "s2" is for "dungeon", which no room is.'] });
   });

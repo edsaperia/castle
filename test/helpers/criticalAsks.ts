@@ -36,6 +36,8 @@ export function randomAsk(seed: number, crew = 1 + (seed % 3), most = 4): Critic
       level = Math.max(0, Math.min(2, height + (rng() < 0.55 ? 1 : rng() < 0.6 ? 0 : -1)));
     }
     if (one === crew - 1) add('crown room', 'top', 'must');
+    // A round for each stop, after the way in.
+    own.slice(1).forEach((to, i) => { to.round = i + 1; });
     own.slice(1).forEach((to, i) => {
       const [a, b] = [LEVELS.indexOf(own[i].where.height), LEVELS.indexOf(to.where.height)];
       const climb: Climb = own[i].wayIn === 'over the wall' ? 'down' : a === b ? 'level' : b > a ? 'up' : 'down';

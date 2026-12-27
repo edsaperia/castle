@@ -1,5 +1,5 @@
 import type { CutMap, Point } from '../grid/grid';
-import type { CriticalStop, CriticalWay, StopPurpose } from '../recipe/criticalRoute';
+import type { CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
 
 /**
@@ -250,6 +250,8 @@ export interface CriticalAnswer {
   /** `rooms` go from stop to stop, both among them. `passed` counts the things between: rooms, stairs, and stretches of corridor. */
   ways: Given<CriticalWay, { rooms: string[]; passed: number; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
   forks: Fork[];
+  /** The nearest way out from each one's last stop of each round, `rooms` from there to the way out: the gate, the wall, or for one who came from above, the window. */
+  waysOut: { who: string; round: number; from: string; by: 'gate' | WayIn; rooms: string[]; passed: number }[];
   /** Rooms between the paths of two of the crew, where they can meet. */
   meetings: { who: [string, string]; room: string; floor: number }[];
 }

@@ -28,6 +28,8 @@ export interface CriticalStop {
   where: { height: Height; near?: 'gate' | 'crown' | 'the stop before' };
   /** Where they get in, at the first stop of one who doesn't come by the gate. It says what the room is, but for one from above. */
   wayIn?: WayIn;
+  /** The round of the heist it is played in, from 1. After each, the whole crew leaves or goes on (Ed, 2026-12-27). A way in is before the first, and has none. */
+  round?: number;
   /** Whether no other room of the castle may be the same. */
   isOnly?: boolean;
   rank: Rank;
@@ -70,6 +72,13 @@ export function criticalRefusals(route: unknown): string[] {
     if (!STOP_PURPOSES.includes(stop.purpose)) refusals.push(`The critical route's stop "${stop.id}" is for "${stop.purpose}", which no room is.`);
     if (stop.wayIn !== undefined && !WAYS_IN.includes(stop.wayIn)) refusals.push(`The critical route's stop "${stop.id}" is come in to "${stop.wayIn}", which is no way in.`);
     if (!['ground', 'low', 'high', 'top'].includes(stop.where?.height)) refusals.push(`The critical route's stop "${stop.id}" has no height: "ground", "low", "high" or "top".`);
+  }
+  const last = new Map<string, number>();
+  for (const { id, who, round } of stops as CriticalStop[]) {
+    if (round === undefined) continue;
+    if (!Number.isInteger(round) || round < 1) refusals.push(`The critical route's stop "${id}" is in round ${round}. Rounds are 1, 2, 3 and so on.`);
+    else if (round < (last.get(who) ?? 1)) refusals.push(`The critical route's stop "${id}" is in round ${round}, after one of round ${last.get(who)}.`);
+    else last.set(who, round);
   }
   for (const { from, to } of ways as CriticalWay[]) {
     const [one, other] = [byId.get(from), byId.get(to)];
