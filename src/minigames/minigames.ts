@@ -14,6 +14,7 @@ import { push } from './push/onPage';
 import { swoop } from './swoop/onPage';
 import { echo } from './echo/onPage';
 import { swing } from './swing/onPage';
+import { brew } from './brew/onPage';
 import { shot } from './shot/onPage';
 import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
@@ -42,6 +43,7 @@ export const MINIGAMES: readonly Minigame[] = [
   paw,
   box,
   cogs,
+  brew,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);
