@@ -43,6 +43,11 @@ class Body:
             B[f'tail{i}'] = (f'tail{i - 1}' if i else 'hips', (0, d * 1.1 + .11 * i, z(.02)))
         for S, x_ in (('L', w * .8), ('M', 0), ('R', -w * .8)):
             B[f'cape{S}1'] = ('chest', (x_, d * .8, s)); B[f'cape{S}2'] = (f'cape{S}1', (x_ * 1.3, d * 1.5, z(.35)))
+        # What comes off him has a bone of its own: his helmet, and what each hand holds, with the bone where the hand has hold of it.
+        B['helmet'] = ('head', tuple(self.H0))
+        for S, g, name in (('R', -1, 'halberd'), ('L', 1, 'lantern'), ('L', 1, 'treat')):
+            h, d = A(*B[f'hand{S}'][1]), unit(A(*B[f'hand{S}'][1]) - A(*B[f'fore{S}'][1])); palm = A(-g * .8, 0, -.4)
+            B[name] = (f'hand{S}', tuple(h + d * .052 + unit(palm - d * palm.dot(d)) * .030))
         self.rig = Rig(B)
 
     def on(self, a, h, out=0.):
@@ -136,7 +141,7 @@ def dome(M, at, rows, col, n=12, w='head', tilt=(0, 0, 0), mat=METAL, tip=None, 
     M.cap(s.row(-1), A(*at) + R @ A(0, rows[-1][2] if len(rows[-1]) > 2 else 0, tip if tip is not None else rows[-1][1] + rows[-1][0] * .3), w, col(len(rows) - 2, 0) if callable(col) else col, mat, soft); return s
 
 
-def morion(M, at, r, hs, tilt=(-4, 0, 0), plume=1.0, comb=1.0, flat=1.0, w='head', col=STEEL):
+def morion(M, at, r, hs, tilt=(-4, 0, 0), plume=1.0, comb=1.0, flat=1.0, w='helmet', col=STEEL):
     """A morion: a steel boat upside down, a comb along the top of it, and a plume."""
     R = euler(*tilt); at = A(*at); n = 14; a = np.arange(n) * 2 * math.pi / n; c, s = np.cos(a), np.sin(a); T = lambda p: np.asarray(p) @ R.T + at; up = np.abs(c) ** 1.6
     rows = [(r * .94, r * .96, -.02 * np.ones(n)), (r * 1.22, r * 1.72, r * (.52 * up - .13)), (r * 1.20, r * 1.68, r * (.52 * up - .07)), (r * 1.03, r * 1.05, r * (.06 + .05 * up)), (r * 1.02, r * 1.04, r * (.24 + .02 * up)), (r * .93, r * .97, np.full(n, r * .58 * flat)), (r * .58, r * .64, np.full(n, r * .90 * flat))]

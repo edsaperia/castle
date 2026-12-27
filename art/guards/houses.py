@@ -20,8 +20,8 @@ HOUSES = {
 }
 
 
-def make(key, face='proud', curl=(.75, .75), **k):
-    hs = HOUSES[key]; B = Body(hs['body'][0], **hs['body'][1]); M = Model(B.rig)
+def make(key, face='proud', curl=(.75, .75), folds=None, **k):
+    hs = HOUSES[key]; B = Body(hs['body'][0], **hs['body'][1]); M = Model(B.rig, folds)
     coat(M, B, hs); buckle(M, B, hs); limbs(M, B, hs, curl, feather=hs.get('feather', False)); [ruff(M, B, r, z, at=w) for r, z, w in hs.get('ruffs', [(.185, .012, 'neck')])]; hs['head'](M, B, hs, heads.face_of(face)); hs['behind'](M, B, hs, **k)
     return M, B, hs
 
