@@ -616,7 +616,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const warning = warningBetween(was, countdown.left);
     if (warning) globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { warning, left: countdown.left } }));
     if (countdown.left > 0) return;
-    if (game && !game.isOver) {
+    // Dog's ride down is her run for it, and goes on.
+    if (game && !game.isOver && !isRiding()) {
       minigames.stop();
       game = undefined;
     }
@@ -707,6 +708,24 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])) };
     // A scene that has had its time already is given that of a minigame placed in it since.
     if (scene !== undefined) countdown = { ...countdown, left: countdown.left + sceneSeconds(plan, scene) - given };
+  }
+
+  /** Whether Dog is on her shield, or winding up to it. */
+  const isRiding = () => game !== undefined && !game.isOver && leaving !== undefined && plan?.beats[game.beat]?.game?.name === RIDE_NAME;
+
+  /** A picture of the scramble. `isRidden`: she has come down on her shield, and that was her run. Whether it is over, and the film has them out. */
+  function scrambleOn(seconds: number, player: Player, isRidden = false): boolean {
+    const now = scramble.tick(seconds, minigames.playing?.isUnstoppable);
+    tolls = now.tolls;
+    // Wherever they have got to: once they are down, if they are in the air.
+    if (!(scramble.left === 0 || isRidden) || !player.standing) return false;
+    if (game && !game.isOver) {
+      minigames.stop();
+      game = { ...game, isOver: true };
+    }
+    clock = { ...clock, state: 'done', took: [...clock.took, clock.elapsed] };
+    getAway(clock.beat, player);
+    return true;
   }
 
   /** Dog's ride down, once it is found: in her beat out, if that has not been gone too far with. */
@@ -1265,7 +1284,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (sought.done) [seekingRescue, rescue] = [undefined, sought.value];
         }
         // While the picture cuts to whoever comes, it waits.
+        // The scramble begins with the picture after the one it is blown in.
+        const wasBlown = leaving?.isBlown;
         if (!cut) count(seconds);
+        if (wasBlown && clock.state === 'running') scrambleOn(seconds, player);
         showCountdown();
         return;
       }
@@ -1331,15 +1353,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         passTheCrown(player);
         pastTheGaoler(player, room, seconds);
       }
-      if (leaving?.isBlown && clock.state === 'running') {
-        const now = scramble.tick(seconds);
-        tolls = now.tolls;
-        // Wherever they have got to, the film has them out: once they are down, if they are in the air.
-        if (scramble.left === 0 && player.standing) {
-          clock = { ...clock, state: 'done', took: [...clock.took, clock.elapsed] };
-          return getAway(clock.beat, player);
-        }
-      }
+      const isRidden = game?.beat === clock.beat && plan.beats[clock.beat]?.game?.name === RIDE_NAME;
+      if (leaving?.isBlown && clock.state === 'running' && scrambleOn(seconds, player, isRidden)) return;
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];

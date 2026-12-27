@@ -23,6 +23,21 @@ describe('the scramble', () => {
     [0, 1.6, 3.2, 4.8].forEach((second, i) => expect(at[i]).toBeCloseTo(second, 1));
   });
 
+  it('goes on while somebody is where nobody can stop, bell and all, and is over as soon as they are not', () => {
+    const scramble = createScramble();
+    scramble.begin();
+    let [tolls, ends] = [0, 0];
+    // 39 seconds on a shield: 0, 1.6, 3.2 … 38.4 is 25 strokes.
+    for (let i = 0; i < 60 * 39; i++) {
+      const now = scramble.tick(1 / 60, true);
+      if (now.tolls) tolls++;
+      if (now.isOver) ends++;
+    }
+    expect([tolls, ends]).toEqual([25, 0]);
+    expect(scramble.left).toBeGreaterThan(0);
+    expect(scramble.tick(1 / 60).isOver).toBe(true);
+  });
+
   it('is not begun again by a second blow, and is gone with a new start', () => {
     const scramble = createScramble();
     scramble.begin();

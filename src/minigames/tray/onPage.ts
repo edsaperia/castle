@@ -89,6 +89,7 @@ export function riding(course: Course, run: TrayRun): Playing & { run: TrayRun }
     meterName: '',
     get seconds() { return run.took; },
     par: run.par,
+    get isUnstoppable() { return run.isOff; },
     another: 'Another way down',
     counts: { clean: ['one jar smashed', 'jars smashed'], mistakes: ['one piece lost', 'pieces lost'] },
     get result() { return run.result; },
