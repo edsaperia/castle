@@ -10,11 +10,12 @@ import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import { SIGN, SIGN_COLOURS, signsFor, type Sign } from '../src/heist/signs';
 import type { Level } from '../src/player/level';
+import { EYE_HEIGHT } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { SHIELD_COLOURS, signShield } from '../src/props/signShield';
 
 /** Castles as the page rolls them. */
-describe.each([102, 105, 106])('the signs at the forks of castle %i', (seed) => {
+describe.each([102, 106, 109])('the signs at the forks of castle %i', (seed) => {
   let [dressed, graph, level, plan, plain, signed] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide, Guide];
   let signs: readonly Sign[] = [];
   beforeAll(() => {
@@ -65,6 +66,24 @@ describe.each([102, 105, 106])('the signs at the forks of castle %i', (seed) => 
       }
     }
     for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z)).toBeGreaterThan(1)));
+  });
+
+  it('can be seen from the way in, or from the floor before the way out', () => {
+    const turnings = plan.beats.flatMap(({ route }) => turningsOf(plain, route));
+    for (const { room, floor, at, door } of signs) {
+      const cells = dressed.storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => dressed.storeys.cells.get(id)!.centre);
+      const [before] = [...cells].sort((a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y));
+      const spots = turnings.filter((one) => one.room === room && one.floor === floor).map(({ spot }) => spot);
+      const inside = spots.map(({ x, y, yaw }) => ({ x: x - Math.sin(yaw) * 0.8, y: y + Math.cos(yaw) * 0.8 }));
+      const isSeen = [...spots, ...inside, { x: before[0], y: before[1] }].some(({ x, y }) => {
+        const eye = [x, (floor - 1) * 2 + EYE_HEIGHT, -y];
+        const [dx, dy, dz] = [at.x - eye[0], at.y - eye[1], at.z - eye[2]];
+        const far = Math.hypot(dx, dy, dz);
+        // Nothing between, and no more than 30 degrees up or down.
+        return Math.abs(dy) / far <= 0.51 && !level.cast!(eye[0], eye[1], eye[2], dx / far, dy / far, dz / far, far - 0.05);
+      });
+      expect(isSeen, `${floor} ${room}`).toBe(true);
+    }
   });
 
   it('are named in the words for the right way out, which then need no counting', () => {
