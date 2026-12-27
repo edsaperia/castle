@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { prism } from '../src/architecture/parts';
 import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
-import { createFollowCamera, freeShare, type FollowView } from '../src/player/followCamera';
+import { createFollowCamera, FOLLOW, freeShare, type FollowView } from '../src/player/followCamera';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
 import { createWalk, type View } from '../src/player/walk';
@@ -287,6 +287,16 @@ describe('the camera under a roof', () => {
     }
     // Six pillars passed: no more than over and back again for each.
     expect(turns).toBeLessThanOrEqual(12);
+  });
+
+  it('keeps even the shortest of the crew in the picture from every place, with room to stand in it', () => {
+    for (const { behind, above, tilt } of [FOLLOW, ...FOLLOW.others]) {
+      // The mouse is 1.36 m tall, so the middle of its head is about 1.15 m (0.575) up, 0.2 under the point turned about.
+      const down = Math.atan2(above + 0.2, behind);
+      // The picture shows 30 degrees over and under where it looks.
+      expect(down - tilt, `${behind} behind and ${above} above`).toBeLessThan(Math.PI / 6);
+      expect(down - tilt).toBeGreaterThan(-Math.PI / 6);
+    }
   });
 
   it('aims from where it always does', () => {

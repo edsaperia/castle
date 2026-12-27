@@ -26,12 +26,15 @@ export const FOLLOW = {
   /** With less room than this on the line it is at the eye; it comes back out only with `roomy`. */
   tight: metres(0.7),
   roomy: metres(1),
-  /** The other places it may stand in under a roof: how far behind, right and above, and how much further down it looks. */
+  /**
+   * The other places it may stand in under a roof: how far behind, right and above, how much further down it looks, and
+   * what counts against it. The last is steep, for where there is no room in the rest.
+   */
   others: [
-    { behind: metres(2.8), right: metres(-0.4), above: metres(0.45), tilt: 0.12 },
-    { behind: metres(2.6), right: 0, above: metres(1), tilt: 0.24 },
-    { behind: metres(1.3), right: metres(0.2), above: metres(1.5), tilt: 0.55 },
-    { behind: metres(0.45), right: 0, above: metres(1.75), tilt: 0.7 },
+    { behind: metres(2.8), right: metres(-0.4), above: metres(0.45), tilt: 0.12, costs: 0 },
+    { behind: metres(2.6), right: 0, above: metres(1), tilt: 0.24, costs: 0 },
+    { behind: metres(1.3), right: metres(0.2), above: metres(1.5), tilt: 0.65, costs: 0 },
+    { behind: metres(0.45), right: 0, above: metres(1.75), tilt: 0.85, costs: 0.5 },
   ],
   /** It looks for one when the usual line has less room than this, and goes back once that has `enough`. */
   short: metres(1.9),
@@ -100,8 +103,8 @@ export function freeShare(level: Level, from: readonly [number, number, number],
 }
 
 /** Where the camera stands about the pivot, and how much further down than the player it looks. */
-interface Place { readonly behind: number; readonly right: number; readonly above: number; readonly tilt: number }
-const HOME: Place = { behind: FOLLOW.behind, right: FOLLOW.right, above: FOLLOW.above, tilt: FOLLOW.tilt };
+interface Place { readonly behind: number; readonly right: number; readonly above: number; readonly tilt: number; readonly costs: number }
+const HOME: Place = { behind: FOLLOW.behind, right: FOLLOW.right, above: FOLLOW.above, tilt: FOLLOW.tilt, costs: 0 };
 const PLACES: readonly Place[] = [HOME, ...FOLLOW.others];
 /** Where it looks from a place to see how far it sees: so many radians to the left, all a little down. */
 const GLANCES = [0, 0.4, -0.4, 0.8, -0.8];
@@ -140,7 +143,7 @@ export function createFollowCamera(level: Level): FollowCamera {
       const [dx, dz] = [-Math.sin(yaw + aside) * Math.cos(GLANCE_DOWN), -Math.cos(yaw + aside) * Math.cos(GLANCE_DOWN)];
       sight += (level.cast!(x, y, z, dx, -Math.sin(GLANCE_DOWN), dz, FOLLOW.sight)?.distance ?? FOLLOW.sight) / FOLLOW.sight / GLANCES.length;
     }
-    return Math.min(room, FOLLOW.best) / FOLLOW.best + FOLLOW.sightCounts * sight;
+    return Math.min(room, FOLLOW.best) / FOLLOW.best + FOLLOW.sightCounts * sight - place.costs;
   }
 
   /** Chooses the place to go to: the usual one but where it is short of room, under a roof. */
@@ -184,14 +187,14 @@ export function createFollowCamera(level: Level): FollowCamera {
         const most = Math.max(Math.abs(to.behind - at.behind), Math.abs(to.right - at.right), Math.abs(to.above - at.above));
         const share = shown === undefined ? 1 : Math.min(1 - left, (FOLLOW.goFastest * seconds) / Math.max(1e-9, most));
         const near = (key: keyof Place) => at[key] + (to[key] - at[key]) * share;
-        const on = { behind: near('behind'), right: near('right'), above: near('above'), tilt: near('tilt') };
+        const on = { behind: near('behind'), right: near('right'), above: near('above'), tilt: near('tilt'), costs: 0 };
         const before = at;
         at = Math.abs(on.behind - to.behind) + Math.abs(on.right - to.right) + Math.abs(on.above - to.above) + Math.abs(on.tilt - to.tilt) < 1e-3 ? to : on;
         // As far out as it was, on a line that is longer or shorter now.
         if (shown !== undefined) shown = Math.min(1, (shown * lengthOf(before)) / lengthOf(at));
       }
       const between = (out: number, closer: number) => out + (closer - out) * aim;
-      const way = lineTo({ behind: between(at.behind, FOLLOW.aim.behind), right: between(at.right, FOLLOW.aim.right), above: between(at.above, FOLLOW.aim.above), tilt: 0 }, yaw, pitch);
+      const way = lineTo({ behind: between(at.behind, FOLLOW.aim.behind), right: between(at.right, FOLLOW.aim.right), above: between(at.above, FOLLOW.aim.above), tilt: 0, costs: 0 }, yaw, pitch);
       const length = Math.hypot(...way);
       const free = freeShare(level, pivot, way);
       // In at once, so that nothing ever comes between; out gently, so that it does not jump about by doorways.
