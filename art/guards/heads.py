@@ -220,7 +220,7 @@ def owl(M, B, hs, f):
     skull = blend((ell((0, .01, .01), (.225, .190, .180)), 0), (both(ell((.085, -.115, .0), (.100, .062, .110))), .05))
     ball_head(M, H, skull, [((0, -.135, 0), 58), ((0, -.115, 0), 84), ((0, -.07, 0), 76), ((0, -.03, 0), 80), ((0, .02, 0), 104), ((0, .03, 0), 142)], lambda r, c: L if r < 2 or r == 4 else (D if r == 2 or (r + c) % 3 == 0 else C), 16, (0, -.178, .0), (0, .205, .0), soft=.5)
     J = f['jaw']; M.tube([H + A(0, -.175, .020), H + A(0, -.215, .000), H + A(0, -.222, -.045)], [(.026, .020), (.024, .020), (.006, .006)], 'head', '#e8a93a', n=6, tip=.012, base=True, soft=.4)
-    if J > 4: M.tube([H + A(0, -.178, -.030), H + A(0, -.190, -.052 - J * .001)], [(.018, .010), (.006, .005)], 'head', '#b97a24', n=5, tip=.006, base=True)
+    M.tube([H + A(0, -.178, -.030), H + A(0, -.190, -.052 - J * .001)], [(.018, .010), (.006, .005)], 'head', '#b97a24', n=5, tip=.006, base=True)
     for g in (1, -1):
         for r0 in ((.108,)): M.tube([H + A(g * (.086 + math.cos(t) * r0 * .90), -.158 + .05 * abs(math.cos(t)) * (1 if math.cos(t) * g * g > 0 else .2), math.sin(t) * r0 + .006) for t in np.linspace(0, 2 * math.pi, 13)], [.012] * 13, 'head', D, n=4, soft=.4)
         eye(M, g, H + A(g * .086, -.148, .008), (g * .22, -1, .04), (.074, .078, .050), {**f, 'up': f['up'] + 8}, L, ('#f6a01c', '#d97a10'), brow=D, brow_beta=88, brow_thick=.022, brow_len=(-58, 74), brow_out=1.30, lash_w=8, iris_r=70, pupil_r=34, white='#fff6dc')
@@ -261,7 +261,7 @@ def peacock_behind(M, B, hs, fan=False):
         P.append(row)
     if fan: P = [r[::-1] for r in P]
     col = lambda r, c: ('#2f9e5a', '#5cc24a')[(c + r) % 2]
-    ws = lambda r, c: 'hips' if fan else ('hips', 'tail0', 'tail1', 'tail2', 'tail3', 'tail4')[r]
+    ws = lambda r, c: ('hips' if fan is True else fan) if fan else ('hips', 'tail0', 'tail1', 'tail2', 'tail3', 'tail4')[r]
     g = M.grid(np.array(P), ws, col, False, FUR, soft=.4, flip=True)
     g2 = M.grid(np.array(P) + (A(0, .012, 0) if fan else A(0, 0, -.010)), ws, col if fan else '#1d6a48', False, FUR, soft=.4)
     for r in range(1, R):

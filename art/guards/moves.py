@@ -62,7 +62,7 @@ def of(F):
 
         def tail_(self, wag=0., up=0.):
             if TAIL: self.p.chain(F.TAIL, [TAIL[0]] + [p + A(wag * i * .022, 0, up * i * .02) for i, p in enumerate(TAIL[1:], 1)])
-            else: self.p._one('tail0'); self.p._below('tail0')
+            else: self.p.rots['tail0'] = rx(8 if key == 'preen' else 0) @ rz(wag * 2); self.p._one('tail0'); self.p._below('tail0')
             return self
 
         def wings(self, back=0., out=0.):
@@ -158,7 +158,19 @@ def of(F):
         q = wave(t)
         if key == 'drool':
             p, _ = acts.on_front(B, hs); p.move = p.move + A(0, 0, .055 + .010 * q); p.solved = None; p.rots['head'] = euler(-58 + 1.5 * q, 0, 0); p.solve(); return _again(p, acts.on_front, .012 + .010 * q)
+        if key == 'preen':        # his train over him like a blanket
+            p, _ = acts.on_front(B, hs); p.move = p.move + A(0, 0, .03 + .010 * q); p.solved = None; p.solve(); p.chain(F.TAIL, [(0, .15, .52), (0, .32, .44), (0, .46, .25), (0, .50, .05), (0, .52, -.15), (0, .53, -.30)]); return p
+        if key in SITS: return sits(q=q)
         p, _ = acts.on_back(B, hs, legs=62 if key == 'crumb' else 92, knee=26 if key == 'crumb' else 6); return _again(p, None, 0, q)
+
+    SITS = {'honk': dict(neck=(30, 40, 0), neck2=(34, 58, 0), head=(20, 40, 0)), 'hoot': dict(head=(0, 34, 0)), 'swank': dict()}
+
+    def sits(spin=0., q=0.):
+        """Down on his behind, legs out before him; `spin` turns his head on its own."""
+        p = acts.sat_down(B, hs, **SITS[key])[0]; p.solved = {b: (R, o + A(0, 0, .045 if key == 'honk' else .03)) for b, (R, o) in p.solved.items()}; R = p.solved['head'][0]; p._one('head', R @ rz(spin) @ rx(-2 * q)); p._below('head'); p._one('chest', p.solved['chest'][0] @ rx(1.6 * q))
+        if TAIL: p.chain(F.TAIL, [(0, .2, .1), (.15, .33, .13), (.35, .35, .15), (.52, .24, .16), (.58, .04, .16), (.52, -.12, .16)])
+        else: p._one('tail0', p.solved['hips'][0] @ rx(50)); p._below('tail0')
+        return p
 
     def _again(p, _f, lift, q=0.):
         if TAIL and key == 'crumb': p.chain(F.TAIL, [(0, .19, .24), (.05, .20, .10), (.14, .19, -.04), (.27, .19, -.12), (.40, .19, -.06), (.44, .19, .08)])
@@ -174,8 +186,9 @@ def of(F):
         k = keys(t, (0, 0), (.3, 1), (1, .6)); r = 14 * float(k); a = G(at=(.05 * wave(t, 0, 2) * float(k), 0, -.01), hips=(r * .3 * math.cos(HALF * 2 * t), r * .4 * wave(t, 0, 2), 0), chest=(-4, r * .5 * wave(t, .1, 2), 0), neck=(0, 0, 0), head=(r * math.cos(HALF * 2 * t), r * wave(t, .1, 2), 0))
         a.feet((.02 * wave(t), 0, 0), (-.02 * wave(t), 0, 0), .02); a.free('R', a.on(A(-X * 1.05, -.05, s - .10)), (-.5, .6, 0), (-.7, -.5, .3), (0, 0, -1)); a.free('L', a.on(A(X * 1.05, -.05, s - .08)), (.5, .6, 0), (.7, -.5, .3), (0, 0, -1)); return a.tail_(2 * wave(t, 0, 2)).wings(6, 10)
 
+    KEEPS = ('drool', 'preen', *SITS)       # whose helmet stays on
     HEADFIRST = acts.on_back(B, hs)[0].solve()['head'][1][1]
-    DOWN = {'halberd': (floor(-X - .28, -.35, 8)), 'lantern': LIT(X + .20, -.30), **({} if key == 'drool' else {'helmet': (A(-.16, HEADFIRST + .52, -F.LOW), rz(35))})}      # and his helmet beyond him
+    DOWN = {'halberd': (floor(-X - .28, -.35, 8)), 'lantern': LIT(X + .20, -.30), **({} if key in KEEPS else {'helmet': (A(-.16, HEADFIRST + .52, -F.LOW), rz(35))})}      # and his helmet beyond him
     FALL = 1.3
     fallen = {k: (.12 if k != 'helmet' else .56 * FALL, FALL, *v) for k, v in DOWN.items()}; lying = lambda n: {k: (0, n, *v) for k, v in DOWN.items()}
 
@@ -184,7 +197,10 @@ def of(F):
 
     def goes_down(t):
         end = on_floor(0)
-        if key == 'drool':         # like a tree
+        if key in SITS:            # an owl's head runs down like a clock
+            turns = lambda t: sits(720 * (1 - ease((t - .55) / .45)) if key == 'hoot' else 0)
+            return through(t, B.rig, (0, post(0)), (.10, swoon), (.50, swoon), (.68, turns), (.76, lambda t: _raised(turns(t), .05)), (.85, turns), (1, turns))
+        if key in ('drool', 'preen'):         # like a tree
             tip = lambda t: _plank(ease((t - .52) / .24) * 80)
             return through(t, B.rig, (0, post(0)), (.10, swoon), (.52, lambda t: _plank(0)), (.53, tip), (.76, tip), (.86, end), (1, end))
         hop = acts.on_back(B, hs, legs=86, knee=8)[0]; hop.move = hop.move + A(0, 0, .11); hop.solved = None; hop.solve()
@@ -214,9 +230,13 @@ def of(F):
         sit = acts.sat_down(B, hs, head=(6, 0, 0), lean=4)[0]
         crouch = G(at=(0, .03, -L * .42), hips=(24, 0, 0), chest=(16, 0, 0), head=(-22, 0, 0)); crouch.feet((-.04, 0, 0), (.05, 0, 14), .03)
         crouch.free('R', A(DOWN['halberd'][0][0] * .85, -.30, .10), (-.6, .5, .3), (-.4, -.6, -.7), (0, 0, -1)).free('L', DOWN['lantern'][0] * A(.9, 1, 1), (.6, .5, .3), (.2, -.8, -.5), (0, 0, -1)); crouch.tail_()
-        if key == 'drool': return _clear(through(t, B.rig, (0, on_floor(0)), (.14, on_floor(0)), (.62, crouch), (1, post(0))))
+        if key in KEEPS: return _clear(through(t, B.rig, (0, on_floor(0)), (.14, on_floor(0)), (.62, crouch), (1, post(0))))
         return _clear(through(t, B.rig, (0, on_floor(0)), (.12, on_floor(0)), (.38, sit), (.66, crouch), (1, post(0))))
 
+    if key == 'honk': honks(F, G, clip, post)
+    if key == 'preen': fans(F, G, clip, post)
+    if key == 'hoot': swivels(F, G, clip, post, LAMP)
+    if key == 'swank': swaggers(F, G, clip, post, gait, POLE, LAMP, far, drop)
     if key == 'crumb': biscuit(F, G, clip, post, STANDS, LIT)
     if key == 'dangle': beam(F, G, clip, post, STANDS)
     if key == 'drool': nose(F, G, clip, post, far)
@@ -300,3 +320,75 @@ def nose(F, G, clip, post, far):
 
     @clip('habit ends', .5, 15, puts={'halberd': (0, .3, *BACK)})
     def ends(t): return through(t, B.rig, (0, sniffs(0, 1)), (1, post(0)))
+
+
+def honks(F, G, clip, post):
+    """Honk: he calls the next one."""
+    B = F.B; x = B.b['w'] + B.b['arm']
+
+    def calls(t=0.):
+        k = .5 + .5 * math.cos(HALF * 2 * t)
+        a = G(at=(0, .03, -.012), hips=(4, 0, 0), spine=(7, 0, 0), chest=(12 + 3 * k, 0, 0), neck=(26 + 10 * k, 0, 0), head=(-46 - 8 * k, 0, 0)); a.p.rots['neck2'] = euler(14 + 4 * k, 0, 0); a.p._one('neck2'); a.p._below('neck2')
+        return a.feet((-.04, 0, 0), (.04, 0, 0)).pole().lamp(a.on(A(x * .95, -.12, B.sh - .14)), (3 * k, 0, 0)).tail_(2 * wave(t, 0, 4)).wings()
+
+    @clip('habit begins', .4, 12)
+    def begins(t): return through(t, B.rig, (0, post(0)), (1, calls(0)))
+
+    @clip('habit', 1.5, 30, loops=True, face='honking')
+    def habit(t): return calls(t)
+
+    @clip('habit ends', .4, 12)
+    def ends(t): return through(t, B.rig, (0, calls(0)), (1, post(0)))
+
+
+def fans(F, G, clip, post):
+    """Preen: up goes the tail, and he sees nothing else, nor can anybody see past him."""
+    B = F.B; w = B.b['w']; X = w + B.b['arm'] * .95
+
+    def admires(t=0.):
+        a = G(at=(.02 * wave(t), 0, -.004), hips=(0, 3 * wave(t), 0), chest=(-10, 0, 16 * wave(t)), spine=(-3, 0, 5 * wave(t)), neck=(4, 0, -6 * wave(t)), head=(-10 + 3 * wave(t, .1, 2), 12 * wave(t, .2), -14 * wave(t, .05)))
+        a.feet().pole().lamp(a.on(A(X, -.14, B.sh - B.b['arm'] * .6)), (0, 5 * wave(t), 0)); a.p.rots['tail0'] = rx(112); a.p._one('tail0'); a.p._below('tail0'); a.p.rots['treat'] = rz(-5 * wave(t)) @ rx(-6 + 2 * wave(t, .1, 4)); a.p._one('treat'); return a
+
+    @clip('habit begins', .6, 18, shows=.25, face='pleased')
+    def begins(t): return through(t, B.rig, (0, post(0)), (.35, post(0, down=.05)), (1, admires(0)))
+
+    @clip('habit', 2.6, 36, loops=True, face='pleased', shows=0.)
+    def habit(t): return admires(t)
+
+    @clip('habit ends', .6, 18)
+    def ends(t): return through(t, B.rig, (0, admires(0)), (1, post(0)))
+
+
+def swivels(F, G, clip, post, LAMP):
+    """Hoot: only his head goes round, to his left, and all the way. The light in his hand stays put."""
+    B = F.B
+
+    def looks(t=0., deg=0.):
+        a = post(t); a.p._one('head', a.p.solved['neck2'][0] @ rz(deg) @ rx(-4)); a.p._below('head'); return a
+
+    @clip('habit begins', .3, 9)
+    def begins(t): return through(t, B.rig, (0, post(0)), (1, looks(0)))
+
+    @clip('habit', 7.0, 48, loops=True, face='awake')
+    def habit(t): return looks(t, 360 * ease((t - .10) / .80))
+
+    @clip('habit ends', .3, 9)
+    def ends(t): return through(t, B.rig, (0, looks(0)), (1, post(0)))
+
+
+def swaggers(F, G, clip, post, gait, POLE, LAMP, far, drop):
+    """Swank: drill to the inch, and his nose too high to see what is under it."""
+    B = F.B; duty, front, back = .56, far * 1.0, far * .95; goes = (front + back) / duty
+
+    def drills(t):
+        a = gait(t, duty, front, back, .20, .016, .008, 6, -9, drop * .7); a.level_head((-26 + 2 * math.cos(HALF * (2 * t - .2)), 0, 0), .95); c = math.cos(HALF * t)
+        return a.pole(A(POLE[0], POLE[1], F.HOLD + .06), rx(0)).lamp(a.on(LAMP + A(.02, -.05 * c, .02)), (9 * wave(t, .15), 0, 0)).tail_(1.6 * wave(t, .2), 2)
+
+    @clip('habit begins', .4, 12)
+    def begins(t): return through(t, B.rig, (0, post(0)), (1, drills(0)))
+
+    @clip('habit', goes / .9, 36, loops=True, goes=goes)
+    def habit(t): return drills(t)
+
+    @clip('habit ends', .4, 12)
+    def ends(t): return through(t, B.rig, (0, drills(0)), (1, post(0)))

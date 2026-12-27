@@ -22,6 +22,8 @@ const LANTERN_LIGHTS = 0.5;
 /** The middle of the flame, under the bone that his hand has the ring by, in metres. */
 const FLAME = -0.2;
 const GONE = 1e-4;
+/** How long his treat takes to come out. */
+const COMES_OUT = 0.22;
 
 /** Which corners are of his lantern's glass, whose colour nothing else of the lantern comes near. */
 function glassOf({ bones, triangles, joints, faces }: Model): Float32Array {
@@ -63,6 +65,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   const [held, wanted, toHand] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
   const [p, q, s, p1, q1] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Quaternion()];
   const one = new THREE.Vector3(1, 1, 1);
+  let out = 0;
 
   /** Where a bone is from his feet, as his pose has it. */
   function placeOf(bone: THREE.Object3D, into: THREE.Matrix4) {
@@ -113,7 +116,9 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       carry(seconds);
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
-      bones.treat.scale.setScalar(acting.showsTreat ? 1 : GONE);
+      // Out of a pocket, or, for a peacock's tail, open.
+      out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
+      bones.treat.scale.setScalar(Math.max(GONE, out * (2 - out)));
       material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
       byLantern.value = body.hasLantern ? LANTERN_LIGHTS : 0;
       figure.object.updateMatrixWorld(true);

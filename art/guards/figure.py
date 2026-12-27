@@ -13,7 +13,7 @@ SOLE = A(0, -.105, 0), A(0, .038, 0), A(0, 0, .05), A(0, -.135, .004)
 
 def treat(hs):
     """What a house's guard has with him for a quiet moment, seen only in clips that say so."""
-    M = Model(PROP); c = A(-.050, 0, 0)
+    M = Model(PROP); c = A(-.050, 0, 0)      # (Preen's, his tail in a fan, is on his hips: heads.py)
     if hs['beast'] == 'mice':
         M.disc(c, .072, 9, 'root', '#c98a45', thick=.03, mat=FUR); M.disc(c + A(0, .002, 0), .072, 9, 'root', '#c98a45', normal=(0, 1, 0), thick=.02, mat=FUR)
         for x, z in ((.02, .03), (-.03, .01), (.015, -.03)): M.box(c + A(x, -.028, z), (.016, .010, .016), 'root', '#5b3420')
@@ -29,16 +29,19 @@ def join(M, prop, bone, at, R=np.eye(3)):
 def shape(key):
     hs = HOUSES[key]; B = Body(hs['body'][0], **hs['body'][1]); F = types.ModuleType(f'{key}_shape'); F.B, F.HS, F.KEY = B, hs, key
     F.SCALE, F.NEAR, F.STILL, F.FLOP, F.ELBOW = 1.0, .006, 2e-4, 0, .06
-    F.RIG, F.HANGS = B.rig, ('lantern', 'halberd', 'treat')      # turned as the world has it, and not as his hand does
+    F.RIG, F.HANGS = B.rig, ('lantern', 'halberd', *(() if 'treat' in B.b else ('treat',)))      # turned as the world has it, and not as his hand does
     F.SOLE = tuple(A(p[0], p[1] * B.b['foot'], p[2]) for p in SOLE)
     F.ARM = {s: (f'arm{s}', f'fore{s}', f'hand{s}') for s in 'LR'}; F.LEG = {s: (f'thigh{s}', f'shin{s}', f'foot{s}') for s in 'LR'}; F.TAIL = [f'tail{i}' for i in range(5)]
     F.TRAILS = {**{b: (f'tail{i // 2}', .3, .3) for i, b in enumerate(F.TAIL)}, **{f'cape{s}1': ('cape', .5, .3) for s in 'LMR'}, **{f'cape{s}2': ('cape', .4, .3) for s in 'LMR'}}
     F.FACES = {'neutral': {**FACE, **heads.PROUD}, **{k: {**FACE, **heads.FACES[k]} for k in ('awake', 'asleep', 'dazed', 'pleased')}}; F.FEELINGS = ('awake', 'asleep', 'dazed', 'pleased')
+    if key == 'honk': F.FACES['honking'] = {**F.FACES['awake'], 'jaw': 34}; F.FEELINGS += ('honking',)
     F.HOLD = B.rig.hold = B.sh - B.b['arm'] * .42 + BUTT      # how high up the halberd his hand is
 
     def make(face, folds=None):
         M, *_ = houses.make(key, F.FACES[face] if isinstance(face, str) else face, folds=folds); M.cape = None
-        join(M, halberd(hs), 'halberd', B.rig.at('halberd') - A(0, 0, F.HOLD - BUTT), rz(180)); join(M, lantern(hs), 'lantern', B.rig.at('lantern') + A(0, 0, -.01)); join(M, treat(hs), 'treat', B.rig.at('treat')); M.rig = B.rig
+        join(M, halberd(hs), 'halberd', B.rig.at('halberd') - A(0, 0, F.HOLD - BUTT), rz(180)); join(M, lantern(hs), 'lantern', B.rig.at('lantern') + A(0, 0, -.01)); join(M, treat(hs), 'treat', B.rig.at('treat'))
+        if key == 'preen': heads.peacock_behind(M, B, hs, fan='treat')
+        M.rig = B.rig
         return M
     M = make('neutral'); F.LOW = min((p - B.H0)[2] for p, w in zip(M.V, M.W) if 'helmet' in w)      # the lowest of his helmet, plume and all
     F.make = make; return F

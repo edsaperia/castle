@@ -1,6 +1,6 @@
 # The castles' guards
 
-Nine houses for the castles (issue #161), each an animal, whose guards wear the full dress of the Pope's Swiss Guard in the house's colours. They are made with the storybook crew's own kit ([art/storybook](../storybook/README.md)), so that guards and crew are of one world. The scripts are not part of the site; what they make is `src/guards/storybook/crumb.glb`, `dangle.glb` and `drool.glb`, and every house's arms in `src/materials/houseArms.ts` ([docs/GUARDS.md](../../docs/GUARDS.md)).
+Nine houses for the castles (issue #161), each an animal, whose guards wear the full dress of the Pope's Swiss Guard in the house's colours. They are made with the storybook crew's own kit ([art/storybook](../storybook/README.md)), so that guards and crew are of one world. The scripts are not part of the site; what they make is `src/guards/storybook/crumb.glb`, `dangle.glb` and five more, and every house's arms in `src/materials/houseArms.ts` ([docs/GUARDS.md](../../docs/GUARDS.md)).
 
 | File | What it is |
 |---|---|
@@ -9,7 +9,7 @@ Nine houses for the castles (issue #161), each an animal, whose guards wear the 
 | `heads.py` | The nine heads, faces, and what hangs behind. |
 | `arms.py` | The nine beasts as flat shapes, for flags, shields and buckles. |
 | `acts.py` | Each one's habit, and how he looks knocked out. |
-| `moves.py` | Their movements, whatever the house, and the habits of Crumb, Dangle and Drool. |
+| `moves.py` | Their movements, whatever the house, and the habits of the campaign's seven. |
 | `figure.py` | Writes a guard's file for the game, and film strips and measurements of his movements. |
 | `livery.py` | Writes the houses' colours and beasts for the site. |
 | `sheet.py`, `cost.py` | Still pictures, and the first estimate of what each would weigh. |
