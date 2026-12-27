@@ -4,7 +4,7 @@ import { createRng, type Rng } from '../rng';
 import { bandPass, chain, endSoftly, highPass, lowPass, noise, wander } from '../music/sound/filters';
 
 /** Makes `seconds` and a little more, and folds the end over the beginning, so that it goes round without a seam. */
-function goesRound(seconds: number, rate: number, make: (length: number) => Float32Array): Float32Array {
+export function goesRound(seconds: number, rate: number, make: (length: number) => Float32Array): Float32Array {
   const [length, fold] = [Math.round(seconds * rate), Math.round(0.6 * rate)];
   const long = make(length + fold);
   const loop = long.slice(0, length);

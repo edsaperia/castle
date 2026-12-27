@@ -6,13 +6,14 @@ import { cuesFor, CUES, type CueName } from '../src/music/game/cues';
 import { finale, performHeist, road, SCENES } from '../src/music/game/scenes';
 import { scoreFor } from '../src/music/game/score';
 import { CREW, type Crew } from '../src/music/game/tunes';
-import { CASTLE_MUSIC, createHeistMusic, momentOf, readMusic, saveMusic, type HeistToHear } from '../src/music/heistMusic';
+import { CASTLE_MUSIC, createHeistMusic, momentOf, type HeistToHear } from '../src/music/heistMusic';
 import { loudness, peakOf } from '../src/music/measure';
 import { mix } from '../src/music/mix';
 import { writtenNotes, writtenStrokes, type Performance } from '../src/music/perform';
 import { pitch } from '../src/music/pitch';
 import { leadAfter, type Bar, type MusicPlayer, type Programme } from '../src/music/player';
 import { barsIn, stepsPerBar } from '../src/music/theme';
+import { readSound, saveSound } from '../src/sounds/soundSwitch';
 import { wakeOnTouch } from '../src/sounds/speaker';
 import type { TavernAir } from '../src/sounds/tavernAir';
 
@@ -267,11 +268,11 @@ describe('the music follows the heist', () => {
     music.follow(at({}), 'fox');
     music.set({ isOn: false });
     music.follow(at({}), 'fox');
-    expect(asked).toEqual(['play', 'volume 0.7', 'fire out', 'stop']);
+    expect(asked).toEqual(['play', 'volume 0.7', 'stop']);
     music.set({ isOn: true });
     music.follow(at({}), 'fox');
     music.follow({ ...at({}), isOn: false }, 'fox');
-    expect(asked.slice(4)).toEqual(['volume 0.7', 'play', 'stop']);
+    expect(asked.slice(3)).toEqual(['volume 0.7', 'play', 'stop']);
     // Nothing is asked of a player that was turned off before.
     const off = listen('{"isOn":false}');
     off.player.wake();
@@ -284,11 +285,11 @@ describe('the music follows the heist', () => {
     music.opening.tavern();
     expect(asked).toEqual(['fire', 'corner', 'prepare']);
     player.wake();
-    expect(asked.slice(3)).toEqual(['fire', 'corner', 'play']);
+    expect(asked.slice(3)).toEqual(['corner', 'play']);
     // The castle is behind the table already, with no heist yet, or with one that waits to begin: the band goes on.
     music.follow({ ...at({}), isOn: false }, 'fox');
     music.follow(at({ state: 'waiting' }), 'fox');
-    expect(asked.slice(3)).toEqual(['fire', 'corner', 'play']);
+    expect(asked.slice(3)).toEqual(['corner', 'play']);
     expect(first()).toBe(0);
     asked.length = 0;
     music.opening.candleOut();
@@ -325,7 +326,7 @@ describe('the music follows the heist', () => {
     expect(first()).toBe(5);
   });
 
-  it('leaves the tavern quietly, and says nothing in it when turned off', () => {
+  it('leaves the tavern quietly, and has only the fire and the voices in it when turned off', () => {
     const { asked, player, music } = listen();
     player.wake();
     music.opening.tavern();
@@ -339,7 +340,7 @@ describe('the music follows the heist', () => {
     off.music.opening.candleOut();
     off.music.opening.flight();
     off.music.opening.landed();
-    expect(off.asked.filter((one) => ['play', 'prepare', 'fire', 'puff'].includes(one))).toEqual([]);
+    expect(off.asked.filter((one) => ['play', 'prepare', 'fire', 'puff'].includes(one))).toEqual(['fire', 'puff']);
     // Turned on in the tavern, it begins.
     off.music.opening.tavern();
     off.asked.length = 0;
@@ -348,11 +349,11 @@ describe('the music follows the heist', () => {
   });
 
   it('gives settings that work, whatever is kept', () => {
-    for (const kept of [undefined, 'nonsense', 'null', '7', '{"volume":9}', '{"volume":"loud"}']) expect(readMusic(store(kept))).toEqual({ isOn: true, volume: 0.7 });
+    for (const kept of [undefined, 'nonsense', 'null', '7', '{"volume":9}', '{"volume":"loud"}']) expect(readSound(store(kept), 'own')).toEqual({ isOn: true, volume: 0.7 });
     const own = store();
-    saveMusic(own, { isOn: false, volume: 0 });
-    expect(readMusic(own)).toEqual({ isOn: false, volume: 0 });
-    expect(readMusic({ getItem: () => { throw new Error('refused'); }, setItem: () => {} })).toEqual({ isOn: true, volume: 0.7 });
+    saveSound(own, 'own', { isOn: false, volume: 0 });
+    expect(readSound(own, 'own')).toEqual({ isOn: false, volume: 0 });
+    expect(readSound({ getItem: () => { throw new Error('refused'); }, setItem: () => {} }, 'own')).toEqual({ isOn: true, volume: 0.7 });
   });
 
   it('is woken by a lift, a click or a key, only while it is wanted', () => {

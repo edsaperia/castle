@@ -31,6 +31,8 @@ export interface HeistPlay {
   readonly clock: Clock;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
+  /** How many things have been picked up. */
+  readonly taken: number;
   /** The line the player is given now. */
   readonly stage: string | undefined;
   /** Where the guide has the player, for the checks. */
@@ -164,6 +166,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get plan() { return plan; },
     get clock() { return clock; },
     get room() { return here; },
+    get taken() { return things.filter(({ isTaken }) => isTaken).length; },
     get stage() { return guiding?.words; },
     get guiding() { return guiding; },
     get player() { return seen; },
