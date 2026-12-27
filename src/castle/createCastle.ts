@@ -79,7 +79,8 @@ export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: Flo
   for (let next = seed, tried = 1; ; tried++) {
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
-    if (tried >= HEIST.castlesTried || beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) return plan;
+    const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
+    if (tried >= (hasJail ? HEIST.castlesTried : HEIST.jailsTried) || hasJail && beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) return plan;
     next = plan.seed + 1;
   }
 }

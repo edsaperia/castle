@@ -2,7 +2,7 @@ import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { settle, type Wish } from './wish';
 
-/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2&size=14&rounds=2`. */
+/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2&size=14&rounds=2&frees=mouse`. */
 export interface Address {
   /** Only what it names. The rest is settled for each castle, by its seed (`settle`). A wrong value is passed on, for the recipe to refuse and say why. */
   recipe: Wish;
@@ -27,6 +27,7 @@ export function readAddress(search: string): Address {
   const recipe: Record<string, unknown> = {};
   for (const [name, property] of [...COUNT_NAMES, ...UNFORMED_NAMES]) if (address.has(name)) recipe[property] = Number(address.get(name));
   for (const [name, property] of CHOICE_NAMES) if (address.has(name)) recipe[property] = address.get(name);
+  if (address.has('frees')) recipe.frees = address.get('frees');
   // From before there were long chapels, or anything below the ground: an address that says how large the rooms are leads to
   // the castle it did then.
   if ('roomSizes' in recipe) {
