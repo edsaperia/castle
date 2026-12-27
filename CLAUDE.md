@@ -14,6 +14,7 @@ When this file describes the code differently from how it is, follow the code, s
   - `src/recipe/`: the castle recipe and its refusals.
   - `src/topology/`: the topology made from it ([docs/TOPOLOGY.md](docs/TOPOLOGY.md)).
   - `src/symmetry/`: the kinds of symmetry the grid has. `src/diagram/`: its diagram in SVG.
+  - A castle's grand feature (Houndsmoor's hall, Belfry Crag's bell tower, Goosemere's cloister), which its heist has a stop in: asked for in `src/heist/writeAsk.ts`, laid out by `src/floorplan/layOut.ts`, the bells in `src/castle/features/bells.ts` ([docs/CRITICAL_ROUTE.md](docs/CRITICAL_ROUTE.md), *Grand features*).
   - The critical route: what a heist asks a castle to be built round, `src/recipe/criticalRoute.ts`, put on the paths by `src/topology/criticalStops.ts` and answered by `src/floorplan/criticalAnswer.ts` ([docs/CRITICAL_ROUTE.md](docs/CRITICAL_ROUTE.md)).
   - `src/floorplan/`: the topology laid out on the grid ([docs/FLOORPLAN.md](docs/FLOORPLAN.md)).
   - `src/sky/`: the sky and the light it gives (season, hour and weather to colours, sun, moon, fog and lights).
