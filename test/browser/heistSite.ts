@@ -108,8 +108,10 @@ try {
   assert.equal(await isHeist(), true);
   await page.click('#cog');
   await page.locator('.heist-cuts button').scrollIntoViewIfNeeded();
+  // Heard, not looked for: on a slow machine a cut can come and go between two looks.
+  await page.evaluate(() => addEventListener('heist-cut', (event) => { document.body.dataset.cuts = `${document.body.dataset.cuts ?? ''} ${(event as CustomEvent).detail.phase}`; }));
   await page.click('.heist-cuts button');
-  await page.waitForFunction(() => (window as any).castleChecks.cut().isPlaying, null, limit);
+  await page.waitForFunction(() => document.body.dataset.cuts?.includes(' end'), null, limit);
   step('?tavern=no and a seed do as after ?heist, and Try a cut plays one');
   await pressInCog('#copy-debug');
   await page.waitForFunction(() => document.querySelector('#copy-debug')!.textContent === 'Copied', null, limit);
