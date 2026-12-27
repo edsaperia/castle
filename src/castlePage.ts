@@ -631,7 +631,7 @@ function frame(now: number) {
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
 function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seconds: number, doing: Doing, yaw: number, isInMinigame: boolean) {
   if (!underfoot) return;
-  const guards = guardsPlay.bodies();
+  const guards = [...guardsPlay.bodies(), ...heistPlay.asleep];
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
     steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0,

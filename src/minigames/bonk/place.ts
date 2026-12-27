@@ -70,9 +70,9 @@ export function* seekLead(graph: NavGraph, path: readonly number[], level: Level
     if (!isInView(way, level)) continue;
     // On the floor as it is there, which a rug or a threshold may raise.
     const lead = leadOff(way.map((at) => ({ ...at, y: level.surfaceBelow(at.x, at.z, at.y + metres(0.35), at.y - metres(0.35)) ?? at.y })), round, seed);
-    const isDone = playPatiently(startBonk(lead, level)).isFreed;
+    const { isFreed, happenings } = playPatiently(startBonk(lead, level));
     yield;
-    if (isDone) return lead;
+    if (isFreed && happenings.every(({ kind }) => kind !== 'unsure')) return lead;
   }
   return undefined;
 }

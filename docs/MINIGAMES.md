@@ -148,7 +148,7 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 
 **What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse. The faint pool round his feet is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
 
-**Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
+**Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. In a heist, where another of the crew can come for them, they are led off instead (*The bonk*). Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
 
 **It is always possible** (`place.ts`). Rounds are tried at random in the room. For each, every place a metre apart is asked, for every third of a second of the round, whether it is seen. Then a way is looked for from every place at every moment, waiting where that helps, that stays unseen **by somebody so much early or late at any step of it** (the margin: 1.5 s in the first round, 0.6 s in the last). A room is taken only if
 
@@ -173,6 +173,18 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 
 `test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 
+## The bonk (`src/minigames/bonk/`)
+
+Ed, 2026-12-27: "If someone is caught by a guard, another character can knock the guard out or spring them from the dungeon?" This is the first of the two, played as whoever comes. A guard leads a friend off by the scruff, 8 m ahead. The player comes up behind him, out of his light, and presses **Bonk**: a cartoon bonk, stars round his head, and he is asleep on the floor and snoring. Nobody is hurt, and nothing is shot at anybody.
+
+- **It opens with a look at the two of them** from the side, 2.6 s, which a push of the stick ends. The player walks as always, with *Crouch*, and only the button itself is a press, for the right thumb looks round.
+- **He goes slowly** (0.45 to 0.5 m/s) along a level stretch of a real way. Every 6 to 8 s he stops, and 0.7 s later turns round and looks back for about 2 s, as far as his light falls. That stop is what to watch for.
+- **Close in while he walks.** He can be bonked from within 1.2 m and from behind, and not while he is turned round. A run is heard 7 m off and a walk 1.9 m, so the last steps are on tiptoe. A noise, or a swing at nothing, has him round in no time, looking for 2 s.
+- **It is over** when he is bonked, when he is sure of whoever follows him, or when he has reached the end of the stretch.
+- **It is only where it can be done** (`place.ts`): on a stretch of 16 m or more with no stairs, on which he is in view for most of the first 7 m, and where a patient script (`patience.ts`) does it unheard, in the castle's own stone and furniture.
+
+In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Caught*). `?minigame=bonk&round=1` opens it by itself, with a guard who goes from one place in the castle to another. Its numbers are in `measures.ts`, and none has been ruled on by Ed.
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
@@ -186,6 +198,7 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 - `test/climb.test.ts`: the rules of the climb on walls drawn by hand; that every way laid at every round can be climbed by plain leaps; that the players come out in the order of their skill, and wild pressing does badly; and on a real castle, that holds are on bare stone and clear of the banners, that it ends standing on the wall-walk, and that it begins in the open.
 - `test/shot.test.ts`: the same for the shot, in a bare hall; and on a real castle, that every round has a place with every mark in plain sight.
 - `test/glide.test.ts`: the rules of the glide on ways drawn by hand; that it always ends inside; that players come out in the order of their skill; how fast the picture may turn. `test/glideCastle.test.ts`: on a real castle on its land, that the way, the rings, the bat and the camera are clear of stone, however it is flown.
+- `test/bonk.test.ts`: the guard's walk and his looks back; that a patient player always does it, in every round, one who runs at him mostly doesn't, and one who does nothing never does. `test/watches1.test.ts` and `watches2.test.ts`: that every castle has a place for it.
 - `node test/browser/minigames.ts [folder]`: in the built page, by thumb, sideways and upright. CI does not run it.
 
 ## Not done
@@ -194,6 +207,7 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 
 - **A climb to a balcony.** Tried two storeys up beside their rail: one castle in twelve had one that could be climbed, because the walls there are full of windows and the courts too narrow for the camera.
 - **A climb from the ground to the top.** The climb to a window is 6 to 8 m of wall. The generator has no wall that is bare for much more.
+- The bonk's movements are stand-ins: whoever comes swings with nothing in their paws, and the one who is held has no movement made for it.
 - The glide's lantern is its own, on whatever stone is nearest: no guard holds it.
 - Any of the crew climbs in the same way; the bat might rather flutter.
 - No music of its own: in a heist the band goes on, and follows the plan's clock.

@@ -97,6 +97,7 @@ Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder.
 | `beatMaker.ts` | One beat, by a way that is found for it: its end, its words and its target |
 | `makePlan.ts` | A plan for a castle that was not built round one: about six of its rooms, the crown last, each next one of the three nearest to where the last ended, chosen by the seed, so that a heist keeps to part of the castle. A thing to pick up is asked for only where it can be walked up to with nothing in the way |
 | `checkPlan.ts` | What is wrong with a plan: a room that does not exist, a way that is broken, a thing not where it says, words that name something not on the way, a fact needed before it is left without a slower way |
+| `capture.ts` | What becomes of whoever is caught: where they are led, who comes for them, and what the countdown is given for it |
 | `clock.ts`, `countdown.ts` | The clock: it waits for the fox to set out, and keeps each beat's time, for the results. The countdown: the time in hand, each scene's time added as it starts, and the plan blown at zero |
 | `measures.ts` | Every number: the walking pace targets are worked out at (1.4 m/s), each kind's allowance (12 s to walk, 18 s to pick up, 6 s to find the way out), the time in hand to begin with (30 s), the reach, how many beats, the rounds,  |
 | `play.ts`, `hud.ts`, `live.ts`, `heist.css` | On the page: the switch, the plan made once the castle can be walked in (its graph cleared of furniture a few milliseconds a picture, as the guards' is), the clock, things taken by walking up to them, the one line at a time |
@@ -117,6 +118,25 @@ At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its 
 Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
 **The scenes past the guards** (`watches.ts`, [MINIGAMES.md](MINIGAMES.md)) come after the shots: at most one in each round, and no more in all than the recipe's `watches` (0 to 3; 3 if it is left out), the later rounds before the earlier, never in the first beat, nor in one with a shot or the bat's flight, and only in a room that the beat goes through and that a way past has been found for. Which of the crew has it is as it falls out: all four can. `beat.game.watch` is the whole scene as it was found. It begins as the player comes within 2 m of its start, a little before the room, where the guards can be watched from; or as they come into the room close by it. Whoever comes in by some other way has no scene, for its beginning would snatch them across the room. The clock goes on by what it took, being caught included, and the beat's target has the time it is meant to take instead of that part of the walk. Of 48 castles (seeds 100 to 147), 35 have at least one, 63 in all.
+
+### Caught
+
+Whoever a guard catches in a scene past the guards is led off, and another of the crew comes for them (Ed, 2026-12-27). Being caught never ends the heist.
+
+1. He holds them up by the scarf for 3.4 s, and it is said: *Oh dear. Mouse has been nabbed.*
+2. The picture cuts to whoever comes, and **the bonk** is played ([MINIGAMES.md](MINIGAMES.md)), as them.
+3. It cuts back to the one who was caught, at the place where they were freed. Their beat goes on, by a new way from there. The room they were caught in is not played again.
+4. The guard sleeps where he fell. Whoever came stands by until the player is 12 m off, and is then back where the plan has them.
+
+**Who comes** is the nearest of the others by the ways there are, if within 120 m. Whoever is out of the castle already, or still in the sky, can't. **Where he takes them** is along the way to the dungeon ([UNDERGROUND.md](UNDERGROUND.md)). If that has no stretch on which he can be come up behind, it is to the gate or to somebody elsewhere in the castle. All of it is worked out while the scene past the guards is played (`seekRescue`), so that it is known the moment somebody is caught.
+
+**What it costs:** the countdown is given 0.6 of the time that the bonk and the walk back are meant to take, so a rescue always costs time.
+
+**Where nobody can come,** they are put back in hiding as before, 6 s the worse. **Where whoever comes is too late,** the one who was caught wriggles loose by themselves, 10 s the worse. That is to become being locked up in the dungeon and sprung from there.
+
+Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
+
+`HeistPlay.capture` says who is caught, by which way they are led, how far along it they are, who comes and what they carry, and `heist-capture` on the window tells of each change of its phase: *led off*, then *freed on the way* or *got loose*.
 
 **The opening climb** (`openingClimb.ts`): the flight from the tavern ([TAVERN.md](TAVERN.md)) closes in on the fox part of the way up a tall wall, and the climb, at the minigame's round 1, takes it in at an open window ([MINIGAMES.md](MINIGAMES.md), *The climb*). `startsOf` has the fox start behind that window. In a castle with none, or whose window cannot be climbed to, it is a climb over the battlements: the one whose top is the shortest walk from the fox's first beat, or the first that adds less than 20 m to it. The fox's start is then moved to its top, and the plan's way and times go from there. A castle with neither keeps the plain climb of `src/tavern/foothold.ts`.
 
@@ -154,6 +174,7 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, every way out walked, and leaving after any round, or blown before anyone has moved, by each of the crew once, from where they stand, within its target.
 - `test/heistWords.test.ts`: in three castles as the page rolls them, the words held to the castle itself: where a spiral stair's steps begin and wind, by their heights; left-hand and right-hand only of two in the picture, and never swapped by turning; what a room is told by is in it.
 - `test/signs.test.ts`: in four castles as the page rolls them, that signs are only at forks that need them and always by the right way out there, unlike each other in a room, nearer their own way out than any other and never round a corner from it, flat on bare wall, in colours that differ in lightness, named in the words, and change no other line.
+- `test/capture.test.ts`: in three castles, that whoever is caught is led along a real way, that the nearest of the others comes and can do it, that it costs time, and that where nobody can come it is as before. `node test/browser/capture.ts [folder]` plays all of it in the built page, in time and too late. CI does not run that.
 - `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the fox on the wall-walk, the clock as they set out, each line in turn and a step ticked, a wrong turn said at once, a beat's place reached, the cues for sounds, each next one of the crew where they are, the offer after each round taken by walking further in, the result, *Start again*, leaving at the first offer by walking out, a blown plan scrambled out of, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words, at their tallest too, clear of the cog, the stick and the buttons. CI runs neither.
 
 ## Playtests

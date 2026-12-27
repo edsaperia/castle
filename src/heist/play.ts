@@ -104,6 +104,8 @@ export interface HeistPlay {
   others(): { who: CrewName; at: Spot }[];
   /** One of the crew in a guard's hands, or lately out of them, in this scene: `heist-capture` on the window tells of each change of its phase. */
   readonly capture: CaptureView | undefined;
+  /** Guards who have been bonked, and sleep where they fell. */
+  readonly asleep: readonly GuardBody[];
   /** After a round, the offer to leave or go deeper, while it stands: what it says. */
   readonly offer: string | undefined;
   /** The offer's two ways from where it was made, room by room, for the checks: once the guide is on each. */
@@ -233,6 +235,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let seekingRescue: ReturnType<typeof seekRescue> | undefined;
   let rescue: Rescue | undefined;
   /** Somebody has been caught in it: how that goes, where the one who has come for them waited, and the guard who has them. */
+  let asleep: readonly GuardBody[] = [];
   let taken: { rescue: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   let cut: Cut | undefined;
@@ -461,6 +464,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function beginGame(asked: NonNullable<Beat['game']>): void {
     const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
     game = own;
+    asleep = [];
     const who = playing;
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
     const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises, lost = 0, isTaken }) => {
@@ -479,7 +483,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Begins to work out who would come for `who`, if a guard caught them in the scene that begins now. */
   function lookForRescue(who: CrewName, round: Rescue['lead']['round'], seed: number) {
-    [seekingRescue, rescue, taken] = [undefined, undefined, undefined];
+    [seekingRescue, rescue, taken, asleep] = [undefined, undefined, undefined, []];
     const each = whereEach();
     const from = each.get(who);
     if (!graph || !castle || from === undefined) return;
@@ -490,7 +494,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function forgetCapture() {
     if (taken) setGuardsInPlay(undefined);
-    [seekingRescue, rescue, taken] = [undefined, undefined, undefined];
+    [seekingRescue, rescue, taken, asleep] = [undefined, undefined, undefined, []];
   }
 
   function setPhase(own: NonNullable<typeof taken>, phase: CaptureView['phase']) {
@@ -549,6 +553,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       backTo(own, { x: friend.x, y: castle!.level.surfaceBelow(friend.x, friend.z, friend.y + 0.2, friend.y - 0.6) ?? guard.y, z: friend.z });
       // He sleeps where he fell. Whoever got loose has left theirs behind.
       const { dressed } = castle!;
+      asleep = isFreed ? [guard] : [];
       if (isFreed) setGuardsInPlay({ dressed, bodies: () => [guard], lightOf: () => SLEEPS_IN });
       setPhase(own, isFreed ? 'freed on the way' : 'got loose');
     }, true);
@@ -588,6 +593,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function flyIn(isHeld: boolean) {
     const { glide, node } = flight!;
     flown = 'flying';
+    asleep = [];
     hud.hide();
     minigames.hold(() => gliding(glide), ({ seconds, noises }) => {
       flown = 'done';
@@ -729,6 +735,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (wasFlown && seen) cutTo('bat', { ...seen, standing: true });
       }
     },
+    get asleep() { return asleep; },
     get capture() { return captureView(); },
     get offer() { return offer?.words; },
     get isLeaving() { return leaving !== undefined; },
