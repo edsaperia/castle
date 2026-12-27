@@ -4,7 +4,7 @@ import type { MinigameResult } from '../frame';
 import type { GlideKind, GlideRun } from './glide';
 
 export const TASK = 'Down through the rings, and in at the window.';
-export const INTRO = 'Follow the fireflies. Steer the bright spot to the middle of each ring.';
+export const INTRO = 'Follow the fireflies. Keep the bright spot in the middle of each ring.';
 
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.8;
@@ -20,11 +20,12 @@ export function saysNow(run: GlideRun): string | undefined {
   if (doing !== 'flies') return undefined;
   if (time < 3 && next === 0) return INTRO;
   if (latest('light')) return '“What’s that up there?” Get out of the light.';
+  if (next >= hoops.length) return 'There’s the window. In you go.';
   // Each ring is told, for a moment; what it means, the first time.
   const ring = happenings.filter(({ kind }) => kind === 'middle' || kind === 'through' || kind === 'missed');
   const last = ring.at(-1);
   if (last && time - last.at < RING_FOR) {
-    if (latest('flap back')) return 'Three in a row: a flap back.';
+    if (latest('flap back')) return `${COUNTS[streak] ?? streak} in a row: a flap back.`;
     const isFirst = round <= 2 && ring.filter(({ kind }) => kind === last.kind).length === 1;
     if (last.kind === 'middle') return isFirst ? 'The middle! That gives you speed.' : streak > 1 ? `${COUNTS[streak] ?? streak} in a row!` : 'The middle!';
     if (last.kind === 'through') return isFirst ? 'Just inside. The middle is faster.' : 'Just inside.';
@@ -33,13 +34,13 @@ export function saysNow(run: GlideRun): string | undefined {
   if (latest('brush')) return 'You’ve brushed the stone.';
   const beam = beams.find((one) => one.s > s && one.s - s < WARNS);
   if (beam) return 'A lantern’s looking about. Keep out of its light.';
-  if (next >= hoops.length) return 'There’s the window. In you go.';
   if (latest('no flap')) return 'No flaps left. Dive for speed.';
   // Over the ring to come, what gives speed is to go down to it.
   if (pace < 0.82 && (aim?.up ?? 0) > (hoops[next]?.up ?? 0) + 0.4) return 'You’re slow. Dive for the ring.';
   if (pace < 0.82 && flaps > 0) return 'You’re slow. Press Flap.';
   const gust = happenings.filter(({ kind }) => kind === 'gust').at(-1);
-  if (gust && time - gust.at < GUST_FOR) return `A gust from the ${gust.from}. Steer ${gust.from}.`;
+  if (gust && time - gust.at < GUST_FOR) return `A gust from the ${gust.from}.`;
+  if (round <= 2 && next >= 3 && next <= 4 && !happenings.some(({ kind }) => kind === 'flap')) return 'Flap lifts you, and gives you speed.';
   return undefined;
 }
 

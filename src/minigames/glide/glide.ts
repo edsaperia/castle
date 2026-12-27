@@ -84,7 +84,7 @@ export function startGlide(glide: Glide): GlideRun {
     const way = wayAt(course, s);
     // The window takes it in: the player's own turns count for less and less.
     const given = clamp((course.length - s) / GIVEN, 0, 1);
-    const [stickRight, stickUp] = [clamp(asked.right, -1, 1) * given, clamp(asked.up, -1, 1) * given];
+    const [stickRight, stickUp] = [asked.right, asked.up].map((push) => Math.sign(push) * Math.min(1, Math.abs(push)) ** FLYING.gentle * given);
     const ease = (is: number, to: number, isAsked: boolean) => is + (to - is) * (1 - Math.exp(-(isAsked ? FLYING.answers : FLYING.levels) * seconds));
     offYaw = ease(offYaw, -stickRight * FLYING.turns, Math.abs(stickRight) > 0.08);
     offSlope = ease(offSlope, stickUp * FLYING.dips, true);

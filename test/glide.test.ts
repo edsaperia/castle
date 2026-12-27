@@ -284,24 +284,24 @@ describe('the glide on the page', () => {
 
 describe('what is said and heard of the glide', () => {
   it('begins with what to do, and says what matters as it happens', () => {
-    const run = startGlide(glideOf(openWay(), [still(15), still(30, { right: 2.6 })]));
+    const run = startGlide(glideOf(openWay(), [still(15), still(30, { right: 2.6 }), still(45)]));
     pass(run, 0.1);
-    expect(saysNow(run)).toBe('Follow the fireflies. Steer the bright spot to the middle of each ring.');
+    expect(saysNow(run)).toBe('Follow the fireflies. Keep the bright spot in the middle of each ring.');
     while (run.passed.length < 1) run.tick(TICK, NOTHING_ASKED);
     expect(saysNow(run)).toBe('The middle! That gives you speed.');
     while (run.passed.length < 2) run.tick(TICK, NOTHING_ASKED);
     expect(saysNow(run)).toBe('Missed. Make for the next.');
-    pass(run, 1.2);
+    while (run.passed.length < 3) run.tick(TICK, NOTHING_ASKED);
     expect(saysNow(run)).toBe('There’s the window. In you go.');
   });
 
-  it('says which side a gust comes from, which is where to steer, and tells of a lantern before its light', () => {
+  it('says which side a gust comes from, and tells of a lantern before its light', () => {
     const run = startGlide(glideOf(openWay({ length: 200, round: 5 }), []));
     while (run.happenings.at(-1)?.kind !== 'gust') run.tick(TICK, NOTHING_ASKED);
     const [{ from }, before] = [run.happenings.at(-1)!, run.right];
     pass(run, 0.3);
     expect(Math.sign(run.right - before)).toBe(from === 'left' ? 1 : -1);
-    const lit = startGlide({ ...glideOf(openWay({ round: 4 }), []), beams: [{ s: 30, from: { x: 0, y: 0, z: 0 }, moves: 0, takes: 9, phase: 0 }] });
+    const lit = startGlide({ ...glideOf(openWay({ round: 4 }), [still(45)]), beams: [{ s: 30, from: { x: 0, y: 0, z: 0 }, moves: 0, takes: 9, phase: 0 }] });
     while (lit.s < 20) lit.tick(TICK, NOTHING_ASKED);
     expect(lit.noises).toBe(0);
     expect(saysNow(lit)).toBe('A lantern’s looking about. Keep out of its light.');

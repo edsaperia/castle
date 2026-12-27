@@ -49,6 +49,14 @@ const firefly = () => painted(32, (x, y) => {
   return [1 - 0.72 * dark, 0.94 - 0.76 * dark, 0.62 + 0.38 * heart - 0.56 * dark, Math.max(0, 1 - r) ** 0.7 * (1 - 0.45 * dark)];
 });
 const softRound = () => painted(32, (x, y) => [1, 1, 1, Math.max(0, 1 - Math.hypot(x, y)) ** 2]);
+/** The spot on the next ring: a dot in a circle, which no firefly has, with a dark edge. */
+const spotLight = () => painted(64, (x, y) => {
+  const r = Math.hypot(x, y);
+  const band = (at: number, wide: number) => Math.max(0, 1 - Math.abs(r - at) / wide);
+  const [bright, dark] = [Math.max(Math.min(1, band(0.72, 0.13) * 2), Math.min(1, Math.max(0, (0.26 - r) / 0.08))), Math.max(band(0.72, 0.27), Math.max(0, 1 - r / 0.42)) * 0.75];
+  const tone = bright / Math.max(bright, dark, 1e-3);
+  return [0.15 + 0.85 * tone, 0.1 + 0.9 * tone, 0.05 + 0.95 * tone, Math.max(bright, dark)];
+});
 /** A beam from its narrow foot, soft at its sides and fainter the further it goes. */
 const lanternBeam = () => painted(64, (x, y) => {
   const up = (y + 1) / 2;
@@ -70,7 +78,7 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
   const own = new THREE.Group();
   own.name = 'Glide';
   group.add(own);
-  const maps = { fly: firefly(), soft: softRound(), window: windowLight(), beam: lanternBeam() };
+  const maps = { fly: firefly(), soft: softRound(), window: windowLight(), beam: lanternBeam(), spot: spotLight() };
   const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, order = 0) => {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.setColorAt(0, new THREE.Color());
@@ -80,7 +88,7 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
     return mesh;
   };
   const clear = { transparent: true, depthWrite: false, fog: false } as const;
-  const flies = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps.fly, ...clear }), RINGS * EACH + BETWEEN + COME.each * COME.most + 1, 4);
+  const flies = instanced(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: maps.fly, ...clear }), RINGS * EACH + BETWEEN + COME.each * COME.most, 4);
   // The thread of light that they fly on, on a darker one that shows it against white stone.
   const threads = instanced(new THREE.TorusGeometry(1, 0.013, 4, 40), new THREE.MeshBasicMaterial({ fog: false }), RINGS, 2);
   const darks = instanced(new THREE.TorusGeometry(1, 0.032, 4, 40), new THREE.MeshBasicMaterial({ color: 0x3a2408, opacity: 0.38, ...clear }), RINGS, 1);
@@ -107,6 +115,10 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
   // A soft light behind the bat, so that it stands off a dark roof.
   const halo = new THREE.Mesh(glow.geometry, new THREE.MeshBasicMaterial({ map: maps.soft, color: 0xc4ccff, opacity: 0.4, ...clear }));
   own.add(halo);
+  // It is seen through the bat, which is often before it.
+  const spot = new THREE.Mesh(glow.geometry, new THREE.MeshBasicMaterial({ map: maps.spot, depthTest: false, ...clear }));
+  spot.renderOrder = 6;
+  own.add(spot);
   const beamLight = new THREE.MeshBasicMaterial({ map: maps.beam, color: 0xffcf7a, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, ...clear });
   // A sheet turned to the camera about its own length, along +y from the lantern.
   const sheet = new THREE.PlaneGeometry(LIGHT.wide * 2 * REACHES, 1).translate(0, 0.5, 0);
@@ -181,10 +193,13 @@ export function createGlideView({ group }: MinigameStage, run: GlideRun, isStill
       }
       // Where it is going to cross the next ring, on that ring: white, and gold once that is its middle.
       const { aim } = now;
-      if (aim && hoops[next].s - s < AIMS) {
+      spot.visible = aim !== undefined && hoops[next].s - s < AIMS;
+      if (aim && spot.visible) {
         const at = beside(course, hoops[next].s, aim.right, aim.up);
-        place.set(at.x, at.y, at.z);
-        fly(metres(aim.isMiddle ? 1.15 : 0.8) * Math.max(1, (hoops[next].s - s) / FAR), aim.isMiddle ? GOLD : WHITE);
+        spot.position.set(at.x, at.y, at.z);
+        spot.quaternion.copy(facing);
+        spot.scale.setScalar(metres(aim.isMiddle ? 1.15 : 0.95) * Math.max(1, (hoops[next].s - s) / (FAR * 0.6)));
+        spot.material.color.copy(aim.isMiddle ? GOLD : WHITE);
       }
       // A few along the way to the next two rings, so that the way itself is seen.
       const until = hoops[Math.min(hoops.length - 1, next + 1)]?.s ?? course.length;

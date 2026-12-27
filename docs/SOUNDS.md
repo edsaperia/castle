@@ -41,7 +41,7 @@ In the glide, with sounds from the others until it has its own:
 |---|---|
 | A clean spring | a ring through its middle, a step of the scale higher with each in a row, up to an octave; quieter and lower just inside its edge |
 | Leaves | a ring missed, and a gust |
-| A leap | a wingbeat, low; scrabbling paws when there is none left |
+| A leap | a flap, low; scrabbling paws when there is none left |
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
 

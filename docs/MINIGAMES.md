@@ -87,21 +87,21 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).
 
-**The skill:** steer for the middle of each ring. The rings are **fireflies** on a thread of light: the next is gold, those after it paler, and a few fireflies fly along the way between. Going down gives speed and going up spends it. Through the **middle** (half its radius) gives a fifth of the usual speed, and a little more with every one in a row; its fireflies come along behind the bat, and each sounds a step higher. Just inside gives less, and a ring missed takes nearly a third. The button is a **wingbeat**, for height and speed; there are three to five of them, and three middles in a row give one back.
+**The skill:** steer for the middle of each ring. The rings are **fireflies** on a thread of light: the next is gold, those after it paler, and a few fireflies fly along the way between. **A spot of light on the next ring shows where the bat will cross it** as it goes now: white, and gold once that is the middle. Going down gives speed and going up spends it. Through the **middle** (half its radius) gives a fifth of the usual speed, and a little more with every one in a row; its fireflies come along behind the bat, and each sounds a step higher. Just inside gives less, and a ring missed takes nearly a third. The button is a **flap** of the wings, for height and speed; there are three to five of them, and three middles in a row give one back.
 
-**It always gets there.** The bat flies in the world, but the air by its way holds it: it goes no further off than 6 m, or 75 cm from stone, and near that it is turned back. Flying at stone is a **brush** with it, which costs speed; along it, one slides past. A bend carries it to the outside unless it is steered, more in later rounds.
+**It always gets there.** The bat flies in the world, but the air by its way holds it: it goes no further off than 6 m, or 75 cm from stone, and near that it is turned back. Flying at stone is a **brush** with it, which costs speed; along it, one slides past. Let go, it levels at once. A bend carries it to the outside unless it is steered, more in later rounds. A faint light behind the bat shows it against dark roofs.
 
 **So that nobody feels sick,** the camera never rolls: only the bat leans. It looks at where the way goes 11 m on and at the next ring, and turns towards that slowly, at most 75° a second with the stick thrown about. A device set to less motion has a third of the lean, slower turns, and no wisps of mist going by.
 
-| Round | Way | Ring across | Apart | Moving | Wind | Lantern | Bends flown for you | Usual speed | Wingbeats |
+| Round | Way | Ring across | Apart | Moving | Wind | Lantern | Bends flown for you | Usual speed | Flaps |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 215 m | 5.2 m | 19 m | – | – | – | 50% | 8.5 m/s | 5 |
-| 2 | 240 m | 4.6 m | 20 m | – | light | – | 45% | 9.2 m/s | 5 |
-| 3 | 265 m | 4.0 m | 21 m | 3 in 10 | more | – | 40% | 9.9 m/s | 4 |
-| 4 | 290 m | 3.5 m | 23 m | 4 in 10 | more | 9 s round | 35% | 10.6 m/s | 4 |
-| 5 | 320 m | 3.0 m | 25 m | half | most | 7 s round | 30% | 11.3 m/s | 3 |
+| 1 | 215 m | 5.2 m | 19 m | – | – | – | 15% | 8.5 m/s | 5 |
+| 2 | 240 m | 4.6 m | 20 m | – | light | – | 10% | 9.2 m/s | 5 |
+| 3 | 265 m | 4.0 m | 21 m | 3 in 10 | more | – | 8% | 9.9 m/s | 4 |
+| 4 | 290 m | 3.5 m | 23 m | 4 in 10 | more | 9 s round | 5% | 10.6 m/s | 4 |
+| 5 | 320 m | 3.0 m | 25 m | half | most | 7 s round | none | 11.3 m/s | 3 |
 
-The lantern's light goes to and fro across the way; whoever is in it is noticed. Every number is in `measures.ts`. None has been ruled on by Ed.
+The lantern's light goes to and fro across the way; whoever is in it is seen, which counts as a noise, as a brush with stone does. Every number is in `measures.ts`. None has been ruled on by Ed.
 
 | File | |
 |---|---|
@@ -121,6 +121,8 @@ The lantern's light goes to and fro across the way; whoever is in it is noticed.
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
 
 `node test/browser/playtest.ts serve` keeps a minigame open with time held still between moves, so that somebody given only its pictures and words can play it.
+
+**The glide's playtests.** Six fresh players, given only pictures and words. The first three had two flights each: all got in, understood the goal at once, and gave it 4 of 5 for fun and 3 for how clear it was. They swung past rings after letting go, could not judge how far off a ring was, had the bat in the way, and were not told what most rings gave, which side a gust came from, or what *noticed* meant. So the spot was added, the bat levels at once, the camera went up, and each ring, gust and lantern has its words. The next three had one flight each, at rounds 1, 2 and 4: THE_RESULTS
 
 ## Checks
 

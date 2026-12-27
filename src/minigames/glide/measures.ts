@@ -65,6 +65,8 @@ export const FLYING = {
   turns: 0.85,
   dips: 0.7,
   answers: 4.2,
+  /** A small push of the stick does less than its share, for a close touch: its power. */
+  gentle: 1.35,
   /** Left alone, it comes back to the way's own direction so quickly; up and down as quickly as it answers. */
   levels: 3.6,
   /** Where it will cross the next ring is reckoned as if it went on so for this far. */

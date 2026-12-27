@@ -140,7 +140,7 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
     get seconds() { return run.time; },
     par: run.par,
     another: 'Another window',
-    counts: { clean: ['one ring through the middle', 'rings through the middle'], mistakes: ['one ring missed', 'rings missed'], noises: ['once in the light or on the stone', 'times in the light or on the stone'] },
+    counts: { clean: ['one ring through the middle', 'rings through the middle'], mistakes: ['one ring missed', 'rings missed'], noises: glide.beams.length ? ['once seen, or against the stone', 'times seen, or against the stone'] : ['once against the stone', 'times against the stone'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
     ends: window.inside,
