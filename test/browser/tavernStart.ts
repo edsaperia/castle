@@ -57,7 +57,11 @@ await page.addInitScript(() => {
   addEventListener('castle opening', (event) => {
     const stage = (event as CustomEvent<string>).detail;
     w.began[stage] = performance.now();
-    if (stage === 'wall') setTimeout(() => { const box = document.querySelector('#heist')!; w.onWall = { words: box.textContent, isFaded: box.classList.contains('faded') }; }, 400);
+    if (stage !== 'wall' || w.onWall) return;
+    // In the picture it is reached in, and after the next two.
+    const words = () => { const box = document.querySelector<HTMLElement>('#heist')!; return { words: box.hidden ? '' : box.textContent, isFaded: box.classList.contains('faded') }; };
+    const atOnce = words();
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { w.onWall = { ...words(), atOnce: atOnce.words }; })));
   });
 });
 const held = async (when: string) => console.log(`    graphics memory ${when}: ${(await page.evaluate(() => (window as any).graphicsHeld()) as { canvas: string; isThere: boolean; mb: number }[]).map(({ canvas, isThere, mb }) => `${canvas} ${mb} MB${isThere ? '' : ' (gone)'}`).join(', ')}`);
@@ -153,7 +157,8 @@ await page.waitForFunction(() => performance.now() - (window as any).began.air >
 await page.touchscreen.tap(600, 200);
 await page.waitForFunction(() => ['wall'].includes((window as any).castleChecks.opening.stage), null, limit);
 await page.waitForTimeout(500);
-const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean };
+const onWall = await (await page.waitForFunction(() => (window as any).onWall, null, limit)).jsonValue() as { words: string; isFaded: boolean; atOnce: string };
+assert.equal(onWall.atOnce, '', 'something said for the flight is seen on the wall');
 assert.match(onWall.words, /^Over the wall\./);
 assert.equal(onWall.isFaded, false, 'the words on the wall have faded before they are seen');
 await picture('start-wall');
