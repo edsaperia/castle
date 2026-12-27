@@ -5,6 +5,17 @@ import { playShotOut } from './playShot.ts';
 interface Page { evaluate<T, A = undefined>(act: (asked: A) => T, asked?: A): Promise<T> }
 
 export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & Parameters<typeof playEvadeOut>[0]): Promise<void> {
+  // One of those that are being tried: it waits for the player, so it is left as anybody can who has had enough, by *Leave it*.
+  const isRough = await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.isRough === true; });
+  if (isRough) return leave(page);
   const isWatched = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined);
   await (isWatched ? playEvadeOut(page) : playShotOut(page));
+}
+
+async function leave(page: any): Promise<void> {
+  const button = '#minigame-actions:not([hidden]) button[data-action="leave it"]';
+  await page.waitForSelector(button, { timeout: 120_000 });
+  // It goes as it is pressed, so it is pressed where it is and not looked for again.
+  const { x, y, width, height } = await page.locator(button).boundingBox();
+  await page.mouse.click(x + width / 2, y + height / 2);
 }

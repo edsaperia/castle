@@ -1,7 +1,6 @@
-// The drawing of the swoop: candles on tall stands with their light round them, and the line that he will fly, or is
-// flying. A rough one: its things are the ones that can fall beside a heist's ways.
+// The drawing of the swoop: the line that he will fly, or is flying, and smoke where he has been. The candles are the hall's
+// own, which the castle draws, but from over it, with its lid off, only their feet are left: so each has a sign there.
 import * as THREE from 'three';
-import { lightByCarried } from '../../castle/carriedLight';
 import { setLid } from '../../castle/lid';
 import type { View } from '../../player/walk';
 import { CLATTER_SHAPES } from '../../props/clatter';
@@ -39,31 +38,25 @@ function glow(): THREE.DataTexture {
   return map;
 }
 
-export function createSwoopView({ group, carried }: MinigameStage, { hall }: SwoopRun, over: View): SwoopView {
+export function createSwoopView({ group }: MinigameStage, { hall }: SwoopRun, over: View): SwoopView {
   const root = new THREE.Group();
   group.add(root);
   const { candles, floor, y: high, corners } = hall;
   const map = glow();
-  const stands = new THREE.InstancedMesh(CLATTER_SHAPES['tall candlestick'](), lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x2a1c0c }), carried), candles.length);
   const wax = new THREE.InstancedMesh(CLATTER_SHAPES.candle(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), candles.length * 3);
   const flames = new THREE.InstancedMesh(CLATTER_SHAPES.flame(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), candles.length * 3);
   const matrix = new THREE.Matrix4();
   candles.forEach(({ x, z }, i) => {
-    stands.setMatrixAt(i, matrix.makeTranslation(x, floor + STAND, z));
     WICKS.forEach(([dx, dy], k) => wax.setMatrixAt(i * 3 + k, matrix.makeTranslation(x + metres(dx), floor + STAND + metres(dy), z)));
   });
-  for (const mesh of [stands, wax, flames]) mesh.frustumCulled = false;
-  root.add(stands, wax, flames);
-  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  for (const mesh of [wax, flames]) mesh.frustumCulled = false;
+  root.add(wax, flames);
   const lights = candles.map(({ x, z }) => {
-    const pool = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map, color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    pool.position.set(x, floor + metres(0.05), z);
-    pool.scale.setScalar(metres(2.6));
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     halo.position.set(x, high, z);
     const smoke = Array.from({ length: 4 }, () => new THREE.Sprite(new THREE.SpriteMaterial({ map, color: SMOKE, transparent: true, depthWrite: false, fog: false })));
-    root.add(pool, halo, ...smoke);
-    return { pool, halo, smoke, level: 1, outAt: -9 };
+    root.add(halo, ...smoke);
+    return { halo, smoke, level: 1, outAt: -9 };
   });
   // The line: a ribbon on the air, wider and brighter where he has yet to go.
   const [places, shades] = [new Float32Array(MOST * 6), new Float32Array(MOST * 8)];
@@ -111,17 +104,16 @@ export function createSwoopView({ group, carried }: MinigameStage, { hall }: Swo
       here.position.set(run.at.x, high, run.at.z);
       here.scale.setScalar(metres(0.75) * (flown.length ? 0.8 : 1 + 0.25 * Math.sin(time * 5)));
       lights.forEach((one, i) => {
-        const { x, z } = candles[i];
+        const { x, z, y } = candles[i];
         if (!lit[i] && one.level === 1) one.outAt = time;
         one.level = lit[i] ? 1 : Math.max(0, one.level - seconds / 0.22);
         const bent = run.happenings.some(({ kind, candle, at }) => kind === 'flickers' && candle === i && time - at < 0.7);
         const trembles = 1 + 0.06 * Math.sin(time * 11 + i * 2) + 0.04 * Math.sin(time * 17 + i) - (bent ? 0.3 + 0.2 * Math.sin(time * 40) : 0);
         const isTaken = taken[i] && doing === 'draws';
-        (one.pool.material as THREE.MeshBasicMaterial).opacity = 0.75 * one.level * trembles;
         const halo = one.halo.material as THREE.SpriteMaterial;
-        halo.opacity = one.level * trembles;
+        halo.opacity = one.level * trembles * lift;
         halo.color.copy(isTaken ? TAKEN : WARM);
-        one.halo.scale.setScalar(metres(lift > 0.5 ? (isTaken ? 2.6 : 2.1) : 1.1) * trembles);
+        one.halo.scale.setScalar(metres(isTaken ? 2.6 : 2.1) * trembles);
         WICKS.forEach(([dx, dy], k) => {
           const size = Math.max(1e-4, one.level * (lift > 0.5 ? 2.2 : 1.5) * trembles);
           flames.setMatrixAt(i * 3 + k, matrix.makeScale(size, size, size).setPosition(x + metres(dx), floor + STAND + metres(dy + 0.095), z));
@@ -130,12 +122,13 @@ export function createSwoopView({ group, carried }: MinigameStage, { hall }: Swo
         one.smoke.forEach((sprite, k) => {
           const t = age - k * 0.12;
           sprite.visible = !lit[i] && t > 0 && t < 2.2;
-          sprite.position.set(x + metres(0.12) * Math.sin(t * 3 + k * 2), high + metres(0.55) * t, z + metres(0.1) * Math.cos(t * 2.4 + k));
+          sprite.position.set(x + metres(0.12) * Math.sin(t * 3 + k * 2), y + metres(0.55) * t, z + metres(0.1) * Math.cos(t * 2.4 + k));
           sprite.scale.setScalar(metres(0.18 + 0.28 * t));
           (sprite.material as THREE.SpriteMaterial).opacity = 0.4 * (1 - t / 2.2);
         });
       });
       flames.instanceMatrix.needsUpdate = true;
+      wax.visible = flames.visible = lift > 0.05;
       const skip = Math.max(1, Math.ceil(flown.length / MOST));
       if (doing === 'flies' && flownLine !== flown) [flownLine, bys] = [flown, candles.map((one) => passes(flown, one)?.s)];
       const late = Math.max(FLYING.speed * 0.5, run.speed) * TOO_LATE;
