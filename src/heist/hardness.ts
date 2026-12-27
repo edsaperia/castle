@@ -15,10 +15,16 @@ export const HARDNESSES = Object.keys(HARDNESS) as Hardness[];
 const KEY = 'castle heist hardness';
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-export interface HardnessChoice { readonly now: Hardness; set(next: Hardness): void }
+export interface HardnessChoice {
+  readonly now: Hardness;
+  set(next: Hardness): void;
+  /** Hears of every change. */
+  listen(hear: () => void): void;
+}
 
 export function createHardness(store: Store | undefined): HardnessChoice {
   let now: Hardness = 'usual';
+  const hearing: (() => void)[] = [];
   try {
     const kept = store?.getItem(KEY);
     now = HARDNESSES.find((one) => one === kept) ?? now;
@@ -28,7 +34,9 @@ export function createHardness(store: Store | undefined): HardnessChoice {
     set(next) {
       now = next;
       try { store?.setItem(KEY, next); } catch { /* It holds for this visit. */ }
+      for (const hear of hearing) hear();
     },
+    listen(hear) { hearing.push(hear); },
   };
 }
 

@@ -148,6 +148,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     toggle.checked = on;
     start();
   });
+  // Chosen at the table, where the plan may be ready already: its times are of the hardness it is played at.
+  hardness.listen(() => { if (made && clock.state === 'waiting') plan = paced(made, HARDNESS[hardness.now].times); });
 
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
