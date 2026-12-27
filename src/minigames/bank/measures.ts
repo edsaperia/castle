@@ -8,7 +8,7 @@ const degrees = (angle: number) => (angle * Math.PI) / 180;
 /** The bow is held at this height over the feet. */
 export const SHOULDER = metres(1.5);
 /** The camera: behind the shoulder, to its right and over it. */
-export const CAMERA = { behind: metres(1.35), right: metres(0.7), above: metres(0.45) } as const;
+export const CAMERA = { behind: metres(1.45), right: metres(0.9), above: metres(0.62) } as const;
 /** The stick turns the bow this fast at a full push; this share of that with the button held, and while the line is on a shield. */
 export const TURN_RATE = degrees(48);
 export const FINE = { held: 0.3, onShield: 0.55 } as const;
