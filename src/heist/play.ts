@@ -90,6 +90,7 @@ export interface HeistPlay {
   readonly isCrownOnStand: boolean | undefined;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
+  /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken. */
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
@@ -954,6 +955,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const beat = plan?.beats[i];
       if (!beat || !graph) return undefined;
       const end = beat.route.path.at(-1)!;
+      // Somebody is let out by the keys, and then at their door.
+      const [dungeon, { friend }] = [castle?.dungeon, beat];
+      if (friend && dungeon) {
+        const [{ x, z, yaw }, far] = dungeon.keys.isTaken ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
+        return { x: x - Math.sin(yaw) * far, y: dungeon.cells[friend.cell].door.y, z: z - Math.cos(yaw) * far };
+      }
       const y = Number.isNaN(graph.height[end]) ? (graph.floor[end] - 1) * 2 : graph.height[end];
       const stand = beat.item?.stand;
       return stand ? { x: stand.x, y, z: -stand.y } : { x: graph.x[end], y, z: -graph.y[end] };
