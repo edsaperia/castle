@@ -3,11 +3,13 @@
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
 import { STEP } from '../minigames/tray/course';
-import { RIDE } from '../minigames/tray/measures';
+import { LOOT, RIDE } from '../minigames/tray/measures';
 import { courseOn } from '../minigames/tray/place';
 import type { LaidTray } from '../minigames/tray/onPage';
 import type { Level } from '../player/level';
 import type { Beat, Plan } from './plan';
+import type { ThingKind } from '../play/carry';
+import { worth } from './rounds';
 
 /** One this near to its line is on it. */
 const NEAR = 1.5;
@@ -53,3 +55,12 @@ export function rideFrom(game: NonNullable<Beat['game']>, { x, y, z }: { x: numb
   const [length, drops] = [(rest.length - 1) * STEP, rest.length ? rest[0].y - rest.at(-1)!.y : 0];
   return far[near] < NEAR && length >= RIDE.least && drops >= RIDE.drops ? { ...game, room, laid: { ...laid, course: { points: rest, length, drops } } } : undefined;
 }
+
+/** The shield laden with what the crew has: no more than it holds, the best of it, the least of that the first to fall. */
+export function laden(game: NonNullable<Beat['game']>, held: readonly ThingKind[]): NonNullable<Beat['game']> {
+  if (held.length === 0) return game;
+  const loot = [...held].sort((a, b) => worth([b]) - worth([a])).slice(0, LOOT).reverse();
+  return { ...game, laid: { ...(game.laid as LaidTray), loot } };
+}
+/** What of it has fallen off. The crown she holds on to. */
+export const fallen = ({ laid }: NonNullable<Beat['game']>, count: number): readonly ThingKind[] => (((laid as LaidTray).loot ?? []) as readonly ThingKind[]).slice(0, count);
