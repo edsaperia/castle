@@ -8,6 +8,7 @@ import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, 
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
 import { walkToo } from './askedRooms';
+import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
 import { chanceOf } from './chance';
@@ -177,6 +178,7 @@ class Dresser {
       return !this.isBlind(this.storeys, room.floor, cell.id, i) && !this.hasWay(room.floor, cell.id, side) && !this.along.isAlong(this.storeys, room.floor, cell.id, i)
         && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
     });
+    for (const place of machinesStandOn(this.storeys)) walkToo(this.storeys.plan, place);
     if (this.climbTo) for (const way of plan.climbingTower ? roundStops(this.storeys, this.climbTo.way) : [[...this.climbTo.way]]) walkToo(this.storeys.plan, way);
     this.clockFace = chooseClockFace(this.storeys, this.climbTo);
     this.chooseWindows();

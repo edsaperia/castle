@@ -27,6 +27,7 @@ import { heist } from './features/heist';
 import { lamps } from './features/lamps';
 import { lightWells } from './features/lightWells';
 import { machines } from './features/machines';
+import { wheelGuard } from './features/wheelGuard';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
 import { openWindow } from './features/openWindow';
@@ -75,6 +76,7 @@ export const FEATURES: readonly AnyFeature[] = [
   mouldings,
   openWindow,
   machines,
+  wheelGuard,
   wallParts,
   guards,
   heist,

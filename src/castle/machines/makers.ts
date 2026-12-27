@@ -5,6 +5,7 @@ import type { MachineChoice, MachineName } from '../../machines/names';
 import type { MachineRun } from '../../machines/run';
 import type { Building } from '../feature';
 import { clock } from './clock';
+import { treadwheel } from './treadwheel';
 
 export interface MachineMaker {
   /** What a recipe asks for it by. */
@@ -15,6 +16,6 @@ export interface MachineMaker {
   tends?(run: MachineRun): (seconds: number) => void;
 }
 
-export const MAKERS: readonly MachineMaker[] = [clock];
+export const MAKERS: readonly MachineMaker[] = [clock, treadwheel];
 
 export const makersOf = (asked: MachineChoice): readonly MachineMaker[] => MAKERS.filter(({ name }) => asked === 'all' || asked === name);

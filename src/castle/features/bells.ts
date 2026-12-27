@@ -8,6 +8,7 @@ import { machinesInPlay } from '../../machines/live';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
+import { placeByHand } from './machines';
 import { FLOOR } from '../measures';
 
 /** One bell: the middle of its beam, the way that runs, and half its length to the walls. */
@@ -82,8 +83,7 @@ export const bells = feature({
         one.isStill = ago > SWINGS.for;
         // About its beam.
         one.own.rotation.x = one.isStill ? 0 : SWINGS.by * Math.exp(-ago / (SWINGS.for / 4)) * Math.sin((ago * SWINGS.slow) / Math.sqrt(one.radius / metres(0.95)));
-        one.own.updateMatrix();
-        one.own.updateMatrixWorld(true);
+        placeByHand(one.own);
       }
     }, dispose: () => object.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); }) };
   },

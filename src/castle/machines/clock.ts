@@ -54,8 +54,8 @@ export const clock: MachineMaker = {
     const rope = { x: axle + drumRadius, pulley: 0.1 };
     const hangs = rope.x + rope.pulley * 2;
     part('weight', { kind: 'weight', at: place(hangs, HIGH.pulley - rope.pulley, drumAt), size: metres(0.14), rate: 1 / FALLS, ends: true, starts: 0.12, reach: metres(HIGH.pulley - HIGH.lowest) });
-    part('pulley', { kind: 'pulley', at: place(rope.x + rope.pulley, HIGH.pulley, drumAt), size: metres(rope.pulley), reach: metres(drumAt), rate: -TURNS * 1.3, needs: ['pulling'], by: ['weight'] });
-    part('drum', { kind: 'drum', gives: 'turning', at: place(axle, middle, drumAt), size: metres(drumRadius), reach: metres(HIGH.pulley - middle), rate: -TURNS, needs: ['pulling'], by: ['pulley'] });
+    part('pulley', { kind: 'pulley', what: 'rope', at: place(rope.x + rope.pulley, HIGH.pulley, drumAt), size: metres(rope.pulley), reach: metres(drumAt), rate: -TURNS * 1.3, needs: ['pulling'], by: ['weight'] });
+    part('drum', { kind: 'drum', what: 'rope', gives: 'turning', at: place(axle, middle, drumAt), size: metres(drumRadius), reach: metres(HIGH.pulley - middle), rate: -TURNS, needs: ['pulling'], by: ['pulley'] });
     const great = { x: axle, y: middle, size: 0.5, turn: 0, rate: -TURNS };
     part('great wheel', { kind: 'cog', at: place(great.x, great.y, wheelAt), size: metres(great.size), reach: metres(0.34), rate: great.rate, needs: ['turning'], by: ['drum'] });
     const train = inTrain([['second wheel', 0.2, Math.PI * 0.68], ['crown wheel', 0.26, Math.PI * 0.35]], great, 'great wheel', (x, y) => place(x, y, wheelAt), { reach: metres(0.12) });

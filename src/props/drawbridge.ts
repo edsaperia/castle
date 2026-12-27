@@ -1,0 +1,50 @@
+// A drawbridge that moves: planks on three beams, hinged at the foot of its arch, and two chains from its far end up into the
+// stone beside the arch. It lies along -z from the origin when it is down, and stands up before the arch when it is not.
+import * as THREE from 'three';
+import type { MaterialLibrary } from '../materials/library';
+import { chain, LINK } from './chain';
+import { box, Parts } from './parts';
+
+export interface DrawbridgeShape { readonly halfWidth: number; readonly long: number; /** How high its planks are when it is down. */ readonly deck: number; /** Where each chain goes into the stone: so far aside, and so high. */ readonly chains: { readonly aside: number; readonly high: number } }
+/** How far it is turned up, in radians: a little less than upright, for its chains to have hold of it. */
+const UP = 1.5;
+const GAP = 0.012;
+
+export interface Drawbridge { readonly object: THREE.Group; /** From 0, up, to 1, down. */ show(down: number): void }
+
+export function drawbridge(library: MaterialLibrary, { halfWidth: half, long, deck, chains }: DrawbridgeShape): Drawbridge {
+  const parts = new Parts(library);
+  const planks = Math.round(long / 0.19);
+  for (let i = 0; i < planks; i++) parts.add('Rough timber', box(half * 2, 0.05, long / planks - GAP, 0, -0.025, -((i + 0.5) * long) / planks));
+  for (const x of [-half + 0.12, 0, half - 0.12]) parts.add('Rough timber', box(0.12, 0.12, long - 0.03, x, -0.11, -long / 2));
+  for (const z of [0.35, long - 0.12]) parts.add('Wrought iron', box(half * 2 + 0.02, 0.063, 0.07, 0, -0.022, -z));
+  for (const side of [-1, 1]) parts.add('Wrought iron', new THREE.TorusGeometry(0.05, 0.012, 5, 10).rotateY(Math.PI / 2).translate(side * (half - 0.05), 0.045, -long + 0.12));
+  const leaf = parts.build('Leaf');
+  leaf.position.y = deck;
+  const object = new THREE.Group();
+  object.name = 'Drawbridge';
+  object.add(leaf);
+  // From the leaf's end, as many links as reach the stone.
+  const most = Math.hypot(long, chains.high) * 1.05;
+  const hung = [-1, 1].map((side) => {
+    const own = chain(library.get('Wrought iron'), new THREE.Vector3(), new THREE.Vector3(most, 0, 0));
+    object.add(own.object);
+    return { side, mesh: own.object as THREE.Mesh, into: new THREE.Vector3(side * chains.aside, chains.high, -0.05) };
+  });
+  const [end, way, X] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(1, 0, 0)];
+  const each = hung[0].mesh.geometry.index!.count / Math.round(most / LINK.pitch);
+  function show(down: number) {
+    const angle = (1 - down) * UP;
+    leaf.rotation.x = angle;
+    for (const { side, mesh, into } of hung) {
+      end.set(side * (half - 0.05), 0.06, -long + 0.12).applyAxisAngle(X, angle);
+      end.y += deck;
+      way.copy(into).sub(end);
+      mesh.position.copy(end);
+      mesh.geometry.setDrawRange(0, each * Math.max(1, Math.ceil(way.length() / LINK.pitch)));
+      mesh.quaternion.setFromUnitVectors(X, way.normalize());
+    }
+  }
+  show(1);
+  return { object, show };
+}
