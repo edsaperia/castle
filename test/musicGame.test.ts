@@ -128,10 +128,19 @@ describe('the music of the heist', () => {
   });
 });
 
+/** A level as it sounds, at half the usual rate; each is made once, and shares its sounds with the others. */
+const mixes = new Map<string, [Float32Array, Float32Array]>();
+const made = new Map<string, Float32Array>();
+function heard(music: (typeof GAME_MUSIC)[number], level: number): [Float32Array, Float32Array] {
+  const theme = atLevel(music, level);
+  if (!mixes.has(theme.id)) mixes.set(theme.id, mix(perform(theme, 1), { rate: 22050, made }));
+  return mixes.get(theme.id)!;
+}
+
 describe('the heist’s music as it sounds', () => {
   // A test for each level, so that each is quick even on a slow machine.
   it.each(each.flatMap(([name, music]) => LEVELS.map((level) => [name, TENSIONS[level].name, music, level] as const)))('%s, %s: about as loud as the rest, with room above', (_, __, music, level) => {
-    const whole = mix(perform(atLevel(music, level), 1), { rate: 22050 });
+    const whole = heard(music, level);
     expect(peakOf(whole)).toBeLessThan(-1);
     expect(loudness(whole, 22050)).toBeGreaterThan(-19.5);
     expect(loudness(whole, 22050)).toBeLessThan(-15.5);
@@ -140,7 +149,7 @@ describe('the heist’s music as it sounds', () => {
 
 describe('the chase', () => {
   it.each(each)('%s: is no quieter than when all goes to plan', (_, music) => {
-    const [plan, chase] = [1, 4].map((level) => loudness(mix(perform(atLevel(music, level), 1), { rate: 22050 }), 22050));
+    const [plan, chase] = [1, 4].map((level) => loudness(heard(music, level), 22050));
     expect(chase).toBeGreaterThan(plan - 0.5);
   });
 });

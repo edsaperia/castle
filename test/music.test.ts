@@ -226,11 +226,12 @@ describe('the mix', () => {
   const RATE = 22050;
   const wholes = new Map<string, [Float32Array, Float32Array]>();
   // One theme to a hook, so that a slow machine has the whole of a hook's time for each.
-  for (const theme of THEMES) beforeAll(() => void wholes.set(theme.id, mix(perform(theme, 1), { rate: RATE })));
+  // Each sound is made once, and used by all that need it.
+  const made = new Map<string, Float32Array>();
+  for (const theme of THEMES) beforeAll(() => void wholes.set(theme.id, mix(perform(theme, 1), { rate: RATE, made })));
   /** The leader's part alone, and everyone else's, without the room. */
   const apart = new Map<string, readonly [Float32Array, Float32Array]>();
   for (const theme of THEMES) beforeAll(() => {
-    const made = new Map<string, Float32Array>();
     const mono = (only: InstrumentName[]) => {
       const [left, right] = mix(perform(theme, 1), { rate: RATE, only, dry: true, made });
       return left.map((v, k) => v + right[k]);
