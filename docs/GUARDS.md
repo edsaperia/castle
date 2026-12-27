@@ -10,7 +10,7 @@ Ed's words: "guards that patrol the castle and can spot you / chase / catch / lo
 
 ## The houses' guards
 
-A castle can be somebody's (Ed, 2026-12-27: "How about each castle has a different animal, and that's also the livery?"). Its house's animal then walks its rounds in the full dress of the Pope's Swiss Guard, in the house's two colours, and the house's arms are on the flags, banners, shields, windows and portraits. **One plain colour for the crew, two stripes for a guard**: that is how a mouse on guard is never taken for Mouse.
+A castle can be somebody's (Ed, 2026-12-27: "How about each castle has a different animal, and that's also the livery?"). Its house's animal then walks its rounds in the full dress of the Pope's Swiss Guard, in the house's two colours, and the house's arms are on the flags, banners, shields and portraits, and on its glass where that is of the *House arms* pattern (the *Shields* pattern is the same glass in every castle). **One plain colour for the crew, two stripes for a guard**: that is how a mouse on guard is never taken for Mouse.
 
 **Whose castle it is** is `house` in the castle recipe, or `?house=crumb` in the address: `crumb` (mice), `dangle` (bats), `drool` (hounds), `honk` (geese), `preen` (peacocks), `hoot` (owls), `swank` (foxes), `nod` (cats), `fleece` (sheep), or `none`, which is what it is if nothing is said: arms rolled from the seed and the plain guards, as before. All nine have their arms; **Crumb, Dangle and Drool have their guards**, and the others' castles have the plain ones until theirs are made. The plan of a castle is the same whoever's it is.
 
