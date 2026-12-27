@@ -454,6 +454,7 @@ export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level
   };
   // Round 3 is not where round 1 was, and round 5 is where neither was, where the castle has rooms enough; the rounds
   // between avoid what the round before them avoided, and so are mostly where it was.
+  if (inRoom !== undefined) return first(round, new Set());
   const avoid = new Set<string>();
   for (const odd of ROUNDS.filter((one) => one % 2 === 1 && one < round - (round % 2 === 0 ? 1 : 0))) {
     const room = first(odd, avoid)?.room;

@@ -5,7 +5,7 @@ import type { DressedCastle } from '../../castle/dressCastle';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
-import { between, ease } from '../crane';
+import { craned, ease } from '../crane';
 import type { Round } from '../frame';
 import type { Minigame, Playing, Spot } from '../minigame';
 import { SQUARE } from '../push/measures';
@@ -79,7 +79,7 @@ export function barging(floor: BargeFloor, run: BargeRun): Playing & { run: Barg
         x: x - (floor.right.x * c + floor.away.x * r) * BEHIND.back, y: y + BEHIND.high, z: z - (floor.right.z * c + floor.away.z * r) * BEHIND.back,
         yaw: yawOf(floor, run.laid.rink.door.way), pitch: BEHIND.pitch,
       } : floor.close;
-      const seen = lift >= 1 ? floor.camera : between({ ...low, sightFrom }, floor.camera, lift, floor.origin.y);
+      const seen = lift >= 1 ? floor.camera : craned({ ...low, sightFrom }, floor.camera, lift, floor.origin.y);
       let shake = 0;
       for (const { kind, at } of run.happenings) if (kind in SHAKES && run.time - at < SHAKE_LASTS) shake += SHAKES[kind] * (1 - (run.time - at) / SHAKE_LASTS) ** 2;
       return shake === 0 ? seen : { ...seen, x: seen.x + shake * Math.sin(run.time * 83), y: seen.y + shake * Math.sin(run.time * 97 + 1), z: seen.z + shake * Math.cos(run.time * 89) };

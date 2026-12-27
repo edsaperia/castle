@@ -1,0 +1,43 @@
+// For the browser checks: a heist in the castle's page, taken on to the first scene past the guards that is in its plan, each
+// beat before it done by standing where it ends; and there, up to where the scene begins.
+import { letBatIn } from './playGlide.ts';
+import { playOut } from './playOut.ts';
+
+type Page = any;
+
+const read = (page: Page, words: string) => page.evaluate((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words);
+const until = (page: Page, words: string, timeout = 30_000) => page.waitForFunction((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words, { timeout });
+
+/** Gives the beat's number. */
+export async function toWatch(page: Page): Promise<number> {
+  await until(page, 'heist.plan?.beats.some(({ game }) => game?.watch)', 120_000);
+  const own: number = await read(page, 'heist.plan.beats.findIndex(({ game }) => game?.watch)');
+  for (let i = 0; i < 60 && await read(page, 'heist.clock.beat') < own; i++) {
+    await letBatIn(page);
+    if (await read(page, 'minigames.isPlaying && minigames.playing.who !== "bat"')) {
+      await playOut(page);
+      await until(page, '!minigames.isPlaying', 120_000);
+    }
+    if (!await read(page, 'heist.isCutting')) {
+      await page.evaluate(() => {
+        const { heist, minigames, placePlayer } = (window as any).castleChecks;
+        const at = heist.endOf(heist.clock.beat);
+        if (!minigames.isPlaying && at) placePlayer(at.x, at.y + 0.02, at.z, 0);
+      });
+    }
+    // Long enough to land and be cut away from: a cut waits until they stand.
+    await page.waitForTimeout(2000);
+  }
+  await until(page, `heist.clock.beat === ${own} && !heist.isCutting`);
+  await letBatIn(page);
+  return own;
+}
+
+export async function beginWatch(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const { heist, placePlayer } = (window as any).castleChecks;
+    const { start } = heist.plan.beats[heist.clock.beat].game.watch;
+    placePlayer(start.x, start.y + 0.02, start.z, 0);
+  });
+  await until(page, 'minigames.isPlaying');
+}

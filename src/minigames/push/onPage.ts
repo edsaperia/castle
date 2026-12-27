@@ -2,7 +2,7 @@
 // dog's shoulder to high over the floor as the room's lid comes off, and words.
 import type { OpenCastle } from '../../castle/createCastle';
 import { createRng } from '../../rng';
-import { between, ease } from '../crane';
+import { craned, ease } from '../crane';
 import type { Minigame, Playing, Spot } from '../minigame';
 import type { Round } from '../frame';
 import { PUSH, SQUARE } from './measures';
@@ -82,7 +82,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
         const [dx, dz] = [floor.close.x - floor.origin.x - floor.right.x * floor.entry * SQUARE, floor.close.z - floor.origin.z - floor.right.z * floor.entry * SQUARE];
         return { ...floor.close, x: x + dx, z: z + dz };
       })() : floor.close;
-      return lift >= 1 ? floor.camera : between({ ...low, sightFrom }, floor.camera, lift, floor.origin.y);
+      return lift >= 1 ? floor.camera : craned({ ...low, sightFrom }, floor.camera, lift, floor.origin.y);
     },
     get says() {
       const now = saysNow(run, floor.grille !== undefined);
