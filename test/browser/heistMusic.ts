@@ -4,7 +4,7 @@
 // heard; the tune goes over to another of the crew; the cog turns it down and off, and it is kept; it stops while the
 // page is hidden; it takes next to nothing of the picture's time. Then, unless `short`, standing still until the plan is
 // blown, which takes some two minutes. CI does not run it; it needs a global Playwright, as `iphone.ts`.
-import { skipChange } from '../helpers/skipChange.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -122,8 +122,7 @@ try {
   // Each beat at once, which is far ahead of the plan.
   const count = await checks<number>('checks.heist.plan.beats.length');
   for (let i = 0; i < count - 1; i++) {
-    await place(await checks(`checks.heist.endOf(${i})`));
-    await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, { timeout: 10_000 });
+    await playBeat(page, i);
     await skipChange(page);
   }
   await heard('Swagger');

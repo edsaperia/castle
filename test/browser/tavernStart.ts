@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
-import { skipChange } from '../helpers/skipChange.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -236,19 +236,14 @@ step('*Start again* puts the fox back on the wall');
 await playClimbOut(page);
 await setOut();
 const beats = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.length) as number;
+await page.evaluate(() => { (window as any).ways = []; addEventListener('heist-says', (event) => (window as any).ways.push((event as CustomEvent).detail.words)); });
 for (let i = 0; i < beats; i++) {
-  await skipChange(page);
-  await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   // A shot in that room is played first, and then the player walks on to where the beat ends.
-  await page.evaluate(() => new Promise<void>((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
-  if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+  while (await playBeat(page, i) === 'minigame') {
     await playShotOut(page);
     await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-    await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; if (heist.clock.beat > i) return; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
   }
-  await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i, i, limit);
 }
-await page.evaluate(() => { (window as any).ways = []; addEventListener('heist-says', (event) => (window as any).ways.push((event as CustomEvent).detail.words)); });
 await skipChange(page);
 await until('home');
 // Each of them is seen to get away first, and the finished plan is on the picture until the table is under it.

@@ -449,8 +449,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const beats = [...plan.beats, ...(made?.beats.slice(plan.beats.filter(({ kind }) => kind !== 'out').length) ?? [])];
         return {
           from: playing, side: 'right', isLate: isBlown, kind: choice !== 'moment' ? choice : 'iris',
-          isSeen: changing.isSeen,
-        thing: leaving || changing.isSeen ? undefined : item && things.find((one) => one.at === item.at),
+          thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayWords(who, isBlown) })),
           progress: progressOf({ ...plan, beats }, plan.beats.length, graph, standsAt, extent, { blownOn: leaving?.blownOn }),
           words: [endingHeadline(held(), isBlown, leaving?.round ?? 1, leaving?.rounds ?? 1), homeWords(how, held().length)],
@@ -476,7 +475,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: late > LATE,
         // Leaving, straight on to the next who is still inside.
         kind: choice !== 'moment' ? choice : leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !met.has(to), behind: late, isSudden: false }),
-        thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
+        isSeen: changing.isSeen,
+        thing: leaving || changing.isSeen ? undefined : item && things.find((one) => one.at === item.at),
         // Whoever has walked out is seen to be away.
         ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing, isBlown) }] }),
         progress: progressOf(plan, beat + 1, graph, standsAt, extent),
