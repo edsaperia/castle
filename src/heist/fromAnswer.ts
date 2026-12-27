@@ -11,7 +11,7 @@ import { kindOf } from './beats';
 import { linesAlong } from './guide';
 import type { Friend } from './friend';
 import { HEIST } from './measures';
-import type { Beat, Plan, Start, WayOut } from './plan';
+import type { Beat, Plan, PlanPlaceShared, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
 import { signsFor } from './signs';
 import { gatePlace, placesIn, routeTo } from './route';
@@ -101,6 +101,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const { frees } = dressed.storeys.plan.recipe;
   const walkers = new Map<CrewName, Walker>(starts.map(({ who, node }) => [who, { at: node, stepBack: 0, hour: HEIST.firstHour }]));
   const beats: Beat[] = [];
+  /** The beat of each stop that has one. */
+  const beatOf = new Map<string, number>();
   const waysOut: WayOut[] = [];
   let hour = HEIST.firstHour;
   const played = critical.stops.filter((one) => !askedOf(one).wayIn);
@@ -125,6 +127,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
         continue;
       }
+      beatOf.set(stop.id, beats.length);
       beats.push(beat.beat);
       walkers.set(who, beat.walker);
       if (friend) walkers.set(friend.who, { ...beat.walker });
@@ -185,11 +188,28 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     return { who, round, by: out.by, route, target: Math.round(route.length / HEIST.pace) };
   }
 
+  // A crossing is in the plan only if the beats go there, whatever the castle gave: the ways walked can turn out otherwise.
+  const places = (critical.places ?? []).flatMap((one): PlanPlaceShared[] => {
+    if (!one.given) {
+      unkept.push(`the ${one.asked.is} of ${one.asked.by.map(({ who }) => who).join(' and ')}: ${one.why}`);
+      return [];
+    }
+    const [room] = one.rooms;
+    const by = one.asked.by.map((use) => {
+      const beat = beatOf.get('at' in use ? use.at : use.to) ?? -1;
+      return { who: use.who as CrewName, beat, endsThere: 'at' in use };
+    });
+    const isThere = by.every(({ beat, endsThere }, i) => beat >= 0 && (i === 0 || beat > by[i - 1].beat) && (endsThere ? beats[beat].where.room === room : beats[beat].route.path.some((id) => graph.room[id] === room)));
+    if (isThere) return [{ id: one.asked.id, room, floor: one.floor, by, offers: one.offers }];
+    unkept.push(`the ${one.asked.is} in ${room}: a beat goes round it`);
+    return [];
+  });
+
   // The signs are hung for the ways as they turned out, and then the ways are told again with them.
   const guide = { graph, storeys: dressed.storeys, names, marks: making.marks };
   const signs = signsFor(dressed, guide, level, beats.map(({ route }) => route), seed);
   const signed = { ...guide, marks: marksOf(dressed, signs) };
   for (const beat of beats) beat.stages = linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item, beat.friend)).map(({ room, words }) => ({ room, words }));
   const friend = beats.find((beat) => beat.friend)?.friend?.who;
-  return { plan: { seed, crew: starts.map(({ who }) => who), ...(friend ? { friend } : {}), beats, starts, signs, waysOut }, dropped, unkept };
+  return { plan: { seed, crew: starts.map(({ who }) => who), ...(friend ? { friend } : {}), beats, starts, signs, ...(critical.places ? { places } : {}), waysOut }, dropped, unkept };
 }
