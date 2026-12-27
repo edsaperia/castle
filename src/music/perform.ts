@@ -165,8 +165,13 @@ export function perform(theme: Theme, seed: number): Performance {
       wander = 0.85 * wander + 0.4 * near(rng);
       return (player.late + player.stray * (0.6 * wander + 0.6 * near(rng))) / 1000;
     };
-    const force = (db: number): number => (db < -1.4 ? 0 : db < 1.6 ? 1 : 2);
-    const variant = (): number => Math.floor(rng() * VARIANTS);
+    // A drone is the same each time: it is long, so each version of it would take a phone a megabyte.
+    const isDrone = name === 'hurdy-gurdy';
+    const force = (db: number): number => (isDrone ? 1 : db < -1.4 ? 0 : db < 1.6 ? 1 : 2);
+    const variant = (): number => {
+      const one = Math.floor(rng() * VARIANTS);
+      return isDrone ? 0 : one;
+    };
 
     if (player.strokes) {
       const strokes = writtenStrokes(theme, name);

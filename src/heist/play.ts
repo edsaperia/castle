@@ -30,6 +30,8 @@ export interface HeistPlay {
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
   readonly clock: Clock;
+  /** The room the player is in, if any. */
+  readonly room: string | undefined;
   /** The words of the stage the player is on. */
   readonly stage: string | undefined;
   /** For the browser checks: whether the castle's own crown is drawn on its stand. */
@@ -79,6 +81,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let spots = new Map<CrewName, Spot>();
   let playing: CrewName | undefined;
   let seen: Player | undefined;
+  let here: string | undefined;
   const hud = createHeistHud(page, () => names, () => {
     again();
     reset();
@@ -144,6 +147,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
     get clock() { return clock; },
+    get room() { return here; },
     get stage() { return way?.stages[way.stage]?.words; },
     get player() { return seen; },
     get isCrownOnStand() { return playStage.crownOnStand?.visible; },
@@ -170,7 +174,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (!plan) return;
-      const room = roomOf(player);
+      const room = here = roomOf(player);
       // The clock starts at the gate, on the first step into the castle's own rooms; or for one who starts inside, as they set out.
       if (clock.state === 'waiting' && (playing ? hasSetOut(player) : room !== undefined)) clock = atTheGate(clock);
       if (clock.state === 'running') {
