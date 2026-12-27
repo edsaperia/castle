@@ -116,9 +116,44 @@ describe('walls', () => {
   it('goes through a doorway, and not through the wall beside it', () => {
     // A wall along x with a doorway 0.6 wide in its middle, 0.12 thick, from z = 0 to -0.12.
     const { geometry } = archedWall([0, 0], [1, 0], { base: 0, height: 2, openings: [doorway(1, 'pointed')] });
-    const level = createMeshLevel([floor, geometry.rotateX(-Math.PI / 2)]);
+    // It goes on past its end, or one would walk round that.
+    const level = createMeshLevel([floor, geometry.rotateX(-Math.PI / 2), box(-4, 0, -0.12, 0, 2, 0)]);
     expect(walkFor(level, placePlayer(0.5, 0, 1), 4, FORWARD).z).toBeLessThan(-1);
     expect(walkFor(level, placePlayer(0.05, 0, 1), 4, FORWARD).z).toBeCloseTo(0.125, 2);
+  });
+
+  describe('beside an opening', () => {
+    // A long wall along x, 0.25 thick, its near face at z = 0.125, with an opening from x = -0.3 to 0.3.
+    const opened = createMeshLevel([floor, box(-6, 0, -0.125, -0.3, 2, 0.125), box(0.3, 0, -0.125, 6, 2, 0.125)]);
+
+    it('goes round the side of it, when it walks square at that, with the stick pushed all the way or half', () => {
+      for (const x of [0.2, 0.3, 0.38, -0.2, -0.38]) {
+        for (const forward of [1, 0.5]) expect(walkFor(opened, placePlayer(x, 0, 0.6), forward === 1 ? 2.2 : 4.4, { right: 0, forward, fast: false }).z, `${x}`).toBeLessThan(-0.2);
+      }
+    });
+
+    it('stays where it is, when the wall it walks at is no longer beside it', () => {
+      for (const x of [0.7, 1.5, -0.7]) {
+        const { x: endX, z } = walkFor(opened, placePlayer(x, 0, 0.6), 3, FORWARD);
+        expect([endX, z]).toEqual([expect.closeTo(x, 3), expect.closeTo(0.25, 3)]);
+      }
+    });
+
+    it('goes on past, when it walks along the wall', () => {
+      for (const aslant of [0, 0.03, 0.06]) {
+        const { x, z } = walkFor(opened, placePlayer(-1, 0, 0.27, EAST + aslant), 4, FORWARD);
+        expect(x).toBeGreaterThan(1);
+        expect(z).toBeGreaterThan(0.2);
+      }
+    });
+
+    it('is never led off an edge', () => {
+      // A narrow way with a drop on both sides, and a post in the middle of it.
+      const post = createMeshLevel([box(-0.3, -0.1, -3, 0.3, 0, 3), box(-0.15, 0, -0.1, 0.15, 2, 0.1)]);
+      const { y, z } = walkFor(post, placePlayer(0, 0, 1), 4, FORWARD);
+      expect(y).toBeCloseTo(0, 6);
+      expect(z).toBeGreaterThan(0.2);
+    });
   });
 
   it('does not go under a beam lower than its head, and does under a higher one', () => {
