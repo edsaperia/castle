@@ -9,6 +9,7 @@ import type { CrewName } from '../../heist/ask';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
 import type { View } from '../../player/walk';
+import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import { createLanternLight, type LanternLight } from '../evade/lanternLight';
 import type { Asked } from '../frame';
@@ -35,6 +36,13 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
   let light: LanternLight | undefined;
   let [walked, listened] = [0, 0];
   let shot: View | undefined;
+  /** They are seen from the side as it opens, where they will be half way through the look. */
+  const first = (() => {
+    const { x, y, z, yaw } = run.guard;
+    const on = (LEADING[lead.round].pace * BONK.looksFor) / 2;
+    const at = (far: number) => ({ x: x - Math.sin(yaw) * far, y, z: z - Math.cos(yaw) * far });
+    return shotOf(level, [at(on), at(on + metres(0.5))], yaw);
+  })();
   const feeling = (): Feeling => (run.isFreed || run.guard.down > 0 ? 'delighted' : run.guard.state !== 'patrolling' ? 'afraid' : 'sly');
   return {
     round: lead.round,
@@ -49,6 +57,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     },
     camera(seconds) {
       const { x, y, z, yaw, pitch, crouching } = run.player;
+      if (run.isLooking && first) return first;
       // Once he is bonked, the picture cuts to where all three can be seen.
       if (run.guard.down > 0) shot ??= shotOf(level, [run.player, run.guard, run.friend], run.player.yaw);
       if (shot) return shot;
@@ -68,7 +77,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
     another: 'Another way',
     counts: { clean: ['not a sound', ''], mistakes: ['noticed once', 'times noticed'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.isFreed === true); },
+    get verdict() { return run.result && resultWords(run.result, run.isFreed === true, friend && NAMES[friend]); },
     get ends() {
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };

@@ -24,6 +24,7 @@ export function patience(run: BonkRun): () => Asked {
   return () => {
     const { guard, player, time } = run;
     const wentOnAt = run.happenings.filter(({ kind }) => kind === 'goes on').at(-1)?.at ?? -Infinity;
+    if (run.isLooking) return NOTHING;
     if (run.canBonk) return { ...NOTHING, press: true };
     while (gone < whole && Math.hypot(along(way, gone).x - player.x, along(way, gone).z - player.z) < 0.25) gone += 0.05;
     if (guard.speed === 0) return NOTHING;

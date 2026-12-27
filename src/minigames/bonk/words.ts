@@ -10,7 +10,7 @@ export const taskOf = (friend: string | undefined): string => `He’s got ${frie
 export function saysNow(run: BonkRun): string | undefined {
   const { happenings, time, guard, canBonk, isFreed } = run;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
-  if (isFreed === false) return undefined;
+  if (isFreed === false || run.isLooking) return undefined;
   if (happenings.some(({ kind }) => kind === 'bonk')) return 'Out like a candle.';
   if (latest('swung wide')) return 'Swung at nothing. He heard that.';
   if (guard.state !== 'patrolling') return 'He’s seen something. Out of his light!';
@@ -21,7 +21,8 @@ export function saysNow(run: BonkRun): string | undefined {
   return looks <= 2 ? 'Close in while he walks. The last steps on tiptoe.' : undefined;
 }
 
-export function resultWords({ clean }: MinigameResult, isFreed: boolean): string {
-  if (!isFreed) return 'Gone, and your friend with him.';
+/** In a heist, where `friend` has a name, whoever is not freed gets loose by themselves (src/heist/capture.ts). */
+export function resultWords({ clean }: MinigameResult, isFreed: boolean, friend?: string): string {
+  if (!isFreed) return friend ? `No bonk. ${friend} has wriggled loose, but it took a while.` : 'Gone, and your friend with him.';
   return clean ? 'One bonk, and nobody the wiser.' : 'Got him, in the end.';
 }

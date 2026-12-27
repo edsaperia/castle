@@ -12,6 +12,9 @@ import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
+import type { CrewName } from '../../heist/ask';
+import { NAMES } from '../../heist/crewNames';
+import { byTheScarf, ledOff } from './caught';
 import { startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
 import { roomiest } from './sideView';
@@ -52,10 +55,13 @@ function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch)
   return undefined;
 }
 
+/** In a heist, who plays it, and whether somebody could come for them if they were caught now. */
+export interface Company { readonly who: CrewName; canCome(): boolean }
+
 /** A scene already found, as the page plays it. */
-export function evading(castle: OpenCastle, watch: Watch): Playing & { run: EvadeRun } {
+export function evading(castle: OpenCastle, watch: Watch, company?: Company): Playing & { run: EvadeRun } {
   const { level } = castle;
-  const run = startEvade(watch, level);
+  const run = startEvade(watch, level, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at));
   const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
   /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
   function isBehind({ x, z }: { x: number; z: number }) {
@@ -115,7 +121,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
       return isFirstPerson ? { ...at, isFirstPerson } : at;
     },
     get says() {
-      const now = saysNow(run) ?? (run.time < HABIT ? habit : undefined);
+      const now = saysNow(run, company && NAMES[company.who]) ?? (run.time < HABIT ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words), ...(now && { now }) };
     },
@@ -127,7 +133,7 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
     another: 'Another room',
     counts: { clean: ['never once seen', ''], mistakes: ['caught once', 'times caught'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.wentRound); },
+    get verdict() { return run.result && (run.isTaken ? '' : resultWords(run.result, run.wentRound)); },
     get ends() {
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };

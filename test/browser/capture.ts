@@ -1,0 +1,96 @@
+// One of the crew caught in a heist, and another who comes for them, on `vite preview` of the build, at the size of a phone
+// held sideways:
+//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address]
+// Whoever is seen past the guards is held up, and said to be nabbed; the picture cuts to one of the others, some way behind
+// the guard who leads them off; bonked, he sleeps, and the heist goes on with the same beat as the one who was caught, from
+// there. Too late, they go on all the same, some seconds the worse. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+import { playEvadeOut } from '../helpers/playEvade.ts';
+import { beginWatch, toWatch } from '../helpers/toWatch.ts';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
+const [seed = '104', more = ''] = process.argv.slice(3);
+const outDir = mkdtempSync(join(tmpdir(), 'castle-capture-'));
+const step = (text: string) => console.log(`ok  ${text}`);
+
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4393, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const errors: string[] = [];
+const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+page.on('pageerror', (error: Error) => errors.push(error.message));
+let shots = 0;
+const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `capture-${++shots}-${name}.jpg`), type: 'jpeg', quality: 85 }); };
+const read = <T>(words: string) => page.evaluate((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words) as Promise<T>;
+const until = (words: string, timeout = 60_000) => page.waitForFunction((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words, { timeout });
+const animal = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
+
+for (const isBonked of [true, false]) {
+  await page.goto(`http://localhost:4393/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear&slack=6000${more}`);
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, { timeout: 120_000 });
+  const own = await toWatch(page);
+  const who = await animal();
+  await page.evaluate(() => {
+    const told: string[] = (window as any).phases = [];
+    addEventListener('heist-capture', (event) => told.push((event as CustomEvent).detail.phase));
+  });
+  await beginWatch(page);
+  assert.equal(await read('heist.capture'), undefined);
+  await playEvadeOut(page, true);
+  await page.waitForFunction(() => /nabbed/.test(document.querySelector('#minigame-now')!.textContent!), null, { timeout: 120_000 });
+  const said = await page.textContent('#minigame-now');
+  if (isBonked) await picture('nabbed');
+  await until('minigames.playing?.name === "bonk" || minigames.playing?.friend');
+  const rescuer = await read<string>('heist.capture.rescuer');
+  assert.equal(await read('heist.capture.who'), who);
+  assert.equal(await animal(), rescuer);
+  assert.notEqual(rescuer, who);
+  const [from, left] = await read<[number, number]>('[heist.capture.along, heist.countdown.left]');
+  await until('!heist.isCutting');
+  step(`${who} is caught in beat ${own + 1}, "${said}", and the picture cuts to the ${rescuer}: "${await page.textContent('.minigame-task').catch(() => '')}"`);
+  if (isBonked) await picture('he-is-led-off');
+  if (isBonked) await page.evaluate(() => {
+    const { playing } = (window as any).castleChecks.minigames;
+    const { run } = playing;
+    const tick = playing.tick;
+    playing.tick = (seconds: number) => {
+      const turn = Math.atan2(run.player.x - run.guard.x, run.player.z - run.guard.z) - run.player.yaw;
+      tick.call(playing, seconds, { ...playing.patient(), turnLeft: Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, seconds * 3) });
+    };
+  });
+  if (isBonked) {
+    await until('minigames.playing.run.guard.down > 0', 180_000);
+    await page.waitForTimeout(700);
+    await picture('bonk');
+  }
+  await until(`heist.capture.phase === "${isBonked ? 'freed on the way' : 'got loose'}"`, 180_000);
+  await until('!heist.isCutting && !minigames.isPlaying');
+  assert.equal(await animal(), who);
+  assert.equal(await read('heist.clock.beat'), own);
+  assert.deepEqual(await page.evaluate(() => (window as any).phases), ['led off', isBonked ? 'freed on the way' : 'got loose']);
+  const [along, now, taken, stage] = await read<[number, number, number, string]>('[heist.capture.along, heist.countdown.left, minigames.playing?.run?.time ?? 0, heist.stage]');
+  assert.ok(along >= from);
+  assert.ok(now < left);
+  await page.waitForTimeout(1500);
+  if (isBonked) await picture('free');
+  step(`${isBonked ? 'bonked' : 'too late'}: ${who} goes on from ${Math.round(along * 100)}% of the guard's way, ${Math.round(left - now)} s off the countdown since the cut (${Math.round(taken)} s of it played): "${await read('heist.stage') ?? stage}"`);
+  // Their beat can be ended from there, and the next one begins.
+  await page.evaluate(() => {
+    const { heist, placePlayer } = (window as any).castleChecks;
+    const at = heist.endOf(heist.clock.beat);
+    placePlayer(at.x, at.y + 0.02, at.z, 0);
+  });
+  await until(`heist.clock.beat > ${own} || heist.clock.state === "done"`);
+  step('and does what they came for');
+}
+
+assert.deepEqual(errors, []);
+step('no errors on the page');
+await browser.close();
+await new Promise<void>((done) => server.httpServer.close(() => done()));

@@ -48,8 +48,23 @@ describe.each(ROUNDS)('the bonk, round %i', (round) => {
 
 describe('bonking', () => {
   const NOTHING = { right: 0, up: 0, press: false, isHeld: false };
+  it('opens with a look at the two of them, who walk on, and which pushing the stick ends', () => {
+    const [waits, goes] = [0, 1].map((up) => {
+      const run = startBonk(leadOff(WAY, 1, 3), OPEN);
+      const { x, z } = run.player;
+      while (run.isLooking) {
+        run.tick(1 / 60, { ...NOTHING, up });
+        expect(run.player).toMatchObject({ x, z });
+      }
+      return run;
+    });
+    expect(waits.time).toBeCloseTo(BONK.looksFor, 1);
+    expect(goes.time).toBeCloseTo(BONK.looksLeast, 1);
+    expect(waits.guard.x).toBeGreaterThan(goes.guard.x + 0.2);
+  });
   it('from too far off is a miss, which he hears, and does nothing else', () => {
     const run = startBonk(leadOff(WAY, 1, 3), OPEN);
+    while (run.isLooking) run.tick(1 / 60, NOTHING);
     run.tick(1 / 60, { ...NOTHING, press: true });
     expect(run.happenings.map(({ kind }) => kind)).toEqual(['swung wide', 'stops']);
     expect(run.guard.down).toBe(0);

@@ -24,6 +24,8 @@ const HELD = { ahead: metres(0.55), up: metres(0.3) } as const;
 export interface BonkRun {
   readonly lead: Lead;
   readonly player: Player;
+  /** Whether it is still opening, with the look at the guard and whoever he has. He walks on meanwhile, but nobody follows yet. */
+  readonly isLooking: boolean;
   readonly time: number;
   readonly guard: GuardBody;
   /** Where the friend is: in his grip, and on their own feet once he is down. */
@@ -40,7 +42,7 @@ export interface BonkRun {
   tick(seconds: number, asked: Asked): void;
 }
 
-export const parOf = (lead: Lead): number => Math.round(Math.min(lasts(lead) * 0.7, 28));
+export const parOf = (lead: Lead): number => Math.round(BONK.looksFor + Math.min(lasts(lead) * 0.7, 28));
 
 export function startBonk(lead: Lead, level: Level): BonkRun {
   const { round, way } = lead;
@@ -55,6 +57,7 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
   let mind: Mind = CALM;
   /** Since when he has been looking round at a noise: his clock stands meanwhile. */
   let startledAt: number | undefined;
+  let looking: number = BONK.looksFor;
   let downSince: number | undefined;
   let isFreed: boolean | undefined;
   let result: MinigameResult | undefined;
@@ -92,6 +95,12 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
 
   function once(asked: Asked) {
     time += STEP;
+    if (looking > 0) {
+      looking -= STEP;
+      his += STEP;
+      if (time > BONK.looksLeast && Math.hypot(asked.right, asked.up) > 0.3) looking = 0;
+      return;
+    }
     if (downSince !== undefined) {
       if (time - downSince >= BONK.falls) end(true);
       return;
@@ -136,6 +145,7 @@ export function startBonk(lead: Lead, level: Level): BonkRun {
     lead, happenings,
     par: parOf(lead),
     get player() { return player; },
+    get isLooking() { return looking > 0; },
     get time() { return time; },
     get canBonk() { return canBonk(); },
     get sees() { return (player.crouching ? low : tuning).sightRange; },

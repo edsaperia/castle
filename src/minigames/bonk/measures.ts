@@ -23,6 +23,9 @@ export const LEADING: Readonly<Record<Round, Leading>> = {
 };
 
 export const BONK = {
+  /** It opens with a look at the two of them for so long; pushing the stick ends it sooner, but not before the other. */
+  looksFor: 2.6,
+  looksLeast: 0.8,
   /** He stops for so long before he looks round, which is what to watch for, and turns about in so long. */
   stops: 0.7,
   turns: 0.45,

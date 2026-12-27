@@ -33,10 +33,15 @@ export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | u
 const SAID_FOR = 2.2;
 export const HELD = '“Got you!” By the scarf, too.';
 
-export function saysNow(run: EvadeRun): string | undefined {
+/** Led off, it is said who has gone: the player is about to be somebody else. */
+const NABBED = 1.5;
+export const nabbed = (who: string | undefined): string => `Oh dear. ${who ?? 'One of us'} has been nabbed.`;
+
+/** `who` is whoever plays it, by name, where that is known. */
+export function saysNow(run: EvadeRun, who?: string): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
   if (run.isLooking) return 'That’s the way out.';
-  if (heldFor !== undefined) return heldFor > 0.5 ? HELD : undefined;
+  if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
   if (guards.some(({ state }) => state !== 'patrolling')) return 'He’s seen something. Out of his light!';

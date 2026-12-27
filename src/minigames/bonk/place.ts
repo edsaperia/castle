@@ -63,16 +63,27 @@ function isInView(way: readonly Spot[], level: Level): boolean {
   return seen[0] && seen.filter(Boolean).length >= VIEWS * IN_VIEW;
 }
 
-/** The first stretch of a way on which it can be done, if any. Each costs some milliseconds. */
-export function leadAlong(graph: NavGraph, path: readonly number[], level: Level, round: Round, seed: number): Lead | undefined {
+/** The first stretch of a way on which it can be done, if any. It stops after each it looks at, which costs some milliseconds, for a page that has pictures to draw. */
+export function* seekLead(graph: NavGraph, path: readonly number[], level: Level, round: Round, seed: number): Generator<void, Lead | undefined> {
   for (const whole of stretchesOf(graph, path, round)) for (let from = 0; from + leastLength(round) <= lengthOf(whole); from += SLIDES) {
     const way = part(whole, from, from + LONGEST);
     if (!isInView(way, level)) continue;
     // On the floor as it is there, which a rug or a threshold may raise.
     const lead = leadOff(way.map((at) => ({ ...at, y: level.surfaceBelow(at.x, at.z, at.y + metres(0.35), at.y - metres(0.35)) ?? at.y })), round, seed);
-    if (playPatiently(startBonk(lead, level)).isFreed) return lead;
+    const isDone = playPatiently(startBonk(lead, level)).isFreed;
+    yield;
+    if (isDone) return lead;
   }
   return undefined;
+}
+
+/** The same all at once. */
+export function leadAlong(...asked: Parameters<typeof seekLead>): Lead | undefined {
+  const seeking = seekLead(...asked);
+  for (;;) {
+    const { done, value } = seeking.next();
+    if (done) return value;
+  }
 }
 
 const graphs = new WeakMap<object, NavGraph>();

@@ -40,21 +40,24 @@ export function leadOff(way: readonly Spot[], round: Round, seed: number): Lead 
   const [least, most] = LEADING[round].walks;
   const whole = lengthOf(way) / LEADING[round].pace;
   const stops: number[] = [];
-  for (let at = least * 0.6; at < whole; at += least + rng() * (most - least)) stops.push(at);
+  for (let at = BONK.looksFor + least * 0.6; at < whole; at += least + rng() * (most - least)) stops.push(at);
   return { round, seed, way, stops };
 }
+
+/** How far along the way he is at first: by the end of the opening look he is as far ahead of whoever follows as he is meant to be. */
+const startsAt = (round: Round): number => BONK.startsBehind - BONK.looksFor * LEADING[round].pace;
 
 /** What he is about at a moment: how far he has gone, whether he has stopped, and how far he has turned to look back, 0 to 1. */
 export function guardAt({ round, way, stops }: Lead, time: number): { gone: number; isStopped: boolean; turned: number; isDone: boolean } {
   const { pace, looks } = LEADING[round];
   const each = BONK.stops + BONK.turns * 2 + looks;
-  const whole = lengthOf(way) - BONK.startsBehind;
+  const whole = lengthOf(way) - startsAt(round);
   let [walked, left] = [0, time];
   for (const stop of [...stops, Infinity]) {
     const spell = stop - walked;
     if (left <= spell) {
       const gone = (walked + left) * pace;
-      return { gone: BONK.startsBehind + Math.min(whole, gone), isStopped: false, turned: 0, isDone: gone >= whole };
+      return { gone: startsAt(round) + Math.min(whole, gone), isStopped: false, turned: 0, isDone: gone >= whole };
     }
     left -= spell;
     walked = stop;
@@ -63,16 +66,16 @@ export function guardAt({ round, way, stops }: Lead, time: number): { gone: numb
     if (left <= each) {
       const into = left - BONK.stops;
       const turned = into <= 0 ? 0 : Math.min(1, into / BONK.turns, (each - left) / BONK.turns);
-      return { gone: BONK.startsBehind + gone, isStopped: true, turned, isDone: false };
+      return { gone: startsAt(round) + gone, isStopped: true, turned, isDone: false };
     }
     left -= each;
   }
-  return { gone: BONK.startsBehind + whole, isStopped: false, turned: 0, isDone: true };
+  return { gone: startsAt(round) + whole, isStopped: false, turned: 0, isDone: true };
 }
 
 /** For how long he can be come up behind. */
 export function lasts(lead: Lead): number {
   const { pace, looks } = LEADING[lead.round];
-  const walks = (lengthOf(lead.way) - BONK.startsBehind) / pace;
+  const walks = (lengthOf(lead.way) - startsAt(lead.round)) / pace;
   return walks + lead.stops.filter((at) => at < walks).length * (BONK.stops + BONK.turns * 2 + looks);
 }
