@@ -33,17 +33,17 @@ const PLAIN = {
 export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'mousehold', name: 'Mousehold', house: 'mice', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
-    recipe: { ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'valley', entrance: 'gatehouse' },
+    recipe: { ...PLAIN, size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
   },
   {
     id: 'belfry-crag', name: 'Belfry Crag', house: 'bats', setting: 'on a crag', frees: 'bat', hardness: 'easy',
-    recipe: { ...PLAIN, size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch' },
+    recipe: { ...PLAIN, size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
     sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', house: 'hounds', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual',
-    recipe: { ...PLAIN, size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', siteKind: 'valley', entrance: 'gatehouse' },
+    recipe: { ...PLAIN, size: 18, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', siteKind: 'valley', entrance: 'gatehouse', frees: 'dachshund' },
     sky: { season: 'autumn', weather: 'overcast', time: 'night' },
   },
   {

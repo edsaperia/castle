@@ -4,7 +4,7 @@ import type { Blueprint } from '../../castle/blueprint';
 import type { NavGraph } from '../../guards/navigation';
 import type { ThingKind } from '../../play/carry';
 import type { CrewName } from '../ask';
-import type { Plan } from '../plan';
+import { crewAfter, type Plan } from '../plan';
 
 /** A place on a blueprint's sheet, whose gate is at its foot: the plan's x and y turned by an eighth. */
 export type OnSheet = readonly [u: number, v: number];
@@ -23,6 +23,8 @@ export interface Progress {
   readonly next?: { readonly who: CrewName; readonly at: OnSheet; readonly floor: number };
   /** A carved pawn for each of the crew who is still in the castle, where they are; at the end of a heist, `goes` is where it leaves the sheet. */
   readonly pawns: readonly { readonly who: CrewName; readonly at: OnSheet; readonly goes?: OnSheet }[];
+  /** Whoever has joined the crew in the scene just played: their pawn is put on the plan for the first time. */
+  readonly joins?: CrewName;
   /** Between two rounds: the way out from where they are, and the way further in. */
   readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[] };
   /** How far across the castle is, to draw things by. */
@@ -40,7 +42,7 @@ export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' |
   const next = ended ? undefined : plan.beats[done];
   const at = next && spotOf(next.who);
   const [middle, half] = [[(extent.left + extent.right) / 2, (extent.low + extent.top) / 2], Math.max(extent.right - extent.left, extent.top - extent.low) / 2];
-  const pawns = plan.crew.flatMap((who) => {
+  const pawns = crewAfter(plan, done, ended?.blownOn).flatMap((who) => {
     const spot = spotOf(who);
     if (!spot) return [];
     const place = onSheet(spot.x, -spot.z);
@@ -52,6 +54,7 @@ export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' |
   });
   return {
     ways, extent, pawns,
+    ...(!ended && plan.beats[done - 1]?.friend ? { joins: plan.beats[done - 1].friend!.who } : {}),
     // Getting out is no scene of the plan's, though its way is inked in.
     marks: plan.beats.flatMap(({ kind, who, round = 1, item }, i): Mark[] => (kind === 'out' ? [] : [{
       who, round, isCrown: item?.kind === 'Crown',

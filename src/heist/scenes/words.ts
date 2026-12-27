@@ -3,12 +3,14 @@ import type { CrewName } from '../ask';
 import { called, type NamedRoom } from '../places';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
+import { FRIENDS } from '../friend';
 
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 /** Of the scene just done. */
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>): string {
-  const { item, where } = plan.beats[beat];
+  const { item, where, friend } = plan.beats[beat];
+  if (friend) return `${FRIENDS[friend.who]} is with us.`;
   if (item) return `The ${LOOT[item.kind]?.name ?? item.kind.toLowerCase()} is ours.`;
   const place = names.get(where.room);
   return place ? `${capital(called(place))}, as planned.` : 'As planned.';

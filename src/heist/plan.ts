@@ -123,3 +123,7 @@ export interface Plan {
 
 /** The plan's whole target, in seconds. */
 export const totalTarget = (plan: Plan): number => plan.beats.reduce((sum, { target }) => sum + target, 0);
+
+/** Who is of the crew once so many of the plan's beats are done: those who came in, and whoever has been sprung by then. The beat it was blown on was not done. */
+export const crewAfter = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>, done: number, blownOn?: number): CrewMember[] =>
+  [...crew, ...beats.slice(0, done).flatMap(({ friend }, i) => (friend && i !== blownOn && !crew.includes(friend.who) ? [friend.who] : []))];

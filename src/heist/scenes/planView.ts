@@ -237,7 +237,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
 
   /** The pawns where everybody is, and whichever paw has something to do. */
   function drawPieces(at: At, { way, tick, on }: Inked, down: number, stands: number, time: number) {
-    const { pawns, next, offer, ways: walked } = progress!;
+    const { pawns, next, offer, joins, ways: walked } = progress!;
     const last = walked.at(-1);
     const isEnd = !next && !offer;
     /** Where the pencil is, along the way being drawn; its pawn comes just behind it. */
@@ -252,6 +252,8 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       }
       // Two taps beside it, and it gives a hop at each.
       if (next?.who === who) lift = 0.022 * (Math.max(0, Math.sin(Math.PI * share(0.5, 0.66, on))) + 0.6 * Math.max(0, Math.sin(Math.PI * share(0.74, 0.86, on))));
+      // Somebody new to the crew is put down on the plan, from over it, once the way to them is inked.
+      if (who === joins) lift = 0.16 * (1 - ease(share(0.12, 0.42, on)));
       return { who, place, lift };
     });
     // Beside each other, where they are in one place.
@@ -269,7 +271,7 @@ export function createPlanView(canvas: HTMLCanvasElement): PlanView {
       placed.map((one, i) => ({ ...one, place: spots[i] })).sort((a, b) => b.place[1] - a.place[1]).forEach(({ who, place, lift }) => {
         const to = at(place, lift);
         // At an offer, only the one who draws it stands out.
-        if (to) put('pawn', who, to.at, to.unit / scale, stands * (offer && who !== offer.who ? mix(1, 0.4, share(0, 0.2, on)) : 1));
+        if (to) put('pawn', who, to.at, to.unit / scale, stands * (who === joins ? share(0.1, 0.22, on) : 1) * (offer && who !== offer.who && who !== joins ? mix(1, 0.4, share(0, 0.2, on)) : 1));
       });
     }
     drawOffer(at, at(middle)!.unit, on, down < 0.3);

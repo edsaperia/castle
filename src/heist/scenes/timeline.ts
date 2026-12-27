@@ -7,6 +7,8 @@ export type Part = 'closing' | 'escape' | 'plan' | 'down' | 'above' | 'opening';
 /** How long each part is. With a thing taken there is more to see than where a walk only ends. */
 const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 3.1, plan: 3.4, down: 1.1, above: 0.45, opening: 2.2 };
 const WALKED = 2.1;
+/** Somebody let out: the door, a few steps, a hug or a bow, and what they say. */
+export const FREED = 5.4;
 /** Between two who are getting out, one who is still inside is gone on to at once. */
 const [OUT_NEXT, FINISHED] = [1.5, 3.4];
 /** The biggest choice in the game takes longer to read. */
@@ -28,6 +30,8 @@ export interface Timeline {
 export interface TimelineAsk {
   readonly hasThing: boolean;
   readonly isLate: boolean;
+  /** Somebody has been let out, and is seen to come. */
+  readonly hasFriend?: boolean;
   /** How many changes there have been in this heist before it. */
   readonly before?: number;
   /** The least the plan is shown for, for a line that takes so long to say. */
@@ -46,12 +50,12 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, isLate, before = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
   const pieces: Piece[] = [
-    ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasThing ? SECONDS.closing : WALKED)]),
+    ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
     ...(isEnd ? [one('plan', FINISHED)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' && isOffer ? OFFERED : SECONDS[part]))),
   ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));

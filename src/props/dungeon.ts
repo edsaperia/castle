@@ -210,3 +210,42 @@ export function cellDoorShape(): THREE.BufferGeometry {
   for (const piece of pieces) piece.dispose();
   return shape;
 }
+
+/** The cloth that each captive's own things are tied in. */
+export const COLOURS_OF = { mouse: 0x8a7a35, bat: 0x5d4a7a, dachshund: 0x8f3f35 } as const;
+
+/** A cloth tied up by its corners round somebody's things, 30 cm across, on its own foot. */
+export function bundleShape(colour: number): THREE.BufferGeometry {
+  const body = new THREE.IcosahedronGeometry(metres(0.15), 2);
+  const at = body.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    // Flat where it lies, drawn in towards the knot, with something of what is in it showing through.
+    const up = y / metres(0.15);
+    const wide = 1 + 0.14 * Math.sin(x * 47 + 1) * Math.cos(z * 41) - 0.35 * Math.max(0, up) ** 2;
+    at.setXYZ(i, x * wide * 1.1, Math.max(0, metres(0.11) + y * 0.85), z * wide);
+  }
+  const parts = [body, ...[0.3, 1.9, 3.4, 5].map((turn) => {
+    const ear = new THREE.ConeGeometry(metres(0.03), metres(0.13), 4).toNonIndexed();
+    return ear.translate(0, metres(0.06), 0).rotateZ(-0.85).rotateY(turn).translate(0, metres(0.225), 0);
+  })];
+  const made = new THREE.BufferGeometry();
+  const places = new Float32Array(parts.reduce((sum, part) => sum + part.getAttribute('position').count, 0) * 3);
+  let from = 0;
+  for (const part of parts) {
+    places.set(part.getAttribute('position').array, from);
+    from += part.getAttribute('position').count * 3;
+    part.dispose();
+  }
+  const colours = new Float32Array(places.length);
+  const tone = new THREE.Color();
+  // Each face its own stroke.
+  for (let i = 0; i < places.length; i += 9) {
+    tone.set(colour).multiplyScalar(0.85 + 0.3 * (((Math.sin(i * 7.3) * 4375.5) % 1) + 1) % 1);
+    for (let k = 0; k < 3; k++) tone.toArray(colours, i + k * 3);
+  }
+  made.setAttribute('position', new THREE.BufferAttribute(places, 3));
+  made.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  made.computeVertexNormals();
+  return made;
+}
