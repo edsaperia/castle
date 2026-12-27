@@ -24,7 +24,13 @@ export function seedsOf(file: number): number[] {
 /** What has to hold of the scenes past the guards in the heist of every castle. Told how many there were, for a check on them all. */
 export function checkWatchesOf(seeds: readonly number[], found: Map<number, number>) {
   describe.each(seeds)('past the guards in castle %i', (seed) => {
-    let [castle, before, plan] = [] as unknown as [HeistCastle, Plan, Plan];
+    let [castle, before, plan, single] = [] as unknown as [HeistCastle, Plan, Plan, Plan];
+    /** The same castle, of a recipe that asks for so many. */
+    const withAtMost = (watches: number) => {
+      const { dressed: { storeys }, level, names, graph } = castle;
+      const asked = Object.assign(Object.create(Object.getPrototypeOf(storeys)), storeys, { plan: { ...storeys.plan, recipe: { ...storeys.plan.recipe, watches } } }) as typeof storeys;
+      return all(placeWatches(before, { storeys: asked }, level, names, graph));
+    };
     heistInHooks(seed, (own) => { castle = own; });
     beforeAll(() => {
       const { dressed, level, names, graph } = castle;
@@ -32,6 +38,7 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
       plan = all(placeWatches(before, dressed, level, names, graph));
       found.set(seed, plan.beats.filter(({ game }) => game?.watch).length);
     }, 60_000);
+    beforeAll(() => { single = withAtMost(1); }, 60_000);
 
     it('is once in a round at most, never first, and nowhere with another minigame', () => {
       const own = plan.beats.filter(({ game }) => game?.watch);
@@ -46,6 +53,12 @@ export function checkWatchesOf(seeds: readonly number[], found: Map<number, numb
       });
       expect(new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : []))).size).toBe(plan.beats.filter(({ game }) => game).length);
       expect(checkPlan(plan, castle.dressed, castle.graph, castle.level)).toEqual([]);
+    });
+
+    it('has no more than the recipe asks for, and then that of the latest round', () => {
+      const own = plan.beats.filter(({ game }) => game?.watch);
+      expect(single.beats.filter(({ game }) => game?.watch)).toEqual(own.slice(-1));
+      expect(withAtMost(0)).toEqual(before);
     });
 
     it('begins by its start, and never where it would have to move them', () => {

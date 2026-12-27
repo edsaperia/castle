@@ -20,7 +20,7 @@ A castle can be somebody's (Ed, 2026-12-27: "How about each castle has a differe
 
 ### Their files
 
-`src/guards/storybook/<house>.glb`, some 200 KB each, made by [art/guards](../art/guards/README.md): one skinned mesh of about 3,600 triangles with the helmet, the halberd and the lantern in it, on bones of their own, so a guard is one draw and his shadow another. A castle fetches only its own house's, and draws the plain guards until it is there, or if it never comes.
+`src/guards/storybook/<house>.glb`, some 230 KB each, made by [art/guards](../art/guards/README.md): one skinned mesh of about 3,600 triangles with the helmet, the halberd and the lantern in it, on bones of their own, so a guard is one draw and his shadow another. A castle fetches only its own house's, and draws the plain guards until it is there, or if it never comes.
 
 | File in `src/guards/storybook/` | What it is |
 |---|---|
@@ -45,9 +45,30 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 | `habit ends` | the same | Back to his post. |
 | `asleep hanging` (Dangle) | round | Knocked out where he hangs: he holds on by one foot. |
 
-- **`head`** in the body turns his head from the way he faces, and **`isBareheaded`** leaves his helmet off, as a gaoler's.
+| `seated asleep`, `seated`, `stirs`, `snorts`, `nods off`, `slumps`, `rises` | | The gaoler's, below. |
+
+- **`head`** in the body turns his head from the way he faces, and **`isBareheaded`** leaves his helmet off, as a gaoler's. **`hasKeys`** hangs a ring of keys on his belt, and **`isByCandle`** lights him as his lantern would.
 - **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
-- **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158). Dangle's bar is not made.
+- **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158).
+- **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
+
+### The gaoler
+
+The castle's own house's guard, without his helmet, sits on the stool at the dungeon's table ([UNDERGROUND.md](UNDERGROUND.md)) with his head on his arms, asleep. The `gaoler` feature (`src/castle/features/gaoler.ts`) draws him in every castle that has a dungeon and is somebody's. He is at `castle.dungeon.gaoler`, which is where he stands when he has got up: his movements reach over to the stool from there, 0.51 m.
+
+**A scene takes him over** with `setGaolerInPlay(castle.dressed, gaoler)` (`src/guards/live.ts`), where the gaoler is a `createGaoler({ at: castle.dungeon.gaoler, soundness, hasKeys })` (`src/guards/gaoler.ts`): plain data, whose `tick` the scene calls. `undefined` gives him back, asleep.
+
+| State | What he does | What changes it |
+|---|---|---|
+| asleep | `seated asleep` | `hears(loud)`, 0 to 1: noises add up, and are forgotten in some seconds. At half of what wakes him, he stirs. |
+| stirring | `stirs`: lifts his head, looks at nothing, and lays it down | More noise wakes him; otherwise he is asleep again. |
+| awake | `snorts`, then `seated` | 9 s with nothing to hear, and he nods off; `rise()`: up. |
+| up | `rises`, then stands | He is any guard now, and the scene's to move. |
+| down | sleeps on, `slumps` or falls | Only `reset()`. |
+
+`soundness` is how much of a noise he misses. At 1 nothing wakes him, ever: he only stirs. What comes of his waking is the scene's to say.
+
+**A crash** (the page's `heist-noise`, `{ at, carries }`) within its reach is a noise to him, as loud as it is near (`loudnessOf`). Asleep by himself he hears it without being told; a scene that has him passes it on. **He is solid**, for the table is, as far as his stool.
 
 ## How a guard behaves
 
