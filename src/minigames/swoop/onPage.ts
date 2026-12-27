@@ -101,8 +101,8 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>): Playing & { ru
     get body() {
       const { at, yaw, doing: does } = run;
       const isUp = does === 'flies' || at.y > hall.floor + 0.02;
-      // Down, he turns to whoever is looking.
-      const faces = !isUp && stays && does !== 'draws' ? Math.atan2(-(stays.x - at.x), -(stays.z - at.z)) : yaw;
+      // Down, he turns to whoever is looking, until it is over.
+      const faces = !isUp && stays && does !== 'draws' && !run.result ? Math.atan2(-(stays.x - at.x), -(stays.z - at.z)) : yaw;
       return { x: at.x, y: isUp ? Math.max(hall.floor, at.y - MIDDLE * Math.min(1, (at.y - hall.floor) / MIDDLE)) : at.y, z: at.z, yaw: faces, standing: !isUp, vy: 0, doing: doing() };
     },
     camera(seconds) {
