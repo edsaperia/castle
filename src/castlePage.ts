@@ -865,7 +865,7 @@ function walkAndDraw(now: number) {
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
-    view.brighten(heistPlay.isOn && !scenes.isPlaying ? (window as any).__gain ?? CARRIED_IN_A_HEIST : 1);
+    view.brighten(heistPlay.isOn && !scenes.isPlaying ? CARRIED_IN_A_HEIST : 1);
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);
