@@ -14,7 +14,7 @@ export default defineConfig({
   base: '/castle/',
   plugins: [offlineSite()],
   // Without this, tests read every stylesheet as empty.
-  test: { css: true },
+  test: { css: true, alias: [{ find: /^vitest$/, replacement: `${import.meta.dirname}/test/helpers/hookTimer.ts` }] },
   build: {
     rolldownOptions: { input: pages },
     // Three.js alone is over Vite's default 500 kB warning.
