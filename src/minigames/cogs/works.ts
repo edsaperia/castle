@@ -18,8 +18,8 @@ export interface Works {
   readonly pegs: readonly Peg[];
   /** The sizes of the loose cogs. */
   readonly cogs: readonly number[];
-  /** The peg for each cog in the way it was made, which is one that works. */
-  readonly answer: readonly number[];
+  /** The peg for each cog in the way it was made, which is one that works; none for a spare one. */
+  readonly answer: Placed;
 }
 /** Which peg each cog is on, if it is on one. */
 export type Placed = readonly (number | undefined)[];
@@ -84,12 +84,13 @@ export function anglesOf(wheels: readonly Wheel[], { from, order, isJammed }: Tu
 
 export const isRight = (works: Works, { ways }: Turning): boolean => works.goals.every(({ way }, k) => ways[k + 1] === way);
 
-/** Whether a cog can go on a peg: nothing on the board is in its way, on that peg or beside it. */
-export function hasRoom(works: Works, placed: Placed, cog: number, peg: number): boolean {
+/** Every wheel on the board that is in the way of a cog on a peg, on it or beside it. */
+export function inTheWay(works: Works, placed: Placed, cog: number, peg: number): Wheel[] {
   const own = { ...works.pegs[peg], size: works.cogs[cog] };
-  if (!isOnBoard(own)) return false;
-  return wheelsOf(works, placed.map((other, k) => (k === cog ? undefined : other))).every((other) => !clashes(own, other));
+  return wheelsOf(works, placed.map((other, k) => (k === cog ? undefined : other))).filter((other) => clashes(own, other));
 }
+/** Whether a cog can go on a peg: it would be on the board, with nothing in its way. */
+export const hasRoom = (works: Works, placed: Placed, cog: number, peg: number): boolean => isOnBoard({ ...works.pegs[peg], size: works.cogs[cog] }) && inTheWay(works, placed, cog, peg).length === 0;
 
 /** Finds a way to have every wheel turn as it should from an empty board, by trying what touches what turns already; the fewest cogs first. */
 export function solve(works: Works): Placed | undefined {
@@ -181,7 +182,7 @@ function wrongWay(rng: Rng, drive: Wheel, goal: Wheel, sizes: readonly number[],
 
 /** The works for a round and a seed. */
 export function layWorks(round: Round, seed: number): Works {
-  const { chain, branch, hasWrongWay, idle } = COGS[round];
+  const { chain, branch, hasWrongWay, spare, idle } = COGS[round];
   const rng = createRng((seed * 4657 + round * 131) ^ 0x2c9);
   for (;;) {
     const drive: Wheel = { x: 1.25, y: 1.2 + rng() * (BOARD.high - 2.4), size: 0.9 };
@@ -200,7 +201,8 @@ export function layWorks(round: Round, seed: number): Works {
       cogs.push(...off.slice(0, -1));
       goals.push({ ...off.at(-1)!, way: ((at + branch) % 2 ? -1 : 1) as 1 | -1 });
     }
-    if (!looseAt(cogs.map(({ size }) => size))) continue;
+    const all = [...cogs.map(({ size }) => size), ...Array.from({ length: spare }, () => pick(rng, SIZES))];
+    if (!looseAt(all)) continue;
     const pegs: Peg[] = cogs.map(({ x, y }) => ({ x, y }));
     if (pegs.some((peg, k) => pegs.some((other, j) => j < k && apart(peg, other) < 0.6))) continue;
     const fixed = [drive, ...goals];
@@ -218,8 +220,8 @@ export function layWorks(round: Round, seed: number): Works {
     }
     // Neither the pegs nor the cogs lie in the order they go in.
     const order = [...pegs.keys()].map((k) => ({ k, by: rng() })).sort((a, b) => a.by - b.by).map(({ k }) => k);
-    const loose = [...cogs.keys()].map((k) => ({ k, by: rng() })).sort((a, b) => a.by - b.by).map(({ k }) => k);
-    const works: Works = { round, seed, drive, goals, pegs: order.map((k) => pegs[k]), cogs: loose.map((k) => cogs[k].size), answer: loose.map((k) => order.indexOf(k)) };
+    const loose = [...all.keys()].map((k) => ({ k, by: rng() })).sort((a, b) => a.by - b.by).map(({ k }) => k);
+    const works: Works = { round, seed, drive, goals, pegs: order.map((k) => pegs[k]), cogs: loose.map((k) => all[k]), answer: loose.map((k) => (k < cogs.length ? order.indexOf(k) : undefined)) };
     if (!isRight(works, turningOf(works, works.answer))) continue;
     // One that a cog or two would do is too easy for its round.
     if (solve(works)!.filter((peg) => peg !== undefined).length < cogs.length) continue;

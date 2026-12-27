@@ -82,14 +82,16 @@ describe.each(ROUNDS)('the works of round %i', (round: Round) => {
 
   it('can all be made to run, and with no fewer cogs than there are', () => {
     for (const works of all) {
-      expect(works.cogs).toHaveLength(COGS[round].chain + COGS[round].branch);
+      const needed = COGS[round].chain + COGS[round].branch;
+      expect(works.cogs).toHaveLength(needed + COGS[round].spare);
+      expect(works.answer.filter((peg) => peg !== undefined)).toHaveLength(needed);
       expect(works.goals).toHaveLength(COGS[round].branch ? 2 : 1);
       expect(isRight(works, turningOf(works, works.answer))).toBe(true);
       expect(new Set(works.answer).size).toBe(works.cogs.length);
-      works.answer.forEach((peg, cog) => expect(hasRoom(works, works.answer, cog, peg)).toBe(true));
+      works.answer.forEach((peg, cog) => expect(peg === undefined || hasRoom(works, works.answer, cog, peg)).toBe(true));
       const found = solve(works)!;
       expect(isRight(works, turningOf(works, found))).toBe(true);
-      expect(found.filter((peg) => peg !== undefined)).toHaveLength(works.cogs.length);
+      expect(found.filter((peg) => peg !== undefined)).toHaveLength(needed);
     }
   });
 
@@ -140,6 +142,10 @@ describe('a run at the clockwork', () => {
     drag(run, 1, { x: 3.5, y: 2 });
     drag(run, 0, { x: 4.1, y: 2 });
     expect([run.placed[0], saysNow(run)]).toEqual([undefined, 'No room for that one there.']);
+    // It would be 0.6 from the small one, but just touches the drive and the wheel beyond.
+    expect(run.blocks).toEqual([expect.objectContaining({ x: 3.5, y: 2, size: 0.6 })]);
+    tick(run, 1);
+    expect(run.blocks).toEqual([]);
     drag(run, 1, { x: 8, y: 4.5 });
     drag(run, 0, { x: 4.1, y: 2 });
     expect([run.turning.ways[1], saysNow(run)]).toEqual([1, 'It turns, but the wrong way. One cog more, or one less.']);

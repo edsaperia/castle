@@ -60,11 +60,11 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
   mesh(cutMetal([boxLine(TRAY.from, 0, TRAY.to, BOARD.high, 0.3)], LIES.plate * 0.6, 0.04), polish('leather'), flat);
   for (const [x, y] of [[0.3, 0.3], [BOARD.wide - 0.3, 0.3], [0.3, BOARD.high - 0.3], [BOARD.wide - 0.3, BOARD.high - 0.3]]) mesh(screwHead(0.13), polish('steel'), flat, x, y, LIES.plate).rotation.z = x * 2.1;
 
-  // The pegs, each on a round seat.
+  // The pegs, each on a round seat; a cog has a cap of its own where one goes through it.
   const brass = polish('brass');
   for (const { x, y } of works.pegs) {
     mesh(new THREE.CircleGeometry(0.3, 20), light(0x120d0a, 0.55), flat, x, y, LIES.plate + 0.004);
-    mesh(new THREE.CylinderGeometry(0.1, 0.12, LIES.cog + THICK + 0.06, 12).rotateX(Math.PI / 2), brass, flat, x, y, (LIES.cog + THICK + 0.06) / 2);
+    mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.2, 12).rotateX(Math.PI / 2), brass, flat, x, y, 0.1);
   }
 
   const shapes = new Map<number, THREE.BufferGeometry>();
@@ -105,10 +105,13 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
   const cogs = works.cogs.map((size) => {
     const [metal, colour] = METALS[SIZES.findIndex((one) => one === size)];
     const made = wheelAt(size, polish(metal, colour), 0, 0);
+    mesh(nail(0.11), brass, made, 0, 0, THICK);
     const shadow = mesh(new THREE.CircleGeometry(size * 1.02, 28), light(0x0a0705, 0.4), flat);
     return { made, shadow };
   });
   const [ring, cursor] = [mesh(new THREE.RingGeometry(0.32, 0.46, 28), light(0xfff0c0, 0.95), flat), mesh(new THREE.RingGeometry(0.5, 0.6, 28), light(0xffffff, 0.8), flat)];
+
+  const blocks = Array.from({ length: 4 }, () => mesh(new THREE.RingGeometry(0.86, 1.06, 40), light(0xff4a2e, 0.85), flat));
 
   // Its bell, on the far edge of the bench.
   const bell = new THREE.Group();
@@ -146,6 +149,11 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
         ring.position.set(works.pegs[aim.peg].x, works.pegs[aim.peg].y, LIES.held + THICK + 0.05);
         (ring.material as THREE.MeshBasicMaterial).color.setHex(aim.hasRoom ? 0xfff0c0 : 0xff5a3c);
       }
+      blocks.forEach((one, k) => {
+        const by = now.blocks[k];
+        one.visible = by !== undefined;
+        if (by) { one.position.set(by.x, by.y, LIES.cog + THICK + 0.05); one.scale.setScalar(by.size); }
+      });
       cursor.visible = now.cursor !== undefined && held === undefined;
       if (now.cursor) cursor.position.set(now.cursor.x, now.cursor.y, LIES.cog + THICK + 0.05);
       const struck = now.happenings.filter(({ kind }) => kind === 'strikes').at(-1);

@@ -57,6 +57,8 @@ describe.each([1, 3, 12])('the clockwork in the heist of castle %i', (seed) => {
     const { run } = playing;
     const touch = (kind: 'down' | 'move' | 'up', x: number, y: number) => playing.tick(1 / 60, { ...NOTHING_ASKED, touches: [{ kind, id: 1, isFinger: true, ...onPicture(x, y) }] });
     works.answer.forEach((peg, cog) => {
+      // A spare one stays where it is.
+      if (peg === undefined) return;
       touch('down', run.at[cog].x, run.at[cog].y);
       for (let i = 0; i < 12; i++) playing.tick(1 / 60, NOTHING_ASKED);
       touch('move', works.pegs[peg].x, works.pegs[peg].y - FINGER.over);
