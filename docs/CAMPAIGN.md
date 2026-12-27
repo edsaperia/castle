@@ -28,7 +28,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 - **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
 - **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).
-- **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
+- **The ids** (`mousehold`) are what players' stars are kept by. Never use one again for another castle. Where one has to change, put the old one in the castle's `was`: its stars and its addresses go on. Its tavern is by the new id (`NEAR` in `src/tavern/tables.ts`).
 - **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each sketch is drawn from its recipe: its size, floors, wall, towers, site and gate. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it.
 - **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
 
