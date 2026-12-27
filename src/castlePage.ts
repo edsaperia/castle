@@ -22,6 +22,7 @@ import { animalNamed } from './crew/crew';
 import { createPlayerFigure } from './crew/figure';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
+import { feelingOfGuards } from './crew/storybook/ofGuards';
 import { EYE_HEIGHT } from './player/measures';
 import { placePlayer } from './player/movement';
 import { deviceStore, LIMITS, type ViewKind } from './player/settings';
@@ -413,8 +414,10 @@ function walkAndDraw(now: number) {
     const aimed = isAiming ? (isThird ? aimFromBody() : undefined) ?? own : undefined;
     const acts = doingOf(abilities.isOn ? abilities.abilities : undefined, walk.player, aimed && { yaw: aimed.yaw, pitch: aimed.pitch }, seenDoing);
     seenDoing = acts.seen;
+    // A guard that wonders or gives chase shows in its face.
+    const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, acts.doing);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z }, seconds, isThird ? undefined : walk.player.yaw, feels ? { ...acts.doing, feels } : acts.doing);
     const seen = isThird ? follow!.follow(own, seconds, acts.doing.aim !== undefined) : { ...own, distance: 0, isFirstPerson: true };
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };

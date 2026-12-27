@@ -1,0 +1,318 @@
+// Draws an animal from its model file: one skinned mesh, so one draw, and its shadow, a second, as `figure.ts` draws the others.
+//
+// Its triangles have the look of folded felt: each is a flat facet with its own tone, whose edges are softened by turning
+// its corners' normals part of the way to the smooth ones. That is worked out here from the file's few corners.
+//
+// It plays what a `Performance` says. A pose with joints changed by hand (`motion.pose(overrides)`), or one with no
+// performance at all, moves its own bones as near to that as they go, so whatever poses the crew can pose it too.
+import * as THREE from 'three';
+import { METRES_PER_UNIT } from '../../scale';
+import type { Animal } from '../animal';
+import type { Attachment, Figure } from '../figure';
+import { SHIN, THIGH, type Limb, type Pose } from '../motion';
+import type { Layer, Performance } from './performer';
+import { mixStance, newStance, restStance, sampleClip, type Model, type Stance } from './readModel';
+
+/** How much of each bone a layer on the paws, or on the upper body, takes. */
+const PAWS = /^(arm|fore|hand|fing)|^bow$/;
+const UPPER: Readonly<Record<string, number>> = { spine: 0.6, chest: 1, neck: 1, head: 1, scarf1: 0.5, scarf2: 0.5 };
+/** Metres over the feet that the paws hold the rope, about which the body leans with it. */
+const ROPE_HOLD = 1.78;
+const COLOUR = new THREE.Color();
+
+/** Every triangle with corners of its own: places, normals, colours, bones, and what each shape of the face does to them. */
+export function modelGeometry(model: Model): THREE.BufferGeometry {
+  const { places, triangles, faces, uvs, joints, weights, shapes } = model;
+  const count = triangles.length;
+  const at = (i: number) => new THREE.Vector3().fromArray(places, i * 3);
+  // Corners at one place are smooth with one another, whatever part they are of.
+  const same = new Map<string, number>();
+  const place = Uint32Array.from({ length: places.length / 3 }, (_, i) => {
+    const key = `${Math.round(places[i * 3] * 1e5)} ${Math.round(places[i * 3 + 1] * 1e5)} ${Math.round(places[i * 3 + 2] * 1e5)}`;
+    if (!same.has(key)) same.set(key, i);
+    return same.get(key)!;
+  });
+  const smooth = Array.from({ length: places.length / 3 }, () => new THREE.Vector3());
+  const flat: THREE.Vector3[] = [];
+  for (let t = 0; t < count; t += 3) {
+    const [a, b, c] = [at(triangles[t]), at(triangles[t + 1]), at(triangles[t + 2])];
+    const normal = b.sub(a).cross(c.sub(a));
+    for (let k = 0; k < 3; k++) smooth[place[triangles[t + k]]].add(normal);
+    flat.push(normal.clone().normalize());
+  }
+  for (const one of smooth) one.normalize();
+
+  const [position, normal, colour, uv] = [3, 3, 3, 2].map((size) => new Float32Array(count * size));
+  const [index, weight] = [new Uint16Array(count * 4), new Float32Array(count * 4)];
+  const own = new THREE.Vector3();
+  for (let i = 0; i < count; i++) {
+    const [corner, face] = [triangles[i], Math.floor(i / 3)];
+    const softness = faces[face * 4 + 3] / 255;
+    position.set(places.subarray(corner * 3, corner * 3 + 3), i * 3);
+    own.copy(flat[face]).multiplyScalar(1 - softness).addScaledVector(smooth[place[corner]], softness).normalize().toArray(normal, i * 3);
+    COLOUR.setRGB(faces[face * 4] / 255, faces[face * 4 + 1] / 255, faces[face * 4 + 2] / 255, THREE.SRGBColorSpace).toArray(colour, i * 3);
+    uv.set(uvs.subarray(corner * 2, corner * 2 + 2), i * 2);
+    index.set(joints.subarray(corner * 4, corner * 4 + 4), i * 4);
+    for (let k = 0; k < 4; k++) weight[i * 4 + k] = weights[corner * 4 + k] / 255;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
+  geometry.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = shapes.map(({ name, corners, by }) => {
+    const moves = new Map(Array.from(corners, (corner, i) => [corner, i]));
+    const array = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const k = moves.get(triangles[i]);
+      if (k !== undefined) array.set(by.subarray(k * 3, k * 3 + 3), i * 3);
+    }
+    const attribute = new THREE.BufferAttribute(array, 3);
+    attribute.name = name;
+    return attribute;
+  });
+  return geometry;
+}
+
+/** The painted cloth, once the browser has read it; until then, and where there is no browser, plain white. */
+const pictures = new WeakMap<Model, THREE.Texture>();
+function pictureOf(model: Model): THREE.Texture {
+  const known = pictures.get(model);
+  if (known) return known;
+  const texture = new THREE.Texture();
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  const white = new Uint8Array([255, 255, 255, 255]);
+  Object.assign(texture, { image: { data: white, width: 1, height: 1 }, isDataTexture: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
+  texture.needsUpdate = true;
+  pictures.set(model, texture);
+  if (typeof createImageBitmap === 'function') {
+    void createImageBitmap(new Blob([model.picture as BlobPart], { type: 'image/png' })).then((image) => {
+      texture.dispose();
+      Object.assign(texture, { image, isDataTexture: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      texture.needsUpdate = true;
+    }).catch(() => { /* It stays plain. */ });
+  }
+  return texture;
+}
+
+/** A material as this figure needs it: its corners' own normals, and its painted cloth. */
+export function dressFor(material: THREE.MeshLambertMaterial, model: Model | undefined): void {
+  const map = model ? pictureOf(model) : null;
+  if (material.flatShading === !model && material.map === map) return;
+  material.flatShading = !model;
+  material.map = map;
+  material.needsUpdate = true;
+}
+
+const turnOf = (x: number, y: number, z: number, order: THREE.EulerOrder = 'XYZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, order));
+const DOWN = new THREE.Vector3(0, -1, 0);
+const RADIANS = Math.PI / 180;
+
+export function createModelFigure(animal: Animal, model: Model, material: THREE.MeshLambertMaterial, shadow: THREE.Mesh): Figure & { readonly bones: Readonly<Record<string, THREE.Bone>>; readonly mesh: THREE.SkinnedMesh } {
+  const geometry = modelGeometry(model);
+  dressFor(material, model);
+  const number: Record<string, number> = {};
+  const all = model.bones.map(({ name, at }, i) => {
+    const bone = new THREE.Bone();
+    bone.name = name;
+    bone.position.fromArray(at);
+    number[name] = i;
+    return bone;
+  });
+  model.bones.forEach(({ parent }, i) => { if (parent >= 0) all[parent].add(all[i]); });
+  const bones = Object.fromEntries(all.map((bone) => [bone.name, bone]));
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  // The whole leans about its hold on a rope, and comes over a ledge, above the clips' own moves.
+  const leaning = new THREE.Group();
+  mesh.add(leaning);
+  leaning.add(bones.root);
+  mesh.bind(new THREE.Skeleton(all));
+  mesh.frustumCulled = false;
+  mesh.scale.setScalar(1 / METRES_PER_UNIT);
+  const influence = new Map(model.shapes.map(({ name }, i) => [name, i]));
+
+  // Where every bone is at rest, from the feet, and so which way each limb points then.
+  const rest = model.bones.map(() => new THREE.Vector3());
+  model.bones.forEach(({ at, parent }, i) => rest[i].fromArray(at).add(parent >= 0 ? rest[parent] : new THREE.Vector3()));
+  const from = (a: string, b: string) => rest[number[b]].clone().sub(rest[number[a]]).normalize();
+  const straight = (a: string, b: string) => new THREE.Quaternion().setFromUnitVectors(from(a, b), DOWN);
+  const limbs = (['L', 'R'] as const).map((s, i) => ({
+    side: i === 0 ? -1 : 1,
+    arm: [`arm${s}`, `fore${s}`, `hand${s}`], leg: [`thigh${s}`, `shin${s}`, `foot${s}`], ear: `ear${s}`,
+    upperArm: straight(`arm${s}`, `fore${s}`), foreArm: straight(`fore${s}`, `hand${s}`), thigh: straight(`thigh${s}`, `shin${s}`), shin: straight(`shin${s}`, `foot${s}`),
+  }));
+  const legs = (rest[number.thighL].distanceTo(rest[number.shinL]) + rest[number.shinL].distanceTo(rest[number.footL])) / ((THIGH + SHIN) * METRES_PER_UNIT);
+
+  const hung = (bone: string, x: number, y: number, z: number) => {
+    const place = new THREE.Object3D();
+    place.position.set(x, y, z).sub(rest[number[bone]]);
+    bones[bone].add(place);
+    return place;
+  };
+  const palm = (s: 'L' | 'R') => {
+    const at = rest[number[`hand${s}`]].clone().addScaledVector(from(`fore${s}`, `hand${s}`), 0.075);
+    return hung(`hand${s}`, at.x, at.y, at.z);
+  };
+  const attachments: Record<Attachment, THREE.Object3D> = { handL: palm('L'), handR: palm('R'), back: hung('chest', ...model.backAt), head: hung('head', ...model.crownAt) };
+
+  const body = new THREE.Group();
+  body.add(mesh);
+  const object = new THREE.Group();
+  object.add(body, shadow);
+
+  const [stance, layerStance, clipStance] = [newStance(model), newStance(model), newStance(model)];
+  const masks: Record<Layer['on'], Float32Array | undefined> = {
+    all: undefined,
+    paws: Float32Array.from(model.bones, ({ name }) => (PAWS.test(name) ? 1 : 0)),
+    upper: Float32Array.from(model.bones, ({ name }) => (PAWS.test(name) ? 1 : UPPER[name] ?? 0)),
+  };
+
+  function heap({ layers }: Performance, into: Stance) {
+    restStance(into);
+    layers.forEach(({ clips, weight, on }) => {
+      clips.forEach(({ clip, at, weight: share }, i) => {
+        if (share <= 0 && i > 0) return;
+        sampleClip(model, model.clips[clip], at, i === 0 ? layerStance : clipStance);
+        if (i > 0) mixStance(layerStance, clipStance, share);
+      });
+      mixStance(into, layerStance, weight, masks[on]);
+    });
+  }
+
+  const set = (name: string, turn: THREE.Quaternion) => turn.toArray(stance.turns, number[name] * 4);
+  const own = new THREE.Quaternion();
+  /** Turns a bone more, before its own turn or after it. */
+  function add(name: string, turn: THREE.Quaternion, isBefore = false) {
+    own.fromArray(stance.turns, number[name] * 4);
+    if (isBefore) own.premultiply(turn);
+    else own.multiply(turn);
+    own.toArray(stance.turns, number[name] * 4);
+  }
+
+  /** The joints of a pose, on this animal's own bones: all of them, or those that `isOwn` says are not the performance's. */
+  function follow(pose: Pose, isOwn: (part: keyof Pose) => boolean) {
+    const has = (...parts: (keyof Pose)[]) => parts.some((part) => !isOwn(part));
+    const { lean, roll, twist } = pose;
+    if (has('lean', 'roll', 'twist', 'bob')) {
+      stance.move.set([0, pose.bob * METRES_PER_UNIT * legs, 0]);
+      set('root', turnOf(0, 0, 0));
+      set('hips', turnOf(-lean * 0.6, 0, roll));
+      set('spine', turnOf(-lean * 0.4, twist * 0.5, 0));
+      set('chest', turnOf(0, twist * 0.5, 0));
+      set('neck', turnOf(lean * 0.5, 0, 0));
+    }
+    if (has('head', 'lean', 'roll', 'twist')) set('head', turnOf(pose.head.pitch + lean * 0.4, pose.head.yaw - twist, pose.head.roll - roll * 0.5));
+    limbs.forEach(({ side, arm, leg, ear, upperArm, foreArm, thigh, shin }, i) => {
+      if (has('arms')) {
+        const { swing, spread, bend }: Limb = pose.arms[i];
+        set(arm[0], turnOf(swing, 0, side * spread).multiply(upperArm));
+        set(arm[1], upperArm.clone().invert().multiply(turnOf(bend, 0, 0)).multiply(foreArm));
+        set(arm[2], turnOf(0, 0, 0));
+      }
+      if (has('legs')) {
+        const { swing, spread, bend }: Limb = pose.legs[i];
+        set(leg[0], turnOf(swing, 0, side * spread).multiply(thigh));
+        set(leg[1], thigh.clone().invert().multiply(turnOf(-bend, 0, 0)).multiply(shin));
+        // The sole kept near level.
+        set(leg[2], shin.clone().invert().multiply(turnOf(bend - swing, 0, 0)));
+      }
+      if (has('ears')) set(ear, turnOf(pose.ears[i].back, -side * pose.ears[i].turn, 0));
+    });
+    if (has('tail')) {
+      const { sway, lift, curl } = pose.tail;
+      for (let i = 0; i < 8; i++) set(`tail${i}`, i === 0 ? turnOf(animal.tailDroop - lift, sway, 0) : turnOf(-curl * 0.42, sway * 0.21, 0));
+    }
+  }
+
+  function trail({ tail, ears, cape, scarf, look, aimUp, face }: Performance) {
+    for (let i = 0; i < 8; i++) {
+      const [link, share] = i < 3 ? [tail[0], 0.42] : i < 6 ? [tail[1], 0.36] : [tail[2], 0.42];
+      add(`tail${i}`, turnOf(-link.up * share, link.left * share, 0), true);
+    }
+    // Feelings are in the ears as much as in the eyes.
+    let [ahead, out] = [0, 0];
+    for (const [name, much] of Object.entries(face)) {
+      const [toAhead, toOut] = model.ears[name] ?? [0, 0];
+      [ahead, out] = [ahead + toAhead * much * RADIANS, out + toOut * much * RADIANS];
+    }
+    for (const { ear, side } of limbs) add(ear, turnOf(-ahead + ears.up, 0, side * out - ears.left * 0.6), true);
+    for (const s of ['L', 'M', 'R']) {
+      // Leaning back to aim up, the cape hangs clear of its back.
+      add(`cape${s}1`, turnOf(-cape.up - Math.max(0, aimUp), 0, -cape.left), true);
+      add(`cape${s}2`, turnOf(-cape.up * 0.6, 0, -cape.left * 0.5), true);
+    }
+    add('scarf1', turnOf(-scarf.up - Math.max(0, aimUp), 0, -scarf.left), true);
+    add('scarf2', turnOf(-scarf.up * 0.7, 0, -scarf.left * 0.7), true);
+    add('neck', turnOf(look.up * 0.35, look.left * 0.35, 0), true);
+    add('head', turnOf(look.up * 0.65, look.left * 0.65, 0, 'YXZ'), true);
+    if (aimUp !== 0) {
+      add('chest', turnOf(aimUp * 0.8, 0, 0), true);
+      add('spine', turnOf(aimUp * 0.2, 0, 0), true);
+      add('head', turnOf(-aimUp * 0.2, 0, 0), true);
+    }
+  }
+
+  return {
+    object, material, bones, mesh,
+    place(x, y, z, facing, ground = y) {
+      body.position.set(x, y, z);
+      body.rotation.set(0, facing, 0);
+      const height = y - ground;
+      shadow.position.set(x, ground + 0.004, z);
+      shadow.scale.setScalar(1 / (1 + height));
+      shadow.visible = height < 3;
+    },
+    apply(pose) {
+      const { performance } = pose;
+      const made = performance?.of;
+      if (performance) {
+        heap(performance, stance);
+        follow(pose, (part) => pose[part] === made![part]);
+        trail(performance);
+      } else {
+        restStance(stance);
+        follow(pose, () => false);
+      }
+      const { turns, move } = stance;
+      all.forEach((bone, i) => bone.quaternion.fromArray(turns, i * 4));
+      const [x, y, z] = model.bones[number.root].at;
+      bones.root.position.set(x + move[0], y + move[1], z + move[2]);
+      bones.chest.scale.setScalar(1);
+      const { ahead, left } = performance?.tilt ?? { ahead: 0, left: 0 };
+      leaning.rotation.set(-ahead, 0, left);
+      // It leans about its hold, which stays where it is.
+      leaning.position.set(0, ROPE_HOLD, 0).applyQuaternion(leaning.quaternion).negate();
+      leaning.position.y += ROPE_HOLD;
+      const [right, up, back] = performance?.offset ?? [0, 0, 0];
+      leaning.position.x += right;
+      leaning.position.y += up;
+      leaning.position.z += back;
+      bones.bow.scale.setScalar(Math.max(1e-4, performance?.bow ?? 0));
+      const shown = mesh.morphTargetInfluences!;
+      shown.fill(0);
+      for (const [name, much] of Object.entries(performance?.face ?? {})) {
+        const i = influence.get(name);
+        if (i !== undefined) shown[i] = much;
+      }
+    },
+    attach: (at) => attachments[at],
+    pawsAt() {
+      object.updateMatrixWorld(true);
+      const [left, right] = [attachments.handL.getWorldPosition(new THREE.Vector3()), attachments.handR.getWorldPosition(new THREE.Vector3())];
+      return { x: (left.x + right.x) / 2, y: (left.y + right.y) / 2, z: (left.z + right.z) / 2 };
+    },
+    dispose() {
+      geometry.dispose();
+      mesh.skeleton.dispose();
+      const dark = shadow.material as THREE.MeshBasicMaterial;
+      dark.map?.dispose();
+      dark.dispose();
+      shadow.geometry.dispose();
+    },
+  };
+}
