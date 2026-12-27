@@ -34,6 +34,8 @@ export interface RoundMeasures {
   /** How near the middle is a hit, on a head and into the paws. */
   readonly head: number;
   readonly paws: number;
+  /** How far to a side of the middle of its way it may have to be steered, as a share of the room there. */
+  readonly aside: number;
   /** How slowly time goes as the mark comes up to somebody, 1 for no slower, for there to be time to let go. */
   readonly slows: number;
   /** How hard draughts push it across its way. */
@@ -42,17 +44,19 @@ export interface RoundMeasures {
   readonly planned: number;
 }
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
-  1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), slows: 0.55, wind: 0, planned: 0.6 },
-  2: { speed: metres(4.4), drops: ['guard', 'friend', 'guard'], walks: metres(1.2), walking: metres(0.4), mark: 1, head: metres(0.94), paws: metres(1.02), slows: 0.6, wind: 0, planned: 0.9 },
-  3: { speed: metres(4.9), drops: ['guard', 'friend', 'guard'], walks: metres(1.8), walking: metres(0.6), mark: 0.55, head: metres(0.91), paws: metres(1), slows: 0.65, wind: metres(0.2), planned: 1.15 },
-  4: { speed: metres(5.2), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(2.1), walking: metres(0.7), mark: 0.3, head: metres(0.88), paws: metres(0.97), slows: 0.72, wind: metres(0.25), planned: 1.35 },
-  5: { speed: metres(5.5), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0.18, head: metres(0.84), paws: metres(0.93), slows: 0.8, wind: metres(0.35), planned: 1.6 },
+  1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), aside: 0.1, slows: 0.55, wind: 0, planned: 0.6 },
+  2: { speed: metres(4.4), drops: ['guard', 'friend', 'guard'], walks: metres(1), walking: metres(0.4), mark: 1, head: metres(0.94), paws: metres(1.02), aside: 0.2, slows: 0.66, wind: 0, planned: 0.9 },
+  3: { speed: metres(4.9), drops: ['guard', 'friend', 'guard'], walks: metres(1.4), walking: metres(0.6), mark: 0.8, head: metres(0.91), paws: metres(1), aside: 0.35, slows: 0.78, wind: metres(0.2), planned: 1.15 },
+  4: { speed: metres(5.2), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(1.6), walking: metres(0.7), mark: 0.6, head: metres(0.88), paws: metres(0.97), aside: 0.45, slows: 0.8, wind: metres(0.25), planned: 1.35 },
+  5: { speed: metres(5.5), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(1.8), walking: metres(0.8), mark: 0.4, head: metres(0.84), paws: metres(0.93), aside: 0.55, slows: 0.84, wind: metres(0.35), planned: 1.6 },
 };
 
 export const FLYING = {
   /** How fast the stick takes it across its way, and how quickly it answers and lets go: shares a second. */
-  across: metres(2.6),
+  across: metres(1.8),
   answers: 5,
+  /** Let alone, it goes back to the middle of its way, by such a share of how far off it is in a second. */
+  back: 0.9,
   /** It leaves the middle of its way by no more than this, however much air there is. */
   furthest: metres(1.9),
   /** What it holds hangs so far under the middle of its body. */

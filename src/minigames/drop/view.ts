@@ -67,7 +67,9 @@ const band = (r: number, at: number, wide: number) => Math.min(1, Math.max(0, 1 
 const [MARK_EDGE, RING_EDGE] = [0.9, 0.95];
 
 /** Colours of the mark, off and on whoever it is for, and of the light on them. */
-const [OFF, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0x7dff8a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
+const [OFF, NEARLY, ON, FOR_FRIEND, FOR_GUARD] = [0xffffff, 0xffe04a, 0x7dff8a, 0x86d8ff, 0xffb35c].map((hex) => new THREE.Color(hex));
+/** White, warmer as it comes up to somebody, so that the moment can be told before it is there, and green on them. */
+const colourOf = (colour: THREE.Color, { isOn, near }: NonNullable<DropRun['mark']>) => (isOn ? colour.copy(ON) : colour.copy(OFF).lerp(NEARLY, near));
 /** They are drawn so much larger than they are, to be told from across a hall. */
 const LARGER = 1.7;
 /** Over the floor by so much, to clear a rug. */
@@ -164,13 +166,13 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
         const { x, y, z } = falls.path[i + 1];
         sprite.position.set(x, y, z);
         const own = sprite.material as THREE.SpriteMaterial;
-        own.color.copy(falls.isOn ? ON : OFF);
+        colourOf(own.color, falls);
         own.opacity = plain * 0.85;
       });
       if (isShown) {
         mark.position.set(falls.x, falls.y + OVER, falls.z);
         mark.scale.setScalar((MARK / MARK_EDGE) * (falls.isOn ? 1.15 + 0.08 * Math.sin(time * 14) : 1));
-        mark.material.color.copy(falls.isOn ? ON : OFF);
+        colourOf(mark.material.color, falls);
         mark.material.opacity = plain;
       }
       // A ring round each of those that this thing is for: for one who walks, where he will be when it lands.

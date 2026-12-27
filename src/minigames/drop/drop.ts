@@ -42,7 +42,7 @@ export interface DropRun {
   readonly held: Thing | undefined;
   readonly which: number;
   /** Where that would come down if it were let go now, and whether that is a hit. */
-  readonly mark: { readonly x: number; readonly y: number; readonly z: number; readonly isOn: boolean; /** The way it would fall there. */ readonly path: readonly Vec[] } | undefined;
+  readonly mark: { readonly x: number; readonly y: number; readonly z: number; readonly isOn: boolean; /** From 0, further off than time slows for, to 1, on them. */ readonly near: number; /** The way it would fall there. */ readonly path: readonly Vec[] } | undefined;
   /** How near the middle is a hit now, into a friend's paws and on a head: more, after some misses. */
   readonly reach: { readonly friend: number; readonly guard: number };
   /** How plain the mark is, 0 to 1. */
@@ -134,12 +134,17 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
     return { was: Math.abs(ahead) < off * 0.6 ? 'wide' : ahead > 0 ? 'early' : 'late' };
   }
 
+  /** How near to a hit, from 0 to 1, something is that comes down there so many seconds from now. */
+  function nearness(thing: Thing, x: number, z: number, after: number): number {
+    const reach = (thing.for === 'friend' ? own.paws : own.head) * wider();
+    const all = thing.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map((guard) => willBe(guard, after));
+    return clamp(1 - (Math.min(...all.map((at) => Math.hypot(at.x - x, at.z - z))) - reach) / SLOWS.within, 0, 1);
+  }
   /** Whether the mark is coming up to somebody the thing is for, or is on them. */
   function isClose(): boolean {
     if (!held) return false;
     const { x, z, seconds } = wouldLand(held);
-    const near = (at: Vec, reach: number) => Math.hypot(at.x - x, at.z - z) < reach * wider() + SLOWS.within;
-    return held.for === 'friend' ? near(drop.friend!, own.paws) : guards.some((guard) => guard.downAt === undefined && near(willBe(guard, seconds), own.head));
+    return nearness(held, x, z, seconds) > 0;
   }
 
   function lands() {
@@ -204,7 +209,7 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
     get mark() {
       if (!held) return undefined;
       const { x, z, path, seconds } = wouldLand(held);
-      return { x, y: floorNow(held), z, isOn: hitAt(held, x, z, seconds) !== undefined, path };
+      return { x, y: floorNow(held), z, isOn: hitAt(held, x, z, seconds) !== undefined, near: nearness(held, x, z, seconds), path };
     },
     get reach() { return { friend: own.paws * wider(), guard: own.head * wider() }; },
     get plain() { return misses >= HELP.after ? 1 : own.mark; },
@@ -238,7 +243,7 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
       const isDraught = Math.abs(wind) > own.wind * 0.85;
       if (own.wind > 0 && isDraught && !wasDraught) tell('draught');
       wasDraught = isDraught;
-      across += (asked.right * FLYING.across + wind - across) * (1 - Math.exp(-FLYING.answers * seconds));
+      across += (asked.right * FLYING.across - right * FLYING.back + wind - across) * (1 - Math.exp(-FLYING.answers * seconds));
       const { left, right: most } = roomAt();
       const to = right + across * seconds;
       right = clamp(to, -left, most);

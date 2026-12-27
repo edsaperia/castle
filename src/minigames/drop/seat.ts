@@ -36,6 +36,14 @@ export function inPicture({ x, y, z, yaw, pitch }: Seat, at: Vec): { across: num
   return { across: across / Math.max(1e-6, ahead) / REACH.wide, up: (dy * Math.cos(pitch) - level * Math.sin(pitch)) / Math.max(1e-6, ahead) / REACH.high, ahead };
 }
 
+/** A chandelier hides what is behind it, for so far round. */
+const CHANDELIER = metres(1);
+/** How far a place is from the line between two others. */
+function offLine(at: Vec, from: Vec, to: Vec): number {
+  const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+  const k = Math.min(1, Math.max(0, ((at.x - from.x) * dx + (at.y - from.y) * dy + (at.z - from.z) * dz) / (dx * dx + dy * dy + dz * dz)));
+  return Math.hypot(from.x + dx * k - at.x, from.y + dy * k - at.y, from.z + dz * k - at.z);
+}
 const seen = (level: Level, from: Vec, to: Vec): boolean => {
   const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
   const far = Math.hypot(dx, dy, dz);
@@ -66,7 +74,7 @@ function sights({ oval, friend, guards }: Drop): { bat: Vec[]; below: Vec[] } {
 }
 
 /** The best seat there is: whence everybody below is seen, most of the bat's way, and all of it as large as can be; or none, where somebody would be out of sight. It stops every few milliseconds, for a page that has pictures to draw. */
-export function* seatsFor(drop: Drop, level: Level, hung: readonly Hung[] = []): Generator<void, Seat | undefined> {
+export function* seatsFor(drop: Drop, level: Level, hung: readonly Hung[] = [], lamps: readonly Vec[] = []): Generator<void, Seat | undefined> {
   const { oval } = drop;
   const { bat, below } = sights(drop);
   const middle = { x: oval.x, y: oval.floor + (oval.y - oval.floor) * 0.42, z: oval.z };
@@ -91,7 +99,7 @@ export function* seatsFor(drop: Drop, level: Level, hung: readonly Hung[] = []):
       if (seat.pitch < -1.12) continue;
       if (!below.every((one) => isIn(seat, one, true))) continue;
       const share = bat.filter((one) => isIn(seat, one, false)).length / LOOKED;
-      const score = 3 * share - 0.22 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN);
+      const score = 3 * share - 0.22 * Math.hypot(dx, dy, dz) - 0.6 * Math.abs(seat.pitch - LOOKS_DOWN) - below.filter((one) => lamps.some((lamp) => offLine(lamp, seat, one) < CHANDELIER)).length / below.length;
       if (!best || score > best.score + 1e-9) best = { seat, score };
     }
   }

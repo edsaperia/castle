@@ -9,7 +9,7 @@ import { onOval } from '../src/minigames/drop/space';
 import { dropping } from '../src/minigames/drop/onPage';
 import type { Round } from '../src/minigames/frame';
 import { metres } from '../src/scale';
-import { dropper, DROPPERS, idle, playOut, TICK } from './helpers/droppers';
+import { dropper, DROPPERS, idle, knowing, playOut, TICK } from './helpers/droppers';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const found = (castle: HeistCastle, round: Round, most: number): Drop[] => {
@@ -90,14 +90,25 @@ describe('the drop in a castle built round its heist', () => {
 
   it('can be done without a miss: there is a place on the way from which each thing hits', () => {
     for (const drop of [...easy, ...hard]) {
-      const run = startDrop({ ...drop, things: drop.things.slice(0, 1) }, castle.level);
-      let isOn = false;
-      // Two times round, a little to each side in turn.
-      while (!isOn && run.time < (drop.oval.length / MEASURES[drop.round].speed) * 6) {
-        run.tick(TICK, { right: Math.sin(run.time * 0.7), up: 0, press: false, isHeld: false });
-        isOn = run.mark?.isOn ?? false;
+      // Each thing with each of those it is for, by themselves: whoever has had one already is out of the way of the next.
+      for (const thing of new Set(drop.things)) for (const guard of thing.for === 'guard' ? drop.guards : [undefined]) {
+        const alone = { ...drop, things: [thing], guards: guard ? [guard] : [] };
+        const [run, by] = [startDrop(alone, castle.level), knowing(alone, castle.level)];
+        let isOn = false;
+        // Five times round, by one who knows where from.
+        while (!isOn && !run.result && run.time < (drop.oval.length / MEASURES[drop.round].speed) * 5) {
+          run.tick(TICK, by(run));
+          isOn = run.mark?.isOn ?? false;
+        }
+        expect(isOn, `${drop.oval.room} round ${drop.round}: ${thing.name}`).toBe(true);
       }
-      expect(isOn, `${drop.oval.room} round ${drop.round}`).toBe(true);
+    }
+  });
+
+  it('needs no steering in the first round: letting go on green is enough', () => {
+    for (const drop of easy) {
+      const run = playOut(startDrop(drop, castle.level), ({ mark }) => ({ right: 0, up: 0, press: mark?.isOn ?? false, isHeld: false }));
+      expect([run.result!.clean, run.result!.mistakes], drop.oval.room).toEqual([drop.things.length, 0]);
     }
   });
 

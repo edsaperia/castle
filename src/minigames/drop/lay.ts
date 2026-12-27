@@ -31,9 +31,13 @@ export interface Drop {
   readonly ends: Spot;
 }
 
-/** The way round has so many steps, and so many places to each side of it are tried for somebody to stand at. */
+/** The way round has so many steps, and so many places to each side of it are tried for somebody to stand at, as shares of the most for the round. */
 export const STEPS = 64;
-const ASIDE = [0, 0.3, -0.3, 0.55, -0.55] as const;
+const ASIDE = [0, 0.5, -0.5, 1, -1] as const;
+/** Everything has to come down so near to somebody, as a share of what is a hit. */
+const SURELY = 0.7;
+/** A guard's round slants from Bat's way by no more than half of this. */
+const SLANTS = 1;
 /** A floor is flat to this, and is where the room's own is to this. */
 const FLAT = 0.03;
 const ITS_FLOOR = 0.35;
@@ -66,7 +70,7 @@ function thingsOf(round: Round, seed: number, wants: Wants | undefined): Thing[]
   return [brought, ...things.filter((thing) => thing.for === 'guard')];
 }
 
-export function* layDrop({ storeys, cloths }: Pick<DressedCastle, 'storeys' | 'cloths'>, level: Level, round: Round, seed: number, oval: Oval, wants?: Wants): Generator<void, Drop | undefined> {
+export function* layDrop({ storeys, cloths, lamps }: Pick<DressedCastle, 'storeys' | 'cloths' | 'lamps'>, level: Level, round: Round, seed: number, oval: Oval, wants?: Wants): Generator<void, Drop | undefined> {
   const own = MEASURES[round];
   const rng = createRng(seed * 41 + round);
   yield;
@@ -90,19 +94,36 @@ export function* layDrop({ storeys, cloths }: Pick<DressedCastle, 'storeys' | 'c
 
   const stood: Vec[] = [];
   const isApart = (at: Vec, least: number = STANDS.apart) => stood.every((one) => Math.hypot(one.x - at.x, one.z - at.z) > least);
-  /** Somewhere that `thing` comes down when it is let go somewhere on the way. */
-  function place(thing: Thing): Vec | undefined {
+  /** Where each of the things comes down, let go from each place on the way and beside it: a rope falls shorter than a ring of keys. */
+  const falls = new Map<Thing, { x: number; z: number }[]>();
+  for (const thing of new Set(things)) {
+    const all: { x: number; z: number }[] = [];
+    for (let i = 0; i < STEPS; i++) {
+      if (i % 8 === 0) yield;
+      for (const share of ASIDE) all.push(landingOf(oval, (i / STEPS) * oval.length, share * own.aside * (share > 0 ? room[i].right : room[i].left), 0, own.speed, thing.drag, oval.floor, level));
+    }
+    falls.set(thing, all);
+  }
+  /** Whether everything that is for a friend, or for a guard, can come down there. */
+  const isInReach = (who: Thing['for'], at: Vec) => {
+    const reach = SURELY * (who === 'friend' ? own.paws : own.head);
+    return [...falls].every(([thing, all]) => thing.for !== who || all.some(({ x, z }) => Math.hypot(x - at.x, z - at.z) < reach));
+  };
+  /** Somewhere that `thing` comes down when it is let go somewhere on the way, and so does all else for whoever stands there. */
+  function place(thing: Thing): (Vec & { readonly along: number }) | undefined {
     const start = Math.floor(rng() * STEPS);
     for (let n = 0; n < STEPS; n++) {
       // All round it, and not one after another.
       const i = (start + n * 23) % STEPS;
       const s = (i / STEPS) * oval.length;
       for (const share of ASIDE) {
-        const right = share * (share > 0 ? room[i].right : room[i].left);
+        const right = share * own.aside * (share > 0 ? room[i].right : room[i].left);
         const landing = landingOf(oval, s, right, 0, own.speed, thing.drag, oval.floor, level);
         const y = floorAt(landing.x, landing.z);
         if (y === undefined || !isApart({ ...landing, y }) || !isOpenAbove(landing.path, y + STANDS.height)) continue;
-        return { x: landing.x, y, z: landing.z };
+        if (!isInReach(thing.for, { ...landing, y })) continue;
+        const { yaw } = onOval(oval, s);
+        return { x: landing.x, y, z: landing.z, along: Math.atan2(-Math.cos(yaw), -Math.sin(yaw)) };
       }
     }
     return undefined;
@@ -114,20 +135,23 @@ export function* layDrop({ storeys, cloths }: Pick<DressedCastle, 'storeys' | 'c
     yield;
     if (thing.for === 'friend') {
       if (friend) continue;
-      const at = place(thing);
-      if (!at) return undefined;
+      const found = place(thing);
+      if (!found) return undefined;
+      const { along: _, ...at } = found;
       stood.push(at);
       friend = { ...at, yaw: Math.atan2(at.x - oval.x, at.z - oval.z) };
       continue;
     }
-    const at = place(thing);
-    if (!at) return undefined;
-    // His round goes through there, as far to each side as there is floor for him and nobody else.
-    const turn = rng() * Math.PI;
+    const found = place(thing);
+    if (!found) return undefined;
+    const { along, ...at } = found;
+    // His round goes through there, more or less the way Bat flies, so that the mark goes over him every time round, wherever on it
+    // he is; and as far to each side as there is floor for him and nobody else.
+    const turn = (rng() - 0.5) * SLANTS;
     let post: GuardPost = { from: at, to: at, phase: rng() };
     let widest = 0;
-    for (let k = 0; own.walks > 0 && k < 8; k++) {
-      const angle = turn + (k * Math.PI) / 8;
+    for (let k = 0; own.walks > 0 && k < 5; k++) {
+      const angle = along + (k === 0 ? turn : ((k - 2.5) / 3) * SLANTS);
       const reach = (side: number) => {
         let far = 0;
         while (far < own.walks) {
@@ -160,7 +184,7 @@ export function* layDrop({ storeys, cloths }: Pick<DressedCastle, 'storeys' | 'c
   }
   if (!ends) return undefined;
   const laid = { round, seed, oval, room, friend, guards, things, ends, from: rng() * oval.length };
-  const seat = yield* seatsFor(laid, level, hungIn({ cloths }, oval.room));
+  const seat = yield* seatsFor(laid, level, hungIn({ cloths }, oval.room), lamps.filter(({ kind, room: own }) => kind === 'Chandelier' && own === oval.room).map(({ at: [x, y, up] }) => ({ x, y: up, z: -y })));
   return seat && { ...laid, seat };
 }
 

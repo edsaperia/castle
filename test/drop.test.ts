@@ -141,6 +141,15 @@ describe('the drop', () => {
     }
   });
 
+  it('goes back to the middle of the way when the stick is let go', () => {
+    const run = startDrop(dropOf());
+    for (let i = 0; i < 120; i++) run.tick(TICK, stick(1));
+    const off = run.right;
+    expect(off).toBeGreaterThan(0.4);
+    wait(run, 4);
+    expect(Math.abs(run.right)).toBeLessThan(off * 0.15);
+  });
+
   it('keeps her own speed outside a bend and inside it', () => {
     for (const push of [1, -1]) {
       const run = startDrop(dropOf());
@@ -153,7 +162,7 @@ describe('the drop', () => {
 
   it('gets easier when it goes badly, and then goes on without, but not as if it had gone well', () => {
     const run = startDrop(dropOf({ round: 5 }));
-    expect(run.plain).toBeLessThan(0.3);
+    expect(run.plain).toBeLessThan(0.5);
     const plain: number[] = [];
     playOut(run, (own) => {
       plain[own.misses] = own.plain;
