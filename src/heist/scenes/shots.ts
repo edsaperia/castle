@@ -159,7 +159,7 @@ export function shotOfTwo(level: Level, one: Subject, other: Subject, better: re
       const far = Math.min(...views.map(({ free }) => free));
       const { at } = views[1];
       const isSeen = (face: Spot) => views.every((view) => sees(view.at, face));
-      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.45 * shorter * Math.cos(round - across) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 1) - (isSeen(b) ? 0 : 1) - (far < TOO_NEAR ? 1.5 : 0);
+      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.45 * shorter * Math.cos(round - across) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 2) - (isSeen(b) ? 0 : 2) - (far < TOO_NEAR ? 1.5 : 0);
       if (worth > most) [best, most] = [{ round, high }, worth];
     }
   }

@@ -20,7 +20,7 @@ import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { progressOf } from '../src/heist/scenes/progress';
-import { shotOfTwo } from '../src/heist/scenes/shots';
+import { FACE, shotOfTwo } from '../src/heist/scenes/shots';
 import { FREED, timelineOf } from '../src/heist/scenes/timeline';
 import { doneWords } from '../src/heist/scenes/words';
 import { writeAsk } from '../src/heist/writeAsk';
@@ -60,7 +60,7 @@ describe('the ask', () => {
 });
 
 // 240 seeds were tried when it was made, 80 of each, and all of them could be won (docs/HEIST.md).
-describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
+describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as const)('campaign castle %i, seed %i', (which, seed) => {
   const { frees, recipe: wish } = FIRST_THREE[which];
   const recipe = settle(wish, seed);
   let planned: Planned;
@@ -136,7 +136,7 @@ describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     let player = goes(placePlayer(graph.x[path[0]], graph.height[path[0]] + 0.05, -graph.y[path[0]], 0), path.map(at));
     const { door } = dungeon.cells[friend!.cell];
     // At the door with no keys, nothing happens.
-    player = goes(player, [spot(door, 0.4)]);
+    player = goes(player, wayOver(level, player, spot(door, 0.4).at));
     expect(letOut(dungeon, friend!, player, 5)).toBe(dungeon.keys.isTaken && door.share >= 1);
     dungeon.reset();
     // Up to the keys, and back to the door, over whatever floor of the jail is open.
@@ -156,7 +156,8 @@ describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     expect(Math.hypot(from.x - door.x, from.z - door.z)).toBeCloseTo(metres(BARS_AHEAD), 6);
     expect(Math.hypot(to.x - stands.x, to.z - stands.z)).toBeCloseTo(metres(HUG_APART), 6);
     const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
-    expect(() => goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands), at(friend!.node), ...[...path].reverse().map(at)])).not.toThrow();
+    const out = goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands)]);
+    expect(() => goes(goes(out, wayOver(level, out, at(friend!.node).at)), [...path].reverse().map(at))).not.toThrow();
   });
 
   it('is seen, both of them at once, by a camera with stone behind it and not before it', () => {
@@ -165,8 +166,8 @@ describe.each([[0, 1], [0, 9], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     const shot = shotOfTwo(level, { who: beat.who, at: stands, facing: stands.yaw }, { who: beat.friend!.who, at: to, facing: to.yaw }, side);
     for (const share of [0, 0.5, 1]) {
       const { x, y, z } = shot(share);
-      for (const one of [to, stands]) {
-        const [dx, dy, dz] = [one.x - x, one.y + 0.42 - y, one.z - z];
+      for (const one of [{ ...to, high: FACE[beat.friend!.who] }, { ...stands, high: FACE[beat.who] }]) {
+        const [dx, dy, dz] = [one.x - x, one.y + one.high - y, one.z - z];
         const far = Math.hypot(dx, dy, dz);
         expect(far).toBeGreaterThan(0.4);
         expect(level.cast!(x, y, z, dx / far, dy / far, dz / far, far - 0.06)?.distance).toBeUndefined();
