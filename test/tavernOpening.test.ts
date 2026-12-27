@@ -143,8 +143,12 @@ describe('the flight to a window high in the castle', () => {
   let level: Level;
   let end: ReturnType<typeof climbStart>;
   let flight: Flight | undefined;
+  let plan: ReturnType<typeof planFor>['plan'];
+  let dressed: DressedCastle;
+  // Each step in a hook of its own, for CI's machines are slow.
+  beforeAll(() => { plan = planFor(settle({}, 2), 2, true).plan; });
+  beforeAll(() => { dressed = dressCastle(plan); });
   beforeAll(() => {
-    const dressed = dressCastle(planFor(settle({}, 2), 2, true).plan);
     level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     end = climbStart(climbToWindow({ dressed, level }, 1, dressed.plan.seed)!);
     const drawn = blueprintOf(dressed.plan);
