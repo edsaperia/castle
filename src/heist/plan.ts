@@ -2,6 +2,7 @@
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
+import type { CrewName } from './ask';
 
 /**
  * Something one beat leaves for a later one: a door left unlocked, a rope left hanging, a guard asleep. None are made yet;
@@ -10,7 +11,7 @@ import type { ThingKind } from '../play/carry';
 export type Fact = string;
 
 /** Who does a beat. A plan has one crew member for now. */
-export type CrewMember = 'fox';
+export type CrewMember = CrewName;
 
 /** A room of the castle, as the plan names it. */
 export interface PlanPlace {

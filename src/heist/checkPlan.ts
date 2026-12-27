@@ -18,7 +18,8 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
   const problems: string[] = [];
   const gate = graph.cell.findIndex((cell, id) => cell === storeys.plan.gate.cell && graph.floor[id] === storeys.plan.gate.floor && graph.kind[id] === 'cell');
   const left = new Set<string>();
-  let at = gate;
+  // Where each of the crew is: the first starts at the gate; the rest wherever their first beat sets out from.
+  const ats = new Map<string, number>([[plan.crew[0], gate]]);
   plan.beats.forEach((beat, i) => {
     const say = (what: string) => problems.push(`beat ${i + 1} (${beat.kind} to ${beat.where.room}): ${what}`);
     if (!BEAT_KINDS.some(({ kind }) => kind === beat.kind)) say('no such kind of beat');
@@ -28,11 +29,11 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
 
     // The way: from where the last beat ended, joined all along, into the room.
     const { path } = beat.route;
-    if (path[0] !== at) say('its way does not start where the beat before ended');
+    if (ats.has(beat.who) && path[0] !== ats.get(beat.who)) say(`its way does not start where ${beat.who}’s beat before ended`);
     path.forEach((id, k) => { if (k > 0 && !graph.next[path[k - 1]].includes(id)) say(`its way is broken between places ${path[k - 1]} and ${id}`); });
     const end = path.at(-1)!;
     if (graph.room[end] !== beat.where.room) say('its way does not end in the room');
-    at = end;
+    ats.set(beat.who, end);
 
     // The thing: in the room, and standing on something there.
     if (beat.item) {
