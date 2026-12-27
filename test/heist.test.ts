@@ -7,7 +7,7 @@ import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
 import { FEATURES } from '../src/castle/features';
-import { bearing, canSee, exitsOf, guideOn, linesAlong, segmentsOf, wayOut, type Guiding, type Spot } from '../src/heist/guide';
+import { bearing, bendTo, canSee, exitsOf, guideOn, linesAlong, segmentsOf, wayOut, type Guiding, type Spot } from '../src/heist/guide';
 import { kindOf } from '../src/heist/beats';
 import { floorName, marksOf, nameRooms } from '../src/heist/places';
 import { roomsOf } from '../src/heist/stages';
@@ -393,7 +393,7 @@ describe('the words of a plan', () => {
   // lines, coming into each room the way it walks, a walker guesses wherever a line does not pick out one way out.
   // Playtesters were sent at walls and barred gates by a way out pointed at as the crow flies.
   it('tell a way out that cannot be seen from where the player stands by the way there, never through a wall', () => {
-    let [unseen, told] = [0, 0];
+    let [unseen, told, held] = [0, 0, 0];
     each(({ dressed, graph, plan }) => {
       const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed) };
       for (const beat of plan.beats) {
@@ -419,12 +419,25 @@ describe('the words of a plan', () => {
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
           const words = wayOut(guide, { room: room.id, floor: segment.out }, spot, 0, segments[i + 1].room, door).words;
-          if (/^(Not the one you tried: )?(Straight on|Go left|Go right|Turn round), then (left|right): /.test(words)) told++;
+          if (/^(Not the one you tried: )?(Straight on|Go left|Go right|Turn round)( to the end)?, then (left|right): /.test(words)) {
+            told++;
+            // Walking towards the turn, the turn stays the one first told: it does not flicker as the player goes.
+            const bend = bendTo(guide, { room: room.id, floor: segment.out }, spot, door)!;
+            for (const t of [0.3, 0.6]) {
+              const on = { x: spot.x + (bend.first.x - spot.x) * t, y: spot.y + (bend.first.y - spot.y) * t };
+              // Once the way out is in sight there is no bend to tell.
+              const later = bendTo(guide, { room: room.id, floor: segment.out }, on, door);
+              if (later && Math.hypot(bend.first.x - on.x, bend.first.y - on.y) > 1.5) {
+                held++;
+                expect(later.turn, room.id).toBe(bend.turn);
+              }
+            }
+          }
           else expect(words, `${room.id}: "${words}"`).toMatch(/^Just here /);
         });
       }
     });
-    console.log(`${unseen} ways out out of sight from the far side of their rooms, ${told} told by the way there`);
+    console.log(`${unseen} ways out out of sight from the far side of their rooms, ${told} told by the way there, ${held} turns held while walking to them`);
     expect(unseen).toBeGreaterThan(0);
     expect(told).toBeGreaterThan(0);
   });
@@ -437,7 +450,7 @@ describe('the words of a plan', () => {
         const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
         beats++;
         byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
-        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round), then (left|right): /.test(words)).length;
+        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round)( to the end)?, then (left|right): /.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;
       }

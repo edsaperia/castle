@@ -76,6 +76,8 @@ const BESIDE = 2;
 const CLOSE = 1.6;
 /** Faster than this, in grid units a second, the player is walking: the walking pace is about 0.7. */
 const MOVING = 0.15;
+/** Within so many radians of straight ahead, a way out to one side is still ahead of the player: "ahead on your left". */
+const HALF_LEFT = 1.1;
 /** Within so many radians of straight ahead is straight on; beyond so many, behind. */
 const STRAIGHT = 0.5;
 const BEHIND = 2.5;
@@ -181,13 +183,15 @@ export function canSee(storeys: Storeys, room: string, floor: number, from: { x:
 /** The walk to a way out that cannot be seen from where the player stands: the farthest point on the way that can, and which way to turn there. */
 interface Bend { first: { x: number; y: number }; turn: 'left' | 'right' }
 const bends = new Map<string, Bend | null>();
+/** The bend last told for each way out, held while its turn is in sight and not yet reached, so that it does not flicker. */
+const held = new Map<string, Bend>();
 
 /**
  * How the walk inside a room to a way out goes, when the way out cannot be seen in a straight line (round a corner, or
  * past bars that can be seen through): the graph's way through the room, from the place nearest the player, to the
  * farthest point of it in sight, and the turn there. Remembered by place, for a phone asks each picture.
  */
-function bendTo(guide: Guide, here: { room: string; floor: number }, spot: { x: number; y: number }, door: { x: number; y: number }): Bend | undefined {
+export function bendTo(guide: Guide, here: { room: string; floor: number }, spot: { x: number; y: number }, door: { x: number; y: number }): Bend | undefined {
   const { graph, storeys } = guide;
   if (canSee(storeys, here.room, here.floor, spot, door)) return undefined;
   const inRoom = (id: number) => graph.floor[id] === here.floor && (graph.room[id] === here.room || graph.room[id] === '');
@@ -199,8 +203,14 @@ function bendTo(guide: Guide, here: { room: string; floor: number }, spot: { x: 
     if (graph.room[id] === '' && (end < 0 || Math.hypot(graph.x[id] - door.x, graph.y[id] - door.y) < Math.hypot(graph.x[end] - door.x, graph.y[end] - door.y))) end = id;
   }
   if (from < 0 || end < 0) return undefined;
+  const last = held.get(`${here.room} ${end}`);
+  if (last && Math.hypot(last.first.x - spot.x, last.first.y - spot.y) > 1.5 && canSee(storeys, here.room, here.floor, spot, last.first)) return last;
   const key = `${from} ${end}`;
-  if (bends.has(key)) return bends.get(key) ?? undefined;
+  if (bends.has(key)) {
+    const known = bends.get(key);
+    if (known) held.set(`${here.room} ${end}`, known);
+    return known ?? undefined;
+  }
   // The fewest-steps way, by breadth, through the room's own places and the doorways between them.
   const back = new Map<number, number>([[from, from]]);
   const queue = [from];
@@ -229,7 +239,9 @@ function bendTo(guide: Guide, here: { room: string; floor: number }, spot: { x: 
     }
   }
   if (bends.size > 500) bends.clear();
+  if (held.size > 200) held.clear();
   bends.set(key, found);
+  if (found) held.set(`${here.room} ${end}`, found);
   return found ?? undefined;
 }
 
@@ -255,7 +267,9 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const distance = (one: Exit) => Math.hypot(one.x - spot.x, one.y - spot.y);
   const nounOf = (one: Exit) => noun(one, names.get(one.to));
   const what = kind === 'stair' ? beyond!.short : kind;
-  const where = { straight: 'straight ahead', left: 'on your left', right: 'on your right', behind: 'behind you' }[side];
+  // Not far off straight ahead, a side is "ahead on your left": a quarter turn would face past it.
+  const slant = Math.abs(bearing(spot, facing, exit)) < HALF_LEFT ? 'ahead ' : '';
+  const where = { straight: 'straight ahead', left: `${slant}on your left`, right: `${slant}on your right`, behind: 'behind you' }[side];
   // After a wrong turn, the way out they tried is not offered again without saying so.
   const notTried = tried && exits.some((one) => one.to === tried && sideOf(bearing(spot, facing, one)) === side) ? 'Not the one you tried: ' : '';
   // Round a corner, or past bars that can be seen through: which way to set off, and which way to turn.
@@ -265,7 +279,9 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   if (bend) {
     const setOff = sideOf(bearing(spot, facing, bend.first));
     const go = { straight: 'Straight on', left: 'Go left', right: 'Go right', behind: 'Turn round' }[setOff];
-    return { words: `${notTried}${go}, then ${bend.turn}: the ${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
+    // Some way off, the turn is at the end of what can be seen: "to the end".
+    const far = Math.hypot(bend.first.x - spot.x, bend.first.y - spot.y) > 3 ? ' to the end' : '';
+    return { words: `${notTried}${go}${far}, then ${bend.turn}: the ${what}${kind === 'stair' ? '' : `, ${into(beyond, next)}`}.`, isOne: true };
   }
   // Right beside the player: just here, and ahead over a wider angle, for so near, a step aside turns it a long way.
   if (distance(exit) < CLOSE && side !== 'behind') {
