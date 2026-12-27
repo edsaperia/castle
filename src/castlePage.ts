@@ -34,6 +34,7 @@ import { doingOf, NOTHING_SEEN, type Watch } from './play/foxDoing';
 import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHardness } from './heist/hardness';
+import { createHeistMode, markHeist } from './heist/mode';
 import { createHeistPlay } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
 import { climbing } from './minigames/climb/onPage';
@@ -51,6 +52,7 @@ import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
+import { SITE } from './site/site';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -81,7 +83,7 @@ controls.gateJump(() => minigames.isPlaying || abilities.jump());
 /** What the prototypes have the fox doing, and what was seen of them at the last picture. */
 let seenDoing: Watch = NOTHING_SEEN;
 /** The heist: a plan and its clock (src/heist/), off unless `?heist` or its switch in the cog turns it on. Guards keep away. */
-const heistMode = createPrototypeMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), { word: 'heist', key: 'castle heist' });
+const heistMode = createHeistMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), SITE);
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 const hardness = createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
@@ -90,6 +92,8 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
   fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness, minigames);
+// On the heist's own site there is nothing to turn off.
+if (SITE.isHeist) element('#heist-switch').closest('label')!.remove();
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
@@ -347,10 +351,7 @@ async function build(seed: number) {
     return;
   }
   canvas.dataset.made = String(Math.round(performance.now() - began));
-  const address = new URLSearchParams(writeAddress(location.search, recipe, castle.plan.seed));
-  if (isHeist) address.set('heist', '');
-  else address.delete('heist');
-  link.href = `?${address}`;
+  link.href = `?${markHeist(new URLSearchParams(writeAddress(location.search, recipe, castle.plan.seed)), isHeist, SITE)}`;
   link.textContent = `Seed ${castle.plan.seed}`;
   sheet.end();
   document.body.classList.remove('making', 'drawing');
@@ -539,7 +540,8 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
 }
 function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
-  const shown = Math.max(0, now - before) / 1000;
+  // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
+  const shown = Math.min(1, Math.max(0, now - before) / 1000);
   const seconds = isHeld ? 0 : shown;
   before = now;
   if (opening.advance(shown, seconds)) {
@@ -558,6 +560,8 @@ function walkAndDraw(now: number) {
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
     const isInMinigame = !isClimbing && minigames.isPlaying;
+    const flier = isInMinigame ? minigames.playing?.who : undefined;
+    if (flier && fox.animal.name !== flier) fox.become(animalNamed(flier));
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
     // Caught by a guard: back to the start.

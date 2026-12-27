@@ -89,6 +89,13 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 - **The clock starts at the top,** and each noise on the way up has cost 3 s already.
 - **If the first beat is somebody else's,** the picture cuts to them once the fox is over.
 
+**The bat's flight in** (`batFlight.ts`): the bat's first scene begins in the sky, with the glide ([MINIGAMES.md](MINIGAMES.md)), at the round of the heist that it is in (`Beat.comesIn`).
+
+- **The cut goes to the sky.** The glide is held still, as it will begin, until the cut is over. Then the beat's clock goes on by what the flight took, and 3 s for each time it was noticed; the beat's target has the flight's own time added.
+- **Its window:** the one by the room that the ask starts the bat in often looks on to a court too narrow to fly in. So the plan's way goes from another window, the one whose walk to the bat's first beat is nearest in length to the planned one; never the crown room's or the first beat's own.
+- **Too far to walk:** in 3 castles of 16 none is within 80 m of that length. Then the bat flies in at the best there is, and the picture cuts from the window to where the ask had it.
+- **It is looked for after the opening climb and before the plan is told,** 9 ms in each picture, while the crew talk at the table. All of 16 castles tried have one. It took 0.1 to 1.8 s in all on a computer.
+
 ## The signs
 
 `signs.ts` hangs them once the beats' ways are known, for the forks those ways pass; `Plan.signs` holds them, `marksOf` gives them to the guide, and the lines are told again. The shield itself is `src/props/signShield.ts`.
@@ -143,10 +150,10 @@ What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many 
 
 Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in the rest." With the heist on, the page makes the seed's heist first, then the castle round it, then the plan from what the castle gave. The same seed gives the same heist again. With it off, a seed's castle is as it always was, so the two are different castles, and the switch in the cog makes the castle anew.
 
-1. **`writeAsk(seed, crew)`** (`src/heist/writeAsk.ts`) says who goes where in which round, before there is a castle:
+1. **`writeAsk(seed, crew, rounds)`** (`src/heist/writeAsk.ts`) says who goes where in which round, before there is a castle:
    - Each of the crew has a **way in**: the fox over the wall, the mouse in a chest, the bat from above, the dachshund underneath.
-   - Three **rounds** of two or three beats, dealt round the crew in turn, the fox first, so that the picture cuts at every beat. Each round is deeper: the ground floor, the low floors, the high ones. Whoever came in high up stays there. The crown is the last beat of the last round.
-   - No room is asked for twice, and most of the rooms that have something to pick up are asked for it.
+   - Three **rounds** of two or three beats, dealt round the crew in turn, the fox first, so that the picture cuts at every beat. Each round is deeper: the ground floor, the low floors, the high ones. Whoever came in high up stays there. The crown is the last beat of the last round. A recipe's `rounds` can ask for the first one or two only.
+   - No room is asked for twice, and most of the rooms that have something to pick up are asked for it: at least one in every round. A heist of all three rounds still has nothing in its first for 6 to 8 seeds in 100, those that drew the stables and the guard room: another room would make another castle of a seed that people have.
    - `ROUNDS` in `measures.ts` is the table to tune: how many beats, how high, which rooms, and how much of each beat's allowance is left (all of it, then 80%, then 60%). The walk itself is always given its whole time.
 2. **`heistRecipe(recipe, seed)`** puts that in the castle's recipe as its `criticalRoute` ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md)). The crew are as many as the castle has paths to its top room, four at most. A castle the same all round its middle has no path for one of the crew alone, so in a heist **a symmetry holds for the outline only**.
    In two kinds of castle something grand gives way to the heist's rooms, whatever was asked for: **great towers inside two rings of walls**, and **great arches as well over a river**. With them, a castle with two rings gave about 35% of its beats, and without, 97%; one over a river 24%, and 95%.
@@ -167,7 +174,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 
 Each stands at a bare, flat place on top of a piece of furniture, `SPOTS` in the same file: found by letting rays fall on the piece as it is made, as `test/loot.test.ts` does again for every size. The plan's last steps go straight to where the thing is in reach, on whichever side of its table, or round the table if they must (`bends`). In 104 castles, 5 of about 310 things besides the crown could not be reached, and those beats are walks.
 
-**Until the ways in can be played,** each of the crew starts inside, where their way in leads, and the clock starts as the fox sets out. No castle has a passage from underneath yet, so the dachshund starts in a room on the ground floor about 30 m from their first beat. When the next beat is somebody else's, the player is put where that one is, as that animal, and the one before stays where they were.
+**Until the ways in can be played,** each of the crew starts inside, where their way in leads, and the clock starts as the fox sets out. The dachshund starts in the cellar at the inside end of the secret passage ([UNDERGROUND.md](UNDERGROUND.md)), or, in a castle that has none, in a room on the ground floor about 30 m from their first beat. When the next beat is somebody else's, the player is put where that one is, as that animal, and the one before stays where they were.
 
 `makePlan` still makes a plan for a castle that was built round none. Only the tests use it now.
 

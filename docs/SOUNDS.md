@@ -35,6 +35,16 @@ In a minigame ([MINIGAMES.md](MINIGAMES.md)) those of the player's own give way 
 | The hook, the rope | thrown, bites, and creaks at each end of a swing. The rope let down to help falls, and creaks as it pulls |
 | The guard | his boots, before his light is seen; and when he has heard something, a grunt that asks *Who's there?* without a word |
 
+In the glide, with sounds from the others until it has its own:
+
+| Sound | When |
+|---|---|
+| A clean spring | a ring through its middle, a step of the scale higher with each in a row, up to an octave; quieter and lower just inside its edge |
+| Leaves | a ring missed, and a gust |
+| A leap | a flap, low; scrabbling paws when there is none left |
+| Paws scrabble, a little stone breaks | flying at stone |
+| *Who's there?* | in the lantern's light |
+
 In the shot:
 
 | Sound | When |
@@ -67,7 +77,7 @@ Indoors, the player's own sounds have an echo that grows with the room.
 
 `src/castle/underfoot.ts` says what is under the player's feet, from the same rule that draws the floors (`floorOf.ts`), and `src/castle/toHear.ts` which lamps, water, wind and sky a castle has. `src/castle/waters.ts` finds the water in the land, on the land's own thread. `src/guards/sounds.ts` listens to the guards.
 
-**Adding one:** for something that happens in one place, add it to `effects.ts` and `EFFECT_LEVELS`, and call `sounds.at(name, { x, y, z })`. For something the player does, add it to `ears.ts`. A minigame gives its own through `heard` in `src/minigames/minigame.ts`, as `src/minigames/climb/sounds.ts` and `src/minigames/shot/sounds.ts` do.
+**Adding one:** for something that happens in one place, add it to `effects.ts` and `EFFECT_LEVELS`, and call `sounds.at(name, { x, y, z })`. For something the player does, add it to `ears.ts`. A minigame gives its own through `heard` in `src/minigames/minigame.ts`, as `sounds.ts` in the folder of each does.
 
 ## What it costs a phone
 

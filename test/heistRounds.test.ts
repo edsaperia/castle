@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { planningShare } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, furtherIn, offerHeld, offerNext, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
 import type { ThingKind } from '../src/play/carry';
@@ -112,5 +113,12 @@ describe('the heist in rounds', () => {
     });
     // After round 2 the fox's way out is over the wall.
     expect(endOf(plan, 3, ['Silver ewer', 'Reliquary'], 'crown', 2).escapes.map(({ by, carrying }) => `${by} ${carrying.join()}`)).toEqual(['over the wall Silver ewer', 'underneath ', 'from above Reliquary']);
+  });
+});
+
+describe('making the plan', () => {
+  // At 60, 30, 15, 5 and 2 pictures a second.
+  it('is given more of each picture where pictures come slowly, and never more than 60 ms', () => {
+    expect([16, 32, 64, 200, 480, 5000].map(planningShare)).toEqual([4, 4, 8, 25, 60, 60]);
   });
 });

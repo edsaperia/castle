@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -14,6 +13,7 @@ import type { Level } from '../src/player/level';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { signShield } from '../src/props/signShield';
+import { flatGround } from './helpers/castleChecks';
 
 /** Castles as the page rolls them. */
 describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed) => {
@@ -21,7 +21,7 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   let signs: readonly Sign[] = [];
   beforeAll(() => {
     dressed = dressCastle(planFor(settle({}, seed), seed, true).plan);
-    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;

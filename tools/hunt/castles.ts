@@ -17,6 +17,7 @@ export const WISHES: readonly { name: string; wish: Wish }[] = [
   { name: 'gorge, many walkways and buttresses', wish: { siteKind: 'gorge', walkways: 'many', buttresses: 'many' } },
   { name: 'symmetric core, porch', wish: { symmetryDegree: 'core', entrance: 'porch' } },
   { name: 'small', wish: { floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 3 } },
+  { name: 'smallest', wish: { size: 14, floors: 3, pathsToTopRoom: 1, otherDestinationRooms: 2, roomSizes: 'usual', chapel: 'any', greatArches: 0, greatTowers: 0, stairwells: 0, descents: 0, cloisters: 0, curtainWall: 'square', siteKind: 'valley' } },
 ];
 
 /** The castles from one number in the list to another. The seeds are spread out from `first`, so a hunt can go on where another ended. */

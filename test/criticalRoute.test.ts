@@ -245,10 +245,11 @@ describe('a way in of their own', () => {
 
   it('is answered as it was asked, and nobody has to come by the gate', () => {
     expect(answer.stops.map(({ asked }) => asked)).toEqual(IN.stops);
-    expect(given(answer.stops).map(({ asked }) => asked.id)).toEqual(['f1', 'f2', 'b1', 'b2', 'm1', 'm2', 'd2']);
+    expect(given(answer.stops).map(({ asked }) => asked.id)).toEqual(['f1', 'f2', 'b1', 'b2', 'm1', 'm2', 'd1', 'd2']);
     const hall = castle.plan.rooms.find(({ kind }) => kind === 'gateHall')!.id;
     expect(given(answer.ways).length).toBeGreaterThan(2);
-    expect(given(answer.ways).filter(({ rooms }) => rooms.includes(hall))).toEqual([]);
+    // But up from a cellar there is the one stair, wherever it comes up.
+    expect(given(answer.ways).filter(({ asked, rooms }) => asked.from !== 'd1' && rooms.includes(hall))).toEqual([]);
   });
 
   it('over the wall is on the wall-walk, from the side away from the castle, and leads on down', () => {
@@ -279,8 +280,17 @@ describe('a way in of their own', () => {
     expect(pieces.some(({ room, model }) => room === own.id && models[model].kind === 'Chest')).toBe(true);
   });
 
-  it('from underneath is not given, while no castle has a passage there', () => {
-    expect(answer.stops[6]).toEqual({ asked: IN.stops[6], given: false, why: 'The castle has no passage from underneath.' });
+  it('from underneath is to the cellar that the secret passage leads from, and up to the first stop', () => {
+    const { wayUnder } = castle.plan.underground!;
+    const { own, entry, floor } = at('d1');
+    expect([own.id, floor, entry]).toEqual([wayUnder!.room, 0, { cell: wayUnder!.cell, beyond: wayUnder!.beyond }]);
+    expect(['cellar', 'storeRoom', 'crypt']).toContain(own.kind);
+    expect(wayOf(answer, 'd1').given).toBe(true);
+  });
+
+  it('from underneath is not given where nothing is dug', () => {
+    const { stops } = createFloorPlan({ ...DEMO_RECIPE, floorsBelow: 0, criticalRoute: IN }, 1).critical!;
+    expect(stops[6]).toEqual({ asked: IN.stops[6], given: false, why: 'The castle has no passage from underneath.' });
   });
 });
 
