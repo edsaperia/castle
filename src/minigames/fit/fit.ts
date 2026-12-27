@@ -5,6 +5,7 @@ import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { covers, isRoomFor, quartersOf, waysToFill, type Place, type Placed, type Puzzle } from './cut';
 import { FIT, HELP, HOLLOW, NEARLY, OPENS, PACE, PAWS, PICTURE, THUMB, TRAY } from './measures';
+import { clamp as within, ease as smooth } from '../../sums';
 
 export type FitKind = 'taken' | 'turned' | 'over its place' | 'home' | 'put down' | 'slips' | 'nearly' | 'helped' | 'full' | 'bolt' | 'clunk' | 'door';
 export interface FitHappening extends Happening<FitKind> { readonly piece?: number }
@@ -62,8 +63,6 @@ export interface FitRun {
 }
 
 const far = (a: Spot2, b: Spot2) => Math.hypot(a.x - b.x, a.y - b.y);
-const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const smooth = (k: number) => { const own = within(k, 0, 1); return own * own * (3 - 2 * own); };
 
 export function startFit(puzzle: Puzzle): FitRun {
   const { hollow, round } = puzzle;
