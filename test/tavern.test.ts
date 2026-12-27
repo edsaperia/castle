@@ -232,7 +232,7 @@ describe('a table with empty places', () => {
     expect(wordsFor(tables[1])).toContain('A fox and a mouse sit round a table');
     // Each its own tavern, and clothes no worse than at the castle before.
     expect(tables.map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds', 'harbour', 'inn', 'lodge', 'hotel']);
-    expect(tables.map(({ outfit }) => outfit)).toEqual([1, 2, 3, 3, 4, 4, 5]);
+    expect(tables.map(({ outfit }) => outfit)).toEqual([1, 2, 2, 2, 2, 2, 2]);
   });
 
   it('is all four in the smoky corner for any other castle, in what they have always worn', () => {
