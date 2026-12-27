@@ -422,6 +422,10 @@ def dressed(F, step):
     if step == 2:
         return
     who = F.__name__.split('_')[0]
+    if who == 'fox' and step in (1, 3, 5):
+        import fox_rogue
+        F.make = fox_rogue.make(F, step)
+        return
     plain, patch, stitches = F.make, crewkit.Model.patch, crewkit.Model.stitches
 
     def make(*a, **o):

@@ -88,7 +88,7 @@ def painted(M, size):
         else:
             r0, r1 = 0, R - 1
         n = C if s.closed else C - 1
-        cw, ch = (40, 50) if s is M.cape else (27, 34)
+        cw, ch = getattr(M, 'cape_cell', (40, 50)) if s is M.cape else (27, 34)
         cw, ch = cw * size, ch * size
         # Beside the last one if there is room, and under it if not.
         if x + n * cw + 6 > SIZE:
