@@ -27,32 +27,37 @@ const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
   return geometry;
 };
 
-/** A crate standing on the origin, `size` across: planks, darker battens round its edges, and iron corners. */
-export function crateShape(size: number): THREE.BufferGeometry {
+/**
+ * A crate standing on the origin, `size` across and `tall` high: planks, darker battens round its edges, and iron corners.
+ * Lower than it is wide, so that from above it is plain which square it stands on.
+ */
+export function crateShape(size: number, tall = size * 0.62): THREE.BufferGeometry {
   const s = size;
+  const h = tall;
   const batten = s * 0.09;
-  const parts = [tinted(new THREE.BoxGeometry(s * 0.96, s * 0.96, s * 0.96).translate(0, s * 0.48, 0), PLANK)];
+  const parts = [tinted(new THREE.BoxGeometry(s * 0.96, h * 0.96, s * 0.96).translate(0, h * 0.48, 0), PLANK)];
   // Battens along the twelve edges.
   for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    parts.push(tinted(new THREE.BoxGeometry(batten, s, batten).translate((x * (s - batten)) / 2, s / 2, (z * (s - batten)) / 2), DARK_PLANK));
+    parts.push(tinted(new THREE.BoxGeometry(batten, h, batten).translate((x * (s - batten)) / 2, h / 2, (z * (s - batten)) / 2), DARK_PLANK));
   }
-  for (const y of [batten / 2, s - batten / 2]) {
+  for (const y of [batten / 2, h - batten / 2]) {
     for (const z of [-1, 1]) parts.push(tinted(new THREE.BoxGeometry(s, batten, batten).translate(0, y, (z * (s - batten)) / 2), DARK_PLANK));
     for (const x of [-1, 1]) parts.push(tinted(new THREE.BoxGeometry(batten, batten, s).translate((x * (s - batten)) / 2, y, 0), DARK_PLANK));
   }
   // A cross brace on each side, so it reads as a crate from every way.
   for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    parts.push(tinted(new THREE.BoxGeometry(s * 1.2, batten * 0.8, batten * 0.5).rotateZ(Math.PI / 4).translate(0, s / 2, s * 0.49).rotateY(turn), DARK_PLANK));
+    parts.push(tinted(new THREE.BoxGeometry(Math.hypot(s, h) * 0.85, batten * 0.8, batten * 0.5).rotateZ(Math.atan2(h, s)).translate(0, h / 2, s * 0.49).rotateY(turn), DARK_PLANK));
   }
   for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    for (const y of [0, s]) parts.push(tinted(new THREE.BoxGeometry(batten * 1.3, batten * 1.3, batten * 1.3).translate((x * (s - batten)) / 2, y + (y ? -batten / 2 : batten / 2), (z * (s - batten)) / 2), IRON));
+    for (const y of [0, h]) parts.push(tinted(new THREE.BoxGeometry(batten * 1.3, batten * 1.3, batten * 1.3).translate((x * (s - batten)) / 2, y + (y ? -batten / 2 : batten / 2), (z * (s - batten)) / 2), IRON));
   }
   return joined(parts);
 }
 
 /** A plate set in the floor, `size` across: a slab in an iron ring, which glows gold when it is held down. */
 export function plateShape(size: number, isHeld: boolean): THREE.BufferGeometry {
-  const ring = tinted(new THREE.CylinderGeometry(size * 0.46, size * 0.48, metres(0.03), 24, 1).translate(0, metres(0.015), 0), IRON);
+  // Held, its rim glows beyond the crate that stands on it.
+  const ring = tinted(new THREE.CylinderGeometry(size * 0.46, size * 0.48, metres(0.03), 24, 1).translate(0, metres(0.015), 0), isHeld ? PLATE_LIT : IRON);
   const slab = tinted(new THREE.CylinderGeometry(size * 0.38, size * 0.38, metres(0.04), 24, 1).translate(0, metres(0.02), 0), isHeld ? PLATE_LIT : PLATE);
   // A paw cut in it, so it says what it is for.
   const pad = tinted(new THREE.CylinderGeometry(size * 0.12, size * 0.12, metres(0.045), 12).scale(1, 1, 0.85).translate(0, metres(0.0225), size * 0.04), isHeld ? PLATE : IRON);
@@ -92,4 +97,18 @@ export function pawsShape(size: number): THREE.BufferGeometry {
     for (const toe of [-1.5, -0.5, 0.5, 1.5]) parts.push(tinted(new THREE.CircleGeometry(size * 0.025, 6).rotateX(-Math.PI / 2).translate(x + toe * size * 0.035, 0, z - size * 0.085 + Math.abs(toe) * size * 0.012), PAW));
   }
   return joined(parts);
+}
+
+/** A square of soft light on the floor, `size` across, for the square the dog is on. */
+export const squareShape = (size: number): THREE.BufferGeometry => tinted(new THREE.PlaneGeometry(size * 0.92, size * 0.92).rotateX(-Math.PI / 2), PAW);
+
+/** A frame on the floor round a square, `size` across, for the crate the dog holds. */
+export function frameShape(size: number): THREE.BufferGeometry {
+  const [half, line] = [size * 0.5, size * 0.07];
+  return joined([
+    tinted(new THREE.PlaneGeometry(size, line).rotateX(-Math.PI / 2).translate(0, 0, half - line / 2), PAW),
+    tinted(new THREE.PlaneGeometry(size, line).rotateX(-Math.PI / 2).translate(0, 0, -half + line / 2), PAW),
+    tinted(new THREE.PlaneGeometry(line, size - 2 * line).rotateX(-Math.PI / 2).translate(half - line / 2, 0, 0), PAW),
+    tinted(new THREE.PlaneGeometry(line, size - 2 * line).rotateX(-Math.PI / 2).translate(-half + line / 2, 0, 0), PAW),
+  ]);
 }

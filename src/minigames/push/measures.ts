@@ -26,6 +26,6 @@ export const PUSH: Readonly<Record<Round, PushRound>> = {
 };
 
 /** Seconds for a step of the dog: walking, pushing and pulling. */
-export const STEP = { walk: 0.24, push: 0.42, pull: 0.5 } as const;
+export const STEP = { walk: 0.24, push: 0.32, pull: 0.36 } as const;
 /** After this share of the par, the next move is shown: the slower way round, so that nobody is stuck for good. */
 export const HELP_AFTER = 2;

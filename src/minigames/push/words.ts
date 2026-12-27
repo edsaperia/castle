@@ -15,10 +15,10 @@ export function taskOf(run: PushRun): string {
 }
 
 /** What is left to do, in a word or two, for beside the clock. */
-export function leftOf(run: PushRun): string {
+export function leftOf(run: PushRun): string | undefined {
   const { board } = run.puzzle;
   const left = board.plates.filter((plate) => !run.state.crates.includes(plate)).length;
-  return left === 0 ? 'all held' : left === 1 ? 'one plate to go' : `${NUMBERS[left] ?? left} plates to go`;
+  return left === 0 ? undefined : left === 1 ? 'one plate to go' : `${NUMBERS[left] ?? left} plates to go`;
 }
 
 export function saysNow(run: PushRun): string | undefined {
@@ -30,21 +30,20 @@ export function saysNow(run: PushRun): string | undefined {
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Back one.';
   if (help) return 'Follow the paw prints: they show the next move.';
-  if (just('blocked') && happenings.filter(({ kind }) => kind === 'push' || kind === 'pull').length < 3) {
+  if (just('blocked')) {
     const ahead = next(run.puzzle.board, run.state.dog, run.facing);
     return ahead >= 0 && run.state.crates.includes(ahead) ? 'It won’t go: something is behind it. Hold on and back away to pull.' : 'In the way.';
   }
   if (holding) return 'Holding on: back away to pull, or push on.';
   const pushed = happenings.some(({ kind }) => kind === 'push' || kind === 'pull');
   if (!pushed) return round <= 2 ? 'Walk into a crate to push it. Tap to take hold, then back away to pull.' : 'Walk into a crate to push it; tap to take hold and pull.';
-  if (round === 1 && !happenings.some(({ kind }) => kind === 'pull') && run.moves >= 4) return 'Stuck against a wall? Tap to take hold, then back away to pull.';
   return undefined;
 }
 
 export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: boolean }, run: PushRun): string {
   const extra = run.moves - run.puzzle.best;
   if (isHelped) return 'Done, with a little help.';
-  if (extra <= 0) return grade === 'well' ? 'Done, in the fewest moves there are.' : 'Done, in the fewest moves, if not the quickest.';
-  if (grade === 'well') return extra === 1 ? 'Done, and quick, for one move more than need be.' : 'Done, and quick about it.';
+  if (extra <= 0) return grade === 'well' ? 'Done, in the fewest pushes and pulls there are.' : 'Done, in the fewest pushes and pulls, if not the quickest.';
+  if (grade === 'well') return extra === 1 ? 'Done, and quick, for one push more than need be.' : 'Done, and quick about it.';
   return grade === 'slowly' ? 'Done, in the end.' : 'Done. That took some shifting.';
 }

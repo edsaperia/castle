@@ -39,7 +39,7 @@ export interface PushRun {
 /** A push of the stick less than this is no push. */
 const DEAD = 0.45;
 /** How long the dog stands proud before it is over. */
-const PROUD = 1.4;
+const PROUD = 2.4;
 const MOST_KEPT = 24;
 
 /** The way the stick points, if far enough: along whichever of a row or a column is nearer. */
@@ -59,6 +59,8 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
   let help: Move | undefined;
   let isHelped = false;
   let solvedAt: number | undefined;
+  /** A tap made while a step was under way, kept for when it ends: one is never lost. */
+  let tapped = false;
   let result: MinigameResult | undefined;
   const happenings: Happening<PushKind>[] = [];
   let number = 0;
@@ -103,6 +105,7 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
         helpNow();
         tell('help');
       }
+      if (asked.press) tapped = true;
       if (moving) {
         moving = { ...moving, done: moving.done + seconds / STEP[moving.what as 'walk' | 'push' | 'pull'] };
         if (moving.done < 1) return;
@@ -123,7 +126,9 @@ export function startPush(puzzle: Puzzle, round: Round, par: number): PushRun {
         if (holding && !crateAhead()) holding = false;
       }
       const way = wayOf(asked.right, asked.up);
-      if (asked.press) {
+      const press = tapped;
+      tapped = false;
+      if (press) {
         if (holding) {
           holding = false;
           tell('let go');

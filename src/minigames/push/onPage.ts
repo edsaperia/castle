@@ -46,7 +46,8 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     camera: () => floor.camera,
     get says() {
       const now = saysNow(run);
-      return { task: taskOf(run), left: leftOf(run), ...(now && { now }) };
+      const left = leftOf(run);
+      return { task: taskOf(run), ...(left && { left }), ...(now && { now }) };
     },
     intro: 'This lot needs shifting. Over to you, Dog.',
     get button() {
@@ -68,7 +69,7 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another room',
-    counts: { clean: ['in the fewest moves', 'in the fewest moves'], mistakes: ['begun again once', 'times begun again'] },
+    counts: { clean: ['in the fewest pushes and pulls', 'in the fewest pushes and pulls'], mistakes: ['begun again once', 'times begun again'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords({ ...run.result, isHelped: run.help !== undefined }, run); },
     get ends() { return spot(); },

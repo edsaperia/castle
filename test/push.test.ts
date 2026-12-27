@@ -168,9 +168,23 @@ describe('the push played', () => {
     expect(run.holding).toBe(true);
     go(run, RIGHT);
     expect(run.moves).toBe(2);
-    // Every plate held: it is over once the dog has stood proud for a moment, in the fewest moves, and quickly.
-    for (let i = 0; i < 120; i++) run.tick(TICK, still);
+    // Every plate held: it is over once the dog has stood proud for 2.4 s, in the fewest moves, and quickly.
+    for (let i = 0; i < 180; i++) run.tick(TICK, still);
     expect(run.result).toMatchObject({ grade: 'well', clean: 1, mistakes: 0 });
+  });
+
+  it('keeps a tap made while a step is under way, and acts on it when the step ends', () => {
+    const run = lane();
+    go(run, LEFT);
+    go(run, LEFT);
+    run.tick(TICK, tap());
+    // Backing away pulls; a tap just after, while the crate is still sliding, lets go once it has.
+    run.tick(TICK, stick(RIGHT));
+    expect(run.moving?.what).toBe('pull');
+    run.tick(TICK, tap());
+    finish(run);
+    run.tick(TICK, still);
+    expect(run.holding).toBe(false);
   });
 
   it('takes hold of the crate the stick points at without pushing it', () => {
@@ -211,7 +225,7 @@ describe('the push played', () => {
     run.tick(TICK, tap());
     go(run, RIGHT);
     go(run, RIGHT);
-    for (let i = 0; i < 120; i++) run.tick(TICK, still);
+    for (let i = 0; i < 180; i++) run.tick(TICK, still);
     expect(run.result?.grade).toBe('badly');
   });
 

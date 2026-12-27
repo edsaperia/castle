@@ -2,7 +2,7 @@
 // comes, paw prints for the next move. Five draws.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
-import { chalkShape, crateShape, pawsShape, plateShape } from '../../props/pushThings';
+import { chalkShape, crateShape, frameShape, pawsShape, plateShape, squareShape } from '../../props/pushThings';
 import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
@@ -31,7 +31,12 @@ export function createPushView({ group, carried }: MinigameStage, floor: PushFlo
   const crates = new THREE.InstancedMesh(crateShape(SQUARE * CRATE), material, Math.max(1, run.state.crates.length));
   crates.frustumCulled = false;
   const paws = new THREE.Mesh(pawsShape(SQUARE), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
-  group.add(chalk, ...plates, crates, paws);
+  const glow = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  /** The square the dog is on, or going to, so that its row is plain; and a frame round the crate it holds. */
+  const here = new THREE.Mesh(squareShape(SQUARE), glow());
+  const held = new THREE.Mesh(frameShape(SQUARE * 0.98), glow());
+  (held.material as THREE.MeshBasicMaterial).opacity = 0.9;
+  group.add(chalk, ...plates, crates, paws, here, held);
   const matrix = new THREE.Matrix4();
   const [place, quarter, size] = [new THREE.Vector3(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn), new THREE.Vector3(1, 1, 1)];
   const at = (square: number) => squareAt(floor, square);
@@ -67,6 +72,16 @@ export function createPushView({ group, carried }: MinigameStage, floor: PushFlo
         crates.setMatrixAt(i, matrix.compose(place.set(x, from.y + LIFT, z), quarter, size));
       });
       crates.instanceMatrix.needsUpdate = true;
+      const dogAt = at(moving ? moving.to.dog : state.dog);
+      here.position.set(dogAt.x, dogAt.y + LIFT * 1.5, dogAt.z);
+      here.rotation.y = turn;
+      const grip = own.holding ? next(board, state.dog, own.facing) : -1;
+      held.visible = grip >= 0 && !moving;
+      if (held.visible) {
+        const { x, y, z } = at(grip);
+        held.position.set(x, y + LIFT * 2, z);
+        held.rotation.y = turn;
+      }
       // The next move, once help comes: prints from the dog's side of the crate, the way it is to go.
       paws.visible = own.help !== undefined && !moving;
       if (own.help) {
@@ -80,8 +95,8 @@ export function createPushView({ group, carried }: MinigameStage, floor: PushFlo
       group.updateMatrixWorld(true);
     },
     dispose() {
-      group.remove(chalk, ...plates, crates, paws);
-      for (const mesh of [chalk, paws]) {
+      group.remove(chalk, ...plates, crates, paws, here, held);
+      for (const mesh of [chalk, paws, here, held]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
