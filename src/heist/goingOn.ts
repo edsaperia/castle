@@ -51,6 +51,25 @@ export function begunFrom(graph: NavGraph, beat: Beat, from: number, times = 1):
   return { ...beat, route: { ...route, length }, target: beat.target + ((length - beat.route.length) / HEIST.pace) * times };
 }
 
+/** What has been walked already is walked again for so much of it, 8 m, to find one's feet; and less than this is not worth sparing, 14 m. */
+const LEAD_IN = metres(8);
+const WORTH_IT = metres(14);
+/** Nobody is put down so near to where they are going, 12 m, though all of it has been walked. */
+const LEAST = metres(12);
+
+/**
+ * Where a scene may begin, along a way whose first part the player has walked already as somebody else: shortly before it
+ * comes to anywhere new. Undefined where that would spare them little. Never on a stair, or in a doorway.
+ */
+export function beginsWhereNew(graph: NavGraph, path: readonly number[], walked: ReadonlySet<number>): number | undefined {
+  const isNew = path.findIndex((id) => !walked.has(id));
+  const known = isNew < 0 ? path.length - 1 : isNew - 1;
+  const left = (from: number) => pathLength(graph, path.slice(from));
+  let at = known;
+  while (at > 0 && (pathLength(graph, path.slice(at, known + 1)) < LEAD_IN || left(at) < LEAST || graph.kind[path[at]] !== 'cell' || !graph.room[path[at]] || Number.isNaN(graph.height[path[at]]))) at--;
+  return at > 0 && pathLength(graph, path.slice(0, at + 1)) >= WORTH_IT ? path[at] : undefined;
+}
+
 /** Whether beat `i` is the first of a round after the first, by somebody who does not come in by a way of their own. */
 export function isGathered({ beats }: Pick<Plan, 'beats'>, i: number): boolean {
   const [before, beat] = [beats[i - 1], beats[i]];

@@ -47,9 +47,11 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
 
     // The way: from where the last beat ended, joined all along, into the room.
     const { path } = beat.route;
-    // Whoever begins a new round goes on from where the last one ended.
-    if (isGathered(plan, i)) { if (path[0] !== plan.beats[i - 1].route.path.at(-1)) say('its way does not start where the round before ended'); }
-    else if (path[0] !== ats.get(beat.who)) say(`its way does not start where ${beat.who}’s beat before ended`);
+    // Whoever begins a new round goes on from where the last one ended; and in any after the first, a scene may begin further
+    // on, where somebody has walked already.
+    const own = isGathered(plan, i) ? plan.beats[i - 1].route.path.at(-1) : ats.get(beat.who);
+    const isFurther = (beat.round ?? 1) > 1 && plan.beats[i - 1].who !== beat.who && plan.beats.slice(0, i).some((other) => other.route.path.includes(path[0]));
+    if (path[0] !== own && !isFurther) say(`its way does not start where ${beat.who}’s beat before ended`);
     path.forEach((id, k) => { if (k > 0 && !graph.next[path[k - 1]].includes(id)) say(`its way is broken between places ${path[k - 1]} and ${id}`); });
     const end = path.at(-1)!;
     if (graph.room[end] !== beat.where.room) say('its way does not end in the room');

@@ -8,6 +8,7 @@ import { findPathToAny, reachable, type NavGraph, type Solid } from '../guards/n
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
+import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import type { Friend } from './friend';
 import { HEIST } from './measures';
@@ -104,6 +105,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   const waysOut: WayOut[] = [];
   /** Whoever has just played, as their beat left them. */
   let before: Walker | undefined;
+  /** Every place that somebody's way has gone through so far. */
+  const walked = new Set<number>();
   let hour = HEIST.firstHour;
   const played = critical.stops.filter((one) => !askedOf(one).wayIn);
   const rounds = [...new Set(played.map((one) => one.asked.round!))];
@@ -125,12 +128,16 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       if (stop.thing && !hasThing) unkept.push(`the ${stop.thing.toLowerCase()} in the ${stop.purpose}: it has none`);
       const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, place, walker) : undefined;
-      const beat = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
+      const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
+      // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
+      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
+      const beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
         continue;
       }
       beats.push(beat.beat);
+      for (const id of beat.beat.route.path) walked.add(id);
       walkers.set(who, before = beat.walker);
       if (friend) walkers.set(friend.who, { ...beat.walker });
       hour = beat.walker.hour;

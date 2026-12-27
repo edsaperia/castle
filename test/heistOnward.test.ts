@@ -1,14 +1,15 @@
 // Going on after an offer, and after a wrong turn: from where they stand, past where a minigame still to come begins, and
 // never by a way that has just been walked. And how the offer is answered.
 import { describe, expect, it } from 'vitest';
-import { onwardFrom, begunFrom, isGathered, standsBeside } from '../src/heist/goingOn';
+import { beginsWhereNew, onwardFrom, begunFrom, isGathered, standsBeside } from '../src/heist/goingOn';
 import { guideOn } from '../src/heist/guide';
 import { HEIST } from '../src/heist/measures';
 import { answeringOf } from '../src/heist/offering';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goingOnAt, createTelling, timelineOf } from '../src/heist/scenes/timeline';
 import { ANOTHER_WAY, doneWords } from '../src/heist/scenes/words';
-import type { NavGraph } from '../src/guards/navigation';
+import { pathLength, type NavGraph } from '../src/guards/navigation';
+import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 /** Two ways from 0 to 4, all steps of 1 but those by 5 and 6: straight on by 1, 2 and 3; or round by 5 and 6, into the hall by its other door. */
@@ -57,6 +58,27 @@ describe('going on from where they stand', () => {
   });
 });
 
+describe('a way that somebody else has walked', () => {
+  /** A corridor of 20 places, 2 m apart, the 13th of them on a stair. */
+  const line = (kind = (_: number) => 'cell') => ({ x: Array.from({ length: 20 }, (_, i) => i), y: Array(20).fill(0), height: Array(20).fill(0).map((_, i) => (kind(i) === 'stair' ? NaN : 0)), floor: Array(20).fill(1), kind: Array.from({ length: 20 }, (_, i) => (kind(i) === 'stair' ? 'cell' : kind(i))), room: Array(20).fill('corridor') }) as unknown as NavGraph;
+  const path = Array.from({ length: 20 }, (_, i) => i);
+  const upTo = (last: number) => new Set(path.slice(0, last + 1));
+  it('is begun 8 m before it comes to anywhere new', () => {
+    expect(beginsWhereNew(line(), path, upTo(14))).toBe(10);
+  });
+  it('is never begun on a stair or in a doorway, but before it', () => {
+    expect(beginsWhereNew(line((i) => (i === 10 ? 'stair' : 'cell')), path, upTo(14))).toBe(9);
+    expect(beginsWhereNew(line((i) => (i === 10 ? 'way' : i === 9 ? 'stair' : 'cell')), path, upTo(14))).toBe(8);
+  });
+  it('is begun 12 m from its end where all of it has been walked', () => {
+    expect(beginsWhereNew(line(), path, upTo(19))).toBe(13);
+  });
+  it('is walked whole where little would be spared, or nothing', () => {
+    expect(beginsWhereNew(line(), path, upTo(10))).toBeUndefined();
+    expect(beginsWhereNew(line(), path, new Set())).toBeUndefined();
+  });
+});
+
 describe('the offer', () => {
   it('is answered by a press, unless the address or the cog says by walking', () => {
     expect([answeringOf('', undefined), answeringOf('', 'walk'), answeringOf('?offer=press', 'walk'), answeringOf('?offer=walk', null), answeringOf('?offer=nonsense', 'nonsense')]).toEqual(['press', 'walk', 'press', 'walk', 'press']);
@@ -82,11 +104,25 @@ describe.each([12, 31])('castle %i', (seed) => {
   let castle: HeistCastle;
   heistInHooks(seed, (one) => { castle = one; });
 
-  it('begins each round where the last one ended', () => {
+  it('begins each round where the last one ended, or further on, and has nobody walk far again what another has walked', () => {
     const { beats } = castle.plan;
-    const firsts = beats.flatMap((beat, i) => (i > 0 && beat.round !== beats[i - 1].round ? [i] : []));
-    expect(firsts.length).toBeGreaterThan(0);
-    for (const i of firsts) expect(beats[i].route.path[0]).toBe(beats[i - 1].route.path.at(-1));
+    const walked = new Set<number>();
+    let [scenes, further] = [0, 0];
+    beats.forEach(({ route: { path }, round, who }, i) => {
+      const before = beats[i - 1];
+      if (before && round! > 1 && before.who !== who) {
+        scenes++;
+        const isWhereItEnded = path[0] === before.route.path.at(-1);
+        if (before.round !== round) expect(isWhereItEnded || walked.has(path[0]), `beat ${i + 1}`).toBe(true);
+        // 14 m is not worth sparing, and it may be some steps back to a floor to stand on: 30 m at the most.
+        const isNew = path.findIndex((id) => !walked.has(id));
+        expect(pathLength(castle.graph, path.slice(0, isNew < 0 ? path.length : isNew)), `beat ${i + 1}`).toBeLessThan(metres(30));
+        if (!isWhereItEnded) further++;
+      }
+      for (const id of path) walked.add(id);
+    });
+    expect(scenes).toBeGreaterThan(1);
+    expect(further).toBeGreaterThan(0);
   });
 
   it('gives the directions from the room they stand in, and not from the beginning, once a minigame is over', () => {

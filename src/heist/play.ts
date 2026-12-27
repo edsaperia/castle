@@ -477,17 +477,26 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     hasOffered = playing !== undefined && plan?.beats[clock.beat]?.who !== playing;
   }
 
-  /** Whoever plays the first beat of a new round goes on from where the last one ended, and nobody walks the same way again. */
+  /**
+   * Whoever is next begins where their way does by the plan: where the last round ended, or further on, where it comes to
+   * somewhere new, so that nobody walks the same way again. An offer answered by walking may have been taken elsewhere.
+   */
   function gather(beat: number, at: Player) {
-    if (!plan || !graph || leaving || !isGathered(plan, beat)) return;
-    const from = placeOf(at, here) ?? placeOf(at);
-    const { who } = plan.beats[beat];
+    if (!plan || !graph || leaving) return;
+    let next = plan.beats[beat];
+    const { who } = next;
     const own = spots.get(who);
-    if (from === undefined || !own) return;
-    const begun = begunFrom(graph, plan.beats[beat], from, HARDNESS[hardness.now].times);
-    plan = { ...plan, beats: plan.beats.map((one, i) => (i === beat ? begun : one)) };
-    if (who === playing) return;
-    const place = standsBeside(graph, begun.route, at);
+    if (!own) return;
+    if (isGathered(plan, beat) && next.route.path[0] === plan.beats[beat - 1].route.path.at(-1)) {
+      const from = placeOf(at, here) ?? placeOf(at);
+      if (from !== undefined) next = begunFrom(graph, next, from, HARDNESS[hardness.now].times);
+      plan = { ...plan, beats: plan.beats.map((one, i) => (i === beat ? next : one)) };
+    }
+    const [first] = next.route.path;
+    // Not if that is where they are already, or a step or two from it, by what they took.
+    const left = plan.beats.slice(0, beat).filter((one) => one.who === who).at(-1)?.route.path.at(-1);
+    if (who === playing || first === left || Math.hypot(graph.x[first] - own.x, graph.y[first] + own.z) < HEIST.reach * 2) return;
+    const place = standsBeside(graph, next.route, at);
     cameFrom = { who, at: own };
     spots.set(who, { x: graph.x[place], y: Number.isNaN(graph.height[place]) ? at.y : graph.height[place], z: -graph.y[place], yaw: own.yaw });
   }
