@@ -13,6 +13,8 @@ import { setHeistInPlay, type ThingToTake } from './live';
 import { makePlan } from './makePlan';
 import { HEIST } from './measures';
 import { nameRooms, type NamedRoom } from './places';
+import { followWay, type Way } from './following';
+import { roomMap, type RoomMap } from './stages';
 import type { Plan } from './plan';
 
 export interface HeistPlay {
@@ -26,6 +28,8 @@ export interface HeistPlay {
   /** For the browser checks: the plan and the clock, and where a beat's way ends, in the drawing's coordinates. */
   readonly plan: Plan | undefined;
   readonly clock: Clock;
+  /** The words of the stage the player is on. */
+  readonly stage: string | undefined;
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
 }
 
@@ -55,6 +59,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let names: ReadonlyMap<string, NamedRoom> | undefined;
   let clock = startClock();
   let things: ThingToTake[] = [];
+  let map: RoomMap | undefined;
+  let way: Way | undefined;
   const hud = createHeistHud(page, () => names, () => {
     again();
     reset();
@@ -62,6 +68,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function reset() {
     clock = startClock();
+    way = undefined;
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things });
   }
@@ -91,6 +98,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isOn() { return mode.isOn(); },
     get plan() { return plan; },
     get clock() { return clock; },
+    get stage() { return way?.stages[way.stage]?.words; },
     open(next) {
       castle = next;
       start();
@@ -102,6 +110,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           clearing = undefined;
           plan = makePlan(castle.dressed, graph, castle.level);
           names = nameRooms(castle.dressed);
+          map = roomMap(castle.dressed.storeys);
           reset();
         }
         hud.show(undefined, clock, []);
@@ -118,7 +127,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
         clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }));
       }
-      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind));
+      if (clock.state === 'running') way = followWay({ graph: graph!, map: map!, names: names!, plan }, way, clock.beat, room, { x: player.x, y: -player.z });
+      hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words);
     },
     reset,
     endOf(i) {

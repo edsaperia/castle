@@ -54,6 +54,12 @@ h1 {
   font: 17px/1.35 Georgia, 'Times New Roman', serif;
 }
 
+#beats .stages {
+  margin: 2px 0;
+  color: #2f4a63;
+  font-size: 14px;
+}
+
 #beats .facts {
   color: #5c554c;
   font-size: 13px;

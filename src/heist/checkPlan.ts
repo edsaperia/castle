@@ -9,6 +9,7 @@ import { THING_SIZES } from '../play/carry';
 import { BEAT_KINDS } from './beats';
 import type { Plan } from './plan';
 import { nameRooms } from './places';
+import { roomsOf } from './stages';
 
 export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, level?: Level): string[] {
   const { storeys } = dressed;
@@ -49,6 +50,16 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     const through = new Set(beat.route.through);
     for (const named of beat.named.rooms) if (named !== beat.where.room && !through.has(named)) say(`its words name ${named}, which is not on the way`);
     if (beat.named.landmark !== names.get(beat.where.room)?.landmark) say(`its words say to look for ${beat.named.landmark}, which is not what the room has`);
+
+    // The stages: rooms of the way, in its order, the last the place itself.
+    const order = roomsOf(graph, beat.route);
+    let reached = 0;
+    for (const { room } of beat.stages) {
+      const at = order.indexOf(room, reached);
+      if (at < 0) say(`a stage sends the player to ${room}, which is not on the way after the stage before`);
+      else reached = at;
+    }
+    if (beat.stages.at(-1)?.room !== beat.where.room) say('its last stage is not the room itself');
 
     for (const fact of beat.needs) if (!left.has(fact) && beat.slower[fact] === undefined) say(`needs "${fact}", which no beat before leaves, and has no slower way`);
     for (const fact of beat.leaves) left.add(fact);

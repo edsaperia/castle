@@ -11,6 +11,7 @@ import type { Beat, Plan, PlanItem } from './plan';
 import { nameRooms, type NamedRoom } from './places';
 import { placesIn, routeTo } from './route';
 import { wordsFor } from './words';
+import { roomMap, stagesOf } from './stages';
 
 /** Rooms that are only ways between others are passed, never gone to. */
 const ONLY_WAYS: ReadonlySet<NamedRoom['kind']> = new Set(['corridor', 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'wallWalk', 'bridge', 'gateHall']);
@@ -49,6 +50,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const { plan } = dressed;
   const rng = createRng((seed * 7919) ^ 0x4e157);
   const names = nameRooms(dressed);
+  const map = roomMap(dressed.storeys);
   const gate = graph.cell.findIndex((cell, id) => cell === plan.gate.cell && graph.floor[id] === plan.gate.floor && graph.kind[id] === 'cell');
   if (gate < 0) return { seed, crew: ['fox'], beats: [] };
   const inside = reachable(graph, gate);
@@ -86,11 +88,13 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
     const route = { ...found, length: found.length + (way?.extra ?? 0) + stepBack };
     stepBack = way?.extra ?? 0;
     if (fit.item && way) fit.item = { ...fit.item, stand: way.stand };
-    const { words, named } = wordsFor(graph, route, place, kind.act(place, fit.item), names);
+    const act = kind.act(place, fit.item);
+    const { words, named } = wordsFor(graph, route, place, act, names);
+    const stages = stagesOf(graph, route, map, names, act);
     const target = Math.round(route.length / HEIST.pace + HEIST.allowance[kindName]);
     beats.push({
       kind: kindName, who: 'fox', where: { room: place.room, floor: place.floor }, hour, ...(fit.item ? { item: fit.item } : {}),
-      route, target, needs: [], leaves: [], slower: {}, words, named: { rooms: named, landmark: place.landmark! },
+      route, target, needs: [], leaves: [], slower: {}, words, stages, named: { rooms: named, landmark: place.landmark! },
     });
     hour += target / 3600;
     at = route.path.at(-1)!;

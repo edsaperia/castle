@@ -6,6 +6,9 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
+import { followWay } from '../src/heist/following';
+import { floorName, nameRooms } from '../src/heist/places';
+import { guessesOf, roomMap, roomsOf } from '../src/heist/stages';
 import { HEIST } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -20,7 +23,7 @@ const HAND: Plan = {
   seed: 0, crew: ['fox'],
   beats: [10, 20, 30].map((target, i): Beat => ({
     kind: 'walk', who: 'fox', where: { room: `r${i}`, floor: 1 }, hour: 23, route: { path: [], length: 0, through: [] },
-    target, needs: [], leaves: [], slower: {}, words: '', named: { rooms: [], landmark: '' },
+    target, needs: [], leaves: [], slower: {}, words: '', stages: [], named: { rooms: [], landmark: '' },
   })),
 };
 /** Lets a running clock go on for some seconds in steps of one, then says whether the beat is done. */
@@ -130,14 +133,14 @@ describe('a plan for a castle', () => {
     });
   });
 
-  it('names only what is on the way and the room arrived in, and never a turn, a direction, a distance or a map', () => {
+  it('names only what is on the way and the room arrived in, and never a turn, a direction, a distance or a map, in its whole sentence or its stages', () => {
     const NEVER = /\b(left|right|turn|north|south|east|west|ahead|behind|straight|metres?|yards?|steps? away|map|marker|arrow|\d)/i;
     each(({ plan }) => {
-      for (const { words, named, route, where } of plan.beats) {
+      for (const { words, named, route, where, stages } of plan.beats) {
         expect(words, words).not.toMatch(NEVER);
         for (const room of named.rooms) expect(room === where.room || route.through.includes(room), `${room} in "${words}"`).toBe(true);
+        for (const stage of stages) expect(stage.words, stage.words).not.toMatch(NEVER);
         expect(words.endsWith('.')).toBe(true);
-        expect(words.length, words).toBeLessThan(140);
       }
     });
   });
@@ -196,5 +199,79 @@ describe('a plan', () => {
         expect(seconds, `beat ${i + 1}: ${beat.words}`).toBeLessThanOrEqual(beat.target);
       });
     });
+  });
+});
+
+describe('the words of a plan', () => {
+  it('count floors as a Briton does: the ground floor, then the first', () => {
+    expect([1, 2, 3, 4, 5, 6].map(floorName)).toEqual(['ground floor', 'first floor', 'second floor', 'third floor', 'fourth floor', 'fifth floor']);
+    // In a real castle: a room entered on the plan's floor 5 is "on the fourth floor".
+    const names = [...nameRooms(heists[0].dressed).values()];
+    const upstairs = names.find(({ floor, name }) => floor === 5 && name.includes(' on the '));
+    expect(upstairs?.name).toMatch(/ on the fourth floor$/);
+  });
+
+  it('come in short stages, each to a room on the way in its order, the last being the place and what to do there', () => {
+    each(({ graph, plan }) => {
+      for (const { stages, route, where, words } of plan.beats) {
+        expect(stages.length).toBeGreaterThan(0);
+        const rooms = roomsOf(graph, route);
+        let at = 0;
+        for (const stage of stages) {
+          const found = rooms.indexOf(stage.room, at);
+          expect(found, `${stage.room} in "${words}"`).toBeGreaterThan(0);
+          at = found;
+          expect(stage.words.length, stage.words).toBeLessThan(90);
+          expect(stage.words.endsWith('.')).toBe(true);
+        }
+        expect(stages.at(-1)!.room).toBe(where.room);
+        // The last says what to do, as the whole sentence ends.
+        expect(words.endsWith(stages.at(-1)!.words.split(': ')[1])).toBe(true);
+      }
+    });
+  });
+
+  it('go on a stage once its room is reached, and give a new way, without blame, from a room off the way', () => {
+    const [{ dressed, graph, plan }] = heists;
+    const own = { graph, map: roomMap(dressed.storeys), names: nameRooms(dressed), plan };
+    const beat = plan.beats.findIndex(({ stages }) => stages.length >= 2);
+    expect(beat).toBeGreaterThanOrEqual(0);
+    const { stages, route } = plan.beats[beat];
+    const rooms = roomsOf(graph, route);
+    let way = followWay(own, undefined, beat, rooms[0], { x: 0, y: 0 });
+    expect(way.stage).toBe(0);
+    way = followWay(own, way, beat, stages[0].room, { x: 0, y: 0 });
+    expect(way.stage).toBe(1);
+    expect(way.stages).toBe(stages);
+    // A room not on the way, from which the end can be got to: a new way from there.
+    const off = graph.room.findIndex((room, id) => room && !rooms.includes(room) && graph.kind[id] === 'cell' && graph.next[id].length > 0
+      && graph.floor[id] === graph.floor[route.path[0]] && Math.hypot(graph.x[id] - graph.x[route.path[0]], graph.y[id] - graph.y[route.path[0]]) < 6);
+    expect(off).toBeGreaterThanOrEqual(0);
+    way = followWay(own, way, beat, graph.room[off], { x: graph.x[off], y: graph.y[off] });
+    expect(way.stage).toBe(0);
+    expect(way.rooms[0]).toBe(graph.room[off]);
+    expect(way.rooms.at(-1)).toBe(plan.beats[beat].where.room);
+    expect(way.stages.at(-1)!.room).toBe(plan.beats[beat].where.room);
+    for (const { words } of way.stages) expect(words).not.toMatch(/wrong|lost|back|again|should|instead/i);
+  });
+
+  // An instrument, as the coordinator asked: how often a walker that knows only the words, and what it can see from each
+  // junction, has to guess, and between how many ways. It asserts only that the stages make it guess less than the last
+  // line alone would.
+  it('let a walker who knows only the words guess less often than the place alone would', () => {
+    let [beats, junctions, withStages, alone] = [0, 0, [] as number[], [] as number[]];
+    each(({ dressed, graph, plan }) => {
+      const [map, names] = [roomMap(dressed.storeys), nameRooms(dressed)];
+      for (const beat of plan.beats) {
+        beats++;
+        junctions += roomsOf(graph, beat.route).length - 1;
+        withStages.push(...guessesOf(graph, beat.route, map, names, beat.stages));
+        alone.push(...guessesOf(graph, beat.route, map, names, beat.stages.slice(-1)));
+      }
+    });
+    const share = (guesses: number[]) => `${guesses.length} guesses in ${beats} beats (${junctions} rooms passed), between ${guesses.length ? (guesses.reduce((a, b) => a + b, 0) / guesses.length).toFixed(1) : 0} ways on average`;
+    console.log(`with stages: ${share(withStages)}; with the place alone: ${share(alone)}`);
+    expect(beats).toBeGreaterThan(20);
+    expect(withStages.length).toBeLessThan(alone.length);
   });
 });

@@ -35,7 +35,15 @@ type Counts = ReadonlyMap<FurnishingKind, number>;
 const has = (counts: Counts, kind: FurnishingKind, least = 1) => (counts.get(kind) ?? 0) >= least;
 
 /** The first that fits, in this order: what tells a room apart best comes first. */
+const isCorridor = ({ kind }: Room) => kind === 'corridor';
 const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: Reading }[] = [
+  // A corridor, by what hangs in it or lies along it: most have nothing, and are not named.
+  { fits: (c, room) => isCorridor(room) && has(c, 'Tapestry'), reading: { name: 'corridor with tapestries', landmark: 'the tapestries' } },
+  { fits: (c, room) => isCorridor(room) && has(c, 'Portrait painting', 2), reading: { name: 'corridor of portraits', landmark: 'the portraits' } },
+  { fits: (c, room) => isCorridor(room) && (has(c, 'Shield') || has(c, 'Weapon')), reading: { name: 'corridor with shields', landmark: 'the shields on the walls' } },
+  { fits: (c, room) => isCorridor(room) && has(c, 'Runner'), reading: { name: 'corridor with the long rug', landmark: 'the long rug' } },
+  { fits: (c, room) => isCorridor(room) && (has(c, 'Landscape painting') || has(c, 'Portrait painting')), reading: { name: 'corridor with paintings', landmark: 'the paintings' } },
+  { fits: (_, room) => isCorridor(room), reading: { name: 'corridor', landmark: '' } },
   { fits: (_, { kind }) => kind === 'topRoom', reading: { name: 'crown room', landmark: 'the crown on its stand' } },
   { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Candlestick', from: ['Altar'], on: 'the altar' } } },
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Goblet', from: ['Work table'], on: 'the work table' } } },
@@ -89,7 +97,9 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     const own = pieces.get(room.id) ?? [];
     const counts = new Map<FurnishingKind, number>();
     for (const { model: { kind } } of own) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-    const reading = (!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind];
+    const found = (!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind];
+    // A bare corridor has nothing to tell it by.
+    const reading = found?.landmark ? found : undefined;
     let source: Source | undefined;
     if (room.kind === 'topRoom') {
       const [x, y, z] = dressed.crown;

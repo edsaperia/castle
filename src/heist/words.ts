@@ -30,7 +30,8 @@ export function onTheWay(graph: NavGraph, route: PlanRoute, names: ReadonlyMap<s
       continue;
     }
     const verb = { courtyard: 'across', bridge: 'over', wallWalk: 'along' }[place.kind as string] ?? 'through';
-    said.push({ room, words: `${verb} ${called(place, true)}`, weight: place.isOnlyShort ? 2 : 1 });
+    // Corridors help at a fork, which the stages are for (stages.ts); in one sentence, rooms and climbs say more.
+    said.push({ room, words: `${verb} ${called(place, true)}`, weight: place.kind === 'corridor' ? 0.5 : place.isOnlyShort ? 2 : 1 });
   }
   // The weightiest few, kept in the order they come.
   const kept = new Set([...said].sort((a, b) => b.weight - a.weight).slice(0, HEIST.mostOnTheWay));

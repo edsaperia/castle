@@ -7,7 +7,8 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 export interface HeistHud {
-  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[]): void;
+  /** `stage` is the words of the stage the player is on, while the clock runs. */
+  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], stage?: string): void;
   hide(): void;
 }
 
@@ -50,7 +51,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying) {
+    show(plan, clock, carrying, stage) {
       if (!plan) return fill('making', () => [line('Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       const late = behind(plan, clock);
@@ -60,8 +61,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
       }
       if (clock.state === 'running') {
-        const beat = plan.beats[clock.beat];
-        return fill(`${clock.beat} ${status}${held}`, () => [line(beat.words), line(`Beat ${clock.beat + 1} of ${plan.beats.length} · ${status}${held}`, `heist-clock${late > 0 ? ' is-behind' : ''}`)]);
+        const words = stage ?? plan.beats[clock.beat].stages[0].words;
+        return fill(`${clock.beat} ${words} ${status}${held}`, () => [line(words), line(`Beat ${clock.beat + 1} of ${plan.beats.length} · ${status}${held}`, `heist-clock${late > 0 ? ' is-behind' : ''}`)]);
       }
       const results = () => {
         const list = document.createElement('ol');

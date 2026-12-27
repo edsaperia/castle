@@ -56,8 +56,10 @@ export interface Beat {
   leaves: Fact[];
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
-  /** What the player is told. */
+  /** The whole way in one sentence, for the timeline page. */
   words: string;
+  /** What the player is told, a stage at a time as they go: each room to reach, and its words. */
+  stages: { room: string; words: string }[];
   /** What the words name, for the checks: rooms passed and the room arrived in, and the landmark there. */
   named: { rooms: string[]; landmark: string };
 }

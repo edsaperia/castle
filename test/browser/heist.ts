@@ -43,7 +43,7 @@ assert.ok(box && cog && (box.x + box.width < cog.x || box.y > cog.y + cog.height
 step(`a plan of ${count} beats is made; the player is asked to walk up, and the clock waits for the gate`);
 
 // Into the gate hall: the clock starts.
-const firstWords = await heist<string>('heist.plan.beats[0].words');
+const firstWords = await heist<string>('heist.plan.beats[0].stages[0].words');
 const intoTheGateHall = () => page.evaluate(() => {
   const { castle, placePlayer } = (window as any).castleChecks;
   const [x, y] = castle().dressed.storeys.cells.get(castle().plan.gate.cell).centre;
@@ -53,7 +53,21 @@ await intoTheGateHall();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
 await page.waitForFunction((first: string) => document.querySelector('#heist')!.textContent!.includes(first), firstWords, { timeout: 10_000 });
 await picture('heist-1-at-the-gate');
-step(`at the gate the clock starts, and the first line shows: "${firstWords}"`);
+step(`at the gate the clock starts, and the first stage shows: "${firstWords}"`);
+// Into the first stage's room: the line goes on to the next stage.
+const stages = await heist<{ room: string; words: string }[]>('heist.plan.beats[0].stages');
+if (stages.length >= 2) {
+  await page.evaluate((room: string) => {
+    const { castle, placePlayer } = (window as any).castleChecks;
+    const { storeys } = castle().dressed;
+    const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
+    const [x, y] = storeys.cells.get(own.cells[0]).centre;
+    placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
+  }, stages[0].room);
+  await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), stages[1].words, { timeout: 10_000 });
+  await picture('heist-1-the-next-stage');
+  step(`in the first stage's room, the line goes on: "${stages[1].words}"`);
+}
 
 // Each beat in turn, by putting the player where its way ends; before the first thing is taken, a look at it.
 let isThingSeen = false;
@@ -73,7 +87,7 @@ for (let i = 0; i < count; i++) {
   await placeAt(end);
   await page.waitForFunction((i: number) => (window as any).castleChecks.heist.clock.beat > i || (window as any).castleChecks.heist.clock.state !== 'running', i, { timeout: 10_000 });
   if (i < count - 1) {
-    const next = await heist<string>(`heist.plan.beats[${i + 1}].words`);
+    const next = await heist<string>(`heist.plan.beats[${i + 1}].stages[0].words`);
     await page.waitForFunction((next: string) => document.querySelector('#heist')!.textContent!.includes(next), next, { timeout: 10_000 });
     if (i < 2) await picture(`heist-${i + 2}-beat-${i + 2}`);
   }
@@ -83,7 +97,7 @@ const result = await words();
 assert.match(result, /^Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
-step(`each beat's line shows in turn; the last ends the heist: "${result.slice(0, 120)}…"`);
+step(`each beat's first stage shows in turn; the last ends the heist: "${result.slice(0, 120)}…"`);
 
 // Start again, and wait at the gate too long: the plan is blown.
 await page.click('#heist button');
@@ -96,7 +110,7 @@ assert.match(await words(), /^The plan is blown: \d+ s behind\./);
 await picture('heist-8-blown');
 step(`standing still, the plan is blown once over ${firstTarget} s and 30 more: "${(await words()).slice(0, 60)}…"`);
 
-// The timeline page shows the same plan for the same seed.
+// The timeline page shows the same plan for the same seed: each beat's whole sentence.
 const planned = await heist<string[]>('heist.plan.beats.map((beat) => beat.words)');
 const timeline = await context.newPage();
 timeline.on('pageerror', (error: Error) => errors.push(`timeline: ${error.message}`));
