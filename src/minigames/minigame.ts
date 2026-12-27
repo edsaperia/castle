@@ -51,6 +51,8 @@ export interface Playing {
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
+  /** What Fox says aloud as it begins, in a heist, where the page has it already as the task. */
+  readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
   /** It is walked, crouched too, and has a button besides. */
