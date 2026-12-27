@@ -1,9 +1,10 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { makePlan } from '../src/heist/makePlan';
-import { standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { walkEveryRoute, type Standing } from './helpers/grandChecks';
 
 /**
  * A castle as the page makes it for each symmetry, by a seed that gives it, with its wall, its site, how many gates it
@@ -24,7 +25,7 @@ const CASTLES = [
 describe.each(CASTLES)('the page’s castle with the symmetry %s, from seed %i', (symmetry, seed, curtainWall, siteKind, gates, hasWells) => {
   let castle: Standing;
   // The plan is the same whatever stands before its gates, and on flat ground there is no way round a moat.
-  beforeAll(() => { castle = standCastle({ ...settle({ symmetry }, seed), entrance: 'plain' }, seed); });
+  standInHooks({ ...settle({ symmetry }, seed), entrance: 'plain' }, seed, (made) => { castle = made; });
 
   it('has the wall and the gates that go with it, and magic 2', () => {
     const { recipe, gates: own, rooms } = castle.plan;

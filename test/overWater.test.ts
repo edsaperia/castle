@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { bothLevels, buildLand, buildStone, DEMO_RECIPE, planFor, terrainFor, type Castle, type Planned, type Stone } from '../src/castle/createCastle';
+import { buildLand, DEMO_RECIPE, planFor, terrainFor, type Castle, type Outdoors, type Planned } from '../src/castle/createCastle';
 import type { Point } from '../src/grid/grid';
 import { tick } from '../src/player/movement';
 import { groundGeometry } from '../src/render/terrainView';
 import { openMeshLevel } from '../src/player/meshLevel';
 import { heightAt } from '../src/terrain/heightfield';
 import { facesOf } from './helpers/castleChecks';
-import { looker, lookRound, standCastle, walkEveryRoute } from './helpers/grandChecks';
+import { castleInHooks, standInHooks } from './helpers/castleInHooks';
+import { looker, lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 import { walkTo } from './helpers/walkRoutes';
 
@@ -23,24 +24,15 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
   let castle: Castle;
   /** How high the land is at a place in the plan. */
   let landAt: (at: Point) => number;
-  // Its stone and its land are each made in a hook of their own: together they took over 10 s on CI.
-  const recipe = { ...DEMO_RECIPE, siteKind };
-  let [planned, stone]: [Planned?, Stone?] = [];
-  beforeAll(() => {
-    planned = planFor(recipe, seed);
-    stone = buildStone(recipe, seed, planned);
-  });
-  beforeAll(() => {
-    const { plan, dressed, level } = stone!;
-    const { ground, onLand, start, level: land } = buildLand(recipe, seed, planned);
-    castle = { plan, dressed, ground, onLand, start, level: bothLevels(openMeshLevel(level), openMeshLevel(land)) };
+  castleInHooks({ ...DEMO_RECIPE, siteKind }, seed, (made) => {
+    castle = made;
     const { terrain, toPlan } = castle.ground;
     const toMap = toPlan.clone().invert();
     landAt = ([x, y]) => {
       const at = new THREE.Vector3(x, 0, -y).applyMatrix4(toMap);
       return heightAt(terrain.field, at.x, -at.z) - at.y;
     };
-  }, 60_000);
+  });
 
   it('is walked on its land along every route to the top room', () => {
     expect(castle.plan.channel).toMatchObject({ kind: siteKind, keepOnBridge });
@@ -131,20 +123,27 @@ describe.each(CASES)('a castle across a %s', (siteKind, seed, keepOnBridge, bed)
 });
 
 describe('the road to a castle across a gorge', () => {
+  let land: Outdoors;
+  beforeAll(() => { land = buildLand({ ...DEMO_RECIPE, siteKind: 'gorge' }, 3154); });
+
   it('is never shut off, though the hillside falls away beside it', () => {
     // Here the road's foot is more than 6 m below the gate.
-    const { ground, level, start } = buildLand({ ...DEMO_RECIPE, siteKind: 'gorge' }, 3154);
+    const { ground, level, start } = land;
     const { path } = ground.approach!;
     expect(Math.min(...path.map(({ height }) => height))).toBeLessThan(-3);
     walkTo(openMeshLevel(level), start, path.map(({ at }, i) => ({ at, height: NaN, name: `place ${i} of the road` })).reverse());
   });
 });
 
-describe('a moat beside a river', () => {
-  it.each([150, 2])('runs out before the bank, so that its water never stands over the river: seed %i', (seed) => {
-    const recipe = { ...USUAL_RECIPE, siteKind: 'river', entrance: 'moat' } as const;
-    const planned = planFor(recipe, seed);
-    const { field: { size, heights }, riverDepth } = buildLand(recipe, seed, planned).ground.terrain;
+describe.each([150, 2])('a moat beside a river, in castle %i', (seed) => {
+  const recipe = { ...USUAL_RECIPE, siteKind: 'river', entrance: 'moat' } as const;
+  let planned: Planned;
+  let land: Outdoors;
+  beforeAll(() => { planned = planFor(recipe, seed); });
+  beforeAll(() => { land = buildLand(recipe, seed, planned); });
+
+  it('runs out before the bank, so that its water never stands over the river', () => {
+    const { field: { size, heights }, riverDepth } = land.ground.terrain;
     const river = terrainFor(recipe, planned.plan.seed).riverDepth;
     let [cut, highest] = [0, 0];
     heights.forEach((height, i) => {
@@ -159,8 +158,8 @@ describe('a moat beside a river', () => {
 });
 
 describe('stones fallen from a broken tower', () => {
-  let castle: ReturnType<typeof standCastle>;
-  beforeAll(() => { castle = standCastle({ siteKind: 'river' }, 1); });
+  let castle: Standing;
+  standInHooks({ siteKind: 'river' }, 1, (made) => { castle = made; });
 
   it('do not hang over the water', () => {
     // Here the tower over the river has lost its spire.

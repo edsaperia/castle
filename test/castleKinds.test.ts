@@ -6,7 +6,7 @@ import { dressCastle } from '../src/castle/dressCastle';
 import { Sightlines } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
 import { siteEdge } from '../src/floorplan/siteEdge';
-import { each, look } from './helpers/castleChecks';
+import { each, halfOf, look } from './helpers/castleChecks';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
@@ -31,8 +31,8 @@ describe('castles of every kind', () => {
     ]);
   });
 
-  it('can be walked from the front gate along every route', () => {
-    each(KINDS, ({ plan, level, start, ground }) => {
+  it.each(KINDS.map((one) => [one.plan.recipe.symmetry, one] as const))('can be walked from the front gate along every route: %s', (_, one) => {
+    each([one], ({ plan, level, start, ground }) => {
       expect(plan.routes).toHaveLength(4);
       for (const route of plan.routes) expect(walkTo(level, start, [...wayUp(plan, ground.approach), ...waypointsOf(plan, route)]).player.y).toBeCloseTo(10, 2);
     });
@@ -64,10 +64,10 @@ describe('castles of every kind', () => {
     });
   });
 
-  it.each([
+  it.each(([
     ['an irregular wall', BRIDGE_AT_A_TOWER], ['a half turn', KINDS[1]], ['two rings, eightfold', KINDS[2]],
-  ] as const)('have no holes, and draw all that is seen: %s', (_, one) => {
-    each([one], (castle) => {
+  ] as const).flatMap(([name, one]) => [[name, 0, one], [name, 1, one]] as const))('have no holes, and draw all that is seen: %s, half %i of the rooms', (_, half, one) => {
+    each([halfOf(one, half)], (castle) => {
       const sightlines = new Sightlines(castle.dressed.storeys);
       const wrong = new Set<string>();
       let last = { at: '', sight: sightlines.from(0, 0, 0) };

@@ -8,7 +8,8 @@ import type { Walkway } from '../src/floorplan/floorPlan';
 import { createMaterialLibrary } from '../src/materials/library';
 import { placePlayer, tick } from '../src/player/movement';
 import type { RecipeRequest } from '../src/recipe/recipe';
-import { looker, lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
+import { standInHooks } from './helpers/castleInHooks';
+import { looker, lookRound, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { walkWalkway } from './helpers/walkRoutes';
 
 /** The demo's castle and a plainer one, each with every kind of walkway and a cloister; one whose hall's gallery is under a wide vault; one that is mirrored; and three where piers or towers stand close by. */
@@ -32,7 +33,7 @@ const isOn = ({ sides, isRing }: Walkway, [x, y]: readonly [number, number]) => 
 describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
   let castle: Standing;
   let see: ReturnType<typeof looker>;
-  beforeAll(() => { castle = standCastle({ ...recipe, walkways: 'many', cloisters: 1, entrance: 'gatehouse' }, seed); });
+  standInHooks({ ...recipe, walkways: 'many', cloisters: 1, entrance: 'gatehouse' }, seed, (made) => { castle = made; });
   beforeAll(() => { see = looker(castle); });
 
   it('are walked from end to end, in by one door and out by another where there are two', () => {
@@ -150,7 +151,7 @@ describe.each(CASES)('the walkways of a castle: %s', (_, recipe, seed) => {
 
 describe.each([21, 41])('the balustrades of bridges and open stairwells: seed %i', (seed) => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({ ...DEMO_RECIPE, entrance: 'gatehouse' }, seed); });
+  standInHooks({ ...DEMO_RECIPE, entrance: 'gatehouse' }, seed, (made) => { castle = made; });
 
   it('stand wherever one could step off', () => {
     const { storeys } = castle.dressed;
@@ -187,7 +188,7 @@ describe.each([21, 41])('the balustrades of bridges and open stairwells: seed %i
 
 describe('a cloister', () => {
   let castle: Standing;
-  beforeAll(() => { castle = standCastle({ cloisters: 1, entrance: 'gatehouse' }, 21); });
+  standInHooks({ cloisters: 1, entrance: 'gatehouse' }, 21, (made) => { castle = made; });
   const parts = () => {
     const [{ walk, garth }] = castle.plan.cloisters;
     return [walk, garth].map((id) => castle.plan.rooms.find((room) => room.id === id)!);
