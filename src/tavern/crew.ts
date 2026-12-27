@@ -1,9 +1,8 @@
 // The crew at the table as they are drawn: the game's own figures, in the tavern's light.
 import * as THREE from 'three';
 import type { Animal } from '../crew/animal';
-import { animalNamed } from '../crew/crew';
+import { plainAnimalNamed } from '../crew/crew';
 import { createFigure, type Figure } from '../crew/figure';
-import { FOX } from '../crew/fox';
 import type { Limb, Pose } from '../crew/motion';
 import { metres } from '../scale';
 import { createRegards, nodding, placeOf, SEAT_OF, sitting, SITTERS, type Sitter } from './crewAtTable';
@@ -144,8 +143,8 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number): Tave
 
   const pose = (who: Sitter, animal: Animal, time: number) => sitting(who, animal, time);
   const sat: Sat[] = SITTERS.map((who) => {
-    // The plain fox: its seat, its softened facets and the pictures' shadows were made for it, before the storybook fox.
-    const animal = who === 'fox' ? FOX : animalNamed(who);
+    // The plain ones: their seats, softened facets and the pictures' shadows were made for them, before the storybook crew.
+    const animal = plainAnimalNamed(who);
     const figure = createFigure(animal, material);
     const seat = SEAT_OF[who];
     const foot = seat.hangs ? seat.at[1] - CEILING : seat.at[1] - animal.bones.hips[1][1];

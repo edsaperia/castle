@@ -9,6 +9,7 @@ import { STAND_STILL, type Player, type Wish } from '../player/movement';
 import type { View, Walk } from '../player/walk';
 import type { Doing } from '../crew/acts';
 import type { Sky } from '../sky/sky';
+import type { HeardAt } from '../sounds/ears';
 import type { MinigameResult, Round } from './frame';
 import { createMinigameHud } from './hud';
 import type { Playing, Spot } from './minigame';
@@ -31,6 +32,8 @@ export interface MinigamePlay {
   readonly facing: number;
   /** The camera's place, given the page's own: the minigame's while it plays, and for a moment after, on the way back. */
   view<Own extends View>(own: Own, seconds: number): Own;
+  /** What is new to be heard in it, with which of the crew plays it: up to its end, that moment too. */
+  heard(animal: string): readonly HeardAt[];
   /** Draws the minigame's own things. */
   draw(seconds: number, paws: { x: number; y: number; z: number }): void;
   /** For the browser checks: what is under way, and how fast time goes in it: 0 holds it still. */
@@ -181,6 +184,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const k = 1 - back * back * (3 - 2 * back);
       return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false };
     },
+    heard: (animal) => playing?.heard?.(animal) ?? [],
     draw(seconds, paws) {
       if (playing && minigameStage.latest) playing.draw(minigameStage.latest, seconds, paws);
     },

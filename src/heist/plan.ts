@@ -28,10 +28,14 @@ export interface PlanPlace {
 export interface PlanItem {
   kind: ThingKind;
   at: { x: number; y: number; z: number };
+  /** How far round it is turned. */
+  turn?: number;
   /** What it stands on, as the words name it: "the long table". */
   on: string;
   /** Where to stand to reach it, in plan x and y: a few steps straight on from where its beat's way ends. */
   stand?: { x: number; y: number };
+  /** Where one turns on the way from the end of the beat's way to there, if a table or a bed has to be walked round. */
+  bends?: { x: number; y: number }[];
 }
 
 /** The way from where the beat before ended to where this one is, on the guards' graph. */

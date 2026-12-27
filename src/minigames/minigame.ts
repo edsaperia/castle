@@ -5,6 +5,7 @@ import type { Doing } from '../crew/acts';
 import type { GuardBody } from '../guards/guards';
 import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
+import type { HeardAt } from '../sounds/ears';
 import type { MinigameStage } from './stage';
 
 export type Name = 'climb' | 'shot';
@@ -46,6 +47,8 @@ export interface Playing {
   readonly ends: Spot;
   /** Anybody else in it, for the guards' drawing. */
   readonly others: readonly GuardBody[];
+  /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */
+  heard?(animal: string): readonly HeardAt[];
   /** Draws what is its own. `paws` is between the paws of the body as it is drawn. */
   draw(stage: MinigameStage, seconds: number, paws: { x: number; y: number; z: number }): void;
   dispose(): void;

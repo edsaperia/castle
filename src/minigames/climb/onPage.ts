@@ -5,17 +5,22 @@ import type { Doing, Feeling } from '../../crew/acts';
 import type { GuardBody } from '../../guards/guards';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
+import type { HeardAt } from '../../sounds/ears';
 import type { Round } from '../frame';
 import type { Body, Minigame, Playing, Spot } from '../minigame';
 import { startClimb, type ClimbRun } from './climb';
 import { layHolds, type Climb } from './holds';
 import { GUARD, OVER, PAWS_UP } from './measures';
+import { createClimbEars } from './sounds';
 import { createClimbView, type ClimbView } from './view';
 import { clearanceAt, findWalls, leafKey, placeOn, type ClimbWall, type Cover, type Leaves } from './wall';
 import { resultWords, saysNow, TASK } from './words';
 
 /** How far out from the wall the body's middle is: holding on, standing on a ledge, in the air, and on the rope. */
 const OUT = { holds: metres(0.3), stands: metres(0.3), flies: metres(0.45), swings: metres(0.8) } as const;
+/** How far out from the wall the guard goes by, and how far off he and a stone that lands are heard as if near: from the top of the wall too. */
+const GUARD_OUT = metres(2.2);
+const NEAR = { guard: metres(9), stone: metres(7) } as const;
 /** The camera: how far out from the climber, how far over them, and how far ahead of the way they go it looks. */
 const CAMERA = { out: metres(4.9), over: metres(0.15), ahead: metres(0.9), pitch: 0.02, eases: 3.2 } as const;
 
@@ -155,12 +160,13 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
   let off: number = OUT.stands;
   let seen: { u: number; v: number; out: number } | undefined;
   let stride = 0;
+  const ears = createClimbEars(run, () => stride);
 
   /** The guard as the guards' drawing takes him: on the ground below, a few steps out from the wall. */
   function guardBody(): GuardBody[] {
     const { guard } = run;
     if (!guard) return [];
-    const at = placeOn(wall, guard.u, 0, metres(2.2));
+    const at = placeOn(wall, guard.u, 0, GUARD_OUT);
     const y = castle.level.surfaceBelow(at.x, at.z, wall.foot + metres(4), wall.foot - metres(12)) ?? wall.foot;
     // He walks along the wall, and turns to it to look up.
     const yaw = guard.isLooking ? at.yaw : at.yaw - (guard.way * Math.PI) / 2;
@@ -212,6 +218,11 @@ function play(castle: OpenCastle, climb: Climb): Playing & { run: ClimbRun } {
     get verdict() { return run.result && resultWords(run.result, run.isHelped); },
     get ends() { return run.doing.kind === 'done' || run.doing.kind === 'goes over' ? run.doing.top.arrival : climb.top.arrival; },
     get others() { return guardBody(); },
+    heard: (animal) => ears(animal).map(({ on, ...one }): HeardAt => {
+      if (!on) return one;
+      const { x, y, z } = placeOn(wall, on.u, on.v, on.who === 'guard' ? GUARD_OUT : OUT.flies);
+      return { ...one, at: { x, y, z }, near: NEAR[on.who] };
+    }),
     draw(stage, seconds, paws) { (view ??= createClimbView(stage, run)).draw(run, seconds, paws); },
     dispose() {
       view?.dispose();

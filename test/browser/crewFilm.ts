@@ -12,7 +12,7 @@ const films = poses.map((asked) => {
   const [name, times = ''] = asked.split('@');
   const [from, step] = times.split('/').map(Number);
   const isNear = name.endsWith('^');
-  return { pose: name.replace('^', ''), who, turn: Number(turn), from: from || 1, step: step || 0.1, frames: Number(frames), size: [200, isNear ? 170 : 260], ...(isNear && { nearer: 4.2 }) };
+  return { pose: name.replace('^', ''), who, turn: Number(turn), from: from || 1, step: step || 0.1, frames: Number(frames), size: [200, isNear ? 170 : 260], ...(isNear && { nearer: 3.5 }) };
 });
 const server = await createServer({ logLevel: 'error', server: { port: 4400 + Math.floor(Math.random() * 500) } });
 await server.listen();

@@ -108,6 +108,8 @@ function draw(size?: readonly [number, number], nearer = 1) {
     figure.place(0, up, 0, 0, 0);
     figure.apply(motion.pose());
     figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) one.material = isDark ? shape : figure.material; });
+    // What it has thrown is gone.
+    if (pose.set === 'thing') thing.visible = pose.at(time).doing?.isCarrying === true;
     if (thing.visible) {
       const { x, y, z } = figure.pawsAt();
       stand.worldToLocal(thing.position.set(x, y - metres(0.125), z));
@@ -125,7 +127,8 @@ function draw(size?: readonly [number, number], nearer = 1) {
   const middle = metres(isHigh ? 1.6 : isRaised ? 1.25 : shown.length > 1 ? 0.85 : 0.9);
   // For a film of its face, it looks close at its head.
   if (nearer > 1) {
-    const face = metres(1.45);
+    // Its muzzle is some way under the top of its head.
+    const face = shown[0].figure.attach('head').getWorldPosition(new THREE.Vector3()).y - metres(0.3);
     camera.position.set(0, face + (away / nearer) * 0.06, away / nearer);
     camera.lookAt(0, face, 0);
   } else {
@@ -208,7 +211,7 @@ function frame(now: number) {
   if (still === undefined) pass(seconds);
   if (isOn(turning)) turn += seconds * 0.6;
   draw();
-  document.documentElement.dataset.models = CREW.every(({ model }) => !model || model.model) ? 'here' : 'coming';
+  document.documentElement.dataset.models = shown.every(({ animal: { model } }) => !model || model.model) ? 'here' : 'coming';
   document.documentElement.dataset.shown = `${showing().name}, ${shown.map(({ animal }) => animal.name).join(' ')}`;
 }
 requestAnimationFrame(frame);

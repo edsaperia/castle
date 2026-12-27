@@ -11,7 +11,7 @@ import { createRng } from '../rng';
 import { metres, METRES_PER_UNIT } from '../scale';
 import { FAST_SPEED, WALK_SPEED } from '../player/measures';
 import type { Player } from '../player/movement';
-import { createPerformer, type Performance, type Performer, type Repertoire } from './storybook/performer';
+import { createPerformer, type Performance, type Performer, type Repertoire, type Temper } from './storybook/performer';
 
 /** Radians. Swing is forward, spread is out to the side, bend is at the elbow or the knee. */
 export interface Limb { readonly swing: number; readonly spread: number; readonly bend: number }
@@ -68,6 +68,8 @@ export interface Habits {
   readonly swing: number;
   /** The clips it plays of its own, if it has them and they have come. */
   clips?(): Repertoire | undefined;
+  /** What it feels in what it does, when it plays them. */
+  readonly temper?: Temper;
   /** Its own way of standing, walking and falling, in place of the fox's, before any act of the paws. */
   own?(pose: Pose, now: Moment): Pose;
 }
@@ -248,7 +250,7 @@ export function createMotion(startFacing: number, habits: Habits | (() => Habits
 
       const clips = now().clips?.();
       if (!clips) performer = undefined;
-      else if (performer?.of !== clips) performer = { of: clips, own: createPerformer(clips, seed) };
+      else if (performer?.of !== clips) performer = { of: clips, own: createPerformer(clips, seed, now().temper) };
       if (!performer || seconds <= 0) return;
       const [sinF, cosF] = [Math.sin(facing), Math.cos(facing)];
       if (!isOverLedge) {

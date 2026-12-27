@@ -731,7 +731,7 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
         gap = (bu - bl).max()
         sunk, unlit = (.80 if gap <= 15 else 1.0), (.78 if gap <= 26 else 1.0)
         disc(iris_r * face['iris'] * (1 if sunk == 1 else .4), 1.034 * sunk, iris if isinstance(iris, str) else iris[0], EYE, 10, ring2=None if isinstance(iris, str) else iris[1])
-        disc(pupil_r * face['iris'] * face['pupil'], 1.066 * sunk, pupil, EYE, 8)
+        disc(pupil_r * face['iris'] * face['pupil'] * (1 if sunk == 1 else .4), 1.066 * sunk, pupil, EYE, 8)
         for size, way in ((9.5, 1), (4.5, -.75)):
             lit = unit(g + A(shine[0] * side * way, shine[1] * way, 0))
             # A light that a lid has come down over is put out.

@@ -2,8 +2,9 @@
 //   node test/browser/minigames.ts [folder for pictures, or -]
 // `minigames.html` opens the climb it is asked for; the right thumb's tap anywhere on its half of the picture leaps and
 // the left thumb's stick points; the words keep clear of the cog and the thumbs; a climb played by a script through the
-// same controls goes over the top on to the wall-walk, with its card; *Again* begins it afresh; and with no minigame
-// asked for there is nothing of it on the page. The shot steadies while the right thumb is held, and looses when it lets go. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// same controls goes over the top on to the wall-walk, with its card, and is heard on the way, each thing once; *Again*
+// begins it afresh; and with no minigame asked for there is nothing of it on the page. The shot steadies while the right
+// thumb is held, and looses when it lets go. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -86,7 +87,24 @@ const playItOut = () => page.evaluate(() => {
     tick.call(playing, seconds, asked);
   };
 });
+await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await playItOut();
+// What it tells of and what is played, from now on.
+await page.evaluate(() => {
+  const { minigames, sounds } = (window as any).castleChecks;
+  const { run } = minigames.playing;
+  const kept = ((window as any).kept = { told: [] as string[], heard: [] as string[] });
+  let last = run.happenings.at(-1)?.number ?? 0;
+  const { heard } = sounds;
+  const push = heard.push;
+  heard.push = (...names: string[]) => { kept.heard.push(...names); return push.apply(heard, names); };
+  const look = () => {
+    for (const { kind, number } of run.happenings) if (number > last) kept.told.push(kind);
+    last = run.happenings.at(-1)?.number ?? last;
+    if (!run.result) requestAnimationFrame(look);
+  };
+  look();
+});
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 6, null, limit);
 await picture('minigames-3-climbing');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
@@ -97,6 +115,15 @@ assert.match(card!, /Over the top.*in the plan.*Again.*Round 4.*Round 2.*Another
 const [onWalk, player] = [await run<{ x: number; y: number; z: number }>('minigames.playing.ends'), (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number)];
 assert.ok(Math.hypot(onWalk.x - player[0], onWalk.y - player[1], onWalk.z - player[2]) < 0.1, `the player is at ${player}, and the climb ends at ${JSON.stringify(onWalk)}`);
 step(`a climb played out ends on the wall-walk, ${grade}: "${card!.slice(0, 80)}…"`);
+
+const { told, heard } = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
+const count = (all: string[], name: string) => all.filter((one) => one === name).length;
+// The two are looked at one after the other in a picture, so that one may be on this side of the beginning for either.
+for (const [kind, name] of [['catch', 'paws catch'], ['hook', 'hook thrown'], ['swing', 'hook bites'], ['crumbles', 'stone lands'], ['heard', 'who is there']]) {
+  assert.ok(Math.abs(count(told, kind) - count(heard, name)) <= 1, `${kind} ${count(told, kind)} times, and “${name}” ${count(heard, name)} times`);
+}
+assert.ok(count(heard, 'paws catch') > 3);
+step(`it is heard: ${[...new Set(heard)].map((name) => `${name} ${count(heard, name)}`).join(', ')}`);
 
 await page.locator('#minigame-card button', { hasText: 'Again' }).click();
 await isBegun();

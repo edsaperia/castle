@@ -1,17 +1,29 @@
 """What clips are made with: curves through keys, feet that stay where they are put, paws put where they are wanted, and a tail
 that follows. A clip is a function of how far through itself it is, 0 to 1, that gives a `Pose`; `fox_moves.py` has the fox's.
 
-Everything is in the model's own units and axes: it faces -y, its left is +x, up is +z. `SCALE` metres go to a unit.
+Everything is in the model's own units and axes: it faces -y, its left is +x, up is +z. Each shape has its own `SCALE`, the metres in a unit.
 """
+import importlib
 import math
 import numpy as np
 from crewkit import A, Pose, euler, lerp, rad, rx, rz, unit
 
-SCALE = 1.13
+
+def load(name):
+    """An animal by name: its shape and its moves (`fox_shape.py`, `fox_moves.py`)."""
+    return importlib.import_module(f'{name}_shape'), importlib.import_module(f'{name}_moves')
 
 
-def m(metres):
-    return metres / SCALE
+def repertoire():
+    """An animal's clips by name, and what puts one there. `goes`: metres of ground, wall or rope in one time through."""
+    clips = {}
+
+    def clip(name, seconds, frames, loops=False, goes=0.):
+        def keep(f):
+            clips[name] = dict(name=name, seconds=seconds, frames=frames, loops=loops, goes=goes, pose=f)
+            return f
+        return keep
+    return clips, clip
 
 
 def ease(u):
@@ -54,9 +66,14 @@ def wave(t, late=0., n=1):
     return math.sin(2 * math.pi * (t * n - late))
 
 
-# the sole: the ball it rolls over, the heel it lands on, and the ankle, from the point under the ankle
-BALL, HEEL, ANKLE = A(0, -.122, 0), A(0, .042, 0), A(0, 0, .075)
-TOES = A(0, -.152, .006)
+def hold(u, duty):
+    """From 1 down to -1 at one pace while it holds, and back up while it reaches."""
+    return 1 - 2 * u / duty if u < duty else -1 + 2 * ease((u - duty) / (1 - duty))
+
+
+def lifted(u, duty):
+    """How far off its hold a paw is on its way to the next: 0 while it holds, 1 at most."""
+    return max(0, math.sin(math.pi * (u - duty) / (1 - duty))) if u > duty else 0
 
 
 class Actor:
@@ -83,6 +100,7 @@ class Actor:
         sg = 1 if s == 'L' else -1
         Y = rz(sg * yaw)
         o = A(sg * x, y, z)
+        BALL, HEEL, ANKLE, TOES = self.f.SOLE
         pivot = BALL if pitch > 0 else HEEL
         R = Y @ rx(pitch) @ euler(0, sg * roll, 0)
         # Rolled up on to its toes, they are the lowest of it, and stay on the ground.
@@ -132,6 +150,13 @@ class Actor:
         self.p.solved.update({})
         self.p._one('tail0')
         self.p._below('tail0')
+        return self.hangs()
+
+    def hangs(self, swing=(0, 0, 0)):
+        """What the tail carries hangs straight down, but for its swing."""
+        if 'keys' in self.f.RIG.bones:
+            self.p._one('keys')
+            self.p.solved['keys'] = (euler(*swing), self.p.solved['keys'][1])
         return self
 
     def ears(self, back=0., out=0., right=None):
@@ -149,7 +174,7 @@ class Actor:
         top, low = rest.at(f'cape{s}1'), rest.at(f'cape{s}2')
         down = max(.10, top[2] - elbow[2])
         cape = math.degrees(math.atan2(low[1] - top[1], top[2] - low[2]))
-        return math.degrees(math.atan2(elbow[1] + .095 - top[1], down)) - cape
+        return math.degrees(math.atan2(elbow[1] + self.f.ELBOW - top[1], down)) - cape
 
     def cloth(self, lift=0., side=0., ripple=0., t=0., scarf=None, spread=0., n=1):
         """The cape lifted out behind by its middle; `side` swings it to its left; `spread` opens its edges."""
@@ -164,6 +189,11 @@ class Actor:
             self.p._one(f'cape{s}1')
             self.p._below(f'cape{s}1')
         k = lift * 1.15 if scarf is None else scarf
+        if 'hoodtip' in self.f.RIG.bones:
+            self.p.rots['hoodtip'] = euler(k * .6 + ripple * wave(t, .22, n), -side, 0)
+            self.p._one('hoodtip')
+        if 'scarf1' not in self.f.RIG.bones:
+            return self
         self.p.rots['scarf1'] = euler(k + ripple * wave(t, .22, n), -side * 1.2 - 2 * ripple * .4 * wave(t, .1, n), 0)
         self.p.rots['scarf2'] = euler(k * .3 + ripple * 1.8 * wave(t, .42, n), -ripple * wave(t, .35, n), 0)
         self.p._one('scarf1')
