@@ -64,6 +64,7 @@ type RoomFeature = Exclude<GrandFeature, 'none' | 'stairwell'>;
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
   'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Salt cellar'], least: { squares: [3, 5], high: 2 } },
   'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Astrolabe', 'Jewelled book', 'Reliquary'], least: { squares: [3, 3], high: 4 } },
+  'great kitchen': { purpose: 'kitchen', heights: ['ground'], things: ['Silver ewer'], least: { squares: [2, 3] } },
   cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Reliquary', 'Golden king', 'Astrolabe', 'Silver ewer'] },
 };
 

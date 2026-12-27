@@ -53,9 +53,13 @@ const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
 /** The rooms that are a castle's grand feature, the largest first, and the most storeys that each rises. */
 const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: number }>> = {
   'great hall': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)], high: 3 },
+  // One storey, with the hall over it (`OVER`).
+  'great kitchen': { shapes: [rect(3, 4), rect(4, 3), rect(3, 3), rect(2, 4), rect(4, 2), rect(2, 3), rect(3, 2)], high: 1 },
   // Its corners are octagons, which rise as turrets.
   'great tower': { shapes: [{ ...rect(3, 3), octagons: [[0, 0], [0, 2], [2, 0], [2, 2]] }], high: Infinity },
 };
+/** A great hall is laid over the great kitchen on the floor below, over so many of its cells at least where it can be: what is cooked goes straight up. */
+const OVER = 4;
 const LEAST: readonly Shape[] = [rect(2, 2), rect(1, 3), rect(3, 1)];
 /** Rooms two storeys high, where there is a floor over them. */
 export const TALL_STOPS: ReadonlySet<StopPurpose> = new Set(['chapel', 'great hall']);
@@ -682,15 +686,18 @@ export class LayoutMaker {
     const high = TALL_STOPS.has(purpose) && floor < this.floors ? 2 : 1;
     const feature = FEATURES[this.featureOf.get(place)!];
     // As high as leaves a floor over it, for its arches to carry, and never lower than two storeys; or a tower, right up.
-    const rises = feature?.high === Infinity ? [this.floors - floor + 1] : feature ? range(2, feature.high).reverse().filter((storeys) => floor + storeys - 1 < this.floors) : [];
+    const rises = feature?.high === Infinity ? [this.floors - floor + 1] : feature?.high === 1 ? [1] : feature ? range(2, feature.high).reverse().filter((storeys) => floor + storeys - 1 < this.floors) : [];
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
     const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
     // Where two of the crew cross, whole squares, as many as were asked for: else a room like that of any other stop.
     const squares = this.crossings.get(place);
     const crossing: readonly Shape[] = squares ? [rect(...squares), ...(squares[0] === squares[1] ? [] : [rect(squares[1], squares[0])])] : [];
+    const below = purpose === 'great hall' ? this.topology.places.find(({ id, floor: on }) => this.featureOf.get(id) === 'great kitchen' && on === floor - 1)?.id : undefined;
+    const kitchen = new Set(below !== undefined && this.placeRooms.has(below) ? building.rooms[this.placeRooms.get(below)!].cells : []);
+    const over = (cells: readonly number[]) => cells.filter((cell) => kitchen.has(cell)).length;
     const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
-    for (const [group, floorsHigh] of [...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
+    for (const [group, floorsHigh, least = 0] of [...(kitchen.size ? [[[...wanted, ...AMPLE], high, OVER] as const, [[...wanted, ...AMPLE], high, 2] as const] : []), ...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
       for (const shape of group) {
         const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {
@@ -699,7 +706,7 @@ export class LayoutMaker {
           const near = Math.hypot(a - target[0], b - target[1]);
           if (best && near + bias - 2.5 >= best.score) continue;
           const cells = this.fit(shape, a, b, floor, floorsHigh);
-          if (!cells || !this.mayStand(place, cells) || (group === crossing && !cells.every((cell) => building.canStaySquare(cell)))) continue;
+          if (!cells || over(cells) < least || !this.mayStand(place, cells) || (group === crossing && !cells.every((cell) => building.canStaySquare(cell)))) continue;
           const raised = cells.filter((cell) => !building.isRoomy(floor, cell)).length;
           const walk = walks.reduce((sum, steps) => sum + Math.min(...cells.map((cell) => steps[cell])), 0);
           if (walk === Infinity) continue;
