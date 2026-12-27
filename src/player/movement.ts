@@ -110,6 +110,116 @@ function tryMove(level: Level, player: Player, dx: number, dz: number, reach: nu
   return undefined;
 }
 
+/**
+ * Going round. A body that walks at a jamb, a door's leaf or a pillar would stop dead there with an opening beside it. So
+ * where something holds it up, it looks for a way that its whole body can walk, and takes that: on through a doorway that
+ * it is in already, or round to an opening close by, with the least turn. It is only ever moved as walking moves it, so
+ * it still goes through nothing.
+ */
+const ROUND = {
+  /** It is held up when it gets on by less than this share of its pace, the way it wants to go. */
+  heldUp: 0.7,
+  /**
+   * How far off an opening may be: to the side it slides to already, a little more the more it heads that way, and back the
+   * other way. The first is for one who walks square on: up to 23 cm past the opening's side.
+   */
+  onwards: 0.24, more: 0.16, back: 0.16,
+  /** It feels its way in steps of this. */
+  step: 0.08,
+  /** An opening is clear if the body can go on for this far: further than any recess in a wall is deep. */
+  clear: 0.32,
+  /** The sides of a doorway: one is this near, and the other no further off than the last of these. */
+  near: 0.05, across: [0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05],
+  /** An opening is told from a wall this far in. */
+  deep: 0.16,
+  /** It looks from the nearest place on a grid this fine, 1 cm, and what only brushes the body there does not count. */
+  grid: 0.005, brush: 0.008,
+} as const;
+const turned = (x: number, z: number, by: number) => [x * Math.cos(by) - z * Math.sin(by), x * Math.sin(by) + z * Math.cos(by)] as const;
+/** Where to look for one, to each side of the body. */
+const ASIDE = [0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32];
+/** Least first. */
+const TURNS = [25, 50, 75, 100].map((by) => (by * Math.PI) / 180);
+/** The castle's walls run in eight ways: a doorway's two sides are across one of these four. */
+const ACROSS = [0, 1, 2, 3].map((k) => turned(1, 0, (k * Math.PI) / 4));
+
+/** The level way, of length 1, that goes round what holds the body up, and the share of its pace; undefined if there is none close by. */
+type Round = readonly [x: number, z: number, share: number] | undefined;
+/**
+ * Looking is slow, and someone who holds on against a wall trembles there by less than a hair. So it is asked from the
+ * nearest place on a fine grid, and the answer kept: it still depends on nothing but where the body is and where it wants to go.
+ */
+const known = new WeakMap<Level, Map<string, { round: Round }>>();
+const MOST_KNOWN = 500;
+function wayRound(level: Level, { x, y, z }: Player, wantX: number, wantZ: number): Round {
+  if (!known.has(level)) known.set(level, new Map());
+  const answers = known.get(level)!;
+  const [i, j, k] = [x, y, z].map((v) => Math.round(v / ROUND.grid));
+  const key = `${i} ${j} ${k} ${wantX.toFixed(3)} ${wantZ.toFixed(3)}`;
+  let answer = answers.get(key);
+  if (!answer) {
+    if (answers.size >= MOST_KNOWN) answers.clear();
+    const [aimX, aimZ] = [Number(wantX.toFixed(3)), Number(wantZ.toFixed(3))];
+    answers.set(key, answer = { round: findRound(level, i * ROUND.grid, j * ROUND.grid, k * ROUND.grid, aimX, aimZ) });
+  }
+  return answer.round;
+}
+
+function findRound(level: Level, x: number, y: number, z: number, wantX: number, wantZ: number): Round {
+  const [bottom, top] = [y + STEP_HEIGHT + HAIR, y + BODY_HEIGHT];
+  const isFree = (px: number, pz: number) => level.nearest(px, pz, bottom, top, BODY_RADIUS - ROUND.brush) === undefined;
+  const hasGround = (px: number, pz: number) => level.surfaceBelow(px, pz, bottom, y - STEP_HEIGHT) !== undefined;
+  /** How far the body can go one way, up to so far. */
+  const isClear = (px: number, pz: number, [dx, dz]: readonly [number, number], far: number) => {
+    for (let gone = ROUND.step; gone <= far + HAIR; gone += ROUND.step) if (!isFree(px + dx * gone, pz + dz * gone)) return false;
+    return hasGround(px + dx * far, pz + dz * far);
+  };
+  const contact = level.nearest(x, z, bottom, top, BODY_RADIUS + ROUND.near);
+  if (!contact || contact.distance < HAIR) return undefined;
+  const into = [contact.dx / contact.distance, contact.dz / contact.distance] as const;
+
+  // The side it slides to already comes first. Straight in beside what holds it up only if it walks at that, and not along it.
+  const isAt = wantX * into[0] + wantZ * into[1] > 0.5;
+  const across = into[0] * wantZ - into[1] * wantX;
+  const slides = across < 0 ? -1 : 1;
+  const onwards = ROUND.onwards + ROUND.more * Math.abs(across);
+  // Walking square on it heads to neither side more than the other.
+  const back = Math.abs(across) < 0.1 ? ROUND.onwards : ROUND.back;
+  // Along a plain wall there is nowhere to go in, which a few looks tell: most of what holds a body up is one.
+  const isPlain = ASIDE.every((aside) => !isFree(x + into[0] * ROUND.deep - into[1] * slides * aside, z + into[1] * ROUND.deep + into[0] * slides * aside));
+  for (const by of isPlain ? [] : TURNS) {
+    let [best, least]: [Round, number] = [undefined, Infinity];
+    for (const side of [slides, -slides]) {
+      const way = turned(wantX, wantZ, by * side);
+      for (let gone = ROUND.step; gone <= (side === slides ? onwards : back) + HAIR && gone < least; gone += ROUND.step) {
+        const [px, pz] = [x + way[0] * gone, z + way[1] * gone];
+        if (!isFree(px, pz)) break;
+        if ((isClear(px, pz, [wantX, wantZ], ROUND.clear) || (isAt && isClear(px, pz, into, ROUND.clear))) && hasGround(px, pz)) [best, least] = [[...way, 1], gone];
+      }
+    }
+    // The nearer way round of the two.
+    if (best) return best;
+  }
+
+  for (const [ax, az] of ACROSS) {
+    const side = Math.sign(ax * into[0] + az * into[1]) || 1;
+    const [sx, sz] = [ax * side, az * side];
+    // On through it is the way across this one that the body wants to go.
+    const on = -sz * wantX + sx * wantZ < 0 ? -1 : 1;
+    const way = [-sz * on, sx * on] as const;
+    const heading = way[0] * wantX + way[1] * wantZ;
+    if (heading < 0.35 || isFree(x + sx * ROUND.near, z + sz * ROUND.near) || !ROUND.across.some((far) => !isFree(x - sx * far, z - sz * far))) continue;
+    // Or a little away from the nearer side, where something stands out from it.
+    for (const by of [0, 0.35, 0.7, 1.05, 1.4]) {
+      const own = [way[0] * Math.cos(by) - sx * Math.sin(by), way[1] * Math.cos(by) - sz * Math.sin(by)] as const;
+      for (const far of [2, 3].map((steps) => steps * ROUND.step)) {
+        if (isClear(x, z, own, far) && isClear(x + own[0] * far, z + own[1] * far, way, ROUND.step * 2)) return [...own, Math.min(1, heading * 2)];
+      }
+    }
+  }
+  return undefined;
+}
+
 const towards = (from: number, to: number, most: number) => from + Math.min(most, Math.max(-most, to - from));
 
 /** One tick of the player's life. */
@@ -137,5 +247,17 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   // On the way up, a head against something stops rising there, and falls from the next tick.
   const rise = vy > 0 ? (attempt(vx * TICK, vz * TICK, vy) ?? attempt(vx * TICK, vz * TICK, 0) ?? attempt(0, 0, 0)) : undefined;
   // Where the body can't fit at all it stays put, wedged if it was falling, and is free to walk back out.
-  return rise ?? attempt(vx * TICK, vz * TICK, vy) ?? attempt(0, 0, vy) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };
+  const moved = rise ?? attempt(vx * TICK, vz * TICK, vy);
+  const want = Math.hypot(wantX, wantZ);
+  if (standing && want > 0) {
+    const [wayX, wayZ] = [wantX / want, wantZ / want];
+    const speed = Math.hypot(vx, vz);
+    const gotOn = moved ? (moved.x - player.x) * wayX + (moved.z - player.z) * wayZ : 0;
+    if (gotOn < speed * TICK * ROUND.heldUp) {
+      const way = wayRound(level, moved ?? player, wayX, wayZ);
+      const round = way && attempt(way[0] * way[2] * speed * TICK, way[1] * way[2] * speed * TICK, vy);
+      if (round) return round;
+    }
+  }
+  return moved ?? attempt(0, 0, vy) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };
 }
