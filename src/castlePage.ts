@@ -33,7 +33,9 @@ import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHeistPlay } from './heist/play';
 import { createMinigamePlay } from './minigames/play';
-import { createHeistMusic, setUpMusicControls, wakeOnTouch } from './music/heistMusic';
+import { createHeistMusic, setUpMusicControls } from './music/heistMusic';
+import { createSpeaker, wakeOnTouch } from './sounds/speaker';
+import { createTavernAir } from './sounds/tavernAir';
 import { createMusicPlayer } from './music/player';
 import { createSky } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
@@ -77,9 +79,9 @@ const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#cop
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
-const band = createMusicPlayer({ onSilent: 'quiet' });
-const heistMusic = createHeistMusic(deviceStore, band);
-wakeOnTouch(band, () => heistMusic.settings.isOn && heistPlay.isOn);
+const speaker = createSpeaker({ onSilent: 'quiet' });
+const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), createTavernAir(speaker));
+wakeOnTouch(speaker, () => heistMusic.settings.isOn && (heistPlay.isOn || heistMusic.opening.isOn));
 
 const anySeed = () => Math.floor(Math.random() * 1_000_000);
 
