@@ -7,6 +7,7 @@ import { evade } from './evade/onPage';
 import { fit } from './fit/onPage';
 import { glide } from './glide/onPage';
 import { push } from './push/onPage';
+import { swoop } from './swoop/onPage';
 import { shot } from './shot/onPage';
 import { trap } from './trap/onPage';
 import type { Minigame } from './minigame';
@@ -22,6 +23,7 @@ export const MINIGAMES: readonly Minigame[] = [
   bonk,
   drop,
   trap,
+  swoop,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);
