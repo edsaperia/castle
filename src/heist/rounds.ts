@@ -70,17 +70,18 @@ export const offerNext = (next: readonly ThingKind[]): string => (next.length ? 
 
 /** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
 export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean }
-/** Standing so long at the place that the way deeper leads to, in seconds, is going deeper. */
+/** Standing so long at the end of one of the two ways, in seconds, is taking it. */
 const SETTLED = 0.5;
 
 /**
  * Which of an offer's two ways is taken, if either is yet: by the first room that is on one of them and not the other. Where
- * all of one is the beginning of the other there is no such room. Then it is by its end: going up to the way out itself is
- * leaving; and stopping at the place further in is going deeper, for whoever is on their way out only passes it.
+ * all of one is the beginning of the other there is no such room. Then it is by stopping at its end, for whoever is on the
+ * other way only passes it: the way deeper can go by the very window that is the way out.
  */
 export function offerTaken(out: OnWay, deeper: OnWay): 'out' | 'deeper' | undefined {
-  if ((out.at > 0 && deeper.at === 0) || (out.at === out.segments.length - 1 && out.isAtEnd)) return 'out';
-  if ((deeper.at > 0 && out.at === 0) || (deeper.at > 0 && deeper.at === deeper.segments.length - 1 && deeper.isAtEnd && deeper.still >= SETTLED)) return 'deeper';
+  const isSettled = ({ at, segments, isAtEnd, still }: OnWay) => at === segments.length - 1 && isAtEnd && still >= SETTLED;
+  if ((out.at > 0 && deeper.at === 0) || isSettled(out)) return 'out';
+  if ((deeper.at > 0 && out.at === 0) || (deeper.at > 0 && isSettled(deeper))) return 'deeper';
   return undefined;
 }
 
