@@ -31,7 +31,9 @@ export function dogArchesOf(castleId: string, seed: number): (DogArches & { work
   const plain = planFor(recipe, seed, true, true).plan;
   const loose = heistOf(plain, true).work;
   if (!loose) return undefined;
-  const { work } = heistOf(withArches(plain, loose.doorways));
+  // Only doorways become arches: a narrow way that is open already stays as it is.
+  const doorways = loose.doorways.filter(({ floor, between: [a, b] }) => plain.openings.some((one) => one.floor === floor && one.kind === 'doorway' && one.between.includes(a) && one.between.includes(b)));
+  const { work } = heistOf(withArches(plain, doorways));
   if (!work) return undefined;
-  return { castle: castleId, seed: plain.seed, doorways: loose.doorways, work };
+  return { castle: castleId, seed: plain.seed, doorways, work };
 }

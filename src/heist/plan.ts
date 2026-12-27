@@ -2,6 +2,7 @@
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
+import type { PlaceGiven } from '../floorplan/floorPlan';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
@@ -130,6 +131,16 @@ export interface WayOut {
   target: number;
 }
 
+/** A place where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md): in which room, in which beats, and what it offers a minigame. */
+export interface PlanPlaceShared {
+  id: string;
+  room: string;
+  floor: number;
+  /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
+  by: { who: CrewMember; beat: number; endsThere: boolean }[];
+  offers: PlaceGiven['offers'];
+}
+
 export interface Plan {
   /** The castle's seed: the same castle and seed always give the same plan. */
   seed: number;
@@ -142,6 +153,8 @@ export interface Plan {
   starts?: Start[];
   /** For the same: what hangs by the ways out at forks that words alone can't tell plainly. */
   signs?: Sign[];
+  /** For the same: where the ways of two of them cross, if it was asked for and the beats came out so. */
+  places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
 }

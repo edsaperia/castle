@@ -21,11 +21,11 @@ const found = (castle: HeistCastle, round: Round, most: number): Drop[] => {
   return all;
 };
 
-// Castle 2: a court and a great hall.
+// Castle 4: a court and a great hall, and somebody's way through one of them.
 describe('the drop in a castle built round its heist', () => {
   let castle: HeistCastle;
   let [easy, hard, bringing] = [[], [], undefined] as [Drop[], Drop[], Bringing | undefined];
-  heistInHooks(2, (made) => { castle = made; });
+  heistInHooks(4, (made) => { castle = made; });
   beforeAll(() => { easy = found(castle, 1, 2); });
   beforeAll(() => { hard = found(castle, 5, 2); });
   beforeAll(() => {
@@ -49,7 +49,7 @@ describe('the drop in a castle built round its heist', () => {
   it('has a court and a hall for it, in the easiest round and the hardest', () => {
     for (const all of [easy, hard]) {
       const kinds = all.map(({ oval }) => castle.dressed.storeys.plan.rooms.find(({ id }) => id === oval.room)!.kind);
-      expect(kinds).toEqual(['courtyard', 'greatHall']);
+      expect(kinds.sort()).toEqual(['courtyard', 'greatHall']);
     }
   });
 

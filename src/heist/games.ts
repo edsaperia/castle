@@ -4,6 +4,7 @@
 import type { Level } from '../player/level';
 import type { DressedCastle } from '../castle/dressCastle';
 import { createRng } from '../rng';
+import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
 import type { GamePlace, HeistGame } from './games/game';
 import { HEIST_GAMES, heistGameNamed } from './games/list';
@@ -52,14 +53,14 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
 }
 
 /** Which of the rough ones to have: how often each has been seen on this device, for the least seen to come first; and one asked for by name, wherever there is a place for it. */
-export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; readonly wants?: string; readonly games?: readonly HeistGame[] }
+export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; readonly wants?: string; readonly games?: readonly HeistGame[]; readonly graph?: NavGraph }
 
 /**
  * The rough ones, once the rest are placed: at most one in a round, none twice, the least seen first, on beats that have
  * no minigame yet. A castle that has a place for one only where another minigame is has it there instead: every heist has
  * one that can. `bare` is the plan as it was before any were placed. One that goes wrong as it looks is left out.
  */
-export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES }: RoughAsked = {}): Generator<void, Plan> {
+export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);
   const beats = [...plan.beats];
   const order = games.filter(({ isRough }) => isRough).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
@@ -75,7 +76,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
       const seed = plan.seed * 31 + i;
       try {
-        const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
+        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
         if (!found) continue;
         beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), game.isRough);
         had.add(round);

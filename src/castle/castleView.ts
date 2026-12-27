@@ -85,6 +85,8 @@ export interface CastleView {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
   redrawNext(): void;
+  /** The player's own light so much stronger than usual, from the next picture on. */
+  brighten(times: number): void;
   readonly effort: Effort;
 }
 
@@ -424,6 +426,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     },
 
     redrawNext() { changed = true; },
+    brighten(times) { materials.light.brighten(times); },
     draw(view, seconds, carrier = view, aimed = 1) {
       const zoom = aimed * (view.zoom ?? 1);
       const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));

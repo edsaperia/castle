@@ -34,7 +34,7 @@ To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its c
 
 **Home.** Once each of the crew has been seen to get away, the finished plan is held on the picture and they are back at the table under it ([HEIST.md](HEIST.md), *Getting away*). Whatever was carried out is on the plan, and they are glad. If nothing was, the plan is bare, the candle burns low, their ears are down, and nobody meets another's eye. Beside them is how it went: what came of it, what was carried out with its worth and the worth of it all, what each of the crew did, and each beat, how long it took and how long it had. *Again* is the same heist from the wall; *Plan another* sits them down to a new castle.
 
-**In the campaign** ([CAMPAIGN.md](CAMPAIGN.md)) the castle, its sky and how hard it is are the map's, so by the plan is only the way back to the map, and at home the stars come first, with *On to* the next castle, *Once more* or *Try again*, and *Back to the map*.
+**In the campaign** ([CAMPAIGN.md](CAMPAIGN.md)) the castle, its sky and how hard it is are the map's, so by the plan is only the way back to the map, and at home the stars come first, with *On to* the next castle, *Once more* or *Try again: another castle*, and *Back to the map*.
 
 *Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
 

@@ -1,13 +1,14 @@
 // What a minigame gives a heist, for the heist to place it on somebody's way (docs/HEIST.md, *Minigames*). Each has a file
 // of its own here and a line in `list.ts`; nothing else has to know of a new one. Plain data.
 import type { DressedCastle } from '../../castle/dressCastle';
+import type { NavGraph } from '../../guards/navigation';
 import type { Round } from '../../minigames/frame';
 import type { Name } from '../../minigames/minigame';
 import type { Level } from '../../player/level';
 import type { Beat, CrewMember } from '../plan';
 
 /** The castle as the heist has it, with its furniture. */
-export interface GameCastle { readonly dressed: DressedCastle; readonly level: Level }
+export interface GameCastle { readonly dressed: DressedCastle; readonly level: Level; /** The ways through it, as the plan has them. */ readonly graph?: NavGraph }
 
 /** Where one is asked for: a room that a beat goes through or ends in, how hard, and from which seed. */
 export interface AskedPlace { readonly room: string; readonly round: Round; readonly seed: number; readonly beat: Beat }
