@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playShotOut } from '../helpers/playShot.ts';
+import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -96,7 +97,9 @@ await page.evaluate(() => {
   (window as any).castleChecks.placePlayer(x + 0.6, y, z, 0);
 });
 await until('heist.clock.state === "running"');
-await page.evaluate(() => { const { x, y, z } = (window as any).castleChecks.heist.endOf(0); (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0); });
+// Past what is shown between the scenes, and further in at the offer if the round is over.
+assert.equal(await playBeat(page, 0), 'over');
+await skipChange(page);
 await page.waitForFunction(() => (window as any).atTheCut, null, limit);
 const atTheCut = await page.evaluate(() => (window as any).atTheCut) as { isHeld: boolean; seconds: number; high: number };
 assert.ok(atTheCut.isHeld && atTheCut.seconds === 0 && atTheCut.high > 20, JSON.stringify(atTheCut));

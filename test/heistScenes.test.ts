@@ -270,7 +270,9 @@ describe('the goal of a scene', () => {
   });
   it('says Meanwhile only where the plan has two things going on at once', () => {
     const { plan, names } = heistOf(3);
-    const beats = plan.beats.map((one, i) => (i === 2 ? { ...one, hour: plan.beats[1].hour + 20 / 3600 } : one));
+    const beats = plan.beats.map((one, i) => (i === 2 ? { ...one, hour: plan.beats[1].hour } : one));
+    // A longer beat before it does not make it so.
+    expect(goalOf({ ...plan, beats: plan.beats.map((one, i) => (i === 1 ? { ...one, target: 500 } : one)) }, 2, names).joins).not.toBe('Meanwhile,');
     expect(goalOf(plan, 2, names).joins).not.toBe('Meanwhile,');
     expect(goalOf({ ...plan, beats }, 2, names).words).toMatch(/^Meanwhile, /);
   });

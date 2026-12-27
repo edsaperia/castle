@@ -30,8 +30,8 @@ const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a win
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
 const FOR_THE_CROWN: readonly string[] = ['takes the crown', 'swipes the crown', 'lifts the crown'];
 
-/** Whether a beat begins before the one before it is over, by the plan's own hours. */
-export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour * 3600 < plan.beats[i - 1].hour * 3600 + plan.beats[i - 1].target - 1;
+/** Whether a beat begins no later than the one before it, by the plan's own hours. Its targets would not do: a minigame on the way makes one longer, and nothing begins sooner for that. */
+export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour;
 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
