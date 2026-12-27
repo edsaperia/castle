@@ -450,3 +450,24 @@ describe('its file\'s coming', () => {
     expect((await animal.model.load())!.bones.length).toBe(model.bones.length);
   });
 });
+
+describe('the storybook fox, each picture', () => {
+  it('is moved, blended and posed in well under a millisecond on this machine [timed]', () => {
+    const motion = createMotion(0, fox.habits);
+    const pictures = 3000;
+    // It walks, runs, stands and creeps in turn, on foot, where most of its time is spent.
+    const paces = [0.7, 1.75, 0, 0.45];
+    let z = 0;
+    const began = performance.now();
+    for (let i = 0; i < pictures; i++) {
+      const pace = paces[Math.floor(i / 50) % 4];
+      z -= pace * TICK;
+      motion.advance(at(0, 0, z, { vz: -pace, crouching: pace === 0.45 }), TICK);
+      posed(motion.pose(), 0, 0, z);
+    }
+    const each = (performance.now() - began) / pictures;
+    console.log(`the storybook fox: ${(each * 1000).toFixed(0)} µs a picture`);
+    // As for the camera and the plain fox (followCameraSpeed.test.ts): a phone is perhaps five times slower than this machine.
+    expect(each).toBeLessThan(0.5);
+  });
+});

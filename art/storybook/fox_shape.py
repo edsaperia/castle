@@ -103,7 +103,7 @@ def head(M, face):
     jaw(M, H + A(0, -.075, -.100), [(-.02, .07, .016, 0), (.05, .062, .026, .002), (.11, .046, .022, .010), (.165, .033, .016, .020), (.196, .020, .009, .030)], f['jaw'] - 2, WHITE, MOUTH, TONGUE, .012)
     gritted(M, skull, H, bend, -.15, -.074, 72, .036, shown=bool(f['teeth']))
     k = f.get('skew', 0)
-    lips(M, skull, H, bend, -.15, -.074, .021 * (sm + k), .021 * (sm - k), 84)
+    lips(M, skull, H, bend, -.15, -.074, .021 * (sm + k), .021 * (sm - k), 84, col=MOUTH if f['jaw'] > 2 else '#4a2323', gape=0 if f['teeth'] else .0021 * max(0, f['jaw']))
     for sd in (1, -1):
         eye(M, sd, H + A(sd * .096, -.118, .030), (sd * .46, -1, .12), (.066, .072, .040), f, ORANGE, ('#f0bb3c', '#cf8420'), brow='#7c3218', slant=9,
             lash_tip=.42, skin_at=(skull, H), brow_beta=90, brow_out=1.20, brow_thick=.013, iris_r=60, pupil_r=36, white='#fdf6e6', thick=1.17, shine=(-.42, .33))

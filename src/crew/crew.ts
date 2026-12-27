@@ -3,7 +3,7 @@ import type { Animal } from './animal';
 import { BAT } from './bat';
 import { DACHSHUND } from './dachshund';
 import { MOUSE } from './mouse';
-// Today's fox, made in Blender. The fox before it is `FOX` in './fox': put in this line, it is back.
+// Today's fox, from a model file (art/storybook/). The fox before it is `FOX` in './fox': put in this line, it is back.
 import { STORYBOOK_FOX as FOX } from './storybook/fox';
 
 export const CREW: readonly Animal[] = [

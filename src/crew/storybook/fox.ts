@@ -1,4 +1,4 @@
-// The storybook fox (Ed's crew, issue #107): made and moved in Blender (art/storybook/), with a face that acts. Until its file
+// The storybook fox (Ed's crew, issue #107): its shape and clips made by the scripts of art/storybook/, with a face that acts. Until its file
 // is here, and if it never comes, the fox of `fox.ts` is drawn in its place, with the same name and bones for whoever poses it.
 import type { Animal } from '../animal';
 import { FOX } from '../fox';

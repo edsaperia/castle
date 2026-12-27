@@ -58,7 +58,7 @@ export interface Animal {
   /** How it gets its paws to what it climbs and hangs from, where the fox's own pose would leave them short of it. */
   readonly reach?: { readonly wall: Reach; readonly ceiling: Reach; readonly rope: Reach };
   readonly habits: Habits;
-  /** Made in Blender: its file, which is drawn in place of the parts here once it has come, and plays its own clips. */
+  /** Its model file, if it has one (art/storybook/), which is drawn in place of the parts here once it has come, and plays its own clips. */
   readonly model?: ModelSource;
   /** What it does in a pose besides what they all do: its own bones, or another way with a shared one. Called last. */
   drive?(bones: Readonly<Record<string, THREE.Bone>>, pose: Pose): void;

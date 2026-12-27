@@ -1,4 +1,4 @@
-// What an animal made in Blender plays, moment by moment: which of its clips and how much of each, what its face shows and
+// What an animal with a model file plays, moment by moment: which of its clips and how much of each, what its face shows and
 // where it looks, and how its tail, ears, cape and scarf trail behind. Plain numbers in and out, with no drawing.
 //
 // Clips are heaped: each layer is laid over those under it by its weight, and a layer always comes and goes by degrees, so
@@ -342,8 +342,12 @@ export function createPerformer(clips: Repertoire, seed = 1): Performer {
     aim = ramp(aim, doing.aim !== undefined, 0.24);
     if (doing.aim) aimUp = toward(aimUp, doing.aim.pitch, 22);
     sinceShot = doing.shot ? 0 : sinceShot + seconds;
-    if (doing.threw) begin('throw', 'upper');
-    if (cue.landed !== undefined) begin('land', 'all', clamp(0.35 + cue.landed * 0.75, 0, 1) * (isStill ? 1 : 0.6));
+    // A throw takes the whole of it if it stands, and only its upper body on the way somewhere. It is pleased with itself, not amazed.
+    if (doing.threw) {
+      begin('throw', onFoot && isStill ? 'all' : 'upper');
+      passing = { feels: 'sly', left: 1.1 };
+    }
+    if (cue.landed !== undefined) begin('land', 'all', clamp(0.55 + cue.landed * 0.6, 0, 1) * (isStill ? 1 : 0.6));
     if (cue.overLedge) {
       ledge = { by: cue.overLedge, since: 0 };
       begin('over the edge');

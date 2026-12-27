@@ -45,7 +45,7 @@ export interface Pose {
   readonly grip: { readonly wall: number; readonly ceiling: number; readonly rope: number };
   /** An animal's own small thing, from 0 to 1, such as a sniff. */
   readonly fidget: number;
-  /** What an animal made in Blender plays for this pose, and the pose it goes with: joints given in place of those are followed instead. */
+  /** What an animal with a model file plays for this pose, and the pose it goes with: joints given in place of those are followed instead. */
   readonly performance?: Performance & { readonly of: Pose };
 }
 

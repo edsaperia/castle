@@ -1,4 +1,4 @@
-// Reads an animal made in Blender (art/storybook/) from its file, a standard GLB: its corners, triangles, bones, the shapes of
+// Reads an animal from its model file (made in art/storybook/), a standard GLB: its corners, triangles, bones, the shapes of
 // its face and its clips, as plain numbers with no drawing. `modelFigure.ts` draws it and `performer.ts` moves it.
 //
 // It reads only what `art/storybook/export.py` writes, and besides the standard, the colour and softness of each triangle.

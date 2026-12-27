@@ -730,13 +730,13 @@ def eye(M, side, c, n, size, face, skin, iris, bone='head', up=(0, 0, 1), lash='
     if True:
         gap = (bu - bl).max()
         sunk, unlit = (.80 if gap <= 15 else 1.0), (.78 if gap <= 26 else 1.0)
-        disc(iris_r * face['iris'], 1.034 * sunk, iris if isinstance(iris, str) else iris[0], EYE, 10, ring2=None if isinstance(iris, str) else iris[1])
+        disc(iris_r * face['iris'] * (1 if sunk == 1 else .4), 1.034 * sunk, iris if isinstance(iris, str) else iris[0], EYE, 10, ring2=None if isinstance(iris, str) else iris[1])
         disc(pupil_r * face['iris'] * face['pupil'], 1.066 * sunk, pupil, EYE, 8)
         for size, way in ((9.5, 1), (4.5, -.75)):
             lit = unit(g + A(shine[0] * side * way, shine[1] * way, 0))
             # A light that a lid has come down over is put out.
             high = math.degrees(math.atan2(lit[1], lit[2]))
-            over = high > np.interp(math.degrees(math.asin(lit[0])), al, bu) - 1 or high < np.interp(math.degrees(math.asin(lit[0])), al, bl) + 6
+            over = high > np.interp(math.degrees(math.asin(lit[0])), al, bu) - 1 - size * .9 or high < np.interp(math.degrees(math.asin(lit[0])), al, bl) + 6
             disc(size, .78 if over else 1.095 * unlit, '#ffffff', GLOW, 6 if way == 1 else 5, lit)
     top = 118
     rows = [lid(al, lerp(np.full(7, float(top)), bu, t)) for t in (0, .36, .7, 1)]
@@ -922,16 +922,19 @@ def _mouth(skull, H, bend, oy, z, a, k=1.0):
     return bend(o + (p - o) * k + H)
 
 
-def lips(M, skull, H, bend, oy, z0, left, right, reach=104, col='#4a2323', w=.0038, dip=0., bone='head', n=11, out=.003):
-    """The line of a shut mouth: one clean curve. left, right: how far each corner lifts (metres)."""
+def lips(M, skull, H, bend, oy, z0, left, right, reach=104, col='#4a2323', w=.0038, dip=0., bone='head', n=11, out=.003, gape=0.):
+    """The line of a shut mouth: one clean curve. left, right: how far each corner lifts (metres). gape: how far its lower edge comes
+    down in the middle, to meet the open jaw."""
     a = np.linspace(-reach, reach, n)
     t = np.abs(np.sin(np.radians(a))) / math.sin(rad(min(reach, 90)))
     z = z0 + np.where(a > 0, left, right) * t ** 2.2 - dip * np.exp(-(a / 26) ** 2)
     th = w * np.interp(np.abs(a), [0, reach * .55, reach * .9, reach], [.8, 1.0, .9, .25])
-    P = np.array([_mouth(skull, H, bend, oy, z + th, a), _mouth(skull, H, bend, oy, z - th, a)])
+    P = np.array([_mouth(skull, H, bend, oy, z + th, a), _mouth(skull, H, bend, oy, z - th - gape * np.cos(np.radians(a) * 90 / reach) ** .7, a)])
     c = H + A(0, oy, z0)
     d = P - c
-    P = P + d / np.linalg.norm(d, axis=2)[..., None] * out
+    # Open, it stands clear of the muzzle's flat faces, which bulge between its points.
+    far = np.array([[.35], [1.]]) * gape * .52 * np.cos(np.radians(a) * 90 / reach) ** .5 if gape else 0
+    P = P + d / np.linalg.norm(d, axis=2)[..., None] * (out + far)[..., None] if gape else P + d / np.linalg.norm(d, axis=2)[..., None] * out
     M.grid(P, bone, col, False, CLOTH, flip=True, soft=1)
 
 

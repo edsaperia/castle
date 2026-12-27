@@ -149,7 +149,7 @@ class Actor:
         top, low = rest.at(f'cape{s}1'), rest.at(f'cape{s}2')
         down = max(.10, top[2] - elbow[2])
         cape = math.degrees(math.atan2(low[1] - top[1], top[2] - low[2]))
-        return math.degrees(math.atan2(elbow[1] + .062 - top[1], down)) - cape
+        return math.degrees(math.atan2(elbow[1] + .095 - top[1], down)) - cape
 
     def cloth(self, lift=0., side=0., ripple=0., t=0., scarf=None, spread=0., n=1):
         """The cape lifted out behind by its middle; `side` swings it to its left; `spread` opens its edges."""

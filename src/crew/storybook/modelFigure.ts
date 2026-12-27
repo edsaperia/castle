@@ -1,4 +1,4 @@
-// Draws an animal made in Blender: one skinned mesh, so one draw, and its shadow, a second, as `figure.ts` draws the others.
+// Draws an animal from its model file: one skinned mesh, so one draw, and its shadow, a second, as `figure.ts` draws the others.
 //
 // Its triangles have the look of folded felt: each is a flat facet with its own tone, whose edges are softened by turning
 // its corners' normals part of the way to the smooth ones. That is worked out here from the file's few corners.
@@ -242,10 +242,11 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
     }
     for (const { ear, side } of limbs) add(ear, turnOf(-ahead + ears.up, 0, side * out - ears.left * 0.6), true);
     for (const s of ['L', 'M', 'R']) {
-      add(`cape${s}1`, turnOf(-cape.up, 0, -cape.left), true);
+      // Leaning back to aim up, the cape hangs clear of its back.
+      add(`cape${s}1`, turnOf(-cape.up - Math.max(0, aimUp), 0, -cape.left), true);
       add(`cape${s}2`, turnOf(-cape.up * 0.6, 0, -cape.left * 0.5), true);
     }
-    add('scarf1', turnOf(-scarf.up, 0, -scarf.left), true);
+    add('scarf1', turnOf(-scarf.up - Math.max(0, aimUp), 0, -scarf.left), true);
     add('scarf2', turnOf(-scarf.up * 0.7, 0, -scarf.left * 0.7), true);
     add('neck', turnOf(look.up * 0.35, look.left * 0.35, 0), true);
     add('head', turnOf(look.up * 0.65, look.left * 0.65, 0, 'YXZ'), true);

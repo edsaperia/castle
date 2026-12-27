@@ -135,24 +135,25 @@ def gait(t, sway, dip, bounce, front, back, duty, lift, lean, twist, roll, low=0
 def walk(t):
     front, back, duty = .195, .275, .58
     c, s = math.cos(2 * math.pi * t), math.sin(2 * math.pi * t)
-    a = gait(t, .026, .030, .012, front, back, duty, .070, 1.5, 9, 6.5, wide=.040, toe=9)
+    a = gait(t, .034, .030, .013, front, back, duty, .070, -1, 11, 7.5, wide=.026, toe=9)
     p = a.p
     # The shoulders go against the hips; the chest is up and the head does not notice.
-    p.rots['spine'] = euler(-1, 5 * wave(t, -.02), 5 * c)
-    p.rots['chest'] = euler(-6.5, 3 * wave(t, .02), 9 * c)
+    p.rots['spine'] = euler(-2, 8 * wave(t, -.02), 6 * c)
+    p.rots['chest'] = euler(-8, 5 * wave(t, .02), 11 * c)
     p.rots['neck'] = euler(3, 0, 0)
     p.solved = None
     p.solve()
     for side, ph in (('L', t), ('R', t + .5)):
         y, z, q = step(ph, front, back, duty, .070)
-        a.foot(side, .040, y, z, q, 9)
-    a.level_head((-3 + 1.2 * math.cos(4 * math.pi * (t - .08)), 1.5 * wave(t, .1), 0), .92)
+        a.foot(side, .024, y, z, q, 9)
+    a.level_head((-9 + 1.5 * math.cos(4 * math.pi * (t - .08)), 3 * wave(t, .1), 0), .92)
     # The left arm goes forward with the right leg; the wrists trail a little behind.
     k = lambda late: math.cos(2 * math.pi * (t - late))
-    hang_arm(a, 'L', -.10 * k(.03) + .015, .0, .012 + .012 * abs(k(.03)), .32 - .22 * k(.12))
+    # The left swings wide with a loose wrist, as if there were a cane in it.
+    hang_arm(a, 'L', -.15 * k(.03) + .035, .035, .030 + .022 * abs(k(.03)) - .020 * k(.03), .62 - .34 * k(.14))
     hang_arm(a, 'R', .10 * k(.03) + .015, .0, .012 + .012 * abs(k(.03)), .32 + .22 * k(.12))
     a.curl(.22)
-    a.tail(-38 + 3 * math.cos(4 * math.pi * (t - .15)), 0, 13.5, 0, wag=12, late=.30, along=.075, t=t, tip=.5)
+    a.tail(-34 + 3 * math.cos(4 * math.pi * (t - .15)), 0, 14.5, 0, wag=14, late=.30, along=.075, t=t, tip=.5)
     a.ears(8 + 3 * math.cos(4 * math.pi * (t - .12)), 1)
     a.cloth(10, 5 * wave(t, .16), 3, t, n=2)
     return a
@@ -180,9 +181,9 @@ def run(t):
         k = -sg * math.cos(2 * math.pi * (t - .02))
         a.hand(side, (.150 - .055 * max(k, 0), -.10 - .185 * k, z0 - .195 + .085 * k + .03 * abs(k)), (.45, .9, -.25), (-.12, -.85 - .2 * k, .10 + .55 * k), (-1, 0, .1))
     a.curl(.7)
-    a.tail(4 + 8 * math.cos(4 * math.pi * (t - .22)), 0, 1.5 - 3 * math.cos(4 * math.pi * (t - .42)), 0, wag=6, late=.35, along=.09, t=t)
+    a.tail(-9 + 6 * math.cos(4 * math.pi * (t - .22)), 0, 1.5 - 3 * math.cos(4 * math.pi * (t - .42)), 0, wag=6, late=.35, along=.09, t=t)
     a.ears(34 + 6 * math.cos(4 * math.pi * (t - .3)), 4)
-    a.cloth(38 + 5 * math.cos(4 * math.pi * (t - .3)), 4 * wave(t, .2), 7, t, scarf=62, n=2)
+    a.cloth(38 + 5 * math.cos(4 * math.pi * (t - .3)), 4 * wave(t, .2), 7, t, scarf=42, n=2)
     return a
 
 
@@ -292,8 +293,8 @@ clip('turn right', .56, 16)(turning(-1))
 @clip('jump', .34, 12)
 def jump(t):
     """The ground is already gone: one long stretch from toe to ear, and then the knees come up."""
-    s = float(keys(t, (0, .55), (.25, 1), (.75, 0), (1, 0)))
-    tuck = ease((t - .30) / .7)
+    s = float(keys(t, (0, .85), (.18, 1), (.75, 0), (1, 0)))
+    tuck = ease((t - .36) / .64)
     a = Actor(F, at=(0, 0, .02 * s), hips=(12 - 4 * s + 6 * tuck, 0, 0), spine=(4 * tuck - 4 * s, 0, 0), chest=(-6 * s + 5 * tuck, 0, 0), neck=(-4, 0, 0))
     a.foot('L', .055, lerp(.10, -.12, tuck), lerp(-.01, .20, tuck), lerp(62, 26, tuck), 4)
     a.foot('R', .055, lerp(.16, .10, tuck), lerp(-.01, .13, tuck), lerp(66, 52, tuck), 4)
@@ -321,7 +322,7 @@ def fall(t):
     a.curl(-.05)
     a.tail(38, 0, 7, 0, wag=9, t=t, along=.12, tip=.3)
     a.ears(-24 + 4 * w, 10)
-    a.cloth(62, 3 * w, 9, t, scarf=100)
+    a.cloth(62, 3 * w, 9, t, scarf=80)
     return a
 
 
@@ -355,8 +356,8 @@ def climbing(t, up=0., along=0., still=False):
     reach = m(UP_CYCLE) * duty / 2
     away = m(.60) * duty / 2
     pull = wave(t, .08)
-    a = Actor(F, at=(.016 * pull + .012 * along * wave(t, 0, 2), .062, .012 * math.cos(4 * math.pi * t) * up), hips=(1, 4 * pull * up, 0), spine=(-2, -3 * pull * up, 0),
-              chest=(1, -5 * pull * up, -3 * pull * up), neck=(-4, 0, 14), head=(-13, 5, 50 + 5 * pull))
+    a = Actor(F, at=(.022 * pull * up + .040 * along * wave(t, .1, 2), .062 + .012 * along * wave(t, .3, 2), .026 * math.cos(4 * math.pi * (t - .04)) * up + .016 * along * math.cos(4 * math.pi * t)), hips=(1, 9 * pull * (up + along), 0), spine=(-2, -7 * pull * (up + along), 0),
+              chest=(1, -8 * pull * (up + along), -5 * pull * up), neck=(-4, 0, 14), head=(-13, 5, 50 + 5 * pull))
     z = F.RIG.at('armL')[2]
     # left paw, right foot, right paw, left foot
     for q, ph in (('L', 0), ('R', .5)):
@@ -364,14 +365,14 @@ def climbing(t, up=0., along=0., still=False):
         off = _hold(u, duty)
         lift = 0 if still else max(0, math.sin(math.pi * (u - duty) / (1 - duty))) if u > duty else 0
         sg = 1 if q == 'L' else -1
-        a.hand(q, (.190 + sg * along * away * off * 1.0, WALL + .0415 + .055 * lift, z + .150 + up * reach * off), (.9, .55, -.45), (.10, .0, 1), (0, -1, 0), of='world')
+        a.hand(q, (.190 + sg * along * away * off * 1.0, WALL + .0415 + .055 * lift, z + .150 + up * reach * off + along * .05 * lift), (.9, .55, -.45), (.10, .0, 1), (0, -1, 0), of='world')
     for q, ph in (('R', .06), ('L', .56)):
         u = (t + ph) % 1
         off = _hold(u, duty)
         lift = 0 if still else max(0, math.sin(math.pi * (u - duty) / (1 - duty))) if u > duty else 0
         sg = 1 if q == 'L' else -1
         # On its toes against the stone, the knees out like a frog's.
-        a.leg(q, (sg * (.150 + sg * along * away * off * .8), WALL + .126 + .03 * lift, .235 + up * reach * off * .8), (sg * 1, -.35, .35), euler(-58, 0, sg * 22))
+        a.leg(q, (sg * (.150 + sg * along * away * off * .8), WALL + .1205 + .03 * lift, .235 + up * reach * off * .8), (sg * 1, -.35, .35), euler(-62, 0, sg * 22))
     a.curl(.18)
     a.tail(-58, -10 * pull, 11, -4 * pull, wag=0 if still else 7, late=.2, t=t, tip=.5)
     a.ears(16, 8)
@@ -455,7 +456,7 @@ def roping(t, going, pulled=0.):
     r = m(ROPE_CYCLE) * duty / 2 * going
     p = wave(t, .05) * going
     base = ROPE_END + .115
-    a = Actor(F, at=(.010 * p, .185, ROPE_END - .69 - .02 * pulled), hips=(-7 + 12 * pulled, 3 * p, 0), spine=(2, -2 * p, 0), chest=(9, -4 * p, 4 * p), neck=(-14, 0, 8), head=(-12, 5, 26))
+    a = Actor(F, at=(.010 * p, .185, ROPE_END - .69 - .02 * pulled), hips=(-7 + 12 * pulled, 9 * wave(t, .16) * going, 0), spine=(2, -5 * p, 0), chest=(9, -8 * p, 7 * p), neck=(-14, 0, 16), head=(-14, 6 + 3 * p, 38))
     for q, ph in (('L', 0), ('R', .5)):
         u = (t + ph) % 1
         off = _hold(u, duty)
@@ -463,9 +464,10 @@ def roping(t, going, pulled=0.):
         s = 1 if q == 'L' else -1
         # The palm to the rope from its own side.
         a.hand(q, (.050 + .03 * lift, .012 + .02 * lift, base + (.045 if q == 'L' else -.045) + r * off), (1, .35, -.35), (-.42, -.95, .30), (-.95, .35, 0), of='world')
-    y = .02 + .16 * pulled
-    a.leg('L', (.035, y - .02, ROPE_END - 1.115 + .10 * pulled + .02 * p), (.8, -1, .1), euler(28 + 26 * pulled, 0, -24))
-    a.leg('R', (-.030, y + .05, ROPE_END - 1.150 + .06 * pulled - .02 * p), (-.8, -1, .1), euler(34 + 26 * pulled, 0, 26))
+    kick = wave(t, .22, 2) * going      # the knees come up after each pull
+    y = .02 + .16 * pulled - .02 * kick
+    a.leg('L', (.035, y - .02, ROPE_END - 1.085 + .07 * pulled + .035 * kick), (.8, -1, .1), euler(28 + 26 * pulled, 0, -24))
+    a.leg('R', (-.030, y + .05, ROPE_END - 1.120 + .03 * pulled + .035 * kick), (-.8, -1, .1), euler(34 + 26 * pulled, 0, 26))
     a.curl(.95)
     a.tail(-62 + 30 * pulled, 6 * p, 7 - 3 * pulled, 2 * p, wag=6, late=.2, t=t, tip=.4)
     a.ears(14 + 18 * pulled, 4)
@@ -572,20 +574,28 @@ def shot(t):
     return a
 
 
-@clip('throw', .62, 20)
+@clip('throw', .95, 28)
 def throw(t):
-    """The game lets the thing go as this begins, so there is no drawing back: a flick out from the chest like a card player's, held to see
-    it land, while the other paw swings back for balance."""
-    out = float(keys(t, (0, 0), (.30, 1), (.56, .94), (1, 0)))
-    a = upright(0, 26 * out, 8 * out)
+    """The game lets the thing go as this begins, so there is no drawing back: the arm is whipped out from the chest with a step after it, the other
+    flung back; it is held to see the thing land; then it comes back up with its chin in the air."""
+    out = float(keys(t, (0, 0), (.16, 1), (.46, .96), (.80, 0), (1, 0)))
+    step_ = float(keys(t, (0, 0), (.20, 1), (.48, 1), (.84, 0), (1, 0)))
+    smug = float(keys(t, (0, 0), (.44, 0), (.66, 1), (.80, 1), (1, 0)))
+    a = Actor(F, at=(-.02 * step_, -.085 * step_, -.075 * step_ - .012), hips=(12 * step_ - 1, 0, 10 * out), spine=(9 * out - 2 * smug, 0, 14 * out), chest=(5 * out - 4 - 7 * smug, 5 * out, 20 * out),
+              neck=(-6 * out + 3, 0, 0))
+    up = max(0, math.sin(math.pi * min(1, t / .18))) if t < .18 else max(0, math.sin(math.pi * ease((t - .48) / .36)))
+    a.foot('R', .080, .03 - .235 * step_, .035 * up, -10 * up, 8, 6 * step_)
+    a.foot('L', .085, -.045 + .115 * step_, 0, 34 * step_, 14, 6 * step_)
+    a.level_head((4 * out - 11 * smug - 1, -5 * smug, -6 * out), .95)
     z = F.RIG.at('armL')[2]
-    near, far = A(*HAND_REST), A(.10, -.385, z + .035)
-    # Up and over on its way out, so that the wrist leads.
-    at = lerp(near, far, out) + A(0, -.02, .07) * math.sin(math.pi * out)
+    near, far = A(*HAND_REST), A(.085, -.390, z + .045)
+    at = lerp(near, far, out) + A(0, -.02, .09) * math.sin(math.pi * out)
     a.hand('R', at, (.9, .4, -.5), (.05 + .1 * out, lerp(-.35, -1, out), lerp(-.9, .12, out)), (-1, 0, -.35 * out))
-    a.hand('L', (HAND_REST[0] + .04 * out, HAND_REST[1] + .17 * out, HAND_REST[2] + .05 * out), (.8, .8, -.2), (.25 * out + .1, .35 * out - .15, -.95), (-1, 0, 0))
-    a.curl(.25, .75 * (1 - ease(t / .2)) + .12)
-    a.ears(-6 * out, 4)
+    a.hand('L', (HAND_REST[0] + .13 * out, HAND_REST[1] + .17 * out, HAND_REST[2] + .17 * out), (.8, .8, -.2), (.7 * out + .1, .55 * out - .15, lerp(-.95, -.2, out)), (-1, 0, -.3 * out))
+    a.curl(.12, .75 * (1 - ease(t / .12)) + .08)
+    a.tail(-44 + 22 * step_, 12 - 20 * out, 17 - 5 * step_, 5, tip=.35)
+    a.ears(16 * out - 6 * smug, 4)
+    a.cloth(1 + 22 * out, scarf=1 + 24 * out)
     return a
 
 
@@ -615,15 +625,17 @@ def sit(t):
     """On anything 0.46 m high as if it were a throne: one knee over the other, an elbow back, a foot that keeps time."""
     b = wave(t, 0, 2)
     seat = m(.46) + .075
-    a = Actor(F, at=(0, .02, seat - HIP + .002 * b), hips=(-9, 3, 8), spine=(-2, -2, 2), chest=(-1 - b, -3, -2), neck=(4, 0, 0), head=(4, 4 + 2 * wave(t, .1), -10 + 5 * wave(t, .3)))
+    glance = float(keys(t, (0, 0), (.10, 1), (.26, 1), (.36, 0), (1, 0)))      # who is looking?
+    flick = float(keys(t, (0, 0), (.76, 0), (.84, 1), (.96, 0), (1, 0)))
+    a = Actor(F, at=(0, .02, seat - HIP + .002 * b), hips=(-9, 3, 8), spine=(-2, -2, 2), chest=(-1 - b, -3, -2), neck=(4, 0, 0), head=(4, 4 + 2 * wave(t, .1), -10 + 24 * glance))
     tap = max(0, math.sin(2 * math.pi * t * 5)) * (1 if .35 < t < .75 else 0)
     a.foot('R', .070, -.245, 0, 0, 6)
-    a.leg('L', (.020, -.345, .300 + .012 * tap), (.25, -1, .9), euler(-14 - 9 * tap, 0, -8))
+    a.leg('L', (.020, -.345, .300 + .024 * tap), (.25, -1, .9), euler(-14 - 24 * tap, 0, -8))
     z = F.RIG.at('armL')[2]
     a.hand('L', (.055, -.255, HIP + .075), (1, .35, -.3), (-.55, -.8, -.25), (.1, 0, -1))
     a.hand('R', (.215, -.055, HIP + .070), (1, .7, .1), (-.15, -.9, -.45), (-.4, 0, -1))
     a.curl(.3, .2)
-    a.tail(-18, 34, 5, 17, wag=5, t=t, along=.08, tip=.2)
+    a.tail(-18, 34, 5 + 5 * flick, 17, wag=5 + 7 * flick, t=t, along=.08, tip=.2)
     a.ears(3, 3)
     a.cloth(12)
     return a

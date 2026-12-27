@@ -128,7 +128,7 @@ export function createFigure(animal: Animal, shared?: THREE.MeshLambertMaterial)
 
 const ATTACHMENTS: readonly Attachment[] = ['handL', 'handR', 'back', 'head'];
 
-/** An animal made in Blender, drawn from its plain parts until its file has come: then it changes, wherever it is and whatever it has on. */
+/** An animal with a model file, drawn from its plain parts until its file has come: then it changes, wherever it is and whatever it has on. */
 function createComingFigure(animal: Animal, source: NonNullable<Animal['model']>, material: THREE.MeshLambertMaterial, isOwn: boolean): Figure {
   const object = new THREE.Group();
   let where: Parameters<Figure['place']> | undefined;
