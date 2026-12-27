@@ -11,7 +11,7 @@ import './heist.css';
 export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number }
 
 export interface HeistHud {
-  /** `told` is the guide's line while the clock runs; `before`, what is said until it does. */
+  /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing. */
   show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string): void;
   hide(): void;
 }
@@ -66,6 +66,11 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
 
   return {
     show(plan, clock, carrying, told, before) {
+      if (before === '') {
+        // Not what was said before, either, for the picture in which it is next seen.
+        [box.hidden, shown] = [true, ''];
+        return;
+      }
       if (!plan) return fill(`making ${before}`, () => [line(before ?? 'Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
       const late = behind(plan, clock);
