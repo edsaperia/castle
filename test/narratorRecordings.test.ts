@@ -24,7 +24,7 @@ import { INTRO as FIT } from '../src/minigames/fit/words';
 import { INTRO as GLIDE } from '../src/minigames/glide/words';
 import { aloud, beginning, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
-import { theCastle, whoDoesWhat } from '../src/tavern/briefing';
+import { count, theCastle, whoDoesWhat } from '../src/tavern/briefing';
 import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
 import { readPack, recordingsFor } from '../src/narrator/pack';
@@ -59,6 +59,7 @@ describe('Fox’s recordings', () => {
       ...EVERY_WORD.sights.flatMap((sight) => ['room', 'corridor'].map((what) => `The door straight ahead, into a ${what} with ${sight}.`)),
       ...EVERY_WORD.marks.map((mark) => `The door by ${mark}, on your left, into a dark room.`),
       ...EVERY_WORD.rooms.map(({ name }) => `The ${name}: look for the altar.`),
+      ...Array.from({ length: 30 }, (_, i) => `About ${count(i + 1, 'minute')} for all of it.`),
       ...[1, 2, 3, 4, 5, 6, 7, 8].map((floor) => `Off here, on the ${floorName(floor)}.`),
       ...(['fox', 'mouse', 'bat', 'dachshund'] as const).map((who) => meanwhile(who).words), overTheWall(),
     ])).toEqual([]);

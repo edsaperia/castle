@@ -15,7 +15,7 @@ MODELS, FOLDER, *ONLY = sys.argv[1:]
 RATE, BATCH, TRIES = 24000, 8, 4
 # Each voice's first recording is voices/<name>.flac: what it says, and what was asked for to make it.
 VOICES = json.load(open(f'{HERE}/voices/voices.json'))
-NUMBERS = dict(zip('0 1 2 3 4 5 6 7 8 9 10 11 12 20 30 45 60'.split(), 'zero one two three four five six seven eight nine ten eleven twelve twenty thirty forty-five sixty'.split()))
+NUMBERS = dict(zip('0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 45 60'.split(), 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty forty-five sixty'.split()))
 
 def name(phrase):
     who, colon, line = phrase.partition(': ')

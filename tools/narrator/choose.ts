@@ -17,6 +17,7 @@ const ATOMS = [
   ...NUMBERS.slice(1, 9).flatMap((n, i) => (i ? [`up ${n} floors,`, `down ${n} floors,`, `${n} floors,`, `${n} more floors,`] : [`up ${n} floor,`, `down ${n} floor,`, `${n} floor,`, `${n} more,`])),
   ...['nine', 'ten', 'eleven', 'twelve'].map((n) => `${n} floors,`),
   ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
+  ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
   ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
   'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
   ...EVERY_WORD.sights.map((sight) => `${sight}.`),

@@ -82,6 +82,10 @@ try {
   await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&slack=900');
   await page.waitForSelector('.tavern-go', { timeout: 120_000 });
   await until('checks && checks.heist.plan && checks.narrator.voice.has("The door straight ahead.")', 240_000);
+  // Sitting down, one of the four has a word, once a tap lets it out.
+  await page.touchscreen.tap(422, 60);
+  await until('/^“.+” says (Fox|Mouse|Bat|Dog)\\.$/.test(checks.narrator.voice.last)', 30_000);
+  step(`at the table: ${await checks<string>('checks.narrator.voice.last')}`);
   await page.tap('.tavern-go');
   const briefing: string[] = [];
   while (await page.isVisible('.tavern-line')) {

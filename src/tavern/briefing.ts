@@ -22,7 +22,7 @@ export interface Line {
 }
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-const count = (many: number, one: string, more = `${one}s`) => `${NUMBERS[many] ?? many} ${many === 1 ? one : more}`;
+export const count = (many: number, one: string, more = `${one}s`) => `${NUMBERS[many] ?? many} ${many === 1 ? one : more}`;
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {

@@ -333,6 +333,8 @@ const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasEleme
 /** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
 if (campaign) asked.sky = { ...campaign.castle.sky, ...asked.sky };
 if (heistMode.isOn()) asked.sky.time ??= 'night';
+/** When Fox began to say at home how it went, on the page's clock. */
+let toldAtHome: number | undefined;
 const opening = createOpening({
   mode: heistMode, hardness, campaign,
   sky: {
@@ -362,12 +364,16 @@ const opening = createOpening({
   music: heistMusic.opening,
   table: () => table,
   heist: heistPlay,
-  tell: (line) => narrator.tell(line && aloud(line)),
+  tell(line) {
+    toldAtHome = line && opening.stage === 'home' ? performance.now() : undefined;
+    narrator.tell(line && aloud(line));
+  },
 });
 // The lines of the plan between scenes (src/heist/scenes/), which the plan waits for; then the way again.
 addEventListener('heist-says', (event) => {
   const { words, hold } = (event as CustomEvent<{ words: string; hold(seconds: number): void }>).detail;
-  narrator.tell(aloud(words), hold);
+  // The last of the plan's lines is taken away after Fox has begun to say, at home, how it went.
+  if (words || toldAtHome === undefined) narrator.tell(aloud(words), hold);
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
@@ -713,7 +719,7 @@ function sayTheirOwn() {
     const { clock, plan, taken } = heistPlay;
     const moment = stage === 'table' ? 'table' : clock.state === 'done' && taken.length ? 'home' : 'nothing';
     // Once Fox has said how it went.
-    if (greeted.has(stage) || (stage === 'home' && (!narrator.isTelling || narrator.voice.isSpeaking))) return;
+    if (greeted.has(stage) || (stage === 'home' && (toldAtHome === undefined || performance.now() - toldAtHome < 1000 || narrator.voice.isSpeaking))) return;
     const who = speakerAt(stage === 'home' && plan ? plan.crew : table.crew, moment, tables);
     if (!who || !narrator.own(who, moment)) return;
     greeted.add(stage);
