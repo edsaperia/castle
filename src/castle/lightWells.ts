@@ -35,13 +35,13 @@ export const wellsOf = ({ plan, cells }: Storeys): WellShape[] => (plan.undergro
   return { well, mouth: squareIn(well.at, outline, well.half), kerb: squareIn(well.at, outline, well.half + KERB.wide), foot: CROWN - FLOOR - BELOW_CROWN };
 });
 
-/** The shaft in the room under it, from below the vault to the ground, and the kerb round its mouth in the court. */
+/** The shaft, from below the vault of the room under it to the ground, and the kerb round its mouth in the court. */
 export function buildWell({ mouth, kerb, foot }: WellShape, room: MeshMaker, court: MeshMaker) {
   mouth.forEach((from, i) => {
     const to = mouth[(i + 1) % mouth.length];
     const [near, far] = [frameOf(from, to, 0), frameOf(kerb[(i + 1) % kerb.length], kerb[i], 0)];
-    // Inside, seen by who looks up it.
-    panel(room, 'Ashlar wall', near, 0, near.length, 0, foot, -OVER_ROOM);
+    // Inside. It is the court's, for from there one can see into it from far off.
+    panel(court, 'Ashlar wall', near, 0, near.length, 0, foot, -OVER_ROOM);
     panel(court, 'Carved stone', near, 0, near.length, 0, -OVER_ROOM, KERB.high);
     // Outside, where it hangs below the vault, and its lower edge.
     panel(room, 'Carved stone', far, 0, far.length, 0, foot, CROWN - FLOOR);

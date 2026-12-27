@@ -2,7 +2,7 @@ import { DEFAULT_RECIPE, readRecipe, type RecipeRequest } from '../recipe/recipe
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { DEMO_RECIPE, withSite } from './createCastle';
 
-/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many`. */
+/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2`. */
 export interface Address {
   recipe: RecipeRequest;
   /** Left out, each visit to the page makes another castle. */
@@ -15,7 +15,7 @@ export interface Address {
 export const COUNT_NAMES = [
   ['floors', 'floors'], ['paths', 'pathsToTopRoom'], ['rooms', 'otherDestinationRooms'],
   ['arches', 'greatArches'], ['towers', 'greatTowers'], ['rise', 'towerRise'], ['wells', 'stairwells'], ['descents', 'descents'],
-  ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'],
+  ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'], ['below', 'floorsBelow'],
 ] as const;
 export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 

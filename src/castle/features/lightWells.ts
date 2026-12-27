@@ -50,7 +50,7 @@ export const lightWells = feature({
           void main() {
             // The level part of the way it is looked along, for one looks at it from beside or below.
             float through = abs(dot(normalize(out3), normalize(toEye)));
-            gl_FragColor = vec4(glow * through * through * smoothstep(0.0, 0.9, up), 1.0);
+            gl_FragColor = vec4(glow * through * through * smoothstep(0.0, 0.7, up) * (1.0 - smoothstep(0.75, 1.0, up)), 1.0);
             #include <colorspace_fragment>
           }`,
       });

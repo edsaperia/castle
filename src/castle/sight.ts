@@ -208,11 +208,11 @@ export class Sightlines {
       behind.add(key);
       const well = this.wells.get(key);
       if (well) {
-        // Up it one sees the sky, and what stands high round the court.
+        // Up it one sees its sides, the sky, and what stands high round the court.
         if (Math.hypot(well.at[0] - x, well.at[1] - y) < well.reach + LOOK_AGAIN) outside = isAllRound = true;
         else {
           const seen = clip(...well.sides(x, y), right, left);
-          const slope = (eye < 0 ? -eye : 0) / (Math.hypot(well.at[0] - x, well.at[1] - y) + well.reach + SLACK);
+          const slope = Math.max(0, well.foot - eye - SLACK) / (Math.hypot(well.at[0] - x, well.at[1] - y) + well.reach + SLACK);
           if (seen && slope < high) {
             outside = true;
             waysOut.push(seen);

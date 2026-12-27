@@ -39,9 +39,15 @@ export function cutOut(face: readonly FaceCorner[], holes: readonly (readonly Po
   return left;
 }
 
-/** Whether a piece has any size to speak of in plan: more than 0.2 square centimetres. */
+/** Whether a piece has any size to speak of, level or upright: more than 0.2 square centimetres. */
 function hasSize(piece: readonly FaceCorner[]): boolean {
-  let twice = 0;
-  piece.forEach((a, i) => { const b = piece[(i + 1) % piece.length]; twice += a[0] * b[1] - b[0] * a[1]; });
-  return Math.abs(twice) > 1e-5;
+  const [ax, ay, az = 0] = piece[0];
+  let [x, y, z] = [0, 0, 0];
+  for (let i = 2; i < piece.length; i++) {
+    const [[bx, by, bz = 0], [cx, cy, cz = 0]] = [piece[i - 1], piece[i]];
+    x += (by - ay) * (cz - az) - (bz - az) * (cy - ay);
+    y += (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    z += (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  }
+  return Math.hypot(x, y, z) > 1e-5;
 }

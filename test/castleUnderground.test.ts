@@ -44,21 +44,15 @@ function onFoot({ plan, level, dressed: { storeys } }: Standing): Map<string, Se
 
 describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
   let castle: Standing;
-  let see: ReturnType<typeof looker>;
   let reached: Map<string, Set<number>>;
-  let sight: Sightlines;
   let below: Room[];
   let halls: Room[];
-  let wells: readonly LightWell[];
   beforeAll(() => {
     castle = standCastle({ entrance: 'gatehouse', ...recipe }, seed);
-    see = looker(castle);
-    sight = new Sightlines(castle.dressed.storeys);
     reached = onFoot(castle);
     const { rooms, underground } = castle.plan;
     below = rooms.filter(({ floor, kind }) => floor < 1 && kind !== 'straightStair');
     halls = underground!.sunkenHalls.map(({ room }) => rooms.find(({ id }) => id === room)!);
-    wells = underground!.lightWells;
   }, 60_000);
 
   it('has rooms there', () => expect(below.length).toBeGreaterThan(2));
@@ -73,4 +67,146 @@ describe.each(CASES)('the castle below the ground: %s', (_, recipe, seed) => {
   });
 
   it('there are no holes to be seen, and all that is seen is drawn', () => lookRound(castle));
+
+  it('no window is under the ground, and a sunken hall’s are high over its floor and just over the ground', () => {
+    const { windows, storeys } = castle.dressed;
+    expect(windows.every(({ foot }) => foot > 0.2)).toBe(true);
+    for (const hall of halls) {
+      const own = windows.filter(({ room, floor }) => room === hall.id && floor === 1);
+      expect(own.length, hall.id).toBeGreaterThan(0);
+      // 2.6 m over its floor, and more only where a roof outside is in the way.
+      expect(Math.min(...own.map(({ foot }) => foot + storeys.dropOf(hall)))).toBeCloseTo(1.3, 1);
+    }
+  });
+
+  it('what is in a sunken hall stands on its floor, clear of its steps, and nobody sleeps below the first floor', () => {
+    const { furnishings, lamps, crypts, storeys } = castle.dressed;
+    const down = new Set(halls.map(({ id }) => id));
+    for (const { room, at: [x, y, z], model, block } of furnishings.pieces) {
+      if (!down.has(room) || z >= 2) continue;
+      const { kind } = furnishings.models[model];
+      const { depth, steps } = storeys.sunken.get(storeys.cellAt(x, y)!)!;
+      expect(steps, kind).toBeUndefined();
+      if (block) expect(z, kind).toBe(-depth);
+      else expect(z, kind).toBeLessThan(1);
+    }
+    for (const { room, kind, at: [x, y, z] } of lamps) if (down.has(room!) && (kind === 'Fireplace' || kind === 'Floor candelabrum')) expect([z, storeys.sunken.get(storeys.cellAt(x, y)!)!.steps]).toEqual([-1, undefined]);
+    const lowRooms = new Set(castle.plan.rooms.filter(({ floor }) => floor < 2).map(({ id }) => id));
+    expect(furnishings.pieces.filter(({ room, model }) => lowRooms.has(room) && ['Single bed', 'Truckle bed', 'Canopy bed', 'Four-poster bed'].includes(furnishings.models[model].kind))).toEqual([]);
+    const cryptIds = below.filter(({ kind }) => kind === 'crypt').map(({ id }) => id);
+    for (const { room, at } of crypts.pieces) expect([cryptIds.includes(room), at[2]]).toEqual([true, (below.find(({ id }) => id === room)!.floor - 1) * 2]);
+  });
+});
+
+describe('light wells', () => {
+  /** Castles that have some: over a passage, over a cellar, and two in one castle. */
+  const WITH_WELLS: [RecipeRequest, number][] = [[{ ...VALLEY, floorsBelow: 1 }, 1], [{ ...VALLEY, floorsBelow: 1 }, 8], [{ ...VALLEY, floorsBelow: 2 }, 3]];
+  let castles: { castle: Standing; wells: readonly LightWell[]; see: ReturnType<typeof looker>; sight: Sightlines }[] = [];
+  beforeAll(() => {
+    castles = WITH_WELLS.map(([recipe, seed]) => {
+      const castle = standCastle({ entrance: 'gatehouse', ...recipe }, seed);
+      return { castle, wells: castle.plan.underground!.lightWells, see: looker(castle), sight: new Sightlines(castle.dressed.storeys) };
+    });
+  }, 60_000);
+  const eachWell = (check: (one: (typeof castles)[number], well: LightWell) => void) => castles.forEach((one) => { expect(one.wells.length).toBeGreaterThan(0); one.wells.forEach((well) => check(one, well)); });
+  /** The well's own ways: out through the middles of its sides, and so far along them from a corner. */
+  const waysOf = ({ castle }: (typeof castles)[number], { cell, at: [x, y] }: LightWell) => castle.dressed.storeys.cells.get(cell)!.sides.map(({ from, to }) => {
+    const out: Point = [(from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y];
+    const size = Math.hypot(...out);
+    return [out[0] / size, out[1] / size] as Point;
+  });
+
+  it('are open from the sky to the room under them, with nothing across them', () => {
+    eachWell(({ see }, { at: [x, y], half }) => {
+      for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) {
+        // Its square is turned as the cells are.
+        const [u, v] = [(i / 5) * half * 0.96, (j / 5) * half * 0.96];
+        const at: Point = [x + (u - v) * Math.SQRT1_2, y + (u + v) * Math.SQRT1_2];
+        const hit = see([...at, 1.5], [0, 0, -1]);
+        expect(hit!.z, `${i} ${j}`).toBeLessThan(-1.3);
+      }
+    });
+  });
+
+  it('are closed all round: from below, what is seen of the outside is seen up through their mouths', () => {
+    eachWell(({ castle: { dressed: { storeys } }, see }, { at: [x, y], half, cell }) => {
+      const mouth = storeys.cells.get(cell)!.sides;
+      const room = storeys.at(0, cell) as Room;
+      const eyes = [[x, y], ...mouth.flatMap(({ beyond, from, to }): Point[] => (storeys.at(0, beyond) === room ? [[(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]] : []))];
+      let up = 0;
+      for (const [ex, ey] of eyes) for (let i = 0; i < 4000; i++) {
+        const rise = (i + 0.5) / 4000;
+        const [level, turn] = [Math.sqrt(1 - rise * rise), i * 2.39996];
+        const way = [level * Math.cos(turn), level * Math.sin(turn), rise] as const;
+        const from = [ex + 0.013, ey + 0.017, -1.2] as const;
+        const hit = see(from, way);
+        if (hit && hit.owner !== 'outside') continue;
+        up++;
+        // Where it passes the lower edge of the shaft.
+        const over = 1.2 - 0.46;
+        const [gx, gy] = [from[0] + (way[0] / rise) * over - x, from[1] + (way[1] / rise) * over - y];
+        expect(Math.max(Math.abs(gx + gy), Math.abs(gx - gy)) * Math.SQRT1_2, `${ex} ${ey} ${way}`).toBeLessThan(half + 0.01);
+      }
+      expect(up).toBeGreaterThan(100);
+    });
+  });
+
+  it('have railings that nobody gets through or over, even with a run and a jump', () => {
+    eachWell((one, well) => {
+      const { castle: { level } } = one;
+      for (const [ox, oy] of waysOf(one, well)) for (const aside of [-0.4, 0, 0.3]) {
+        let player = placePlayer(well.at[0] + ox * 0.95 - oy * aside, 0.02, -(well.at[1] + oy * 0.95 + ox * aside), Math.atan2(ox, -oy));
+        for (let k = 0; k < 150; k++) {
+          player = tick(level, player, { right: 0, forward: 1, fast: true, jump: k % 25 === 5 });
+          expect(player.y).toBeGreaterThan(-0.05);
+          expect(Math.hypot(player.x - well.at[0], player.z + well.at[1])).toBeGreaterThan(well.half);
+        }
+      }
+    });
+  });
+
+  it('let the sky’s light down: it is brightest right under them', () => {
+    eachWell(({ castle: { dressed } }, { room, at: [x, y] }) => {
+      const near: number[] = [];
+      const far: number[] = [];
+      for (const { positions, light, normals } of dressed.rooms.get(room)!) for (let i = 0; i < positions.length / 3; i++) {
+        if (normals[i * 4 + 1] < 100) continue;
+        const away = Math.hypot(positions[i * 3] - x, positions[i * 3 + 2] + y);
+        if (away < 1) near.push(light[i * 4 + 3]);
+        else if (away > 2.8) far.push(light[i * 4 + 3]);
+      }
+      expect(Math.max(...near)).toBeGreaterThan(60);
+      expect(Math.max(...near)).toBeGreaterThan(3 * Math.max(...far, 1));
+    });
+  });
+
+  it('all that is seen up them and down them is drawn', () => {
+    eachWell(({ castle, see, sight }, well) => {
+      const { storeys } = castle.dressed;
+      let seenDown = 0;
+      const eyes: [number, number, number][] = [];
+      for (let k = 0; k < 24; k++) for (const [away, feet] of [[0.8, 0], [1.4, 0], [2.6, 0], [4, 0], [0.3, -2], [1.2, -2], [2.4, -2]]) {
+        const [x, y] = [well.at[0] + away * Math.cos((k * Math.PI) / 12 + 0.05), well.at[1] + away * Math.sin((k * Math.PI) / 12 + 0.05)];
+        const here = storeys.at(feet === 0 ? 1 : 0, storeys.cellAt(x, y));
+        // Not in a wall.
+        if (typeof here === 'object' && here.id === (feet === 0 ? well.court : well.room) && !castle.level.nearest(x, -y, feet + 0.3, feet + 0.85, BODY_RADIUS)) eyes.push([x, y, feet]);
+      }
+      // From a walk or a window high over the court.
+      for (const feet of [2, 4, 8]) eyes.push([well.at[0] + 1.6, well.at[1] + 0.3, feet]);
+      for (const [x, y, feet] of eyes) {
+        const { rooms, outside } = sight.from(x, y, feet, feet + EYE_HEIGHT);
+        for (let i = 0; i < 300; i++) {
+          // At the well's mouth and a little round it, from corner to corner.
+          const [tx, ty] = [well.at[0] + ((i % 20) / 19 - 0.5) * 1.6, well.at[1] + (Math.floor(i / 20) / 14 - 0.5) * 1.6];
+          const hit = see([x, y, feet + EYE_HEIGHT], [tx - x, ty - y, -feet - EYE_HEIGHT]);
+          if (!hit || hit.owner === 'outside') expect(outside, `${x} ${y} ${feet}`).toBe(true);
+          else {
+            expect(rooms.has(hit.owner), `${hit.owner} from ${x} ${y} ${feet}`).toBe(true);
+            if (feet >= 0 && hit.owner === well.room) seenDown++;
+          }
+        }
+      }
+      expect(seenDown).toBeGreaterThan(100);
+    });
+  });
 });

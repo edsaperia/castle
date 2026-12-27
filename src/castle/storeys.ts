@@ -65,6 +65,9 @@ export interface SunkenCell {
   readonly steps?: { readonly door: Side; readonly foot: Side };
 }
 
+/** A place, and eight round it. */
+const ROUND = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+
 /** The side that steps go down from, and the opposite one. */
 function stepsFrom({ sides, centre: [x, y] }: PlanCell, edge: readonly [Point, Point]): { door: Side; foot: Side } {
   const opposite = edge.map(([ex, ey]): Point => [2 * x - ex, 2 * y - ey]) as [Point, Point];
@@ -159,7 +162,7 @@ export class Storeys {
 
   /** Whether there is a room right under the ground at a place, or within a little of it. */
   isOverRoom([x, y]: Point, near = 0.1): boolean {
-    return this.lowest < 1 && [[near, near], [near, -near], [-near, near], [-near, -near]].some(([dx, dy]) => this.fillings.has(`0 ${this.cellAt(x + dx, y + dy)}`));
+    return this.lowest < 1 && ROUND.some(([dx, dy]) => this.fillings.has(`0 ${this.cellAt(x + dx * near, y + dy * near)}`));
   }
 
   /** The highest floor a room rises to here. */
