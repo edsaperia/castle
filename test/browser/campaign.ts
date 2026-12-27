@@ -55,19 +55,23 @@ async function setOff() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 const now = () => page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, isOffered: heist.offer !== undefined, isInMinigame: minigames.isPlaying }; }) as Promise<{ beat: number; state: string; isOffered: boolean; isInMinigame: boolean }>;
-/** Puts the player at the end of a beat, and plays what is in the way of it, until it is over or the offer is made. */
+/** Plays the minigame under way to its end. The guards' rounds take their time, and longer on a slow machine. */
+async function playGame() {
+  if (await letBatIn(page)) return 'glide';
+  const name = await page.evaluate(() => ((window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot')) as string;
+  await playOut(page);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 300_000 });
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+  return name;
+}
+/** Plays a beat of a round, or somebody's way out, until it is over. The last of a round ends at the offer. */
 async function doBeat(i: number) {
   for (const end = Date.now() + limit.timeout; Date.now() < end;) {
     await skipChange(page);
-    const { beat, state, isOffered, isInMinigame } = await now();
+    const { beat, state, isOffered } = await now();
     if (beat > i || state !== 'running' || isOffered) return;
-    if (!isInMinigame) {
-      await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
-      await page.waitForTimeout(200);
-    } else if (!await letBatIn(page)) {
-      await playOut(page);
-      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-    }
+    if (await playBeat(page, i, true) === 'minigame') await playGame();
   }
   assert.fail(`beat ${i} is never over`);
 }
@@ -124,12 +128,13 @@ try {
   await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.story?.freed), true, 'Mouse is out of the jail');
   assert.equal(await page.getAttribute('.tavern-stars span', 'aria-label'), '1 of 3 stars');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
   assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
-  step('leaving after the first round wins the castle, with one star, which is kept');
+  step('Mouse is let out of the jail, and leaving after that first round wins the castle, with one star, which is kept');
 
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
   await page.waitForSelector('#map svg', limit);
@@ -197,15 +202,8 @@ try {
         }
       }
       while (await playBeat(page, i) === 'minigame') {
-        if (await letBatIn(page)) { played.push('glide'); continue; }
-        const name = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot') as string;
-        if (name === 'evade') await picture(`${id}-guards`);
-        await playOut(page);
-        played.push(name);
-        // The guards' rounds take their time, and longer on a slow machine.
-        await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 3; });
-        await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 200_000 });
-        await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+        if (beats[i].game === 'evade') await picture(`${id}-guards`);
+        played.push(await playGame());
       }
     }
     await getOut();
