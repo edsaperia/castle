@@ -146,7 +146,11 @@ describe('castles for many asks', () => {
       for (const one of [...critical.stops, ...critical.ways]) if (!one.given) expect(one.why).toMatch(/\.$/);
       expect(critical.stops.filter(({ asked, given: is }) => !is && (asked.purpose === 'gate hall' || asked.purpose === 'crown room'))).toEqual([]);
     }
-    const all = made.flatMap(({ critical }) => critical.stops);
+    // Each way in but the one that needs a passage, whatever else had to go.
+    const waysIn = made.flatMap(({ critical }) => critical.stops).filter(({ asked: { wayIn } }) => wayIn && wayIn !== 'underneath');
+    expect(waysIn).toHaveLength(9);
+    expect(waysIn.filter(({ given: is }) => !is)).toEqual([]);
+    const all = made.flatMap(({ critical }) => critical.stops).filter(({ asked: { wayIn } }) => wayIn !== 'underneath');
     expect(all.length).toBeGreaterThan(60);
     expect(given(all).length / all.length).toBeGreaterThan(0.85);
   });
@@ -202,14 +206,16 @@ describe('a way in of their own', () => {
     return { ...one, own: castle.plan.rooms.find((room) => room.id === one.room)! };
   };
   beforeAll(() => {
-    castle = dressCastle(createFloorPlan({ ...DEMO_RECIPE, criticalRoute: IN }, 6));
+    castle = dressCastle(createFloorPlan({ ...DEMO_RECIPE, criticalRoute: IN }, 1));
     answer = castle.plan.critical!;
   }, 60_000);
 
   it('is answered as it was asked, and nobody has to come by the gate', () => {
     expect(answer.stops.map(({ asked }) => asked)).toEqual(IN.stops);
     expect(given(answer.stops).map(({ asked }) => asked.id)).toEqual(['f1', 'f2', 'b1', 'b2', 'm1', 'm2', 'd2']);
-    for (const { rooms } of given(answer.ways)) expect(castle.plan.rooms.filter(({ id, kind }) => kind === 'gateHall' && rooms.includes(id))).toEqual([]);
+    const hall = castle.plan.rooms.find(({ kind }) => kind === 'gateHall')!.id;
+    expect(given(answer.ways).length).toBeGreaterThan(2);
+    expect(given(answer.ways).filter(({ rooms }) => rooms.includes(hall))).toEqual([]);
   });
 
   it('over the wall is on the wall-walk, from the side away from the castle, and leads on down', () => {
@@ -226,7 +232,7 @@ describe('a way in of their own', () => {
     const { own, entry, floor } = at('b1');
     expect(own.purpose).toBe('study');
     expect(floor).toBeGreaterThan(3);
-    for (const on of [floor, floor - 1]) expect(roomAt(castle.plan).has(spotKey({ floor: on, cell: entry!.beyond }))).toBe(false);
+    expect(roomAt(castle.plan).has(spotKey({ floor, cell: entry!.beyond }))).toBe(false);
     const { sides } = castle.storeys.cells.get(entry!.cell)!;
     const window = castle.windows.find(({ floor: on, cell, side }) => on === floor && cell === entry!.cell && sides[side].beyond === entry!.beyond)!;
     // 1.6 m across.

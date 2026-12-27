@@ -113,7 +113,7 @@ Ed (2026-12-26): "You can pick up the crown, which puts it on your head."
 - Starting again, or being caught by a guard, sends it back to its stand, whether it was worn or held. Where it was put
   down, it stays.
 - In **third person** it sits on the fox's head between the ears, at 40% of its size on the stand (18 cm across), on the
-  fox's `head` attachment (`src/player/foxModel.ts`). In **first person** it sits round the eye as a crown on a head would,
+  fox's `head` attachment (`src/crew/figure.ts`). In **first person** it sits round the eye as a crown on a head would,
   so only a thin gold sliver of its band's front shows at the top of the view, wherever the player looks.
 - While it is on its stand the castle draws its own crown there. Once it is taken, the castle's is hidden
   (`playStage.crownOnStand`) and the prototypes draw it wherever it is.

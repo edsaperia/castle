@@ -396,7 +396,7 @@ class TopologyMaker {
       places: [...drafts].map((place): Place => ({ id: id(place), kind: place.kind, floor: place.floor, ...(place.stop ? { stop: place.stop } : {}) })),
       connections,
       paths: paths.map((path) => path.map(id)),
-      ...(this.crew.size > 0 ? { crew: [...this.crew].map(([path, { who, from, to }]) => ({ who, path, from, to })) } : {}),
+      ...(this.crew.size > 0 ? { crew: [...this.crew].map(([path, { who, from, to, isOverWall }]) => ({ who, path, from, to, ...(isOverWall ? { isOverWall } : {}) })) } : {}),
       ...(this.climbs.length > 0 ? { stairwells: this.climbs } : {}),
       ...(this.descents.length > 0 ? { descents: this.descents.filter(({ path }) => !this.mirrored || path < this.twinPath(path)).map(({ path, floor, upper, lower }) => ({ path, floor, upper: upper.map(id), lower: lower.map(id) })) } : {}),
       mirror: this.mirrored ? Object.fromEntries([...drafts].map((place) => [id(place), id(place.twin)])) : null,

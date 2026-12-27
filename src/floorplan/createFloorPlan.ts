@@ -116,6 +116,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     return full;
   }, 0);
   const effort = { left: searches };
+  let spare: FloorPlan | undefined;
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
     const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
@@ -124,13 +125,19 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)) } };
     const topology = createTopology(own, seed);
     try {
-      for (let attempt = 0; attempt < (round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
+      for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
         const plan = tryFloorPlan(own, topology, seed, { radius, edge }, attempt + round * TRIES_OF_MUSTS, effort);
-        if (plan && (!canCross(recipe) || findCrossings(plan).length > 0)) return withAnswer(plan, topology);
+        if (!plan || (canCross(recipe) && findCrossings(plan).length === 0)) continue;
+        const answered = withAnswer(plan, topology);
+        // Such as a room to come into from above that has been built round since. The cellar's passage no try can bring.
+        const isShort = answered.critical!.stops.some(({ given, asked: { id, rank, wayIn } }) => !given && rank === 'must' && wayIn !== 'underneath' && !dropped.has(id));
+        if (!isShort) return answered;
+        spare ??= answered;
       }
     } catch (error) {
       if (!(error instanceof OutOfEffort)) throw error;
     }
+    if (spare) return spare;
     if (effort.left <= 0) break;
     for (const { id, purpose } of leastFirst.filter(({ rank }) => rank === leastFirst[0].rank).slice(0, GIVEN_UP[Math.min(round, GIVEN_UP.length - 1)])) drop(id, `The castle had no space for the ${purpose} with all the rest.`);
   }
@@ -192,8 +199,10 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const isHalf = topology.mirror !== null;
     // They keep their walls for what they are for, and have no more doors than the way needs.
     const closed = new Set(topology.places.flatMap(({ id, stop }) => (stop ? [id] : [])));
+    const onWall = topology.crew?.find(({ isOverWall }) => isOverWall);
+    const fromWall = onWall && new Set(topology.paths[onWall.path].slice(1, -1));
     const fillWhole = () => {
-      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed };
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
       const undo = building.remember();
       for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
         try {

@@ -6,6 +6,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheGate, behind, lateness, startClock, tick, type Clock } from '../src/heist/clock';
 import { makePlan } from '../src/heist/makePlan';
+import { FEATURES } from '../src/castle/features';
 import { followWay } from '../src/heist/following';
 import { floorName, nameRooms } from '../src/heist/places';
 import { guessesOf, roomMap, roomsOf } from '../src/heist/stages';
@@ -97,16 +98,18 @@ beforeAll(() => {
   });
 }, 120_000);
 
+/** Checks one castle's heist, and says which it was if it fails. */
+const of = (heist: Heist, check: (heist: Heist) => void) => {
+  try {
+    check(heist);
+  } catch (error) {
+    (error as Error).message = `${JSON.stringify(heist.dressed.plan.recipe)}, seed ${heist.dressed.plan.seed}: ${(error as Error).message}`;
+    throw error;
+  }
+};
 const each = (check: (heist: Heist) => void) => {
   expect(heists).toHaveLength(CASTLES.length);
-  for (const heist of heists) {
-    try {
-      check(heist);
-    } catch (error) {
-      (error as Error).message = `${JSON.stringify(heist.dressed.plan.recipe)}, seed ${heist.dressed.plan.seed}: ${(error as Error).message}`;
-      throw error;
-    }
-  }
+  for (const heist of heists) of(heist, check);
 };
 
 describe('a plan for a castle', () => {
@@ -120,6 +123,25 @@ describe('a plan for a castle', () => {
       expect(new Set(plan.beats.map(({ where }) => where.room)).size).toBe(plan.beats.length);
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });
+  });
+
+  it('leads no way through the crown room before the crown’s own beat', () => {
+    each(({ dressed, graph, plan }) => {
+      const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
+      for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route), beat.words).not.toContain(crownRoom);
+    });
+  });
+
+  it('is made for a castle with no crown room, without the crown', () => {
+    const [{ dressed, graph, level }] = heists;
+    // The same castle, its top room taken for a plain chamber.
+    const { plan } = dressed.storeys;
+    const storeys = Object.create(dressed.storeys, { plan: { value: { ...plan, rooms: plan.rooms.map((room) => (room.kind === 'topRoom' ? { ...room, kind: 'chamber' } : room)) } } });
+    const crownless = { ...dressed, storeys };
+    const made = makePlan(crownless, graph, level);
+    expect(made.beats.length).toBeGreaterThanOrEqual(3);
+    expect(made.beats.some(({ item }) => item?.kind === 'Crown')).toBe(false);
+    expect(checkPlan(made, crownless, graph, level)).toEqual([]);
   });
 
   it('is the same for the same castle, and another for another', () => {
@@ -178,8 +200,10 @@ function walkTo(level: Level, player: Player, x: number, z: number, near: number
 }
 
 describe('a plan', () => {
-  it('can be carried out by a walker who never runs, within every beat’s target', () => {
-    each(({ level, graph, plan }) => {
+  // A castle to each test: on CI, all of them walked in one come near the time a test may take.
+  it.each(CASTLES.map((_, i) => i))('can be carried out by a walker who never runs, within every beat’s target: castle %i', (castle) => {
+    of(heists[castle], ({ level, graph, plan }) => {
+      expect(plan.beats.length).toBeGreaterThan(0);
       const [startAt] = plan.beats[0].route.path;
       let player: Player = { ...placePlayer(graph.x[startAt], graph.height[startAt], -graph.y[startAt]), standing: true };
       plan.beats.forEach((beat, i) => {
@@ -199,6 +223,14 @@ describe('a plan', () => {
         expect(seconds, `beat ${i + 1}: ${beat.words}`).toBeLessThanOrEqual(beat.target);
       });
     });
+  });
+});
+
+describe('the crown, once taken', () => {
+  it('is hidden by the heist after the prototypes have put it back, picture by picture: their order in the list', () => {
+    const names = FEATURES.map(({ name }) => name);
+    expect(names).toContain('prototypes');
+    expect(names.indexOf('heist')).toBeGreaterThan(names.indexOf('prototypes'));
   });
 });
 

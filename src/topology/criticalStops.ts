@@ -55,6 +55,7 @@ export interface CrewPath {
   from: number;
   to: number;
   startsAtGate: boolean;
+  isOverWall: boolean;
   endsAtCrown: boolean;
   /** For each second way: the stops at its two ends, as they stand on the path. None is the gate hall's end of it, or the top room's. */
   loops: { before: string | null; after: string | null }[];
@@ -80,6 +81,6 @@ export function crewPaths({ stops, ways }: CriticalRoute, floors: number): CrewP
       return { before: before.purpose === 'gate hall' ? null : before.id, after: after.purpose === 'crown room' ? null : after.id };
     });
     const [lowest, highest] = [Math.min(...at), Math.max(...at)];
-    return { who, stops: rooms.map(({ stop, floor }) => ({ stop, floor })), from: lowest, to: highest, startsAtGate, endsAtCrown, loops };
+    return { who, stops: rooms.map(({ stop, floor }) => ({ stop, floor })), from: lowest, to: highest, startsAtGate, isOverWall: own.some(({ purpose }) => purpose === 'wall-walk'), endsAtCrown, loops };
   });
 }

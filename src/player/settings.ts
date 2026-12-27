@@ -9,12 +9,14 @@ export interface ControlSettings {
   isUpInverted: boolean;
   /** Whether the player sees from the fox's eyes or from behind it. */
   view: ViewKind;
+  /** Which of the crew the player is seen as: a name in src/crew/crew.ts, where any other is the fox. */
+  playAs: string;
 }
 
 export type ViewKind = 'first' | 'third';
 export const VIEWS: readonly ViewKind[] = ['first', 'third'];
 
-export const DEFAULT_SETTINGS: Readonly<ControlSettings> = { look: 1, move: 1, isUpInverted: false, view: 'third' };
+export const DEFAULT_SETTINGS: Readonly<ControlSettings> = { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' };
 /** What the sliders can be set to. A stick less sensitive than this would not fit in its corner. */
 export const LIMITS = { look: [0.25, 3], move: [0.7, 2] } as const;
 
@@ -29,12 +31,13 @@ export function readSettings(store: Store): ControlSettings {
   } catch {
     // A private window may keep nothing, and what is kept may be anything.
   }
-  const { look, move, isUpInverted, view } = (typeof kept === 'object' && kept ? kept : {}) as Record<string, unknown>;
+  const { look, move, isUpInverted, view, playAs } = (typeof kept === 'object' && kept ? kept : {}) as Record<string, unknown>;
   const within = (value: unknown, name: keyof typeof LIMITS) =>
     (typeof value === 'number' && Number.isFinite(value) ? Math.min(LIMITS[name][1], Math.max(LIMITS[name][0], value)) : DEFAULT_SETTINGS[name]);
   return {
     look: within(look, 'look'), move: within(move, 'move'), isUpInverted: isUpInverted === true,
     view: VIEWS.includes(view as ViewKind) ? (view as ViewKind) : DEFAULT_SETTINGS.view,
+    playAs: typeof playAs === 'string' ? playAs : DEFAULT_SETTINGS.playAs,
   };
 }
 

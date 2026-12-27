@@ -46,7 +46,7 @@ export interface Topology {
    */
   descents?: { path: number; floor: number; upper: string[]; lower: string[] }[];
   /** Only with a critical route: whose each path is, and the floors that their part of it goes over. */
-  crew?: { who: string; path: number; from: number; to: number }[];
+  crew?: { who: string; path: number; from: number; to: number; /** Whether they come in over the wall. */ isOverWall?: boolean }[];
   /** Only with a symmetry about the castle's middle. */
   round?: RoundTopology;
 }

@@ -43,6 +43,8 @@ export interface Filling {
   within?: ReadonlySet<number>;
   /** Places whose rooms no other room is to open from: the stops of a critical route. */
   closed?: ReadonlySet<string>;
+  /** Places of the path that somebody comes to over the wall: the wall-walk opens from its rooms, or from those that open from them, if it can. */
+  fromWall?: ReadonlySet<string>;
   /** Leaves the routes' corridors as they are: they have been given their rooms already. */
   keepsCorridors?: boolean;
 }
@@ -52,7 +54,7 @@ export interface Filling {
  * reached and no new way round is made. Ground that is not built on becomes courtyards. In a building with a symmetry
  * each is done together with its images.
  */
-export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', keepsCorridors = false, closed }: Filling, rng: Rng): void {
+export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', keepsCorridors = false, closed, fromWall }: Filling, rng: Rng): void {
   building.endReserve();
   const { lattice, floors } = building;
   const cells = Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => building.inside[cell] && (!within || within.has(cell)));
@@ -414,6 +416,12 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
     const here = building.rooms.flatMap((room, index) => (room.floor === floor ? [index] : []));
     const waiting = new Set(here.filter((index) => (index >= first || building.unhung.has(index)) && !arrivals.has(index) && building.rooms[index].kind !== 'stairTower'));
     const ways: { score: number; from: number; to: number }[] = [];
+    /** Rooms on the path that somebody comes to over the wall, and what opens from them. */
+    const onTheirPath = new Set(fromWall ? here.filter((index) => {
+      const { place, connection } = building.rooms[index];
+      return place !== null ? fromWall.has(place) : connection !== null && fromWall.has(connection.from) && fromWall.has(connection.to);
+    }) : []);
+    const lateFor = (index: number, to: number) => (fromWall && building.rooms[building.owner[floor][to]].kind === 'wallWalk' && !onTheirPath.has(index) ? 20 : 0);
     const lookFrom = (index: number) => {
       const rank = HANGS_FROM[building.rooms[index].kind];
       if (rank === undefined || closed?.has(building.rooms[index].place ?? '')) return;
@@ -421,7 +429,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       const isLast = building.lowest > 1 && building.towers.some(({ climb }) => climb.landing === building.rooms[index].cells[0]);
       for (const from of building.rooms[index].cells) {
         for (const to of lattice.neighbours[from]) {
-          if (to >= 0 && waiting.has(building.owner[floor][to])) ways.push({ score: rank + (isLast ? 9 : 0) + rng(), from, to });
+          if (to >= 0 && waiting.has(building.owner[floor][to])) ways.push({ score: rank + (isLast ? 9 : 0) + lateFor(index, to) + rng(), from, to });
         }
       }
     };
@@ -436,6 +444,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       for (const image of new Set(building.withImages([to]).map((cell) => building.owner[floor][cell]))) {
         waiting.delete(image);
         building.unhung.delete(image);
+        if (onTheirPath.has(building.owner[floor][from])) onTheirPath.add(image);
         lookFrom(image);
       }
     }

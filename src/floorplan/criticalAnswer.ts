@@ -179,7 +179,9 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const not = (why: string) => ({ asked: way, given: false as const, why });
     const [from, to] = [found.get(way.from), found.get(way.to)];
     if (!from || !to) return not('One of its two stops was not given.');
-    const first = graph.way(from.id, to.id);
+    // Whoever doesn't come by the gate keeps out of its hall, if there is another way.
+    const guarded = new Set([from, to].includes(gateHall) ? [] : [gateHall.id]);
+    const first = graph.way(from.id, to.id, guarded) ?? graph.way(from.id, to.id);
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
     // Down from the wall, or up, is however high the wall is.
@@ -194,7 +196,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     });
     if (!way.second) return { asked: way, given: true, ...first };
     // A room with one way in is come to through the same room by either.
-    const shut = new Set(first.rooms.slice(1, -1));
+    const shut = new Set([...first.rooms.slice(1, -1), ...guarded]);
     for (const [end, beside] of [[from, first.rooms[1]], [to, first.rooms.at(-2)!]] as const) if (new Set(graph.next.get(end.id)!.map(({ room }) => room)).size === 1) shut.delete(beside);
     const second = graph.way(from.id, to.id, shut);
     const answer = !second || first.rooms.length <= 2 ? { given: false as const, why: 'There is no second way that shares no room with the first.' }

@@ -1,4 +1,12 @@
 /* A heist's plan as a timeline: each beat a bar as long as its target, then the beats in words. */
+/* It does not use style.css, which is for pages that are one picture and never scroll. */
+body {
+  margin: 0;
+  background: #cfd6da;
+  font: 16px/1.2 system-ui, sans-serif;
+  color: #2f2b26;
+}
+
 main {
   max-width: 980px;
   margin: 0 auto;
@@ -19,6 +27,8 @@ h1 {
 
 #seed {
   width: 8em;
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 #status {
