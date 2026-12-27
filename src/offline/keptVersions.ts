@@ -1,7 +1,8 @@
 // What the browser keeps of the site for use with no connection.
+import { SITE } from '../site/site';
 import { versionOf } from './updates';
 
-const PREFIX = 'castle ';
+const PREFIX = SITE.cachePrefix;
 const canKeep = () => 'serviceWorker' in navigator && 'caches' in window;
 /** Each version kept, oldest first, and whether it has a file, by its whole address. */
 const versionsWith = async (file: string) => Promise.all((await caches.keys()).filter((name) => name.startsWith(PREFIX)).map(

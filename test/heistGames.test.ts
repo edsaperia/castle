@@ -6,6 +6,8 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { withGames } from '../src/heist/games';
+import { findBatFlight, startsFlown, withFlight, type BatFlight } from '../src/heist/batFlight';
+import { parOf as parOfGlide } from '../src/minigames/glide/glide';
 import { findOpeningClimb } from '../src/heist/openingClimb';
 import type { Plan } from '../src/heist/plan';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
@@ -82,5 +84,51 @@ describe('the minigames in a heist', () => {
       expect(route.length).toBeLessThan(first.route.length + 10);
     });
     it('is the same again', () => expect(search().climb.holds).toEqual(search().climb.holds));
+  });
+
+  describe('the flight that the bat’s first scene begins with', () => {
+    let flight: BatFlight;
+    const bat = () => told.starts!.find(({ who }) => who === 'bat')!;
+    const first = (of: Plan) => of.beats.find(({ who }) => who === 'bat')!;
+    beforeAll(() => {
+      const looking = findBatFlight({ dressed, level }, graph, bat(), 16);
+      for (;;) {
+        const { done, value } = looking.next();
+        if (!done) continue;
+        flight = value!;
+        return;
+      }
+    });
+
+    it('comes in at a window that the bat can walk on from, about as far as the plan had it', () => {
+      const { inside, room } = flight.glide.course.window;
+      const [start] = startsFlown([{ ...bat(), at: { x: 99, y: 0, z: 99 } }], flight, graph);
+      expect(start.where.room).toBe(room);
+      expect(start.at).toEqual({ x: inside.x, y: inside.y, z: inside.z });
+      expect(Math.hypot(graph.x[start.node] - inside.x, graph.y[start.node] + inside.z)).toBeLessThan(1);
+      const flown = planFromAnswer(dressed, graph, level, startsFlown(told.starts!, flight, graph))!.plan;
+      expect(flown.beats.length).toBe(told.beats.length);
+      expect(flown.beats.map(({ where }) => where)).toEqual(told.beats.map(({ where }) => where));
+      // 80 m further at most.
+      expect(first(flown).route.length).toBeLessThan(first(told).route.length + 41);
+      expect(checkPlan(flown, dressed, graph, level)).toEqual([]);
+    });
+
+    it('is on the bat’s first beat alone, which has its time as well, at the round of the heist', () => {
+      const flown = withFlight(told, flight);
+      const own = first(flown);
+      expect(own.comesIn).toEqual({ name: 'glide', round: own.round, seed: 16 });
+      expect(own.target - first(told).target).toBe(parOfGlide(flight.glide));
+      expect(flown.beats.filter(({ comesIn }) => comesIn)).toHaveLength(1);
+      expect(flown.beats.filter((beat, i) => beat !== told.beats[i])).toHaveLength(1);
+    });
+
+    it('leaves the bat where the plan has it when the window is too far off to walk from', () => {
+      expect(startsFlown(told.starts!, { ...flight, node: undefined }, graph)).toEqual(told.starts);
+    });
+
+    it('has none in a plan without the bat', () => {
+      expect(findBatFlight({ dressed, level }, graph, undefined, 16).next()).toEqual({ done: true, value: undefined });
+    });
   });
 });
