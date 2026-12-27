@@ -217,40 +217,46 @@ describe('the castle’s courts and forecourts', () => {
     for (const count of [...Object.values(stood), ...Object.values(met)]) expect(count).toBeGreaterThanOrEqual(4);
   });
 
-  it('let the player get from every door of a court to every other, past the real stone and leaves', () => {
+  /** Each court on the ground, with the middles of its doors, for the courts with two doors or more. */
+  const courtsWithDoors = ({ plan }: DressedCastle) => plan.rooms.filter(({ kind, floor }) => kind === 'courtyard' && floor === 1).map((room) => ({
+    room,
+    ways: plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.filter((id) => room.cells.includes(id)).length === 1).map(({ edge: [p, q] }) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const),
+  })).filter(({ ways }) => ways.length > 1);
+
+  it('stand in courts with doors enough between them to be a test of the way through', () => {
+    expect(castles).toHaveLength(6);
+    expect(castles.flatMap(courtsWithDoors).flatMap(({ ways }) => ways).length).toBeGreaterThan(60);
+  });
+
+  // A test for each castle, for each to have vitest's own time for one.
+  it.each([0, 1, 2, 3, 4, 5])('let the player get from every door of a court to every other, past the real stone and leaves: castle %i', (index) => {
     /** Whether a player's body fits with its middle there, on the ground: 0.125 wide, from a step's height, 0.2, up to 0.875. */
     const fits = (level: Level, x: number, y: number) => level.nearest(x, -y, 0.2, 0.875, 0.125) === undefined;
-    let checked = 0;
-    each(castles, (castle) => {
-      const level = createMeshLevel(castleSolids(castle));
-      const { storeys, plan } = castle;
-      for (const room of plan.rooms.filter(({ kind, floor }) => kind === 'courtyard' && floor === 1)) {
-        const ways = plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.filter((id) => room.cells.includes(id)).length === 1).map(({ edge: [p, q] }) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as const);
-        if (ways.length < 2) continue;
-        const key = (i: number, j: number) => `${i},${j}`;
-        const step = 0.1;
-        const seen = new Set<string>();
-        const next = [[Math.round(ways[0][0] / step), Math.round(ways[0][1] / step)]];
-        seen.add(key(next[0][0], next[0][1]));
-        while (next.length) {
-          const [i, j] = next.pop()!;
-          for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-            if (seen.has(key(a, b))) continue;
-            const [x, y] = [a * step, b * step];
-            // Only through this court itself, or in the thickness of its doors.
-            if (storeys.at(1, storeys.cellAt(x, y)) !== room && ways.every((way) => Math.hypot(way[0] - x, way[1] - y) > 0.3)) continue;
-            if (!fits(level, x, y)) continue;
-            seen.add(key(a, b));
-            next.push([a, b]);
-          }
-        }
-        for (const [x, y] of ways) {
-          checked++;
-          if (!seen.has(key(Math.round(x / step), Math.round(y / step)))) throw new Error(`in ${room.id}, no way from the door at ${ways[0]} to the one at ${[x, y]}`);
+    const castle = castles[index];
+    const level = createMeshLevel(castleSolids(castle));
+    const { storeys } = castle;
+    for (const { room, ways } of courtsWithDoors(castle)) {
+      const key = (i: number, j: number) => `${i},${j}`;
+      const step = 0.1;
+      const seen = new Set<string>();
+      const next = [[Math.round(ways[0][0] / step), Math.round(ways[0][1] / step)]];
+      seen.add(key(next[0][0], next[0][1]));
+      while (next.length) {
+        const [i, j] = next.pop()!;
+        for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+          if (seen.has(key(a, b))) continue;
+          const [x, y] = [a * step, b * step];
+          // Only through this court itself, or in the thickness of its doors.
+          if (storeys.at(1, storeys.cellAt(x, y)) !== room && ways.every((way) => Math.hypot(way[0] - x, way[1] - y) > 0.3)) continue;
+          if (!fits(level, x, y)) continue;
+          seen.add(key(a, b));
+          next.push([a, b]);
         }
       }
-    });
-    expect(checked).toBeGreaterThan(60);
+      for (const [x, y] of ways) {
+        if (!seen.has(key(Math.round(x / step), Math.round(y / step)))) throw new Error(`in ${room.id}, no way from the door at ${ways[0]} to the one at ${[x, y]}`);
+      }
+    }
   });
 
   it('are met as solid things, but for the paths', () => {
