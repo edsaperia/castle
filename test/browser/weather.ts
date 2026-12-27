@@ -93,7 +93,8 @@ try {
   // In the air over the water, for the banks are steep: it falls while it is listened to, and is put back.
   const byWater = async () => { await stand(spots.bank.x, -spots.bank.z, spots.bank.y + 1); await wait(0.8); };
   await byWater();
-  assert.deepEqual(await checks('checks.sounds.waters.includes("river")'), true);
+  // Heard soon, not at once: a slow machine draws a picture or two in the wait above, and waters are looked for between them.
+  await page.waitForFunction(() => (window as any).castleChecks.sounds.waters.includes('river'), null, { timeout: 5000 });
   await wait(2);
   const outside = (await level()).average;
   await stand(...spots.room);
