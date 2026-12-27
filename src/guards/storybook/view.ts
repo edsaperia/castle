@@ -7,6 +7,7 @@ import { shadowDisc } from '../../crew/figure';
 import type { Pose } from '../../crew/motion';
 import { createModelFigure } from '../../crew/storybook/modelFigure';
 import type { Model } from '../../crew/storybook/readModel';
+import { hangingBar } from '../../props/hangingBar';
 import type { HouseName } from '../../houses';
 import type { Surface } from '../../materials/surface';
 import { METRES_PER_UNIT, metres } from '../../scale';
@@ -54,8 +55,9 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
     shader.fragmentShader = `uniform float byLantern;\nvarying float vShines;\n${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.42) * byLantern + vec3(1.0, 0.62, 0.2) * vShines;');
   };
   material.customProgramCacheKey = () => 'guard by his lantern';
+  const shadow = shadowDisc(metres(0.95));
   // He is moved by his clips alone, so nothing else of an animal is asked of him.
-  const figure = createModelFigure({ name: 'guard', tailDroop: 0 } as Animal, model, material, shadowDisc(metres(0.95)));
+  const figure = createModelFigure({ name: 'guard', tailDroop: 0 } as Animal, model, material, shadow);
   const { bones } = figure;
   figure.mesh.geometry.setAttribute('shines', new THREE.BufferAttribute(glassOf(model), 1));
   const acting = createGuardActing(model, nth);
@@ -115,13 +117,19 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
       carry(seconds);
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
+      if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
+      else bones.keys.scale.setScalar(1);
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
       // Out of a pocket, or, for a peacock's tail, open.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
       bones.treat.scale.setScalar(Math.max(GONE, out * (2 - out)));
       material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
-      byLantern.value = body.hasLantern ? LANTERN_LIGHTS : 0;
+      byLantern.value = body.hasLantern || body.isByCandle ? LANTERN_LIGHTS : 0;
       figure.object.updateMatrixWorld(true);
+      // Under him, wherever a movement has taken him from his place, as to a stool.
+      bones.hips.getWorldPosition(p);
+      shadow.position.set(p.x, shadow.position.y, p.z);
+      shadow.updateMatrixWorld();
     },
     at: (bone, into) => bones[bone].getWorldPosition(into),
     dispose() {
@@ -143,6 +151,7 @@ export function createHouseGuardsView(count: number, tabard: Surface, house: Hou
   const glowing = new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffb54f, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const signs = MARKS.map(({ glyph, colour }) => new THREE.SpriteMaterial({ map: markTexture(glyph, colour), depthWrite: false, fog: false }));
   const made: { guard: HouseGuard; mark: THREE.Sprite; glow: THREE.Sprite }[] = [];
+  const bars = new Map<number, THREE.Mesh>();
   const at = new THREE.Vector3();
   let isGone = false;
   let last: number | undefined;
@@ -150,6 +159,7 @@ export function createHouseGuardsView(count: number, tabard: Surface, house: Hou
 
   const hideFrom = (first: number) => {
     for (const { guard, mark, glow } of made.slice(first)) guard.object.visible = mark.visible = glow.visible = false;
+    for (const [i, bar] of bars) if (i >= first) bar.visible = false;
   };
   return {
     object,
@@ -167,6 +177,15 @@ export function createHouseGuardsView(count: number, tabard: Surface, house: Hou
         }
         const { guard, mark, glow } = made[i];
         const seen = isSeen(body);
+        // Only its place is asked for: it is there whether he hangs from it or not.
+        if (body.bar) {
+          if (!bars.has(i)) bars.set(i, object.add(hangingBar()).children.at(-1) as THREE.Mesh);
+          const bar = bars.get(i)!;
+          bar.position.set(body.bar.x, body.bar.y, body.bar.z);
+          bar.rotation.y = body.bar.yaw;
+          bar.visible = isSeen({ ...body, ...body.bar });
+          (bar.material as THREE.MeshLambertMaterial).color.setScalar(lightOf({ ...body, ...body.bar }));
+        }
         guard.show(body, seconds, lightOf(body), seen);
         const sign = MARKS.findIndex(({ states }) => states.includes(body.state));
         mark.visible = seen && sign >= 0;
@@ -193,6 +212,10 @@ export function createHouseGuardsView(count: number, tabard: Surface, house: Hou
       isGone = true;
       plain.dispose();
       for (const { guard } of made) guard.dispose();
+      for (const bar of bars.values()) {
+        bar.geometry.dispose();
+        (bar.material as THREE.Material).dispose();
+      }
       for (const material of [glowing, ...signs]) {
         material.map?.dispose();
         material.dispose();

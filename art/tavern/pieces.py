@@ -1,9 +1,10 @@
 """The four carved pawns that stand on the plan between two scenes, and the four paws that draw on it, each with its own
-pencil: cut out of the crew's own model files, and rendered by themselves as the camera of the slanted table sees them.
+pencil: cut out of the crew's own model files, and rendered by themselves as the camera of the slanted table sees them. And
+what else is on it: a guard's pawn, a key that is handed on, and a coil of string for a rope let down.
 
     python art/tavern/pieces.py <folder> [--samples 64] [--only fox,mouse] [--out src/heist/scenes/pictures]
 
-It writes one picture with all eight on it, `pieces.webp`, and `src/heist/scenes/pieces.json`, which says where each is on
+It writes one picture with all of them on it, `pieces.webp`, and `src/heist/scenes/pieces.json`, which says where each is on
 it. Lengths are metres of the table; x is to the right, y goes away from the viewer and z is up.
 """
 import argparse
@@ -22,7 +23,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('folder')
 parser.add_argument('--samples', type=int, default=64)
 parser.add_argument('--only', default='fox,mouse,bat,dachshund')
-parser.add_argument('--parts', default='pawn,paw')
+parser.add_argument('--parts', default='pawn,paw,thing')
 parser.add_argument('--made', action='store_true', help='only puts together what has been rendered before')
 parser.add_argument('--out')
 args = parser.parse_args(sys.argv[1:])
@@ -48,6 +49,14 @@ PAWN = dict(wide=208, high=240, across=0.13)
 SIDE, FAR = dict(wide=704, high=392, across=0.88), dict(wide=368, high=592, across=0.46)
 CELLS = {'fox': SIDE, 'dachshund': SIDE, 'mouse': FAR, 'bat': FAR}
 AT = {'fox': (0, 0), 'dachshund': (0, 392), 'mouse': (704, 0), 'bat': (1072, 0)}
+
+# What lies or stands on the sheet besides, in the corner of the picture that the pawns leave: its cell, what it shows of the
+# table in metres across, where on the picture it goes, and where the place it is put at is in it, as shares from the lower left.
+THINGS = {
+    'guard': dict(PAWN, at=(832, 784), foot=(0.5, 0.2)),
+    'key': dict(wide=200, high=120, across=0.125, at=(1040, 784), foot=(0.5, 0.5)),
+    'coil': dict(wide=200, high=120, across=0.125, at=(1040, 904), foot=(0.5, 0.45)),
+}
 
 
 def linear(colour, dim=1.0):
@@ -282,19 +291,96 @@ def paw(name):
         turned(part, profile, material, 6).matrix_world = stick
 
 
+def tube(name, path, radius, material, sides=8, is_closed=False):
+    """A wire along a path."""
+    curve = bpy.data.curves.new(name, 'CURVE')
+    curve.dimensions, curve.bevel_depth, curve.bevel_resolution = '3D', radius, sides // 4
+    line = curve.splines.new('POLY')
+    line.points.add(len(path) - 1)
+    for point, place in zip(line.points, path):
+        point.co = (*place, 1)
+    line.use_cyclic_u = is_closed
+    curve.materials.append(material)
+    thing = bpy.data.objects.new(name, curve)
+    bpy.context.scene.collection.objects.link(thing)
+    return thing
+
+
+def box(low, high, material):
+    corners = [(x, y, z) for x in (low[0], high[0]) for y in (low[1], high[1]) for z in (low[2], high[2])]
+    return add('box', corners, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], material)
+
+
+def metal(name, colour, rough):
+    material = paint(name, colour, rough)
+    material.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0.75
+    return material
+
+
+def guard():
+    """Nobody's in particular: a plain knob of a head under a tall comb of a helmet, in dark wood."""
+    s = PAWN_HIGH
+    dark, steel = paint('dark', (0.1, 0.055, 0.035, 1), 0.5), metal('steel', (0.33, 0.35, 0.4, 1), 0.36)
+    turned('foot', [(0.27 * s, 0), (0.3 * s, 0.03 * s), (0.29 * s, 0.09 * s), (0.2 * s, 0.13 * s), (0.13 * s, 0.2 * s), (0.12 * s, 0.3 * s), (0.2 * s, 0.35 * s), (0.2 * s, 0.38 * s), (0.1 * s, 0.42 * s)], dark)
+    turned('ring', [(0.295 * s, 0.035 * s), (0.312 * s, 0.045 * s), (0.312 * s, 0.085 * s), (0.292 * s, 0.095 * s)], steel)
+    turned('head', [(0.1 * s, 0.4 * s), (0.19 * s, 0.47 * s), (0.22 * s, 0.58 * s), (0.2 * s, 0.76 * s)], dark)
+    turned('bowl', [(0.235 * s, 0.7 * s), (0.225 * s, 0.82 * s), (0.17 * s, 0.93 * s), (0.08 * s, s)], steel)
+    # Its brim, up at the front and at the back; and the comb over the top.
+    rounds = [(2 * math.pi * k / 24) for k in range(24)]
+    rim = lambda r, up: [(r * 0.86 * math.cos(a) * s, r * 1.25 * math.sin(a) * s, (0.69 + up * abs(math.sin(a)) ** 3) * s) for a in rounds]
+    turn = Matrix.Rotation(math.radians(38), 4, 'Z')
+    add('brim', rim(0.22, 0) + rim(0.35, 0.17), [(k, (k + 1) % 24, 24 + (k + 1) % 24, 24 + k) for k in range(24)], steel).matrix_world = turn
+    arch = [math.pi * k / 12 for k in range(13)]
+    side = lambda x, r: [(x * s, -r * 1.02 * math.cos(a) * s, (0.79 + r * 1.3 * math.sin(a)) * s) for a in arch]
+    comb = side(-0.022, 0.24) + side(0.022, 0.24)
+    add('comb', comb, [tuple(range(13)), tuple(range(25, 12, -1))] + [(k, k + 13, k + 14, k + 1) for k in range(12)], steel).matrix_world = turn
+
+
+def key():
+    """An old one, of brass, lying across the sheet with its bit to the right."""
+    brass = metal('brass', (0.78, 0.5, 0.14, 1), 0.3)
+    r, z = 0.0032, 0.004
+    parts = [tube('shank', [(-0.018, 0, z), (0.043, 0, z)], r, brass), turned('stop', [(0.0052, -0.002), (0.006, 0), (0.0052, 0.002)], brass, 12), turned('collar', [(0.0045, -0.0015), (0.0055, 0), (0.0045, 0.0015)], brass, 12)]
+    parts[1].matrix_world, parts[2].matrix_world = (Matrix.Translation((x, 0, z)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') for x in (-0.017, 0.022))
+    # A bow of three rings.
+    for x, y in ((-0.025, 0.0095), (-0.025, -0.0095), (-0.037, 0)):
+        parts.append(tube('bow', [(x + 0.0082 * math.cos(a), y + 0.0082 * math.sin(a), z) for a in (2 * math.pi * k / 24 for k in range(24))], 0.0024, brass, is_closed=True))
+    for low, high in (((0.028, -0.017, 0.002), (0.0325, 0, 0.006)), ((0.036, -0.017, 0.002), (0.0405, 0, 0.006)), ((0.028, -0.0095, 0.002), (0.0405, 0, 0.006))):
+        parts.append(box(low, high, brass))
+    for part in parts:
+        part.matrix_world = Matrix.Rotation(math.radians(-24), 4, 'Z') @ part.matrix_world
+
+
+def coil():
+    """String, wound loosely, its end going off to be drawn by the page."""
+    hemp = paint('hemp', (0.62, 0.45, 0.24, 1), 0.9)
+    path = []
+    for k in range(150):
+        a, turn = k * 0.21, k * 0.21 / (2 * math.pi)
+        r = 0.0175 + 0.0035 * math.sin(turn * 2.4) + 0.001 * math.sin(a * 3)
+        path.append((r * math.cos(a) * 1.12, r * math.sin(a), 0.0022 + 0.0024 * turn * (0.75 + 0.25 * math.sin(a * 0.7))))
+    tube('string', path, 0.0019, hemp)
+
+
 # They look away from the viewer as their files have them.
 FACES, TIPPED = math.pi, math.radians(26)
 
 
 def foot_of(kind, name):
     """Where the place it stands on, or points at, is in its cell, as shares from the lower left."""
+    if kind == 'thing':
+        return THINGS[name]['foot']
     return (0.5, 0.2) if kind == 'pawn' else {'fox': (0.94, 0.14), 'mouse': (0.84, 0.1), 'dachshund': (0.06, 0.14), 'bat': (0.16, 0.1)}[name]
+
+
+def cell_of(kind, name):
+    return {'pawn': lambda: PAWN, 'paw': lambda: CELLS[name], 'thing': lambda: THINGS[name]}[kind]()
 
 
 def picture(kind, name):
     scene, camera = start()
-    cell, foot = PAWN if kind == 'pawn' else CELLS[name], foot_of(kind, name)
-    (pawn if kind == 'pawn' else paw)(name)
+    cell, foot = cell_of(kind, name), foot_of(kind, name)
+    {'guard': guard, 'key': key, 'coil': coil}[name]() if kind == 'thing' else (pawn if kind == 'pawn' else paw)(name)
     # A window of the slanted camera, with the place on the sheet at a set point in it.
     lens = camera.data
     lens.sensor_fit, lens.sensor_width = 'HORIZONTAL', 36
@@ -321,18 +407,20 @@ def faded(drawn):
 
 
 for kind in args.parts.split(',') if not args.made else []:
-    for name in args.only.split(','):
+    for name in THINGS if kind == 'thing' else args.only.split(','):
         picture(kind, name)
 
 if args.out:
     # All on one picture: the paws, and the pawns in a row under them.
     sheet = Image.new('RGBA', (SIDE['wide'] + 2 * FAR['wide'], 2 * SIDE['high'] + PAWN['high']))
-    places = {'wide': sheet.width, 'high': sheet.height, 'pawn': {}, 'paw': {}}
-    for i, name in enumerate(INKS):
-        for kind, cell, at in (('paw', CELLS[name], AT[name]), ('pawn', PAWN, (i * PAWN['wide'], 2 * SIDE['high']))):
-            drawn = faded(Image.open(os.path.join(args.folder, f'{kind}-{name}.png')).convert('RGBA').resize((cell['wide'], cell['high']), Image.LANCZOS))
-            sheet.paste(drawn, at)
-            places[kind][name] = {'at': at, 'size': [cell['wide'], cell['high']], 'across': cell['across'], 'foot': [round(foot_of(kind, name)[0] * cell['wide']), round((1 - foot_of(kind, name)[1]) * cell['high'])]}
+    places = {'wide': sheet.width, 'high': sheet.height, 'pawn': {}, 'paw': {}, 'thing': {}}
+    every = [one for i, name in enumerate(INKS) for one in (('paw', name, AT[name]), ('pawn', name, (i * PAWN['wide'], 2 * SIDE['high'])))]
+    for kind, name, at in every + [('thing', name, thing['at']) for name, thing in THINGS.items()]:
+        cell = cell_of(kind, name)
+        drawn = Image.open(os.path.join(args.folder, f'{kind}-{name}.png')).convert('RGBA').resize((cell['wide'], cell['high']), Image.LANCZOS)
+        # What lies flat has little shadow, and that within its cell.
+        sheet.paste(drawn if name in ('key', 'coil') else faded(drawn), at)
+        places[kind][name] = {'at': at, 'size': [cell['wide'], cell['high']], 'across': cell['across'], 'foot': [round(foot_of(kind, name)[0] * cell['wide']), round((1 - foot_of(kind, name)[1]) * cell['high'])]}
     sheet.save(os.path.join(args.out, 'pieces.webp'), quality=82, method=6)
     with open(os.path.join(SRC, 'heist/scenes/pieces.json'), 'w') as file:
         json.dump(places, file, indent=2)

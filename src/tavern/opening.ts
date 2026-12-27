@@ -101,6 +101,8 @@ const BLOWN_AT = 0.86;
 const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
+/** The share of a flight after which it comes in to the wall. */
+const LAST_OF_FLIGHT = 0.76;
 const BACK = 1.1;
 /** Seconds from the end of a heist to the table: at least so long, for the music has its last bars, and the last line is read; so long after all of the crew are away; and at most so long. */
 const HOME_AFTER = { end: 5, look: 0.2, most: 60 } as const;
@@ -415,8 +417,12 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   }
 
   const above = () => overhead(blueprint!, DIVE.tall / sheetScale(blueprint!));
-  /** A press while in the air goes straight to the end of it. */
-  const press = () => { if (stage === 'air') since = flight?.seconds ?? 0; };
+  /** A press while in the air goes on to the last of it, which shows where they are and where they are going; and another to its end. */
+  const press = () => {
+    if (stage !== 'air' || !flight) return;
+    const last = flight.seconds * LAST_OF_FLIGHT;
+    since = since < last ? last : flight.seconds;
+  };
   window.addEventListener('pointerdown', press);
   window.addEventListener('keydown', press);
   window.addEventListener('resize', () => menu?.refresh());

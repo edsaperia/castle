@@ -207,7 +207,11 @@ function into(guide: Guide, room: string, others: readonly string[] = [], door?:
 function intoFrom(guide: Guide, here: { room: string; floor: number }, to: string, door?: { x: number; y: number }): string {
   const exits = exitsOf(guide.storeys, here.room, here.floor, guide.graph);
   const toNext = exits.filter((exit) => exit.to === to);
-  return into(guide, to, exits.map((exit) => exit.to), toNext.length ? { ...nearestTo(toNext, door), floor: here.floor } : undefined);
+  const words = into(guide, to, exits.map((exit) => exit.to), toNext.length ? { ...nearestTo(toNext, door), floor: here.floor } : undefined);
+  // Two of a sort side by side: said the same twice, the second reads as if one had not got into the first.
+  const own = guide.names.get(here.room);
+  const isLikeThis = own !== undefined && [called(own, true), ...own.sights.map(({ words: seen }) => seen)].some((like) => words.endsWith(` ${like}`));
+  return isLikeThis ? words.replace(/ an? /, ' another ') : words;
 }
 
 /** Whether a straight line in plan stays inside a room on a floor, so that its far end can be seen: sampled along it. */
@@ -355,7 +359,10 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
     // by the way they face, so that turning never changes one into the other; and not by how near, which changes on the walk.
     const other = alike[1 - nth];
     const isInView = alike.every((one) => Math.abs(bearing(spot, facing, one)) < IN_VIEW && canSee(storeys, here.room, here.floor, spot, one));
-    if (isInView) return { which: bearing(spot, yawAlong(other.x - spot.x, other.y - spot.y), exit) > 0 ? 'left-hand ' : 'right-hand ', by: '' };
+    const handFrom = (one: Exit) => bearing(spot, yawAlong(one.x - spot.x, one.y - spot.y), exit);
+    // One with others like it to both sides is on neither hand, or it would change hands as they turn from one to the other.
+    const isBetween = exits.some((one) => one !== exit && one !== other && isOfKind(one) && names.get(one.to)?.short === beyond?.short && Math.abs(handFrom(one)) < 2 * IN_VIEW && Math.sign(handFrom(one)) !== Math.sign(handFrom(other)) && canSee(storeys, here.room, here.floor, spot, one));
+    if (isInView && !isBetween) return { which: handFrom(other) > 0 ? 'left-hand ' : 'right-hand ', by: '' };
     return { which: nth === 0 ? 'nearer ' : 'farther ', by: '' };
   };
   // Right beside the player: just here.

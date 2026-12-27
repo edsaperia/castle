@@ -10,6 +10,7 @@ import { feelingOfGuards } from '../src/crew/storybook/ofGuards';
 import { createPerformer } from '../src/crew/storybook/performer';
 import { readModel } from '../src/crew/storybook/readModel';
 import type { Outfit } from '../src/crew/storybook/outfits';
+import { BARS_AHEAD, HUG_APART, tallerBy } from '../src/crew/storybook/together';
 import { modelSource } from '../src/crew/storybook/source';
 import { placePlayer, type Player } from '../src/player/movement';
 
@@ -133,6 +134,8 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       for (const yaw of [2, -2]) play(60, () => ({ player: at(0, 0, 0), doing: { aim: { yaw, pitch: 0 } } }), note);
       play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing: { hold: { on: 'rope', up: [0, 1, 0], isPulled: true } } }), note);
       play(60, () => ({ player: at(0, 0, 0), doing: { play: 'take', tableAt: 0.9 } }), note);
+      for (const beside of [0.48, -0.48]) play(60, () => ({ player: at(0, 0, 0), doing: { play: 'hug', beside } }), note);
+      for (const banks of [1, -1]) play(90, () => ({ player: at(0, 0, 0), doing: { play: 'glide laden', banks } }), note);
       for (const doing of [WALL_AHEAD, CEILING, ROPE]) play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing }), note);
       expect(Object.keys(model.clips).filter((clip) => !played.has(clip))).toEqual([]);
     });
@@ -331,10 +334,11 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       const turns = new Map<string, THREE.Quaternion>();
       let most = { by: 0, what: '' };
       const motion = createMotion(0, fox.habits);
-      const own = ['take', 'put away', 'wave on', 'fly', 'glide', 'out over the sill', 'on to the sill', 'out of the hole'].filter((clip) => clip in model.clips);
+      const own = ['take', 'put away', 'wave on', 'fly', 'glide', 'out over the sill', 'on to the sill', 'out of the hole', 'behind bars', 'waves through', 'behind bars', 'hug', 'look up for it', 'caught it', 'look up for it', 'missed it',
+        'fly laden', 'glide laden', 'let go', 'glide', 'bow', 'at a lock', 'it gives', 'lean on it', 'proud'].filter((clip) => clip in model.clips);
       for (const clip of own) {
         const { seconds, isAway } = model.clips[clip];
-        play(pictures(seconds) + 20, () => ({ player: at(0, 0, 0), doing: { play: clip, banks: 1 } }), (pose, i) => {
+        play(pictures(seconds) + 20, () => ({ player: at(0, 0, 0), doing: { play: clip, banks: 1, beside: 0.2 } }), (pose, i) => {
           for (const bone of meshOf(posed(pose)).skeleton.bones) {
             const { name } = bone;
             const seen = model.hangs.includes(name) ? bone.getWorldQuaternion(new THREE.Quaternion()) : bone.quaternion.clone();
@@ -348,6 +352,81 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       }
       // As for the rest of what it does.
       expect(most.by, most.what).toBeLessThan(0.7);
+    });
+
+    if (who === 'dachshund') it('scurries as it pushes and pulls, on legs that are quick and do not jump', () => {
+      for (const clip of ['push', 'pull']) {
+        const mostIn = (tick: number) => {
+          const [turns, motion] = [new Map<string, THREE.Quaternion>(), createMotion(0, fox.habits)];
+          let most = 0;
+          for (let i = 0; i < 1 / tick; i++) {
+            motion.advance(at(0, 0, 0), tick, undefined, { play: clip });
+            for (const { name, quaternion } of meshOf(posed(motion.pose())).skeleton.bones) {
+              most = Math.max(most, turns.get(name)?.angleTo(quaternion) ?? 0);
+              turns.set(name, quaternion.clone());
+            }
+          }
+          return most;
+        };
+        // Its shins fold and stretch five times and more in a second. In an eighth of the time they go an eighth as far.
+        expect(mostIn(TICK), clip).toBeLessThan(1.6);
+        expect(mostIn(TICK / 8), clip).toBeLessThan(1.6 / 5);
+      }
+    });
+
+    it('holds on to two bars of a cell, a gap to either side of the one its face is before, and has none of them in its head', () => {
+      const GAP = 0.1286;
+      play(pictures(4.5), () => ({ player: at(0, 0, 0), doing: { play: 'behind bars' } }), (pose, i) => {
+        if (i < 40 || i % 8 > 0) return;
+        posed(pose);
+        for (const [side, sign] of [['L', -1], ['R', 1]] as const) {
+          const off = least(corners(figure, new RegExp(`^(hand|fing)${side}`)).map(({ x, z }) => Math.hypot(x - sign * GAP * 1.5, z + BARS_AHEAD)));
+          expect(off, side).toBeLessThan(0.03);
+        }
+        const near = corners(figure, /^head/).map(({ x, z }) => Math.min(...[-1.5, -0.5, 0.5, 1.5].map((k) => Math.hypot(x - k * GAP, z + BARS_AHEAD))));
+        // A bar is 1.8 cm from its middle to its face; whiskers may touch one.
+        expect(least(near)).toBeGreaterThan(0.012);
+      });
+    });
+
+    it('waves a paw out beyond the bars', () => {
+      let furthest = 0;
+      play(pictures(1.8), () => ({ player: at(0, 0, 0), doing: { play: 'waves through' } }), (pose) => { posed(pose); furthest = Math.min(furthest, least(corners(figure, /^(hand|fing)L/).map(({ z }) => z))); });
+      expect(-furthest).toBeGreaterThan(BARS_AHEAD + 0.06);
+    });
+
+    it('looks up with its paws out, and has what it catches between them', () => {
+      play(pictures(2), () => ({ player: at(0, 0, 0), doing: { play: 'look up for it' } }), (pose, i) => {
+        if (i < 60 || i % 10 > 0) return;
+        const { x, y, z } = metresOf(posed(pose).pawsAt());
+        expect(-z).toBeGreaterThan(0.2);
+        expect(Math.abs(x)).toBeLessThan(0.06);
+        expect(y).toBeGreaterThan(holdsAt);
+      });
+      const { caught } = model.clips['caught it'].marks;
+      expect(caught).toBeGreaterThan(0.1);
+      play(pictures(1.2), () => ({ player: at(0, 0, 0), doing: { play: 'caught it' } }), (pose, i) => {
+        posed(pose);
+        if (i < pictures(1.1)) return;
+        const apart = figure.attach('handL').getWorldPosition(new THREE.Vector3()).distanceTo(figure.attach('handR').getWorldPosition(new THREE.Vector3())) * 2;
+        expect(apart).toBeLessThan(0.25);
+        expect(-metresOf(figure.pawsAt()).z).toBeGreaterThan(0.15);
+      });
+    });
+
+    if (who === 'bat') it('has its feet under it for what it carries, and behind it once that is let go', () => {
+      const feet = (clip: string, seconds: number) => {
+        let found = new THREE.Vector3();
+        play(pictures(seconds), () => ({ player: at(0, 0, 0, { standing: false }), doing: { play: clip } }), (pose) => { posed(pose); found = metresOf(figure.feetAt()); });
+        const hips = metresOf(meshOf(figure).skeleton.bones.find(({ name }) => name === 'hips')!.getWorldPosition(new THREE.Vector3()));
+        return found.sub(hips);
+      };
+      for (const clip of ['fly laden', 'glide laden']) {
+        const { x, y, z } = feet(clip, 1.5);
+        expect(-y, clip).toBeGreaterThan(0.2);
+        expect(Math.hypot(x, z), clip).toBeLessThan(0.15);
+      }
+      expect(feet('let go', 1).z).toBeGreaterThan(0.15);
     });
   });
 
@@ -838,5 +917,36 @@ describe('what only one of them does', () => {
     const { low, high } = doing('mouse', { play: 'fly' }).until(0.5);
     expect(Math.abs(low)).toBeLessThan(0.015);
     expect(high).toBeGreaterThan(1.3);
+  });
+});
+
+describe('two of the storybook crew hugging', () => {
+  const dressed = (name: string) => {
+    const animal = animalNamed(name);
+    const file = readFileSync(new URL(`../src/crew/storybook/${name}.glb`, import.meta.url));
+    animal.model!.give(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+    return { animal, figure: createFigure(animal) };
+  };
+  const names = KNOWN.map(({ name }) => name);
+  const pairs = names.flatMap((one, i) => names.slice(i).map((other) => [one, other] as const));
+  it.each(pairs)('%s and %s are breast to breast, cheek by cheek, and as high as each other', (one, other) => {
+    const both = [dressed(one), dressed(other)].map(({ animal, figure }, i) => {
+      const [name, friend] = i === 0 ? [one, other] : [other, one];
+      const motion = createMotion(0, animal.habits);
+      const facing = i * Math.PI;
+      const player = { ...placePlayer(0, 0, 0, facing), standing: true };
+      for (let k = 0; k < 66; k++) motion.advance(player, 1 / 60, undefined, { play: 'hug', beside: tallerBy(name, friend) });
+      figure.place(0, 0, ((i === 0 ? 1 : -1) * HUG_APART) / 4, facing);
+      figure.apply(motion.pose());
+      figure.object.updateMatrixWorld(true);
+      const where = (bone: string) => { let found!: THREE.Vector3; figure.object.traverse((part) => { if (part instanceof THREE.Bone && part.name === bone) found = part.getWorldPosition(new THREE.Vector3()).multiplyScalar(2); }); return found; };
+      return { chest: where('chest'), head: where('head'), shoulder: where('armL').lerp(where('armR'), 0.5) };
+    });
+    const [a, b] = both;
+    expect(Math.hypot(a.chest.x - b.chest.x, a.chest.z - b.chest.z)).toBeLessThan(0.45);
+    // Their necks pass one another.
+    expect(Math.abs(a.head.x - b.head.x)).toBeGreaterThan(0.15);
+    // Of up to 0.48 m between them, so much is left.
+    expect(Math.abs(a.shoulder.y - b.shoulder.y)).toBeLessThan(0.2);
   });
 });

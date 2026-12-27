@@ -6,6 +6,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HEIST } from '../heist/measures';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
+import { withShutWays, type ShutWay } from './shutWays';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
 import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
@@ -13,7 +14,8 @@ import { groundGeometry } from '../render/terrainView';
 import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
-import { dressCastle, type DressedCastle } from './dressCastle';
+import { LEAST_FLOORS } from './climbWindow';
+import { climbWindowOf, dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
 import type { Block, Furnishing } from './furnish';
@@ -73,13 +75,18 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
- * most of its heist. A small castle may never have.
+ * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+  let spare: FloorPlan | undefined;
   for (let next = seed, tried = 1; ; tried++) {
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
-    if (tried >= HEIST.castlesTried || beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) return plan;
+    if (beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
+      if (plan.floors.length < LEAST_FLOORS || climbWindowOf(plan)) return plan;
+      spare ??= plan;
+    }
+    if (tried >= HEIST.castlesTried) return spare ?? plan;
     next = plan.seed + 1;
   }
 }
@@ -263,11 +270,17 @@ export interface CastleShape {
   dungeon?: Dungeon;
 }
 /** And to walk in it. */
-export interface OpenCastle extends CastleShape { level: Level }
+export interface OpenCastle extends CastleShape {
+  level: Level;
+  /** The ways that are shut now, which nobody goes through. Whoever shuts one adds it, and takes it out again. */
+  shut: Set<ShutWay>;
+}
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
   return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places) };
 }
-export const openToWalk = (shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle =>
-  ({ ...shape, level: withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon) });
+export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
+  const shut = new Set<ShutWay>();
+  return { ...shape, shut, level: withShutWays(withDungeonWays(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
+}
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

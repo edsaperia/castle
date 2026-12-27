@@ -1,7 +1,8 @@
 // The page of the campaign's map. It loads nothing of the castle's, so that it is there at once.
+import { NAMES } from '../heist/crewNames';
 import { deviceStore } from '../player/settings';
 import { SITE } from '../site/site';
-import { CALLED, CASTLES, castleNamed, crewOf } from './castles';
+import { CASTLES, castleNamed, crewOf } from './castles';
 import { drawMap, pawnSpots, spotOf } from './drawMap';
 import { freePlay, tavernOf } from './links';
 import { createRecord } from './record';
@@ -21,7 +22,7 @@ const to = record.furthest;
 if (from && CASTLES.indexOf(from) === CASTLES.indexOf(to) - 1 && record.starsOf(from.id)) {
   // Not again at a refresh.
   history.replaceState(null, '', location.pathname);
-  element('#told').textContent = `${from.frees ? `${CALLED[from.frees]} joins the crew. ` : ''}The road goes on to ${to.name}.`;
+  element('#told').textContent = `${from.frees ? `${NAMES[from.frees]} joins the crew. ` : ''}The road goes on to ${to.name}.`;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) walkOn(from, to);
 }
 

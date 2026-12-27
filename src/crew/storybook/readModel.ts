@@ -69,7 +69,7 @@ interface Json {
   skins: { joints: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
   images: { bufferView: number }[];
-  extras: { clips?: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; face?: string; shows?: number; puts?: Record<string, number[]>; isAway?: [boolean, boolean] }>; tracks?: number; turns?: number; moves?: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
+  extras: { clips?: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; face?: string; shows?: number; puts?: Record<string, number[]>; isAway?: [boolean, boolean] }>; tracks?: number; turns?: number; moves?: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number]; /** Its turns are written as three numbers each and not four. */ inThree?: boolean };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -117,6 +117,7 @@ export function readModel(file: ArrayBuffer): Model {
   const { tracks: listed, turns, moves, clips: told = {} } = json.extras;
   const bytesIn = (i: number | undefined) => (i === undefined ? new ArrayBuffer(0) : bytesOf(i).buffer);
   const [list, turned, moved] = [new Uint16Array(bytesIn(listed)), new Int16Array(bytesIn(turns)), new Float32Array(bytesIn(moves))];
+  const turnsOf = (from: number, keys: number) => (json.extras.inThree ? turnsInThree(turned.subarray(from * 3, (from + keys) * 3)) : Float32Array.from(turned.subarray(from * 4, (from + keys) * 4), (value) => value / 32767));
   const clips: Record<string, Clip> = {};
   let next = 0;
   for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [], marks = {}, face, shows, puts = {}, isAway = [false, false] as [boolean, boolean] }] of Object.entries(told)) {
@@ -129,7 +130,7 @@ export function readModel(file: ArrayBuffer): Model {
     const tracks = Array.from({ length: many }, () => {
       const [on, keys, from] = list.subarray(next * 3, ++next * 3);
       const isMove = on >= MOVES;
-      const values = isMove ? moved.slice(from * 3, (from + keys) * 3) : Float32Array.from(turned.subarray(from * 4, (from + keys) * 4), (value) => value / 32767);
+      const values = isMove ? moved.slice(from * 3, (from + keys) * 3) : turnsOf(from, keys);
       return { bone: isMove ? on - MOVES : on, isMove, times: timesOf(keys), values };
     });
     clips[name] = { name, seconds, loops, goes, lands, marks, isAway, tracks, puts, ...(face && { face }), ...(shows !== undefined && { shows }) };
@@ -144,6 +145,24 @@ export function readModel(file: ArrayBuffer): Model {
     triangles: read(primitive.indices) as Uint16Array, faces: read(primitive.extras.faces) as Uint8Array,
     picture: bytesOf(json.images[0].bufferView), crownAt: json.extras.crownAt, backAt: json.extras.backAt, mouthAt: json.extras.mouthAt, ears: json.extras.ears, trails: json.extras.trails, hangs: json.extras.hangs,
   };
+}
+
+/** Turns of four numbers each from three: the largest was left out, for the rest give it, and the last bits of the first two say which it was. */
+function turnsInThree(three: Int16Array): Float32Array {
+  const turns = new Float32Array((three.length / 3) * 4);
+  for (let i = 0; i < three.length / 3; i++) {
+    const key = three.subarray(i * 3, i * 3 + 3);
+    const left = (key[0] & 1) + (key[1] & 1) * 2;
+    let rest = 1;
+    for (let j = 0, k = 0; j < 4; j++) {
+      if (j === left) continue;
+      const value = (key[k++] >> 1) / 16383 / Math.SQRT2;
+      turns[i * 4 + j] = value;
+      rest -= value * value;
+    }
+    turns[i * 4 + left] = Math.sqrt(Math.max(0, rest));
+  }
+  return turns;
 }
 
 /**
