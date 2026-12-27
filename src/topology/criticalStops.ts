@@ -3,8 +3,8 @@
 import type { Climb, CriticalPlace, CriticalRoute, CriticalStop, CriticalWay, Height, StopPurpose } from '../recipe/criticalRoute';
 
 /** Stops that are not rooms of their own on a path: its two ends, and those that are found on the finished plan. */
-const FOUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room', 'court', 'way', 'wall-walk', 'cellar', 'dungeon']);
-const ON_GROUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'court', 'store room', 'cellar', 'dungeon']);
+const FOUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room', 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister']);
+const ON_GROUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'court', 'store room', 'cellar', 'dungeon', 'cloister']);
 /** Rooms that nobody walks through on the way to another. They stand beside the path. */
 export const BESIDE_THE_WAY: ReadonlySet<StopPurpose> = new Set(['chapel', 'bath room', 'best bedchamber']);
 
@@ -86,7 +86,7 @@ export function crossingsOf({ stops, ways, places = [] }: CriticalRoute, floors:
     return floorsFor(own, ways, floors).map((floor, i) => [own[i].id, floor] as const);
   }));
   return places.flatMap((place): Crossing[] => {
-    if (place.is !== 'crossing') return [];
+    if (place.by.length < 2) return [];
     const [at, other] = place.by;
     const by = place.by.find((use) => 'from' in use);
     const stop = 'at' in at ? stops.find(({ id }) => id === at.at) : undefined;

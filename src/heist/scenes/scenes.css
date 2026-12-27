@@ -150,6 +150,15 @@ body.heist-ended #heist-plan {
   text-shadow: 0 0 2px #000, 0 0 6px #000, 0 0 10px #000;
 }
 
+#heist-plan .offer-time span {
+  display: block;
+}
+
+#heist-plan .offer-time .offer-stands {
+  font-size: 13px;
+  font-style: italic;
+}
+
 body.offer-asked #heist-says {
   visibility: hidden;
 }

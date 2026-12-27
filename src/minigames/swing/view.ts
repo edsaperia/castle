@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lightByCarried } from '../../castle/carriedLight';
 import { metres as m } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { along, type ThingKind } from './course';
+import { along } from '../way';
+import type { ThingKind } from './course';
 import { BODY } from './measures';
 import type { SwingRun } from './swing';
 
@@ -89,6 +90,8 @@ export function createSwingView({ group, carried }: MinigameStage, { course }: S
   const halo = sprite(WARM);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 40), new THREE.MeshBasicMaterial({ color: COOL, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }));
   ring.renderOrder = 6;
+  // Turned to whoever looks: seen from the side it is a line.
+  ring.onBeforeRender = (_renderer, _scene, camera) => { ring.quaternion.copy(camera.quaternion); ring.updateMatrixWorld(); ring.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, ring.matrixWorld); };
   root.add(ring);
 
   return {
@@ -99,19 +102,18 @@ export function createSwingView({ group, carried }: MinigameStage, { course }: S
       ring.visible = halo.visible = next >= 0;
       if (next >= 0) {
         const thing = things[next];
-        const { x, z, yaw } = along(course, thing.s + Math.sin(run.angles[next]) * thing.long);
+        const { x, z } = along(course, thing.s + Math.sin(run.angles[next]) * thing.long);
         ring.position.set(x, floor + m(thing.top - Math.cos(run.angles[next]) * thing.long), z);
         halo.position.copy(ring.position);
-        ring.rotation.y = yaw;
         const isNow = run.isNear || ahead?.isGood === true;
         const material = ring.material as THREE.MeshBasicMaterial;
-        material.color.copy(isNow ? GOOD : COOL);
+        material.color.copy(run.isLate ? WARM : isNow ? GOOD : COOL);
         material.opacity = isNow ? 1 : 0.65;
-        ring.scale.setScalar(m(0.55 + (run.isNear ? 0.12 * Math.sin(time * 22) : 0.03 * Math.sin(time * 4))));
+        ring.scale.setScalar(m(0.55 + (run.isNear ? 0.12 * Math.sin(time * (run.isLate ? 40 : 22)) : 0.03 * Math.sin(time * 4))));
         halo.scale.setScalar(m(2.2));
         (halo.material as THREE.SpriteMaterial).opacity = 0.5;
       }
-      const places = ahead && ahead.places.length > 2 ? ahead.places : undefined;
+      const places = ahead && ahead.places.at(-1)!.s - ahead.places[0].s > 0.9 ? ahead.places : undefined;
       dots.forEach((dot, k) => {
         const at = places?.[Math.round((k / (DOTS - 1)) * Math.min(places.length - 1, 40))];
         dot.visible = at !== undefined;

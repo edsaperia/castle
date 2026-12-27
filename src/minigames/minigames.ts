@@ -3,6 +3,7 @@ import { bank } from './bank/onPage';
 import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
 import { box } from './box/onPage';
+import { cogs } from './cogs/onPage';
 import { climb } from './climb/onPage';
 import { drop } from './drop/onPage';
 import { evade } from './evade/onPage';
@@ -11,10 +12,15 @@ import { glide } from './glide/onPage';
 import { paw } from './paw/onPage';
 import { push } from './push/onPage';
 import { swoop } from './swoop/onPage';
+import { echo } from './echo/onPage';
 import { swing } from './swing/onPage';
+import { brew } from './brew/onPage';
 import { shot } from './shot/onPage';
 import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
+import { tray } from './tray/onPage';
+import { tug } from './tug/onPage';
+import { sweep } from './sweep/onPage';
 import type { Minigame } from './minigame';
 
 export const MINIGAMES: readonly Minigame[] = [
@@ -25,15 +31,21 @@ export const MINIGAMES: readonly Minigame[] = [
   push,
   barge,
   topple,
+  tug,
+  tray,
   evade,
   bonk,
-  box,
   drop,
   trap,
   swoop,
-  bank,
   swing,
+  echo,
+  bank,
   paw,
+  box,
+  cogs,
+  brew,
+  sweep,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);

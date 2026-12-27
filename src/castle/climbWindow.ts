@@ -82,7 +82,7 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
   if (who === undefined || !first?.given) return undefined;
   const steps = walkFrom(storeys, first.room);
   // A tower built for it is where it is climbed to, however low the castle. No other wall is looked at.
-  const tower = storeys.plan.climbingTower?.rooms.at(-1);
+  const tower = storeys.plan.climbingTower?.window;
   let best: { window: Omit<ClimbWindow, 'way'>; cost: number } | undefined;
   for (const room of storeys.plan.rooms) {
     if ((tower === undefined ? room.floor < LOWEST : room.id !== tower) || room.openToSky || NOT_IN.has(room.kind)) continue;

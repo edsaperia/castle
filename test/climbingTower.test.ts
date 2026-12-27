@@ -12,6 +12,7 @@ import type { Point } from '../src/grid/grid';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import type { Climb } from '../src/minigames/climb/holds';
+import { heistRecipe } from '../src/heist/writeAsk';
 import { climbToWindow } from '../src/minigames/climb/onPage';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -20,6 +21,8 @@ import { roomAt, walkable, walks } from './helpers/floorPlans';
 
 const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
 const heistPlan = (id: string, seed: number) => planFor(recipeOf(id, seed), seed, true).plan;
+/** Goosemere as it was before it had a cloister: 80 m across, where some castles have few places for a tower. */
+const smallerGoosemere = (seed: number) => planFor({ ...recipeOf('goosemere', seed), size: 20, grandFeature: 'none', cloisters: 0 }, seed, true).plan;
 /** A cell's place in rows and columns, one apart from cell to cell, and its name again. */
 const placeOf = (cell: string) => { const [u, v] = cell.split(':')[1].split(',').map(Number); return [(u + v) / 2, (v - u) / 2]; };
 const cellAt = ([a, b]: readonly number[]) => `${(a - b) % 2 === 0 ? 'main' : 'gap'}:${a - b},${a + b}`;
@@ -39,8 +42,8 @@ function faults(plan: FloorPlan): string[] {
   const wide = places.length / 2;
   const out = [0, 1].map((k) => places[wide][k] - places[0][k]);
   const step = (cell: number[], far: number) => cell.map((one, k) => one + out[k] * far);
-  const [window] = tower.rooms.slice(-1).map((id) => plan.rooms.find((room) => room.id === id)!);
-  say(window.floor !== (top === 3 ? 3 : 4), `its window is on floor ${window.floor} of ${top}`);
+  const window = plan.rooms.find(({ id }) => id === tower.window)!;
+  say(window.floor !== (top === 3 || plan.recipe.house === 'drool' ? 3 : 4), `its window is on floor ${window.floor} of ${top}`);
   say(new Set(plan.rooms.map(({ id }) => id)).size !== plan.rooms.length, 'two rooms have one name');
   say(new Set(tower.cells).size !== places.length || (wide !== 3 && wide !== 2), `it is ${wide} cells wide`);
   for (const back of places.slice(0, wide)) say(at.get(`2/${cellAt(step(back, -1))}`)?.kind !== 'wallWalk', 'it does not stand against the curtain wall');
@@ -70,18 +73,19 @@ describe('the climbing tower', () => {
 
   it.each(['mousehold', 'belfry-crag', 'goosemere', 'bearbridge'].flatMap((id) => [1, 2, 3, 4].map((seed) => [id, seed] as const)))('always has the window that is climbed to: %s, seed %i', (id, seed) => {
     const plan = heistPlan(id, seed);
-    expect(climbWindowOf(plan)?.room).toBe(plan.climbingTower!.rooms.at(-1));
+    expect(climbWindowOf(plan)?.room).toBe(plan.climbingTower!.window);
   });
 
-  it('is no long walk from the fox’s first room: Goosemere, seed 7, whose own castle has none nearer than 50 cells', () => {
-    const plan = heistPlan('goosemere', 7);
-    expect(plan.seed).not.toBe(7);
+  it('is no long walk from the fox’s first room: Goosemere, seed 3, whose own castle has none near enough', () => {
+    const plan = smallerGoosemere(3);
+    expect(plan.seed).not.toBe(3);
     expect(climbWindowOf(plan)!.way.length).toBeLessThan(42);
   });
 
   it.each([['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['bearbridge', 2]] as const)('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without: %s, seed %i', (id, seed) => {
     const asked = heistPlan(id, seed);
-    const without = planFor({ ...recipeOf(id, seed), climbingTower: 'none' }, seed, true).plan;
+    // The same heist, written for a tower, in a castle without one.
+    const without = planFor({ ...heistRecipe(recipeOf(id, seed), asked.seed), climbingTower: 'none' }, asked.seed).plan;
     expect(asked.seed).toBe(without.seed);
     expect(without.climbingTower).toBeUndefined();
     expect(asked.rooms.slice(0, without.rooms.length)).toEqual(without.rooms);
@@ -137,7 +141,7 @@ describe('the climbing tower', () => {
   it('is three cells wide where it can be, and two where the wall has no long flat stretch near enough', () => {
     const widths = Array.from({ length: 5 }, (_, i) => heistPlan('mousehold', i + 1).climbingTower!.cells.length / 2);
     expect(widths).toEqual([3, 3, 3, 3, 3]);
-    expect(heistPlan('goosemere', 9).climbingTower!.cells).toHaveLength(4);
+    expect(smallerGoosemere(32).climbingTower!.cells).toHaveLength(4);
   });
 
   it('is only in a heist’s castle', () => {
@@ -195,7 +199,7 @@ describe('the climbing tower', () => {
       const run = play(climb, playerNamed('careful', climb, 1));
       expect(run.result).toBeDefined();
       const { x, y, z } = climb.top.arrival;
-      expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.plan.climbingTower!.rooms.at(-1) });
+      expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.plan.climbingTower!.window });
     });
   });
 });

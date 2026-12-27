@@ -15,7 +15,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 - **A dungeon** (`dungeon`), for whoever is caught ([UNDERGROUND.md](UNDERGROUND.md)). A stop can be for the `dungeon` too, such as to spring somebody: it is the gaoler's room, wherever the castle has it, so a way to it or from it climbs as it has to.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
-- **Places** (`places`), each asked for by what it is: a `crossing`, where the ways of two of the crew meet, or a castle's grand feature ([issue #213](https://github.com/edsaperia/castle/issues/213)). `by` says who comes there, in order: a stop of theirs is `at` it, or their way `from` one stop `to` the next leads through it. `least` is what it has to offer. Only a crossing is laid out yet; a grand feature is answered as not given. See *Crossings*.
+- **Places** (`places`), each asked for by what it is: a `crossing`, where the ways of two of the crew meet, or a castle's grand feature ([issue #213](https://github.com/edsaperia/castle/issues/213)). `by` says who comes there, in order: a stop of theirs is `at` it, or their way `from` one stop `to` the next leads through it. `least` is what it has to offer. See *Crossings* and *Grand features*.
 
 The heist's own stops (`src/heist/ask.ts`) are these, with what is to be picked up there, which the generator hands back. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
 
@@ -53,13 +53,17 @@ A **crossing** is a room where one of the crew has a stop and another of them co
 
 - **Who and where** (`crossingsIn`, `src/heist/writeAsk.ts`). Dog is first and Mouse or Bat second where the turns allow it, and the order of turns after the first is chosen so that they mostly do. Best is one room for a stop of each, a **shared stop**, for it makes nobody's way longer; else a room of the first's that the second's way leads through. The room is what the second's stop is, and what there is to take there is theirs.
 - **Topology** (`crossingsOf`, `createTopology.ts`). The paths of the two are made neighbours. The room stands on the second's path, and a junction on the first's path has a door to it.
-- **Floor plan** (`placeStop`, `layOut.ts`). The room is a rectangle of whole tilted squares, 3 by 3 at the least, with arcades between, if one fits, near the first's path. If no castle is found with the places in it, it is tried again without them, and no stop is lost for one.
+- **Floor plan** (`placeStop`, `layOut.ts`). The room is a rectangle of whole tilted squares, 3 by 3 at the least, with arcades between, if one fits, near the first's path. If no castle is found with the places in it, it is tried again without those that are only a wish (a grand feature is a must), and no stop is lost for one.
 - **The answer.** The door that each comes in by and leaves by, and what the room `offers`: its cells, its squares, how many storeys high it is, whether it is open to the sky or over water, and the rooms with a gallery over it (`overlookedFrom`).
 - **The plan** (`Plan.places`, `src/heist/plan.ts`). A place is in it only if the beats go there, each in turn; `checkPlan` checks it. A place names no minigame, only what it offers.
+
+- **In a grand feature** (`sharedPlaceFor`, `writeAsk.ts`). With `crossings`, a castle's grand feature is a stop of two of the crew, one after the other, where their turns allow it. What there is to take there is left for the second, who can be whoever was sprung. A great hall is then the crossing, for it has the squares. A bell tower has turrets at its corners and a cloister's walk is one square wide, so there a room of squares is asked for as well, and in Goosemere that room comes first: Dog's push needs it.
 
 A mirrored castle, or one symmetric about its middle, has none.
 
 In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlscar in 59 and Foxhall in 59, with no stop lost. The heists' walks, counted over the different castles that the seeds gave, are 492 m before and after in Goosemere, 412 and 434 in Bearbridge, 387 and 394 in Owlscar, 537 and 540 in Foxhall.
+
+In 20 castles of each with its grand feature, two of the crew stop in the feature in 10 of Belfry Crag's, 8 of Houndsmoor's and 5 of Goosemere's, and Goosemere has a room for a crossing besides in all 20. The walks are 361 m before and 337 after, 446 and 445, 664 and 618. Belfry Crag is small and pays for it: it loses three beats in its 20 castles, and in two of them a round has nothing to take.
 
 ## Known limits
 
@@ -67,3 +71,17 @@ In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlsc
 - Two stops on one floor are often one stretch of corridor apart.
 - Where no crossing is asked for, rooms for two of the crew to meet in are there by chance, and there are few.
 - With an ask, a castle may have fewer open stairwells and ways down than its recipe says.
+
+## Grand features
+
+Each of the campaign's castles is to have one thing to be remembered by, with the heist going through it (#213). The recipe's `grandFeature` names it, and the heist then always has one stop in it (`placeFor` in `src/heist/writeAsk.ts`), which the ask says as a *place* (`CriticalPlace`) whose `by` names that stop.
+
+| `grandFeature` | In | The stop is for | What its room is | Of 20 castles |
+|---|---|---|---|---|
+| `great hall` | Houndsmoor | the great hall, with the salt cellar to take | 15 to 21 cells, two storeys high, or three where a floor is left over it; a `greatHall` like any, so vaulted, furnished and lit as one | 20; two of the crew go through it in 6 |
+| `great tower` | Belfry Crag | the bell tower | three cells by three with a turret at each corner, open from the stop's floor to `towerRise` storeys over the castle's top floor, under a timber ceiling | 20, one of them with a small room in the tower's place; two of the crew in 2 |
+| `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
+
+- **Which stop:** the one that is for it already, or else the deepest at a height that suits it. It always has something to take, which is nowhere else in that heist (`GRAND`): the salt cellar in the hall; the astrolabe in the tower and the jewelled book in the cloister, or the next on the list where another room has that. It lies on a desk, or a reading table, or in the cloister a console table (`src/castle/chambers.ts`, *bell tower* and *cloister*).
+- **A hall and a tower** are laid out with the floor's other rooms, in their own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place; where none has, it is a stop's usual room. The topology hands on what the room is to be (`Place.stop.is`).
+- **The tower's storeys over the top floor** are not in the plan's floors, as the crown room's second one is not: the room says so (`rises`), and the dressing builds them. Three bells hang in it (`src/castle/features/bells.ts`), and nothing else: no banner, chandelier, painting or shield over its first storey, and torches on its walls instead (Ed's coordinator, 2026-12-27: "the bells are what one looks up for"). Their ropes are `src/props/bellRope.ts`.

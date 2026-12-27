@@ -14,7 +14,7 @@ import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
-const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, crossings }, seed);
+const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, grandFeature: 'none', crossings }, seed);
 
 describe('a heist that asks for the crew to cross', () => {
   it('asks for none unless it is told to', () => expect(SEEDS.filter((seed) => asked(seed, 0).places)).toEqual([]));
@@ -58,6 +58,17 @@ describe('a heist that asks for the crew to cross', () => {
   });
 });
 
+describe('a crossing where somebody is sprung', () => {
+  it('has no way through it that nobody walks: whoever is sprung goes on from the jail', () => {
+    const wrong = SEEDS.flatMap((seed) => (['mouse', 'bat', 'dachshund'] as const).flatMap((frees) => {
+      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 1);
+      const theirs = new Set(stops.filter(({ playedBy }) => playedBy).map(({ id }) => id));
+      return places.flatMap(({ by }) => by).filter((use) => theirs.has('at' in use ? use.at : use.to)).map(() => `${seed} ${frees}`);
+    }));
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe.each([['goosemere', 3], ['bearbridge', 3], ['owlscar', 22], ['foxhall', 3]] as const)('a room where the crew cross, in %s, seed %i', (id, seed) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
   beforeAll(() => { made = planFor(recipeOf(id, seed, 1), seed, true).plan; }, 60_000);
@@ -76,8 +87,10 @@ describe.each([['goosemere', 3], ['bearbridge', 3], ['owlscar', 22], ['foxhall',
   });
 
   it('is come to by both of them, one after the other, in the plan’s own beats', () => {
-    expect(plan.places).toHaveLength(1);
-    const [{ room, by }] = plan.places!;
+    // Goosemere's cloister is a place of the heist's too, and no crossing.
+    const crossings = plan.places!.filter(({ is }) => is === 'crossing');
+    expect(crossings).toHaveLength(1);
+    const [{ room, by }] = crossings;
     expect(by.map(({ who }) => who)).toEqual(made.critical!.places![0].asked.by.map(({ who }) => who));
     expect(by[1].beat).toBeGreaterThan(by[0].beat);
     for (const { beat } of by) expect(plan.beats[beat].route.path.some((node) => graph.room[node] === room)).toBe(true);

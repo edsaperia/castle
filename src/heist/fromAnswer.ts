@@ -210,10 +210,11 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     const [room] = one.rooms;
     const by = one.asked.by.map((use) => {
       const beat = beatOf.get('at' in use ? use.at : use.to) ?? -1;
-      return { who: use.who as CrewName, beat, endsThere: 'at' in use };
+      // Whoever was sprung plays a beat on the way of the one whose stop it was to be.
+      return { who: beats[beat]?.who ?? (use.who as CrewName), beat, endsThere: 'at' in use };
     });
     const isThere = by.every(({ beat, endsThere }, i) => beat >= 0 && (i === 0 || beat > by[i - 1].beat) && (endsThere ? beats[beat].where.room === room : beats[beat].route.path.some((id) => graph.room[id] === room)));
-    if (isThere) return [{ id: one.asked.id, room, floor: one.floor, by, offers: one.offers }];
+    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers }];
     unkept.push(`the ${one.asked.is} in ${room}: a beat goes round it`);
     return [];
   });

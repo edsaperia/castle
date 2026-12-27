@@ -1,5 +1,5 @@
 import { CHANNEL_REACH, isInChannel, type ChannelPlan } from './channel';
-import type { StopPurpose } from '../recipe/criticalRoute';
+import type { PlaceKind, StopPurpose } from '../recipe/criticalRoute';
 import { imagesOfPlace, type Topology } from '../topology/topology';
 import type { Rng } from '../rng';
 import { AIR, Building, FREE, SOLID, TAKEN, type Side } from './building';
@@ -49,6 +49,12 @@ const LONG: readonly Shape[] = [rect(2, 4), rect(4, 2), rect(2, 3), rect(3, 2)];
 const AMPLE: readonly Shape[] = [rect(2, 3), rect(3, 2)];
 const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
   chapel: [...APSED, ...LONG], 'great hall': [rect(3, 4), rect(4, 3), rect(3, 3), ...LONG], 'bath room': [rect(2, 2), rect(2, 3), rect(3, 2)],
+};
+/** The rooms that are a castle's grand feature, the largest first, and the most storeys that each rises. */
+const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: number }>> = {
+  'great hall': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)], high: 3 },
+  // Its corners are octagons, which rise as turrets.
+  'great tower': { shapes: [{ ...rect(3, 3), octagons: [[0, 0], [0, 2], [2, 0], [2, 2]] }], high: Infinity },
 };
 const LEAST: readonly Shape[] = [rect(2, 2), rect(1, 3), rect(3, 1)];
 /** Rooms two storeys high, where there is a floor over them. */
@@ -148,6 +154,8 @@ export class LayoutMaker {
   /** The rooms where two of the crew cross, each with the least block of tilted squares it is to have. */
   private readonly crossings: ReadonlyMap<string, readonly [number, number]>;
   private readonly fromAbove: ReadonlySet<string>;
+  /** The stops whose rooms are a grand feature, and which. */
+  private readonly featureOf: ReadonlyMap<string, PlaceKind>;
   /** How often more a place is looked for all over a floor for a chapel that is only a wish. */
   private wishesLeft = 2;
   /** Where a chapel is entered: at the end away from its apse. */
@@ -185,6 +193,7 @@ export class LayoutMaker {
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
     // Whichever of a place's images is the one that is laid out, it is for the same.
     this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id).map((own) => [own, stop.purpose] as const) : [])));
+    this.featureOf = new Map(topology.places.flatMap(({ id, stop }) => (stop?.is ? [[id, stop.is] as const] : [])));
     this.crossings = new Map(topology.places.flatMap(({ id, stop }) => (stop?.squares ? [[id, stop.squares] as const] : [])));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
@@ -671,14 +680,17 @@ export class LayoutMaker {
     const corridors = this.topology.connections.filter(({ from, to }) => from === place || to === place).length;
     const shapes = STOP_SHAPES[purpose] ?? AMPLE;
     const high = TALL_STOPS.has(purpose) && floor < this.floors ? 2 : 1;
+    const feature = FEATURES[this.featureOf.get(place)!];
+    // As high as leaves a floor over it, for its arches to carry, and never lower than two storeys; or a tower, right up.
+    const rises = feature?.high === Infinity ? [this.floors - floor + 1] : feature ? range(2, feature.high).reverse().filter((storeys) => floor + storeys - 1 < this.floors) : [];
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
     const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
     // Where two of the crew cross, whole squares, as many as were asked for: else a room like that of any other stop.
     const squares = this.crossings.get(place);
     const crossing: readonly Shape[] = squares ? [rect(...squares), ...(squares[0] === squares[1] ? [] : [rect(squares[1], squares[0])])] : [];
-    const most = Math.max(...wanted.map(({ cells }) => cells.length));
+    const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
-    for (const [group, floorsHigh] of [...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
+    for (const [group, floorsHigh] of [...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
       for (const shape of group) {
         const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {

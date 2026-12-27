@@ -170,6 +170,26 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 `wire.ts` bends the hook, `paw.ts` is the run, `place.ts` finds the wall, and `test/helpers/paws.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/paw.ts`).
 
+## The sweep (`src/minigames/sweep/`)
+
+Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
+
+**The skill:** a dash goes to the next dark strip between two rows, which no light ever reaches. The stick to the left or right chooses the side to land on; up, it goes over two rows at once; down, it only changes sides. A paw print shows where it lands, and the dots on the way are red where there is light just now. Hold the button to crouch, and let go to dash as the light leaves. In the light for a tenth of a second, Fox is seen and is back in the last dark strip, 0.9 s the poorer; after that the pools are a little smaller.
+
+- **By a whisker:** a dash that passes the edge of a light by less than 15 cm slows time for a blink, and takes a second off the clock.
+- **From round 4** some rows have a second, smaller one, that swings against the first, but not on a floor narrower than 2.9 m.
+- It is over at four times its par, across or not.
+
+| Round | Rows | A pool is so wide, of half the floor | To and fro in | Rows with two |
+|---|---|---|---|---|
+| 1 | 3 | 74% | 4.4 to 5 s | 0 |
+| 2 | 4 | 80% | 3.8 to 4.6 s | 0 |
+| 3 | 4 | 84% | 3.3 to 4.1 s | 0 |
+| 4 | 5 | 86% | 3 to 3.8 s | 1 |
+| 5 | 5 | 90% | 2.6 to 3.4 s | 2 |
+
+`floor.ts` has the lights and `wayThrough`, which looks for a way that stays dark, moment by moment: a floor without one, from any of three moments, is not used. `sweep.ts` is the run, `place.ts` finds the floor, and `test/helpers/sweepers.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/sweep.ts`).
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).
@@ -240,24 +260,36 @@ A rope and a bag of flour fall shorter than the rest, for the air slows them. Ev
 
 ## One swoop (`src/minigames/swoop/`)
 
-Bat's third, and rough: it is being tried in heists (#222). A hall or a chamber is seen from above with its lid off, with 4 to 9 candles on stands. A finger draws **one line** through all of them, as long as his **breath** lasts; let go, he flies it, with the camera down behind him, and puts them out; and at the last he lands, turns and bows.
+Bat's third, and rough: it is being tried in heists (#222). A hall is seen from above with its lid off, and **all that burns in it is the castle's own** (#263): its candelabra, chandeliers and torches, and the candles on its tables. A finger draws **one line** through all of them, as long as his **breath** lasts; let go, he flies it, with the camera down behind him, and puts them out; and at the last he lands, turns and bows. **They stay out** (`src/castle/snuffed.ts`): the flames are gone, their light is off the stone, and whoever comes next finds the hall dark, until the heist begins again.
 
-- **What is shown is what he flies** (`line.ts`): he is languid, makes for a place a little ahead of him, and swings wide of a corner. A candle that he will put out turns blue. A line touched is taken up again from there; lifted with some left, it waits.
+- **What is shown is what he flies** (`line.ts`): he is languid, makes for a place a little ahead of him, and swings wide of a corner; out of a niche he kicks off the stone. A candle that he will put out turns blue. A line touched is taken up again from there; lifted with some left, it waits.
 - **Hold, and he rolls:** faster, and a trick, but with his wings shut he puts out nothing. A candle rolled past flickers and burns on, the row is broken, and it wants another line. Let go, he hurries round; the line is red where it is too late to begin a roll. Wings open again only just in time is a **close shave**. What a trick is worth, his **style**, grows with how many things went right in a row.
 - **Help:** after three lines that ran out of breath there is more of it; after 45 s the best line is shown in dots; after 100 s of nothing drawn he flies that by himself.
-- **Where:** any room of three cells or more with a ceiling and 20 m² of free air at the height of a flame (`hall.ts`). It is laid out with the best line through the candles worked out, and flown, before it is used, so there always is one; the breath is that line's length and 1.7 (round 1) to 1.12 (round 5) times as much.
-- **Rough:** the candles are its own, and the castle's lamps stay lit; there is no movement of his for rolling with his wings shut; its sounds are the others'.
+- **Where** (`hall.ts`): any room of three cells or more with a ceiling, 20 m² of free air 1.95 m up, and 4 to 10 things alight that he reaches there, the highest 3.6 m up; and no fire, which no wing puts out. The castle has a **candlelit hall** or two for it, where Bat comes in its heist (`src/castle/candlelit.ts`): more candelabra about the floor, clear of the furniture and of the ways through. The best line through them is worked out, and flown, before it is used, so there always is one; the breath is that line's length and 1.7 (round 1) to 1.12 (round 5) times as much.
+- **Rough:** there is no movement of his for rolling with his wings shut; its sounds are the others'; the guards do not mind the dark yet.
 
 ## The swing (`src/minigames/swing/`)
 
 Bat's fourth, and rough like *One swoop* (#222). He goes along his own way through the castle, down rooms and through arches, from chandelier to beam to rope, and comes down by the **bell rope** at the end, that much further on.
 
 - **Hold, let go, spin** (`swing.ts`): held, he hangs on and swings, and works each swing up by himself. Let go, he flies on and turns over and over until the button is held again, which reaches out for the next thing. So the later he catches it, the more he turns.
-- **The way ahead** is shown in dots, from his middle to where his paws would be: green, with the next ring, when letting go now brings him to it. His ring is green when he can take hold.
+- **The way ahead** is shown in dots, from his middle to where his paws would be: green, with the next ring, when letting go now brings him to it. The next ring is green too when he can take hold, and amber just before it is out of reach.
 - **The flow:** each thing let go of on its first swing, and each whole turn, is one more in the row, and is worth as much as the row is long. A swing back breaks it, and so does a miss.
 - **He never falls:** missed, his wings bring him to the nearer thing. Doing nothing, he sets off after 20 s, hangs for 14 s, and then goes on by himself.
 - **Where** (`course.ts`): a level stretch of his way of at least 10 m, with 0.85 m between his feet and the floor and a ceiling to hang things from; not over a stair, nor from the sky. Each thing is put where the one before has a moment to let go in that carries him there, worked out by flying it: 0.4 s long in round 1, 0.18 s in round 5. In a heist it begins in a room on the beat's way and follows that (`src/heist/games/swing.ts`).
+- **Seen from** behind him (`onPage.ts`): for each half metre the place is chosen from which he, from top to toe, and the next thing are in sight. A bow, here and in *One swoop*, is seen from where nothing stands between (`src/minigames/bowSeat.ts`).
 - **Rough:** the things are plain shapes, its sounds are the others', and nobody hears the bell.
+
+## The echo (`src/minigames/echo/`)
+
+Bat's fifth, and rough like *One swoop* (#222): a flight from memory, along his own way through the castle (`src/minigames/way.ts`, which *The swing* shares).
+
+- **One cry** goes ahead of him, and what is across his way rings as it comes by: pans that hang glow amber and ring high, armour that stands glows blue and rings low. It shows 3 things in round 1 to 7 in round 5, each for 1.3 s to 0.7 s. Meanwhile he goes slowly.
+- **Then it is dark** (`view.ts`): a dark shell round the eye, just beyond him, and the picture's edges but for him. He never stops. **Hold, and he dips** under what hangs; **let go, and he rises** over what stands. There is no way between. For 1.1 s before each thing a ring closes where it is, with a tick: that it comes, and not which it is.
+- **Brushed,** a thing clangs, he turns over, and the row is broken; nothing stops him. *Cry again* shows what is left of this cry's things, and costs the row too.
+- **Style:** each thing gone by is worth as much as the row is long, and three times that when he changed only just before it.
+- **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing.
+- **Rough:** plain shapes, borrowed sounds, and in most castles it is short.
 
 ## The push (`src/minigames/push/`)
 

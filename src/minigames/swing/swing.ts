@@ -2,7 +2,8 @@
 // again near the next thing, he has it. He never falls: missed, his wings bring him to it, and only the flow is lost.
 // Along his way in metres, over its floor.
 import { judge, type Happening, type MinigameResult } from '../frame';
-import { along, armOf, paceAt, type Course, type Thing } from './course';
+import { along } from '../way';
+import { armOf, paceAt, type Course, type Thing } from './course';
 import { BODY, GIVES, MEASURES, PLANNED, SWINGING, WAY, WORTH } from './measures';
 
 /** `joined` is a thing let go of on its first swing; `swings back` one that was not. `turns` is a whole turn in the air, told as he is caught. */
@@ -26,10 +27,14 @@ export interface SwingRun {
   /** How far round he has spun since he let go, and whether he reaches out. */
   readonly spin: number;
   readonly isReaching: boolean;
+  /** He hangs by himself, with nothing held. */
+  readonly isAlone: boolean;
   /** If he let go now: where he would fly, and whether that brings him to the next; none where he does not hang. */
   readonly ahead: { readonly places: readonly { readonly s: number; readonly y: number }[]; readonly isGood: boolean } | undefined;
   /** The next is near enough to take now. */
   readonly isNear: boolean;
+  /** And will soon be too far off again. */
+  readonly isLate: boolean;
   readonly combo: number;
   readonly style: number;
   readonly turns: number;
@@ -43,6 +48,8 @@ export interface SwingRun {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
+/** The ring turns so long before the next is out of reach. */
+const LATE = 0.25;
 export const parFor = ({ things }: Pick<Course, 'things'>): number => Math.round(PLANNED.looks + things.length * PLANNED.each);
 
 export function startSwing(course: Course): SwingRun {
@@ -141,7 +148,12 @@ export function startSwing(course: Course): SwingRun {
   return {
     course, par, happenings, angles,
     get time() { return time; }, get doing() { return doing; }, get since() { return since; }, get s() { return s; }, get y() { return y; }, get on() { return on; },
-    get held() { return held; }, get spin() { return spin; }, get isReaching() { return isReaching; }, get ahead() { return look(); }, get isNear() { return doing === 'flies' && isNear(on + 1); },
+    get held() { return held; }, get spin() { return spin; }, get isReaching() { return isReaching; }, get isAlone() { return doing === 'hangs' && isPassive; }, get ahead() { return look(); }, get isNear() { return doing === 'flies' && isNear(on + 1); },
+    get isLate() {
+      if (doing !== 'flies' || !isNear(on + 1)) return false;
+      const next = holdOf(on + 1);
+      return Math.hypot(s + vs * LATE - next.s, y + vy * LATE - (SWINGING.floats * LATE ** 2) / 2 - next.y) >= near || y + vy * LATE - (SWINGING.floats * LATE ** 2) / 2 < BODY.feet + WAY.clear * 0.4;
+    },
     get combo() { return combo; }, get style() { return style; }, get turns() { return turns; }, get joined() { return joined; }, get misses() { return misses; }, get result() { return result; },
     tick(seconds, isHeld) {
       if (result) return;

@@ -58,6 +58,8 @@ const GOLD = '#ffd98a';
 const [THUMB, PLAIN] = [24, 14];
 /** Two pawns stand no nearer than this, in metres of the table. */
 const APART = 0.082;
+/** How far they stand back from where an offer's ways begin, in metres of the table: a pawn is 0.1 m high, and is seen aslant. */
+const MAKES_WAY = 0.06;
 /** Where a key lies by a pawn, in metres of the table: before its foot, a little to the side. */
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
@@ -74,6 +76,18 @@ const [REACHED, SPARE] = [0.58, 0.05];
 const BACK: Readonly<Record<CrewName, OnPicture>> = { fox: [-1, -0.45], mouse: [-0.55, -1], bat: [0.4, -1], dachshund: [1, -0.45] };
 const { plan: sheet } = places;
 
+/** The way to stand back from where some lines begin, of length 1: from where they go first, and rather towards who looks on, for what stands beyond them hides nothing nearer. */
+function awayFrom(lines: readonly (readonly OnSheet[])[]): OnSheet {
+  let [u, v] = [0, 0];
+  for (const line of lines) {
+    const near = partOf(line, 0.25).at(-1)!;
+    const far = Math.hypot(near[0] - line[0][0], near[1] - line[0][1]) || 1;
+    [u, v] = [u - (near[0] - line[0][0]) / far, v - (near[1] - line[0][1]) / far];
+  }
+  // With nothing to tell by, to the side.
+  const size = Math.hypot(u, v);
+  return size > 0.2 ? [u / size, v / size] : [-1, 0];
+}
 /** How far a place is from a straight line between two others. */
 function toLine([x, y]: readonly [number, number], [ax, ay]: readonly [number, number], [bx, by]: readonly [number, number]): number {
   const [dx, dy] = [bx - ax, by - ay];
@@ -355,6 +369,12 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       if (sprung === who) lift = 0.14 * (1 - ease(share(0.12, 0.42, gives))) + 0.014 * Math.max(0, Math.sin(Math.PI * share(0.42, 0.56, gives)));
       return { who, place, lift };
     });
+    // At an offer they make way for where its two ways begin: back from both, and no longer in front of them.
+    if (offer) {
+      const away = awayFrom([offer.out, offer.deeper]);
+      const back = ease(share(0, 0.25, on)) * (MAKES_WAY / scale);
+      for (const one of placed) if (Math.hypot(one.place[0] - offer.out[0][0], one.place[1] - offer.out[0][1]) < (APART * 1.5) / scale) one.place = [one.place[0] + away[0] * back, one.place[1] + away[1] * back];
+    }
     // Beside each other, where they are in one place.
     const spots = placed.map(({ place }) => [...place] as [number, number]);
     for (let turn = 0; turn < 12; turn++) {
