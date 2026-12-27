@@ -3,6 +3,7 @@
 // own switch and volume, *Sounds*, and nothing is made while that is off.
 import { createRng } from '../rng';
 import type { SkySettings } from '../sky/settings';
+import type { HouseName } from '../houses';
 import { effectsIn, LOOPS, rateOf, type EffectGroup, type EffectName, type LoopName } from './effects';
 import { createEars, type Heard, type HeardAt, type Moment } from './ears';
 import { createBirds, createThunder, RAIN, windLoudness } from './nature';
@@ -34,6 +35,8 @@ export interface Now extends Moment {
   readonly isInMinigame?: boolean;
   /** Whether there are guards about, whose sounds are then made; `hear` is told of them. */
   readonly hasGuards?: boolean;
+  /** Whose they are, for what only that house's are heard doing. */
+  readonly guardsOf?: HouseName;
   /** How many things the player has picked up so far in the heist. */
   readonly taken: number;
 }
@@ -287,6 +290,7 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       // Whoever plays a minigame may meet its guard.
       if (now.isInMinigame) want('minigames', 'guards');
       if (now.hasGuards) want('guards');
+      if (now.guardsOf && (now.hasGuards || now.isInMinigame)) want(`guards of ${now.guardsOf}`);
       if (!settings.isOn || !mixer) return;
       for (const one of heard.slice(0, MOST_AT_ONCE)) play(one);
       for (const { name, at } of calls) {
