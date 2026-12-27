@@ -100,3 +100,16 @@ describe('Dog’s push on cells, played', () => {
     expect(run.again).toBe(1);
   });
 });
+
+describe('Dog’s push on cells, a sack held', () => {
+  it('stays held after it is dragged, so that walking on drags it again', () => {
+    // Cells 1 and 2 to be cleared; the dog at 2 holding the sack at 1 drags it to 2, and on to 3.
+    const run = startCellRun(row(6, { clear: [1, 2] }), at(2, [], [1]), WAYS, 1);
+    hold(run, stick(-1, 0, true), 0.02);
+    hold(run, stick(1, 0), 0.02);
+    expect(run.state).toEqual(at(3, [], [2]));
+    expect(run.holding).toBe(2);
+    hold(run, stick(1, 0), 0.02);
+    expect(run.state).toEqual(at(4, [], [3]));
+  });
+});
