@@ -11,7 +11,7 @@ import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge' | 'bank';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is. */
 export type Seen = View & { readonly distance?: number };
