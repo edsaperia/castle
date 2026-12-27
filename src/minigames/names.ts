@@ -14,6 +14,7 @@ export const NAMED = [
   { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
   { name: 'swoop', label: 'One swoop', words: 'Bat, a hall of candles, and one line through them all: draw it, let go, and he flies it.' },
   { name: 'swing', label: 'The swing', words: 'Bat, from chandelier to beam to bell rope, down halls and through arches: hold, let go, spin.' },
+  { name: 'echo', label: 'The echo', words: 'Bat, in the dark: one cry shows what hangs and what stands ahead, and then he flies it from memory.' },
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
 ] as const;
 
