@@ -894,7 +894,7 @@ function walkAndDraw(now: number) {
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
     const shines = isInMinigame ? minigames.playing?.shines : undefined;
     const { atBars } = heistPlay;
-    if (shines) keyLight.shine(shines, KEY.outside);
+    if (shines) keyLight.shine(shines, shines.strength ?? KEY.outside);
     else if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
     else keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;

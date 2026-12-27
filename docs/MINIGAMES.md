@@ -415,6 +415,26 @@ Three bottles of 4, 6, 5 and 6 in rounds 1 to 4, and four of 6 in round 5; the p
 
 Heists ask for these three one round harder than their own: fresh players found the first ones easy.
 
+## The snatch (`src/minigames/snatch/`)
+
+Bat's way with a cell: the keys off their hook on the wing, and then the lock. The drop needs a tall hall; this is the same kind of game for a jail one storey high. He goes round and round under the vault by himself, "languid and acrobatic; effortless movement, tricks and showing off" (Ed, 2026-12-27).
+
+**The skill:** one button, at the moment. A light hangs on his way where what he wants lies straight ahead. It turns from white to yellow as he comes to it, and green: a press then sends him down, he has the keys in passing, and comes back up with a roll. The second time round it is the lock, and the door swings open as he lands. Pressed too soon or too late, he only goes round again, and is told which it was: time, never a bump or a noise.
+
+| Round | Pace | The light is green for |
+|---|---|---|
+| 1 | 2.7 m/s | 0.52 s |
+| 2 | 3.2 m/s | 0.4 s |
+| 3 | 3.8 m/s | 0.3 s |
+| 4 | 4.4 m/s | 0.23 s |
+| 5 | 5 m/s | 0.18 s |
+
+After two misses it is green 1.7 times as long, and after four he goes by himself as it turns. Every number is in `measures.ts`. None has been ruled on by Ed.
+
+- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 26 of 30 jails of Houndsmoor that Bat came to had one. In the others he has the keys as Fox does.
+- **By itself:** `?minigame=snatch&round=1`, in a castle with a dungeon.
+- **It opens the dungeon's own door,** and takes its own ring of keys; broken off, the door is shut again.
+
 ## The bonk (`src/minigames/bonk/`)
 
 Ed, 2026-12-27: "If someone is caught by a guard, another character can knock the guard out or spring them from the dungeon?" This is the first of the two, played as whoever comes. A guard leads a friend off by the scruff, 8 m ahead. The player comes up behind him, out of his light, and presses **Bonk**: a cartoon bonk, stars round his head, and he is asleep on the floor and snoring. Nobody is hurt, and nothing is shot at anybody.
@@ -441,6 +461,8 @@ In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Cau
 Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 4, 5 and 4.5; fun 3, 4, 3, 4 and 3.5; all wanted another. Nobody missed that pieces turn. All their wrong drags but three were still of height, and all three asked to see where a held piece would land: so the rim, and the way of a near miss. The one at round 4 got stuck, emptied the lock and began it afresh, and nothing had told them that pieces come out: so that is said. In a small room the closing shot was from inside a wall: the eye now stays in the open. The full lock is shown for longer. The rim, the ways and the longer end have been played by nobody new.
 
 **The glide's playtests.** Six fresh players, given only pictures and words. The first three had two flights each: all got in, understood the goal at once, and gave it 4 of 5 for fun and 3 for how clear it was. They swung past rings after letting go, could not judge how far off a ring was, had the bat in the way, and were not told what most rings gave, which side a gust came from, or what *noticed* meant. So the spot was added, the bat levels at once, the camera went up, and each ring, gust and lantern has its words. The next three had one flight each, at rounds 1, 2 and 4: 8, 6 and 4 rings through the middle, against 1 to 3 in every flight before, with 0, 1 and 2 missed; clear 4, 4 and 3, fun 4 each. They took the spot for a firefly, lost it behind the bat, did not know what a flap was for, and overshot with small pushes. Since then the spot has a shape of its own and shows through the bat, the flap is told of once, and a small push does less; that has not been played by anybody new. *The plan says 24 s* was unclear to five of the six: a limit or a target? Those words are every minigame's.
+
+**The snatch's playtests.** Three fresh players, given only pictures and words, with time standing still while they thought; two games each, at rounds 1 and 3, 2 and 4, 2 and 5. All knew at once what to do, and finished in 7 to 9 s with one press too late between them: clear 4 or 5 of 5, fun 3 or 4, and too easy (2, where 3 is right) but at round 5. All saw a masked show-off in him, and liked the roll with the keys best. All three asked to see the prisoner come out: in a heist that is the next scene, and by itself Dog now does. The ring round the keys turned green as the light did, which made two of one; the keys were pale; he sank out of the picture at the end; and the rounds felt alike. Since then only the light is green, he lands in the picture, and rounds 2 to 5 are quicker. That has been played by nobody new, and nobody has played it with time running.
 
 **The drop's playtests.** Fresh players, given only pictures and words, two or three games each, in four goes with changes between them. All knew at once what to do, and "Bonk! Out like a candle" was what most of them liked best.
 
