@@ -118,7 +118,7 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
     get button() { return run.held ? 'Let go' : 'Wait'; },
     meter: undefined,
     meterName: '',
-    get seconds() { return run.time; },
+    get seconds() { return run.spent; },
     par: run.par,
     another: 'Another hall',
     counts: { clean: ['one on the mark', 'on the mark'], mistakes: ['one off the mark', 'off the mark'], noises: ['heard once', 'times heard'] },

@@ -34,17 +34,19 @@ export interface RoundMeasures {
   /** How near the middle is a hit, on a head and into the paws. */
   readonly head: number;
   readonly paws: number;
+  /** How slowly time goes as the mark comes up to somebody, 1 for no slower, for there to be time to let go. */
+  readonly slows: number;
   /** How hard draughts push it across its way. */
   readonly wind: number;
   /** How much of a time round the plan gives each thing. */
   readonly planned: number;
 }
 export const MEASURES: Readonly<Record<Round, RoundMeasures>> = {
-  1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), wind: 0, planned: 0.6 },
-  2: { speed: metres(4.4), drops: ['guard', 'friend', 'guard'], walks: metres(1.2), walking: metres(0.4), mark: 1, head: metres(0.94), paws: metres(1.02), wind: 0, planned: 0.9 },
-  3: { speed: metres(4.9), drops: ['guard', 'friend', 'guard'], walks: metres(1.8), walking: metres(0.6), mark: 0.55, head: metres(0.91), paws: metres(1), wind: metres(0.2), planned: 1.15 },
-  4: { speed: metres(5.2), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(2.1), walking: metres(0.7), mark: 0.3, head: metres(0.88), paws: metres(0.97), wind: metres(0.25), planned: 1.35 },
-  5: { speed: metres(5.5), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0.18, head: metres(0.84), paws: metres(0.93), wind: metres(0.35), planned: 1.6 },
+  1: { speed: metres(3.9), drops: ['friend', 'guard', 'friend'], walks: 0, walking: 0, mark: 1, head: metres(1.05), paws: metres(1.15), slows: 0.55, wind: 0, planned: 0.6 },
+  2: { speed: metres(4.4), drops: ['guard', 'friend', 'guard'], walks: metres(1.2), walking: metres(0.4), mark: 1, head: metres(0.94), paws: metres(1.02), slows: 0.6, wind: 0, planned: 0.9 },
+  3: { speed: metres(4.9), drops: ['guard', 'friend', 'guard'], walks: metres(1.8), walking: metres(0.6), mark: 0.55, head: metres(0.91), paws: metres(1), slows: 0.65, wind: metres(0.2), planned: 1.15 },
+  4: { speed: metres(5.2), drops: ['friend', 'guard', 'friend', 'guard'], walks: metres(2.1), walking: metres(0.7), mark: 0.3, head: metres(0.88), paws: metres(0.97), slows: 0.72, wind: metres(0.25), planned: 1.35 },
+  5: { speed: metres(5.5), drops: ['guard', 'friend', 'guard', 'guard'], walks: metres(2.4), walking: metres(0.8), mark: 0.18, head: metres(0.84), paws: metres(0.93), slows: 0.8, wind: metres(0.35), planned: 1.6 },
 };
 
 export const FLYING = {
@@ -78,6 +80,9 @@ export const MARK = metres(0.42);
  * that by the mark's own half, and the mark is on them just when the two touch.
  */
 export const ringOf = (reach: number): number => reach - MARK;
+
+/** Time slows within this of somebody, beyond where it is a hit, and changes its pace so quickly: a share a second. */
+export const SLOWS = { within: metres(1.3), changes: 9 } as const;
 
 /** After so many misses at one, the mark is shown whole and near enough is near enough; after so many, the crew do without. */
 export const HELP = { after: 2, wider: 1.5, gives: 6, laps: 6 } as const;

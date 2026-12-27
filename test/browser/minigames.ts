@@ -4,7 +4,8 @@
 // the left thumb's stick points; the words keep clear of the cog and the thumbs; a climb played by a script through the
 // same controls goes over the top on to the wall-walk, with its card, and is heard on the way, each thing once; *Again*
 // begins it afresh; and with no minigame asked for there is nothing of it on the page. The shot steadies while the right
-// thumb is held, and looses when it lets go. The lock's pieces go in by touch, on an upright page too. Dog's push: the
+// thumb is held, and looses when it lets go. The drop is played out,
+// with what comes down on the floor told to the guards. The lock's pieces go in by touch, on an upright page too. Dog's push: the
 // stick walks a square, a tap takes hold, *Begin again* by thumb,
 // and played out it ends with every plate held, heard. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
@@ -14,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playClimbOut } from '../helpers/playClimb.ts';
+import { playDropOut } from '../helpers/playDrop.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playPushOut } from '../helpers/playPush.ts';
 import { playShotOut } from '../helpers/playShot.ts';
@@ -153,6 +155,35 @@ assert.match(glideCard!, /In at the window.*in the plan.*middle.*Again.*Round 2.
 const [inside, landed] = [await run<{ x: number; y: number; z: number }>('minigames.playing.ends'), (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number)];
 assert.ok(Math.hypot(inside.x - landed[0], inside.y - landed[1], inside.z - landed[2]) < 0.1, `the bat is at ${landed}, and the glide ends at ${JSON.stringify(inside)}`);
 step(`a glide played out ends inside: "${glideCard!.slice(0, 80)}…"`);
+
+// The drop: the bat flies round by itself, a tap lets go, and somebody below is brought something.
+await page.goto('http://localhost:4396/castle/?minigame=drop&round=1&seed=6&time=night');
+await isBegun();
+await page.waitForFunction(() => (window as any).castleChecks.fox()?.animal === 'bat' && (window as any).castleChecks.minigames.playing.seconds > 0.3, null, limit);
+const dropWords = await Promise.all(['#minigame', '#minigame-now', '#cog', '#jump', '#move-stick'].map(async (selector) => ({ selector, ...(await page.locator(selector).boundingBox())! })));
+dropWords.forEach((a, i) => dropWords.slice(0, i).forEach((b) => {
+  assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.selector} lies over ${b.selector}`);
+}));
+assert.equal(await page.textContent('#jump'), 'Let go');
+await picture('minigames-d1-the-drop');
+await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
+await listen();
+await page.evaluate(() => { (window as any).noises = []; window.addEventListener('heist-noise', (event: any) => (window as any).noises.push(event.detail)); });
+await playDropOut(page);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.friend.doing === 'caught', null, limit);
+assert.equal(await page.evaluate(() => (window as any).castleChecks.drawn().includes('dachshund') || (window as any).castleChecks.minigames.playing.friends.length > 0), true);
+await picture('minigames-d2-caught');
+await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
+await picture('minigames-d3-dropped');
+const dropCard = await page.textContent('#minigame-card');
+assert.match(dropCard!, /in the plan.*on the mark.*Again.*Round 2.*Another hall/s);
+const dropped = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
+assert.ok(count(dropped.heard, 'taken') >= 1 && count(dropped.heard, 'guard groans') >= 1, said(dropped.heard));
+// Each that came down on the floor was told to the castle's guards, and no other.
+assert.equal(await page.evaluate(() => (window as any).noises.length), await run('run.happenings.filter(({ kind }) => kind === "missed" || kind === "beside").length'));
+const [below, down] = [await run<{ x: number; y: number; z: number }>('minigames.playing.ends'), (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number)];
+assert.ok(Math.hypot(below.x - down[0], below.y - down[1], below.z - down[2]) < 0.1, `the bat is at ${down}, and the drop ends at ${JSON.stringify(below)}`);
+step(`the drop is the bat’s: played out by the same controls, heard, and it comes down beside them: "${dropCard!.slice(0, 80)}…"`);
 
 // The shot: held to steady, let go to shoot.
 await page.goto('http://localhost:4396/castle/?minigame=shot&round=1&seed=6&time=night');

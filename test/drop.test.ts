@@ -145,9 +145,9 @@ describe('the drop', () => {
     for (const push of [1, -1]) {
       const run = startDrop(dropOf());
       for (let i = 0; i < 120; i++) run.tick(TICK, stick(push));
-      const from = run.at;
+      const [from, began] = [run.at, run.time];
       for (let i = 0; i < 12; i++) run.tick(TICK, stick(push));
-      expect(Math.hypot(run.at.x - from.x, run.at.z - from.z) / 0.2).toBeCloseTo(MEASURES[1].speed, 0);
+      expect(Math.hypot(run.at.x - from.x, run.at.z - from.z) / (run.time - began)).toBeCloseTo(MEASURES[1].speed, 0);
     }
   });
 
@@ -217,6 +217,34 @@ describe('the ring', () => {
     [seen] = [0];
     look();
     expect(seen).toBeGreaterThan(before[0]);
+  });
+});
+
+describe('the moment to let go', () => {
+  it('goes slower, so that green stays, and counts as the seconds it really takes', () => {
+    for (const round of ROUNDS) {
+      const run = startDrop(dropOf({ round, friend: { ...under(4, 'key', round), yaw: 0 } }));
+      let [green, own, before] = [0, 0, 0];
+      for (let i = 1; i < 240; i++) {
+        before = run.time;
+        run.tick(TICK, stick());
+        expect(run.spent).toBeCloseTo(i * TICK, 6);
+        if (run.mark!.isOn) [green, own] = [green + TICK, own + run.time - before];
+      }
+      // The draughts take it off its line in the later rounds: only that it is slower is to be told.
+      if (green > 0) expect(own / green, `round ${round}`).toBeLessThan(MEASURES[round].slows + 0.12);
+      if (round === 1) expect(green).toBeGreaterThan(0.75);
+    }
+  });
+
+  it('is told apart, when it was missed to one side, from too soon and too late', () => {
+    const wide = under(4, 'key');
+    const { yaw } = onOval(OVAL, 4);
+    const run = startDrop(dropOf({ friend: { x: wide.x + Math.cos(yaw) * 1.2, y: 0, z: wide.z - Math.sin(yaw) * 1.2, yaw: 0 } }));
+    letGoAt(run, 4);
+    wait(run, 1.5);
+    expect(run.happenings.find(({ kind }) => kind === 'missed')!.was).toBe('wide');
+    expect(saysNow(run, 'Dog')).toBe('Too wide. Round again.');
   });
 });
 

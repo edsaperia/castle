@@ -45,12 +45,16 @@ const SHAPES: Readonly<Record<ThingName, () => THREE.BufferGeometry>> = {
 };
 
 /** A picture made of a strength for each place from the middle, 0 to 1. */
-function rounds(at: (r: number) => number): THREE.DataTexture {
+/** By how far from the middle: how white it is there, and how dark behind that, to be seen on a pale floor. */
+function rounds(at: (r: number) => number, dark: (r: number) => number = () => 0): THREE.DataTexture {
   const size = 96;
   const pixels = new Uint8Array(size * size * 4);
   for (let i = 0; i < size * size; i++) {
     const r = Math.hypot(((i % size) + 0.5) / (size / 2) - 1, (Math.floor(i / size) + 0.5) / (size / 2) - 1);
-    pixels.set([255, 255, 255, Math.round(255 * Math.min(1, Math.max(0, at(r))))], i * 4);
+    const white = Math.min(1, Math.max(0, at(r)));
+    const all = white + (1 - white) * Math.min(1, Math.max(0, dark(r)));
+    const shade = Math.round(255 * (all > 0 && white < 1 && dark(r) > 0 ? white / all : 1));
+    pixels.set([shade, shade, shade, Math.round(255 * all)], i * 4);
   }
   const map = new THREE.DataTexture(pixels, size, size);
   map.magFilter = map.minFilter = THREE.LinearFilter;
@@ -84,7 +88,7 @@ export function createDropView({ group, carried }: MinigameStage, { drop }: Drop
   const heldMesh = new THREE.Mesh(shapeOf(drop.things[0].name), material);
   root.add(heldMesh);
   const lying: THREE.Mesh[] = [];
-  const maps = [rounds((r) => Math.max(band(r, 0.82, 0.12), r < 0.2 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.9, 0.08) * 0.9 + Math.max(0, 1 - r) * 0.25)];
+  const maps = [rounds((r) => Math.max(band(r, 0.8, 0.11), r < 0.2 ? 1 : 0), (r) => 0.6 * Math.max(band(r, 0.8, 0.2), r < 0.3 ? 1 : 0)), rounds((r) => Math.max(0, 1 - r) ** 1.4), rounds((r) => band(r, 0.9, 0.08) * 0.9 + Math.max(0, 1 - r) * 0.25)];
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const decal = (map: THREE.Texture, order: number) => {
     const own = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: order < 3, fog: false });

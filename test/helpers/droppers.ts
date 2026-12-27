@@ -16,7 +16,7 @@ export function dropper({ late, off, steers }: Dropper, seed: number): (run: Dro
   const rng = createRng(seed * 13 + 1);
   let [wrongX, wrongZ, was, pressAt] = [0, 0, -1, Infinity];
   return (run) => {
-    const { held, mark, drop, guards, which, misses, yaw, time } = run;
+    const { held, mark, drop, guards, which, misses, yaw, spent } = run;
     if (which * 100 + misses !== was) {
       was = which * 100 + misses;
       [wrongX, wrongZ] = [(2 * rng() - 1) * off, (2 * rng() - 1) * off];
@@ -33,8 +33,8 @@ export function dropper({ late, off, steers }: Dropper, seed: number): (run: Dro
       return { ahead: dx * fx + dz * fz, aside: -dx * fz + dz * fx, far: Math.hypot(dx, dz) };
     }).sort((a, b) => a.far - b.far)[0];
     // Let go as it passes them by, if it is near enough to be worth it; and that comes late.
-    if (pressAt === Infinity && seen.far < 0.42 + off && seen.ahead < late * 2.2) pressAt = time + late;
-    const press = time >= pressAt;
+    if (pressAt === Infinity && seen.far < 0.42 + off && seen.ahead < late * 2.2) pressAt = spent + late;
+    const press = spent >= pressAt;
     if (press) pressAt = Infinity;
     const near = seen.ahead > -0.5 && seen.ahead < 5;
     return { right: near ? Math.max(-1, Math.min(1, seen.aside * 2.4 * steers)) : 0, up: 0, press, isHeld: press };

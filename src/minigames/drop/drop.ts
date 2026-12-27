@@ -4,14 +4,14 @@
 import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { createRng } from '../../rng';
-import { ENDS, FALLING, FLYING, HELP, MEASURES } from './measures';
+import { ENDS, FALLING, FLYING, HELP, MEASURES, SLOWS } from './measures';
 import { STEPS, type Drop, type GuardPost, type Vec } from './lay';
 import { landingOf, onOval } from './space';
 import type { Thing } from './things';
 
 /** `caught` and `knocked` are hits; `beside` a friend it still counts; `missed` it does not; `done without` is after too many. `looks up` is a guard's. */
 export type DropKind = 'lets go' | 'nothing to drop' | 'caught' | 'beside' | 'knocked' | 'missed' | 'looks up' | 'next' | 'done without' | 'draught';
-export interface DropHappening extends Happening<DropKind> { readonly thing?: Thing; readonly where?: Vec; readonly guard?: number; /** For a miss by not much: whether it was let go too soon or too late. */ readonly was?: 'early' | 'late' }
+export interface DropHappening extends Happening<DropKind> { readonly thing?: Thing; readonly where?: Vec; readonly guard?: number; /** For a miss by not much: whether it was let go too soon, too late or to one side. */ readonly was?: 'early' | 'late' | 'wide' }
 
 export interface GuardNow {
   readonly at: Vec;
@@ -29,7 +29,9 @@ export interface Loose extends Vec { readonly thing: Thing; readonly turn: numbe
 
 export interface DropRun {
   readonly drop: Drop;
+  /** Its own time, which goes slower at the moments that matter, and the seconds that have really gone by. */
   readonly time: number;
+  readonly spent: number;
   readonly at: Vec;
   readonly yaw: number;
   /** How far it leans, to the left, and how far along its way and to the right of it it is. */
@@ -87,6 +89,7 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
   let falling: { thing: Thing; began: number; from: number; right: number; across: number; floor: number } | undefined;
   let loose: Loose[] = [];
   let isHelped = false;
+  let [spent, pace] = [0, 1];
   let wasDraught = false;
   let friend: DropRun['friend'] = { doing: 'waits', since: 0 };
   let result: MinigameResult | undefined;
@@ -127,7 +130,16 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
     const all = thing.for === 'friend' ? [drop.friend!] : guards.filter(({ downAt }) => downAt === undefined).map(({ at }) => at);
     const { yaw } = onOval(oval, from);
     const [ahead, off] = all.map((at) => [(at.x - x) * -Math.sin(yaw) + (at.z - z) * -Math.cos(yaw), Math.hypot(at.x - x, at.z - z)]).sort((a, b) => a[1] - b[1])[0];
-    return off > FALLING.nearly ? {} : { was: ahead > 0 ? 'early' : 'late' };
+    if (off > FALLING.nearly) return {};
+    return { was: Math.abs(ahead) < off * 0.6 ? 'wide' : ahead > 0 ? 'early' : 'late' };
+  }
+
+  /** Whether the mark is coming up to somebody the thing is for, or is on them. */
+  function isClose(): boolean {
+    if (!held) return false;
+    const { x, z, seconds } = wouldLand(held);
+    const near = (at: Vec, reach: number) => Math.hypot(at.x - x, at.z - z) < reach * wider() + SLOWS.within;
+    return held.for === 'friend' ? near(drop.friend!, own.paws) : guards.some((guard) => guard.downAt === undefined && near(willBe(guard, seconds), own.head));
   }
 
   function lands() {
@@ -182,7 +194,7 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
 
   return {
     drop, par, happenings,
-    get time() { return time; }, get s() { return s; }, get right() { return right; }, get lean() { return lean; },
+    get time() { return time; }, get spent() { return spent; }, get s() { return s; }, get right() { return right; }, get lean() { return lean; },
     get at() {
       const { x, y, z } = place();
       return { x, y, z };
@@ -215,8 +227,11 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
     },
     get friend() { return friend; },
     get result() { return result; },
-    tick(seconds, asked) {
+    tick(real, asked) {
       if (result) return;
+      spent += real;
+      pace += ((isClose() ? own.slows : 1) - pace) * (1 - Math.exp(-SLOWS.changes * real));
+      const seconds = real * pace;
       time += seconds;
       // Across its way, as far as there is air, with the draughts' own share.
       const wind = own.wind * waves.reduce((sum, { often, phase }) => sum + Math.sin((time * often + phase) * 2 * Math.PI), 0) * 0.5;
@@ -262,7 +277,7 @@ export function startDrop(drop: Drop, level?: Pick<Level, 'cast'>): DropRun {
         if (friend.doing !== 'waits' && held.for === 'friend') friend = { doing: 'waits', since: time };
         tell('next', { thing: held });
       }
-      if (endsAt !== undefined && time >= endsAt) result = judge({ seconds: time, par, noises, mistakes, clean }, isHelped);
+      if (endsAt !== undefined && time >= endsAt) result = judge({ seconds: spent, par, noises, mistakes, clean }, isHelped);
     },
   };
 

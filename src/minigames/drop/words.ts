@@ -21,7 +21,7 @@ export function saysNow({ time, happenings, held, misses }: DropRun, friend: str
     if (last.kind === 'caught') return `Caught! ${friend} has ${last.thing!.called}.`;
     if (last.kind === 'knocked') return 'Bonk! Out like a candle.';
     if (last.kind === 'beside') return `Beside ${friend}, with a clatter. It’ll do.`;
-    if (last.kind === 'missed') return last.was === 'early' ? 'Too soon. Round again.' : last.was === 'late' ? 'Too late. Round again.' : 'Missed. Round again.';
+    if (last.kind === 'missed') return last.was === 'early' ? 'Too soon. Round again.' : last.was === 'late' ? 'Too late. Round again.' : last.was === 'wide' ? 'Too wide. Round again.' : 'Missed. Round again.';
     if (last.kind === 'done without') return last.thing!.for === 'friend' ? `Never mind. ${friend} will find another way.` : 'Never mind. Let him be.';
     // Said once: after that it is felt.
     if (last.kind === 'draught') return happenings.filter(({ kind }) => kind === 'draught').length === 1 ? 'A draught. It pushes you across.' : undefined;
