@@ -6,6 +6,8 @@
 //     at 0 s and 0.6 s, for 1.2 s in all, and gives six pictures of it in one, and the words that were on the screen
 //   curl -sG localhost:4390/do -d out=/tmp/a --data-urlencode "touch=tap 120,200; drag 120,200 400,180"    for a minigame that is
 //     played on the picture: a finger's taps and drags, one after another, in pixels of the picture, 844 by 390 from its top left
+//   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
+// For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -43,23 +45,26 @@ async function begin(own: URLSearchParams): Promise<string> {
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
     /** What is asked for, by the minigame's own clock: the stick, and the moments at which the button goes down and up. */
-    const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][], touches: [] as { at: number; kind: string; x: number; y: number }[] };
+    const asked = (window as any).playtest = { right: 0, up: 0, presses: [] as number[], holds: [] as [number, number][], turn: 0, fast: false, crouch: false, touches: [] as { at: number; kind: string; x: number; y: number }[] };
+    const clock = () => minigames.playing.run?.time ?? minigames.playing.seconds;
     const wrap = () => {
       const { playing } = minigames;
       if (!playing || playing.isWrapped) return;
       playing.isWrapped = true;
       const tick = playing.tick;
       playing.tick = (seconds: number) => {
-        const time = playing.run?.time ?? playing.seconds;
-        const press = asked.presses.length > 0 && time >= asked.presses[0] - 1e-6;
+        const press = asked.presses.length > 0 && clock() >= asked.presses[0] - 1e-6;
         if (press) asked.presses.shift();
-        const isHeld = press || asked.holds.some(([from, to]) => time >= from && time < to);
+        const isHeld = press || asked.holds.some(([from, to]) => clock() >= from && clock() < to);
+        // Three radians in a second, as a swipe goes.
+        const turnLeft = Math.sign(asked.turn) * Math.min(Math.abs(asked.turn), 3 * seconds);
+        asked.turn -= turnLeft;
         const touches = [];
-        while (asked.touches.length > 0 && time >= asked.touches[0].at - 1e-6) {
+        while (asked.touches.length > 0 && clock() >= asked.touches[0].at - 1e-6) {
           const { kind, x, y } = asked.touches.shift()!;
           touches.push({ kind, id: 1, x: (x - innerWidth / 2) / (innerHeight / 2), y: (innerHeight / 2 - y) / (innerHeight / 2), isFinger: true });
         }
-        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, touches, wide: innerWidth / innerHeight });
+        tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
       };
     };
     wrap();
@@ -74,7 +79,7 @@ async function begin(own: URLSearchParams): Promise<string> {
 const picture = async (page: any): Promise<{ image: string; words: string }> => {
   // Two pictures on, so that what is shown is as it is now.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#jump'].map((one) => ([...document.querySelectorAll(one)] as HTMLElement[]).find((own) => getComputedStyle(own).display !== 'none')?.innerText.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
+  const words = await page.evaluate(() => ['#minigame', '#minigame-now.shown', '#minigame-card:not([hidden])', '#minigame-actions:not([hidden])', '#jump'].map((one) => ([...document.querySelectorAll(one)] as HTMLElement[]).find((own) => getComputedStyle(own).display !== 'none')?.innerText.replace(/\n+/g, ' / ')).filter(Boolean).join(' | '));
   return { words, image: (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64') };
 };
 
@@ -115,15 +120,17 @@ async function play(own: URLSearchParams): Promise<string> {
   const moments = (own.get('press') ?? '').split(',').filter(Boolean);
   const touched = fingers(own.get('touch') ?? '');
   const long = Math.min(6, Math.max(0.1, Number(own.get('for') ?? (own.has('touch') ? touched.takes : 1))));
-  const start = await page.evaluate(({ right, up, moments, touches }: { right: number; up: number; moments: string[]; touches: { at: number; kind: string; x: number; y: number }[] }) => {
+  const act = own.get('act');
+  if (act) await page.evaluate((name: string) => (window as any).castleChecks.minigames.playing.act?.(name), act);
+  const [turn, fast, crouch] = [(-Number(own.get('turn') ?? 0) * Math.PI) / 180, own.has('run'), own.has('crouch')];
+  const start = await page.evaluate(({ moments, touches, ...how }: { touches: { at: number; kind: string; x: number; y: number }[]; right: number; up: number; turn: number; fast: boolean; crouch: boolean; moments: string[] }) => {
     const { playing } = (window as any).castleChecks.minigames;
-    // The run's own time, which goes on after its clock has stopped.
     const from = playing.run?.time ?? playing.seconds;
     // A press is a moment, or, held, two with a dash between.
     const each = moments.map((one) => one.split('-').map((value) => from + Number(value)));
-    Object.assign((window as any).playtest, { right, up, presses: each.map(([at]) => at), holds: each.filter((one) => one.length === 2), touches: touches.map((one) => ({ ...one, at: from + one.at })) });
+    Object.assign((window as any).playtest, { ...how, presses: each.map(([at]) => at), holds: each.filter((one) => one.length === 2), touches: touches.map((one) => ({ ...one, at: from + one.at })) });
     return from;
-  }, { right, up, moments, touches: touched.all });
+  }, { right, up, turn, fast, crouch, moments, touches: touched.all });
   const count = Math.min(PICTURES, Math.max(1, Number(own.get('pictures') ?? PICTURES)));
   const taken = [];
   for (let i = 1; i <= count; i++) {
@@ -132,14 +139,14 @@ async function play(own: URLSearchParams): Promise<string> {
       const { minigames } = (window as any).castleChecks;
       const look = () => {
         const { playing } = minigames;
-        const time = playing.run?.time ?? playing.seconds;
-        if (playing.result || time >= until - 1e-6) {
+        const now = playing.run?.time ?? playing.seconds;
+        if (playing.result || now >= until - 1e-6) {
           minigames.pace = playing.result ? 1 : 0;
           done();
           return;
         }
         // Never past the moment: a slow computer's pictures are far apart.
-        minigames.pace = Math.min(1, Math.max(0.02, (until - time) / 0.12));
+        minigames.pace = Math.min(1, Math.max(0.02, (until - now) / 0.12));
         requestAnimationFrame(look);
       };
       look();

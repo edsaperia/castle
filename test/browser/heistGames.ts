@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { playGlideOut } from '../helpers/playGlide.ts';
+import { playOut } from '../helpers/playOut.ts';
 import { playShotOut } from '../helpers/playShot.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 
@@ -37,7 +38,7 @@ const goInto = (room: string) => page.evaluate((room: string) => {
   placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
 }, room);
 
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=1&time=night&season=summer&weather=clear');
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=17&time=night&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await until('heist.plan?.beats[0].game', 120_000);
 const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');
@@ -83,8 +84,8 @@ await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!
 assert.equal(await page.locator('#minigame').isVisible(), false);
 step('Start again begins it afresh, and stops one that is under way');
 
-// The bat's first scene begins in the sky. Seed 12's second beat is the bat's.
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=12&time=night&season=summer&weather=clear');
+// The bat's first scene begins in the sky. Seed 3's second beat is the bat's.
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=3&time=night&season=summer&weather=clear');
 await until('heist.plan?.beats[1].comesIn', 120_000);
 assert.equal(await read('heist.plan.beats[1].who'), 'bat');
 const own = await read<{ x: number; y: number; z: number }>('heist.spotOf("bat")');
@@ -100,7 +101,7 @@ await until('heist.clock.state === "running"');
 // Past what is shown between the scenes, and further in at the offer, for the first beat is the whole of round 1 here. The
 // first beat may have a shot on its way, which is played first.
 while (await playBeat(page, 0) === 'minigame' && await read('minigames.playing.who !== "bat"')) {
-  await playShotOut(page);
+  await playOut(page);
   await until('!minigames.isPlaying', 120_000);
 }
 await skipChange(page);

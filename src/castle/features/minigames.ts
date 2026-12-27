@@ -9,7 +9,7 @@ export const minigames = feature({
   name: 'minigames',
 
   view: ({ materials }) => ({ castle: { dressed } }) => {
-    const stage: MinigameStage = { group: new THREE.Group(), carried: materials.light.uniforms, leaf: (door, room) => looseLeaf(materials, dressed, door, room) };
+    const stage: MinigameStage = { group: new THREE.Group(), carried: materials.light.uniforms, library: materials.library, leaf: (door, room) => looseLeaf(materials, dressed, door, room) };
     stage.group.name = 'Minigame';
     minigameStage.set(stage);
     return { object: stage.group, dispose: () => { if (minigameStage.latest === stage) minigameStage.set(undefined); } };

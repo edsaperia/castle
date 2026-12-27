@@ -3,6 +3,8 @@
 import { frameOf } from './halfWall';
 import { FLOOR, wayThrough } from './measures';
 import { EYE_HEIGHT } from '../player/measures';
+import type { CastleWindow } from './dressCastle';
+import { springingOf } from './openWindow';
 import { isBuilt, isIndoors, type Storeys } from './storeys';
 import type { Point } from '../grid/grid';
 import { ExtentMaker, type Extent } from './extents';
@@ -131,7 +133,8 @@ export class Sightlines {
   /** The light wells, by `room cell` of the rooms under them. */
   private readonly wells: ReadonlyMap<string, SeenWell>;
 
-  constructor(private readonly storeys: Storeys) {
+  /** `open` are its windows with no glass: one sees out and in by them. */
+  constructor(private readonly storeys: Storeys, open: readonly CastleWindow[] = []) {
     this.wells = new Map(wellsOf(storeys).map(({ well: { room, cell, at, half }, foot }) => {
       const reach = half * Math.SQRT2;
       const maker = new ExtentMaker();
@@ -173,6 +176,11 @@ export class Sightlines {
         }
         this.ways.set(`${room.id} ${id}`, ways);
       }
+    }
+    for (const { room, cell, side, floor, width, foot, top } of open) {
+      const { from, to, beyond } = storeys.cells.get(cell)!.sides[side];
+      this.ways.get(`${room} ${cell}`)!.push({ from, to, foot, top, room: null, cell: beyond! });
+      doors.push({ room, floor, cell, from, to, width, foot, springing: springingOf({ width, top }), top });
     }
     this.doors = doors;
     this.doorsAt = doors.map(({ from: [x, y], to: [u, v], foot, top }) => {
