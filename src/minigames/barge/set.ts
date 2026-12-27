@@ -151,11 +151,11 @@ export function createDogsSet({ group, carried, litAt }: MinigameStage, floor: B
         knee: OVER + (KNEE - OVER) * lift, walls: OVER + (KEPT - OVER) * lift, front: OVER + (FRONT - OVER) * lift,
       });
     },
-    /** The barricade: standing, or, burst at a moment, its planks on their way. */
-    way(burstAt: number | undefined, time: number) {
-      barricade.visible = burstAt === undefined;
-      planks.count = burstAt === undefined ? 0 : PLANKS;
-      if (burstAt === undefined) return;
+    /** The barricade: standing, or, burst at a moment, its planks on their way; or, `isBare`, there never was one. */
+    way(burstAt: number | undefined, time: number, isBare = false) {
+      barricade.visible = burstAt === undefined && !isBare;
+      planks.count = burstAt === undefined || isBare ? 0 : PLANKS;
+      if (burstAt === undefined || isBare) return;
       drawBits(planks, 0, burst ??= bitsOf(doorAt, door.way, 11, PLANKS, TILE * 0.95, 31, wide), time - burstAt, false);
       planks.instanceMatrix.needsUpdate = true;
     },

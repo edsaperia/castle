@@ -62,6 +62,7 @@ import { createGlobes, globesInPlay, globesOf, setGlobesInPlay } from './clatter
 import { createClatterPlay } from './clatter/play';
 import type { Friend } from './minigames/minigame';
 import { createMinigamePlay } from './minigames/play';
+import { createHallsAtRest } from './minigames/atRest';
 import { HEIST } from './heist/measures';
 import { createHeistMusic } from './music/heistMusic';
 import { createSpeaker, wakeOnTouch } from './sounds/speaker';
@@ -109,6 +110,7 @@ const abilities = setUpPrototypes(canvas, prototypes, element('#controls'), elem
 });
 /** The minigames (src/minigames/): one is under way only if the address or the heist begins it. */
 const minigames = createMinigamePlay(canvas, page);
+const atRest = createHallsAtRest();
 // The jump button is also the grab while the prototypes are on (Ed: "jump is also climb").
 controls.gateJump(() => minigames.isPlaying || abilities.jump());
 /** What the prototypes have the fox doing, and what was seen of them at the last picture. */
@@ -534,6 +536,8 @@ async function build(seed: number) {
     scenes.stop();
     heistPlay.open(castle);
     minigames.open(castle, sky);
+    // With nothing to be played, what is played with is there to be walked by.
+    atRest.open(isHeist || new URLSearchParams(location.search).has('minigame') ? undefined : castle);
     underfoot = underfootIn(castle);
     [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
@@ -814,6 +818,7 @@ function walkAndDraw(now: number) {
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
+    atRest.look();
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');

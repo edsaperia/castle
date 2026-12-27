@@ -153,11 +153,11 @@ const begun = (laid: LaidBarge) => {
 };
 
 type Stands = Hall<StandingView & BargeView> & { play(): Playing };
-/** All of it standing in the hall, from when the heist's plan has it there. */
-export function stand(place: LaidBarge): Stands {
+/** All of it standing in the hall, from when the heist's plan has it there; `isBare`, with no barricade, where nobody is to play. */
+export function stand(place: LaidBarge, isBare = false): Stands {
   const { floor, laid } = place;
   const run = runOf(place);
-  let isOpen = false;
+  let isOpen = isBare;
   const own: Hall<StandingView & BargeView> = hallStanding({
     floor, next: floor.beyond,
     things: () => [
@@ -169,7 +169,7 @@ export function stand(place: LaidBarge): Stands {
     open: () => { isOpen = true; },
     show(stage) {
       const view = createBargeView(stage, floor, run);
-      return { ...view, idle: () => view.idle(run, isOpen) };
+      return { ...view, idle: () => view.idle(run, isOpen, isBare) };
     },
   });
   return standFor(place, Object.assign(own, { play: () => barging(floor, run, own) }));

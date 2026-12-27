@@ -32,12 +32,12 @@ export function* layTopple(floor: { open: Uint8Array; width: number; height: num
     for (const square of barrels) open[square] = 0;
     const hall: Hall = { width: floor.width, height: floor.height, open, door: { ...exit, weight } };
     const wrong = new Set(shuffled([...pieces.keys()], rng).slice(0, Math.min(asked.wrong, weight)));
-    const all = [...pieces.map((piece, i) => (wrong.has(i) ? { ...piece, way: ((piece.way + 1 + Math.floor(rng() * 3)) % 4) as Way } : piece)), ...others];
+    const all = [...pieces.map((piece, i) => (wrong.has(i) ? { ...piece, way: ((piece.way + (rng() < 0.7 ? 3 : 2)) % 4) as Way } : piece)), ...others];
     // She must be able to stand beside every one of the run.
     const reach = walkable(hall, all, floor.entry);
     if (!pieces.every(({ square }) => WAYS.some((way) => { const beside = next(hall, square, way); return beside >= 0 && reach[beside]; }))) { yield; continue; }
     const found = solve(hall, all, floor.entry, 8000);
-    if (!found || found.turns < Math.min(asked.wrong, 3)) { yield; continue; }
+    if (!found || found.turns < Math.min(asked.wrong, 3) || found.turns > asked.wrong * 2) { yield; continue; }
     good++;
     // Worth more the more corners the run turns, the taller things there are in it, and the less comes down as it stands.
     const corners = found.run.filter(({ way }, i) => i > 0 && way !== found.run[i - 1].way).length;

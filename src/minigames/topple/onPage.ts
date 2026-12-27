@@ -4,6 +4,7 @@ import type { OpenCastle } from '../../castle/createCastle';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
+import { STANDS } from '../../props/toppleThings';
 import { metres } from '../../scale';
 import { hallStanding, type Hall } from '../barge/hall';
 import { WINDS } from '../barge/measures';
@@ -13,11 +14,12 @@ import type { Round } from '../frame';
 import type { Minigame, Playing, Spot } from '../minigame';
 import { TILE } from '../../grid/chequer';
 import { yawOf } from '../push/onPage';
-import { squareAt } from '../push/place';
+import { cameraFor, squareAt } from '../push/place';
 import { AHEAD } from '../push/puzzle';
 import { standFor, standingFor, type StandingView } from '../standing';
 import { layTopple, type LaidTopple } from './lay';
 import { HELP_AFTER, TOPPLE } from './measures';
+import { beyond } from './rules';
 import { startTopple, type ToppleRun } from './run';
 import { createToppleEars } from './sounds';
 import { createToppleView, type ToppleView } from './view';
@@ -42,6 +44,12 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
   const ears = createToppleEars(run);
   const { sightFrom } = floor.camera;
   const { door } = floor;
+  /** Whether something lies over a square: down before, or down in the run that goes on. */
+  const isUnder = (square: number) => {
+    const { pieces, falling, count, laid: { hall } } = run;
+    return pieces.some(({ square: foot, isDown }) => isDown && foot === square)
+      || (falling?.cascade.falls.slice(0, falling.isOver ? undefined : count).some(({ piece, way, over }) => { for (let k = 0; k <= over; k++) if (beyond(hall, pieces[piece].square, way, k) === square) return true; return false; }) ?? false);
+  };
   const isOut = () => run.burstAt !== undefined && run.time - run.burstAt >= AFTER;
   const spot = (): Spot => {
     const { moving, wound, time, burstAt } = run;
@@ -53,14 +61,15 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
     const from = squareAt(floor, moving ? moving.from : run.dog);
     let far = moving ? Math.min(moving.of, moving.along) : 0;
     const latest = run.happenings.at(-1);
-    if (wound !== undefined && run.force > 1) far -= 0.16 * Math.min(1, wound / WINDS[3]) + 0.012 * Math.sin(time * 80);
+    if (wound !== undefined && run.isRamming) far -= 0.16 * Math.min(1, wound / WINDS[3]) + 0.012 * Math.sin(time * 80);
     else if (!moving && latest && time - latest.at < 0.5 && ['thud', 'rocks', 'face', 'strikes', 'barricade'].includes(latest.kind)) {
       const since = time - latest.at;
       far += 0.3 * Math.exp(-since * 12) - 0.1 * Math.sin(Math.min(1, since / 0.3) * Math.PI);
     }
     const [c, r] = AHEAD[run.facing];
     const here = moving ? moving.from + (Math.round(far) * (c + r * floor.width)) : run.dog;
-    const isOnTop = run.pieces.some(({ square, isDown }) => isDown && square === here);
+    // On top of what has come down: she hops up as it lands.
+    const isOnTop = isUnder(here);
     return { x: from.x + (floor.right.x * c + floor.away.x * r) * far * TILE, y: from.y + (isOnTop ? ON_TOP : 0), z: from.z + (floor.right.z * c + floor.away.z * r) * far * TILE, yaw: yawOf(floor, run.facing) };
   };
   return {
@@ -68,11 +77,11 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
     who: 'dachshund',
     tick: (seconds, asked) => run.tick(seconds, asked),
     get body() {
-      const { moving, wound, burstAt, falling, turning, time, force } = run;
+      const { moving, wound, burstAt, falling, turning, time, isRamming } = run;
       return {
         ...spot(), standing: true, vy: 0,
         doing: burstAt !== undefined ? { feels: 'delighted' as const, ...(isOut() && { play: time - burstAt < AFTER + 0.8 ? 'run' : 'proud' }) }
-          : wound !== undefined && force > 1 ? { feels: 'straining' as const, play: 'run' }
+          : wound !== undefined && isRamming ? { feels: 'straining' as const, play: 'run' }
           : moving?.isRam ? { feels: 'straining' as const, play: 'lean on it' }
           : turning ? { feels: 'straining' as const, play: 'push' }
           : falling && !falling.isOver ? { feels: 'delighted' as const } : {},
@@ -95,7 +104,7 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
       return { task: taskOf(run), left: `${run.rams} ${run.rams === 1 ? 'ram' : 'rams'}`, ...(now && { now }) };
     },
     intro: 'Dog can’t break that by herself. But look at all this furniture.',
-    get button() { return run.wound !== undefined && run.force > 1 ? 'Let go' : run.beside !== undefined ? 'Turn' : 'Wind up'; },
+    get button() { return run.isRamming ? 'Let go' : run.beside !== undefined ? 'Turn' : 'Wind up'; },
     get actions() {
       return [
         { name: 'again', label: 'Again', key: 'KeyR' },
@@ -140,7 +149,13 @@ export function* toppleOnTheWay(dressed: Pick<DressedCastle, 'storeys' | 'workRo
   const own = dressed.storeys.plan.rooms.find(({ id }) => id === room);
   const floor = own && (yield* findBargeFloor(dressed, level, own, way));
   const laid = floor && (yield* layOn(floor, round, seed));
-  return floor && laid && { floor, laid, round };
+  return floor && laid && { floor: seenWhole(floor), laid, round };
+}
+
+/** High enough over it that the tops of the tallest things on the far row, where their arrows are, are clear of the words. */
+function seenWhole(floor: BargeFloor): BargeFloor {
+  const tops = [...floor.open.keys()].filter((square) => floor.open[square] && square >= floor.width * (floor.height - 1)).map((square) => { const { x, y, z } = squareAt(floor, square); return { x, y: y + STANDS.column.tall * TILE, z }; });
+  return { ...floor, camera: { ...cameraFor(floor, [...tops, floor.door.at, { ...floor.door.at, y: floor.door.at.y + metres(1.6) }]), sightFrom: floor.camera.sightFrom } };
 }
 
 const runOf = ({ laid, round }: LaidOut) => startTopple(laid, round, TOPPLE[round].par);
@@ -150,11 +165,11 @@ const begun = (laid: LaidOut) => {
 };
 
 type Stands = Hall<StandingView & ToppleView> & { play(): Playing };
-/** All of it standing in the hall, from when the heist's plan has it there. */
-export function stand(place: LaidOut): Stands {
+/** All of it standing in the hall, from when the heist's plan has it there; `isBare`, with no barricade, where nobody is to play. */
+export function stand(place: LaidOut, isBare = false): Stands {
   const { floor, laid } = place;
   const run = runOf(place);
-  let isOpen = false;
+  let isOpen = isBare;
   const own: Hall<StandingView & ToppleView> = hallStanding({
     floor, next: floor.beyond,
     things: () => [
@@ -166,7 +181,7 @@ export function stand(place: LaidOut): Stands {
     open: () => { isOpen = true; },
     show(stage) {
       const view = createToppleView(stage, floor, run);
-      return { ...view, idle: () => view.idle(run, isOpen) };
+      return { ...view, idle: () => view.idle(run, isOpen, isBare) };
     },
   });
   return standFor(place, Object.assign(own, { play: () => toppling(floor, run, own) }));
@@ -178,7 +193,7 @@ export const topple: Minigame = {
   begin({ dressed, level }: OpenCastle, round, seed, room) {
     const floor = found(anyBargeFloor(dressed, level, round, seed, room));
     const laid = floor && found(layOn(floor, round, seed));
-    return floor && laid && begun({ floor, laid, round });
+    return floor && laid && begun({ floor: seenWhole(floor), laid, round });
   },
   beginLaid: (_, laid) => begun(laid as LaidOut),
   stand: (laid) => stand(laid as LaidOut),

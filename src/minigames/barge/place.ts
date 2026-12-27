@@ -61,7 +61,7 @@ type Castle = Pick<DressedCastle, 'storeys' | 'workRooms'>;
 const LEVEL = metres(0.06);
 const CLEAR = metres(1.2);
 /** So many tiles at least, and at most, joined to one another; and no more than so many across the picture, or into it. */
-const TILES = { least: 20, most: 120, across: 17, deep: 11 } as const;
+const TILES = { least: 17, most: 120, across: 17, deep: 11 } as const;
 /** Of the tiles in line with the doorway, the last stands so far before its line, in tiles, or the one before it does. */
 const STANDS_OFF = 0.4;
 /** From her middle to her nose, in squares. */
@@ -209,10 +209,10 @@ function seen(floor: BargeFloor): BargeFloor {
   return { ...floor, camera: { ...camera, sightFrom: { x: origin.x + right.x * c + away.x * r, y: origin.y + INSIDE, z: origin.z + right.z * c + away.z * r } }, close };
 }
 
-/** One anywhere in a castle, for a round and a seed: in `inRoom` if one is named. The first round has a small hall, if there is one. */
-export function* anyBargeFloor(castle: Castle, level: Level, round: Round, seed: number, inRoom?: string): Generator<void, BargeFloor | undefined> {
+/** One anywhere in a castle, for a round and a seed: in `inRoom` if one is named, and in none of `not`. The first round has a small hall, if there is one. */
+export function* anyBargeFloor(castle: Castle, level: Level, round: Round, seed: number, inRoom?: string, not?: ReadonlySet<string>): Generator<void, BargeFloor | undefined> {
   const rng = createRng((seed * 6151) ^ 0x2c9);
-  const rooms = castle.storeys.plan.rooms.filter((room) => (inRoom === undefined ? isChequered(castle, room) : room.id === inRoom)).map((room) => ({ room, order: rng() })).sort((a, b) => a.order - b.order);
+  const rooms = castle.storeys.plan.rooms.filter((room) => (inRoom === undefined ? !not?.has(room.id) && isChequered(castle, room) : room.id === inRoom)).map((room) => ({ room, order: rng() })).sort((a, b) => a.order - b.order);
   const wants = SUITS[round];
   let nearest: { floor: BargeFloor; off: number } | undefined;
   for (const { room } of rooms) {

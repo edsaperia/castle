@@ -16,7 +16,7 @@ export interface BargeView {
   /** `lift` is how far the room's lid is off, from 0 to 1, and `dog` where she is now. */
   draw(run: BargeRun, lift: number, dog: { x: number; y: number; z: number }): void;
   /** As it stands with nobody playing; `isOpen` once the way out is, though she never burst it. */
-  idle(run: BargeRun, isOpen: boolean): void;
+  idle(run: BargeRun, isOpen: boolean, isBare?: boolean): void;
   dispose(): void;
 }
 
@@ -57,94 +57,94 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
 
   /** Everything that has flown lies still so long after, in seconds. */
   const LATER = 60;
-  function show(now: BargeRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false) {
-      const isIdle = lift === undefined;
-      set.playing(!isIdle);
-      if (lift !== undefined) set.lid(lift);
-      const { state, charging, wound, broken } = now;
-      const time = isIdle ? now.time + LATER : now.time;
-      const burstAt = now.burstAt ?? (isOpen ? now.time : undefined);
-      const ahead = shownOf(now);
-      const isAiming = !isIdle && !charging && burstAt === undefined;
+  function show(now: BargeRun, lift: number | undefined, dog: { x: number; y: number; z: number }, isOpen = false, isBare = false) {
+    const isIdle = lift === undefined;
+    set.playing(!isIdle);
+    if (lift !== undefined) set.lid(lift);
+    const { state, charging, wound, broken } = now;
+    const time = isIdle ? now.time + LATER : now.time;
+    const burstAt = now.burstAt ?? (isOpen ? now.time : undefined);
+    const ahead = shownOf(now);
+    const isAiming = !isIdle && !charging && burstAt === undefined;
 
-      // The jars that stand: those of the state, but for the ones broken in the charge under way.
-      const gone = new Set(broken.map(({ square }) => square));
-      const standing = state.jars.filter((square) => !charging || !gone.has(square));
-      jars.count = standing.length;
-      // Those that would break shiver as she winds up.
-      const threatened = isAiming ? ahead.legs.flatMap(({ broke }) => broke.map(({ square }) => square)) : [];
-      standing.forEach((square, i) => put(jars, i, at(square, 1, wound !== undefined && threatened.includes(square) ? Math.sin(time * 70 + square) * 0.02 : 0), square * 2.1));
-      jars.instanceMatrix.needsUpdate = true;
+    // The jars that stand: those of the state, but for the ones broken in the charge under way.
+    const gone = new Set(broken.map(({ square }) => square));
+    const standing = state.jars.filter((square) => !charging || !gone.has(square));
+    jars.count = standing.length;
+    // Those that would break shiver as she winds up.
+    const threatened = isAiming ? ahead.legs.flatMap(({ broke }) => broke.map(({ square }) => square)) : [];
+    standing.forEach((square, i) => put(jars, i, at(square, 1, wound !== undefined && threatened.includes(square) ? Math.sin(time * 70 + square) * 0.02 : 0), square * 2.1));
+    jars.instanceMatrix.needsUpdate = true;
 
-      // The crates, with the one that flies part of its way.
-      const legs = charging?.charge.legs ?? [];
-      const flown = new Map<number, { x: number; y: number; z: number }>();
-      if (charging) legs.forEach((leg, i) => {
-        if (leg.what === 'crate' && i <= charging.index) flown.set(leg.from, at(leg.from, charging.charge.way, i < charging.index ? leg.length : charging.along));
+    // The crates, with the one that flies part of its way.
+    const legs = charging?.charge.legs ?? [];
+    const flown = new Map<number, { x: number; y: number; z: number }>();
+    if (charging) legs.forEach((leg, i) => {
+      if (leg.what === 'crate' && i <= charging.index) flown.set(leg.from, at(leg.from, charging.charge.way, i < charging.index ? leg.length : charging.along));
+    });
+    const crateSquares = state.crates;
+    crates.count = crateSquares.length;
+    crateSquares.forEach((square, i) => put(crates, i, flown.get(square) ?? at(square), turn));
+    crates.instanceMatrix.needsUpdate = true;
+
+    // Bits of everything broken.
+    let used = 0;
+    for (const { square, at: when, way, speed } of broken) {
+      let flight = flights.get(square);
+      if (flight?.at !== when) flights.set(square, flight = { at: when, bits: set.bitsOf(at(square), way, speed, BITS, TILE * 0.7, square * 97 + 5) });
+      set.drawBits(shards, used, flight.bits, time - when);
+      used += BITS;
+    }
+    shards.count = used;
+    shards.instanceMatrix.needsUpdate = true;
+    bars.visible = burstAt === undefined;
+    set.way(burstAt, time, isBare);
+
+    // The bars that her force would break are lit, once she is in line with them and nothing takes it from her first.
+    const last = now.ahead.legs.at(-1)!;
+    const isAtDoor = isAiming && (now.round < SHOWS_FIRST || ahead.legs[0].end === last.end) && (last.end === 'burst' || last.end === 'held');
+    for (let i = 0; i < door.bars; i++) bars.setColorAt(i, isAtDoor && i < last.left ? lit : dull);
+    bars.instanceColor!.needsUpdate = true;
+
+    // Where she would go.
+    let [marks, framed] = [0, 0];
+    if (isAiming) {
+      ahead.legs.forEach((leg) => {
+        for (let k = leg.what === 'dog' ? 1 : 0.5; k <= leg.length && marks < chevrons.instanceMatrix.count; k++) put(chevrons, marks++, at(leg.from, ahead.way, k), turnOf(ahead.way), ON_TILES + LIFT);
+        for (const { square } of leg.broke) if (framed < 8) put(frames, framed++, at(square), turn, ON_TILES + LIFT * 2);
       });
-      const crateSquares = state.crates;
-      crates.count = crateSquares.length;
-      crateSquares.forEach((square, i) => put(crates, i, flown.get(square) ?? at(square), turn));
-      crates.instanceMatrix.needsUpdate = true;
+      if (ahead.legs[0].length === 0 && marks < chevrons.instanceMatrix.count) put(chevrons, marks++, at(ahead.legs[0].from, ahead.way, 0.42), turnOf(ahead.way), ON_TILES + LIFT);
+    }
+    chevrons.count = marks;
+    frames.count = framed;
+    chevrons.instanceMatrix.needsUpdate = frames.instanceMatrix.needsUpdate = true;
+    (chevrons.material as THREE.MeshBasicMaterial).opacity = wound !== undefined ? 1 : 0.6;
+    // Where she would stop, while the whole of it is shown.
+    const [hers] = now.ahead.legs;
+    stop.count = isAiming && now.round < SHOWS_FIRST && hers.length > 0 && hers.end !== 'burst' ? 1 : 0;
+    if (stop.count) put(stop, 0, at(hers.to), turn, ON_TILES + LIFT);
+    stop.instanceMatrix.needsUpdate = true;
+    // Her force, over her while she winds up, and what the way out takes, over it.
+    set.spots([
+      ...(wound === undefined ? [] : set.overHead(dog, FORCES.length, (i) => now.force >= FORCES[i])),
+      ...(!isIdle && burstAt === undefined ? set.overWay(door.bars, (i) => isAtDoor && i < last.left, time) : []),
+    ]);
 
-      // Bits of everything broken.
-      let used = 0;
-      for (const { square, at: when, way, speed } of broken) {
-        let flight = flights.get(square);
-        if (flight?.at !== when) flights.set(square, flight = { at: when, bits: set.bitsOf(at(square), way, speed, BITS, TILE * 0.7, square * 97 + 5) });
-        set.drawBits(shards, used, flight.bits, time - when);
-        used += BITS;
-      }
-      shards.count = used;
-      shards.instanceMatrix.needsUpdate = true;
-      bars.visible = burstAt === undefined;
-      set.way(burstAt, time);
+    if (isIdle) return set.done(time);
 
-      // The bars that her force would break are lit, once she is in line with them and nothing takes it from her first.
-      const last = now.ahead.legs.at(-1)!;
-      const isAtDoor = isAiming && (now.round < SHOWS_FIRST || ahead.legs[0].end === last.end) && (last.end === 'burst' || last.end === 'held');
-      for (let i = 0; i < door.bars; i++) bars.setColorAt(i, isAtDoor && i < last.left ? lit : dull);
-      bars.instanceColor!.needsUpdate = true;
-
-      // Where she would go.
-      let [marks, framed] = [0, 0];
-      if (isAiming) {
-        ahead.legs.forEach((leg) => {
-          for (let k = leg.what === 'dog' ? 1 : 0.5; k <= leg.length && marks < chevrons.instanceMatrix.count; k++) put(chevrons, marks++, at(leg.from, ahead.way, k), turnOf(ahead.way), ON_TILES + LIFT);
-          for (const { square } of leg.broke) if (framed < 8) put(frames, framed++, at(square), turn, ON_TILES + LIFT * 2);
-        });
-        if (ahead.legs[0].length === 0 && marks < chevrons.instanceMatrix.count) put(chevrons, marks++, at(ahead.legs[0].from, ahead.way, 0.42), turnOf(ahead.way), ON_TILES + LIFT);
-      }
-      chevrons.count = marks;
-      frames.count = framed;
-      chevrons.instanceMatrix.needsUpdate = frames.instanceMatrix.needsUpdate = true;
-      (chevrons.material as THREE.MeshBasicMaterial).opacity = wound !== undefined ? 1 : 0.6;
-      // Where she would stop, while the whole of it is shown.
-      const [hers] = now.ahead.legs;
-      stop.count = isAiming && now.round < SHOWS_FIRST && hers.length > 0 && hers.end !== 'burst' ? 1 : 0;
-      if (stop.count) put(stop, 0, at(hers.to), turn, ON_TILES + LIFT);
-      stop.instanceMatrix.needsUpdate = true;
-      // Her force, over her while she winds up, and what the way out takes, over it.
-      set.spots([
-        ...(wound === undefined ? [] : set.overHead(dog, FORCES.length, (i) => now.force >= FORCES[i])),
-        ...(!isIdle && burstAt === undefined ? set.overWay(door.bars, (i) => isAtDoor && i < last.left, time) : []),
-      ]);
-
-      if (isIdle) return set.done(time);
-
-      // Dust, behind her as she winds up and goes, and out of whatever is hit.
-      const way = charging?.charge.way ?? now.facing;
-      if ((wound !== undefined || charging?.index === 0) && time - set.lastPuff() > 0.055) set.puff(dog, way, -0.4, Math.sin(time * 91) * 0.16, time);
-      for (const { kind, number, at: when } of now.happenings) {
-        if (number > heard && (kind === 'thud' || kind === 'held' || kind === 'burst' || kind === 'strikes')) for (const side of [-0.3, 0, 0.3]) set.puff(dog, way, 0.4, side, when);
-      }
-      heard = now.happenings.at(-1)?.number ?? heard;
-      set.done(time);
+    // Dust, behind her as she winds up and goes, and out of whatever is hit.
+    const way = charging?.charge.way ?? now.facing;
+    if ((wound !== undefined || charging?.index === 0) && time - set.lastPuff() > 0.055) set.puff(dog, way, -0.4, Math.sin(time * 91) * 0.16, time);
+    for (const { kind, number, at: when } of now.happenings) {
+      if (number > heard && (kind === 'thud' || kind === 'held' || kind === 'burst' || kind === 'strikes')) for (const side of [-0.3, 0, 0.3]) set.puff(dog, way, 0.4, side, when);
+    }
+    heard = now.happenings.at(-1)?.number ?? heard;
+    set.done(time);
   }
 
   return {
     draw: show,
-    idle: (now, isOpen) => show(now, undefined, floor.origin, isOpen),
+    idle: (now, isOpen, isBare) => show(now, undefined, floor.origin, isOpen, isBare),
     dispose: () => set.dispose(),
   };
 }

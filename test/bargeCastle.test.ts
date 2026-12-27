@@ -19,7 +19,7 @@ function played<Found>(search: Generator<void, Found>): { found: Found; longest:
   }
 }
 
-for (const seed of [1, 2, 3, 5, 9]) {
+for (const seed of [2, 3, 4, 5, 9]) {
   describe(`a barge on Dog’s way through the heist’s castle ${seed}`, () => {
     let castle: HeistCastle;
     const places: { room: string; next: string; laid: LaidBarge; par: number }[] = [];

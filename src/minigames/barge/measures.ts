@@ -6,9 +6,9 @@ export type Force = 1 | 2 | 3 | 4;
 export const FORCES: readonly Force[] = [1, 2, 3, 4];
 
 export interface BargeRound {
-  /** Squares across and along the polished floor. */
+  /** Its things stand as thickly as on a floor so many squares across and along. */
   readonly size: readonly [number, number];
-  /** Jars, which break; crates, which fly; and stacks of barrels, which stop her. */
+  /** Jars, which break; crates, which fly; and busts on their plinths, which stop her. */
   readonly jars: number;
   readonly crates: number;
   readonly barrels: number;

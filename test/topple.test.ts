@@ -73,14 +73,17 @@ describe('a hall of things to topple', () => {
   });
 
   it('stands everything up again after a run that came to nothing', () => {
-    const { laid, round } = laidOut[4];
-    const run = startTopple(laid, round, 30);
+    // One suit of armour before her, with nothing in its reach.
+    const pieces = [piece(1, 'armour', 1), piece(6, 'bookcase', 1)];
+    const run = startTopple({ hall: hall(2), pieces, entry: 0, best: { run: [], turns: 0, ram: 1 }, barrels: [] }, 1, 30);
     const before = run.pieces;
-    const own = run.pieces.findIndex(({ kind }) => kind);
-    expect(own).toBe(0);
-    for (let k = 0; k < 90; k++) run.tick(1 / 60, { ...NOTHING_ASKED, press: k === 0, isHeld: true });
-    for (let k = 0; k < 600; k++) run.tick(1 / 60, NOTHING_ASKED);
-    expect(run.rams).toBe(1);
+    const hold = (seconds: number) => { for (let k = 0; k < seconds * 60; k++) run.tick(1 / 60, { ...NOTHING_ASKED, right: 1, press: k === 0, isHeld: true }); for (let k = 0; k < 90; k++) run.tick(1 / 60, NOTHING_ASKED); };
+    // Held, but not long enough: it is no tap, and turns nothing; it only rocks, and is not counted.
+    hold(0.3);
+    expect([run.rams, run.pieces]).toEqual([0, before]);
+    expect(run.happenings.some(({ kind }) => kind === 'rocks')).toBe(true);
+    hold(1);
+    expect([run.rams, run.pieces.map(({ isDown }) => isDown)]).toEqual([1, [true, false]]);
     expect(run.canUndo).toBe(true);
     run.undo();
     expect(run.pieces).toEqual(before);
