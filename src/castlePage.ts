@@ -361,6 +361,8 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 let before = performance.now();
 let pictures = 0;
+/** For the playtests (test/browser/playtest.ts): while held, the castle is drawn but nothing walks and no clock runs. */
+let isHeld = false;
 function frame(now: number) {
   // Asked for first, so that one picture that fails is not the last.
   requestAnimationFrame(frame);
@@ -375,7 +377,7 @@ function frame(now: number) {
   }
 }
 function walkAndDraw(now: number) {
-  const seconds = Math.max(0, now - before) / 1000;
+  const seconds = isHeld ? 0 : Math.max(0, now - before) / 1000;
   before = now;
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
@@ -539,5 +541,9 @@ Object.assign(window, {
     face(yaw: number) { walk?.look(yaw - walk.player.yaw, 0); },
     guards: guardsPlay,
     heist: heistPlay,
+    /** Holds the walk and the clocks still, or lets them go on, for a playtest's turns. */
+    hold(on: boolean) { isHeld = on; },
+    /** Where the player is and which way it faces, for a playtest to turn it by. */
+    player: () => walk && { x: walk.player.x, y: walk.player.y, z: walk.player.z, yaw: walk.player.yaw },
   },
 });

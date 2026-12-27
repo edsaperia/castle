@@ -36,6 +36,9 @@ export interface HeistPlay {
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
 }
 
+/** For the playtests (test/browser/playtest.ts): `?slack=600` lets a plan run that far behind before it is blown. */
+const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get('slack')) || undefined;
+
 /** How long a phone's page gives each picture to clearing furniture from the graph, in milliseconds. */
 const CLEARING_SHARE = 4;
 
@@ -129,7 +132,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
-        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }));
+        clock = tick(plan, clock, seconds, kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false }), SLACK);
       }
       if (clock.state === 'running') way = followWay({ graph: graph!, map: map!, names: names!, plan }, way, clock.beat, room, { x: player.x, y: -player.z });
       hud.show(plan, clock, things.filter(({ isTaken }) => isTaken).map(({ kind }) => kind), way?.stages[way.stage]?.words);
