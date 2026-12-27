@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { blueprintOf } from '../src/castle/blueprint';
-import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import { castleSolids, planFor, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { createHardness, HARDNESS, paced } from '../src/heist/hardness';
 import type { Beat, Plan } from '../src/heist/plan';
@@ -16,7 +16,9 @@ import { createRng } from '../src/rng';
 import type { Grip } from '../src/play/climb';
 import { flightTo, isClear, onPicture, overhead, type Flight } from '../src/tavern/flight';
 import { atOnce, climbOn, climbUp, findFoothold, type Foothold } from '../src/tavern/foothold';
-import { sheetScale } from '../src/tavern/planSheet';
+import { onSheet, sheetScale } from '../src/tavern/planSheet';
+import { castleNamed } from '../src/campaign/castles';
+import { settle } from '../src/castle/wish';
 import { skylineOf } from '../src/tavern/skyline';
 import { DIVE } from '../src/tavern/tavern';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
@@ -41,6 +43,26 @@ describe('the plan’s lines and the real castle', () => {
     // The sheet's foot is the picture's.
     expect(left[1]).toBeGreaterThan(corner(-half, half)[1]);
     expect((left[0] + right[0]) / 2).toBeCloseTo(422, 6);
+  });
+});
+
+describe('a small castle', () => {
+  let drawn: ReturnType<typeof blueprintOf>;
+  let dressed: DressedCastle;
+  let level: Level;
+  // One of Mousehold's: its plan filled the sheet, and the flight began among its towers, where there was no way on.
+  beforeAll(() => { const { plan } = planFor(settle(castleNamed('mousehold')!.recipe, 8020), 8020, true); drawn = blueprintOf(plan); dressed = dressCastle(plan); });
+  beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
+
+  it('is drawn small enough on its sheet for the flight to begin clear over its towers', () => {
+    const { x, y, z } = overhead(drawn, DIVE.tall / sheetScale(drawn));
+    expect(level.surfaceBelow(x, z, y, y - 5)).toBeUndefined();
+    expect(level.surfaceBelow(x, z, y, 0)).toBeGreaterThan(5);
+  });
+
+  it('is in the middle of its sheet, and a larger one fills it as ever', () => {
+    expect(onSheet({ left: 2, right: 12, low: -4, top: 12 })).toEqual({ left: -6, right: 20, low: -9, top: 17 });
+    expect(onSheet({ left: -20, right: 20, low: -18, top: 15 })).toEqual({ left: -20, right: 20, low: -18, top: 15 });
   });
 });
 
