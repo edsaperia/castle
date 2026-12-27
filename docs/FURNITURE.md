@@ -72,6 +72,7 @@ It goes by the room's **floor area as measured**, not by its cells, by where it 
 | Under 6.4 m² of floor | a store room |
 | On the ground floor | study, games room, store room, and a parlour if it is large |
 | A tower's, over the ground floor | study, bedchamber, games room, bath room, dressing room |
+| One that a route goes through ([rooms in sequence](FLOORPLAN.md#rooms-in-sequence-routeroomsts)) | parlour, study, games room, and over the ground floor sometimes a bedchamber; never a bath room or a store room |
 | Beside a bedchamber | mostly a dressing room or a bath room |
 | Any other | any but a store room |
 

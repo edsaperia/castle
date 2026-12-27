@@ -6,6 +6,7 @@ import { isRoom } from '../castle/storeys';
 import { buildNavGraph, clearJoins, type NavGraph } from '../guards/navigation';
 import type { Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
+import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
 import { createHeistHud } from './hud';
@@ -30,6 +31,8 @@ export interface HeistPlay {
   readonly clock: Clock;
   /** The words of the stage the player is on. */
   readonly stage: string | undefined;
+  /** For the browser checks: whether the castle's own crown is drawn on its stand. */
+  readonly isCrownOnStand: boolean | undefined;
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
 }
 
@@ -99,6 +102,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get plan() { return plan; },
     get clock() { return clock; },
     get stage() { return way?.stages[way.stage]?.words; },
+    get isCrownOnStand() { return playStage.crownOnStand?.visible; },
     open(next) {
       castle = next;
       start();

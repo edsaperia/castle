@@ -8,12 +8,13 @@ import type { Topology } from '../topology/topology';
 import { AIR, SOLID, unfold, type Building } from './building';
 import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
-import { CLOSET, fillIn } from './fillIn';
+import { fillIn } from './fillIn';
 import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
 import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
+import { CLOSET, layRoomsOnRoutes } from './routeRooms';
 import { digUnderground } from './underground';
 import { vary } from './vary';
 import { addWalkways } from './walkways';
@@ -119,7 +120,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const topRoom = () => building.rooms.find(({ kind }) => kind === 'topRoom')!.cells;
     const isHalf = topology.mirror !== null;
     const fillWhole = () => {
-      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf };
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings };
       const undo = building.remember();
       for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
         try {
@@ -139,6 +140,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
       const ofTowers = new Set(building.towers.flatMap(({ cells }) => cells));
       if (degree === 'core') core = new Set([...layout.core].filter((cell) => walls.inside[cell] === 1 && building.blocked[cell] === 0 && !ofTowers.has(cell)));
       if (degree === 'core') fillIn(building, { topRoom: topRoom(), sizes: recipe.roomSizes, within: core }, rng);
+      else if (recipe.roomSizes !== 'usual') layRoomsOnRoutes(building, recipe.roomSizes, rng);
       building.endSymmetry();
       building.blocked.fill(0);
       raiseWings(building, walls, core, rng);
