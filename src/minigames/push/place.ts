@@ -192,7 +192,7 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
 }
 
 /** The squares of `open` that can be walked to from `from`. */
-function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
+export function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
   const joined = new Uint8Array(open.length);
   if (!open[from]) return joined;
   const queue = [from];
@@ -269,7 +269,7 @@ export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
  * and the thumbs: of the pitches it may have, the one whose shallowest square is deepest. With the lid off, nothing is in
  * the way and no ceiling is over it.
  */
-function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
+export function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
   let best: { view: View; depth: number } | undefined;
   for (const degrees of LOOKS_DOWN) {
     const view = cameraAt(floor, (degrees * Math.PI) / 180, also);
@@ -454,6 +454,7 @@ export function pushFloorIn(storeys: Storeys, workRooms: WorkRooms, level: Level
   };
   // Round 3 is not where round 1 was, and round 5 is where neither was, where the castle has rooms enough; the rounds
   // between avoid what the round before them avoided, and so are mostly where it was.
+  if (inRoom !== undefined) return first(round, new Set());
   const avoid = new Set<string>();
   for (const odd of ROUNDS.filter((one) => one % 2 === 1 && one < round - (round % 2 === 0 ? 1 : 0))) {
     const room = first(odd, avoid)?.room;

@@ -8,9 +8,10 @@ import type { Player } from '../player/movement';
 import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
+import type { ClubKind } from './bonk/view';
 import type { MinigameStage } from './stage';
 
-export type Name = 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -24,6 +25,8 @@ export interface Friend { readonly who: string; readonly at: Spot; readonly doin
 export interface Body extends Spot { readonly standing: boolean; readonly vy: number; readonly doing: Doing;
   /** For one that is walked, as in the castle: the pace, how far up they look, and whether they are crouched. `yaw` is then the way they look, and the body turns to the way it goes. */
   readonly walks?: { readonly vx: number; readonly vz: number; readonly pitch: number; readonly crouching: boolean };
+  /** Where one that is walked faces, as a yaw, while it stands and waits to begin. */
+  readonly faces?: number;
 }
 
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
@@ -50,6 +53,8 @@ export interface Playing {
   readonly intro?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** It is walked, crouched too, and has a button besides. */
+  readonly walksToo?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */
@@ -72,6 +77,10 @@ export interface Playing {
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;
   readonly ends: Spot;
+  /** Pressed now, its button would do what it is for: it lights up. */
+  readonly isReady?: boolean;
+  /** What the one who plays has in their right paw for it. */
+  readonly club?: ClubKind;
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */
   readonly shuts?: ShutWay;
   /** Anybody else in it, for the guards' drawing. */
@@ -99,6 +108,8 @@ export interface Minigame {
    * played as if nothing were asked.
    */
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
+  /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
+  beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */
@@ -107,7 +118,7 @@ export interface MinigameLeaves {
   /** Where each crate stands at the end, on the floor, in the drawing's coordinates. */
   readonly crates: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs';
 }
 
 /**

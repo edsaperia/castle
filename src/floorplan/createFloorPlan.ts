@@ -148,12 +148,14 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   }, 0);
   const effort = { left: searches };
   let spare: FloorPlan | undefined;
+  // First with the places that were asked for. Without them it is all just as it is for an ask that has none.
+  let hasPlaces = Boolean(asked.places?.length);
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
     const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
-    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)) } };
+    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(hasPlaces ? { places: asked.places!.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };
     const topology = createTopology(own, seed);
     try {
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
@@ -168,6 +170,10 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
       }
     } catch (error) {
       if (!(error instanceof OutOfEffort)) throw error;
+    }
+    if (hasPlaces) {
+      [hasPlaces, spare, round, effort.left] = [false, undefined, -1, searches];
+      continue;
     }
     if (spare) return spare;
     if (effort.left <= 0) break;

@@ -324,6 +324,15 @@ describe('the words of a plan', () => {
     expect(told.state.ticked).toBeUndefined();
   });
 
+  it('go on from the room that a player stands in who was brought there, as at the end of a minigame', () => {
+    const { step, segments, spotIn } = climbing();
+    const k = segments.length - 2;
+    expect(k).toBeGreaterThan(0);
+    const { state } = step(undefined, spotIn(segments[k].room, segments[k].floor));
+    expect(state.segments[state.at].room).toBe(segments[k].room);
+    expect(step(state, spotIn(segments[k + 1].room, segments[k + 1].floor)).cues).toEqual(['arrived']);
+  });
+
   it('say at once, and plainly, when the player goes the wrong way, and how to put it right', () => {
     const { heist: { dressed }, segments, spotIn, step, walkTo } = climbing();
     const rooms = segments.map(({ room }) => room);

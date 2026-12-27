@@ -2,6 +2,7 @@
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
+import type { PlaceGiven } from '../floorplan/floorPlan';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
@@ -80,7 +81,11 @@ export interface Beat {
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
-    watch?: Watch };
+    watch?: Watch;
+    /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
+    laid?: unknown;
+    /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
+    isRough?: true };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
@@ -123,6 +128,16 @@ export interface WayOut {
   target: number;
 }
 
+/** A place where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md): in which room, in which beats, and what it offers a minigame. */
+export interface PlanPlaceShared {
+  id: string;
+  room: string;
+  floor: number;
+  /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
+  by: { who: CrewMember; beat: number; endsThere: boolean }[];
+  offers: PlaceGiven['offers'];
+}
+
 export interface Plan {
   /** The castle's seed: the same castle and seed always give the same plan. */
   seed: number;
@@ -135,6 +150,8 @@ export interface Plan {
   starts?: Start[];
   /** For the same: what hangs by the ways out at forks that words alone can't tell plainly. */
   signs?: Sign[];
+  /** For the same: where the ways of two of them cross, if it was asked for and the beats came out so. */
+  places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
 }

@@ -36,7 +36,7 @@ for (const [castle, seed, who, name] of CASTLES) {
     await page.screenshot({ path: join(pictures, `${castle}-${what}${isPhone ? '-phone' : ''}.jpg`), type: 'jpeg', quality: 85 });
     await page.evaluate(() => { const { scenes } = (window as any).castleChecks; scenes.advance = scenes.goes; });
   };
-  await page.goto(`http://localhost:4391/castle/?heist&castle=${castle}&seed=${seed}&tavern=no&slack=600`);
+  await page.goto(`http://localhost:4391/castle/?heist&castle=${castle}&seed=${seed}&tavern=no&slack=600&offer=walk`);
   await page.waitForFunction(() => (window as any).castleChecks?.heist.plan?.beats.length, null, limit);
   await page.waitForTimeout(3000);
 

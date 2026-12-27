@@ -24,7 +24,7 @@ export const CREW_COLOURS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52'
 const ROOFS: Readonly<Record<string, string>> = { crumb: '#7fa9bd', dangle: '#cf8136', drool: '#6f88b8', honk: '#b8574a', scratch: '#cf9a35', hoot: '#c9c2ae', swank: '#b5862c' };
 
 /** And of its stone: all of them pale, and none quite as another (#213). */
-const STONES: Readonly<Record<string, string>> = { crumb: '#f3e2ba', dangle: '#ddd6c6', drool: '#ecd6a6', honk: '#f0eee4', scratch: '#f0d79c', hoot: '#e0e6ea', swank: '#d3c6ae' };
+const STONES: Readonly<Record<string, string>> = { crumb: '#f3e2ba', dangle: '#d5d6d9', drool: '#ecd6a6', honk: '#f0eee4', scratch: '#f0d79c', hoot: '#e0e6ea', swank: '#b9b8bb' };
 
 export const spotOf = (castle: CampaignCastle): Place => SPOTS[CASTLES.indexOf(castle)];
 /** How wide it is drawn: more than its size alone would have it, so that each is seen to be larger than the last. */

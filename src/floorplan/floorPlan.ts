@@ -1,5 +1,5 @@
 import type { CutMap, Point } from '../grid/grid';
-import type { CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import type { CriticalPlace, CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
 
 /**
@@ -317,6 +317,24 @@ export type Given<Asked, What> = { asked: Asked; given: true } & What | { asked:
 /** A way through a room's door, by the cell on this side of it and the one beyond, and the room there. */
 export interface WayOn { from: string; to: string; room: string }
 
+/** A place that a castle has as it was asked for, and what it offers, measured from the plan: a minigame is matched to that. */
+export interface PlaceGiven {
+  rooms: string[];
+  floor: number;
+  /** Everybody who was asked to come, in that order, each with the door they come in by and the one they leave by. One whose route ends there leaves by none. */
+  by: { who: string; in: WayOn | null; out: WayOn | null }[];
+  offers: {
+    cells: number;
+    /** Its largest block of tilted squares, the shorter side first. */
+    squares: readonly [number, number];
+    high: number;
+    isOpenToSky: boolean;
+    isOverWater: boolean;
+    /** Rooms on a floor above that look down into it, by a gallery or an opening. */
+    overlookedFrom: string[];
+  };
+}
+
 /** A room on a way with more than one way on: which to take, and which not. What is by one of them can say which it is. */
 export interface Fork { way: { from: string; to: string }; room: string; floor: number; take: WayOn; not: WayOn[] }
 
@@ -331,6 +349,8 @@ export interface CriticalAnswer {
   forks: Fork[];
   /** The nearest way out from each one's last stop of each round, `rooms` from there to the way out: the gate, the wall, or for one who came from above, the window. */
   waysOut: { who: string; round: number; from: string; by: 'gate' | WayIn; rooms: string[]; passed: number }[];
+  /** Each place that was asked for, once: given only if everybody who was to come there does. Left out where none was asked for. */
+  places?: Given<CriticalPlace, PlaceGiven>[];
   /** Rooms between the paths of two of the crew, where they can meet. */
   meetings: { who: [string, string]; room: string; floor: number }[];
 }

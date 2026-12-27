@@ -15,6 +15,8 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 - **A dungeon** (`dungeon`), for whoever is caught ([UNDERGROUND.md](UNDERGROUND.md)). A stop can be for the `dungeon` too, such as to spring somebody: it is the gaoler's room, wherever the castle has it, so a way to it or from it climbs as it has to.
 - **Ways** from a stop to the same one's next: whether it climbs, the most things that may be passed (`mostRooms`), and perhaps a `second` way.
 
+- **Places** (`places`), each asked for by what it is: a `crossing`, where the ways of two of the crew meet, or a castle's grand feature ([issue #213](https://github.com/edsaperia/castle/issues/213)). `by` says who comes there, in order: a stop of theirs is `at` it, or their way `from` one stop `to` the next leads through it. `least` is what it has to offer. Only a crossing is laid out yet; a grand feature is answered as not given. See *Crossings*.
+
 The heist's own stops (`src/heist/ask.ts`) are these, with what is to be picked up there, which the generator hands back. An ask that makes no sense, such as a way to a stop that is not there, is refused with the recipe. One that is only too much is not.
 
 ## How the castle is made round it
@@ -36,6 +38,7 @@ The ground floor takes no more than about four stops. If no castle is found with
   Whoever doesn't come by the gate keeps out of its hall, but where every other way is longer than was asked.
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
 - **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.
+- **`places`**: each that was asked for, given only if everybody who was to come there does: its rooms, the door that each comes in by and leaves by, and what it `offers`. Left out where none was asked for.
 - **`meetings`**: rooms between the paths of two of the crew, on the floors that both walk.
 
 A room's id is its id in `plan.rooms`. In `storeys.plan`, which has each open stairwell as one room, `critical` has that room's id too.
@@ -44,9 +47,23 @@ The dressing lets nothing stand on the ways and the ways out (`walksOf`, `src/ca
 
 The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/places.ts`) reads that from the finished castle.
 
+## Crossings
+
+A **crossing** is a room where one of the crew has a stop and another of them comes on a later beat, so that what the first does there can matter to the second ([issue #94](https://github.com/edsaperia/castle/issues/94)). The heist asks for them only if its recipe has `crossings` (0, 1 or 2; `&crossings=1` in the address), and none is asked for by default or by a campaign castle.
+
+- **Who and where** (`crossingsIn`, `src/heist/writeAsk.ts`). Dog is first and Mouse or Bat second where the turns allow it, and the order of turns after the first is chosen so that they mostly do. Best is one room for a stop of each, a **shared stop**, for it makes nobody's way longer; else a room of the first's that the second's way leads through. The room is what the second's stop is, and what there is to take there is theirs.
+- **Topology** (`crossingsOf`, `createTopology.ts`). The paths of the two are made neighbours. The room stands on the second's path, and a junction on the first's path has a door to it.
+- **Floor plan** (`placeStop`, `layOut.ts`). The room is a rectangle of whole tilted squares, 3 by 3 at the least, with arcades between, if one fits, near the first's path. If no castle is found with the places in it, it is tried again without them, and no stop is lost for one.
+- **The answer.** The door that each comes in by and leaves by, and what the room `offers`: its cells, its squares, how many storeys high it is, whether it is open to the sky or over water, and the rooms with a gallery over it (`overlookedFrom`).
+- **The plan** (`Plan.places`, `src/heist/plan.ts`). A place is in it only if the beats go there, each in turn; `checkPlan` checks it. A place names no minigame, only what it offers.
+
+A mirrored castle, or one symmetric about its middle, has none.
+
+In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlscar in 59 and Foxhall in 59, with no stop lost. The heists' walks, counted over the different castles that the seeds gave, are 492 m before and after in Goosemere, 412 and 434 in Bearbridge, 387 and 394 in Owlscar, 537 and 540 in Foxhall.
+
 ## Known limits
 
 - A castle that is symmetric about its middle gives only the gate, the crown, courts and bare ways, since none of its paths is anybody's own. A mirrored one has paths for half as many of the crew. A stop's mirror image is an ordinary room.
 - Two stops on one floor are often one stretch of corridor apart.
-- Rooms for two of the crew to meet in are there by chance, and there are few.
+- Where no crossing is asked for, rooms for two of the crew to meet in are there by chance, and there are few.
 - With an ask, a castle may have fewer open stairwells and ways down than its recipe says.

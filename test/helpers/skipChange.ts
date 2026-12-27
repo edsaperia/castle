@@ -4,6 +4,8 @@ export const skipChange = (page: any): Promise<unknown> => page.waitForFunction(
   const { scenes, heist, opening } = (window as any).castleChecks;
   // The end's plan is held until the table is there.
   if (opening.stage === 'home') return true;
+  // An offer answered by a press waits for it.
+  if (scenes.isAsking) return true;
   if (scenes.isPlaying) scenes.skip();
   return !scenes.isPlaying && !heist.isCutting;
 }, null, { timeout: 90_000, polling: 300 });
@@ -12,6 +14,8 @@ export const skipChange = (page: any): Promise<unknown> => page.waitForFunction(
 export const playBeat = async (page: any, i: number, staysAtOffer = false): Promise<'over' | 'minigame'> => (await page.waitForFunction(([i, staysAtOffer]: [number, boolean]) => {
   const { scenes, heist, minigames, castle, placePlayer } = (window as any).castleChecks;
   if (minigames.isPlaying) return 'minigame';
+  // By a press on the plan, or where the page is told so, by walking.
+  if (scenes.isAsking) return staysAtOffer ? 'over' : void scenes.answer('deeper');
   if (scenes.isPlaying) return void scenes.skip();
   if (heist.isCutting) return undefined;
   if (heist.offer && staysAtOffer) return 'over';

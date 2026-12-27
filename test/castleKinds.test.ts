@@ -53,13 +53,16 @@ describe('castles of every kind', () => {
     });
   });
 
-  it('have two torches at every gate', () => {
+  it('have two torches at every gate, and two lanterns by the front one', () => {
     each(KINDS, ({ plan, dressed }) => {
-      const outdoors = dressed.lamps.filter(({ room }) => room === null);
-      expect(outdoors).toHaveLength(plan.gates.length * 2);
-      for (const { edge: [p, q] } of plan.gates) {
+      const outdoors = dressed.lamps.filter(({ room, kind }) => room === null && kind === 'Wall torch');
+      expect(dressed.lamps.filter(({ kind }) => kind === 'Lantern')).toHaveLength(2);
+      // Of four gates only the front one has two torches, for no more than 8 lamps can be outside.
+      const at = (gate: number) => (gate > 0 && plan.gates.length > 3 ? 1 : 2);
+      expect(outdoors).toHaveLength(plan.gates.reduce((sum, _, i) => sum + at(i), 0));
+      for (const [i, { edge: [p, q] }] of plan.gates.entries()) {
         // Beside the gate itself, or no further from it than the middle of a gatehouse's passage: hypot(0.9, 1.5) = 1.75.
-        expect(outdoors.filter(({ at }) => Math.hypot(at[0] - (p[0] + q[0]) / 2, at[1] - (p[1] + q[1]) / 2) < 1.76)).toHaveLength(2);
+        expect(outdoors.filter(({ at }) => Math.hypot(at[0] - (p[0] + q[0]) / 2, at[1] - (p[1] + q[1]) / 2) < 1.76)).toHaveLength(at(i));
       }
     });
   });

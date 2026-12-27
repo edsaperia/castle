@@ -42,8 +42,12 @@ export interface MinigameResult {
   readonly mistakes: number;
   /** Seconds of those that were lost at one go and not played, for a countdown that ran meanwhile. */
   readonly lost?: number;
+  /** It was gone round, and never played to its end. */
+  readonly isMissed?: boolean;
   /** Clean springs, or shots on the mark. */
   readonly clean: number;
+  /** It ended with them in a guard's hands: he leads them off. */
+  readonly isTaken?: boolean;
 }
 
 const WELL = 0.7;
