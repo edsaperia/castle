@@ -28,7 +28,10 @@ function shootAt(run: ShotRun, over = 0) {
     const to = { x: at.x - from.x, y: at.y + over - from.y, z: at.z - from.z };
     const side = turnTo(run.yaw, Math.atan2(-to.x, -to.z));
     const up = Math.atan2(to.y, Math.hypot(to.x, to.z)) - run.pitch;
-    run.tick(TICK, { right: -side * 60, up: up * 60, press: false, isHeld: i > 190 });
+    // The stick towards it, all the way until it is near.
+    const gap = Math.hypot(side, up) || 1;
+    const push = Math.min(1, gap / 0.03);
+    run.tick(TICK, { right: (-side / gap) * push, up: (up / gap) * push, press: false, isHeld: i > 190 });
   }
   run.tick(TICK, NOTHING_ASKED);
 }
