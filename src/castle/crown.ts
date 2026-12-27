@@ -16,6 +16,7 @@ export function crownStand([x, y, z]: Place): THREE.BufferGeometry {
 export function standingCrown(library: MaterialLibrary, [x, y, z]: Place): THREE.Group {
   const group = new THREE.Group();
   const head = crown(library, CROWN);
+  head.name = 'Crown';
   head.position.y = STAND.height;
   group.add(crownPedestal(library, STAND), head);
   group.position.set(x, z, -y);

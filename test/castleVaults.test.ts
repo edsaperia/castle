@@ -8,6 +8,7 @@ import type { Point } from '../src/grid/grid';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { facesOf } from './helpers/castleChecks';
+import { lookRound, standCastle, walkEveryRoute, type Standing } from './helpers/grandChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
 /** Ed's castle of 2026-12-26, "Vaulting that doesn't connect properly", and others with octagons among their cells. */
@@ -83,4 +84,30 @@ describe.each(CASES)('the vaults between an octagon and the cells beside it: %s'
     expect(looks).toBeGreaterThan(5_000);
     expect(wrong.length, wrong.slice(0, 12).join('\n')).toBe(0);
   });
+});
+
+/** Both have a great hall that does not fill all of its vault's bays: in one, a rib hung across an open stairwell. */
+describe.each([['the demo’s', DEMO_RECIPE, 9], ['one across a gorge', { ...DEMO_RECIPE, siteKind: 'gorge', symmetry: 'mirror' }, 35]] as [string, RecipeRequest, number][])('the ribs of a wide hall in %s castle', (_, recipe, seed) => {
+  let castle: Standing;
+  beforeAll(() => { castle = standCastle({ ...recipe, entrance: 'gatehouse' }, seed); });
+
+  it('end at the hall’s own walls', () => {
+    const { storeys, 'wide halls': { ribs } } = castle.dressed;
+    const cellsOf = new Map(storeys.plan.rooms.map(({ id, cells }) => [id, new Set(cells)]));
+    const out: string[] = [];
+    for (const { room, line } of ribs) {
+      line.slice(1).forEach((q, i) => {
+        const [x, y] = [(line[i][0] + q[0]) / 2, (line[i][1] + q[1]) / 2];
+        // Along the wall's own middle it is in neither room.
+        if (![[-1, -1], [-1, 1], [1, -1], [1, 1]].some(([a, b]) => cellsOf.get(room)!.has(storeys.cellAt(x + a * 0.03, y + b * 0.03)!))) out.push(`${room} at ${x.toFixed(2)},${y.toFixed(2)}`);
+      });
+    }
+    expect(ribs.length).toBeGreaterThan(5);
+    expect(out).toEqual([]);
+  });
+
+  it('are in nobody’s way, and are seen from no other room', () => {
+    walkEveryRoute(castle);
+    lookRound(castle);
+  }, 60_000);
 });

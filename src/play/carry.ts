@@ -1,12 +1,12 @@
-// Small things that can be picked up, carried, put down, dropped and thrown: goblets, books, candlesticks, chess pieces.
-// Plain numbers only.
+// Small things that can be picked up, carried, put down, dropped and thrown: goblets, books, candlesticks, chess pieces,
+// and the crown, which is worn. Plain numbers only.
 import type { Cast } from './bolts';
 import { sphereHit } from './hits';
 import { metres } from '../scale';
 import { BOUNCE, FLIGHT_STEP, GRAVITY, HAND_REACH, LOWEST, THROW_LIFT, THROW_SPEED } from './measures';
 import { add, dot, length, scale, unit, vec, type Vec } from './vec';
 
-export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn';
+export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn' | 'Crown';
 
 /** How big each is: its height, and how far it reaches out from its middle. */
 export const THING_SIZES: Record<ThingKind, { height: number; radius: number }> = {
@@ -15,6 +15,8 @@ export const THING_SIZES: Record<ThingKind, { height: number; radius: number }> 
   Candlestick: { height: metres(0.3), radius: metres(0.06) },
   'Chess king': { height: metres(0.1), radius: metres(0.022) },
   'Chess pawn': { height: metres(0.055), radius: metres(0.018) },
+  // As the castle draws it on its stand (src/castle/crown.ts).
+  Crown: { height: 0.22, radius: 0.11 },
 };
 
 export interface Thing {
@@ -25,16 +27,21 @@ export interface Thing {
   velocity: Vec;
   /** Which way it is turned, about the upright. */
   yaw: number;
-  state: 'resting' | 'moving' | 'held';
+  state: 'resting' | 'moving' | 'held' | 'worn';
+  /** Where it goes back to when the player starts again, if anywhere: the crown's stand. */
+  readonly home?: Vec;
 }
 
-/** The things in the world, and the one in the hands. */
-export interface Things { readonly all: Thing[]; held: Thing | undefined; next: number }
+/** The things in the world, the one in the hands, and the one on the head. */
+export interface Things { readonly all: Thing[]; held: Thing | undefined; worn: Thing | undefined; next: number }
 
-export const createThings = (): Things => ({ all: [], held: undefined, next: 1 });
+export const createThings = (): Things => ({ all: [], held: undefined, worn: undefined, next: 1 });
+
+/** Only the crown is worn, and it goes back to where it was first put. */
+export const isWorn = (kind: ThingKind): boolean => kind === 'Crown';
 
 export function placeThing(things: Things, kind: ThingKind, at: Vec, yaw = 0): Thing {
-  const thing: Thing = { id: things.next++, kind, at, velocity: vec(0, 0, 0), yaw, state: 'resting' };
+  const thing: Thing = { id: things.next++, kind, at, velocity: vec(0, 0, 0), yaw, state: 'resting', ...(isWorn(kind) ? { home: at } : {}) };
   things.all.push(thing);
   return thing;
 }
@@ -43,14 +50,16 @@ export function placeThing(things: Things, kind: ThingKind, at: Vec, yaw = 0): T
 const middleOf = ({ kind, at }: Thing) => add(at, vec(0, THING_SIZES[kind].height / 2, 0));
 const grasp = ({ kind }: Thing) => Math.max(THING_SIZES[kind].radius, THING_SIZES[kind].height / 2) + metres(0.08);
 
-/** The nearest thing not held whose reach a line from the eye passes through, within the hands' reach and before `far`. */
+/** The nearest thing not held or worn whose reach a line from the eye passes through, within the hands' reach and before `far`. */
 export function thingAimedAt(things: Things, eye: Vec, way: Vec, far = HAND_REACH): Thing | undefined {
   let best: { thing: Thing; distance: number } | undefined;
   for (const thing of things.all) {
-    if (thing.state === 'held') continue;
+    if (thing.state === 'held' || thing.state === 'worn') continue;
     const middle = middleOf(thing);
     const distance = sphereHit(eye.x - middle.x, eye.y - middle.y, eye.z - middle.z, way, grasp(thing));
-    if (distance !== undefined && distance <= Math.min(far, HAND_REACH) && (!best || distance < best.distance)) best = { thing, distance };
+    // A thing can be in what the player meets of something else, as the crown is in its stand's block: it is reached
+    // that little way beyond.
+    if (distance !== undefined && distance <= Math.min(far + grasp(thing), HAND_REACH) && (!best || distance < best.distance)) best = { thing, distance };
   }
   return best?.thing;
 }
@@ -59,6 +68,32 @@ export function pickUp(things: Things, thing: Thing): void {
   thing.state = 'held';
   thing.velocity = vec(0, 0, 0);
   things.held = thing;
+}
+
+/** Puts a thing on the head. */
+export function wear(things: Things, thing: Thing): void {
+  thing.state = 'worn';
+  thing.velocity = vec(0, 0, 0);
+  things.worn = thing;
+}
+
+/** Takes what is worn off the head, into the hands, if they are free. */
+export function takeOff(things: Things): Thing | undefined {
+  const thing = things.worn;
+  if (!thing || things.held) return undefined;
+  things.worn = undefined;
+  pickUp(things, thing);
+  return thing;
+}
+
+/** Sends what is worn or held, and has a place of its own, back to that place. */
+export function sendHome(things: Things): void {
+  for (const thing of [things.worn, things.held]) {
+    if (!thing?.home) continue;
+    if (things.worn === thing) things.worn = undefined;
+    if (things.held === thing) things.held = undefined;
+    Object.assign(thing, { at: thing.home, velocity: vec(0, 0, 0), state: 'resting' });
+  }
 }
 
 /**

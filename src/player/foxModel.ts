@@ -57,8 +57,8 @@ const BONES = {
 type BoneName = keyof typeof BONES;
 const NAMES = Object.keys(BONES) as BoneName[];
 
-/** Places to hang things on: a crossbow in a hand, a pack on the back. */
-export type Attachment = 'handL' | 'handR' | 'back';
+/** Places to hang things on: a crossbow in a hand, a pack on the back, a crown on the head. */
+export type Attachment = 'handL' | 'handR' | 'back' | 'head';
 
 /** A part: its shape, in the bone's own space, the bone, and its colour, or `own` for a shape with colours of its own. */
 interface Part { geometry: THREE.BufferGeometry; bone: BoneName; colour: Colour | 'own' }
@@ -261,7 +261,11 @@ export function createFoxModel(): FoxModel {
   const back = new THREE.Object3D();
   back.position.set(0, 0.05, 0.17);
   bones.chest.add(back);
-  const attachments: Record<Attachment, THREE.Object3D> = { handL: bones.handL, handR: bones.handR, back };
+  // On top of the hood, between the ears.
+  const crown = new THREE.Object3D();
+  crown.position.set(0, 0.2, 0.03);
+  bones.head.add(crown);
+  const attachments: Record<Attachment, THREE.Object3D> = { handL: bones.handL, handR: bones.handR, back, head: crown };
 
   const fox = new THREE.Group();
   fox.add(mesh);

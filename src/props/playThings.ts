@@ -78,8 +78,8 @@ export function hookShape(): THREE.BufferGeometry {
 const lathe = (profile: readonly (readonly [number, number])[], colour: number) =>
   tinted(turned(profile.map(([r, h]) => [metres(r), metres(h)] as const), 0, 0, 0, 12), colour);
 
-/** A thing standing with its foot's middle at the origin. */
-export function thingShape(kind: ThingKind): THREE.BufferGeometry {
+/** A thing standing with its foot's middle at the origin. The crown is the castle's own (src/props/crown.ts). */
+export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeometry {
   switch (kind) {
     case 'Goblet':
       return lathe([[0, 0], [0.04, 0], [0.038, 0.008], [0.008, 0.02], [0.007, 0.08], [0.012, 0.09], [0.038, 0.12], [0.045, 0.17], [0.04, 0.17], [0.034, 0.125], [0, 0.11]], GOLD);

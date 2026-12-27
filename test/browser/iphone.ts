@@ -1,7 +1,7 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | views]
-// With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `views`, only the
-// third-person view and its switch.
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views]
+// With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `crown`, only the
+// crown; with `views`, only the third-person view and its switch.
 // Touches are numbered below 0 as Safari's often are, and there is no full screen. It is not Safari: only a real iPhone
 // can prove that. CI does not run it, and it needs a global Playwright, as `offline.ts` does.
 import assert from 'node:assert/strict';
@@ -301,6 +301,68 @@ async function prototypes() {
   await context.close();
 }
 
+/** The crown, in the prototypes: Use on it puts it on the head; Use with nothing to pick up takes it off; it goes home at a new start. */
+async function wearsCrown() {
+  const phone = await openPhone(true, '&play');
+  const { page, place, context } = phone;
+  await phone.open();
+  await phone.made();
+  const playing = async () => JSON.parse((await page.getAttribute('#view', 'data-play')) ?? 'null');
+  await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')!.dataset.play?.includes('quiver'));
+  // First person, where the crosshair is the eye's.
+  await page.tap('#cog');
+  await page.locator('#view-kind input[value="first"]').check();
+  await page.tap('#view', { position: { x: 300, y: 40 } });
+  /** The crown, and a place to stand 0.65 from it on its floor, facing it. */
+  const found = await page.evaluate(() => {
+    const checks = (window as unknown as { playChecks: { abilities(): { things: { all: { kind: string; at: { x: number; y: number; z: number } }[] } } }; castleChecks: { castle(): { level: { surfaceBelow(x: number, z: number, top: number, bottom: number): number | undefined; nearest(...args: number[]): unknown } } } });
+    const crown = checks.playChecks.abilities().things.all.find(({ kind }) => kind === 'Crown')!.at;
+    const { level } = checks.castleChecks.castle();
+    for (let k = 0; k < 8; k++) {
+      const [x, z] = [crown.x + Math.sin((k * Math.PI) / 4) * 0.65, crown.z + Math.cos((k * Math.PI) / 4) * 0.65];
+      const floor = level.surfaceBelow(x, z, crown.y - 0.3, crown.y - 0.7);
+      if (floor !== undefined && !level.nearest(x, z, floor + 0.1, floor + 0.875, 0.125)) return { crown, x, y: floor, z };
+    }
+    return undefined;
+  });
+  assert.ok(found, 'somewhere to stand by the crown');
+  const lookAt = (x: number, y: number, z: number) => page.evaluate(([tx, ty, tz]: number[]) => {
+    const [px, py, pz] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
+    (window as unknown as { playChecks: { look(yaw: number, pitch: number): void } }).playChecks.look(Math.atan2(-(tx - px), -(tz - pz)), Math.atan2(ty - (py + 0.8), Math.hypot(tx - px, tz - pz)));
+  }, [x, y, z]);
+  await page.evaluate(({ x, y, z }: { x: number; y: number; z: number }) => (window as unknown as { playChecks: { put(...args: number[]): void } }).playChecks.put(x, y, z), found!);
+  await page.waitForFunction(([x, z]: number[]) => {
+    const [nowX, , nowZ] = document.querySelector<HTMLElement>('#view')!.dataset.player!.split(' ').map(Number);
+    return Math.hypot(nowX - x, nowZ - z) < 0.05;
+  }, [found!.x, found!.z]);
+  await lookAt(found!.crown.x, found!.crown.y + 0.11, found!.crown.z);
+  await page.tap('.play-use');
+  await page.waitForFunction(() => /"worn":"Crown"/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!));
+  assert.equal((await playing()).held, null);
+  await phone.picture('crown-worn-first-person');
+  step('Use on the crown puts it on the head, and the hands stay free');
+
+  // Down at the floor before the feet, where there is nothing to pick up.
+  const [px, py, pz] = await place();
+  await lookAt(px + (found!.crown.x - px) * -0.4, py, pz + (found!.crown.z - pz) * -0.4);
+  await page.tap('.play-use');
+  await page.waitForFunction(() => /"worn":null,?.*/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!) && /"held":"Crown"/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!));
+  await page.tap('.play-use');
+  await page.waitForFunction(() => /"held":null/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!));
+  const putAt = await page.evaluate(() => (window as unknown as { playChecks: { abilities(): { things: { all: { kind: string; at: { y: number } }[] } } } }).playChecks.abilities().things.all.find(({ kind }) => kind === 'Crown')!.at.y);
+  assert.ok(Math.abs(putAt - py) < 0.01, `put down on the floor: ${putAt}, the floor at ${py}`);
+  step('Use with nothing to pick up takes it off into the hands, and Use again puts it down');
+
+  await page.tap('.play-use');
+  await page.tap('#cog');
+  await page.tap('#start-again');
+  await page.waitForFunction(() => /"worn":null/.test(document.querySelector<HTMLElement>('#view')!.dataset.play!));
+  const home = await page.evaluate(() => (window as unknown as { playChecks: { abilities(): { things: { all: { kind: string; state: string; at: { x: number; y: number; z: number } }[] } } } }).playChecks.abilities().things.all.find(({ kind }) => kind === 'Crown')!);
+  assert.deepEqual([home.state, home.at], ['resting', found!.crown]);
+  step('starting again sends the crown back to its stand');
+  await context.close();
+}
+
 async function copies() {
   const phone = await openPhone(true);
   const { page, context, touch } = phone;
@@ -455,15 +517,17 @@ async function views() {
 
 try {
   if (process.argv[3] === 'prototypes') await prototypes();
+  else if (process.argv[3] === 'crown') await wearsCrown();
   else if (process.argv[3] === 'views') await views();
   else if (process.argv[3] !== 'swipes') {
     // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
     await Promise.all([walks(false), walks(true), hintsOnce()]);
     await Promise.all([copies(), saysWhatFails()]);
     await prototypes();
+    await wearsCrown();
     await views();
   }
-  if (process.argv[3] !== 'prototypes' && process.argv[3] !== 'views') await swipes();
+  if (!['prototypes', 'crown', 'views'].includes(process.argv[3])) await swipes();
 } finally {
   await browser.close();
   await server.close();
