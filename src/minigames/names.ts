@@ -7,6 +7,7 @@ export const NAMED = [
   { name: 'glide', label: 'The glide', words: 'The bat, down out of the sky, through rings of fireflies, and in at a high window.' },
   { name: 'fit', label: 'The lock', words: 'Mouse, with a lock and a handful of pieces to fit into it.' },
   { name: 'push', label: 'The push', words: 'Dog shifts crates over a store room’s floor, pushing and pulling, until every plate is held down.' },
+  { name: 'barge', label: 'The barge', words: 'Dog winds up, lets go, and slides over a polished floor through whatever is in the way, until the barricade is down.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
   { name: 'drop', label: 'The drop', words: 'Bat, round and round a hall, with a ham for a guard’s head and the keys for a friend’s paws.' },

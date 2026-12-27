@@ -1,4 +1,5 @@
 // Every minigame. A new one is a file or a folder of its own and one line here.
+import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
 import { climb } from './climb/onPage';
 import { drop } from './drop/onPage';
@@ -17,6 +18,7 @@ export const MINIGAMES: readonly Minigame[] = [
   glide,
   fit,
   push,
+  barge,
   evade,
   bonk,
   drop,

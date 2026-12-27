@@ -192,7 +192,7 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
 }
 
 /** The squares of `open` that can be walked to from `from`. */
-function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
+export function joinedFrom(open: Uint8Array, width: number, height: number, from: number): Uint8Array {
   const joined = new Uint8Array(open.length);
   if (!open[from]) return joined;
   const queue = [from];
@@ -269,7 +269,7 @@ export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
  * and the thumbs: of the pitches it may have, the one whose shallowest square is deepest. With the lid off, nothing is in
  * the way and no ceiling is over it.
  */
-function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
+export function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
   let best: { view: View; depth: number } | undefined;
   for (const degrees of LOOKS_DOWN) {
     const view = cameraAt(floor, (degrees * Math.PI) / 180, also);

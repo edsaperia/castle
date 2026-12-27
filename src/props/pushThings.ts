@@ -11,7 +11,7 @@ const PLATE = 0x9c968a;
 const PLATE_LIT = 0xd9b45a;
 const PAW = 0xf3d27a;
 
-function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+export function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
   const loose = geometry.index ? geometry.toNonIndexed() : geometry;
   for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
   const { r, g, b } = new THREE.Color(colour);
@@ -20,7 +20,7 @@ function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeo
   return loose;
 }
 
-const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
+export const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
   const geometry = mergeGeometries(parts)!;
   for (const part of parts) part.dispose();
   return geometry;
