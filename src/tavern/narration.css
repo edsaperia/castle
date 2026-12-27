@@ -111,6 +111,49 @@
   color: #cdb58c;
 }
 
+/* What was carried out, who did what and the times, scrolling together under the title and over the buttons. */
+.tavern-outcome-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tavern-outcome-body ol {
+  overflow-y: visible;
+}
+
+.tavern-haul {
+  flex: none;
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 15px;
+  list-style: none;
+}
+
+.tavern-haul li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tavern-haul .tavern-haul-all {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid rgb(255 217 138 / 35%);
+  color: #ffd98a;
+}
+
+.tavern-deeds {
+  flex: none;
+  margin-bottom: 6px;
+  color: #e8dcc4;
+  font-size: 14px;
+}
+
+.tavern-deeds p {
+  margin: 0 0 2px;
+}
+
 .is-late .tavern-time {
   color: #ff9d74;
 }
