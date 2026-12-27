@@ -1,0 +1,33 @@
+#view {
+  cursor: grab;
+}
+
+#view:active {
+  cursor: grabbing;
+}
+
+#controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#controls select {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  font: inherit;
+}
+
+@media (width < 480px) {
+  #controls label {
+    font-size: 0;
+  }
+
+  #controls select {
+    font-size: 16px;
+  }
+}

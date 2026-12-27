@@ -383,6 +383,27 @@ body:has(#diagnostic) #making {
   accent-color: #4d463c;
 }
 
+#play-as-kind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 8px;
+  font-size: 14px;
+}
+
+#play-as {
+  min-height: 44px;
+  padding: 0 6px;
+  border: 1px solid #8b8274;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: inherit;
+  /* At less than this an iPhone zooms the page in on it. */
+  font: inherit;
+  font-size: 16px;
+}
+
 /* There is no stick to move on a computer. */
 @media not (pointer: coarse) {
   #sensitivities .for-touch {

@@ -516,7 +516,29 @@ async function views() {
   assert.equal(await crouched(), false);
   step('the crouch button puts the fox down, the camera with it, and up again');
 
+  // Play as: the fox to begin with; another of the crew at once, where the fox stood, and kept for the next visit.
+  const playedAs = () => page.evaluate(() => (window as unknown as { castleChecks: { fox(): { animal: string } } }).castleChecks.fox().animal);
+  assert.equal(await playedAs(), 'fox');
+  const stood = await page.getAttribute('#view', 'data-player');
   await page.tap('#cog');
+  await page.locator('#play-as').scrollIntoViewIfNeeded();
+  assert.deepEqual(await page.locator('#play-as option').allTextContents(), ['Fox', 'Mouse', 'Bat', 'Dachshund']);
+  assert.ok((await page.locator('#play-as').boundingBox())!.height >= 44);
+  await phone.picture('play-as-switch');
+  for (const name of ['mouse', 'bat', 'dachshund']) {
+    await page.selectOption('#play-as', name);
+    assert.equal(await playedAs(), name);
+  }
+  assert.equal(await page.getAttribute('#view', 'data-player'), stood);
+  await page.tap('#cog');
+  await phone.picture('as-the-dachshund');
+  await page.reload();
+  await phone.made();
+  assert.equal(await playedAs(), 'dachshund');
+  step('Play as in the cog changes the fox for the mouse, the bat or the dachshund at once, where it stands, and it is kept');
+
+  await page.tap('#cog');
+  assert.equal(await page.inputValue('#play-as'), 'dachshund');
   assert.equal(await page.isChecked('#view-kind input[value="third"]'), true);
   await page.locator('#view-kind').scrollIntoViewIfNeeded();
   await phone.picture('view-switch');

@@ -207,25 +207,27 @@ describe('the sensitivities kept on the device', () => {
 
   it('come back as they were saved', () => {
     const device = store(null);
-    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third' });
-    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true, view: 'first' });
-    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true, view: 'first' });
+    expect(readSettings(device)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' });
+    saveSettings(device, { look: 1.5, move: 0.8, isUpInverted: true, view: 'first', playAs: 'bat' });
+    expect(readSettings(device)).toEqual({ look: 1.5, move: 0.8, isUpInverted: true, view: 'first', playAs: 'bat' });
   });
 
   it.each([
-    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
-    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
-    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false, view: 'third' }],
-    ['a view that is not one of the two', '{"view":"sideways"}', { look: 1, move: 1, isUpInverted: false, view: 'third' }],
-    ['first person, as chosen', '{"view":"first"}', { look: 1, move: 1, isUpInverted: false, view: 'first' }],
-    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false, view: 'third' }],
+    ['nonsense', '{oops', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['another kind of thing', '3', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['numbers beyond the sliders', '{"look":99,"move":0}', { look: 3, move: 0.7, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['a view that is not one of the two', '{"view":"sideways"}', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['first person, as chosen', '{"view":"first"}', { look: 1, move: 1, isUpInverted: false, view: 'first', playAs: 'fox' }],
+    ['an animal, as chosen', '{"playAs":"mouse"}', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'mouse' }],
+    ['an animal that is no word', '{"playAs":7}', { look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' }],
+    ['words for numbers', '{"look":"fast","move":1.2,"isUpInverted":"no"}', { look: 1, move: 1.2, isUpInverted: false, view: 'third', playAs: 'fox' }],
   ])('are made good where the device holds %s', (_, text, good) => {
     expect(readSettings(store(text))).toEqual(good);
   });
 
   it('do without a device that keeps nothing', () => {
     const refuses = { getItem: () => { throw new Error('SecurityError'); }, setItem: () => { throw new Error('SecurityError'); } };
-    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third' });
+    expect(readSettings(refuses)).toEqual({ look: 1, move: 1, isUpInverted: false, view: 'third', playAs: 'fox' });
     expect(() => saveSettings(refuses, DEFAULT_SETTINGS)).not.toThrow();
   });
 });
