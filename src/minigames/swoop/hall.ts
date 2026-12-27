@@ -67,13 +67,18 @@ export function airOf(x0: number, z0: number, wide: number, deep: number, free: 
   };
   const nearest = (place: Place) => {
     if (has(place)) return place;
-    let [best, least] = [all[0], Infinity];
-    for (const i of all) {
+    // Round and round it, further out each time, until nothing further can be nearer.
+    const [c, r] = [Math.round((place.x - x0) / GRID), Math.round((place.z - z0) / GRID)];
+    let [best, least] = [-1, Infinity];
+    for (let ring = 1; ring < 400 && (ring - 1) * GRID < least; ring++) for (let k = -ring; k <= ring; k++) for (const [dc, dr] of [[k, -ring], [k, ring], [-ring, k], [ring, k]]) {
+      if (c + dc < 0 || r + dr < 0 || c + dc >= wide || r + dr >= deep) continue;
+      const i = (r + dr) * wide + c + dc;
+      if (!free[i]) continue;
       const { x, z } = at(i);
-      const off = (x - place.x) ** 2 + (z - place.z) ** 2;
+      const off = Math.hypot(x - place.x, z - place.z);
       if (off < least) [best, least] = [i, off];
     }
-    return at(best);
+    return at(best >= 0 ? best : all[0]);
   };
   /** Every place's way back to one, nearest first. */
   const kept = new Map<number, { back: Int32Array; far: Float32Array }>();
@@ -178,10 +183,26 @@ function* airIn(storeys: Storeys, level: Level, room: Room, floor: number): Gene
 }
 
 /** The shortest order to go to them all in, from a place, by the ways between them. */
-export function bestOrder(start: Place, all: readonly Place[], air: Pick<Air, 'far'>): number[] {
+export function bestOrder(...asked: Parameters<typeof orderOf>): number[] {
+  const search = orderOf(...asked);
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+  }
+}
+/** The same, stopping after each way between two. */
+function* orderOf(start: Place, all: readonly Place[], air: Pick<Air, 'far'>): Generator<void, number[]> {
   const count = all.length;
-  const between = all.map((a) => all.map((b) => (a === b ? 0 : air.far(a, b))));
-  const from = all.map((one) => air.far(start, one));
+  const between = all.map(() => all.map(() => 0));
+  const from: number[] = [];
+  for (let i = 0; i < count; i++) {
+    from.push(air.far(start, all[i]));
+    yield;
+    for (let j = 0; j < i; j++) {
+      between[i][j] = between[j][i] = air.far(all[j], all[i]);
+      yield;
+    }
+  }
   const full = 1 << count;
   const [cost, last] = [new Float64Array(full * count).fill(Infinity), new Int8Array(full * count).fill(-1)];
   for (let i = 0; i < count; i++) cost[(1 << i) * count + i] = from[i];
@@ -228,8 +249,12 @@ export function* layHall({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
     }
     if (!start || chosen.length < count) continue;
     yield;
-    const order = bestOrder(start, chosen, air);
-    const best = order.flatMap((i, k) => air.round(k === 0 ? start! : chosen[order[k - 1]], chosen[i]));
+    const order = yield* orderOf(start, chosen, air);
+    const best: Place[] = [];
+    for (const [k, i] of order.entries()) {
+      best.push(...air.round(k === 0 ? start : chosen[order[k - 1]], chosen[i]));
+      yield;
+    }
     const flown = flownAlong(start, best, air);
     yield;
     if (!chosen.every((one) => passes(flown, one))) continue;
