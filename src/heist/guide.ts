@@ -452,7 +452,10 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   const offHere = climbing ? `Off here, on the ${floorName(segment.out)}. ` : '';
   const wrong = state.isWrong && next.room === state.cameFrom ? 'Not that way. ' : '';
   // To a stair that climbs: how far, said before it is taken.
-  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}.` : '';
+  // Down the climbing tower there is one door out, on to the wall-walk.
+  const tower = guide.storeys.plan.climbingTower;
+  const isTowersWay = tower !== undefined && next.room === tower.stair && next.out === tower.entry && next.out < next.floor;
+  const climb = isStair(guide.names, next.room) && next.out !== next.floor ? `: ${next.out > next.floor ? 'up' : 'down'} ${floors(Math.abs(next.out - next.floor))}, to the ${floorName(next.out)}${isTowersWay ? ', then along the wall' : ''}.` : '';
   const told = climb ? out.words.replace(/\.$/, out.words.includes(':') ? climb.replace(/^:/, ',') : climb) : out.words;
   // The turn just inside, if the line stays short enough to take in at a glance.
   const inside = justInside(guide, segments, at, spot);
