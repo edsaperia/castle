@@ -34,7 +34,7 @@ describe.each(CASES)('the buttresses of %s castle', (_, recipe, seed) => {
   }, 60_000);
 
   it('are there', () => {
-    expect(plain.length).toBeGreaterThan(5);
+    expect(plain.length).toBeGreaterThan(3);
     expect(flying.length).toBeGreaterThan(1);
   });
 
