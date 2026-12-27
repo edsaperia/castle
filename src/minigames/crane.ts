@@ -36,3 +36,9 @@ export function underFinger(view: View, { x, y }: { x: number; y: number }, floo
   const far = (floorY - view.y) / way.y;
   return { x: view.x + way.x * far, z: view.z + way.z * far };
 }
+
+/** From one view to another: the eye goes evenly, and turns as it goes. */
+export function evenly(from: View, to: View, k: number): View {
+  const mix = (a: number, b: number) => a + (b - a) * k;
+  return { x: mix(from.x, to.x), y: mix(from.y, to.y), z: mix(from.z, to.z), yaw: from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) * k, pitch: mix(from.pitch, to.pitch) };
+}

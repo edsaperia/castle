@@ -148,6 +148,28 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 `test/helpers/bankers.ts` plays it by a script, from *master* to *poor*. In a heist it is Fox's (`src/heist/games/bank.ts`).
 
+## The steady paw (`src/minigames/paw/`)
+
+Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
+
+**The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
+
+- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock.
+- **A near touch:** the ring itself turns amber.
+- **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
+
+| Round | Dips to stop on | A bend rises | The ring clears the wire by | Still between two breaths | A breath heaves it |
+|---|---|---|---|---|---|
+| 1 | 2 | 13 to 17 cm | 4.6 cm | 3.4 s | 6 cm |
+| 2 | 3 | 14 to 20 cm | 4 cm | 3.1 s | 6.5 cm |
+| 3 | 3 | 18 to 24 cm | 3.4 cm | 2.9 s | 7 cm |
+| 4 | 4 | 18 to 25 cm | 3 cm | 2.7 s | 7.5 cm |
+| 5 | 4 | 20 to 28 cm | 2.6 cm | 2.6 s | 8 cm |
+
+**What it needs of a castle:** 1.6 m of bare wall in a room with a ceiling, and 2.8 m of clear floor before it. Castles 1 to 20 all have it at every round. In a castle that is nobody's, or whose house has no guard of its own yet, a plain guard is asleep on his feet with his face to the wall.
+
+`wire.ts` bends the hook, `paw.ts` is the run, `place.ts` finds the wall, and `test/helpers/paws.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/paw.ts`).
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).

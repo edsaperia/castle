@@ -66,10 +66,10 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
     isWon: () => verdictNow()?.isWon ?? false,
     home(told, another) {
       const verdict = verdictNow();
-      if (!verdict) return { told, choices: [{ label: 'Try again', choose: another }, { label: 'Back to the map', choose: toMap }] };
+      if (!verdict) return { told, choices: [{ label: 'Try again: another castle', choose: another }, { label: 'Back to the map', choose: toMap }] };
       const opened = record.won(castle.id, verdict.stars);
       const own = { ...told, words: `${castle.name} ${verdict.isWon ? 'is won' : 'is not won'}. ${told.words}`, stars: { count: verdict.stars, next: verdict.next } };
-      const again = { label: verdict.isWon ? 'Once more' : 'Try again', choose: another };
+      const again = { label: verdict.isWon ? 'Once more' : 'Try again: another castle', choose: another };
       const back = { label: opened ? `On to ${opened.name}` : 'Back to the map', choose: () => go(mapFrom(opened && castle)) };
       return { told: own, choices: verdict.isWon ? [back, again] : [again, back] };
     },

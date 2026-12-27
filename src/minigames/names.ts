@@ -8,14 +8,19 @@ export const NAMED = [
   { name: 'fit', label: 'The lock', words: 'Mouse, with a lock and a handful of pieces to fit into it.' },
   { name: 'push', label: 'The push', words: 'Dog shifts crates over a store room’s floor, pushing and pulling, until every plate is held down.' },
   { name: 'barge', label: 'The barge', words: 'Dog winds up, lets go, and slides over a polished floor through whatever is in the way, until the barricade is down.' },
+  { name: 'topple', label: 'The topple', words: 'Dog turns armour, bookcases and columns to fall one on another, and then rams the first of them.' },
+  { name: 'tray', label: 'The tray', words: 'Dog, a shield, the loot, and every stair between her and the way out.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
   { name: 'drop', label: 'The drop', words: 'Bat, round and round a hall, with a ham for a guard’s head and the keys for a friend’s paws.' },
   { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
   { name: 'swoop', label: 'One swoop', words: 'Bat, a hall of candles, and one line through them all: draw it, let go, and he flies it.' },
-  { name: 'swing', label: 'The swing', words: 'Bat, from chandelier to beam to bell rope, down halls and through arches: hold, let go, spin.' },
   { name: 'echo', label: 'The echo', words: 'Bat, in the dark: one cry shows what hangs and what stands ahead, and then he flies it from memory.' },
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
+  { name: 'swing', label: 'The swing', words: 'Bat, from chandelier to beam to bell rope, down halls and through arches: hold, let go, spin.' },
+  { name: 'paw', label: 'The steady paw', words: 'Fox, a sleeping guard, and his keys on a crooked hook: along it and off, and not a clink.' },
+  { name: 'box', label: 'The puzzle box', words: 'Mouse, with a box of sliding bolts, and the gold one to get out.' },
+  { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */

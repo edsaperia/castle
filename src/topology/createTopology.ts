@@ -1,7 +1,7 @@
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { createRoundTopology } from './createRoundTopology';
-import { BESIDE_THE_WAY, crewPaths, type CrewPath } from './criticalStops';
+import { BESIDE_THE_WAY, crewPaths, crossingsOf, type CrewPath, type Crossing } from './criticalStops';
 import { chooseDescents, chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
@@ -57,6 +57,8 @@ class TopologyMaker {
   private readonly descents: { path: number; floor: number; upper: Draft[]; lower: Draft[] }[] = [];
   /** The paths that the crew of a critical route have. */
   private readonly crew = new Map<number, CrewPath>();
+  /** The crossings whose two paths are neighbours. */
+  private readonly crossings: Crossing[] = [];
 
   constructor(private readonly recipe: CastleRecipe, seed: number) {
     this.rng = createRng(seed);
@@ -72,8 +74,20 @@ class TopologyMaker {
       // Of a few ways to share the paths out, the one that leaves most of those who need a second way a free path beside theirs.
       const deals = range(8).map(() => open.map((path) => [this.rng(), path]).sort((x, y) => x[0] - y[0]).map(([, path]) => path));
       const goodOf = (paths: readonly number[]) => crew.filter(({ loops }, i) => loops.length > 0 && [paths[i] - 1, paths[i] + 1].some((path) => paths.indexOf(path) >= crew.length)).length;
-      const paths = deals.reduce((best, one) => (goodOf(one) > goodOf(best) ? one : best));
+      const wished = this.mirrored ? [] : crossingsOf(recipe.criticalRoute, recipe.floors);
+      const pathOf = (paths: readonly number[], who: string) => paths[crew.findIndex((own) => own.who === who)];
+      const isNear = (paths: readonly number[], { who, through }: Crossing) => Math.abs(pathOf(paths, who) - pathOf(paths, through)) === 1;
+      // Those who are to cross come before anybody's second way. Few enough paths are dealt every way there is.
+      const good = (paths: readonly number[]) => 10 * wished.filter((one) => isNear(paths, one)).length + goodOf(paths);
+      const all = wished.length ? [...deals, ...orders(open)] : deals;
+      const paths = all.reduce((best, one) => (good(one) > good(best) ? one : best));
       crew.forEach((own, i) => this.crew.set(paths[i], own));
+      for (const one of wished) {
+        const key = gapKey(Math.min(pathOf(paths, one.who), pathOf(paths, one.through)), one.floor);
+        if (!isNear(paths, one) || this.bridged.has(key)) continue;
+        this.bridged.add(key);
+        this.crossings.push(one);
+      }
       // Open stairwells and ways down again are for the other paths: they would be a detour, and leave no space for stops.
       open = open.filter((path) => !this.crew.has(path));
     }
@@ -103,15 +117,40 @@ class TopologyMaker {
 
   /** Puts each of the crew's stops on their path, or beside it, and joins the path to the next one before and after a second way. */
   private addStops() {
-    for (const [path, { stops, loops }] of this.crew) {
+    const pathOf = new Map([...this.crew].map(([path, { who }]) => [who, path]));
+    /** Both sides of each crossing, to be joined once both are there: the room, and a place on the path beside it. */
+    const [rooms, doors] = [new Map<Crossing, Draft>(), new Map<Crossing, Draft>()];
+    for (const [path, { who, stops, loops }] of this.crew) {
       const standsAt = new Map<string, Draft>();
+      const cross = (before: string | null) => {
+        for (const one of this.crossings) {
+          if (one.through !== who || one.before !== before || one.shared) continue;
+          const room = this.putOnPath('destinationRoom', path, one.floor, this.onPath[path][one.floor - 1].length);
+          const { squares } = one.place.least ?? {};
+          room.stop = { id: one.stop.id, purpose: one.stop.purpose, ...(squares ? { squares } : {}) };
+          rooms.set(one, room);
+        }
+      };
       for (const { stop, floor } of stops) {
+        cross(stop.id);
+        const crossing = this.crossings.find((one) => one.stop.id === stop.id);
+        if (crossing) {
+          // Their stop is a room of the other's path. Here there is only the way to its door.
+          const door = this.putOnPath('junction', path, floor, this.onPath[path][floor - 1].length);
+          door.isKept = true;
+          doors.set(crossing, door);
+          standsAt.set(stop.id, door);
+          continue;
+        }
         const isBeside = BESIDE_THE_WAY.has(stop.purpose);
         const place = this.putOnPath(isBeside ? 'junction' : 'destinationRoom', path, floor, this.onPath[path][floor - 1].length);
         standsAt.set(stop.id, place);
         const own = { id: stop.id, purpose: stop.purpose, ...(stop.wayIn === 'from above' ? { isFromAbove: true } : {}) };
         if (!isBeside) {
-          place.stop = own;
+          const shared = this.crossings.find((one) => one.shared === stop.id);
+          const { squares } = shared?.place.least ?? {};
+          place.stop = shared ? { ...own, ...(squares ? { squares } : {}), also: shared.stop.id } : own;
+          if (shared) rooms.set(shared, place);
           continue;
         }
         const room = draft('destinationRoom', floor);
@@ -124,7 +163,15 @@ class TopologyMaker {
           place.twin[opposite[side]] = pairWithNew(room);
         }
       }
+      cross(null);
       for (const { before, after } of loops) this.addLoop(path, before === null ? null : standsAt.get(before)!, after === null ? null : standsAt.get(after)!);
+    }
+    for (const [one, room] of rooms) {
+      const [own, other] = [pathOf.get(one.who)!, pathOf.get(one.through)!];
+      const side = other > own ? 'right' : 'left';
+      const door = doors.get(one)!;
+      door[side] = room;
+      room[opposite[side]] = door;
     }
   }
 
@@ -385,9 +432,10 @@ class TopologyMaker {
       ...stretch, ...this.descents.filter((one) => one.path === path && one.floor === i + 1).flatMap(({ upper, lower }) => [...upper, ...lower]),
     ]), this.topRoom]);
     for (const path of paths) path.slice(1).forEach((place, i) => connect(path[i], place));
+    const onPaths = new Set(paths.flat());
     // Everything beside a path is joined once from its left end. A room at the left end belongs to the place on its right.
     for (const place of paths.flatMap((path) => path.slice(1, -1))) {
-      if (place.left?.kind === 'destinationRoom') connect(place.left, place);
+      if (place.left?.kind === 'destinationRoom' && !onPaths.has(place.left)) connect(place.left, place);
       if (place.right) connect(place, place.right);
     }
 
@@ -416,6 +464,12 @@ function pairWithNew(place: Draft): Draft {
   twin.twin = place;
   place.twin = twin;
   return twin;
+}
+
+/** Every order of a few things; of more than five, none, for there are too many. */
+function orders(items: readonly number[]): number[][] {
+  if (items.length > 5) return [];
+  return items.length === 0 ? [[]] : items.flatMap((one) => orders(items.filter((other) => other !== one)).map((rest) => [one, ...rest]));
 }
 
 const range = (count: number) => Array.from({ length: Math.max(count, 0) }, (_, i) => i);

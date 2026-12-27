@@ -63,6 +63,8 @@ const SMALL_LINE_SHAPES = [rect(1, 2, -1), rect(1, 1)];
 /** The cells round the middle of an open stairwell, in order: its corners and the cells between. */
 const STAIRWELL_RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]] as const;
 
+/** A crossing stands so far over from the one's path towards the other's. */
+const LEANS = 0.3;
 /** How often a floor is tried with other stairs, its corridors with the same stairs, and what hangs on the same corridors. */
 /** How much dearer than a corridor indoors a cell of a narrow bridge over a river or a gorge is: the great bridge is there to be used. */
 const NARROW_CROSSING = 6;
@@ -143,6 +145,8 @@ export class LayoutMaker {
   protected readonly mirrored: boolean;
   /** What the rooms of a critical route's stops are for, and that of a chapel which is only a wish. */
   protected readonly stops: Map<string, StopPurpose>;
+  /** The rooms where two of the crew cross, each with the least block of tilted squares it is to have. */
+  private readonly crossings: ReadonlyMap<string, readonly [number, number]>;
   private readonly fromAbove: ReadonlySet<string>;
   /** How often more a place is looked for all over a floor for a chapel that is only a wish. */
   private wishesLeft = 2;
@@ -181,6 +185,7 @@ export class LayoutMaker {
     this.building = building ?? new Building(lattice, this.floors + storeysAbove(request.grand), this.floors);
     // Whichever of a place's images is the one that is laid out, it is for the same.
     this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id).map((own) => [own, stop.purpose] as const) : [])));
+    this.crossings = new Map(topology.places.flatMap(({ id, stop }) => (stop?.squares ? [[id, stop.squares] as const] : [])));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
@@ -668,9 +673,12 @@ export class LayoutMaker {
     const high = TALL_STOPS.has(purpose) && floor < this.floors ? 2 : 1;
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
     const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
+    // Where two of the crew cross, whole squares, as many as were asked for: else a room like that of any other stop.
+    const squares = this.crossings.get(place);
+    const crossing: readonly Shape[] = squares ? [rect(...squares), ...(squares[0] === squares[1] ? [] : [rect(squares[1], squares[0])])] : [];
     const most = Math.max(...wanted.map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
-    for (const [group, floorsHigh] of [...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
+    for (const [group, floorsHigh] of [...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
       for (const shape of group) {
         const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {
@@ -679,7 +687,7 @@ export class LayoutMaker {
           const near = Math.hypot(a - target[0], b - target[1]);
           if (best && near + bias - 2.5 >= best.score) continue;
           const cells = this.fit(shape, a, b, floor, floorsHigh);
-          if (!cells || !this.mayStand(place, cells)) continue;
+          if (!cells || !this.mayStand(place, cells) || (group === crossing && !cells.every((cell) => building.canStaySquare(cell)))) continue;
           const raised = cells.filter((cell) => !building.isRoomy(floor, cell)).length;
           const walk = walks.reduce((sum, steps) => sum + Math.min(...cells.map((cell) => steps[cell])), 0);
           if (walk === Infinity) continue;
@@ -697,6 +705,7 @@ export class LayoutMaker {
     }
     if (!best) throw new DeadEnd(`no space for the ${purpose}`);
     this.put(best.shape, best.cells, best.anchor, 'destinationRoom', floor, best.floorsHigh, place);
+    if (crossing.includes(best.shape)) for (const cell of best.cells) building.addSquare(cell);
     if (purpose !== 'chapel') return true;
     // West is the end away from the apse, or whichever end of a plain room is nearer to where one comes from.
     const { cells, shape } = best;
@@ -922,7 +931,7 @@ export class LayoutMaker {
         const others = building.withImages([...[...sites.values()].map((site) => site.at), ...building.stairwells.flatMap(({ cells, from, to }) => (from <= floor && to > floor ? [cells[4]] : []))]);
         const crew = this.crewOn(path, floor);
         // Where one of the crew only goes up, the next stair is near. A stop needs some space between the two.
-        const wanted = crew && floor > crew.from && floor < crew.to ? 2 + 4 * this.pathPlaces[path][floor].filter((id) => this.stops.has(id)).length + this.request.rng() * 2 : Math.max(5 + this.request.rng() * 8, 1.5 * mostHere);
+        const wanted = crew && floor > crew.from && floor < crew.to ? 2 + this.pathPlaces[path][floor].filter((id) => this.stops.has(id)).reduce((sum, id) => sum + (this.crossings.has(id) ? 2 : 4), 0) + this.request.rng() * 2 : Math.max(5 + this.request.rng() * 8, 1.5 * mostHere);
         const straight = this.request.rng() < 0.25;
         let best: { score: number; add: () => StairSite } | null = null;
         const consider = (cells: number[], arrives: number, foot: number, head: number, kind: 'spiral' | 'straight') => {
@@ -1386,7 +1395,9 @@ export class LayoutMaker {
         const crew = this.stops.has(id) ? this.crewOn(path, floor) : undefined;
         const along = crew ? this.alongFor(crew, floor, i, ids.length) : (i + 1) / (ids.length + 1);
         const aim = (axis: 0 | 1) => here[axis] + (there[axis] - here[axis]) * along + (this.request.rng() - 0.5) * (crew ? 2 : 6);
-        this.placeNear(id, [aim(0), aim(1)]);
+        const own: [number, number] = [aim(0), aim(1)];
+        const beside = this.crossings.has(id) ? this.besideOn(id, path, floor) : null;
+        this.placeNear(id, beside ? [own[0] + (beside[0] - own[0]) * LEANS, own[1] + (beside[1] - own[1]) * LEANS] : own);
       });
       let from = start;
       let waiting: string[] = [];
@@ -1426,6 +1437,17 @@ export class LayoutMaker {
       for (const cell of cells) building.mark(floor, cell, TAKEN);
     });
     return stretches;
+  }
+
+  /** For a crossing on a path: about where, on this floor, the path is that has a door to it from beside. */
+  private besideOn(id: string, path: number, floor: number): readonly [number, number] | null {
+    const { paths, connections } = this.topology;
+    const door = connections.flatMap(({ from, to }) => (from === id ? [to] : to === id ? [from] : [])).find((one) => !paths[path].includes(one));
+    const other = paths.findIndex((one, i) => i !== path && door !== undefined && one.includes(door));
+    if (other < 0) return null;
+    const start = this.middleOf(floor === 1 ? this.gateHall : this.stairsFor.get(`${other}/${floor - 1}`)!.top);
+    const end = this.middleOf(floor === this.floors ? this.topRoom : this.stairsFor.get(`${other}/${floor}`)!.bottom);
+    return [(start[0] + end[0]) / 2, (start[1] + end[1]) / 2];
   }
 
   /** The floors that one of the crew walks on a path, if it has this one among them. */

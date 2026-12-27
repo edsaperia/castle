@@ -1,5 +1,5 @@
-"""The grandest hotel's velvet snug. Damask, gilt, a chandelier, a duke in a frame; they are plainly out of place, and round the
-curtain comes a white glove with the bill, which reaches the floor."""
+"""The grandest hotel's velvet snug. Damask, gilt, a chandelier, a duke in a frame; they are plainly out of place, and the bill is
+on the table, and reaches the floor."""
 from kit import *
 
 RIGHT = 4.5     # the wall goes on past the picture's edge, for the table stands aside at home
@@ -20,8 +20,6 @@ CHINA = stuff('china', 0xd6cdbd, 0xfaf4e8, 0.12, scale=4, bump=0.02, coat=0.8)
 CRYSTAL = stuff('crystal', 0xb8c4c8, 0xffffff, 0.05, scale=4, bump=0.02, coat=1)
 CHAMPAGNE = stuff('champagne', 0xc98f34, 0xf6d885, 0.1, scale=4, bump=0.02, coat=1)
 LEAF = stuff('palm', 0x143a1c, 0x4f9a48, 0.5, scale=8, bump=0.1, coat=0.2)
-GLOVE = stuff('white glove', 0xcfc8ba, 0xfcf8ee, 0.8, scale=8, bump=0.08)
-SLEEVE = stuff('black sleeve', 0x0a0a10, 0x24242e, 0.8, scale=8, bump=0.1)
 BILL = stuff('the bill', 0xd6cdb4, 0xf8f1da, 0.9, scale=4, bump=0.05)
 INK = stuff('ink', 0x1a1420, 0x3a2c3c, 0.9, scale=4, bump=0)
 CANVAS = stuff('old canvas', 0x2f5a4c, 0x86a878, 0.6, scale=4, bump=0.1, coat=0.3)
@@ -217,46 +215,54 @@ def chandelier():
     joined('chandelier flames', flames, glow('chandelier flame', 0xffc872, 16), smooth=True, exported=False)['lit by'] = 'fire'
 
 
-def waiter():
-    """As much of him as can be seen."""
+def doorway():
+    """The curtain over the door, hanging straight."""
     drape('door curtain', 2.22, 3.3, 0.86, 0.0, 2.3, PLUM, pleats=8, deep=0.055, seed=8, exported=False)
     flat('door curtain flat', [(2.22, 0.86, 0), (3.3, 0.86, 0), (3.3, 0.86, 2.3), (2.22, 0.86, 2.3)], PLUM)
     put('door curtain cord', tube([(2.2, 0.8, 2.29), (3.3, 0.8, 2.29)], 0.022, 8), GILT, smooth=True)
-    hand = Vector((2.0, 0.7, 1.19))
-    put('sleeve', tube([Vector((2.62, 0.9, 1.1)), Vector((2.36, 0.76, 1.13)), Vector((2.17, 0.71, 1.165))], [0.075, 0.066, 0.058], 14), SLEEVE, smooth=True)
-    put('cuff', tube([Vector((2.18, 0.712, 1.163)), Vector((2.115, 0.705, 1.175))], [0.055, 0.058], 14), CHINA, smooth=True)
-    put('cuff link', ball((0.01, 0.008, 0.01), (2.15, 0.648, 1.163), None, 8, 6), GILT, smooth=True)
-    put('glove', tube([Vector((2.12, 0.705, 1.174)), Vector((2.07, 0.7, 1.186)), hand, hand + Vector((-0.05, 0, 0.008))], [0.036, 0.046, 0.044, 0.026], 12), GLOVE, smooth=True)
-    joined('glove fingers', [tube([hand + Vector((-0.02, y, 0.0)), hand + Vector((-0.075, y * 1.35, 0.008)), hand + Vector((-0.125, y * 1.7, 0.024))], [0.016, 0.0145, 0.01], 8) for y in (-0.034, -0.012, 0.012, 0.034)], GLOVE, smooth=True)
-    put('glove thumb', tube([hand + Vector((0.03, -0.035, 0.01)), hand + Vector((-0.01, -0.07, 0.03)), hand + Vector((-0.045, -0.078, 0.05))], [0.017, 0.015, 0.011], 8), GLOVE, smooth=True)
-    tray = hand + Vector((-0.07, 0, 0.034))
-    put('tray', turned([(0, 0), (0.17, 0), (0.2, 0.012), (0.205, 0.02), (0.17, 0.007), (0, 0.007)], tray, 34, closed=False), TRAY, smooth=True)
-    # The bill, folded on the tray and then all the way down.
-    x, y, z, wide = tray.x - 0.05, tray.y, tray.z + 0.02, 0.066
-    line = [(y + 0.1, z), (y - 0.1, z), (y - 0.18, z + 0.012), (y - 0.222, z - 0.02), (y - 0.232, z - 0.2), (y - 0.215, z - 0.45), (y - 0.25, z - 0.7), (y - 0.23, z - 0.95), (y - 0.26, z - 1.13), (y - 0.36, z - 1.2), (y - 0.5, z - 1.215)]
-    fine = []
-    for k in range(len(line) - 1):
-        for j in range(5):
-            t = j / 5
-            fine.append((line[k][0] + (line[k + 1][0] - line[k][0]) * t, line[k][1] + (line[k + 1][1] - line[k][1]) * t))
-    fine.append(line[-1])
-    vertices = [(x + s * wide + 0.012 * math.sin(k * 0.25), a, b) for k, (a, b) in enumerate(fine) for s in (-1, 1)]
-    put('bill', shape(vertices, [(k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2) for k in range(len(fine) - 1)]), BILL, smooth=True)
-    entries = []
-    for k in range(12):
-        down = z - 0.06 - k * 0.062
-        for a, b in ((-0.052, -0.052 + 0.04 + 0.022 * ((k * 5) % 3) / 2), (0.026, 0.052)):
-            entries.append(box((b - a, 0.003, 0.014), (x + (a + b) / 2 + 0.006, y - 0.256, down)))
-    joined('bill entries', entries, INK, exported=False)
-    # All of it lower, so that the tray is seen from above, and held out a little to the viewer.
-    for thing in bpy.data.objects:
-        if thing.name.split()[0] in ('sleeve', 'cuff', 'glove', 'tray', 'bill'):
-            for v in thing.data.vertices:
-                if thing.name == 'tray':
-                    v.co = tray + Matrix.Rotation(0.2, 3, 'X') @ (v.co - tray)
-                elif thing.name.startswith('bill') and v.co.z < z - 0.02:
-                    v.co.z = max(0.008, z - 0.02 - (z - 0.02 - v.co.z) * 0.86) if v.co.z > 0.15 else max(0.158, v.co.z + 0.16)
-                v.co.z -= 0.15
+
+
+def bill():
+    """On a silver tray on the table, over the edge, down to the floor, and along that to the door it came in by."""
+    top, radius = TABLE['top'], TABLE['radius']
+    x, y, wide = -0.2, -0.635, 0.068
+    put('tray', turned([(0, 0.004), (0.085, 0.004), (0.103, 0.012), (0.107, 0.012), (0.09, 0.0)], (x, y, top + 0.001), 30, closed=False), TRAY, 'front', smooth=True)
+    edge, z = -math.sqrt((radius + 0.03) ** 2 - x ** 2) - 0.012, top + 0.017
+    line = [(y + 0.065, z), (y - 0.02, z + 0.004), (y - 0.075, z + 0.003), (edge + 0.03, top + 0.012), (edge + 0.004, top + 0.004), (edge - 0.012, top - 0.03), (edge - 0.022, top - 0.18), (edge - 0.012, top - 0.36), (edge - 0.03, top - 0.54), (edge - 0.03, 0.05), (edge - 0.07, 0.01), (edge - 0.3, 0.008)]
+    fine = [tuple(a + (b - a) * j / 5 for a, b in zip(line[k], line[k + 1])) for k in range(len(line) - 1) for j in range(5)] + [line[-1]]
+    vertices = [(x + s * wide, a, b) for a, b in fine for s in (-1, 1)]
+    put('bill', shape(vertices, [(k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2) for k in range(len(fine) - 1)]), BILL, 'front', smooth=True)
+    # Its lines, as far apart round the edge as down the front.
+    entries, gone, due = [], 0.0, 0.05
+    for (a, b), (c, d) in zip(fine, fine[1:]):
+        long, way = math.hypot(c - a, d - b), Vector((0, c - a, d - b)).normalized()
+        out = Vector((0, way.z, -way.y))        # off the paper, to whoever is to pay
+        while due < gone + long:
+            k, o = len(entries) // 2, Vector((x, a, b)) + way * (due - gone) + out * 0.0024
+            for left, right in ((-0.052, -0.012 + 0.024 * ((k * 5) % 3) / 2), (0.026, 0.052)):
+                entries.append(shape([o + Vector((left, 0, 0)), o + Vector((right, 0, 0)), o + Vector((right, 0, 0)) + way * 0.009, o + Vector((left, 0, 0)) + way * 0.009], [(0, 1, 2, 3)]))
+            due += 0.034
+        gone += long
+    joined('bill entries', entries, INK, 'front', exported=False)
+    # Beyond the dachshund it comes out again, not lying flat, for there is too much of it.
+    way, broad = [(0.7, 0.3, 0.006), (1.1, 0.6, 0.008), (1.36, 0.86, 0.02), (1.58, 1.02, 0.1), (1.8, 0.98, 0.012), (2.05, 0.8, 0.008), (2.28, 0.72, 0.11), (2.48, 0.78, 0.012), (2.7, 0.9, 0.02), (2.95, 0.98, 0.02)], 0.115
+    run = []
+    for k in range(len(way) - 1):
+        a, b, c, d = (Vector(way[min(max(i, 0), len(way) - 1)]) for i in (k - 1, k, k + 1, k + 2))
+        for j in range(6):      # a curve through all of them
+            t = j / 6
+            run.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    corners, marks = [], []
+    for k, o in enumerate(run):
+        along = (run[min(k + 1, len(run) - 1)] - run[max(k - 1, 0)]).normalized()
+        side = along.cross(Vector((0, 0, 1))).normalized()
+        o = Vector((o.x, o.y, max(0.006, o.z)))
+        corners += [o - side * broad, o + side * broad]
+        up = side.cross(along).normalized() * 0.003
+        for left, right in ((-0.085, -0.01 + 0.04 * ((k * 5) % 3) / 2), (0.045, 0.088)):
+            marks.append(shape([o + up + side * left, o + up + side * right, o + up + side * right + along * 0.018, o + up + side * left + along * 0.018], [(0, 1, 2, 3)]))
+    put('rest of the bill', shape(corners, [(k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2) for k in range(len(run) - 1)]), BILL, smooth=True)
+    joined('more entries', marks, INK, exported=False)
 
 
 def lights(made, lamp, aimed):
@@ -265,7 +271,7 @@ def lights(made, lamp, aimed):
         one.data.color = (1.0, 0.74, 0.46)
     made['fire'].append(lamp('chandelier', 'POINT', (1.3, 0.9, 2.12), 34, (1.0, 0.76, 0.46), shadow_soft_size=0.25))
     made['fire'].append(aimed(lamp('rooms full of candles', 'AREA', (0.2, -2.5, 2.3), 44, (1.0, 0.78, 0.55), size=2.6), (0.2, 1.7, 1.3)))
-    made['fire'].append(aimed(lamp('on the glove', 'SPOT', (1.2, -1.4, 2.3), 13, (1.0, 0.84, 0.62), spot_size=0.5, spot_blend=0.8), (2.0, 0.7, 0.95)))
+    made['fire'].append(aimed(lamp('on the bill', 'SPOT', (1.2, -1.4, 2.3), 16, (1.0, 0.84, 0.62), spot_size=0.55, spot_blend=0.9), (2.0, 0.95, 0.05)))
 
 
 def seats():
@@ -324,6 +330,8 @@ def table():
         put('candlestick', turned([(0, 0), (0.085, 0), (0.09, 0.008), (0.06, 0.02), (0.03, 0.034), (0.026, 0.05), (0.04, 0.06), (0.028, 0.07), (0.058, 0.082), (0.062, 0.09), (0.034, 0.09), (0, 0.088)], (x, y, z + 0.002), 26, closed=False), SILVER, 'front', smooth=True)
     candle(holder, raised=0.07)
 
+    bill()
+
     # A silver fork, through the corner of the plan and a very good cloth.
     hold = on_table(PLAN['wide'] / 2 - 0.05, PLAN['high'] / 2 - 0.045)
     way = Vector((0.3, 0.22, 1)).normalized()
@@ -369,6 +377,6 @@ def build():
     other_portrait()
     palm()
     chandelier()
-    waiter()
+    doorway()
     seats()
     table()

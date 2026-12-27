@@ -1,5 +1,5 @@
-"""The shepherds' inn, up on the moor: whitewash, a proper fire, and wool on everything that will hold still. One of the sheep by
-the fire has rather long teeth. The dachshund's place is a dog's basket, which waits for whoever will have it."""
+"""The shepherds' inn, up on the moor: whitewash, a proper fire, and wool on everything that will hold still. The chair by the
+fire is empty. The dachshund's place is a dog's basket, which waits for whoever will have it."""
 from kit import *
 
 # The camera sees further to the right here, where the fire lights the wall.
@@ -10,11 +10,6 @@ WARM_STONE = stuff('hearth stone', 0x4d4238, 0x9a8a74, 0.9, scale=3, bump=0.6, a
 SOOT = stuff('soot', 0x0a0706, 0x2a1c14, 1.0, scale=5, bump=0.4)
 SLATE = stuff('slate floor', 0x2b2c30, 0x63605a, 0.7, scale=3, bump=0.3, accent=0x46464a)
 FLEECE = stuff('fleece', 0xa89c84, 0xefe6d0, 1.0, scale=16, bump=0.9, accent=0xd2c7ae)
-WOLF = stuff('wolf', 0x4a4c54, 0x9a9ba0, 0.95, scale=16, bump=0.4, accent=0x70727a)
-WOLF_PALE = stuff('wolf muzzle', 0xaaa69c, 0xe6e0d2, 0.95, scale=16, bump=0.3)
-TOOTH = stuff('tooth', 0xe0d8c0, 0xfffaf0, 0.25, scale=5, bump=0, coat=0.5)
-EYE = stuff('yellow eye', 0xe0a020, 0xffd84a, 0.15, scale=3, bump=0, coat=1)
-DARK = stuff('dark', 0x080605, 0x18100c, 0.2, scale=3, bump=0, coat=0.6)
 RED_WOOL = stuff('red wool', 0x7d1a18, 0xcf4334, 1.0, scale=30, stretch=(1, 1, 3), bump=0.7)
 BLUE_WOOL = stuff('blue wool', 0x1d3f63, 0x4a86b4, 1.0, scale=30, stretch=(1, 1, 3), bump=0.7)
 OAT_WOOL = stuff('oat wool', 0xa89468, 0xe8d8b0, 1.0, scale=30, stretch=(1, 1, 3), bump=0.7)
@@ -118,64 +113,33 @@ def cosy(name, at, r, high, wool, layer='front', pot=None):
     put(f'{name} band', turned([(r * 1.07, high * 0.36), (r * 1.1, high * 0.4), (r * 1.1, high * 0.52), (r * 1.07, high * 0.56)], at, 24, closed=False), OAT_WOOL, layer, smooth=True, exported=False)
 
 
-def wolf():
-    """In a fleece, by the fire, with a mug. Nobody has said anything yet."""
+def empty_chair():
+    """The best seat, by the fire, with nobody in it: a fleece over its back, and the knitting somebody has gone to bed from."""
     at = Vector((2.2, 0.95, 0))
-    # A stout chair, seen from its side.
     put('chair seat', box((0.5, 0.48, 0.06), at + Vector((0, 0, 0.42))), OAK, bevel=0.016)
     put('chair back', box((0.06, 0.46, 0.75), at + Vector((0.27, 0, 0.8)), spin(0, 0, 0.12)), OAK_UP, bevel=0.016)
     for x in (-0.2, 0.2):
         for y in (-0.19, 0.19):
             put(f'chair leg {x} {y}', box((0.05, 0.05, 0.42), at + Vector((x, y, 0.21))), OAK_UP, bevel=0.008)
-    curls, own = [], random.Random(3)
-    body = at + Vector((0.02, 0, 0.75))
-    for k in range(70):
-        # Even over a ball, by the golden angle.
-        up = 1 - 2 * (k + 0.5) / 70
-        a, flat_ = k * 2.39996, math.sqrt(1 - up * up)
-        p = body + Vector((0.25 * flat_ * math.cos(a), 0.235 * flat_ * math.sin(a), 0.31 * up))
-        curls.append(ball((0.074 * own.uniform(0.85, 1.15),) * 3, p, None, 8, 6))
-    joined('fleece curls', curls, FLEECE, smooth=True, exported=False)
-    put('fleece', ball((0.29, 0.275, 0.35), body, None, 16, 11), FLEECE, smooth=True)
-    # Its head turned a little to us, for it is listening.
-    head = at + Vector((-0.09, -0.12, 1.21))
-    turn = spin(-0.62)     # its nose, along -y, goes to the left and to us
-    p = lambda x, y, z: head + turn @ Vector((x, y, z))
-    put('wolf head', ball((0.115, 0.13, 0.12), head, turn, 16, 11), WOLF, smooth=True)
-    put('wolf muzzle', tube([p(0, -0.06, -0.02), p(0, -0.15, -0.035), p(0, -0.24, -0.048), p(0, -0.272, -0.05)], [0.08, 0.062, 0.05, 0.03], 14), WOLF, smooth=True)
-    put('wolf jaw', tube([p(0, -0.05, -0.07), p(0, -0.14, -0.088), p(0, -0.225, -0.088)], [0.06, 0.048, 0.03], 12), WOLF_PALE, smooth=True)
-    put('wolf nose', ball((0.028, 0.02, 0.022), p(0, -0.288, -0.034), turn, 10, 8), DARK, smooth=True)
-    for s in (-1, 1):
-        put(f'wolf cheek {s}', ball((0.05, 0.06, 0.05), p(0.07 * s, -0.045, -0.06), turn, 10, 8), WOLF_PALE, smooth=True)
-        put(f'wolf eye {s}', ball((0.021, 0.012, 0.019), p(0.052 * s, -0.112, 0.042), turn, 10, 8), EYE, smooth=True)
-        put(f'wolf pupil {s}', ball((0.0085, 0.006, 0.013), p(0.054 * s, -0.123, 0.042), turn, 8, 6), DARK, smooth=True, exported=False)
-        put(f'wolf brow {s}', tube([p(0.024 * s, -0.115, 0.062), p(0.062 * s, -0.112, 0.074), p(0.092 * s, -0.085, 0.066)], [0.008, 0.011, 0.006], 7), DARK, smooth=True, exported=False)
-        # A ewe's ears, tied on, and its own, which will not stay under them.
-        put(f'ewe ear {s}', ball((0.09, 0.022, 0.036), p(0.175 * s, 0.03, 0.05), turn @ Matrix.Rotation(0.35 * s, 3, 'Y'), 12, 8), FLEECE, smooth=True)
-        ear = [p(0.05 * s, 0.02, 0.12), p(0.075 * s, 0.03, 0.2), p(0.082 * s, 0.03, 0.255)]
-        put(f'wolf ear {s}', tube(ear, [0.045, 0.028, 0.003], 9), WOLF, smooth=True)
-    teeth = []
-    for s in (-1, 1):
-        for y in (-0.13, -0.165, -0.2, -0.232):
-            o = p((0.052 - (0.2 + y) * -0.16) * s * (0.95 if y > -0.2 else 0.78), y, -0.056)
-            teeth.append(tube([o, o + turn @ Vector((0.002 * s, 0, -0.034))], [0.0095, 0.001], 6))
-    joined('wolf teeth', teeth, TOOTH, smooth=True, exported=False)
-    wig = [ball((0.044 * own.uniform(0.85, 1.1),) * 3, p(0.082 * math.cos(a) * r, 0.03 + 0.075 * math.sin(a) * r, 0.115 + 0.03 * (1 - r)), None, 8, 6) for r in (1.0, 0.45) for a in [k * math.pi / 4 for k in range(8)]]
-    joined('wig', wig, FLEECE, smooth=True, exported=False)
-    put('wig flat', ball((0.12, 0.115, 0.05), p(0, 0.03, 0.125), turn, 10, 7), FLEECE, smooth=True)
-    put('chin string', tube([p(-0.105, -0.01, 0.05), p(-0.09, -0.06, -0.09), p(0, -0.08, -0.142), p(0.09, -0.06, -0.09), p(0.105, -0.01, 0.05)], 0.005, 6), RED_WOOL, smooth=True, exported=False)
-    # An arm out of the wool, and its ale.
-    hold = at + Vector((-0.4, -0.16, 0.86))
-    put('wolf arm', tube([body + Vector((-0.16, -0.17, 0.05)), body + Vector((-0.3, -0.24, -0.06)), hold + Vector((0.055, 0, 0.0))], [0.06, 0.05, 0.038], 11), WOLF, smooth=True)
-    joined('wolf paw', [tube([hold + Vector((0.06, -0.035, z)), hold + Vector((0.0, -0.068, z)), hold + Vector((-0.045, -0.05, z))], [0.018, 0.017, 0.007], 8) for z in (-0.034, 0.0, 0.034)], WOLF, smooth=True)
-    mug("wolf's mug", hold + Vector((0, 0, -0.075)), PEWTER, layer='room', turn=2.6, high=0.15, wide=0.052)
-    # A lamb asleep against its foot, quite safe, it seems.
-    lamb = at + Vector((-0.42, -0.35, 0.13))
-    joined('lamb curls', [ball((0.055,) * 3, lamb + Vector((0.15 * math.sqrt(1 - u * u) * math.cos(a), 0.1 * math.sqrt(1 - u * u) * math.sin(a), 0.1 * u)), None, 7, 5) for u, a in [(1 - 2 * (k + 0.5) / 30, k * 2.39996) for k in range(30)]], FLEECE, smooth=True, exported=False)
-    put('lamb', ball((0.19, 0.14, 0.145), lamb, None, 12, 8), FLEECE, smooth=True)
-    put('lamb head', ball((0.066, 0.05, 0.052), lamb + Vector((-0.2, -0.05, 0.0)), spin(0.2), 12, 9), DARK, smooth=True)
-    for s in (-1, 1):
-        put(f'lamb ear {s}', ball((0.02, 0.045, 0.012), lamb + Vector((-0.17, -0.05 + 0.055 * s, 0.03)), spin(0.2, 0.3 * s), 8, 6), DARK, smooth=True)
+    # A fleece, thrown flat over the back and down on to the seat.
+    own = random.Random(3)
+    way = [(0.38, 0.8), (0.37, 1.0), (0.34, 1.16), (0.27, 1.205), (0.225, 1.1), (0.2, 0.95), (0.18, 0.8), (0.16, 0.65), (0.12, 0.53), (0.0, 0.49), (-0.12, 0.485), (-0.22, 0.45)]
+    curls = []
+    for (x0, z0), (x1, z1) in zip(way, way[1:]):
+        steps = max(1, round(math.hypot(x1 - x0, z1 - z0) / 0.05))
+        for i in range(steps):
+            x, z = x0 + (x1 - x0) * i / steps, z0 + (z1 - z0) * i / steps
+            # Ragged at its sides, as a skin is.
+            curls += [ball((0.043 * own.uniform(0.8, 1.2),) * 3, at + Vector((x + own.uniform(-0.012, 0.012), y + own.uniform(-0.016, 0.016), z + own.uniform(-0.01, 0.01))), None, 7, 5) for y in [-0.2 + 0.05 * j for j in range(9)] if own.random() < (0.55 if abs(y) > 0.18 else 1)]
+    joined('thrown fleece', curls, FLEECE, smooth=True, exported=False)
+    put('thrown fleece flat', shape([at + Vector((x, y, z + 0.03)) for x, z in way for y in (-0.21, 0.21)], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(way) - 1)]), FLEECE)
+    # A basket of wool, where it is warm.
+    basket = at + Vector((-0.42, -0.35, 0))
+    for k in range(4):
+        r = 0.13 + 0.012 * k
+        put(f'wool basket {k}', tube([basket + Vector((r * math.cos(a), r * math.sin(a), 0.03 + k * 0.042)) for a in [j * math.pi / 10 for j in range(21)]], 0.024, 7), WICKER, smooth=True)
+    for k, (x, y, z, r, wool) in enumerate(((-0.06, -0.03, 0.17, 0.066, BLUE_WOOL), (0.06, -0.05, 0.165, 0.06, OAT_WOOL), (0.01, 0.06, 0.175, 0.07, GREEN_WOOL))):
+        put(f'basket wool {k}', ball((r,) * 3, basket + Vector((x, y, z)), None, 12, 9), wool, smooth=True)
 
 
 def fittings():
@@ -209,7 +173,7 @@ def lights(made, lamp, aimed):
     made['fire'].append(lamp('hearth', 'POINT', (middle, BACK + 0.08, 0.5), 26, (1.0, 0.42, 0.13), shadow_soft_size=0.12))
     made['fire'].append(aimed(lamp('hearth, out', 'AREA', (middle, BACK - 0.12, 0.5), 20, (1.0, 0.44, 0.16), shape='RECTANGLE', size=0.7, size_y=0.6), (middle - 0.3, -1.5, 0.7)))
     made['fire'].append(aimed(lamp('warm all over', 'AREA', (0.6, -2.6, 2.4), 22, (1.0, 0.68, 0.38), size=2.2), (0.6, 1.6, 1.2)))
-    made['fire'].append(aimed(lamp('on the wolf', 'SPOT', (1.1, -1.7, 1.7), 60, (1.0, 0.66, 0.36), spot_size=0.42, spot_blend=0.8, shadow_soft_size=0.1), (2.12, 0.85, 1.1)))
+    made['fire'].append(aimed(lamp('on the chair', 'SPOT', (1.1, -1.7, 1.7), 20, (1.0, 0.66, 0.36), spot_size=0.42, spot_blend=0.8, shadow_soft_size=0.1), (2.12, 0.85, 1.1)))
     made['fire'].append(aimed(lamp('on the basket', 'SPOT', (1.5, -1.6, 1.9), 22, (1.0, 0.6, 0.3), spot_size=0.5, spot_blend=0.9), (1.09, 0.12, 0.25)))
 
 
@@ -284,6 +248,6 @@ def build():
     walls()
     fire()
     fittings()
-    wolf()
+    empty_chair()
     seats()
     table()

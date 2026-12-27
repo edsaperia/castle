@@ -1,0 +1,73 @@
+// The gaoler who sleeps lightly (docs/HEIST.md, *The jail*): from Belfry Crag on, whoever runs near his table, or walks
+// close by it for long, rouses him. Creeping he never hears. He stirs first, and is asleep again if it is quiet; if not, he
+// wakes and looks about, and if he sees anybody he has them up, which costs time. Then he takes it for a dream. How a
+// gaoler sleeps and wakes is src/guards/gaoler.ts. Plain data.
+import type { Gaoler } from '../guards/gaoler';
+import type { Player } from '../player/movement';
+import { WALK_SPEED } from '../player/measures';
+import { metres } from '../scale';
+
+export const SLEEPER = {
+  /** How soundly he sleeps where he can be woken. */
+  soundness: 0.5,
+  /** How far a run and a walk are heard, and how loud each is beside him, for each second. A walk past is nothing; about his table for long, it is something. */
+  run: { heard: metres(9), loud: 1.1 },
+  walk: { heard: metres(3.5), loud: 0.34 },
+  /** How far he sees by his candle, and for how long he has to. */
+  sees: metres(7),
+  notices: 0.7,
+  /** What being had up costs, in seconds. */
+  costs: 12,
+} as const;
+
+export type SleeperTells = 'stirs' | 'wakes' | 'sees';
+
+/** What a footstep's noise is to him, a second of it, at so far off. */
+export function footsteps({ vx, vz, standing, crouching }: Pick<Player, 'vx' | 'vz' | 'standing' | 'crouching'>, far: number): number {
+  const speed = Math.hypot(vx, vz);
+  if (!standing || crouching || speed < WALK_SPEED * 0.4) return 0;
+  const { heard, loud } = speed > WALK_SPEED * 1.3 ? SLEEPER.run : SLEEPER.walk;
+  return far < heard ? loud * (1 - far / heard) : 0;
+}
+
+export interface LightSleeper {
+  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them. */
+  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean): SleeperTells | undefined;
+  reset(): void;
+}
+
+export function createLightSleeper(): LightSleeper {
+  let [was, seenFor, hasSeen] = ['asleep', 0, false];
+  return {
+    reset() { [was, seenFor, hasSeen] = ['asleep', 0, false]; },
+    tick(seconds, gaoler, player, isClear) {
+      const { x, y, z } = gaoler.body;
+      const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
+      const far = Math.hypot(player.x - x, player.z - z);
+      const loud = isOnHisFloor ? footsteps(player, far) * seconds : 0;
+      if (loud > 0) gaoler.hears(loud);
+      const { state } = gaoler;
+      const [before] = [was];
+      was = state;
+      if (state === 'stirring' && before !== 'stirring') return 'stirs';
+      if (state !== 'awake') return void (hasSeen = false);
+      if (before !== 'awake') {
+        seenFor = 0;
+        return 'wakes';
+      }
+      if (hasSeen || !isOnHisFloor || far > SLEEPER.sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
+      seenFor += seconds;
+      if (seenFor < SLEEPER.notices) return undefined;
+      hasSeen = true;
+      return 'sees';
+    },
+  };
+}
+
+/** What is said of him: once as they come to him, and as he stirs, wakes and sees. */
+export const SLEEPER_SAYS = {
+  near: 'This one sleeps lightly. No running.',
+  stirs: 'He stirs. Softly.',
+  wakes: 'He’s awake! Out of his light.',
+  sees: 'He has seen us. A dream, he decides. It took a while.',
+} as const;
