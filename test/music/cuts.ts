@@ -49,7 +49,7 @@ for (const isAll of [true, false]) {
     if (done) cue(done, at);
     const { who } = beats[i];
     if (who !== beats[i - 1].who) {
-      const kind = chooseCut({ to: who, isFirstMeeting: !met.has(who), behind: 0, isSudden: beats[i - 1].item !== undefined });
+      const kind = chooseCut({ to: who, isFirstMeeting: !met.has(who), left: 60, isSudden: beats[i - 1].item !== undefined });
       met.add(who);
       cue(kind === 'straight' ? 'straight cut' : kind, at + (kind === 'straight' ? 0.35 * CUT_SECONDS.straight : 0.02));
     }
