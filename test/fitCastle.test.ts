@@ -95,6 +95,18 @@ describe.each([1, 6, 23])('the doors of castle %i that Mouse can pick', (seed) =
     }
   });
 
+  it('have Mouse at work an arm’s length from the lock, and back where it stands, clear of the door, once the lock is full', () => {
+    const [locked] = doors;
+    const lock = lockPlace(locked);
+    const playing = fitting(locked, layPuzzle(1, 3), castle.level);
+    const away = () => Math.hypot(playing.body.x - lock.x, playing.body.z - lock.z);
+    expect(away()).toBeCloseTo(metres(0.39), 6);
+    expect(playing.body.doing.play).toBe('at a lock');
+    while (!playing.result) playing.tick(1 / 60, NOTHING_ASKED);
+    expect(playing.body).toMatchObject({ x: locked.stand.x, z: locked.stand.z, doing: { play: 'it gives' } });
+    expect(playing.ends).toEqual(locked.stand);
+  });
+
   it('are found by room, and the same for the same seed', () => {
     const [{ into }] = doors;
     const found = fitIn(castle, 2, 9, into)!;

@@ -59,6 +59,9 @@ export const PACE = { held: 38, home: 30, back: 11, helped: 5, turns: 20 } as co
 /** Once it is full, in seconds from then: the works turn, the bolt goes back while the leather is rolled up, the door swings, and it is over. */
 export const OPENS = { rolls: 0.85, rolled: 1.3, bolt: 0.75, slides: 0.42, door: 1.6, swings: 1.5, over: 3.6 } as const;
 
+/** At work Mouse stands so far from the lock's front, as its paws reach: only then, for a door may swing out over where that is. */
+export const AT_WORK = metres(0.39);
+
 /** One hand on the door, in grid units: the picture is 40 cm high at the lock. */
 export const HAND = metres(0.2);
 /** The middle of the picture on the door, over the floor: as high as Mouse's own eyes. */

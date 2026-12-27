@@ -7,7 +7,7 @@ import type { Round } from '../frame';
 import type { Minigame, Playing, Seen } from '../minigame';
 import { layPuzzle, type Puzzle } from './cut';
 import { startFit, type FitRun } from './fit';
-import { EYE, FACE, HAND, LOOKS } from './measures';
+import { AT_WORK, EYE, FACE, HAND, LOOKS } from './measures';
 import { doorFor, lockPlace, type LockedDoor } from './place';
 import { createFitEars } from './sounds';
 import { createFitView, type FitView } from './view';
@@ -78,7 +78,12 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
       // A cell's door swings by itself; it lets nobody through until it is wide open.
       if (run.door > 0) locked.cell?.open(run.door);
     },
-    get body() { return { ...stand, standing: true, vy: 0, doing: { feels: run.took < run.time ? 'delighted' as const : 'sly' as const } }; },
+    get body() {
+      // Close to the lock until it is full. It is not seen as it goes back, for the eye is where its head was.
+      const isFull = run.took < run.time;
+      const at = isFull ? stand : { ...stand, x: lock.x + ox * AT_WORK, z: lock.z + oz * AT_WORK };
+      return { ...at, standing: true, vy: 0, doing: isFull ? { play: 'it gives', feels: 'delighted' as const } : { play: 'at a lock', feels: 'sly' as const } };
+    },
     camera,
     get says() {
       const now = waited < comesIn ? undefined : saysNow(run, locked.cell !== undefined);

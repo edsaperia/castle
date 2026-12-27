@@ -149,6 +149,8 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `view.ts`, `src/props/lockWorks.ts`, `src/materials/polishedMetal.ts` | The drawing. The metal takes its light from a painted ball (a "matcap"), so it shines by night as by day |
 | `onPage.ts`, `words.ts`, `sounds.ts` | The eye that comes in and goes back, what is said, and what is heard |
 
+Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Until those movements are in its model it stands as usual. Close up only the lock's own two paws are drawn.
+
 ## Tuning by playing
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
