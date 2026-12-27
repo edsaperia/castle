@@ -18,10 +18,10 @@ export function placeAt({ way }: Watch, time: number): { x: number; z: number } 
   return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
 }
 
-/** What the stick asks for, to be where the way has them. */
+/** What the stick asks for, to be where the way has them. It is begun with the guards' second round, for the first opens with a look at the way out. */
 export function stickFor(run: Pick<EvadeRun, 'watch' | 'time' | 'player'>, late: number): { right: number; up: number } {
   const { x, z, yaw } = run.player;
-  const to = placeAt(run.watch, run.time - late + 0.15);
+  const to = placeAt(run.watch, run.time - late - run.watch.period + 0.15);
   const [dx, dz] = [(to.x - x) * 5, (to.z - z) * 5];
   const size = Math.max(1, Math.hypot(dx, dz));
   const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
@@ -30,7 +30,7 @@ export function stickFor(run: Pick<EvadeRun, 'watch' | 'time' | 'player'>, late:
 
 /** Plays it to its end, or for as long as three rounds and the way. */
 export function playEvade(run: EvadeRun, late = 0): EvadeRun {
-  const most = run.watch.period * 3 + run.watch.way.at(-1)!.at + late;
+  const most = run.watch.period * 4 + run.watch.way.at(-1)!.at + late;
   while (!run.result && run.time < most) run.tick(TICK, { ...stickFor(run, late), press: false, isHeld: false });
   return run;
 }
@@ -47,7 +47,8 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
   let [gone, caught] = [0, 0];
   playing.tick = (seconds: number) => {
     const { x, z, yaw } = run.player;
-    const time = run.time + 0.15;
+    // With the guards' second round: the first opens with a look at the way out.
+    const time = run.time - run.watch.period + 0.15;
     let to = way.at(-1);
     if (straight) {
       // Put back, they begin again from there.

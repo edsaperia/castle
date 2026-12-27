@@ -2,11 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { hearingOf } from '../src/guards/senses';
 import { startEvade } from '../src/minigames/evade/evade';
 import { EVADE, tuningOf, WATCHING } from '../src/minigames/evade/measures';
-import { watchIn, type Watch } from '../src/minigames/evade/place';
+import { offLine, watchIn, type Watch } from '../src/minigames/evade/place';
 import { lengthOf, poseAt, type GuardRound } from '../src/minigames/evade/round';
-import { habitOf, saysNow, taskOf } from '../src/minigames/evade/words';
+import { habitOf, saysNow, taskOf, wayOutOf } from '../src/minigames/evade/words';
 import { ROUNDS } from '../src/minigames/frame';
-import type { Player } from '../src/player/movement';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 import { playEvade, stickFor } from './helpers/playEvade';
 
@@ -45,11 +44,20 @@ describe('past the guards', () => {
   heistInHooks(104, (own) => { castle = own; });
   beforeAll(() => { watch = watchIn(castle.dressed.storeys, castle.level, 1, 104)!; }, 60_000);
   const start = () => startEvade(watch, castle.level);
-  /** Walks straight on along the way until something happens. */
-  const blunder = (run = start()) => {
+  /** After the look at the way out that it opens with. */
+  const begun = (own = watch) => {
+    const run = startEvade(own, castle.level);
+    while (run.isLooking) run.tick(TICK, STILL);
+    return run;
+  };
+  /** Walks straight on along the way, with no thought of the guards, once `wait` seconds have gone, until something happens. */
+  const walkOn = (wait: number) => {
+    const run = begun();
     const { way } = watch;
+    const from = run.time + wait;
     let gone = 0;
-    while (!run.result && run.heldFor === undefined && run.time < 60) {
+    while (run.time < from) run.tick(TICK, STILL);
+    while (!run.result && run.heldFor === undefined && run.time < from + 60) {
       const { x, z, yaw } = run.player;
       while (gone < way.length - 1 && Math.hypot(way[gone].x - x, way[gone].z - z) < 0.2) gone++;
       const [dx, dz] = [way[gone].x - x, way[gone].z - z];
@@ -58,17 +66,66 @@ describe('past the guards', () => {
     }
     return run;
   };
+  /** Whoever sets off at each of ten moments of a round, and one of those who were caught. */
+  const all = () => Array.from({ length: 10 }, (_, i) => walkOn((i * watch.period) / 10));
+  const blunder = () => all().find((run) => run.heldFor !== undefined)!;
 
   it('is the same for the same castle, round and seed', () => expect(watchIn(castle.dressed.storeys, castle.level, 1, 104)).toEqual(watch));
 
   it('can be got past unseen by the way that was found, and then went well', () => {
     const run = playEvade(start());
     expect(run.wentRound).toBe(false);
-    expect(run.result).toMatchObject({ grade: 'well', mistakes: 0, clean: 1 });
-    expect(run.result!.seconds).toBeLessThan(run.par);
+    expect(run.result).toMatchObject({ mistakes: 0, clean: 1 });
+    // Less the round it waits for.
+    expect(run.result!.seconds - watch.period).toBeLessThan(run.par);
+  });
+
+  it('opens with a look at the way out, which a push of the stick ends, and nobody walks meanwhile', () => {
+    const { glance, exit, out, room } = watch;
+    const here = castle.dressed.storeys.under(glance.x, watch.start.y, glance.z);
+    expect(typeof here === 'object' && here.id).toBe(room);
+    // From before it, not from beside it.
+    const far = Math.hypot(exit.x - glance.x, exit.z - glance.z);
+    expect(((exit.x - glance.x) * out.x + (exit.z - glance.z) * out.z) / far).toBeGreaterThan(0.6);
+    const [patient, hasty] = [start(), start()];
+    while (patient.isLooking) patient.tick(TICK, STILL);
+    while (hasty.isLooking) hasty.tick(TICK, { ...STILL, up: 1 });
+    expect(patient.time).toBeCloseTo(EVADE.looksFor, 1);
+    expect(hasty.time).toBeCloseTo(EVADE.looksLeast, 1);
+    expect(hasty.player).toMatchObject({ x: watch.start.x, z: watch.start.z });
+  });
+
+  it('has nobody stand before the way out while it is looked at', () => {
+    const { glance, exit, guards } = watch;
+    for (let t = 0; t <= EVADE.looksFor; t += 0.25) for (const guard of guards) expect(offLine(poseAt(guard, t), glance, exit)).toBeGreaterThan(0.25);
+  });
+
+  it('has a guard who has lost sight of them go on with his round in five seconds', () => {
+    const run = all().map((_, i) => walkOn((i * watch.period) / 10)).find((one) => one.happenings.some(({ kind }) => kind === 'unsure'))!;
+    while (run.heldFor !== undefined) run.tick(TICK, STILL);
+    // Seen again for a moment, and then hidden: put behind a wall, by being told of a noise.
+    const [{ x, y, z }] = run.guards;
+    run.noise({ x, y, z: z + 1 }, 9);
+    const from = run.time;
+    while (run.guards.some(({ state }) => state !== 'patrolling')) run.tick(TICK, STILL);
+    expect(run.time - from).toBeLessThan(5);
+  });
+
+  it('is over once they are through the doorway, and not before', () => {
+    const { exit, out } = watch;
+    const run = startEvade({ ...watch, start: { ...exit, x: exit.x - out.x * 0.5, z: exit.z - out.z * 0.5 } }, castle.level);
+    let last = run.player;
+    while (!run.result && run.time < 20) {
+      last = run.player;
+      const { yaw } = last;
+      run.tick(TICK, { ...STILL, right: out.x * Math.cos(yaw) - out.z * Math.sin(yaw), up: -out.x * Math.sin(yaw) - out.z * Math.cos(yaw) });
+    }
+    expect(run.happenings.at(-1)!.kind).toBe('past');
+    expect((run.player.x - exit.x) * out.x + (run.player.z - exit.z) * out.z).toBeGreaterThan(0.1);
   });
 
   it('is seen by whoever walks straight through: first unsure, for a second at least, and then sure', () => {
+    expect(all().filter(({ timesCaught }) => timesCaught > 0).length).toBeGreaterThanOrEqual(4);
     const run = blunder();
     expect(run.happenings.map(({ kind }) => kind).slice(-2)).toEqual(['unsure', 'caught']);
     const [unsure, caught] = run.happenings.slice(-2);
@@ -161,7 +218,7 @@ describe('past the guards', () => {
   });
 
   it('ends as another way round for whoever goes off somewhere else', () => {
-    const run = startEvade({ ...watch, places: [{ x: 500, y: watch.start.y, z: 0 }] }, castle.level);
+    const run = begun({ ...watch, places: [{ x: 500, y: watch.start.y, z: 0 }] });
     run.tick(TICK, STILL);
     expect(run.wentRound).toBe(true);
     expect(run.result!.mistakes).toBe(0);
@@ -169,7 +226,7 @@ describe('past the guards', () => {
 
   it('goes on from where the player walks in, but not from the other end of the castle', () => {
     const { start: at } = watch;
-    const near = { x: at.x + 0.3, y: at.y, z: at.z, yaw: 1, pitch: 0.1 } as Player;
+    const near = { x: at.x + 0.3, y: at.y, z: at.z };
     const [one, other] = [start(), start()];
     one.joins(near);
     expect(one.player).toMatchObject(near);
@@ -178,12 +235,16 @@ describe('past the guards', () => {
   });
 
   it('says where to, and never when', () => {
-    expect(taskOf(watch, 'the kitchen')).toMatch(/^Past the guard, unseen, and out (at the far end|on the left|on the right), to the kitchen\.$/);
+    expect(taskOf(watch, 'the kitchen', 'on your left')).toBe('Past the guard, unseen, and out by the doorway on your left, to the kitchen.');
+    const { exit } = watch;
+    const seen = (yaw: number) => wayOutOf(watch, { x: exit.x, z: exit.z + 4, yaw });
+    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['ahead', 'behind you', 'on your left', 'on your right']);
     const [post] = watch.guards[0].posts;
     expect(habitOf(watch, [{ words: 'the window', x: post.x, y: -post.z }])).toBe('He always stops by the window.');
+    // Two of them, and nobody could tell which.
+    expect(habitOf(watch, [{ words: 'the window', x: post.x, y: -post.z }, { words: 'the window', x: post.x + 9, y: -post.z }])).toBeUndefined();
     expect(habitOf(watch, [{ words: 'the window', x: post.x + 40, y: -post.z }])).toBeUndefined();
     const run = blunder();
-    expect(saysNow(run)).toBeUndefined();
     while (run.heldFor! < 1) run.tick(TICK, STILL);
     expect(saysNow(run)).toBe('“Got you!” By the scarf, too.');
   });

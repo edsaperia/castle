@@ -129,6 +129,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     stop();
     [last, back, near] = [undefined, 0, asked ? 0 : 1];
     playing = castle && (typeof which === 'string' ? minigameNamed(which)?.begin(castle, own, seed, room) : which(castle));
+    if (playing?.isCutTo) near = 0;
     told = done;
     isJoining = !asked;
     isPressed = false;

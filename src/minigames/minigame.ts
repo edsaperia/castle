@@ -30,6 +30,8 @@ export interface Playing {
   readonly body: Body;
   /** Where it is seen from, `seconds` after the last picture. */
   camera(seconds: number): View & { readonly isFirstPerson?: boolean };
+  /** The picture cuts to its camera at once, where it begins on the player's way: it opens with a look at something else. */
+  readonly isCutTo?: boolean;
   /** Lets it go on from where the player was walking, for one that begins on their way. */
   joins?(player: Player): void;
   readonly says: Says;

@@ -3,11 +3,12 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
-import { facing } from '../../guards/senses';
+import { facing, yawTowards } from '../../guards/senses';
 import { createGuardEars } from '../../guards/sounds';
 import { called, marksOf, nameRooms } from '../../heist/places';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
+import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import { createEars, type HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing } from '../minigame';
@@ -15,12 +16,14 @@ import { startEvade, type EvadeRun } from './evade';
 import { watchIn, type Watch } from './place';
 import { withPeople } from './solid';
 import { createEvadeView, type EvadeView } from './view';
-import { habitOf, resultWords, saysNow, taskOf, type Sight } from './words';
+import { EVADE } from './measures';
+import { habitOf, resultWords, saysNow, taskOf, wayOutOf, type Sight } from './words';
 
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
 /** The habit is said for so long at first. */
-const HABIT = 5;
+const HABIT = 4.5;
+const SAID_ANEW = 1;
 /** How far round them the camera may go while they are held up, the best first, and the room it would like there. */
 const HELD_FROM = [1.25, -1.25, 0.8, -0.8, 2, -2, 0] as const;
 const HELD_ROOM = metres(3);
@@ -71,7 +74,17 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
     });
     return rooms.reduce((best, one) => (one.room > best.room ? one : best)).side;
   }
-  const task = taskOf(watch, beyond(castle, watch));
+  const to = beyond(castle, watch);
+  /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
+  let where = { words: 'ahead', at: -Infinity };
+  /** The look at the way out, from a little nearer as it goes on. */
+  function glance(): View {
+    const { glance: from, exit } = watch;
+    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    const far = Math.hypot(door.x - from.x, door.z - from.z);
+    const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
+    return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };
+  }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed)];
@@ -88,11 +101,13 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
       walked += Math.hypot(vx, vz) * seconds;
     },
     joins: run.joins,
+    isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
       return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, doing: { feels: feeling() } };
     },
     camera(seconds) {
+      if (run.isLooking) return glance();
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
       if (run.heldFor === undefined) [aside, from] = [0, undefined];
@@ -104,10 +119,10 @@ export function evading(castle: OpenCastle, watch: Watch): Playing & { run: Evad
       return isFirstPerson ? { ...at, isFirstPerson } : at;
     },
     get says() {
-      const now = saysNow(run) ?? (run.time < HABIT ? habit : undefined);
-      return { task, ...(now && { now }) };
+      const now = saysNow(run) ?? (run.time < EVADE.looksFor + HABIT ? habit : undefined);
+      if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
+      return { task: taskOf(watch, to, where.words), ...(now && { now }) };
     },
-    ...(habit && { intro: habit }),
     button: '',
     meter: undefined,
     meterName: '',

@@ -88,7 +88,9 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 A walk whose way goes through a room that one or two guards walk their rounds in: a corridor, a hall, a court or a chamber. They are to be got past unseen. The player walks as always, by the stick or the keys, with *Crouch* and without *Jump*, and the camera is behind the shoulder.
 
-**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. The faint pool round his feet is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
+**It opens with a look at the way out,** 2.6 s of it, which a push of the stick ends, and the task then says where the doorway is from the way they face. They begin facing the guards. It is over once they are through the doorway.
+
+**What can be seen:** a guard's round is the same every time (`round.ts`): up and down a line, standing at each end for some seconds and looking to both sides. **He sees as far as his lantern's light falls on the floor, and no further,** and what stops the light stops his sight. Crouched they are seen less far, and the light draws in as they crouch, so that it is always true. It begins to go yellow at his first glimpse. The faint pool round his feet is as near as he hears a walk; a run is heard 7 m off. At a yellow **?** he turns to look, his light goes yellow, and all the rounds wait for him, so that they stay as they were learnt. A second or more later comes the red **!**.
 
 **Being caught** never ends anything: they are held up by the scarf for two seconds, lose 6 s more, and are put back at the last hiding place they were in. Whoever leaves by some other way has gone round, and the scene is over without a word of blame.
 
@@ -108,7 +110,7 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 
 None of these has been ruled on by Ed. All of them are in `measures.ts`. The heist's first round asks for round 1, its second for 2 and its third for 3, and for others where the rooms have none.
 
-**Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), never a moment. `?minigame=evade&round=1` opens it by itself.
+**Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), if there is only one such thing in the room, never a moment. A noise (`run.noise`) turns the head of every guard who hears it. `?minigame=evade&round=1` opens it by itself.
 
 `test/evade.test.ts` tries it in one castle, and `test/watches1.test.ts` and `watches2.test.ts` walk every scene of 12 castles' heists by a script, on time and early and late by the whole margin. **`npm run watches`** does the same for 48 castles, which takes some minutes: run it by hand after a change to `place.ts`, `round.ts`, `measures.ts` or `evade.ts`. `node test/browser/pastTheGuards.ts` plays it in the real page; CI does not run that.
 

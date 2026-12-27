@@ -47,6 +47,9 @@ export const EVADE = {
   /** Caught: how long he holds them up by the scarf, and what is lost on the clock beside it. */
   heldFor: 2.1,
   caughtCosts: 6,
+  /** It opens with a look at the way out for so long; pushing the stick ends it sooner, but not before the other. */
+  looksFor: 2.6,
+  looksLeast: 0.7,
   /** Out of the scene, by another way, once so far from anywhere in it. */
   leash: metres(6),
 } as const;

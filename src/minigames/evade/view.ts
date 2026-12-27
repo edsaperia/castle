@@ -22,6 +22,8 @@ const SURE = new THREE.Color(1.3, 0.2, 0.08);
 
 export function createEvadeView({ group }: MinigameStage, { watch }: EvadeRun, level: Level): EvadeView {
   const { reach, halfAngle } = WATCHING[watch.round];
+  /** How far the light reaches as drawn, which follows how far they see. */
+  let lit = reach;
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** Two fans for each guard: ahead of him, and round his feet. */
   const fans = watch.guards.flatMap(() => [{ from: -halfAngle, to: halfAngle, reach, edge: true }, { from: -Math.PI, to: Math.PI, reach: EVADE.hearWalking, edge: false }]).map((shape) => {
@@ -47,7 +49,8 @@ export function createEvadeView({ group }: MinigameStage, { watch }: EvadeRun, l
     const [position, tint] = [fan.geometry.getAttribute('position'), fan.geometry.getAttribute('color')] as THREE.BufferAttribute[];
     const look = body.yaw + (body.head ?? 0);
     if (body.state === 'chasing') colour.copy(SURE);
-    else if (body.state === 'patrolling') colour.copy(CALM);
+    // It begins to turn as soon as he has any sight of them, before he knows it himself.
+    else if (body.state === 'patrolling') colour.copy(CALM).lerp(UNSURE, Math.min(1, body.awareness * 3));
     else colour.copy(UNSURE).lerp(SURE, Math.max(0, body.awareness - 0.5) * 1.4);
     for (let i = 0; i <= ACROSS; i++) {
       const across = i / ACROSS;
@@ -68,7 +71,9 @@ export function createEvadeView({ group }: MinigameStage, { watch }: EvadeRun, l
   }
 
   return {
-    draw({ guards, time }) {
+    draw({ guards, time, sees }, seconds) {
+      lit += (sees - lit) * (1 - Math.exp(-8 * seconds));
+      for (const fan of fans) if (fan.edge) fan.reach = lit;
       flicker = 0.96 + 0.04 * Math.sin(time * 11) * Math.sin(time * 3.7);
       guards.forEach((body, i) => { for (const fan of [fans[i * 2], fans[i * 2 + 1]]) lay(fan, body); });
     },

@@ -10,7 +10,7 @@ import { placePlayer, tick as walkOn, type Player } from '../../player/movement'
 import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { EVADE, tuningOf } from './measures';
-import type { Watch } from './place';
+import { middleOf, type Watch } from './place';
 import { lookOf, poseAt, type Spot } from './round';
 import { byTheScarf, type Capture, type OnCaught } from './caught';
 import { isClearIn } from './sight';
@@ -19,10 +19,11 @@ import { withPeople } from './solid';
 export type EvadeKind = 'unsure' | 'calm' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way';
 
 /** What the plan allows for it: a way past as it was found, once round to learn it, and a little more. */
-export const parOf = ({ takes, period }: Watch): number => Math.round(takes * 1.15 + period * 0.35 + 3);
+export const parOf = ({ takes, period }: Watch): number => Math.round(takes * 1.15 + period * 0.35 + 3 + EVADE.looksFor);
 
-/** The way out is reached within this of it. */
-const AT_EXIT = metres(0.9);
+/** They are out once they are so far through the doorway, and no further to the side of its middle than this. */
+const THROUGH = metres(0.35);
+const BESIDE = metres(1.2);
 /** A hiding place is one they are in within this of it. */
 const IN_HIDE = metres(0.8);
 /** Further on than this, it is another hiding place, and not the same one shuffled about in. */
@@ -35,6 +36,10 @@ export interface EvadeRun {
   /** Since it began, without what being caught has cost; and with it. */
   readonly time: number;
   readonly took: number;
+  /** How far the guards see whoever plays, as they are now: less far when they are crouched. Their light is drawn just so far. */
+  readonly sees: number;
+  /** Whether it is still opening, with the look at the way out. The rounds go on, but nobody walks. */
+  readonly isLooking: boolean;
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
   readonly guards: readonly GuardBody[];
@@ -49,8 +54,8 @@ export interface EvadeRun {
   tick(seconds: number, asked: Asked): void;
   /** Something falls over, or makes any other noise, at a place: every guard within `carries` (grid units, half as far through a wall) turns to look there. It never shows them who did it. */
   noise(at: Spot, carries: number): void;
-  /** Lets somebody who walks already go on from where they are, if that is at the way in. */
-  joins(player: Pick<Player, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>): void;
+  /** Lets somebody who walks already go on from where they are, if that is at the way in, facing the guards. */
+  joins(player: Pick<Player, 'x' | 'y' | 'z'>): void;
 }
 
 export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf): EvadeRun {
@@ -59,7 +64,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   const isClear = isClearIn(level);
   const par = parOf(watch);
   const { start, exit } = watch;
-  let player = placePlayer(start.x, start.y, start.z, yawTowards(start, watch.way.find((spot) => Math.hypot(spot.x - start.x, spot.z - start.z) > metres(1.5)) ?? exit));
+  let player = placePlayer(start.x, start.y, start.z, yawTowards(start, middleOf(watch.guards)));
   let [time, cost, rounds, left] = [0, 0, 0, 0];
   let minds: Mind[] = watch.guards.map(() => CALM);
   /** How far each has turned from his round to look at something. */
@@ -69,6 +74,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   /** The one last told of. */
   let told: Spot = start;
   let [timesCaught, noises, number] = [0, 0, 0];
+  let looking: number = EVADE.looksFor;
   let result: MinigameResult | undefined;
   let wentRound = false;
   const happenings: Happening<EvadeKind>[] = [];
@@ -94,6 +100,12 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
 
   function once(asked: Asked) {
     time += STEP;
+    if (looking > 0) {
+      looking -= STEP;
+      rounds += STEP;
+      if (time > EVADE.looksLeast && Math.hypot(asked.right, asked.up) > 0.3) looking = 0;
+      return;
+    }
     if (held) {
       held.capture.tick(STEP);
       if (!held.capture.isOver) return;
@@ -152,13 +164,16 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       }
     }
     const isLevel = Math.abs(player.y - exit.y) < metres(1.2);
-    if (isLevel && Math.hypot(player.x - exit.x, player.z - exit.z) < AT_EXIT) end(false);
+    const [dx, dz] = [player.x - exit.x, player.z - exit.z];
+    if (isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
     else if (!isLevel || watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash)) end(true);
   }
 
   return {
     watch, par,
     get player() { return held?.capture.player ?? player; },
+    get isLooking() { return looking > 0; },
+    get sees() { return (player.crouching ? low : tuning).sightRange; },
     get time() { return time; },
     get took() { return time + cost; },
     get heldFor() { return held?.capture.since; },
@@ -197,8 +212,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         minds[i] = { state: 'searching', awareness: Math.max(minds[i].awareness, tuning.suspicious), timer: tuning.searchFor, lastKnown: at };
       });
     },
-    joins({ x, y, z, yaw, pitch }) {
-      if (Math.hypot(x - start.x, z - start.z) < metres(4) && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw, pitch };
+    joins({ x, y, z }) {
+      if (Math.hypot(x - start.x, z - start.z) < metres(4) && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
     },
   };
 }
