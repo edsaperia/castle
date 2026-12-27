@@ -45,7 +45,7 @@ export interface WorldSounds {
   /** A sound somewhere in the castle. */
   at(name: EffectName, spot: Spot): void;
   /** For the browser checks: the latest sounds, oldest first, and the lamps heard now. */
-  readonly heard: readonly string[];
+  readonly heard: string[];
   readonly lamps: number;
 }
 
