@@ -50,7 +50,7 @@ export function shieldOfArms(arms: Arms, x: number, y: number): Colour | undefin
   if (!inside) return undefined;
   if (Math.abs(x) > 0.9 || y > 0.9) return shade(arms.metal, 0.8);
   if (arms.figure(x / 0.55, (y - 0.05) / 0.55)) return arms.metal;
-  const isSecond = { plain: false, halves: x > 0, stripe: Math.abs(x) < 0.3 }[arms.division];
+  const isSecond = { plain: false, halves: x > 0, stripe: Math.abs(x) < 0.3, sides: Math.abs(x) > 0.64 }[arms.division];
   return isSecond ? arms.second : arms.field;
 }
 

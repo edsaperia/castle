@@ -180,7 +180,9 @@
   inset: 0;
   display: none;
   margin: 0;
-  place-content: center;
+  /* Over the face it opens on, and not on it. */
+  padding-top: 13%;
+  place-content: start center;
   text-align: center;
   color: #faf7f0;
   font: italic 28px/1.2 Georgia, 'Times New Roman', serif;
@@ -224,10 +226,44 @@
   font-size: 34px;
 }
 
-/* What a scene adds as it starts, for a moment beside the clock. */
+#heist-countdown.is-warned {
+  background: rgb(110 72 16 / 85%);
+  color: #ffe2a6;
+  animation: heist-warn 0.9s ease-out 2;
+}
+
+#heist-countdown.is-low {
+  animation: heist-beat 1s ease-in-out infinite;
+}
+
+@keyframes heist-warn {
+  40% { transform: scale(1.18); }
+}
+
+@keyframes heist-beat {
+  15% { transform: scale(1.12); }
+  40% { transform: scale(1); }
+}
+
+/* What a scene adds as it starts, for a moment beside the clock: it flies in from below. */
 #heist-countdown .heist-added {
   color: #b9e3a8;
-  font-size: 18px;
+  font-size: 22px;
+}
+
+#heist-countdown .heist-added.is-new {
+  animation: heist-fly-in 0.6s cubic-bezier(0.2, 1.4, 0.5, 1);
+}
+
+@keyframes heist-fly-in {
+  from { opacity: 0; transform: translateY(28px) scale(1.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #heist-countdown,
+  #heist-countdown .heist-added.is-new {
+    animation: none;
+  }
 }
 
 #heist-countdown .heist-added:empty {

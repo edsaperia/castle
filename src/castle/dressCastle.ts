@@ -1,7 +1,6 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
-import type { FloorPlan, Room } from '../floorplan/floorPlan';
-import type { StopPurpose } from '../recipe/criticalRoute';
+import type { FloorPlan, Room, RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
 import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
@@ -19,6 +18,7 @@ import { bar, cornerOf, type Corner, frameOf, halfWall, type HalfWall, lowWall, 
 import { wellsOf, type WellShape } from './lightWells';
 import { litProps } from './litProps';
 import { COLUMN, FLOOR, FOOTING, HALF_WALL, INNER_LEDGE, LEDGE, OVER_ROOM, PIER, TIMBER_CEILING, vaultHeights, wayThrough, type Hole } from './measures';
+import { dungeonGrilles } from './dungeon';
 import { chooseGrilles, openShare } from './grilles';
 import { MeshMaker, placed, type CastleMaterial, type MeshData } from './meshData';
 import { isPaved } from './paving';
@@ -102,7 +102,7 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
 }
 
 /** How many walls a room needs without windows, by what a heist's plan asked for it to be. */
-const KEPT_WALLS: Partial<Record<StopPurpose, number>> = { 'portrait gallery': 6, library: 5, 'guard room': 4, stables: 3, study: 4, kitchen: 3, 'best bedchamber': 3 };
+const KEPT_WALLS: Partial<Record<RoomPurpose, number>> = { 'portrait gallery': 6, library: 5, 'guard room': 4, stables: 3, study: 4, kitchen: 3, 'best bedchamber': 3 };
 
 class Dresser {
   private readonly storeys: Storeys;
@@ -147,7 +147,7 @@ class Dresser {
     // In a sunken hall a gate would hang over the floor.
     const isSunken = (floor: number, cell: string | undefined) => floor === 1 && cell !== undefined && bare.sunken.has(cell);
     const isTaken = (floor: number, cell: string, side: number) => isSunken(floor, cell) || isSunken(floor, bare.cells.get(cell)!.sides[side].beyond) || this.along.isBehind(bare, floor, cell, side) || this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
-    this.storeys = new Storeys(plan, raised, towers, [...railed, ...cloisterArches(bare), ...chooseGrilles(bare, this.chance, isTaken)]);
+    this.storeys = new Storeys(plan, raised, towers, [...railed, ...cloisterArches(bare), ...dungeonGrilles(plan), ...chooseGrilles(bare, this.chance, isTaken)]);
     this.wells = new Map(wellsOf(this.storeys).map((shape) => [shape.well.cell, shape]));
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);
     for (const { vaults } of FEATURES) {

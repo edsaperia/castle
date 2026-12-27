@@ -50,14 +50,27 @@ describe('the heist’s site', () => {
 
   it('has the pages of the heist, and every file they name', () => {
     const files = filesIn(heist);
-    expect(files.filter((file) => file.endsWith('.html'))).toEqual(['heist.html', 'index.html', 'minigames.html']);
-    for (const page of ['heist.html', 'index.html', 'minigames.html']) {
+    expect(files.filter((file) => file.endsWith('.html'))).toEqual(['heist.html', 'index.html', 'map.html', 'minigames.html']);
+    for (const page of ['heist.html', 'index.html', 'map.html', 'minigames.html']) {
       const named = [...text(heist, page).matchAll(/(?:src|href)="\/heist\/([^"]+)"/g)].map((match) => match[1]);
       expect(named.length, page).toBeGreaterThan(3);
       expect(files, page).toEqual(expect.arrayContaining(named));
     }
     // A script asks for the crew's models and for its workers.
     for (const what of [/^assets\/fox-.*\.glb$/, /^assets\/worker-.*\.js$/, /^assets\/soundWorker-.*\.js$/]) expect(files.some((file) => what.test(file)), String(what)).toBe(true);
+  });
+
+  it('opens on the map from its bare address, before anything else of the page, and from no other', () => {
+    const html = text(heist, 'index.html');
+    const script = /<script>([^<]*)<\/script>/.exec(html)!;
+    expect(script.index).toBeLessThan(html.indexOf('type="module"'));
+    const goneTo = (search: string) => { let to: string | undefined; new Function('location', script[1])({ search, replace: (address: string) => { to = address; } }); return to; };
+    expect(['', '?free', '?castle=mousehold', '?seed=12'].map(goneTo)).toEqual(['map.html', undefined, undefined, undefined]);
+    expect(text(castle, 'index.html')).not.toContain('location.replace');
+    expect(text(heist, 'map.html')).toContain('<title>Heist: the map</title>');
+    // It is there at once: nothing of the castle's comes with it.
+    const scripts = [...text(heist, 'map.html').matchAll(/(?:src|href)="\/heist\/(assets\/[^"]+\.js)"/g)].map((match) => text(heist, match[1]).length);
+    expect(scripts.reduce((sum, size) => sum + size, 0)).toBeLessThan(60_000);
   });
 
   it('is called Heist on its pages and on a phone’s home screen, with a picture of its own', () => {

@@ -1,0 +1,65 @@
+// A castle of the campaign on the castle's page (`?castle=mousehold`): what is asked for and how hard it is come from the
+// list, a try is always at a new seed, and coming home adds the stars and the way back to the map.
+import { createHardness, type HardnessChoice } from '../heist/hardness';
+import type { HeistPlay } from '../heist/play';
+import type { Outcome } from '../tavern/narration';
+import { castleNamed, type CampaignCastle } from './castles';
+import { mapFrom } from './links';
+import { createRecord } from './record';
+import { setOutOf, verdictOn, type SetOut } from './verdict';
+
+export interface CampaignPage {
+  /** The cog's panel, which loses what would make another castle or the same one again, and gains the way to the map. */
+  readonly panel: HTMLElement;
+  /** The heist being played: asked for when it is needed, for it is made after this. */
+  heist(): Pick<HeistPlay, 'plan' | 'clock' | 'end'> & { /** Whether the friend locked up there is free, once a heist can spring one. */ readonly story: { readonly headline: string; readonly freed?: boolean } | undefined };
+}
+
+export interface CampaignHeist {
+  readonly castle: CampaignCastle;
+  readonly hardness: HardnessChoice;
+  readonly name: string;
+  toMap(): void;
+  /** What came of it, with its stars, which are kept; and what can be done now. */
+  home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; choose(): void }[] };
+}
+
+export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | 'setItem'>, page: CampaignPage, go: (address: string) => void = (address) => location.assign(address)): CampaignHeist | undefined {
+  const castle = castleNamed(new URLSearchParams(search).get('castle'));
+  if (!castle) return undefined;
+  const record = createRecord(store);
+  // Its own, whatever was last chosen for free play, which is left as it is.
+  const hardness = createHardness(undefined);
+  hardness.set(castle.hardness);
+  const toMap = () => go(mapFrom());
+
+  const map = document.createElement('button');
+  map.type = 'button';
+  map.id = 'to-map';
+  map.textContent = 'Back to the map';
+  map.addEventListener('click', toMap);
+  page.panel.querySelector('#new-castle')?.before(map);
+  // The same castle twice would be learnt by heart, and another kind of castle is for free play.
+  for (const id of ['start-again', 'choose']) page.panel.querySelector<HTMLElement>(`#${id}`)?.toggleAttribute('hidden', true);
+
+  // What the heist sets out for, while its plan is still whole: leaving early takes away the beats not done.
+  let setOut: SetOut | undefined;
+  addEventListener('castle opening', () => {
+    const { plan, clock } = page.heist();
+    if (plan && clock.state === 'waiting') setOut = setOutOf(plan);
+  });
+
+  return {
+    castle, hardness, name: castle.name, toMap,
+    home(told, another) {
+      const { plan, end, story } = page.heist();
+      if (!plan || !end) return { told, choices: [{ label: 'Try again', choose: another }, { label: 'Back to the map', choose: toMap }] };
+      const verdict = verdictOn(setOut ?? setOutOf(plan), end, castle.frees && story?.freed);
+      const opened = record.won(castle.id, verdict.stars);
+      const own = { ...told, words: `${castle.name} ${verdict.isWon ? 'is won' : 'is not won'}. ${told.words}`, stars: { count: verdict.stars, next: verdict.next } };
+      const again = { label: verdict.isWon ? 'Once more' : 'Try again', choose: another };
+      const back = { label: opened ? `On to ${opened.name}` : 'Back to the map', choose: () => go(mapFrom(opened && castle)) };
+      return { told: own, choices: verdict.isWon ? [back, again] : [again, back] };
+    },
+  };
+}

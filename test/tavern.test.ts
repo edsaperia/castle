@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import places from '../src/tavern/places.json';
+import { CASTLES } from '../src/campaign/castles';
 import { animalNamed } from '../src/crew/crew';
 import { createTavernCrew, type TavernCrew } from '../src/tavern/crew';
 import { createRegards, faceOf, nodding, SITTERS, type Mood, type Sitter } from '../src/tavern/crewAtTable';
@@ -220,6 +221,15 @@ describe('a table with empty places', () => {
     expect(homeAt(table, true)).toEqual(['fox', 'mouse']);
     expect(homeAt(table, false)).toEqual(['fox']);
     expect(wordsFor(table)).toContain('A fox sits at a table');
+  });
+
+  it('has whoever goes to each castle of the campaign, and one more at each until all four are there', () => {
+    const tables = CASTLES.map(({ id }) => tableAt(id));
+    expect(tables.map(({ crew }) => crew.length)).toEqual([1, 2, 3, 4, 4, 4, 4]);
+    expect(tables.map(({ freed }) => freed)).toEqual(['mouse', 'bat', 'dachshund', undefined, undefined, undefined, undefined]);
+    // Whoever is freed at one castle is at the table for the next.
+    tables.slice(0, 3).forEach((table, i) => expect(homeAt(table, true)).toEqual(tables[i + 1].crew));
+    expect(wordsFor(tables[1])).toContain('A fox and a mouse sit round a table');
   });
 
   it('is all four in the smoky corner for any other castle, in what they have always worn', () => {

@@ -27,16 +27,17 @@ The same code is built for two addresses (Ed, 2026-12-27: "Can you put the game 
 |---|---|---|
 | Built by | `npm run build` | `SITE=heist npm run build` |
 | Address | https://edsaperia.github.io/castle/ | https://edsaperia.github.io/heist/ |
-| Front page | the castle to walk in; a heist by `?heist` or the cog's switch | always the heist, at the tavern's table, and no switch |
-| Pages | all | `index.html`, `heist.html`, `minigames.html` |
+| Front page | the castle to walk in; a heist by `?heist` or the cog's switch | the campaign's map ([CAMPAIGN.md](CAMPAIGN.md)); with anything after the address, always the heist, at the tavern's table, and no switch |
+| Pages | all | `index.html`, `map.html`, `heist.html`, `minigames.html` |
 | Name and icon | Castle, a castle | Heist, a crown |
 | Its caches begin with | `castle ` | `heist ` |
 | Published by | this repository, at each push to `main` | `edsaperia/heist`, whose files are written here, in `sites/heist/` |
 
 - **What differs** is in `src/site/sites.ts`, and nowhere else. The page knows its own site as `SITE` (`src/site/site.ts`). `SITE=heist npm run dev` works too.
-- **Everything after `?heist`** works after the heist's bare address: `?seed=12`, `?tavern=no` and the rest. A minigame that the address asks for is played by itself, as at the castle.
+- **Its bare address** is sent on to `map.html` by one line of script at the head of `index.html` (`src/site/frontPage.ts`), before anything else is fetched. `?free` asks for the game itself.
+- **Everything after `?heist`** works after the heist's address: `?seed=12`, `?tavern=no` and the rest. A minigame that the address asks for is played by itself, as at the castle.
 - **The commit** that *Version* and *Copy debug info* tell is this repository's, also when the other builds it: its workflow gives it as `SOURCE_COMMIT`. The heist's site also says it in `commit.txt`, by which its workflow knows whether there is anything new.
-- **What they share.** Both are at `edsaperia.github.io`, so a browser keeps their things together. Each deletes, reads and answers from only the caches with its own prefix, and a prefix must never begin another. What a player has set is shared, on purpose: the controls and *Play as*, music and sounds, how hard, the cuts, the prototypes' switch, the hints read, and the minigame last chosen. The castle's own heist switch is not read or changed by the heist's site. On an iPhone, apps on the home screen may each keep their own.
+- **What they share.** Both are at `edsaperia.github.io`, so a browser keeps their things together. Each deletes, reads and answers from only the caches with its own prefix, and a prefix must never begin another. What a player has set is shared, on purpose: the controls and *Play as*, music and sounds, how hard, the campaign's stars, the cuts, the prototypes' switch, the hints read, and the minigame last chosen. The castle's own heist switch is not read or changed by the heist's site. On an iPhone, apps on the home screen may each keep their own.
 
 ## Versions
 

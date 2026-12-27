@@ -18,6 +18,12 @@ export interface Clip {
   readonly marks: Readonly<Record<string, number>>;
   /** Whether the body is away from its place as it begins, and as it ends, as after going out over a sill. */
   readonly isAway: readonly [boolean, boolean];
+  /** The shape of the face it is played with, if it is not the animal's own. */
+  readonly face?: string;
+  /** From when, in seconds, what is kept out of sight is seen: a guard's biscuit. */
+  readonly shows?: number;
+  /** What is put down meanwhile, by its bone: from when to when, in seconds, its place from the feet in metres, and its turn (x, y, z, w). */
+  readonly puts: Readonly<Record<string, readonly number[]>>;
   readonly tracks: readonly Track[];
 }
 /** What swings behind: three parts of a tail from its root to its tip, a cape, and what is lightest, such as a scarf's end. */
@@ -63,7 +69,7 @@ interface Json {
   skins: { joints: number[] }[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; targets: { POSITION: number }[]; extras: { faces: number } }[]; extras: { targetNames: string[] } }[];
   images: { bufferView: number }[];
-  extras: { clips?: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; isAway?: [boolean, boolean] }>; tracks?: number; turns?: number; moves?: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
+  extras: { clips?: Record<string, { tracks: number; seconds: number; loops: boolean; goes?: number; lands?: number[]; marks?: Record<string, number>; face?: string; shows?: number; puts?: Record<string, number[]>; isAway?: [boolean, boolean] }>; tracks?: number; turns?: number; moves?: number; ears: Model['ears']; trails: Model['trails']; hangs: string[]; crownAt: [number, number, number]; backAt: [number, number, number]; mouthAt?: [number, number, number] };
 }
 
 const SIZES = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
@@ -113,7 +119,7 @@ export function readModel(file: ArrayBuffer): Model {
   const [list, turned, moved] = [new Uint16Array(bytesIn(listed)), new Int16Array(bytesIn(turns)), new Float32Array(bytesIn(moves))];
   const clips: Record<string, Clip> = {};
   let next = 0;
-  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [], marks = {}, isAway = [false, false] as [boolean, boolean] }] of Object.entries(told)) {
+  for (const [name, { tracks: many, seconds, loops, goes = 0, lands = [], marks = {}, face, shows, puts = {}, isAway = [false, false] as [boolean, boolean] }] of Object.entries(told)) {
     // Many tracks share their times.
     const spread = new Map<number, Float32Array>();
     const timesOf = (keys: number) => {
@@ -126,7 +132,7 @@ export function readModel(file: ArrayBuffer): Model {
       const values = isMove ? moved.slice(from * 3, (from + keys) * 3) : Float32Array.from(turned.subarray(from * 4, (from + keys) * 4), (value) => value / 32767);
       return { bone: isMove ? on - MOVES : on, isMove, times: timesOf(keys), values };
     });
-    clips[name] = { name, seconds, loops, goes, lands, marks, isAway, tracks };
+    clips[name] = { name, seconds, loops, goes, lands, marks, isAway, tracks, puts, ...(face && { face }), ...(shows !== undefined && { shows }) };
   }
   takeSides(clips);
 

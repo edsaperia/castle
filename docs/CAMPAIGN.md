@@ -1,0 +1,68 @@
+# The campaign
+
+Seven castles on a road, from small to large. Winning one opens the next, and the better the loot the more stars (Ed, 2026-12-27, [#161](https://github.com/edsaperia/castle/issues/161)). It is what https://edsaperia.github.io/heist/ opens on. The code is `src/campaign/`.
+
+## What the player sees
+
+1. **The map** (`map.html`): the plan's own blue sheet, drawn on in pencil. The castles that are open are links with a name, their house's animal and their stars. By each is its tavern, with a lit window. Those further on are only faint outlines, but wherever a friend is still locked up they can be seen behind bars. The crew stand as pawns on the road, at the tavern of the furthest castle open.
+2. **A press on a castle** goes to its tavern, where the castle is made behind the table as always. There is nothing to choose but the controls: the castle has its own hour, weather and hardness. *Back to the map* is by the plan.
+3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
+4. **Every try is another castle** of the same kind: *Once more*, *Try again* and the cog's *New castle* all take a new seed, and *Start again* is not there.
+5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it.
+
+## The castles
+
+`castles.ts` is the one list. The map, the addresses and the castle's page all follow it, so a new name, order or size is one line.
+
+| | Castle | House | Where | Across | Who plays | Rounds | How hard | Frees |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Mousehold | mice | a meadow in a wood | 56 m | Fox | 2 | Easy | Mouse |
+| 2 | Belfry Crag | bats | a crag | 64 m | + Mouse | 2 | Easy | Bat |
+| 3 | Houndsmoor | hounds | an open moor | 72 m | + Bat | 2 | Usual | Dog |
+| 4 | Goosemere | geese | its own water | 80 m | all four | 3 | Usual | |
+| 5 | Peacock Bridge | peacocks | across a river | 96 m | all four | 3 | Usual | |
+| 6 | Owlscar | owls | across a gorge, in falling snow | 96 m | all four | 3 | Hard | |
+| 7 | Foxhall | foxes | a crag, two rings of wall | 112 m | all four | 3 | Hard | |
+
+- **Who plays** follows from the paths to the top room (`heistRecipe`).
+- **The ids** (`mousehold`) are what players' stars are kept by. Never change one, and never use one again for another castle.
+- **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each sketch is drawn from its recipe: its size, floors, wall, towers, site and gate. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it.
+- **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
+
+## Winning, and stars
+
+All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how the heist ended.
+
+| | |
+|---|---|
+| not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (once a heist can spring one, `story.freed`) |
+| ★ won | everybody is home, however early they left, even with nothing |
+| ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
+| ★★★ | the crown, and three quarters of the rest |
+
+The crown is counted by itself, for it is worth more than all the rest.
+
+## What is kept
+
+One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "stars": { "mousehold": 2 } }`. Nothing is sent anywhere. Which castles are open, who is in the crew and where they stand are worked out from it each time (`record.ts`).
+
+- **Another version of the game** may have other castles. A star of a castle not known here is left as it is, and so is anything else in the entry. A castle put in before one already won is open.
+- **What cannot be read** is moved to `castle campaign unread`, and the campaign begins again.
+- **A browser that keeps nothing** plays it for that visit.
+- Safari may clear a site's storage after seven days without a visit, unless it is on the home screen.
+
+## Addresses
+
+`./?castle=mousehold` is a castle's tavern (with `&heist` on the castle's own site, whose map is at `/castle/map.html`); a seed after it gives that very castle. `./?free` is free play on the heist's site. `map.html?from=mousehold` is the map, with the crew walking on from there.
+
+## Not there yet
+
+- The jail: the friend joins on the map, and is not seen to be freed in the castle.
+- The table seats all four, whoever plays.
+- The houses' own guards, flags and portraits; a tavern for each castle, on the map too (`tavern` in `drawMap.ts` draws one plain house for all); the outfits.
+
+## Checks
+
+- `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
+- `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a castle won, the next opened and blown, tried again, and free play. CI does not run it.
