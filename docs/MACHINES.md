@@ -63,7 +63,7 @@ Belfry Crag has it (`machine: 'clock'`), and any castle with a great tower as it
 
 A wheel 3 m across with one of the house's guards walking in it, in the open in the gate hall, beside the line in from the gate. Its drum winds a chain that goes up over everybody's heads to a pulley on the wall over the gate, for the drawbridge, and along to a second, for the portcullis.
 
-- **Where** (`src/castle/machines/wheelPlace.ts`): the hall's middle row, one cell to the left or right of the gate, wherever none of the castle's ways goes. In Houndsmoor's castles that is 43 of 45. Nothing is stood there, and no banner or chandelier hangs in its cell or in the chain's way.
+- **Where** (`src/castle/machines/wheelPlace.ts`): the hall's middle row, one cell to the left or right of the gate, wherever none of the castle's ways goes. In Houndsmoor's castles that is 43 of 45, and the campaign's Houndsmoor asks for it. Nothing is stood there, and no banner or chandelier hangs in its cell or in the chain's way.
 - **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is on its axle and drawn with it.
 - **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind.
 - **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
