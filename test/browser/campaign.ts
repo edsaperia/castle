@@ -19,7 +19,7 @@ const pictures = process.argv[2];
 const outDir = mkdtempSync(join(tmpdir(), 'campaign-'));
 process.env.SITE = 'heist';
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
-const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4398, strictPort: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4402, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const context = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: pictures ? 2 : 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 const page = await context.newPage();
@@ -39,12 +39,14 @@ async function setOff() {
   await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
   await page.tap('.tavern-go');
   await page.tap('.tavern-skip');
-  await until('air');
-  await page.touchscreen.tap(600, 200);
-  await until('wall');
-  await playClimbOut(page);
+  // Every try is another castle: there may be no way to fly round one, and then it goes straight to the wall.
+  const next = await (await page.waitForFunction(() => { const { stage } = (window as any).castleChecks.opening; return ['air', 'wall', 'over'].includes(stage) && stage; }, null, limit)).jsonValue() as string;
+  if (next === 'air') await page.touchscreen.tap(600, 200);
+  await page.waitForFunction(() => ['wall', 'over'].includes((window as any).castleChecks.opening.stage), null, limit);
+  if (await page.evaluate(() => (window as any).castleChecks.opening.stage === 'wall')) await playClimbOut(page);
   await until('over');
-  await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+  await skipChange(page);
+  console.log(`    seed ${await tried()}: from the table to ${next === 'air' ? 'the flight' : `the ${next}, with no flight`}`);
   const cdp = await context.newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 100, y: 300 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 100, y: 230 }] });
@@ -85,7 +87,7 @@ async function getOut() {
 const seated = async () => /night[^.]*\. (.*?) sits? /.exec((await page.getAttribute('.tavern-picture', 'aria-label'))!)?.[1];
 
 try {
-  await page.goto('http://localhost:4398/heist/');
+  await page.goto('http://localhost:4402/heist/');
   await page.waitForSelector('#map svg', limit);
   assert.equal(new URL(page.url()).pathname, '/heist/map.html');
   assert.deepEqual([await castles(), await record()], [['mousehold'], null]);
@@ -101,12 +103,13 @@ try {
   await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, limit);
   const [size, crew, seconds] = await page.evaluate(() => { const { castle, heist } = (window as any).castleChecks; return [castle().plan.footprint.radius, heist.plan.crew, performance.now() / 1000]; });
   assert.deepEqual([size, crew], [14, ['fox']]);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.recipe.house), 'crumb');
   await page.waitForTimeout(1500);
   await picture('mousehold-table');
   assert.equal(await seated(), 'A fox');
   const hidden = await page.evaluate(() => ['start-again', 'choose'].map((id) => (document.getElementById(id) as HTMLElement).hidden));
   assert.deepEqual(hidden, [true, true]);
-  step(`its tavern: a castle 56 m across for the fox alone, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
+  step(`its tavern: a castle 56 m across for the fox alone, held by the house of the mice, planned ${seconds.toFixed(0)} s after the press, and nothing to choose`);
 
   await setOff();
   const firstSeed = await tried();

@@ -9,6 +9,11 @@ export const onlyPurposes = ({ critical }: FloorPlan): ReadonlySet<StopPurpose> 
 
 const known = new WeakMap<FloorPlan, readonly Route[]>();
 
+/** Another way that is walked for certain, found as the castle is dressed: `walksOf` has it from then on. */
+export function walkToo(plan: FloorPlan, route: Route): void {
+  known.set(plan, [...walksOf(plan), route]);
+}
+
 /**
  * Every way through the castle that is walked for certain, cell by cell, which nothing may stand on: the plan's own
  * routes, and in a castle that was asked for a critical route, the ways it gave and the ways out. Those can go through any

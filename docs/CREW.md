@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have big heads and eyes, small bodies and s
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (327 KB), `mouse.glb` (311 KB), `bat.glb` (318 KB) and `dachshund.glb` (306 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 33 to 37 clips of its own, 33 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (321 KB), `mouse.glb` (315 KB), `bat.glb` (340 KB) and `dachshund.glb` (317 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of just under 3,000 triangles on 30 to 45 bones of its own, with 42 to 51 clips of its own, 39 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -39,6 +39,7 @@ All four are in `src/crew/storybook/`: `fox.glb` (327 KB), `mouse.glb` (311 KB),
 | `performer.ts` | The **performer**: which clips play and how much of each, the face, where it looks, and what trails (tail, ears, cape, scarf). Plain numbers. |
 | `modelFigure.ts` | Draws it (Three.js), with the same `Figure` as the others have. |
 | `source.ts` | Fetches the file once. Until it is here, or if it cannot be had, the plain fox is drawn. The service worker keeps it with the rest of the site. |
+| `together.ts` | What two of them need to know of each other for a hug, and where the bars of a cell are for their paws. |
 | `ofGuards.ts` | What guards make it feel. |
 | `storybook.ts` | The animals: each is its plain one's line, with a `model`, its clips and its **temper**. |
 
@@ -48,7 +49,7 @@ All four are in `src/crew/storybook/`: `fox.glb` (327 KB), `mouse.glb` (311 KB),
 - **The bat's cloak is its wings:** each is one sheet on five ribs of two lengths, which hang along its arm as a real bat's do: one from its nape, one from its upper arm, one from its elbow and two from its wrist. Let down round it they are a cloak, and held out they are a wing, so it is only bones that turn between the two. It half flies when it runs, and glides when it falls, to look at: how it moves in the game is the same as the others.
 - **The dachshund goes on all fours** to run, to hide, to creep, to jump and to land, and on two to stand and to walk. `isOnFours` in its temper says so. What it carries is then in its mouth, at a place its file names, and it gets up on two to aim or to throw, even crouched, so it then shows above what it hid behind. It is on all fours or off them, never between: it goes down at 2.45 m/s, and gets up when it has stopped, or been slower than that for a third of a second. Only the drawing changes: the body that collides stands or crouches as the others' do.
 - **Footsteps are heard as they are seen.** `export.py` writes down when each foot comes down in a clip (`lands`), front paws too for one that goes on them, and the performer counts them for the sounds.
-- **The clips are written as plain numbers** in the file (`export.py`, `readModel.ts`), and not as glTF's own animations, whose words were two fifths of it. So another program that opens the file sees the animal, its bones and its faces, and no clips.
+- **The clips are written as plain numbers** in the file (`export.py`, `readModel.ts`), and not as glTF's own animations, whose words were two fifths of it. So another program that opens the file sees the animal, its bones and its faces, and no clips. A turn is written as three numbers, and the fourth, the largest, is worked out from them (`inThree`), which makes the turns a quarter smaller; files with all four are read too.
 - **What hangs and what trails** is said in the file: keys hang straight down from the tail whatever it does, and tail, ears, cape and hood follow springs.
 - **Asking for more** (`Doing` in `acts.ts`): `feels` asks for a feeling (`alert`, `sly`, `afraid`, `delighted`, `straining`, `neutral`), `play` for a clip by name, such as `sit`, whose seat is 0.46 m high, and `took`, for one picture, says that it has taken something, as the heist's page does. Without them the face acts by itself: it blinks, its eyes go where it looks and its head after them, it strains on a climb, is afraid in a long fall or when chased, pricks up at a guard within 14 m that suspects something, is sly when it creeps, aims or has thrown, and delighted when it picks something up.
 - **Flying** (`flies` in `Doing`): the whole body leans to its left and lifts its nose, about its middle and not its feet, whatever clip it plays; with the bat's *glide* and *fly* in its first scene ([MINIGAMES.md](MINIGAMES.md)). A plain figure does not lean.
@@ -77,9 +78,29 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `fly` | bat | 0.52 | One wingbeat, going round. |
 | `glide` | bat | 3.2 | Wings held out, going round. `doing.banks`, from -1 (right) to 1 (left), lowers that wing and turns its head there. It leaves the lean of the body to whoever flies it. |
 | `out of the hole` | dachshund | 2.9 | A cap, a look each way, paws, a haul, a shake, and up on two feet. |
+| `behind bars` | all | 4, going round | Paws round two bars of a cell and its nose out between them; a look each way along the passage; a sigh. The dachshund's nose is too long for that, and lies along them. |
+| `waves through` | all | 1.8 | From there and back to there: its left arm out between the bars, waving. |
+| `hug` | all | 2.2 | Two steps, a hug, and back to where it stood. `doing.beside` is how much taller the other is: the taller stoops, and the shorter goes up on its toes. |
+| `look up for it` | all | 2, going round | Both paws held out and its nose up, from one foot to the other. |
+| `caught it` | all | 1 | From there: up to meet it, down with it, and it is held before its chest. |
+| `missed it` | all | 1.3 | From there: a start back, a look down at where it fell, and the paws come down. |
+| `fly laden`, `glide laden` | bat | 0.62, 3.2, going round | As `fly` and `glide`, with something in its feet, straight under it. `doing.banks` works on `glide laden`. |
+| `let go` | bat | 0.7 | From `glide laden` to `glide`: a look down, the feet open, and it bobs up without the weight. |
+| `bow` | bat | 1.8 | A low one, a wing swept out, with one eye up to see how it was taken. |
+| `at a lock` | mouse | 3, going round | Up on the door by its feet, both paws at the lock, an ear to the wood. |
+| `it gives` | mouse | 1.4 | From there: a jump down, and a look round to see who else heard. |
+| `push`, `pull` | dachshund | 0.16, 0.18, going round | Its chest to a crate, and its teeth in the top edge of one. Each time through is half a metre, so two make a square of a metre at 3.1 and 2.8 m/s. |
+| `lean on it` | dachshund | 1.3, going round | As `push`, and it won't budge. |
+| `proud` | dachshund | 2.5 | Dusts its coat, chest out, nose up, tail going. |
 
-- **When the paws have the thing** is in the clip's `marks`, in seconds: `take` is `taken` at 0.55, and `put away` is `gone` at 0.42. Between the two it is where `pawsAt()` says.
+- **When the paws have the thing** is in the clip's `marks`, in seconds: `take` is `taken` at 0.55, `put away` is `gone` at 0.42, `let go` is `gone` at 0.22, `caught it` is `caught` at 0.15 and `missed it` is `fell` at 0.15. Between the two it is where `pawsAt()` says.
 - **How far off to stand:** `take` puts the paws 0.53 m before the fox, 0.39 m before the mouse, 0.45 m before the bat and 0.53 m before the dachshund, within 5 cm at any height.
+- **What is in its feet** hangs from `feetAt()` on the figure: a place under the soles, between the two, made for things some 0.25 m across.
+- **Where to stand, for the newer ones:** facing it square on, in metres from its place.
+  - `behind bars` and `waves through`: the bars' middle is 0.40 m ahead (`BARS_AHEAD`), and it is before the middle of a gap between two bars. The middle of a cell's door is one.
+  - `hug`: the two places are 1 m apart (`HUG_APART`), facing each other, and both begin in the same picture. `tallerBy(one, other)` gives `beside`.
+  - `at a lock`: the lock's front is 0.39 m ahead, and its middle 1.02 m up.
+  - `push`, `lean on it`, `pull`: the crate's near face is 0.59 m ahead, and its top 0.82 m up.
 - **Some move the body away from its place**, which is in the file as `isAway`, at the clip's beginning or its end: `out over the sill` ends away, and the other two begin so. There it is cut to or from, with no blend, so its place can be changed in the same picture.
   - `out over the sill`: the sill is 0.35 to 0.7 m before it and 0.9 m up. For another height, stand the fox so much higher or lower.
   - `on to the sill`: the fox's place is on the sill, 0.25 m in from its outer edge, facing in.

@@ -29,8 +29,10 @@ export interface Doing {
   readonly play?: string;
   /** With `take`: how high the thing stands over the feet, in metres, from 0.6 to 0.9. */
   readonly tableAt?: number;
-  /** With `glide`: how far it banks, from -1 (to its right) to 1 (to its left). Only the wings and the head do: the body leans by other means. */
+  /** With `glide` or `glide laden`: how far it banks, from -1 (to its right) to 1 (to its left). Only the wings and the head do: the body leans by other means. */
   readonly banks?: number;
+  /** With `hug`: how much taller the other is than it, at the shoulder, in metres; less than none if it is shorter (`tallerBy` in `storybook/together.ts`). */
+  readonly beside?: number;
 }
 
 const limb = (swing: number, spread: number, bend: number): Limb => ({ swing, spread, bend });
