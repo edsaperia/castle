@@ -89,6 +89,13 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
 /** And by its lamps, after its furniture. */
 const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'a tall candlestick'], ['Wall torch', 'a torch']];
 
+/** Every name and landmark a room can have, every thing it can be known by, and every mark by a way out: what Fox has to have recorded (tools/narrator/). */
+export const EVERY_WORD = {
+  rooms: [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].map(({ name, landmark }) => ({ name, landmark })),
+  sights: [...SIGHTS, ...LIT].map(([, words]) => words).concat('a window'),
+  get marks() { return Object.values(MARKS); },
+};
+
 /** What is worth naming on the way. */
 const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'cellar', 'corridor']);
 

@@ -11,8 +11,24 @@ export function stepOf({ beat, at, room, mood, visits }: Guiding, height: number
   return [beat, at, room ?? '', room ? visits[room] ?? 0 : 0, mood === 'climb' || mood === 'wrong' ? mood : '', floor].join(' ');
 }
 
+/**
+ * A guide's line for the ear of someone walking: a room is crossed in two seconds, and the whole line takes four. A way out
+ * close by is only which and where, for it is taken before where it leads could be said; a stair, how far; its floors
+ * are counted as they pass. The whole line is for one who stops, or asks. Empty for what has been said already.
+ */
+export function forTheEar(line: string): string {
+  return line
+    .replace(/Just here ahead: the ([^:,.]+), (?:out )?(?:into|onto) [^.]*\./, 'The $1 straight ahead.')
+    .replace(/Just here (?:ahead )?(on your (?:left|right)): the ([^:,.]+), (?:out )?(?:into|onto) [^.]*\./, 'The $2 $1.')
+    .replace(/Just here ahead: the ([^:,.]+), (up|down) ([^,.]+), to the [^.]*\./, 'The $1 straight ahead, $2 $3.')
+    .replace(/Just here (?:ahead )?(on your (?:left|right)): the ([^:,.]+), (up|down) ([^,.]+), to the [^.]*\./, 'The $2 $1, $3 $4.')
+    .replace(/^(?:Up|Down) [^:]+: [^.]*\.(?: (The steps begin [^,]+), and wind [^.]*\.)?/, (_, begins?: string) => (begins ? `${begins}.` : ''))
+    .replace(/^Nearly there: off at the next landing,[^.]*\./, 'Off at the next landing.')
+    .replace(/Off here, on the [^.]*\./, 'Off here.');
+}
+
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
-export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
+export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, brief: forTheEar(words), step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
 
 /** Over a cut to another of the crew. */
 export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, the ${who}…`, step: `cut to ${who}` });

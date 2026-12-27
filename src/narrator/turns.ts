@@ -4,6 +4,8 @@
 /** What there is to say now. */
 export interface ToSay {
   readonly words: string;
+  /** The same for one who is walking, if it can be shorter: said the first time. Empty, if there is nothing they need. */
+  readonly brief?: string;
   /** What the line is about: the same for as long as it is the same step, though "ahead on your left" becomes "just here". */
   readonly step: string;
   readonly isWrong?: boolean;
@@ -48,11 +50,12 @@ export function createTurns(): Turns {
       const { words, isWrong = false, still = 0 } = now;
       if (still < HESITATES[0]) again = 0;
       if (isAsked || (!isSaid && (isWrong || since >= SETTLES))) {
+        const first = isAsked ? words : now.brief ?? words;
         const when = isAsked || isWrong ? 'now' : 'after';
         [isAsked, isSaid] = [false, true];
         // Said this moment, it is not said again for a hesitation that has already begun.
         again = HESITATES.filter((after) => still >= after).length;
-        return { words, when };
+        return first ? { words: first, when } : undefined;
       }
       if (isSaid && !isSpeaking && again < HESITATES.length && still >= HESITATES[again]) {
         again++;

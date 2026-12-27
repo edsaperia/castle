@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { keyOf, phrasesOf } from '../src/narrator/phrases';
+import { forTheEar } from '../src/heist/spoken';
 import { createTurns, HESITATES, SETTLES, type ToSay } from '../src/narrator/turns';
 
 describe('a line’s phrases', () => {
@@ -58,10 +59,33 @@ describe('the narrator’s turns', () => {
     expect(turns.advance(0.1, { step: 'a', words: 'A.', still: 5.1 }, false)).toEqual({ words: 'A.', when: 'now' });
     expect(run(turns, 3, () => ({ step: 'a', words: 'A.', still: 6 }))).toEqual([]);
   });
+  it('says the brief line to one who walks, and the whole one when they stop or ask', () => {
+    const turns = createTurns();
+    const now = (still: number) => ({ step: 'a', words: 'The whole line.', brief: 'Brief.', still });
+    expect(run(turns, 6, (t) => now(t)).map(({ words }) => words)).toEqual(['Brief.', 'The whole line.']);
+    turns.ask();
+    expect(turns.advance(0.1, now(0), false)?.words).toBe('The whole line.');
+    expect(run(createTurns(), 4, () => ({ ...now(0), brief: '' }))).toEqual([]);
+  });
   it('says nothing while there is nothing to say, and an ask then is not kept', () => {
     const turns = createTurns();
     turns.ask();
     expect(turns.advance(0.1, undefined, false)).toBeUndefined();
     expect(turns.advance(0.1, { step: 'a', words: 'A.' }, false)).toBeUndefined();
   });
+});
+
+describe('a line for the ear', () => {
+  it.each([
+    ['Just here ahead: the door, into a corridor with a torch.', 'The door straight ahead.'],
+    ['Just here ahead on your right: the door by the green shield, out into a court.', 'The door by the green shield on your right.'],
+    ['Just here on your left: the spiral stair, down two floors, to the ground floor.', 'The spiral stair on your left, down two floors.'],
+    ['Up a spiral stair: one floor, to the first floor. The steps begin on your right, and wind up to the left.', 'The steps begin on your right.'],
+    ['Up a stair: one floor, to the third floor.', ''],
+    ['Nearly there: off at the next landing, on the third floor, by the door on your right as you come to it.', 'Off at the next landing.'],
+    ['Off here, on the first floor. Just here on your left: the door, into the games room.', 'Off here. The door on your left.'],
+    ['Not that way. Back through the door you came in by, into the great hall.', 'Not that way. Back through the door you came in by, into the great hall.'],
+    ['The door straight ahead, into the library.', 'The door straight ahead, into the library.'],
+    ['Keep going: one more, to the third floor.', 'Keep going: one more, to the third floor.'],
+  ])('of “%s”', (line, brief) => expect(forTheEar(line)).toBe(brief));
 });
