@@ -5,6 +5,8 @@ import { playShotOut } from './playShot.ts';
 interface Page { evaluate<T, A = undefined>(act: (asked: A) => T, asked?: A): Promise<T> }
 
 export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & Parameters<typeof playEvadeOut>[0]): Promise<void> {
+  // A barred door, before all, whatever the beat's own minigame is, by Mouse's own or from its barred side: the bar is lifted for as long as the button is held.
+  if (await page.evaluate(() => (window as any).castleChecks.minigames.playing?.meterName === 'Bar')) return walkTheWheel(page);
   // One of those that are being tried: it waits for the player, so it is left as anybody can who has had enough, by *Leave it*.
   const isRough = await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.isRough === true; });
   if (isRough) return leave(page);

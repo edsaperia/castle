@@ -183,6 +183,12 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 - **What is small on a table** is drawn only within 5 units, on at most two tables of a size.
 - Table candles have flames, but the room's own lamps give the light.
 
+## The kitchen's chimney
+
+A castle whose chimney smokes is a castle with somebody in it. Over the hearth of a castle's kitchen a tall stack of its white stone, with two pots, comes out of the roof (`src/castle/chimneys.ts`): its flue is taken to go up in the hearth's own wall. Where a bridge or a court is in the way it leans aside in its first storey, and goes up through the bay beside. It keeps clear of the spires and of the ropeway's windows. Each of the campaign's castles has one.
+
+Its smoke is one draw (`chimneySmoke.ts`), worked out on the graphics chip from the time: it rises, spreads and goes with the wind that the flags have, darker than a bright sky and paler than a dark one. Where a machine is on the hearth, it smokes as that flue draws ([MACHINES.md](MACHINES.md)).
+
 ## Age
 
 Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
@@ -245,7 +251,7 @@ A phone has no console, so the page says it itself.
 ## Known limits
 
 - On the build machine, which has four processor cores and draws without a graphics chip, the first castle of a visit takes about 3.5 s to make, and the next ones about 2 s. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
-- Fireplaces have no chimneys.
+- Fireplaces have no chimneys, but for the kitchen's.
 - The furnishings and the doors throw no shadows.
 - Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.
 - Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.

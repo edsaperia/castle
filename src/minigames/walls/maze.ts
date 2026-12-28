@@ -129,7 +129,7 @@ export function* findMaze(castle: Castle, from: readonly string[], to: readonly 
   return best?.maze;
 }
 
-export const parFor = ({ long, nodes, way }: Pick<Maze, 'long' | 'nodes' | 'way'>): number => Math.round(PAR.both + long / PAR.pace + PAR.each * turnsFrom({ nodes, way }, way[0], way[1]).length);
+export const parFor = ({ long, nodes, way, round }: Pick<Maze, 'long' | 'nodes' | 'way' | 'round'>): number => Math.round(PAR.both + long / PAR.pace + PAR.each * turnsFrom({ nodes, way }, way[0], way[1]).length + PAR.passer * WALLS[round].passers);
 
 function layMaze({ at }: WallsOfFloor, hole: Mousehole, way: { hole: Mousehole; corners: readonly Point[]; along: readonly HollowWall[] }, choices: number, deep: number, rng: () => number) {
   const nodes: { at: Point; kind: Node['kind']; links: number[] }[] = [];

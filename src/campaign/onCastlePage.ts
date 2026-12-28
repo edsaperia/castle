@@ -5,6 +5,7 @@ import { createHardness, type HardnessChoice } from '../heist/hardness';
 import type { HeistPlay } from '../heist/play';
 import type { Outcome } from '../tavern/narration';
 import { castleNamed, type CampaignCastle } from './castles';
+import { asksFirst, type UnderWay } from './leaveAsk';
 import { mapFrom } from './links';
 import { createRecord } from './record';
 import { setOutOf, verdictOn, type SetOut } from './verdict';
@@ -12,6 +13,7 @@ import { setOutOf, verdictOn, type SetOut } from './verdict';
 export interface CampaignPage {
   /** The cog's panel, which loses what would make another castle or the same one again, and gains the way to the map. */
   readonly panel: HTMLElement;
+  readonly underWay: UnderWay;
   /** The heist being played: asked for when it is needed, for it is made after this. */
   heist(): Pick<HeistPlay, 'plan' | 'clock' | 'end'> & { /** Whether the friend locked up there is free, once a heist can spring one. */ readonly story: { readonly headline: string; readonly freed?: boolean } | undefined };
 }
@@ -27,14 +29,14 @@ export interface CampaignHeist {
   home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; note?: string; choose(): void }[] };
 }
 
-/** The way back to the map in the cog's panel, before *New castle*. */
-export function offerMap(panel: HTMLElement, go: (address: string) => void = (address) => location.assign(address)): void {
+/** The way back to the map in the cog's panel, before *New castle*. While a heist is under way it asks first (leaveAsk.ts). */
+export function offerMap(panel: HTMLElement, underWay: UnderWay, go: (address: string) => void = (address) => location.assign(address)): void {
   const map = document.createElement('button');
   map.type = 'button';
   map.id = 'to-map';
   map.textContent = 'Back to the map';
-  map.addEventListener('click', () => go(mapFrom()));
   panel.querySelector('#new-castle')?.before(map);
+  asksFirst(panel, map, underWay, () => go(mapFrom()));
 }
 
 export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | 'setItem'>, page: CampaignPage, go: (address: string) => void = (address) => location.assign(address)): CampaignHeist | undefined {
@@ -46,7 +48,7 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
   hardness.set(castle.hardness);
   const toMap = () => go(mapFrom());
 
-  offerMap(page.panel, go);
+  offerMap(page.panel, page.underWay, go);
   // The same castle twice would be learnt by heart, and another kind of castle is for free play.
   for (const id of ['start-again', 'choose']) page.panel.querySelector<HTMLElement>(`#${id}`)?.toggleAttribute('hidden', true);
 
