@@ -107,7 +107,7 @@ const BLINKS = [1.8, 5.2] as const;
 /** Metres over the feet of the things that `take` and `take high` are made for. */
 const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
 /** Metres between the two that `hug high` and `hug low` are made for. */
-const MOST_BESIDE = 0.48;
+const MOST_BESIDE = 0.54;
 /** Metres over the feet of the helmets that `bonk` and `bonk high` are made for. */
 const [LOW_HELMET, HIGH_HELMET] = [1.2, 1.75];
 /** What it does on its wings, which each comes slowly over the last. */

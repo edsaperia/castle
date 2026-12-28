@@ -10,7 +10,7 @@ import { feelingOfGuards } from '../src/crew/storybook/ofGuards';
 import { createPerformer } from '../src/crew/storybook/performer';
 import { readModel } from '../src/crew/storybook/readModel';
 import type { Outfit } from '../src/crew/storybook/outfits';
-import { BARS_AHEAD, BONKS_FROM, HUG_APART, SCRUFF_AT, tallerBy } from '../src/crew/storybook/together';
+import { BARS_AHEAD, BONKS_FROM, HUG_APART, SCRUFF_AT, SHOULDERS, tallerBy } from '../src/crew/storybook/together';
 import { modelSource } from '../src/crew/storybook/source';
 import { placePlayer, type Player } from '../src/player/movement';
 
@@ -959,6 +959,12 @@ describe('two of the storybook crew hugging', () => {
   };
   const names = KNOWN.map(({ name }) => name);
   const pairs = names.flatMap((one, i) => names.slice(i).map((other) => [one, other] as const));
+  it.each(names)('knows how high the shoulders of the %s are', (name) => {
+    let up = 0;
+    dressed(name).figure.object.updateMatrixWorld(true);
+    dressed(name).figure.object.traverse((part) => { if (part.name === 'armL') up = part.getWorldPosition(new THREE.Vector3()).y * 2; });
+    expect(Math.abs(up - SHOULDERS[name])).toBeLessThan(0.015);
+  });
   it.each(pairs)('%s and %s are breast to breast, cheek by cheek, and as high as each other', (one, other) => {
     const both = [dressed(one), dressed(other)].map(({ animal, figure }, i) => {
       const [name, friend] = i === 0 ? [one, other] : [other, one];
@@ -976,7 +982,7 @@ describe('two of the storybook crew hugging', () => {
     expect(Math.hypot(a.chest.x - b.chest.x, a.chest.z - b.chest.z)).toBeLessThan(0.45);
     // Their necks pass one another.
     expect(Math.abs(a.head.x - b.head.x)).toBeGreaterThan(0.15);
-    // Of up to 0.48 m between them, so much is left.
+    // Of up to 0.54 m between them, so much is left.
     expect(Math.abs(a.shoulder.y - b.shoulder.y)).toBeLessThan(0.2);
   });
 });
