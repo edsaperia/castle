@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed, CASTLES } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
-import { climbWindowOf, dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import type { HeistStop } from '../src/heist/ask';
@@ -139,14 +139,15 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
   });
 
-  it('has the tower’s table across the floor from the door that one comes in by', () => {
-    // Seed 3's had stood 4 m from it, beside the door.
-    const { source, room } = [...nameRooms(dressCastle(heistPlan('belfry-crag', 3))).values()].find(({ name }) => name === 'bell tower')!;
-    const plan = heistPlan('belfry-crag', 3);
-    const cells = plan.rooms.find(({ id }) => id === room)!.cells;
-    const { way } = climbWindowOf(plan)!;
-    const inside = way.findIndex(({ cell, floor }) => floor === 2 && cells.includes(cell));
-    const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.includes(way[inside].cell) && between.includes(way[inside - 1].cell))!;
+  it.each([1, 5, 8])('has the tower’s table across the floor from the door that one comes in by: seed %i', (seed) => {
+    const plan = heistPlan('belfry-crag', seed);
+    const { source, room } = [...nameRooms(dressCastle(plan)).values()].find(({ name }) => name === 'bell tower')!;
+    const { stops, ways } = plan.critical!;
+    const way = ways.find(({ asked }) => asked.to === stops.find((stop) => stop.given && stop.room === room)!.asked.id)!;
+    const cellsOf = (id: string) => plan.rooms.find((one) => one.id === id)!.cells;
+    const [before, own] = [cellsOf(way.given ? way.rooms.at(-2)! : ''), cellsOf(room)];
+    const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.some((cell) => own.includes(cell)) && between.some((cell) => before.includes(cell)))!;
+    // It had stood 4 m from it, beside the door.
     expect(2 * Math.hypot(source!.at.x - (ax + bx) / 2, -source!.at.z - (ay + by) / 2)).toBeGreaterThan(8);
   });
 });

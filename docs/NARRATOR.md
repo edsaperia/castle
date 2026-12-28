@@ -32,7 +32,7 @@ A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mou
 
 Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on the left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on the left* (`keysFor` in `pack.ts`).
 
-All of them are in one file, `src/narrator/recordings.pack` (some 1,060 phrases and 52 lines of the crew’s own, 5.9 MB): a list, then MP3s one after another. It is fetched when the castle can be walked in, never before, and kept for playing offline with the rest of the site. Each phrase is opened when it is first said, and the last 60 are kept open.
+They are in two files, each a list and then MP3s one after another: `src/narrator/recordings.pack`, what every heist may need in its first minutes, with the crew’s own lines (some 370 phrases and 52 lines), and `seldom.pack`, what is said late, or in only some castles, or as one minigame begins (some 730). The first is fetched when the castle can be walked in, never before, and the second as soon as that has come; both are kept for playing offline with the rest of the site. Each is to stay under 6 MB. Which phrase goes where is worked out from the lines of many castles (`seldomOf` in `tools/narrator/choose.ts`). Each phrase is opened when it is first said, and the last 60 are kept open.
 
 ## Making the recordings
 

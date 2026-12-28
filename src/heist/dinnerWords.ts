@@ -6,4 +6,4 @@ import { NAMES } from './crewNames';
 export const dinnerDoes = (who: CrewName, forWho: CrewName): string =>
   `gets the dinner going, ${who === forWho ? 'to slip by behind it' : `so that ${forWho === 'fox' ? 'I' : NAMES[forWho]} can slip by behind it`}`;
 /** Said in the kitchen, for as long as the machine stands still. */
-export const LEVER_LINE = 'Pull the lever by the hearth.';
+export const LEVER_LINE = 'We pull the lever by the hearth.';
