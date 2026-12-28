@@ -9,12 +9,15 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, standLift } from '../src/castle/machines/lift';
 import { standBeside } from '../src/castle/rideShot';
 import { settle } from '../src/castle/wish';
+import { GUARDS } from '../src/guards/tuning';
 import type { NavGraph } from '../src/guards/navigation';
 import { LIFT_GOES } from '../src/heist/liftLink';
 import type { Beat, Plan } from '../src/heist/plan';
 import { asLiftSets, guardOnStairs, meetsGuard } from '../src/heist/stairGuard';
 import { startEvade } from '../src/minigames/evade/evade';
-import { lengthOf } from '../src/minigames/evade/round';
+import { lengthOf, poseAt } from '../src/minigames/evade/round';
+import { EVADE } from '../src/minigames/evade/measures';
+import { isClearIn } from '../src/minigames/evade/sight';
 import { taskOf } from '../src/minigames/evade/words';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import type { Level } from '../src/player/level';
@@ -32,6 +35,21 @@ describe.each([['owlscar', 7, 2], ['owlscar', 10, 2], ['owlscar', 14, 2], ['owls
   beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);
   const passing = (): Beat[] => plan.beats.filter(({ onStairs }) => onStairs);
   const watch = () => passing()[0].onStairs!.watch;
+  /** Whether he notices whoever goes straight up, so many seconds after it opens. */
+  const isNoticed = (after: number): boolean => {
+    const { straight } = watch();
+    const run = startEvade(watch(), level);
+    const isUnsure = () => run.happenings.some(({ kind }) => kind === 'unsure');
+    let gone = 0;
+    for (let t = 0; t < 60 && !run.result && !isUnsure(); t += 1 / 60) {
+      const { x, z, yaw } = run.player;
+      while (gone < straight.length - 1 && Math.hypot(straight[gone].x - x, straight[gone].z - z) < 0.2) gone++;
+      const [dx, dz] = t < after ? [0, 0] : [straight[gone].x - x, straight[gone].z - z];
+      const far = Math.hypot(dx, dz) || 1;
+      run.tick(1 / 60, { ...NOTHING_ASKED, right: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / far, up: (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / far });
+    }
+    return isUnsure();
+  };
 
   it('is met by those who go up that stairwell, the same one by all of them, and by nobody in the first round', () => {
     expect(passing()).toHaveLength(times);
@@ -54,6 +72,16 @@ describe.each([['owlscar', 7, 2], ['owlscar', 10, 2], ['owlscar', 14, 2], ['owls
     expect(period).toBeCloseTo(lengthOf(guards[0]), 6);
   });
 
+  it('comes in to be seen as it opens with a look up at him, and is there for whoever walks straight on', () => {
+    const { guards: [guard], glance, begins } = watch();
+    expect(glance.hasGuard).toBe(true);
+    for (const k of [0.75, 1]) {
+      const { x, y, z } = poseAt(guard, begins + k * EVADE.looksFor);
+      expect(isClearIn(level)(glance, { x, y: y + GUARDS.eyeHeight, z })).toBe(true);
+    }
+    expect(isNoticed(EVADE.looksFor)).toBe(true);
+  });
+
   it('is got past unseen by the way that was found, half a second late as well', () => {
     for (const late of [0, 0.5]) {
       const run = playEvade(startEvade(watch(), level), late);
@@ -63,19 +91,7 @@ describe.each([['owlscar', 7, 2], ['owlscar', 10, 2], ['owlscar', 14, 2], ['owls
   });
 
   it('notices whoever goes straight up without a thought, at a third of all moments or more', () => {
-    const { straight, period } = watch();
-    const noticed = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((k) => {
-      const run = startEvade(watch(), level);
-      let gone = 0;
-      for (let t = 0; t < 60 && !run.result && !run.happenings.some(({ kind }) => kind === 'unsure'); t += 1 / 60) {
-        const { x, z, yaw } = run.player;
-        while (gone < straight.length - 1 && Math.hypot(straight[gone].x - x, straight[gone].z - z) < 0.2) gone++;
-        const [dx, dz] = t < 3 + (k * period) / 9 ? [0, 0] : [straight[gone].x - x, straight[gone].z - z];
-        const far = Math.hypot(dx, dz) || 1;
-        run.tick(1 / 60, { ...NOTHING_ASKED, right: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / far, up: (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / far });
-      }
-      return run.happenings.some(({ kind }) => kind === 'unsure');
-    });
+    const noticed = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((k) => isNoticed(3 + (k * watch().period) / 9));
     expect(noticed.length).toBeGreaterThanOrEqual(3);
   });
 

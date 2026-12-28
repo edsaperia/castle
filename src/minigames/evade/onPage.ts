@@ -223,7 +223,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         ...guardEars(seconds, run.guards, { x, y, z }).map((one) => heardBehind(one, run.player)),
       ];
     },
-    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking, watch.isOnStair)).draw(run, seconds); },
     dispose() {
       globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();

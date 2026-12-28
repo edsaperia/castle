@@ -5,6 +5,7 @@ import type { GuardBody } from '../../guards/guards';
 import { facing, type Cone } from '../../guards/senses';
 import { sightShapeOf } from '../../guards/sightShape';
 import type { Level } from '../../player/level';
+import { GUARDS } from '../../guards/tuning';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 
@@ -41,8 +42,11 @@ export function sightBrightness(share: number): number {
   return LIT.near + (LIT.far - LIT.near) * (share / RINGS[6]);
 }
 
-/** `heard` is as near as a walk is heard, which is the faint pool round his feet. */
-export function createLanternLight({ group }: MinigameStage, level: Level, count: number, heard: number): LanternLight {
+/** On stairs: how high his eyes are, how far under his feet a step may be for his light to lie on it, how high a body on it is that he would see, and the drop between two corners over which it is not stretched. */
+const [EYES, DEEP, LOW, DROP] = [GUARDS.eyeHeight, metres(5), metres(0.5), metres(0.45)];
+
+/** `heard` is as near as a walk is heard, which is the faint pool round his feet. With `isOnStair` it lies on the steps that he sees from his landing, and there is none in the air past its edge. */
+export function createLanternLight({ group }: MinigameStage, level: Level, count: number, heard: number, isOnStair = false): LanternLight {
   const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** Two fans for each guard: ahead of him, and round his feet. */
   const fans = Array.from({ length: count }).flatMap(() => [{ halfAngle: 0, reach: 0, edge: true }, { halfAngle: Math.PI, reach: heard, edge: false }]).map((shape) => {
@@ -50,21 +54,23 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(corners * 3), 3).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(corners * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    geometry.setIndex(Array.from({ length: ACROSS * (RINGS.length - 1) }, (_, k) => {
+    const whole = Array.from({ length: ACROSS * (RINGS.length - 1) }, (_, k) => {
       const [i, j] = [k % ACROSS, Math.floor(k / ACROSS)];
       const [a, b, c, d] = [j * (ACROSS + 1) + i, j * (ACROSS + 1) + i + 1, (j + 1) * (ACROSS + 1) + i, (j + 1) * (ACROSS + 1) + i + 1];
       return [a, b, c, b, d, c];
-    }).flat());
+    }).flat();
+    geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(whole), 1));
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.renderOrder = 1;
     group.add(mesh);
-    return { ...shape, geometry, mesh };
+    return { ...shape, geometry, mesh, whole, heights: new Array<number | undefined>(corners) };
   });
   const colour = new THREE.Color();
   let flicker = 0;
 
   function lay(fan: (typeof fans)[number], body: GuardBody) {
+    const { heights } = fan;
     const [position, tint] = [fan.geometry.getAttribute('position'), fan.geometry.getAttribute('color')] as THREE.BufferAttribute[];
     const sight = sightShapeOf(body, fan);
     // It begins to turn as soon as he has any sight of them, before he knows it himself, and grows brighter.
@@ -84,7 +90,8 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
         const k = i + j * (ACROSS + 1);
         const out = share * fan.reach;
         const at = Math.min(out, far);
-        position.setXYZ(k, body.x + x * at, body.y + OVER, body.z + z * at);
+        const y = heights[k] = isOnStair ? underAt(body, body.x + x * at, body.z + z * at) : body.y;
+        position.setXYZ(k, body.x + x * at, (y ?? body.y) + OVER, body.z + z * at);
         // Stopped by stone short of its end, it lights the foot of what stops it, and has no rim.
         const isStopped = far < fan.reach;
         const lit = fan.edge ? (isStopped ? sightBrightness(Math.min(at / fan.reach, RINGS[6])) : sightBrightness(share)) : 0.07 * Math.max(0, 1 - share);
@@ -92,7 +99,30 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
         tint.setXYZ(k, colour.r * bright, colour.g * bright, colour.b * bright);
       });
     }
+    if (isOnStair) dropEdges(fan);
     position.needsUpdate = tint.needsUpdate = true;
+  }
+
+  /** The step under a place that his light falls on, from his landing: none where nothing is, or what is there is hidden from him by the landing's edge. */
+  function underAt(body: GuardBody, x: number, z: number): number | undefined {
+    const y = level.surfaceBelow(x, z, body.y + LOW, body.y - DEEP);
+    if (y === undefined || y > body.y - DROP) return y;
+    const [dx, dy, dz] = [x - body.x, y + LOW - body.y - EYES, z - body.z];
+    const far = Math.hypot(dx, dy, dz);
+    return level.cast?.(body.x, body.y + EYES, body.z, dx / far, dy / far, dz / far, far) ? undefined : y;
+  }
+
+  /** Leaves out what would hang between two steps far apart, or over nothing. */
+  function dropEdges({ geometry, whole, heights }: (typeof fans)[number]) {
+    const index = geometry.getIndex()!;
+    let kept = 0;
+    for (let i = 0; i < whole.length; i += 3) {
+      const own = [0, 1, 2].map((k) => heights[whole[i + k]] ?? NaN);
+      if (!(Math.max(...own) - Math.min(...own) < DROP)) continue;
+      for (let k = 0; k < 3; k++) index.setX(kept++, whole[i + k]);
+    }
+    geometry.setDrawRange(0, kept);
+    index.needsUpdate = true;
   }
 
   return {

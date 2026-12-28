@@ -512,15 +512,19 @@ export function* watchOn(level: Level, round: Round, seed: number, id: string, {
     let opens: Opens | undefined;
     let alone: Opens | undefined;
     for (const isTurning of [false, true]) for (let m = 0; m < moments && !opens; m++) {
-      if (!isEasy && Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
+      if (!isEasy && Array.from({ length: (isOnStair ? 1 : waits) + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
       // For a look that is chosen for what it shows, a moment more to either side as well.
       const isSure = isEasy || isCaught[(m + looks - 1 + moments) % moments] && isCaught[(m + looks + waits + 1) % moments];
       const about = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => guards.map((guard) => poseAt(guard, m * beat + k * EVADE.looksFor)));
       if (isOnStair) {
-        // From where one begins, up at his landing, for there is only one way on from it.
+        // From where one begins, up at his landing, for there is only one way on from it: as he comes in to it, if there is such a moment. Then there is less to wait for at first, and more to see.
         const eye = { x: spots[start].x, y: spots[start].y + metres(1.9), z: spots[start].z };
-        opens = { m, glance: { ...eye, yaw: yawTowards(eye, guards[0].posts[0]) } };
-        break;
+        const [landing] = guards[0].posts;
+        const hasGuard = about.slice(-2).every((at) => isClear(eye, { x: at.x, y: at.y + tuning.eyeHeight, z: at.z }));
+        const own = { m, glance: { ...eye, yaw: yawTowards(eye, landing), ...(hasGuard && { hasGuard }) } };
+        if (hasGuard) opens = own;
+        else alone ??= own;
+        continue;
       }
       for (const { eye, isIn, isPlain } of views) {
         // From a doorway into it only to turn from him to the way out.
