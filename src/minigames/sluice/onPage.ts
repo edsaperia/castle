@@ -2,7 +2,6 @@
 // a hand wheel beside the millstones, on a catch. She hauls it up off that, a heave at a time, and as the river has it with all
 // its weight she lets go: it drops, and the wheel outside, the stones and the hoist stand still one after another.
 import type { OpenCastle } from '../../castle/createCastle';
-import { isBeforeVault } from '../../castle/wetCellar';
 import type { MachineRun } from '../../machines/run';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
@@ -102,10 +101,10 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun, isBe
 }
 
 /** A place found beforehand, on Dog's way. */
-export interface LaidSluice { readonly place: SluicePlace; readonly round: Round; readonly seed: number; /** For the plan's own words. */ readonly isBeforeVault?: boolean }
-const begun = ({ dressed }: OpenCastle, { place, round, seed }: LaidSluice) => {
+export interface LaidSluice { readonly place: SluicePlace; readonly round: Round; readonly seed: number; /** In a heist that goes to the vault behind the mill's water, which is what it is for. */ readonly isBeforeVault?: boolean }
+const begun = ({ dressed }: OpenCastle, { place, round, seed, isBeforeVault }: LaidSluice) => {
   const mill = millIn(dressed);
-  return mill && stopping(place, startTug(round, seed), mill, isBeforeVault(dressed.plan));
+  return mill && stopping(place, startTug(round, seed), mill, isBeforeVault);
 };
 
 export const sluice: Minigame = {

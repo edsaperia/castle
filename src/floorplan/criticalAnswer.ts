@@ -308,7 +308,9 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const first = bridge ?? passing ?? (through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id));
     const lacking = without.length ? { without } : {};
     if (!first) return not('There is no way between the two but through the top room.');
-    if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
+    // A strongroom is as far as it is: the heist ends there however many rooms that is.
+    const isToVault = asked.stops.find(({ id }) => id === way.to)!.purpose === 'strongroom';
+    if (first.passed > way.mostRooms && !isToVault) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
     // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon or
     // a strongroom is wherever the castle has it.
     const isJail = [way.from, way.to].some((id) => ['dungeon', 'strongroom'].includes(asked.stops.find((stop) => stop.id === id)!.purpose));
@@ -343,11 +345,12 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const passage = plan.recipe.shortWalks && plan.recipe.frees !== null ? under?.room : undefined;
     const lastOf = new Map<string, CriticalStop>();
     for (const stop of asked.stops) if (stop.round !== undefined && found.has(stop.id)) lastOf.set(`${stop.who} ${stop.round}`, stop);
-    return [...lastOf.values()].map(({ id, who, round }) => {
+    return [...lastOf.values()].flatMap(({ id, who, round }) => {
       const from = found.get(id)!.id;
       const outs = [{ by: 'gate' as const, room: gateHall.id }, ...places.filter((one) => one.by === 'over the wall' || one.who === who), ...(passage ? [{ by: 'underneath' as const, room: passage }] : [])]
         .flatMap(({ by, room }) => { const way = graph.wayOut(from, room); return way ? [{ who, round: round!, from: id, by, ...way }] : []; });
-      return outs.reduce((least, one) => (one.passed < least.passed ? one : least));
+      // None from where nobody can get to.
+      return outs.length ? [outs.reduce((least, one) => (one.passed < least.passed ? one : least))] : [];
     });
   }
 

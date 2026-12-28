@@ -7,6 +7,7 @@ import type { Point } from '../grid/grid';
 import { createRng, type Rng } from '../rng';
 import { MOTIONS, type Motion } from '../symmetry/symmetry';
 import { findCrossings } from './crossings';
+import { withoutTheCrown } from './dungeon';
 import { findWayUnder } from './wayUnder';
 import { isWayThrough, type FloorPlan, type LightWell, type Opening, type Room, type RoomKind, type Route, type Spot, type Stair, type SunkenHall, type WetCellar } from './floorPlan';
 
@@ -136,6 +137,14 @@ class Digger {
       && !this.routes.some((route) => route.some(({ floor, cell }) => floor === 1 && (cell === head || cell === foot)));
   }
 
+  /** Whether its head is come to from a door of the room, past what stands in it. */
+  private isComeTo(room: Room, { before, head, foot }: Shaft, busy: ReadonlySet<string>): boolean {
+    const free = new Set(room.cells.filter((cell) => cell !== head && cell !== foot && !busy.has(cell)));
+    const seen = new Set([before]);
+    for (const here of seen) for (const { id } of this.beside.get(here)!) if (free.has(id)) seen.add(id);
+    return [...seen].some((cell) => this.waysThrough(1, cell).length > 0);
+  }
+
   digBy(by: Room, busy: ReadonlySet<string>, hidesVault: boolean): FloorPlan {
     this.motions = MOTIONS.none;
     const own = new Set(by.cells);
@@ -147,8 +156,11 @@ class Digger {
       const shaft = foot && after ? { before, head, foot, after } : undefined;
       return shaft && this.canSinkIn(by, shaft, busy) ? [shaft] : [];
     }));
-    const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
-    const shafts = [...inside, ...beside];
+    // Never from a part of the castle that nothing leads to, as now and then there is one.
+    const reached = withoutTheCrown(this.plan);
+    const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && reached.has(this.in(1, before)!.id) && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
+    const [open, behind] = [true, false].map((isOpen) => inside.filter((shaft) => this.isComeTo(by, shaft, busy) === isOpen));
+    const shafts = [...open, ...beside, ...behind];
     this.sinksIn = by.id;
     for (const shaft of shafts) {
       const taken = [shaft.head, shaft.foot];

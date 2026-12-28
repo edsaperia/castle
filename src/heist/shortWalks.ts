@@ -42,7 +42,7 @@ export function walksIn(plan: FloorPlan): Walks {
   for (const stop of stops) {
     if (!stop.given || stop.asked.wayIn || !from.length) continue;
     const to = new Set(foot.cellsOf(stop.room));
-    const isCrown = stop.asked.purpose === 'crown room';
+    const isCrown = stop.asked.purpose === 'crown room' || stop.asked.purpose === 'strongroom';
     const way = foot.way(from, to, isCrown ? undefined : crown);
     if (!way) continue;
     let again = 0;
