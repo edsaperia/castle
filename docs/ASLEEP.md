@@ -2,14 +2,16 @@
 
 Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense to heist during the day if the inhabitants are nocturnal! I assume the bedrooms will have curtains drawn in these cases."). Where the house sleeps by day, a few of them are asleep in their bedchambers, behind drawn curtains, and the rest of the castle is full of daylight. Whoever creeps by is never heard. Nobody asleep is ever hurt, carried off or searched.
 
-**Which castles:** a recipe with `asleep: 'by day'`. None in the campaign has it yet. To look at it in one that has not: `?castle=belfry-crag&asleep=by+day&time=afternoon`. So far only the bats (`house: 'dangle'`) have sleepers.
+**Which castles:** a recipe with `asleep: 'by day'`: Belfry Crag, in the afternoon, for the day ends with its bell at dusk. So far only the bats (`house: 'dangle'`) have sleepers.
 
 ## What there is
-- **Who** (`sleepersIn`, `src/castle/sleepers.ts`): three in a castle (`ASLEEP.most`), each in a room with a proper bed and with windows that a curtain can be drawn over. Rooms that a heist's crew have something to do in come first. The bats hang from a bar on two chains under the ceiling, as near to their bed as there is room for, clear of the walls, the open doors, the lamps, and anything over 1 m tall.
+- **Who** (`sleepersIn`, `src/castle/sleepers.ts`): two or three in a castle (`ASLEEP`), each in a room with a proper bed. The best bedchamber that the heist is sent to comes first, then other rooms on its way. A room with a way straight into the open has one only if there would be fewer than two without it, and one with an open window never. The bats hang from a bar on two chains under the ceiling, as near to their bed as there is room for, clear of the walls, the open doors, the lamps, and anything over 1 m tall.
 - **Curtains** (`src/props/curtains.ts`): red velvet over every window of those rooms, 5 cm apart in the middle, for a line of daylight. They are props, so they are lit where they hang; nobody bumps into them. `isCurtained` on a window lets 5% of its light into the room (`ASLEEP.letsIn`), and a shaft of sun only as wide as the line.
 - **Nothing burns there** (`createSnuffed`): no candle and no torch, not even once the castle's lights are all lit again, and a fire is banked to 30%.
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
-- The plan, the furniture and the windows are the same as without.
+- **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow.
+- **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for one of the castle's own things (`HOARDS`, `loot.ts`) on its vanity: the reliquary or the silver hand bell. In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room.
+- Without a heist, the plan, the furniture and the windows are the same as in a castle where nobody sleeps.
 
 ## Waking them
 They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in another place: `createGaoler` with a way of sleeping, `HOW_ASLEEP` in `src/guards/gaoler.ts`.
@@ -18,9 +20,13 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 |---|---|---|---|
 | `seated` | on a stool, head on the table | his own movement | sits up |
 | `lying` | flat on their back | turns to and fro | gets up beside themselves, and drops off again |
+| `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
-A run is heard from 9 m and a walk from 3.5 m; creeping never. A crash near by counts too (`heist-noise`). They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. Their snoring is heard from as far as the gaoler's. `asleepIn(dressed)` in `src/guards/live.ts` is who they are, for whoever wants to listen to them or wake them.
+A run is heard from 9 m and a walk from 3.5 m; creeping never. A crash near by counts too (`heist-noise`). They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. 
+**Daylight wakes them too** (`stirCurtains`, `lightSleeper.ts`): whoever moves within 75 cm of a drawn curtain, creeping or not, brushes it; it swings for 1.6 s, the day blazes in, and that rouses them. One touch has them stir, and more of them wake. It is told once: *Mind the curtains. It is the day that wakes this one.*
+
+Their snoring is heard from as far as the gaoler's. `asleepIn(dressed)` in `src/guards/live.ts` is who they are, for whoever wants to listen to them or wake them.
 
 ## Putting one somewhere else
 Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`:
@@ -33,4 +39,4 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 
 ## Checks
 - `test/asleep.test.ts`: how each stirs, wakes and drops off, and that each house has the movements; three castles by day, and the same castles otherwise.
-- `node test/browser/asleep.ts [folder]`: in the page, whoever creeps is not heard, and whoever runs costs 12 s.
+- `node test/browser/asleep.ts [folder]`: in the page, whoever creeps is not heard, whoever runs costs 12 s, and a curtain brushed past has one stir.

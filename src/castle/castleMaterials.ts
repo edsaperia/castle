@@ -36,7 +36,7 @@ export function createCastleMaterials(library: MaterialLibrary, plants: Uint8Arr
   const leaves = lightByCorner(cutOut(climbers, CLIMBER_SHEET, 'Climbers'), light);
   made.set('Climbers', leaves);
   made.set('Rain streaks', streakMaterial(weather));
-  const water = flowing(lightByCorner(new THREE.MeshLambertMaterial(), light));
+  const water = flowing(lightByCorner(new THREE.MeshLambertMaterial(), light, false));
   made.set('Water', water.material);
   const inBloom = flowerMaterial('summer', flowers);
   made.set('Flowers', sameOnBothSides(lightByCorner(inBloom, light)));

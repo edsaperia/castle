@@ -12,6 +12,7 @@ import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { placeAll } from './heist/farPart';
+import { withSomething } from './heist/fuller';
 import { withLift } from './heist/liftLink';
 import { withSet } from './heist/sets';
 import { wayInWindow } from './heist/wayInWindow';
@@ -60,7 +61,8 @@ function show(seed: number) {
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
     const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight.value, dressed), { dressed, level });
-    const lifted = withSet(withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level), dressed, graph);
+    const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
+    const lifted = withSet(withSomething(withLift(linked, guide, dressed, level), guide, level), dressed, graph);
     const placing = placeAll(lifted, dressed, level, names, graph);
     let placed = placing.next();
     while (!placed.done) placed = placing.next();

@@ -57,7 +57,7 @@ describe('what a phone has to hold', () => {
   const megabytes = (names: readonly EffectName[]) => names.reduce((sum, name) => sum + Array.from({ length: VERSIONS[name] }, (_, k) => effect(name, k).length * 4).reduce((a, b) => a + b, 0), 0) / 1e6;
 
   it('is each sound in one group, but for those that machines borrow, and under 5 MB of those that every castle has', () => {
-    const groups = (['always', 'minigames', 'guards', 'storm', 'clatter', 'machines'] as const).map(effectsIn);
+    const groups = (['always', 'minigames', 'guards', 'storm', 'clatter', 'hunt', 'machines'] as const).map(effectsIn);
     const houses = HOUSE_NAMES.flatMap((house) => effectsIn(`guards of ${house}`));
     const machinery = groups.pop()!;
     const others = [...groups.flat(), ...houses];
@@ -65,7 +65,8 @@ describe('what a phone has to hold', () => {
     expect([...borrowed].sort()).toEqual(['armour clinks', 'armour lands', 'lid rings', 'sack lands', 'stone lands']);
     expect([...others, ...machinery.filter((name) => !borrowed.includes(name))].sort()).toEqual([...NAMES].sort());
     expect(megabytes(machinery)).toBeLessThan(2);
-    const [always, minigames, guards, storm, clatter] = groups.map(megabytes);
+    const [always, minigames, guards, storm, clatter, hunt] = groups.map(megabytes);
+    expect(hunt).toBeLessThan(0.5);
     expect(always).toBeLessThan(5);
     expect(minigames).toBeLessThan(3);
     expect(guards).toBeLessThan(1.5);

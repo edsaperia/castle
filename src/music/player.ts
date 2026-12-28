@@ -5,7 +5,7 @@ import { BAND, playerOf } from './band';
 import { fromDecibels, MASTER } from './levels';
 import { secondsAt, soundKey, type Performance, type Played, type Sound } from './perform';
 import type { RoomWanted, SoundsMade, SoundsWanted } from './soundWorker';
-import { createSpeaker, type Speaker, type SpeakerOptions } from '../sounds/speaker';
+import { createSpeaker, type Speaker } from '../sounds/speaker';
 import { stepsPerBar, type InstrumentName } from './theme';
 
 /** A bar of one of the performances of a programme. */
@@ -91,12 +91,12 @@ const PATIENCE = 0.6;
 /** Sounds are made at this rate, whatever the browser's own is, so that they can be made before it is known. */
 const RATE = 48000;
 
-export interface PlayerOptions extends SpeakerOptions {
+export interface PlayerOptions {
   /** The way out to share with the page's other sounds; its own, if none is given. */
   readonly speaker?: Speaker;
 }
 
-export function createMusicPlayer({ onSilent, speaker = createSpeaker({ onSilent }) }: PlayerOptions = {}): MusicPlayer {
+export function createMusicPlayer({ speaker = createSpeaker() }: PlayerOptions = {}): MusicPlayer {
   let context: AudioContext | undefined;
   let master: GainNode;
   let toRoom: GainNode;

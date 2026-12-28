@@ -10,13 +10,17 @@ import type { Footprint } from './footprint';
 import { frameOf } from './halfWall';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Lamp } from './lamps';
-import type { Storeys } from './storeys';
+import { isBuilt, type Storeys } from './storeys';
 
 export const ASLEEP = {
   /** So many rooms of a castle have somebody asleep in them. */
   most: 3,
+  /** And so many at least, where there are beds for them. */
+  least: 2,
   /** How much of the day still gets in where the curtains are drawn. */
   letsIn: 0.05,
+  /** And how much of all the light that gets in there, by the doors too, is left: the day is so much lighter everywhere else (`DAY_INDOORS`). */
+  dark: 0.22,
   /** Clear of walls and of what is taller than `under` round where one hangs: their ears are over the rest. */
   clear: metres(0.62),
   under: metres(1),
@@ -27,7 +31,7 @@ export const ASLEEP = {
 } as const;
 
 /** Where one hangs: the place on the floor under the middle of its bar, facing the way they do, in plan coordinates and a height. */
-export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a bed or a floor, or on a stool at a table. */ readonly how: keyof typeof HOW_ASLEEP }
+export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a bed or a floor, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP }
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
@@ -45,6 +49,8 @@ interface Within {
   chance(name: string): number;
   /** Rooms that a heist's crew have something to do in come first. */
   readonly visited: ReadonlySet<string>;
+  /** And before all, the best bedchamber that it was asked for, where something lies to be taken. */
+  readonly bedside?: string;
 }
 
 /** Where in a room somebody could hang: from its ceiling, with nothing tall about them, and as near to a bed as can be. */
@@ -70,7 +76,7 @@ function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room
   return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(best.y - bed.at[1], best.x - bed.at[0]), how: 'hanging' };
 }
 const reachOf = ({ block }: Furnishing) => (block ? Math.hypot(block.width / 2, (block.to - block.from) / 2) : 0);
-function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
+export function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
   const [dx, dy] = [bx - ax, by - ay];
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(ax + dx * t - x, ay + dy * t - y);
@@ -78,14 +84,18 @@ function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
 
 /** The rooms with somebody asleep in them, and where: bedchambers with windows that can be drawn over, and all of a room's or none. */
 export function sleepersIn(own: Within): Sleeper[] {
-  const { storeys, windows, furnishings, chance, visited } = own;
+  const { storeys, windows, furnishings, chance, visited, bedside } = own;
   const beds = new Set(furnishings.pieces.flatMap((piece) => (BEDS.has(furnishings.models[piece.model].kind) ? [piece.room] : [])));
   return storeys.plan.rooms
-    .filter(({ id }) => beds.has(id) && windows.some(({ room }) => room === id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))
-    .map((room) => ({ room, by: (visited.has(room.id) ? 0 : 1) + chance(`asleep ${room.id}`) }))
+    // A room without a window is dark as it is.
+    .filter(({ id }) => beds.has(id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))
+    // A way straight into the open lets the day in, whatever is drawn: only where a heist is sent, or where there are too few without.
+    .map((room) => ({ room, isOpen: room.id !== bedside && storeys.plan.openings.some((way) => way.floor === room.floor && way.between.some((cell, k) => room.cells.includes(cell) && !isBuilt(storeys.at(room.floor, way.between[1 - k])))) }))
+    .map(({ room, isOpen }) => ({ room, isOpen, by: (isOpen ? 3 : room.id === bedside ? -1 : visited.has(room.id) ? 0 : 1) + chance(`asleep ${room.id}`) }))
     .sort((a, b) => a.by - b.by)
-    .flatMap(({ room }) => placeIn(own, room) ?? [])
-    .slice(0, ASLEEP.most);
+    .flatMap(({ room, isOpen }) => { const place = placeIn(own, room); return place ? [{ place, isOpen }] : []; })
+    .filter(({ isOpen }, i) => i < (isOpen ? ASLEEP.least : ASLEEP.most))
+    .map(({ place }) => place);
 }
 
 /** The curtains over the windows of those rooms, a model for each size. */

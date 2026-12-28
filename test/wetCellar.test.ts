@@ -23,7 +23,7 @@ import type { TugRun } from '../src/minigames/tug/tug';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 
-const recipe = (seed: number, wetCellar: number) => settle({ ...castleNamed('bearbridge')!.recipe, wetCellar }, seed);
+const recipe = (seed: number, wetCellar: number) => settle({ ...castleNamed('bearbridge')!.recipe, strongroom: 'none', wetCellar }, seed);
 
 describe.each([[1, true], [7, true], [6, false]] as const)('the wet cellar of Bearbridge, seed %i', (seed, isInMill) => {
   let [plan, without, dressed, level, run] = [] as unknown as [FloorPlan, FloorPlan, DressedCastle, Level, MachineRun];

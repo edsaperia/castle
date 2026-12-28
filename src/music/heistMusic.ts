@@ -32,6 +32,8 @@ export interface HeistToHear {
   readonly given?: number;
   /** Whether the countdown is running now. */
   readonly isCounting?: boolean;
+  /** Whether the plan is blown: then the chase goes on, through the guard's hand on the collar, until the picture stops. */
+  readonly isBlown?: boolean;
 }
 
 /** The last so many seconds of the countdown have a knock each, after the warning at ten. */
@@ -63,10 +65,12 @@ export function lateBy(left: number, given: number): number {
 }
 
 /** Where the heist has got to, for the music; nothing while there is no plan. */
-export function momentOf({ isOn, plan, clock, room, left, given }: HeistToHear): { readonly moment: Moment; readonly behind: number } | undefined {
+export function momentOf({ isOn, plan, clock, room, left, given, isBlown }: HeistToHear): { readonly moment: Moment; readonly behind: number } | undefined {
   if (!isOn || !plan?.beats.length) return undefined;
   const late = left === undefined ? behind(plan, clock) : lateBy(left, given ?? 0);
   if (clock.state === 'waiting') return { moment: 'road', behind: 0 };
+  // Blown, it is over in a few seconds, by the collar: the chase goes on till the picture stops dead, and it is no finale.
+  if (clock.state === 'done' && isBlown) return { moment: 'in play', behind: Math.max(late, HEIST.inHand) };
   if (clock.state === 'done') return { moment: 'done', behind: late };
   const last = plan.beats.length - 1;
   const isAtCrown = clock.state === 'running' && clock.beat === last && plan.beats[last].where.room === room;
@@ -125,7 +129,7 @@ export interface HeistMusic {
 }
 
 /** `air` is the tavern's fire and voices, which have the *Sounds* switch, not this one; `clock` gives the time in seconds. */
-export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer({ onSilent: 'quiet' }), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
+export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer(), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
   let settings = readSound(store, KEY);
   let isDucked = false;
   const volume = () => settings.volume * (isDucked ? UNDER_A_VOICE : 1);

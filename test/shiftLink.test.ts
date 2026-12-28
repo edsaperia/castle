@@ -45,7 +45,7 @@ function farToThem({ graph, plan, by }: Own): number {
 
 describe('the sacks that Dog shifts', () => {
   let own: Own;
-  firstCastleInHooks({ what: 'sacks that the other comes to soon', id: ID, has: (planned) => { const one = heistOf(planned); return one?.link && one; } }, (found) => { own = found; });
+  firstCastleInHooks({ what: 'sacks that the other comes to soon, but not where they set out from', id: ID, has: (planned) => { const one = heistOf(planned); return one?.link && farToThem(one) > 0 ? one : undefined; } }, (found) => { own = found; });
 
   it('are a link to whoever comes through after her, in the plan, as her goal, and where they come to it', () => {
     const { graph, names, plan, by } = own;

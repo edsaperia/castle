@@ -5,6 +5,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navig
 import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from '../../src/heist/batRope';
 import type { BatFlight } from '../../src/heist/batFlight';
 import { planFromAnswer, startsOf } from '../../src/heist/fromAnswer';
+import { withSomething } from '../../src/heist/fuller';
 import { withLift } from '../../src/heist/liftLink';
 import { placeAll } from '../../src/heist/farPart';
 import { withLinks } from '../../src/heist/links';
@@ -41,7 +42,7 @@ export function linkedPlan(dressed: DressedCastle, level: Level, graph: NavGraph
   const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight))!.plan, flight);
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
   const linked = withLinks(told, guide, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed));
-  return withSet(withLift(linked, guide, dressed, level), dressed, graph);
+  return withSet(withSomething(withLift(linked, guide, dressed, level), guide, level), dressed, graph);
 }
 
 /** The plan that a player has of a castle, by the same steps as the page (`play.ts`, `heistPage.ts`): told, linked, and with every scene in it. */

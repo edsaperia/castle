@@ -48,8 +48,8 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy', isGaolerLight: true,
     jobs: ['Belfry Crag. Mind the bells.', 'This is Belfry Crag. A long way down, so we go up.', 'Belfry Crag. They sleep upside down in there. Lightly.'],
-    recipe: { hoard: 'belfry-crag', house: 'dangle', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', machine: 'clock', towerRise: 4, shortWalks: 1, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
-    sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
+    recipe: { hoard: 'belfry-crag', house: 'dangle', asleep: 'by day', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', machine: 'clock', towerRise: 4, shortWalks: 1, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
+    sky: { season: 'autumn', weather: 'hazy', time: 'afternoon' },
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual', isGaolerLight: true,
@@ -66,12 +66,12 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual', isGaolerLight: true,
     jobs: ['Bearbridge. Everybody pays to cross it. Tonight it pays us.', 'This is Bearbridge. Big house, big paws, big pockets.', 'Bearbridge. They’re bears. We’re quiet.'],
-    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', machine: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
+    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', machine: 'mill', strongroom: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {
     id: 'owlscar', name: 'Owlscar', setting: 'across a gorge, in falling snow', hardness: 'hard', isGaolerLight: true,
-    jobs: ['Owlscar. Nobody’s ever done it. They’ve got owls on nights.', 'This is Owlscar. Snow, a gorge, and they see in the dark.', 'Owlscar. It’s colder than it looks, and it looks cold.'],
+    jobs: ['Owlscar. Nobody’s ever done it. An owl can hear snow land.', 'This is Owlscar. Snow, a gorge, and they see in the dark.', 'Owlscar. It’s colder than it looks, and it looks cold.'],
     recipe: { hoard: 'owlscar', highBridges: 1, crossings: 1, house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, shortWalks: 1, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', machine: 'lift', strongroom: 'clock', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
     sky: { season: 'winter', weather: 'snow', time: 'night' },
   },
@@ -79,7 +79,7 @@ export const CASTLES: readonly CampaignCastle[] = [
     // With all the grand things of the page's own recipe that two rings of walls leave space for.
     id: 'foxhall', name: 'Foxhall', setting: 'on a crag, within two rings of walls', hardness: 'hard', isGaolerLight: true,
     jobs: ['Okay. Foxhall. This is the big one.', 'Foxhall. I know the family. We’re not invited.', 'This is Foxhall. Two walls, seven floors, and my cousins.'],
-    recipe: { hoard: 'foxhall', house: 'swank', strongroom: 'family', shortWalks: 1, watches: 3, loot: 'everyRound', size: 28, grandFeature: 'stairwell', stairwells: 1, greatTowers: 2, magic: 0, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
+    recipe: { hoard: 'foxhall', house: 'swank', strongroom: 'family', shortWalks: 1, watches: 3, loot: 'everyRound', roomSizes: 'grand', size: 28, grandFeature: 'stairwell', stairwells: 1, greatTowers: 2, magic: 0, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
     sky: { season: 'autumn', weather: 'storm', time: 'night' },
   },
 ];
