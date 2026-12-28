@@ -13,7 +13,7 @@ from transformers import WhisperForConditionalGeneration, WhisperProcessor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS, FOLDER, *ONLY = sys.argv[1:]
-RATE, BATCH, TRIES = 24000, 8, 4
+RATE, TRIES = 24000, 4
 # Each voice's first recording is voices/<name>.flac: what it says, and what was asked for to make it.
 VOICES = json.load(open(f'{HERE}/voices/voices.json'))
 # Said beside somebody asleep.
@@ -45,8 +45,11 @@ def trimmed(sound):
     return np.tanh(own * 1.1) / 1.1
 
 torch.set_num_threads(int(os.environ.get('THREADS', os.cpu_count())))
-speaker = Qwen3TTSModel.from_pretrained(f'{MODELS}/Base', device_map='cpu', dtype=torch.bfloat16)
-listener, ear = WhisperProcessor.from_pretrained(f'{MODELS}/whisper'), WhisperForConditionalGeneration.from_pretrained(f'{MODELS}/whisper', dtype=torch.bfloat16)
+# In 16 bits, eight at a time, on a processor made for them; on any other they are slow, and 32 bits fill 16 GB with four.
+IS_QUICK = re.search('amx_bf16|avx512_bf16', open('/proc/cpuinfo').read())
+DTYPE, BATCH = (torch.bfloat16, 8) if IS_QUICK else (torch.float32, 4)
+speaker = Qwen3TTSModel.from_pretrained(f'{MODELS}/Base', device_map='cpu', dtype=DTYPE)
+listener, ear = WhisperProcessor.from_pretrained(f'{MODELS}/whisper'), WhisperForConditionalGeneration.from_pretrained(f'{MODELS}/whisper', dtype=DTYPE)
 voices = {who: speaker.create_voice_clone_prompt(ref_audio=sf.read(f'{HERE}/voices/{who}.flac'), ref_text=own['says']) for who, own in VOICES.items()}
 def who_of(phrase): return phrase.partition(': ')[0] if ': ' in phrase else 'fox'
 def line_of(phrase): return phrase.partition(': ')[2] or phrase
