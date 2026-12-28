@@ -324,7 +324,7 @@ Whoever a guard catches in a scene past the guards is led off, and another of th
 2. One beat more is put in the plan (`withBackup`; `isBackup`), before the one that was broken off: whoever would have come up behind him, or else the nearest to the jail, begins about 18 m from the cell. If they were there already, they come down behind the guard. The keys are on their hook again, and Fox and Dog use those, Mouse the lock, and Bat the snatch.
 3. Then the beat that was broken off goes on from the jail, without the scene they were caught in. Whoever was let out is up to 3 m on their way already (`goesOnFrom` in `friend.ts`): by the door, the camera would be behind its bars, as if they were locked up still.
 
-It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
+It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. **Once they are free, by either way, nobody goes on with more than was left when they were caught**, unless their way on, at walking pace, needs more: then with that (`goesOnWith` in `countdown.ts`, the one place for it). Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
 
 Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 
@@ -411,7 +411,7 @@ What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many 
 - **That somebody comes for them** both had to guess: until Bat was at the jail, about 20 to 30 s later, the words said only *"to the dungeon"*. Both asked for that before anything else, neither knowing of the other. It is said now, on the plan and on the way.
 - **In the plan all along?** "Mostly, with a wink", said one; the other, "mostly a mishap turned into part of the plan". Both named the beat's number and the hand that calmly draws the new way.
 - **Time lost, or another scene?** Another scene: both 4 of 5. Clear 4, fun 4, hard 2, both. What kept it from 5 was the way back up for one, and a gaoler who never stirs for the other.
-- **What it cost:** by the clock, nothing. Caught with 1:34 and 1:36 left, they had 1:42 and 2:03 as they went on. The cost is the longer way that is left.
+- **What it cost:** by the clock, nothing. Caught with 1:34 and 1:36 left, they had 1:42 and 2:03 as they went on. Both noticed, and one thought it might be a reward. Now nobody goes on with more than they had (*Caught*).
 
 What they found wrong, and is put right: the last word of *"Swoop when the light turns green"* was under the countdown; whoever was let out went on from before the door, seen through the bars; and Mouse, let out, said *"In I go. Hush, now."*
 
