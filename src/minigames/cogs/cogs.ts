@@ -1,6 +1,7 @@
 // The rules of the clockwork, tick by tick: a finger takes a loose cog and puts it on a peg, where it turns at
 // once if what it touches turns. With every wheel turning the way it should, it runs by itself. Plain data, with no
 // drawing and no browser.
+import { isHelpDue } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { COGS, FINGER, HELP, KEYS, LIFTS, PACE, RUNS } from './measures';
 import { anglesOf, hasRoom, inTheWay, isRight, looseAt, turningOf, wheelsOf, type Peg, type Turning, type Wheel, type Works } from './works';
@@ -163,7 +164,7 @@ export function startCogs(works: Works, onWorks: (place: { x: number; y: number 
 
   /** One cog goes to its own peg by itself, and whatever is in its way goes back. */
   function help() {
-    if (held || time < COGS[round].par * HELP.after || time - quietSince < HELP.quiet) return;
+    if (held || !isHelpDue(time, COGS[round].par, quietSince, HELP)) return;
     const isDone = (cog: number) => { const own = placed.indexOf(answer[cog]); return answer[cog] === undefined || (own >= 0 && cogs[own] === cogs[cog]); };
     const cog = [...cogs.keys()].find((k) => !isDone(k));
     const home = cog === undefined ? undefined : answer[cog];

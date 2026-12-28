@@ -2,8 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { chanceOf } from '../src/castle/chance';
 import { floorOf } from '../src/castle/floorOf';
-import { SLAB, slabAt, slabMiddle, slabsOver } from '../src/castle/slabs';
+import { laySlabs, SLAB, slabAt, slabMiddle, slabsOver } from '../src/castle/slabs';
 import type { Point } from '../src/grid/grid';
+import type { MeshMaker } from '../src/castle/meshData';
+import { metres } from '../src/scale';
 import { castleInHooks } from './helpers/castleInHooks';
 
 const areaOf = (face: readonly Point[]) => face.reduce((sum, [x, y], i) => { const [u, v] = face[(i + 1) % face.length]; return sum + (x * v - u * y) / 2; }, 0);
@@ -34,6 +36,15 @@ describe('a floor of large square flagstones', () => {
     expect(total(faces) / 9).toBeLessThan(0.915);
     const isIn = (face: Point[], [x, y]: Point) => face.every(([ax, ay], i) => { const [bx, by] = face[(i + 1) % face.length]; return (bx - ax) * (y - ay) - (by - ay) * (x - ax) > 1e-7; });
     for (let x = -1.45; x < 1.5; x += 0.083) for (let y = -1.45; y < 1.5; y += 0.079) expect(faces.filter((face) => isIn(face, [x, y])).length, `${x}, ${y}`).toBeLessThan(2);
+  });
+
+  it('has its dark bed a few millimetres under the stones: 0.8 showed through them down a corridor, and a foot would find 10', () => {
+    const [beds, tops]: [number[], number[]] = [[], []];
+    laySlabs({ level: (_, __, ___, height) => beds.push(height), picture: (_, places) => tops.push(...places.map(([, , z]) => z)) } as Partial<MeshMaker> as MeshMaker, [0, 0], [[-1, -1], [1, -1], [1, 1], [-1, 1]], 4);
+    expect(beds.length).toBe(1);
+    expect(new Set(tops)).toEqual(new Set([4]));
+    expect(4 - beds[0]).toBeGreaterThan(metres(0.0025));
+    expect(4 - beds[0]).toBeLessThan(metres(0.004));
   });
 
   it('is the same stones in two cells side by side, which share those between them', () => {

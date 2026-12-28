@@ -78,7 +78,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
-      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && (!mayReplace || beat.route.stretches))) return [];
+      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && (!mayReplace || beat.route.stretches)) || beats[i].game?.fed) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
@@ -87,7 +87,9 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
       try {
         const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
         if (!found) continue;
-        beats[i] = gameOn(beat, game, room, own, seed, found, names.get(room), game.isRough);
+        // What the beat does for another's is kept.
+        const { dinner, links } = beats[i];
+        beats[i] = gameOn({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough);
         had.add(round);
         return true;
       } catch (error) {
