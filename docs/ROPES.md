@@ -20,4 +20,4 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
 **Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
 
-**Not there yet:** a heist whose plan leaves a rope and later has somebody climb it; somebody the player walks as climbing one outside the kit; walking along a level one in a heist; and sliding down a sloping one.
+**Not there yet:** a heist whose plan leaves a rope and later has somebody climb it; somebody the player walks as climbing one outside the kit; a scene of Bat's in a heist that strings one, for Fox finds his over the bridge already ([WAYS.md](WAYS.md)); and sliding down a sloping one.

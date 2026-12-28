@@ -51,7 +51,8 @@ export function createLevers(): Levers {
         setOut();
       }
       for (const run of runs) {
-        const near = levers(run).find((lever) => Math.hypot(lever.at.x - at.x, lever.at.z - at.z) < LEVER_REACH && Math.abs(lever.at.y - at.y) < FLOOR_APART / 2 + metres(0.5));
+        // One that is stuck is of no use to anybody.
+        const near = levers(run).find((lever) => !run.faultOf(lever.id) && Math.hypot(lever.at.x - at.x, lever.at.z - at.z) < LEVER_REACH && Math.abs(lever.at.y - at.y) < FLOOR_APART / 2 + metres(0.5));
         const opens = near?.by?.filter((id) => run.faultOf(id) === 'shut') ?? [];
         if (!near || !opens.length) continue;
         return { run, lever: near, throws() { run.put(near.id, 1); opens.forEach((id) => run.mend(id)); } };

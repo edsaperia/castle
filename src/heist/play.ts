@@ -23,6 +23,7 @@ import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
+import { LEVERS, WINCH } from '../castle/drawnBridges';
 import { throwingLever } from './leverScene';
 import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
@@ -306,6 +307,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let doors: DoorInPlay[] = [];
   /** What a lever opens is found shut, until whoever is played comes up to it. */
   const levers = createLevers();
+  /** The plan's rope, once it is there. */
+  let ropeLeft: Plan['rope'];
   let guiding: Guiding | undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   let arrived: { words: string; left: number } | undefined;
@@ -396,6 +399,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     castle?.snuffed.clear();
     if (castle) openAgain(castle.dressed);
     castle?.ropes.clear();
+    ropeLeft = undefined;
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();
     isGameShut = false;
@@ -771,9 +775,29 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return isBegun;
   }
 
+  /** A high bridge is let down only for a rope over it, and until whoever walks that has been over; and nobody who leaves finds it so. */
+  const isBridgeDown = () => plan?.rope !== undefined && clock.state !== 'done' && clock.beat <= plan.rope.for && !leaving;
+  /** The rope is there from the end of the scene that leaves it; and the bridge comes up by itself where nobody has thrown its lever in time. */
+  function tendBridge() {
+    if (!castle || !plan) return;
+    if (plan.rope && clock.beat > plan.rope.by && ropeLeft !== plan.rope) {
+      ropeLeft = plan.rope;
+      castle.ropes.leave(plan.rope.strung);
+    }
+    if (isBridgeDown()) {
+      // The lever on the near side let it down: it is over already, and stays so.
+      const run = machinesInPlay(castle.dressed).find(({ machine: { name } }) => name === plan!.rope!.bridge);
+      const near = LEVERS.find((id) => id !== plan!.rope!.lever)!;
+      if (run && !run.faultOf(near)) run.fail(near, 'jammed');
+      if (run?.movedOf(near) !== 1) run?.put(near, 1);
+      return;
+    }
+    for (const run of machinesInPlay(castle.dressed)) if (run.machine.parts.some(({ id }) => id === WINCH) && (run.faultOf(WINCH) === 'shut' || LEVERS.some((id) => run.faultOf(id)))) for (const id of [WINCH, ...LEVERS]) run.mend(id);
+  }
+
   /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
   function throwLever(player: Player): boolean {
-    const found = castle && levers.come(machinesInPlay(castle.dressed), player);
+    const found = castle && levers.come(machinesInPlay(castle.dressed).filter(({ machine: { name, parts } }) => !parts.some(({ id }) => id === WINCH) || (name === plan?.rope?.bridge && isBridgeDown())), player);
     if (!castle || !found) return false;
     cue('right');
     const { level } = castle;
@@ -867,7 +891,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const [scene] = countdown.scenes.slice(-1);
     const given = scene === undefined ? 0 : sceneSeconds(plan, scene);
     // Leaving, the beats still to come are the ways out, which have no minigames.
-    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }) };
+    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }), ...(made.rope && !isBegun(made.rope.for) && { rope: made.rope }) };
     // The scenes past the guards have shields by their ways out.
     if (castle) {
       marks = marksOf(castle.dressed, plan.signs);
@@ -1525,6 +1549,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (!plan) return;
+      tendBridge();
       swingDoors(seconds);
       placeMore(share);
       shutThings();

@@ -7,6 +7,7 @@ import { TARGETS } from '../prototypes/hits';
 import type { Sky } from '../sky/sky';
 import { createGuards, type GuardBody, type Guards } from './guards';
 import { setGuardsInPlay } from './live';
+import { isTimber, type DrawnBridge } from '../castle/drawnBridges';
 import { buildNavGraph, clearJoins, type NavGraph } from './navigation';
 import { planPatrols } from './patrols';
 import { howLitIn, setDaylight } from './howLit';
@@ -35,6 +36,13 @@ export interface GuardsPlay {
 const LEAST_SHOWN = 0.5;
 /** How long a phone's page gives each picture to clearing furniture from the paths, in milliseconds. */
 const CLEARING_SHARE = 4;
+
+/** The ways as the guards go them: over no bridge that can be let down, for any night it may be. */
+export function offBridges(graph: NavGraph, bridges: readonly DrawnBridge[]): NavGraph {
+  if (!bridges.length) return graph;
+  const isOver = graph.cell.map((cell, id) => graph.kind[id] === 'cell' && isTimber(bridges, graph.floor[id], cell ?? undefined));
+  return { ...graph, next: graph.next.map((next, id) => (isOver[id] ? [] : next.filter((other) => !isOver[other]))) };
+}
 
 /** `offWhile` is a switch that keeps them away while it is on: the heist's, which tests walking and finding alone. */
 export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = document.body, offWhile?: PrototypeMode): GuardsPlay {
@@ -70,7 +78,7 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   function start() {
     stop();
     if (!castle || !mode.isOn() || offWhile?.isOn()) return;
-    graph = buildNavGraph(castle.dressed.storeys);
+    graph = offBridges(buildNavGraph(castle.dressed.storeys), castle.dressed.drawnBridges);
     clearing = clearJoins(graph, castle.level);
   }
 
