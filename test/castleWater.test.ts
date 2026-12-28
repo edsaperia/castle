@@ -111,7 +111,9 @@ describe('the mill of Bearbridge', () => {
     const run = startMachine(castle.machines[0]);
     const ears = createMachineEars([run]);
     const heardIn = (seconds: number) => Array.from({ length: seconds * 20 }, () => { run.tick(0.05); return ears(); }).flat();
-    const { waters: { fountain: [splash] }, stones } = toHear({ ...castle, dressed: castle, onLand: {}, waters: { river: [], still: [], sea: [] } } as never, { hour: 12, season: 'summer', weather: 'clear' }, [run]);
+    const { waters: { fountain }, stones } = toHear({ ...castle, dressed: castle, onLand: {}, waters: { river: [], still: [], sea: [] } } as never, { hour: 12, season: 'summer', weather: 'clear' }, [run]);
+    // The wheel's, whose loudness goes with it: a court of this castle has a fountain too.
+    const [splash] = fountain.filter(({ loud: goes }) => goes);
     const loud = () => [splash.loud!(), stones![0].loud!()];
     expect(loud()).toEqual([1, 1]);
     // In 20 s the stones go round 5.9 times, and the wheel 2.2.

@@ -58,7 +58,12 @@ describe('the heist of a castle with a feasting hall', () => {
   });
 
   it('is asked for only where a castle’s recipe names one', () => {
-    for (const { recipe } of CASTLES) expect(heistRecipe(settle(recipe, 1), 1).criticalRoute!.places !== undefined).toBe((recipe.grandFeature ?? 'none') !== 'none');
+    for (const { recipe } of CASTLES) {
+      const places = heistRecipe(settle(recipe, 1), 1).criticalRoute!.places ?? [];
+      // Bearbridge has its mill besides, which is a machine's room and no grand feature.
+      expect(places.filter(({ is }) => is !== 'mill').length > 0).toBe((recipe.grandFeature ?? 'none') !== 'none');
+      expect(places.some(({ is }) => is === 'mill')).toBe(recipe.machine === 'mill');
+    }
     expect(writeAsk(1, 4, 3)).not.toHaveProperty('places');
   });
 });

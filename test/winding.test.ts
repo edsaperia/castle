@@ -14,7 +14,7 @@ const FORWARD = { ...STAND_STILL, forward: 1 };
 
 describe('a spiral stair', () => {
   let castle!: HeistCastle;
-  heistInHooks(102, (made) => { castle = made; });
+  heistInHooks(101, (made) => { castle = made; });
 
   /** On its steps, half way between two floors, facing along them, up or down, and so far off that. */
   function startOn({ at: [cx, cz], foot }: Spiral, way: 1 | -1, off = 0) {

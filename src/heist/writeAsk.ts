@@ -271,10 +271,21 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
   // From the climbing tower one comes down to the wall-walk. The first stop is on that floor, and not up another stair.
   const first = stops.find(({ who, wayIn }) => who === 'fox' && !wayIn);
   if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
-  const grand: CriticalPlace[] = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops)] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0, isToMend)];
-  const mill = hasMill ? millFor(stops, grand) : undefined;
+  const grand = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops)] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0, isToMend)];
+  const waysNow = () => crew.flatMap((who): CriticalWay[] => {
+    const own = stops.filter((stop) => stop.who === who);
+    return own.slice(1).map((to, i) => {
+      const from = own[i];
+      const floors = LEVELS.indexOf(to.where.height) - LEVELS.indexOf(from.where.height);
+      const climb: Climb = from.wayIn === 'over the wall' ? 'down' : floors > 0 ? 'up' : floors < 0 ? 'down' : 'level';
+      return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), ...(OWN_WAYS[who] && { kinds: OWN_WAYS[who] }), rank: to.rank };
+    });
+  });
+  const places = crossingsIn(stops, waysNow(), crossings, grand);
+  // It is at a stop that no crossing is at.
+  const mill = hasMill ? millFor(stops, places) : undefined;
   if (mill) {
-    grand.push(mill);
+    places.push(mill);
     // With a mill the ground floor is full: another stop there may be given up, and a small mill has no space for its chest. No round has all that it has to take down there.
     for (const round of new Set(stops.flatMap((stop) => stop.round ?? []))) {
       const own = stops.filter((stop) => stop.round === round);
@@ -285,16 +296,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
       if (other && purpose) Object.assign(other, { purpose, isOnly: true, thing: THINGS[purpose] });
     }
   }
-  const ways = crew.flatMap((who): CriticalWay[] => {
-    const own = stops.filter((stop) => stop.who === who);
-    return own.slice(1).map((to, i) => {
-      const from = own[i];
-      const floors = LEVELS.indexOf(to.where.height) - LEVELS.indexOf(from.where.height);
-      const climb: Climb = from.wayIn === 'over the wall' ? 'down' : floors > 0 ? 'up' : floors < 0 ? 'down' : 'level';
-      return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), ...(OWN_WAYS[who] && { kinds: OWN_WAYS[who] }), rank: to.rank };
-    });
-  });
-  const places = crossingsIn(stops, ways, crossings, grand);
+  const ways = waysNow();
   // The room that they come through is one thing more on their way, and so may be a corridor to it.
   const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
   return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
