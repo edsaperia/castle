@@ -5,6 +5,8 @@ import { alongLedge, alongPromised, findCourse, type Course } from '../../miniga
 import { TASKS } from '../../minigames/balance/words';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { CastleLedge } from '../../castle/ledges';
+import { ropeOf } from '../../castle/ropeway';
+import { alongRope } from '../../ropes/stringing';
 import type { NavGraph } from '../../guards/navigation';
 import { metres } from '../../scale';
 import type { Level } from '../../player/level';
@@ -53,6 +55,25 @@ export function withLedges(plan: Plan, dressed: DressedCastle, level: Level, gra
   }) };
 }
 
+/** The plan with every beat whose way goes by Bat's rope played along it, from the window that it comes to. */
+export function withWindowRope(plan: Plan, dressed: DressedCastle, level: Level, graph: NavGraph): Plan {
+  const { ropeway } = dressed;
+  const strung = ropeway && ropeOf(ropeway, level);
+  if (!ropeway || !strung) return plan;
+  return { ...plan, beats: plan.beats.map((beat, i): Beat => {
+    const { path, stretches = [] } = beat.route;
+    const own = beat.game ? undefined : stretches.find(({ passage }) => passage === ropeway.passage.id);
+    if (!own) return beat;
+    const isBackwards = graph.cell[path[own.from]] !== ropeway.ends[0].cell;
+    const [round] = balance.harder[Math.min(beat.round ?? 1, balance.harder.length) - 1];
+    const seed = plan.seed * 31 + i;
+    const [begins, end] = isBackwards ? [strung.stands!.foot, ropeway.ends[1]] : [strung.stands!.top, ropeway.ends[0]];
+    const line = alongRope(level, strung, begins);
+    if (!line) return beat;
+    const laid: Course = { round, seed, room: end.room, stretches: [{ kind: 'rope', room: end.room, isBuilt: true, strung, ...line }] };
+    return { ...beat, game: { name: 'balance', round, seed, room: end.room, laid, isRough: true, from: { ...begins, within: AT_WINDOW, yaw: Math.atan2(-end.out[0], end.out[1]) } }, target: beat.target + parOf(laid) };
+  }) };
+}
 /** What is said of the rope where Bat leaves it, and where it is told of at the table. */
 export const ROPE_WORDS = 'Bat ties a rope over the gap in the bridge, so that I can come across.';
 
@@ -62,12 +83,17 @@ export const ROPE_WORDS = 'Bat ties a rope over the gap in the bridge, so that I
  * nothing that goes wrong is to leave anybody without one. Else all of them stay as they are, up. The longest is taken, and of those as long the first that Fox comes to.
  */
 export function withRopeWalk(plan: Plan, { drawnBridges }: Pick<DressedCastle, 'drawnBridges'>, graph: NavGraph): Plan {
+  // He has one rope.
+  if (plan.beats.some(({ game }) => (game?.laid as Course | undefined)?.stretches?.some(({ strung }) => strung))) return plan;
   let best: { bridge: DrawnBridge; lever: string; at: number; by: number } | undefined;
   for (const own of drawnBridges) {
     const over = new Set(graph.cell.flatMap((cell, id) => (graph.kind[id] === 'cell' && isTimber([own], graph.floor[id], cell ?? undefined) ? [id] : [])));
     const at = plan.beats.findIndex(({ route: { path } }) => path.some((id) => over.has(id)));
     const beat = plan.beats[at];
-    const by = plan.beats.slice(0, Math.max(0, at)).map(({ who }) => who).lastIndexOf('bat');
+    // In the scene that he strings it in, where he has one; else at the end of his last before it.
+    const earlier = plan.beats.slice(0, Math.max(0, at));
+    const strings = earlier.findIndex(({ comesIn }) => comesIn?.name === 'over');
+    const by = strings < 0 ? earlier.map(({ who }) => who).lastIndexOf('bat') : strings;
     if (!beat || beat.who !== 'fox' || beat.game || by < 0) continue;
     const { path } = beat.route;
     const [first, last] = [path.findIndex((id) => over.has(id)), path.reduce((most, id, i) => (over.has(id) ? i : most), -1)];

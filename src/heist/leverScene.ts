@@ -29,7 +29,7 @@ const EYE = metres(1.65);
 /** What is within this of the lever is seen with it. */
 const WITH = metres(3);
 
-export const LEVER_WORDS = { task: 'Up, and hang on.', stiff: 'It’s stiff.', over: 'There it goes.' } as const;
+export const LEVER_WORDS = { task: 'Up we go, and hang on.', stiff: 'It’s stiff.', over: 'There it goes.' } as const;
 
 export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>): Playing {
   const { at, yaw } = lever;

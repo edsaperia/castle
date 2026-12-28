@@ -23,8 +23,8 @@ const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Mat
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** `ropes` is where the castle keeps the ropes left in it: his stay there, and any there already he can climb. */
-export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes()): Playing & { kit: Kit } {
-  const kit = startKit(level, start, ropes);
+export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(), keepsRope = false): Playing & { kit: Kit; faces(yaw: number): void } {
+  const kit = startKit(level, start, ropes, keepsRope);
   const comers = createComers(level, ropes);
   let [yaw, pitch]: [number, number] = [start.yaw, EYE.pitch];
   /** When a swipe last turned the view: for a while after that it is left where it was put. */
@@ -149,6 +149,8 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes())
       view = undefined;
     },
     kit,
+    /** Seen from behind him at once, turned this way. */
+    faces(next) { [yaw, pitch, eye, far] = [next, EYE.pitch, undefined, EYE.back]; },
   };
 }
 

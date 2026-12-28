@@ -148,8 +148,8 @@ export interface HangOptions extends BlindOptions { hasVault(room: Room): boolea
   /** Where gates could stand across a court. */
   narrows: readonly Narrows[];
   workRooms: WorkRooms;
-  /** The ledges outside: no leaf stands before the windows that one goes out to them by. */
-  ledges?: readonly CastleLedge[];
+  /** The ledges outside, and Bat's rope: no leaf stands before the windows that one goes out to them by. */
+  ledges?: readonly Pick<CastleLedge, 'floor' | 'ends'>[];
   /** The high bridges that are let down: no leaf stands where their levers do. */
   drawnBridges?: readonly DrawnBridge[];
 }

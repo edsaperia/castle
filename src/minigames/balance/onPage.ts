@@ -3,7 +3,7 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { buildNavGraph } from '../../guards/navigation';
 import { castIn } from '../../play/bolts';
-import { lieOf, type CastleRope } from '../../ropes/ropes';
+import { isSameRope, lieOf, type CastleRope } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Minigame, Playing, Seen, Spot } from '../minigame';
 import { startBalance, type BalanceRun } from './balance';
@@ -153,9 +153,7 @@ export const balance: Minigame = {
     // The rope that was left for it; and if it was not, it is there all the same, for one that is tried by itself.
     const stretches = course.stretches.map((stretch) => {
       const { strung } = stretch;
-      if (!strung) return stretch;
-      const isIt = ({ ends }: Pick<CastleRope, 'ends'>) => ends.every(({ at }) => strung.ends.some((end) => Math.hypot(end.at.x - at.x, end.at.y - at.y, end.at.z - at.z) < 0.05));
-      return { ...stretch, rope: (castle.ropes.all.find(isIt) ?? castle.ropes.leave(strung)).id };
+      return strung ? { ...stretch, rope: (castle.ropes.all.find((one) => isSameRope(one, strung)) ?? castle.ropes.leave(strung)).id } : stretch;
     });
     return play(castle, { ...course, stretches });
   },

@@ -112,11 +112,11 @@ describe('a high bridge with a timber middle', () => {
     const run = startMachine(machine);
     const levers = createLevers();
     const beside = (id: string) => { const { at } = run.part(id); return { ...at, y: (bridge.floor - 1) * 2 }; };
-    expect(levers.come([run], { x: 999, y: 0, z: 0 })).toBeUndefined();
+    expect(levers.come([run], { x: 999, y: 0, z: 0 }, true)).toBeUndefined();
     expect(run.movedOf('near leaf')).toBe(0);
     run.fail(LEVERS[0], 'jammed');
-    expect(levers.come([run], beside(LEVERS[0]))).toBeUndefined();
-    levers.come([run], beside(LEVERS[1]))!.throws();
+    expect(levers.come([run], beside(LEVERS[0]), true)).toBeUndefined();
+    levers.come([run], beside(LEVERS[1]), true)!.throws();
     run.tick(8);
     expect(run.movedOf('far leaf')).toBe(1);
   });

@@ -19,6 +19,7 @@ import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import type { Friend } from './friend';
 import { HEIST } from './measures';
+import { metres } from '../scale';
 import { doorOf } from './links';
 import type { Beat, Plan, PlanPlaceShared, PlanRoute, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
@@ -35,6 +36,8 @@ const askedOf = (one: CriticalAnswer['stops'][number]) => one.asked as HeistStop
 const CLEAR = 0.59;
 /** Whoever begins a way elsewhere than the castle thought, as at the window they climbed to or where another ended, goes by a passage of theirs if it makes the way no longer than this many times. */
 const WORTH_GOING_ROUND = 1.5;
+/** Bat's rope is gone by where it saves so much of the walk, and that share of it. */
+const ROPE_SAVES = { least: metres(10), share: 0.1 } as const;
 const yawTo = (dx: number, dy: number) => Math.atan2(-dx, dy);
 /** The height of a place's floor; the start of a flight for one on a stair. */
 const heightAt = (graph: NavGraph, id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
@@ -97,9 +100,9 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
  * The plan of the heist that a castle was built round: a beat at each stop given, in the order of play, each by the way
  * given when there is one (kept to its rooms) and else by the shortest. A stop not given is dropped, and so is its beat;
  * the plan says so. Undefined if the castle was built round none. `starts` is
- * where each of them starts, if not where `startsOf` has them; `flies`, who comes in from the sky, wherever the others are. The graph must be cleared of furniture (`clearJoins`).
+ * where each of them starts, if not where `startsOf` has them; `flies`, who comes in from the sky, wherever the others are; `hasRope`, that Bat strings the castle's rope in his first scene (batRope.ts), for whoever comes after. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Level, starts: Start[] = startsOf(dressed, graph), flies?: CrewName): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Level, starts: Start[] = startsOf(dressed, graph), flies?: CrewName, hasRope = false): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
@@ -251,8 +254,17 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     return route;
   }
 
+  /** By Bat's rope, once he has strung it and where that is much the shorter way: out at one window and in at the other. */
+  function byRope(who: CrewName, route: PlanRoute | undefined, ends: readonly number[], mayPassCrown: boolean): PlanRoute | undefined {
+    const { ropeway } = dressed;
+    if (!route || route.stretches || !hasRope || !ropeway || !KINDS_OF[who].includes('balanced') || !beats.some((beat) => beat.who === 'bat')) return route;
+    const ways = [false, true].map((isBackwards) => routeBy(graph, route.path[0], [{ kind: 'balanced', passage: ropeway.passage.id, after: 0, ...(isBackwards && { isBackwards: true }) }], ends, mayPassCrown ? undefined : crownPlaces));
+    const best = ways.flatMap((way) => (way ? [way] : [])).sort((a, b) => a.length - b.length)[0];
+    return best && best.length < route.length - Math.max(ROPE_SAVES.least, route.length * ROPE_SAVES.share) ? best : route;
+  }
+
   function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number; par?: number }, isGathered = false): ReturnType<typeof beatIn> {
-    const by = (walked: Parameters<typeof beatIn>[5]) => { const find: typeof walked = (ends) => roundDoor(who, walked(ends)); return (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
+    const by = (walked: Parameters<typeof beatIn>[5]) => { const find: typeof walked = (ends) => roundDoor(who, byRope(who, walked(ends), ends, place.kind === 'topRoom')); return (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
       ?? beatIn(making, walker, place, 'walk', who, find, stop.round); };
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
     // The way given from their way in is no use to one who came in elsewhere: the dressing chooses the window climbed to.

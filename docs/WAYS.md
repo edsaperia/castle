@@ -28,6 +28,10 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 - **How many castles:** of heists 100 to 121, 9 of 22 have one. More would have one if a ledge could go round a corner of the wall: 13 of 20 by the shapes alone, against 9.
 - **Beams** over tall halls are found too (`beamsOver`), but none is built: in the 11 castles tried, none stands where Fox is going.
 
+## Bat's rope for Fox
+
+Where Bat can string a rope from window to window that saves Fox much of a walk, Fox's way goes by it: a passage called *our rope*, that is there only because of Bat's scene before it ([ROPES.md](ROPES.md), *In a heist*).
+
 ## Bat's rope over a let-down bridge
 
 **At night a high bridge is let down in its middle.** Bat ties a rope over the gap at the end of a scene; in a later one Fox walks it, and hangs on the lever on the far side, and the bridge comes up on its chains for everybody. Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up." To try it: `?heist&castle=bearbridge&seed=9&try=balance`.
@@ -37,7 +41,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 - **Which one is let down** (`withRopeWalk`, `src/heist/games/balance.ts`, which gives the plan its `rope`): one on a way of Fox's, after a scene of Bat's, that nobody has gone over before, and with a way round. The longest of them. A beat that goes by a ledge keeps that.
 - **Nobody is left without a way:** it comes up by itself once Fox's scene is over, or as soon as anybody leaves.
 - **Guards** go over no such bridge, whether it is up or down (`offBridges`, `src/guards/play.ts`).
-- **Bat's scene is still to come:** the rope is simply there from the end of the scene before (`tendBridge`, `src/heist/play.ts`). Whoever makes the scene has the two ends in `plan.rope.strung`.
+- **Bat's scene** is his first, over the roofs to the gap ([ROPES.md](ROPES.md), *In a heist*). Where there is no way for him to it, the rope is simply there from the end of the scene before (`tendBridge`, `src/heist/play.ts`).
 - **How many heists have one,** of seeds 1 to 12, with the plans made as the page makes them: Goosemere 4, Bearbridge 2, Owlscar 2, Foxhall 3. 30 of the 48 have the ledge or the rope.
 
 ## From the ask to the words

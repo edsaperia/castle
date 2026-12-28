@@ -28,7 +28,7 @@ const hook = (at: Vec): RopeEnd => ({ at, by: 'hook' });
  * Whether nobody would meet anything as they go along it, over it as one who walks or balances, or under it as one who
  * hangs from it and rides it down.
  */
-function isBare(level: Level, from: Vec, to: Vec, isHung = false): boolean {
+export function isBare(level: Level, from: Vec, to: Vec, isHung = false): boolean {
   const way = sub(to, from);
   const long = length(way);
   const steps = Math.ceil(long / metres(0.4));
