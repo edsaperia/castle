@@ -20,7 +20,7 @@ export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number;
 
 /** The task. `to` is what lies beyond the way out, by name, `by` what is beside it, and `where` the way out is for them now. */
 export const taskOf = (watch: Watch, to: string | undefined, where: string, by?: string): string =>
-  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${by ? `by ${by}, ` : ''}${where}${to ? `, to ${to}` : ''}.`;
+  watch.isOnStair ? 'Past the guard on the landing, unseen, and on up the stairs.' : `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${by ? `by ${by}, ` : ''}${where}${to ? `, to ${to}` : ''}.`;
 
 /** Something is by a guard's post within this of it. */
 const BY = metres(2.2);
@@ -38,6 +38,9 @@ export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | u
   if (!near || near.far > BY) return undefined;
   return `${guards.length > 1 ? 'One of them' : 'He'} always stops by ${near.sight.words}.`;
 }
+
+/** Said as a scene on the stairs opens. */
+export const ON_THE_STAIRS = 'He goes out at that door, and comes back.';
 
 const SAID_FOR = 2.2;
 export const HELD = '“Got you!” By the scarf, too.';
@@ -64,7 +67,7 @@ export const saysOfBells = (bells: Bells | undefined): string | undefined => (be
 /** `who` is whoever plays it, where that is known. Fox is the one who tells it. What he goes by is told `late` seconds later, after something else. */
 export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
-  if (run.isLooking) return 'That’s the way out.';
+  if (run.isLooking) return watch.isOnStair ? ON_THE_STAIRS : 'That’s the way out.';
   if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';

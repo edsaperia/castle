@@ -26,6 +26,9 @@ import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
+import { carriersIn, SPEED } from '../castle/machines/lift';
+import { aboutOf, heightOf } from '../castle/carriers';
+import { asLiftSets, guardOnStairs, meetsGuard } from './stairGuard';
 import { goingUp, WAITER_TRY, WAITER_WORDS } from './waiterScene';
 import { cooksNow, hatchOf, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
@@ -157,6 +160,8 @@ export interface HeistPlay {
   readonly capture: CaptureView | undefined;
   /** Guards who have been bonked, and sleep where they fell. */
   readonly asleep: readonly GuardBody[];
+  /** Where the guard on the stairs stands whom the beat goes by, if there is one. */
+  readonly onLanding: { readonly x: number; readonly y: number; readonly z: number } | undefined;
   /** After a round, the offer to leave or go deeper, while it stands: what it says. */
   readonly offer: string | undefined;
   /** The offer answered on the plan. Whether the change being played goes on: else another is to begin, at once. */
@@ -346,6 +351,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let rescue: Rescue | undefined;
   /** Somebody has been caught in it: how that goes, where the one who has come for them waited, and the guard who has them. */
   let asleep: readonly GuardBody[] = [];
+  /** The beat in which the guard on the stairs has been met, and how long he has gone his rounds; whether he is set out, and whether a lift takes the player up past him. */
+  let [metOnStairs, stairTime, isOnStairs, isLifted]: [number | undefined, number, boolean, boolean] = [undefined, 0, false, false];
   let taken: { rescue: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   let cut: Cut | undefined;
@@ -411,6 +418,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     }
     castle?.ropes.clear();
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
+    [metOnStairs, stairTime] = [undefined, 0];
     whispered.clear();
     isGameShut = false;
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
@@ -947,6 +955,19 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const [i, own] of standing) if (roundOf(plan.beats[i]) <= roundOf(beat)) own.comes?.();
   }
 
+  /** He goes his round on the landing for as long as a beat goes by him, and nobody plays with him or with anything else. */
+  function standOnStairs(seconds: number) {
+    stairTime += seconds;
+    const [lift] = castle ? carriersIn(castle.dressed) : [];
+    const isTaken = lift !== undefined && lift.ride.speed > 0 && seen !== undefined && aboutOf(lift, seen).isOn;
+    const own = !leaving && !taken && !asleep.length && !minigames.isPlaying ? plan?.beats[clock.beat]?.onStairs : undefined;
+    if (own && lift && isTaken && !isLifted) stairTime = asLiftSets(own, heightOf(lift), SPEED);
+    isLifted = isTaken;
+    if (own && castle) setGuardsInPlay({ dressed: castle.dressed, bodies: () => guardOnStairs(own, stairTime), lightOf: () => SLEEPS_IN });
+    else if (isOnStairs && !minigames.isPlaying && !taken && !asleep.length) setGuardsInPlay(undefined);
+    isOnStairs = own !== undefined;
+  }
+
   /** Nobody walks through what stands to be played with, unless it is being played. */
   function shutThings() {
     const now = [...standing.values()].flatMap((own) => (own.isPlayed ? [] : own.shut()));
@@ -1468,6 +1489,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
     },
     get asleep() { return asleep; },
+    get onLanding() { return !leaving ? plan?.beats[clock.beat]?.onStairs?.watch.guards[0].posts[0] : undefined; },
     get capture() { return captureView(); },
     get offer() { return offer?.words; },
     opens() { if (changing) changing.isOpening = true; },
@@ -1615,6 +1637,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       swingDoors(seconds);
       placeMore(share);
       shutThings();
+      standOnStairs(seconds);
       placeRide(share);
       isCounting = false;
       // To the beat with the minigame that the address asks for, once it is placed; nobody sets out before.
@@ -1720,6 +1743,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const [beatBefore, wasRunning] = [clock.beat, clock.state === 'running'];
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
+        // The guard on the stairs is met besides whatever else the beat has, which may still come.
+        if (metOnStairs === clock.beat && game?.beat === clock.beat && game.isOver && !taken && !rescue) game = undefined;
+        if (beat.onStairs && metOnStairs !== clock.beat && meetsGuard(beat.onStairs, castle.dressed, room, player)) {
+          metOnStairs = clock.beat;
+          beginGame({ name: 'evade', ...beat.onStairs });
+          if (!game!.isOver) return;
+        }
         if (beat.game && game?.beat !== clock.beat && beginsAt(beat.game, room, player)) {
           beginGame(beat.game);
           if (!game!.isOver) return;

@@ -42,6 +42,11 @@ function isUp(graph: NavGraph, path: readonly number[], room: string, from: numb
   const own = path.filter((id) => graph.room[id] === room);
   return own.length > 0 && graph.floor[own[0]] === from && graph.floor[own.at(-1)!] === to;
 }
+/** Whether a way goes up a stairwell past the landing on a floor: from the one below to the one above. */
+export function risesThrough(graph: NavGraph, path: readonly number[], room: string, floor: number): boolean {
+  const own = path.filter((id) => graph.room[id] === room).map((id) => graph.floor[id]);
+  return own.length > 0 && own[0] < floor && own.at(-1)! > floor;
+}
 /** Whether a way goes up a castle's lift, which is then to be come to at its foot (`fromAnswer.ts`). */
 export function goesUpLift(graph: NavGraph, storeys: Storeys, path: readonly number[]): boolean {
   const place = liftPlaceOf(storeys.plan);

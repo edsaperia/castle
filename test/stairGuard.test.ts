@@ -1,0 +1,152 @@
+// The guard on the landing of an open stairwell (src/minigames/evade/landing.ts, src/heist/stairGuard.ts): got past from the
+// steps under his feet, in Owlscar and in Foxhall, and seen by whoever rides the lift.
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
+import { heightOf, withCarriers } from '../src/castle/carriers';
+import { castleSolids, planFor } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { carriersIn, standLift } from '../src/castle/machines/lift';
+import { standBeside } from '../src/castle/rideShot';
+import { settle } from '../src/castle/wish';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { planFromAnswer } from '../src/heist/fromAnswer';
+import { LIFT_GOES, withLift } from '../src/heist/liftLink';
+import { withLinks } from '../src/heist/links';
+import { marksOf, nameRooms } from '../src/heist/places';
+import type { Beat, Plan } from '../src/heist/plan';
+import { asLiftSets, guardOnStairs, meetsGuard } from '../src/heist/stairGuard';
+import { withScenes } from '../src/heist/watches';
+import { startEvade } from '../src/minigames/evade/evade';
+import { lengthOf } from '../src/minigames/evade/round';
+import { taskOf } from '../src/minigames/evade/words';
+import { NOTHING_ASKED } from '../src/minigames/frame';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { placePlayer } from '../src/player/movement';
+import { playEvade } from './helpers/playEvade';
+
+describe.each([['owlscar', 1, 2], ['owlscar', 9, 2], ['owlscar', 13, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
+  let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
+  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
+  beforeAll(() => {
+    graph = buildNavGraph(dressed.storeys);
+    while (!clearJoins(graph, level)(1000));
+    plan = planFromAnswer(dressed, graph, level)!.plan;
+  }, 60_000);
+  beforeAll(() => {
+    const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
+    plan = withScenes(withLift(withLinks(plan, guide, dressed.doors), guide, dressed, level), dressed, level, guide.names, graph);
+  }, 60_000);
+  const passing = (): Beat[] => plan.beats.filter(({ onStairs }) => onStairs);
+  const watch = () => passing()[0].onStairs!.watch;
+
+  it('is met by those who go up that stairwell, the same one by all of them, and by nobody in the first round', () => {
+    expect(passing()).toHaveLength(times);
+    for (const { onStairs, round } of passing()) {
+      expect(onStairs!.watch).toBe(watch());
+      expect(round).toBeGreaterThan(1);
+    }
+    // Mouse first, where the lift is hers to set going, and whoever rides it after her.
+    if (times === 2) expect(passing().map(({ who, needs }) => [who === 'mouse', needs.includes(LIFT_GOES)])).toEqual([[true, false], [false, true]]);
+  });
+
+  it('walks from the landing out through its door, and is waited for under his feet, on the steps', () => {
+    const { guards, start, exit, period, hides } = watch();
+    expect(guards).toHaveLength(1);
+    const [landing, out] = guards[0].posts;
+    expect(landing.y).toBeCloseTo(out.y, 1);
+    expect(Math.hypot(landing.x - out.x, landing.z - out.z)).toBeGreaterThan(1.6);
+    expect([start.y < landing.y - 0.5, exit.y > landing.y + 0.3]).toEqual([true, true]);
+    expect(hides.some(({ y }) => y < landing.y)).toBe(true);
+    expect(period).toBeCloseTo(lengthOf(guards[0]), 6);
+  });
+
+  it('is got past unseen by the way that was found, half a second late as well', () => {
+    for (const late of [0, 0.5]) {
+      const run = playEvade(startEvade(watch(), level), late);
+      expect([run.result !== undefined, run.wentRound, run.timesCaught, run.happenings.some(({ kind }) => kind === 'unsure')], `${late} s late`).toEqual([true, false, 0, false]);
+      expect(run.player.y).toBeGreaterThan(watch().guards[0].posts[0].y);
+    }
+  });
+
+  it('notices whoever goes straight up without a thought, at a third of all moments or more', () => {
+    const { straight, period } = watch();
+    const noticed = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((k) => {
+      const run = startEvade(watch(), level);
+      let gone = 0;
+      for (let t = 0; t < 60 && !run.result && !run.happenings.some(({ kind }) => kind === 'unsure'); t += 1 / 60) {
+        const { x, z, yaw } = run.player;
+        while (gone < straight.length - 1 && Math.hypot(straight[gone].x - x, straight[gone].z - z) < 0.2) gone++;
+        const [dx, dz] = t < 3 + (k * period) / 9 ? [0, 0] : [straight[gone].x - x, straight[gone].z - z];
+        const far = Math.hypot(dx, dz) || 1;
+        run.tick(1 / 60, { ...NOTHING_ASKED, right: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / far, up: (-dx * Math.sin(yaw) - dz * Math.cos(yaw)) / far });
+      }
+      return run.happenings.some(({ kind }) => kind === 'unsure');
+    });
+    expect(noticed.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('is told of as on the landing, with the way on up the stairs', () => {
+    expect(taskOf(watch(), undefined, 'straight ahead')).toBe('Past the guard on the landing, unseen, and on up the stairs.');
+  });
+
+  it('is met on the steps, and not from the lift as it goes by', () => {
+    const { onStairs } = passing().at(-1)!;
+    const { start } = watch();
+    expect(meetsGuard(onStairs!, dressed, onStairs!.room, placePlayer(start.x, start.y, start.z, 0))).toBe(true);
+    // Nor from a floor below or above him.
+    for (const up of [-2, 2]) expect(meetsGuard(onStairs!, dressed, onStairs!.room, placePlayer(start.x, start.y + up, start.z, 0))).toBe(false);
+    for (const carrier of carriersIn(dressed)) {
+      standLift(dressed, 0);
+      const inShaft = withCarriers(level, [carrier]);
+      let isGoing = true;
+      for (let t = 0; t < 30 && isGoing; t += 0.1) {
+        const at = placePlayer(carrier.at.x, heightOf(carrier), carrier.at.z, 0);
+        expect(meetsGuard(onStairs!, dressed, onStairs!.room, at)).toBe(false);
+        expect(inShaft.surfaceBelow(at.x, at.z, at.y + 0.01, at.y - 0.01)).toBeDefined();
+        carrier.ride.tick(0.1, { isOn: true, isUnder: false });
+        isGoing = carrier.ride.moved < 1;
+      }
+      expect(carrier.ride.moved).toBe(1);
+      standLift(dressed, 0);
+    }
+  });
+
+  it('is in the picture, and on his landing, as a lift takes somebody up past him', () => {
+    const { onStairs } = passing().at(-1)!;
+    const [guard] = watch().guards;
+    const [him] = guard.posts;
+    for (const carrier of carriersIn(dressed)) {
+      const { at } = carrier;
+      const place = standBeside(level, carrier, him)!;
+      const seen = [-2, -1, 0, 1, 2].filter((k) => {
+        // By a camera that looks at the rider, whose picture is 60° high.
+        const camera = new THREE.PerspectiveCamera(60, 844 / 390, 0.01, 100);
+        camera.position.set(place.x, place.y, place.z);
+        camera.lookAt(at.x, him.y + k * 0.3 + 0.55, at.z);
+        camera.updateMatrixWorld();
+        const head = new THREE.Vector3(him.x, him.y + 0.4, him.z);
+        const [far, way] = [camera.position.distanceTo(head), head.clone().sub(camera.position).normalize()];
+        const on = head.project(camera);
+        return Math.abs(on.x) < 1 && Math.abs(on.y) < 1 && on.z < 1 && !level.cast!(place.x, place.y, place.z, way.x, way.y, way.z, far - 0.05);
+      });
+      expect(seen).toHaveLength(5);
+      // He has just come on to it as the lift is there.
+      const begins = asLiftSets(onStairs!, at.y, 0.55);
+      const [there] = guardOnStairs(onStairs!, begins + (him.y - at.y) / 0.55);
+      expect([Math.hypot(there.x - him.x, there.z - him.z), there.speed]).toEqual([0, 0]);
+    }
+  });
+
+  it('goes his round while nobody plays with him, never with a jump', () => {
+    const { onStairs } = passing()[0];
+    let last = guardOnStairs(onStairs!, 0)[0];
+    for (let t = 0.1; t < watch().period * 2; t += 0.1) {
+      const [now] = guardOnStairs(onStairs!, t);
+      expect(Math.hypot(now.x - last.x, now.y - last.y, now.z - last.z)).toBeLessThan(0.1);
+      last = now;
+    }
+  });
+});

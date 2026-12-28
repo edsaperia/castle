@@ -114,8 +114,10 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   let where = { words: 'straight ahead', at: -Infinity };
   /** The look at the way out, from a little nearer as it goes on. */
   function glance(): View {
-    const { glance: from, exit } = watch;
-    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    // On a stair it is the landing that is looked at, for there is only one way on from it.
+    const { glance: from, exit, guards: [{ posts: [landing] }] } = watch;
+    const looksAt = watch.isOnStair ? landing : exit;
+    const door = { x: looksAt.x, y: looksAt.y + metres(1.2), z: looksAt.z };
     const far = Math.hypot(door.x - from.x, door.z - from.z);
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
     return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };

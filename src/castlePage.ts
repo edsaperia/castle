@@ -477,7 +477,7 @@ function startWalk(start = castle?.start) {
   clatter.meet(walk);
   motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
-  rideShot = createRideShot(castle.level, carriersIn(castle.dressed));
+  rideShot = createRideShot(castle.level, carriersIn(castle.dressed), () => heistPlay.onLanding);
 }
 
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */

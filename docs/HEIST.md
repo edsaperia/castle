@@ -103,6 +103,13 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 
 In the four castles of the tests, there is a door to link in all four, with Mouse to send and without her.
 
+**The guard on the landing** (`stairGuard.ts`, with `src/minigames/evade/landing.ts`): on the way up an open stairwell a guard stands on one of the landings between its foot and its head. He goes out at the landing's door, looks along what is beyond it, and comes back. Whoever goes up waits on the steps under his feet until he has turned, and goes up behind his back.
+
+- **It is a scene past the guards,** by all their rules, whose places are the steps, each at its own height (`watchOn` in `place.ts`). One place of the steps leads to the next, so it is known where one can wait; a way past is found or there is no guard. From below he is in sight for a third of his round at least, where in a room it is half.
+- **He is besides a beat's own minigame** (`beat.onStairs`), and besides the recipe's `watches`: he stands there for every beat of a later round that goes up past him, the same one each time. In Owlscar Mouse meets him on her way to the clock, if she goes by those stairs.
+- **From the lift** he is only seen. The picture is from where he and the rider are both in it (`standBeside`), and he has just come on to his landing as they go by (`asLiftSets`). Whoever takes the stairs instead meets him.
+- **How often:** 12 of Owlscars 1 to 20, and in 10 of those Mouse meets him; 10 of Foxhalls 1 to 12. In the rest no landing between has a door that he could go 3.4 m out of, or no way past was found. It costs the plan up to 0.6 s, a few milliseconds at a time.
+
 **A lift set going** (`liftLink.ts`, [MACHINES.md](MACHINES.md), *The lift found stuck*): in Owlscar Mouse has a scene of her own to start the star clock, and the lift that it drives comes down for Dog or Fox, whose scene is next. *“Mouse sets the lift going, so that Dog can ride up.”* A link of the kind `lift`, which is only said.
 
 **A dinner sent up** (`dinner.ts`, with the great spit of [MACHINES.md](MACHINES.md)): in Mousehold's great hall a guard waits for his dinner, at the hatch that the dumb waiter comes up to. He goes to and fro between the hatch and the room, and is to be got past as in any scene past a guard, of the easiest round. In the kitchen below, the machine stands still, and whoever has a scene there is told *"Pull the lever by the hearth."* until they do. Then he has his dinner: he stands at the hatch with his back to the room, hears nothing for his own eating, and one walks by behind him. The scene says which: *"He’s waiting for his dinner. It’s late."* or *"He has his dinner. Slip by behind him."*
