@@ -197,3 +197,45 @@ describe('a thumb still on the walk’s stick as the long shot begins (#382)', (
     expect(crossbowSaysNow(run, 'pieces')).toBe('R turns a piece. Space takes it, and lets it go.');
   });
 });
+
+describe('what is said of a piece let go turned wrong, and once another is taken (#382)', () => {
+  /** The bottle let go over a place: where its finger would put it, lying `turn`. */
+  const letGoAt = (run: ReturnType<typeof startFit>, at: Place) => {
+    const to = fingerFor(run, { piece: 3, at });
+    for (const [kind, where] of [['down', metalOf(run, 3)], ['move', to], ['up', to]] as const) run.tick(TICK, touch(kind, where));
+    run.tick(TICK, NOTHING_ASKED);
+  };
+
+  it('tells the bottle let go on its cradle but the wrong way round to turn it first', () => {
+    const run = startFit(crossbowPuzzle());
+    run.tick(TICK, NOTHING_ASKED);
+    // It lies two turns from its own (neck away from Fox): over its cradle as it lies, it has no room there or near.
+    expect(run.pieces[3].turn).toBe(2);
+    letGoAt(run, { ...run.puzzle.pieces[3].home, turn: run.pieces[3].turn });
+    expect(run.happenings.at(-1)?.kind).toBe('turned wrong');
+    expect(run.pieces[3].slot).toBeUndefined();
+    expect(crossbowSaysNow(run, 'pieces')).toBe('Turn it first.');
+  });
+
+  it('stops saying "Nearly" as soon as the piece is taken again, and while it is carried over its place', () => {
+    const run = startFit(crossbowPuzzle());
+    run.tick(TICK, NOTHING_ASKED);
+    for (let taps = (4 - run.pieces[3].turn) % 4; taps > 0; taps--) {
+      run.tick(TICK, touch('down', metalOf(run, 3)));
+      run.tick(TICK, touch('up', metalOf(run, 3)));
+      for (let i = 0; i < 30; i++) run.tick(TICK, NOTHING_ASKED);
+    }
+    // A square and a third above its cradle: near enough to be told which way.
+    const { home } = run.puzzle.pieces[3];
+    const near = fingerFor(run, { piece: 3, at: { ...home, turn: 0 } });
+    near.y += 1.3 * run.square;
+    for (const [kind, where] of [['down', metalOf(run, 3)], ['move', near], ['up', near]] as const) run.tick(TICK, touch(kind, where));
+    run.tick(TICK, NOTHING_ASKED);
+    expect(crossbowSaysNow(run, 'pieces')).toBe('Nearly. A little lower.');
+    for (let i = 0; i < 20; i++) run.tick(TICK, NOTHING_ASKED);
+    run.tick(TICK, touch('down', metalOf(run, 3)));
+    run.tick(TICK, touch('move', fingerFor(run, { piece: 3, at: { ...home, turn: 0 } })));
+    expect(run.happenings.at(-1)?.kind).toBe('over its place');
+    expect(crossbowSaysNow(run, 'pieces')).toBeUndefined();
+  });
+});
