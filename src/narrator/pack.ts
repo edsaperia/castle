@@ -1,5 +1,5 @@
-// All of the narrator's recordings in one file: how long its list is (four bytes), the list, then the recordings one after
-// another. One file to fetch and to keep for playing offline, and each phrase is opened only when it is first said, for all
+// The narrator's recordings, many in a file: how long its list is (four bytes), the list, then the recordings one after
+// another. Two files, to fetch and to keep for playing offline: what every heist needs first, and the rest. And each phrase is opened only when it is first said, for all
 // of them opened at once would fill a phone's memory.
 import { ownKey, quoted } from './crew';
 import { keyOf, phrasesOf, type Phrase } from './phrases';
@@ -41,6 +41,13 @@ export function readPack(file: ArrayBuffer): Pack {
     },
   };
 }
+
+/** Two files as one. A phrase that both have is the first's. */
+export const joinPacks = (first: Pack, rest: Pack): Pack => ({
+  keys: [...first.keys, ...rest.keys.filter((key) => !first.has(key))],
+  has: (key) => first.has(key) || rest.has(key),
+  recording: (key) => first.recording(key) ?? rest.recording(key),
+});
 
 /** Between two recordings that make one phrase, in seconds: no breath, only what the ear needs. */
 const JOIN = 0.03;

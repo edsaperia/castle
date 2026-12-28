@@ -27,7 +27,7 @@ import { roomiest } from './sideView';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
-import { besideOf, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
+import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
@@ -143,7 +143,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       walked += Math.hypot(vx, vz) * seconds;
     },
     joins: run.joins,
-    ...(isDarkFrom && { told: IN_THE_DARK }),
+    ...(isDarkFrom ? { told: IN_THE_DARK } : watch.dinner && { told: DINNER[watch.dinner] }),
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
