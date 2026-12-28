@@ -31,7 +31,7 @@ FURRY, FURRY_D = '#94796a', '#7d6457'
 
 
 def make(F, step):
-    F.FACES = faces.feelings(F, REST, sly=dict(up=30), straining=dict(up=7, tilt=13, browL=-2, browR=2, browtilt=-18))
+    F.FACES = faces.feelings(F, REST, sly=dict(up=15, tilt=0, browL=13, browR=-4, browtilt=1, smile=.3, skew=-.6), straining=dict(up=7, tilt=13, browL=-2, browR=2, browtilt=-18))
     def made(face='neutral', curl=(.3, .3), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
         f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
