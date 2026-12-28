@@ -334,7 +334,9 @@ describe('the heist of a castle with a great kitchen', () => {
       const { made: own } = plans.mousehold[seed - 1];
       const castle = dressCastle(own);
       const hall = roomFor(own, 'great hall');
-      if (!hall || !roomFor(own, 'kitchen') || nameRooms(castle).get(hall.id)!.source?.kind !== 'Salt cellar') return undefined;
+      // What Mousehold has in the salt cellar's place.
+      const salt = own.critical?.stops.map(({ asked }) => asked as HeistStop).find(({ sort }) => sort === 'Salt cellar')?.thing;
+      if (!hall || !salt || !roomFor(own, 'kitchen') || nameRooms(castle).get(hall.id)!.source?.kind !== salt) return undefined;
       const { furnishings } = castle;
       const bare = { ...castle, furnishings: { ...furnishings, pieces: furnishings.pieces.flatMap((piece): readonly Furnishing[] => (piece.room === hall.id ? moved(piece) : [piece])) } };
       const solid = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(castle)]);
@@ -345,7 +347,7 @@ describe('the heist of a castle with a great kitchen', () => {
 
     it('has it on another table of the kitchen, and the scene there, so that each round has something to take', () => {
       const kitchen = roomFor(made, 'kitchen')!;
-      // What Mousehold has in their place.
+      // And in the ewer's.
       const stops = dressed.storeys.plan.critical!.stops.map(({ asked }) => asked as HeistStop);
       const things = told.plan.beats.flatMap(({ round, where, item }) => (item ? [{ round, room: where.room, kind: item.kind, at: item.at }] : []));
       const [salt, ewer] = ['Salt cellar', 'Silver ewer'].map((sort) => things.find((one) => one.kind === stops.find((stop) => stop.sort === sort)!.thing)!);

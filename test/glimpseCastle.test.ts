@@ -7,6 +7,7 @@ import { walls } from '../src/heist/games/walls';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { Maze } from '../src/minigames/walls/maze';
 import { GLIMPSE } from '../src/minigames/walls/measures';
+import { isGreatPrize } from '../src/play/carry';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 describe.each([['belfry-crag', 1], [undefined, 6]] as const)('the look at what she is here for, in %s %i', (id, seed) => {
@@ -22,8 +23,8 @@ describe.each([['belfry-crag', 1], [undefined, 6]] as const)('the look at what s
     maze = beat.game!.laid as Maze;
   });
 
-  it('is of the crown, on the way to it, which she comes out beside', () => {
-    expect(beat.item!.kind).toBe('Crown');
+  it('is of the great prize, on the way to it, which she comes out beside', () => {
+    expect(isGreatPrize(beat.item!.kind)).toBe(true);
     expect(maze.glimpse!.thing).toMatchObject({ room: beat.where.room, at: beat.item!.at, isGreat: true, isNext: true });
     expect(maze.rooms[1]).toBe(beat.where.room);
   });
