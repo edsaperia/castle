@@ -25,8 +25,7 @@ export function saysNow(run: PawRun, isCrown = false): string | undefined {
   // Until it has been done twice, what the hook's colour says is said in words too.
   if (run.dip >= 2) return undefined;
   if (run.heave > 0 || run.nears > 0) return isCrown ? 'He breathes. Let it hang.' : 'He breathes, and the hook heaves. Let it.';
-  // By the crown it has been done before, and more words would be over the wire.
-  return isCrown ? 'He is still: hold, and lift.' : 'He is still: hold to lift the ring, and steer it along.';
+  return isCrown ? 'He is still: hold, and steer the ring along the wire.' : 'He is still: hold to lift the ring, and steer it along.';
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number, isCrown = false): string {

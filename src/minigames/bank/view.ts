@@ -4,22 +4,34 @@ import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { add as plus, type Vec } from '../../play/vec';
 import { boltShape } from '../../props/playThings';
+import { SHIELDS } from '../../armsFitting';
+import { wallArms } from '../../props/arms';
 import { bell } from '../../props/bell';
 import { cord, laidRope, sack } from '../../props/shotTargets';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { BankRun } from './bank';
 import { BELL, SACK_FALLS, SHIELD_OUT } from './measures';
+import type { Bank } from './place';
 import { facing, placeOn, type Wide } from './path';
 
-export interface BankView { draw(run: BankRun, seconds: number): void; dispose(): void }
+export interface BankView {
+  draw(run: BankRun, seconds: number): void;
+  /** As it hangs with nobody playing: which of the sacks are down. */
+  idle(isDown: readonly boolean[]): void;
+  dispose(): void;
+}
 
 const [Y, Z] = [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
 const DOTS = 90;
 const DOT_EVERY = metres(0.28);
 
-export function createBankView({ group, carried }: MinigameStage, run: BankRun): BankView {
-  const { bank } = run;
+/** A sack that has fallen lies so high, its neck. */
+const LIES = metres(0.62);
+/** And so much of its rope is left over it. */
+const CUT_TO = 0.4;
+
+export function createBankView({ group, carried, library, armsOf, litAt }: MinigameStage, bank: Bank): BankView {
   const own = new THREE.Group();
   group.add(own);
   const made: { dispose(): void }[] = [];
@@ -39,9 +51,25 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
     const { at, size, out } = shield;
     const whole = add(new THREE.Group());
     whole.position.set(at.x, at.y, at.z);
-    add(new THREE.Mesh(keep(new THREE.CylinderGeometry(size, size, metres(0.03), 28).rotateX(Math.PI / 2)), steel), whole);
+    // One of the castle's own round shields, with its house's arms on it.
+    const { width, height } = SHIELDS['Round shield'];
+    const arms = library && armsOf !== undefined && wallArms(library, { width: 1, height: 1 }, { kind: 'Shield', shield: 'Round shield' }, { seed: armsOf });
+    if (arms) {
+      const grown = (size * 2) / width;
+      arms.scale.setScalar(grown);
+      arms.position.set(0, (-height / 2) * grown, 0);
+      arms.traverse((part) => {
+        if (!(part instanceof THREE.Mesh)) return;
+        keep(part.geometry as THREE.BufferGeometry);
+        const painted = keep((part.material as THREE.MeshStandardMaterial).clone());
+        // It is what the eye is to find, in a room by one torch too.
+        Object.assign(painted, { emissive: new THREE.Color(0xffffff), emissiveMap: painted.map, emissiveIntensity: 0.22 });
+        part.material = litAt ? litAt(painted, bank.room, at) : lightByCarried(painted, carried);
+        part.frustumCulled = false;
+      });
+      whole.add(arms);
+    } else add(new THREE.Mesh(keep(new THREE.CylinderGeometry(size, size, metres(0.03), 28).rotateX(Math.PI / 2)), steel), whole);
     add(new THREE.Mesh(keep(new THREE.TorusGeometry(size * 0.96, metres(0.028), 6, 28)), rim), whole);
-    add(new THREE.Mesh(keep(new THREE.SphereGeometry(size * 0.2, 12, 6, 0, 2 * Math.PI, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.5)), rim), whole);
     const arm = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.03), metres(0.03), SHIELD_OUT, 6).rotateX(Math.PI / 2)), iron));
     arm.position.set(at.x - (out.x * SHIELD_OUT) / 2, at.y, at.z - (out.z * SHIELD_OUT) / 2);
     arm.quaternion.setFromUnitVectors(Z, new THREE.Vector3(out.x, 0, out.z));
@@ -119,10 +147,9 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
         const cut = now.cutAt[i];
         const since = cut === undefined ? -1 : now.time - cut;
         const drop = since < 0 ? 0 : SACK_FALLS * since * since;
-        const lowest = rope.floor + metres(0.62);
-        load.position.set(rope.x, Math.max(lowest, rope.foot - drop), rope.z);
+        load.position.set(rope.x, Math.max(rope.floor + LIES, rope.foot - drop), rope.z);
         ghostLoad.position.copy(load.position);
-        if (since >= 0) line.scale.y = 0.4;
+        line.scale.y = since >= 0 ? CUT_TO : 1;
         ghost.visible = ghostLoad.visible = isAiming && since < 0;
         // One that would be cut lights up.
         const isOn = now.isOnRope === i;
@@ -188,6 +215,20 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
       if (struck?.at3) flash.position.copy(put(struck.at3));
       flash.scale.setScalar(0.4 + since * 6);
       (flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - since * 3);
+    },
+    idle(isDown) {
+      bank.shields.forEach((shield, i) => { shields[i].quaternion.setFromUnitVectors(Z, put(facing(shield, 0))); });
+      bank.ropes.forEach((rope, i) => {
+        const { line, load, ghost, ghostLoad } = ropes[i];
+        load.position.set(rope.x, isDown[i] ? rope.floor + LIES : rope.foot, rope.z);
+        line.scale.y = isDown[i] ? CUT_TO : 1;
+        ghost.visible = ghostLoad.visible = false;
+      });
+      for (const one of bells) one.rotation.z = 0;
+      nowWide.put(undefined, 1);
+      lastWide.put(undefined, 1);
+      dots.count = behind.count = 0;
+      trail.visible = flash.visible = false;
     },
     dispose() {
       own.removeFromParent();
