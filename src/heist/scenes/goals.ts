@@ -37,6 +37,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
 const springing = (who: CrewName) => `springs ${doneTo(who)} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
+/** The same where one of the others has opened his window for him (links.ts, the window): it is told where it is used too. */
+const AT_THE_WINDOW: readonly string[] = ['comes in at the open window', 'comes in at the window left open'];
 /** The same over the roofs; and where Fox goes by the rope that is left. */
 const OVER_THE_ROOFS: readonly string[] = ['goes over the roofs', 'takes a rope over the roofs'];
 const WITH_A_ROPE: readonly string[] = ['leaves a rope for old fox', 'takes a rope over the roofs, for old fox'];
@@ -58,7 +60,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...CREW_NAMES.filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS, ...WITH_A_ROPE] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...CREW_NAMES.filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...AT_THE_WINDOW, ...OVER_THE_ROOFS, ...WITH_A_ROPE] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
       ...CREW_NAMES.filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other)]), ...(who === 'bat' ? [] : everyWindowDoes()),
       // A way broken open for another, which is Dog's to do (dogBreaks.ts).
@@ -138,6 +140,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.water ? waterDoes(beat.water.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(beat.friend.who)
+    : beat.comesIn && plan.windows?.some(({ for: need }) => need === endsWith(plan, i)) ? any(AT_THE_WINDOW)
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : beat.comesIn?.name === 'over' ? any(beat.links?.some(({ kind }) => kind === 'rope') ? WITH_A_ROPE : OVER_THE_ROOFS)
     : item && isGreatPrize(item.kind) ? any(FOR_THE_PRIZE).replace('*', thingName(item.kind))

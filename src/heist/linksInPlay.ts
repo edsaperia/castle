@@ -2,6 +2,7 @@
 // to it from the side it is barred on and swings open, its key is taken from its nail and handed on, its window's
 // shutters swing back, and its room goes dark once its lamps are shot out. What they are made of is in `links.ts`; play.ts
 // holds how far each has got, and asks these in each picture.
+import { usedHere } from './usedWords';
 import type { OpenCastle } from '../castle/createCastle';
 import type { NavGraph } from '../guards/navigation';
 import type { MinigamePlay } from '../minigames/play';
@@ -413,7 +414,8 @@ export const WINDOWS: LinkKind = {
 /** The way that Dog breaks open for another of the crew (dogBreaks.ts), or shifts the sacks out of (dogsPlace.ts): only what is said at it is a link's. */
 export const CLEARED: LinkKind = {
   // Whoever comes after her sees whose work the way is, and still which way to go.
-  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
+  // Who has been here before them: Dog's broken doors and shifted sacks, and what any other has made for this scene (usedWords.ts).
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) ?? (links.plan ? usedHere(links.plan, links.clock.beat, player.x, -player.z) : undefined) : undefined; },
 };
 
 /** A room's lamps shot out for another to cross dark. */

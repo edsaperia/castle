@@ -9,6 +9,7 @@ import { settle } from '../src/castle/wish';
 import { castleNamed } from '../src/campaign/castles';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
+import { goalOf } from '../src/heist/scenes/goals';
 import { isGathered } from '../src/heist/goingOn';
 import { planFromAnswer, startsOf } from '../src/heist/fromAnswer';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../src/heist/openingClimb';
@@ -96,6 +97,11 @@ describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes'
     expect(flier.slower[fact]).toBe(LINK_WINDOW.slower);
     expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: anyTurn((turn) => windowWords(opener.who, 'bat', window.told, turn)), at: window.at });
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
+  });
+
+  it('is told again where it is used: Bat’s goal is to come in at the open window (#94)', () => {
+    const [window] = linked.windows!;
+    expect(goalOf(linked, window.for, nameRooms(dressed)).does).toMatch(/^comes in at the (open window|window left open)$/);
   });
 
   it('leaves the key to nobody who has not come in: never Bat in the scene he glides in', () => {

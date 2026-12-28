@@ -346,9 +346,10 @@ describe('the words of a link', () => {
     const lines = everyLinkLine();
     // Four kinds of link sentence, each of the four for each other three; the window's three tellings, each of the other three for Bat; then the lines told near them; and Dog's, who
     // shifts the sacks for Mouse or Bat, breaks through a wall or a door for each of the other three, and has been here.
-    // Every sentence in each of the three ways that it can speak of the crew.
+    // Every sentence in each of the three ways that it can speak of the crew. And what is told where a link is used
+    // (usedWords.ts): five kinds, each as Fox says it of himself and of each of the other three.
     expect(new Set(lines).size).toBe(lines.length);
-    expect(lines).toHaveLength(3 * (4 * 4 * 3 + 3 * 3 + 2 + 2 * 3) + 2 + 1 + 4 + 1 + 1 + 1);
+    expect(lines).toHaveLength(3 * (4 * 4 * 3 + 3 * 3 + 2 + 2 * 3) + 2 + 1 + 4 + 1 + 1 + 1 + 5 * (1 + 3 * 3));
     expect(lines.at(-1)).toBe('The dog has been here.');
     expect(lines).toContain('Our mouse friend unbars a door, so that the bat can come through.');
     expect(lines).toContain('Our bat brings me the key.');
