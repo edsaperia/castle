@@ -34,11 +34,7 @@ const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 // Twenty pictures a second are enough to be played by, and take a third of the time to draw.
 await page.clock.install();
-await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 50) as unknown as number; window.cancelAnimationFrame = (id) => clearTimeout(id);
-  // Where the page last had each finger, for `fingers` to wait for.
-  const had: Record<number, [number, number]> = (window as any).fingersHad = {};
-  for (const kind of ['touchstart', 'touchmove']) addEventListener(kind, (event) => { for (const { identifier, clientX, clientY } of (event as TouchEvent).touches) had[identifier] = [clientX, clientY]; }, { capture: true, passive: true });
-});
+await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 50) as unknown as number; window.cancelAnimationFrame = (id) => clearTimeout(id); });
 await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more}`);
 
 /**
@@ -72,11 +68,6 @@ async function fingers(now: Finger[]) {
   const isNew = now.some(({ id }) => !down.some((one) => one.id === id));
   if (now.length || down.length) await touch.send('Input.dispatchTouchEvent', { type: now.length === 0 ? 'touchEnd' : isNew ? 'touchStart' : 'touchMove', touchPoints: now });
   down = now;
-  // The browser hands moves on only with its next picture, which the page's standing clock does not wait for: a swipe's turn was
-  // shown one move late (#414). So the page has them all before its clock goes on. Real time, for want of the page's own.
-  const until = performance.now() + 500;
-  const isHad = () => page.evaluate((now: Finger[]) => { const had = Object.values((window as any).fingersHad ?? {}) as [number, number][]; return now.every(({ x, y }) => had.some(([a, b]) => Math.hypot(a - x, b - y) < 1.5)); }, now).catch(() => true);
-  while (now.length && !(await isHad()) && performance.now() < until) await new Promise((done) => setTimeout(done, 5));
 }
 
 const place = (text: string): [number, number] => { const [x, y] = text.split(',').map(Number); if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error(`"${text}" is no place: write x,y`); return [x, y]; };
