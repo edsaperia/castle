@@ -35,7 +35,7 @@ export const LEAST_CLEAR = metres(0.8);
  */
 export const AFTER = { settles: 0.5, toGlass: 0.5, looks: 1, fromGlass: 0.5, winds: 0.7, windsAlone: 6, bolt: 1.2, back: 1.6 } as const;
 /** Where Dog and Fox stand, in metres from the lute's belly: to the right, and behind it. At work they come into the picture beside Mouse; aside, they wait behind the eye. */
-const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind: 2.6 }, foxAt: { x: 0.75, behind: 0.35 }, foxAside: { x: 0.3, behind: 2.6 } } as const;
+const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind: 3.6 }, foxAt: { x: 0.75, behind: 0.35 }, foxAside: { x: 0.3, behind: 3.6 } } as const;
 /** What has just happened is said for so long, in seconds. */
 const SAID_FOR = 1.8;
 /**
@@ -43,8 +43,8 @@ const SAID_FOR = 1.8;
  * the roof, looking at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it
  * looks down past her hood at some 54 degrees, and her hood and ears are at the foot of the picture.
  */
-export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.3), beyond: metres(0.15) } as const;
-export const MOUSE = { back: metres(1.35), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
+export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
+export const MOUSE = { back: metres(1.6), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
 export const INTRO = 'And Mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
@@ -64,7 +64,7 @@ export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   if (latest('helped')) return 'Mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
   if (latest('slips')) return 'It doesn’t go there.';
-  if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Tap a piece to turn it. Drag it to the lute.';
+  if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
   if (time - (happenings.at(-1)?.at ?? 0) > TELLS_WRONG && run.isSpoilt) return 'Something’s in the wrong place. Take it out again.';
   if (homes === pieces.length - 1) return 'One more.';
   return undefined;

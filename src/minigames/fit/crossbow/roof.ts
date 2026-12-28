@@ -23,8 +23,8 @@ const WAYS = 16;
  * clear round the lute, as much as can be had of each in turn; and how level its floor is to be.
  */
 export const ROOF = { ahead: metres(0.6), high: metres(1), stands: metres(0.9), clears: [metres(1.6), metres(1), metres(0.6)], level: metres(0.04) } as const;
-/** The putting together is no further than this from where Fox shoots. */
-export const FURTHEST = metres(12);
+/** The putting together is no further than this from where Fox shoots, so that a roomy roof is found where a narrow walk is all there is by the edge: Fox carries it there by a cut. */
+export const FURTHEST = metres(25);
 /** Where the long shot's line is tied on its post: at the board's middle, 0.7 m under the post's top. */
 export const TIED = POST.high - metres(0.7);
 /**
