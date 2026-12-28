@@ -90,6 +90,12 @@ describe.each([1, 5, 9, 12, 14, 20])('the geese of Goosemere, seed %i', (seed) =
     expect(v).toBeLessThan(0.5);
   });
 
+  it('call once with half a minute left, and again only when it comes to that again', () => {
+    const flock = createFlock(out, seed);
+    const called = (left: number) => Array.from({ length: 30 }, () => flock.advance(STEP, false, left)).flat().filter(({ room }) => room === undefined).length;
+    expect([80, 31, 29, 15, 3, 120, 30].map(called)).toEqual([0, 0, 1, 0, 0, 0, 1]);
+  });
+
   it('are back on the lake when the heist begins again', () => {
     const flock = createFlock(out, seed);
     run(flock, 12, TIME_IS_UP);

@@ -3,6 +3,7 @@
 // water, fly round outside the walls and go in at the gate. Plain data; the `geese` feature draws them, and the page hears them.
 // Places are the drawing's: x, y up, z, in grid units.
 import * as THREE from 'three';
+import { COUNTDOWN } from '../heist/countdown';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
@@ -171,8 +172,8 @@ export interface Flock {
   readonly isAtGate: boolean;
   /** How many have gone in at the gate. */
   readonly in: number;
-  /** Lets time pass, out on the water or on the way home, and says what is to be heard of them. */
-  advance(seconds: number, isTimeUp: boolean): readonly HeardAt[];
+  /** Lets time pass, out on the water or on the way home, and says what is to be heard of them: with so many seconds `left` of a heist's countdown while it runs. */
+  advance(seconds: number, isTimeUp: boolean, left?: number): readonly HeardAt[];
 }
 
 const lengthOf = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -195,6 +196,7 @@ export function createFlock({ round: { middle, radius }, home, climbs }: GeeseOu
   };
   let time = 0;
   let calls = 6 + rng() * 10;
+  let hasWarned = false;
   /** Since the time was up, and for each where it was then, when it goes, how far it has come and how fast it is. */
   let coming: { since: number; from: Goose[]; lag: number[]; gone: number[]; speed: number[]; isLate: boolean } | undefined;
 
@@ -231,12 +233,17 @@ export function createFlock({ round: { middle, radius }, home, climbs }: GeeseOu
     get isComing() { return coming !== undefined; },
     get isAtGate() { return coming?.from.some((own, i) => coming!.gone[i] > toHome(own) + whole - opens) ?? false; },
     get in() { return coming ? tall.length - geese.length : 0; },
-    advance(seconds, isTimeUp) {
+    advance(seconds, isTimeUp, left) {
       time += seconds;
       const say = (one: Goose, loud: number, far: number, room?: null): HeardAt => ({ name: 'honk honks', loud, pitch: 1.25 - (one.tall / tall[0]) * 0.3, at: { x: one.x, y: one.y + one.tall, z: one.z }, near: far / 7, far, ...(room === null && { room }) });
       if (!isTimeUp) {
         coming = undefined;
         geese = tall.map((_, i) => swimming(i));
+        // With half a minute left the eldest calls, once, and no wall keeps that out: they are thinking of breakfast.
+        const isLate = left !== undefined && left <= COUNTDOWN.warn;
+        const isWarning = isLate && !hasWarned;
+        if (left !== undefined) hasWarned = isLate;
+        if (isWarning) return [say(geese[0], 1, 150)];
         calls -= seconds;
         if (calls > 0) return [];
         // Now and then a word along the line, for whoever is outside.
