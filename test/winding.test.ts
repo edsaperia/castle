@@ -53,32 +53,31 @@ describe('a spiral stair', () => {
     expect(start.y - pushOn(start, 3.6, false).y).toBeLessThan(0.7);
   });
 
-  it('leads whoever knows their way from one door to the next, by nothing but pushing forward: in at a landing, round, and out at the other', () => {
+  // Up and down apart, for each has every stair of the castle walked.
+  it.each([['up', 0, 1], ['down', 1, 0]] as const)('leads whoever knows their way %s from one door to the next, by nothing but pushing forward: in at a landing, round, and out at the other', (_, from, to) => {
     const { storeys } = castle.dressed;
     let tried = 0;
     for (const room of storeys.plan.rooms.filter(({ kind }) => kind === 'stairTower')) for (const { bottom, top } of storeys.plan.stairs.filter((one) => one.kind === 'spiral' && one.room === room.id)) {
       const doors = [bottom.floor, top.floor].map((floor) => ({ y: (floor - 1) * 2, door: exitsOf(storeys, room.id, floor)[0] }));
       if (doors.some(({ door }) => !door)) continue;
       const [cx, cy] = storeys.cells.get(bottom.cell)!.centre;
-      for (const [from, to] of [[0, 1], [1, 0]]) {
-        const [a, b] = [doors[from], doors[to]];
-        // Just inside the door, facing the middle.
-        const far = Math.hypot(a.door.x - cx, a.door.y - cy);
-        const [x, z] = [cx + ((a.door.x - cx) * 0.9) / far, -(cy + ((a.door.y - cy) * 0.9) / far)];
-        const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy));
-        const walk = createWalk(castle.level, start);
-        let nearest = Infinity;
-        const offAt = { y: b.y, door: [b.door.x, -b.door.y] as const };
-        for (let k = 0; k < 12 / TICK; k++) {
-          walk.look(windingOf(castle.level, walk.player, FORWARD, TICK, offAt), 0);
-          walk.advance(TICK, FORWARD);
-          if (Math.abs(walk.player.y - b.y) < 0.1) nearest = Math.min(nearest, Math.hypot(walk.player.x - b.door.x, walk.player.z + b.door.y));
-        }
-        tried++;
-        expect(nearest, `${room.id} from ${a.y} to ${b.y}`).toBeLessThan(0.35);
+      const [a, b] = [doors[from], doors[to]];
+      // Just inside the door, facing the middle.
+      const far = Math.hypot(a.door.x - cx, a.door.y - cy);
+      const [x, z] = [cx + ((a.door.x - cx) * 0.9) / far, -(cy + ((a.door.y - cy) * 0.9) / far)];
+      const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy));
+      const walk = createWalk(castle.level, start);
+      let nearest = Infinity;
+      const offAt = { y: b.y, door: [b.door.x, -b.door.y] as const };
+      for (let k = 0; k < 12 / TICK; k++) {
+        walk.look(windingOf(castle.level, walk.player, FORWARD, TICK, offAt), 0);
+        walk.advance(TICK, FORWARD);
+        if (Math.abs(walk.player.y - b.y) < 0.1) nearest = Math.min(nearest, Math.hypot(walk.player.x - b.door.x, walk.player.z + b.door.y));
       }
+      tried++;
+      expect(nearest, `${room.id} from ${a.y} to ${b.y}`).toBeLessThan(0.35);
     }
-    expect(tried).toBeGreaterThan(5);
+    expect(tried).toBeGreaterThan(2);
   });
 
   it('turns nobody who stands, steps back, goes sideways, faces the wall or is anywhere else', () => {
