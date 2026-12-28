@@ -40,6 +40,16 @@ describe('a table on the middle of the only room on the way', () => {
     expect(path).not.toContain(2);
     path.slice(1).forEach((id, i) => expect(isBlocked(graph, bed, path[i], id)).toBe(false));
   });
+  it('is walked along, where a low wall stands on the places between the cells as well', () => {
+    const wall: Solid = { nearest: (x, z, _, __, radius) => (Math.hypot(Math.max(0, 0.4 - x, x - 3), z) < radius + 0.03 ? {} : undefined) };
+    const graph = cleared(row(jail), wall);
+    const path = findPathToAny(graph, 0, new Set([4]))!;
+    expect(path).toBeDefined();
+    path.slice(1).forEach((id, i) => expect(isBlocked(graph, wall, path[i], id)).toBe(false));
+    // And not where it goes on from wall to wall at its end.
+    const shut: Solid = { nearest: (x, z, bottom, top, radius) => wall.nearest(x, z, bottom, top, radius) ?? (Math.abs(x - 2.5) < radius + 0.03 ? {} : undefined) };
+    expect(reachable(cleared(row(jail), shut), 0).has(4)).toBe(false);
+  });
   it('is no way at all where it goes from wall to wall, nor over a hole in the floor', () => {
     const wall = cleared(row(jail), table(0.3, 3));
     expect(reachable(wall, 0).has(4)).toBe(false);
@@ -62,7 +72,7 @@ describe('a table on the middle of the only room on the way', () => {
   });
 });
 
-describe.each([['bearbridge', 3], ['bearbridge', 16], ['owlscar', 44], ['owlscar', 68]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
+describe.each([['bearbridge', 3], ['bearbridge', 16], ['owlscar', 44], ['owlscar', 68], ['bearbridge', 34], ['goosemere', 38], ['foxhall', 49]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
   const recipe = settle(CASTLES.find((one) => one.id === id)!.recipe, seed);
   let [planned, stone, land, level, graph] = [] as unknown as [Planned, Stone, Outdoors, Level, NavGraph];
   beforeAll(() => { planned = planFor(recipe, seed, true); });

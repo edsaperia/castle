@@ -209,6 +209,22 @@ describe('the narrator', () => {
     expect(store.get('castle narrator')).toBe('{"voice":true,"words":false}');
     expect(page.dataset.narrated).toBe('none');
   });
+  it('says as much of a line of the story as is recorded, from its beginning, shows all of it, and leaves time to read the rest', () => {
+    const { said, narrator, voice, page } = make('{"words":false}');
+    voice.has = (line) => ['I did wonder. ', 'No matter. It is.'].some((one) => one.trim() === line);
+    const held: number[] = [];
+    voice.say = (line, when, how) => { said.push(`${when}: ${line}`); how?.begun?.(2); };
+    narrator.tell('I did wonder. Next, Bat springs me.', (seconds) => held.push(seconds));
+    narrator.tell('No matter. It is. Then Dog comes.');
+    expect(said).toEqual(['now: I did wonder.', 'now: No matter. It is.']);
+    expect(held[0]).toBeGreaterThan(3);
+    expect(page.dataset.narrated).toBe('small');
+    expect(voice.unsaid).toEqual(['I did wonder. Next, Bat springs me.', 'No matter. It is. Then Dog comes.']);
+    // Never from its middle, nor one of the crew's own words in part.
+    narrator.tell('Unknown. I did wonder.');
+    narrator.tell('“I did wonder.” says Bat.');
+    expect(said.slice(2)).toEqual(['now: Unknown. I did wonder.', 'now: “I did wonder.” says Bat.']);
+  });
   it('shows words that are switched off whenever they cannot be heard, and does not use a line up in silence', () => {
     const { said, narrator, voice, page } = make('{"words":false}');
     voice.canBeHeard = false;

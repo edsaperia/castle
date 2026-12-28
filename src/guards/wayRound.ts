@@ -17,8 +17,8 @@ const TRIES = 60;
 interface At { readonly x: number; readonly y: number }
 const pair = (a: number, b: number) => (a < b ? `${a} ${b}` : `${b} ${a}`);
 
-/** The corners of the shortest walk from one place to another within a cell, without its two ends; undefined if there is none. */
-function around(level: Solid, middle: At, height: number, from: At, to: At): At[] | undefined {
+/** The corners of the shortest walk from one place to another within some cells, by their middles, without its two ends; undefined if there is none. */
+function around(level: Solid, middles: readonly At[], height: number, from: At, to: At): At[] | undefined {
   const isFree = ({ x, y }: At) => !level.nearest(x, -y, height + 0.21, height + 0.85, BODY)
     && (!level.surfaceBelow || Math.abs((level.surfaceBelow(x, -y, height + 0.3, height - 0.3) ?? Infinity) - height) < LEVEL);
   const isOpen = (a: At, b: At) => {
@@ -28,13 +28,15 @@ function around(level: Solid, middle: At, height: number, from: At, to: At): At[
   };
   if (!isFree(from) || !isFree(to)) return undefined;
   // As far out as its ways are: larger cells have them further off.
-  const reach = Math.max(...[from, to].map(({ x, y }) => Math.hypot(x - middle.x, y - middle.y)), 0.8) + OVER;
-  const across = Math.ceil(reach / STEP);
+  const [middle] = middles;
+  const reach = Math.max(...[from, to].map(({ x, y }) => Math.min(...middles.map((one) => Math.hypot(x - one.x, y - one.y)))), 0.8) + OVER;
+  const across = Math.ceil((reach + Math.max(...middles.map((one) => Math.hypot(one.x - middle.x, one.y - middle.y)))) / STEP);
   const key = (i: number, j: number) => (i + across) * (2 * across + 1) + j + across;
   const placeOf = (i: number, j: number): At => ({ x: middle.x + i * STEP, y: middle.y + j * STEP });
   const free = new Map<number, boolean>();
   const isIn = (i: number, j: number) => {
-    if (Math.hypot(i, j) * STEP > reach) return false;
+    const { x, y } = placeOf(i, j);
+    if (!middles.some((one) => Math.hypot(x - one.x, y - one.y) <= reach)) return false;
     const k = key(i, j);
     if (!free.has(k)) free.set(k, isFree(placeOf(i, j)));
     return free.get(k)!;
@@ -87,6 +89,88 @@ function around(level: Solid, middle: At, height: number, from: At, to: At): At[
   return undefined;
 }
 
+/** Joins two places by these corners between them, each in the cell that `cellOf` says. */
+function joinBy(graph: NavGraph, one: number, other: number, corners: readonly At[], cellOf: (at: At) => number): void {
+  const added = corners.map((at) => {
+    const middle = cellOf(at);
+    graph.x.push(at.x);
+    graph.y.push(at.y);
+    graph.height.push(graph.height[middle]);
+    graph.floor.push(graph.floor[middle]);
+    graph.kind.push('round');
+    graph.cell.push(graph.cell[middle]);
+    graph.room.push(graph.room[middle]);
+    graph.roomKind.push(graph.roomKind[middle]);
+    return graph.next.push([]) - 1;
+  });
+  [one, ...added, other].forEach((id, k, all) => { if (k > 0) { graph.next[all[k - 1]].push(id); graph.next[id].push(all[k - 1]); } });
+}
+
+/** So often another stretch is tried, once one is found to be shut. */
+const STRETCHES = 12;
+/**
+ * Where no cell by itself can be gone round: something stands on the places between them too, such as a low wall along the
+ * middle of a court, or on a middle that only some of its ways are cut from. Then over the floor of all the cells of a
+ * stretch at once, from the last place on it that is free to the next one.
+ */
+function joinAlong(graph: NavGraph, level: Solid, cut: readonly (readonly [number, number])[], from: number, goals: ReadonlySet<number>): boolean {
+  const spot = (id: number): At => ({ x: graph.x[id], y: graph.y[id] });
+  const isFree = (id: number) => Number.isNaN(graph.height[id]) || !level.nearest(graph.x[id], -graph.y[id], graph.height[id] + 0.21, graph.height[id] + 0.85, BODY);
+  const others = new Map<number, number[]>();
+  for (const [a, b] of cut) for (const [one, other] of [[a, b], [b, a]]) (others.get(one) ?? others.set(one, []).get(one)!).push(other);
+  /** What a cut costs: the more, the oftener it was found to be shut. */
+  const worth = new Map<string, number>();
+  for (let tries = 0; tries < STRETCHES; tries++) {
+    const cost = new Map([[from, 0]]);
+    const before = new Map<number, number>();
+    const open = [from];
+    const done = new Set<number>();
+    let end: number | undefined;
+    while (open.length) {
+      let best = 0;
+      for (let n = 1; n < open.length; n++) if (cost.get(open[n])! < cost.get(open[best])!) best = n;
+      const at = open.splice(best, 1)[0];
+      if (done.has(at)) continue;
+      done.add(at);
+      if (goals.has(at)) { end = at; break; }
+      const go = (next: number, more: number) => {
+        const own = cost.get(at)! + more;
+        if (own >= (cost.get(next) ?? Infinity)) return;
+        cost.set(next, own);
+        before.set(next, at);
+        open.push(next);
+      };
+      for (const next of graph.next[at]) go(next, 0);
+      for (const next of others.get(at) ?? []) go(next, worth.get(pair(at, next)) ?? 1);
+    }
+    if (end === undefined) return false;
+    const path = [end];
+    while (before.has(path[0])) path.unshift(before.get(path[0])!);
+    const isCut = (k: number) => k + 1 < path.length && !graph.next[path[k]].includes(path[k + 1]);
+    let isWhole = true;
+    for (let k = 0; k + 1 < path.length && isWhole; k++) {
+      if (!isCut(k)) continue;
+      let [begins, ends] = [k, k + 1];
+      while (begins > 0 && !isFree(path[begins])) begins--;
+      while (ends < path.length - 1 && (isCut(ends) || !isFree(path[ends]))) ends++;
+      const own = path.slice(begins, ends + 1);
+      const middles = own.filter((id) => graph.kind[id] === 'cell');
+      const isLevel = middles.length > 0 && own.every((id) => graph.height[id] === graph.height[own[0]]);
+      const corners = isLevel ? around(level, middles.map(spot), graph.height[own[0]], spot(own[0]), spot(own.at(-1)!)) : undefined;
+      if (corners) {
+        const nearest = (at: At) => middles.reduce((best, one) => (Math.hypot(graph.x[one] - at.x, graph.y[one] - at.y) < Math.hypot(graph.x[best] - at.x, graph.y[best] - at.y) ? one : best));
+        joinBy(graph, own[0], own.at(-1)!, corners, nearest);
+        k = ends - 1;
+      } else {
+        for (let n = begins; n < ends; n++) if (isCut(n)) worth.set(pair(path[n], path[n + 1]), 2 * (worth.get(pair(path[n], path[n + 1])) ?? 1) + 1);
+        isWhole = false;
+      }
+    }
+    if (isWhole) return true;
+  }
+  return false;
+}
+
 /** Joins some places to `from` again, by ways round what stands on the `cut` joins, with as few of those as can be. Whether one of them can be walked to. */
 export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly [number, number])[], from: number, to: readonly number[]): boolean {
   const heightOf = (id: number) => graph.height[id];
@@ -137,7 +221,7 @@ export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly
       for (const next of graph.next[at]) go(next, 0);
       for (const { next } of others.get(at) ?? []) if (!shut.has(pair(at, next))) go(next, 1);
     }
-    if (end === undefined) return false;
+    if (end === undefined) return joinAlong(graph, level, cut, from, goals);
     const path = [end];
     while (before.has(path[0])) path.unshift(before.get(path[0])!);
     let isWhole = true;
@@ -147,7 +231,7 @@ export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly
       const { middle } = others.get(one)!.find(({ next }) => next === other)!;
       const height = heightOf(middle);
       const spot = (id: number): At => ({ x: graph.x[id], y: graph.y[id] });
-      const corners = around(level, spot(middle), height, spot(one), spot(other));
+      const corners = around(level, [spot(middle)], height, spot(one), spot(other));
       if (!corners) {
         shut.add(pair(one, other));
         // Or round it: a bed is hollow, and its inside is as free as a floor.
@@ -155,20 +239,9 @@ export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly
         isWhole = false;
         break;
       }
-      const added = corners.map(({ x, y }) => {
-        graph.x.push(x);
-        graph.y.push(y);
-        graph.height.push(height);
-        graph.floor.push(graph.floor[middle]);
-        graph.kind.push('round');
-        graph.cell.push(graph.cell[middle]);
-        graph.room.push(graph.room[middle]);
-        graph.roomKind.push(graph.roomKind[middle]);
-        return graph.next.push([]) - 1;
-      });
-      [one, ...added, other].forEach((id, k, all) => { if (k > 0) { graph.next[all[k - 1]].push(id); graph.next[id].push(all[k - 1]); } });
+      joinBy(graph, one, other, corners, () => middle);
     }
     if (isWhole) return true;
   }
-  return false;
+  return joinAlong(graph, level, cut, from, goals);
 }
