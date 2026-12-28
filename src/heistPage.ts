@@ -13,7 +13,7 @@ import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { withSomething } from './heist/fuller';
 import { withoutEmpty } from './heist/leftOut';
-import { withLift } from './heist/liftLink';
+import { withLiftKept } from './heist/liftLink';
 import { withSet } from './heist/sets';
 import { wayInWindow } from './heist/wayInWindow';
 import { withDarkLink, withLinks } from './heist/links';
@@ -63,7 +63,7 @@ function show(seed: number) {
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
     const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight.value, dressed), { dressed, level });
     const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
-    const lifted = withSet(withSomething(withLift(linked, guide, dressed, level), guide, level), dressed, graph);
+    const lifted = withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight.value), guide, level), dressed, graph);
     const plan = withoutEmpty(withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;

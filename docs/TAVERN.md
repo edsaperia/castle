@@ -109,7 +109,7 @@ The theme as a band in the corner plays it, the fire, and a murmur from the next
 
 The scripts are `room.py` (the camera, the lights and the pictures), `kit.py` (what any tavern is made of, with the plan and the candle) and one for each tavern in `taverns/`. A tavern's script may change or add lamps (`lights`), and a thing marked `lit by` is seen only by that light, as a lantern's flame is.
 
-Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some eight minutes a tavern on four cores. For a castle of the campaign, `castle=mousehold` at the end of the second line has only those who sit there throw a shadow.
+Run them after a change to any of these, or to where anything is in `places.json`, or to the crew's looks (for the fire's shadows of them). It takes some six minutes a tavern on four cores, and `--quality 87` was used for the harbour, the lodge and the hotel. For a castle of the campaign, `castle=mousehold` at the end of the second line has only those who sit there throw a shadow.
 
 ```
 python -m venv blender && blender/bin/pip install bpy numpy opencv-python-headless Pillow OpenEXR   # Python 3.13

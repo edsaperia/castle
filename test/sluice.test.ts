@@ -5,10 +5,11 @@ import { CASTLES } from '../src/campaign/castles';
 import { castleSolids, planFor, type OpenCastle } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
-import { isBeforeVault } from '../src/castle/wetCellar';
 import { settle } from '../src/castle/wish';
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
+import { goesBehindWater } from '../src/heist/behindWater';
+import { sluice as heistSluice } from '../src/heist/games/sluice';
 import type { Beat } from '../src/heist/plan';
 import { goalOf, STOPS_THE_MILL } from '../src/heist/scenes/goals';
 import { NOTHING_ASKED } from '../src/minigames/frame';
@@ -53,14 +54,25 @@ describe.each([5, 6, 7, 9, 10, 11, 14, 16])('the sluice of Bearbridge, seed %i',
     expect(after).toBeDefined();
   });
 
-  it('says why the mill is to stop, and how far the sluice has come, with its words clear of the red spots', () => {
-    const isVault = isBeforeVault(plan);
+  it('is asked of Dog only in a heist that goes to the vault behind its water, and then says so', () => {
+    const { mill, vault } = { mill: run.machine.parts.find(({ id }) => id === 'hand wheel')!.room!, vault: plan.strongroom?.room };
+    const beatIn = (room: string) => ({ who: 'dachshund', where: { room, floor: 1 }, item: { kind: 'Silver trout' } }) as unknown as Beat;
+    const placed = (beats: Beat[]) => { const search = heistSluice.place({ dressed, level }, { room: mill, round: 1, seed: 5, beat: beats[0], beats }); let step = search.next(); while (!step.done) step = search.next(); return step.value; };
+    expect(placed([beatIn(mill)])).toBeUndefined();
+    expect(goesBehindWater([beatIn(mill)], plan)).toBe(false);
+    if (vault === undefined) return;
+    const { laid } = placed([beatIn(mill), beatIn(vault)])!;
+    const playing = sluice.beginLaid!({ dressed, level } as OpenCastle, laid)!;
+    expect(playing.says.task).toMatch(/^The river stands before the vault\./);
+    const beat = { ...beatIn(mill), game: { name: 'sluice', laid } } as unknown as Beat;
+    expect(goalOf({ seed: 1, beats: [beat, beat] }, 1, new Map()).does).toBe(STOPS_THE_MILL);
+    playing.dispose?.();
+  });
+
+  it('shows how far the sluice has come, with its words clear of the red spots, and by itself promises nothing', () => {
     const playing = sluice.begin({ dressed, level } as OpenCastle, 1, 5)!;
-    expect(playing.says.task.startsWith('The river stands before the vault.')).toBe(isVault);
     expect(playing).toMatchObject({ saysLow: true, meter: 0.5, meterName: 'Sluice' });
-    const beat = { who: 'dachshund', where: { room: 'a', floor: 1 }, item: { kind: 'Silver trout' }, game: { name: 'sluice', laid: { isBeforeVault: isVault } } } as unknown as Beat;
-    const { does } = goalOf({ seed: 1, beats: [beat, beat] }, 1, new Map());
-    expect(does === STOPS_THE_MILL).toBe(isVault);
+    expect(playing.says.task).toBe('Haul the sluice off its catch.');
     playing.dispose?.();
   });
 
