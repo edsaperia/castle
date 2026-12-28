@@ -11,6 +11,7 @@ import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { BANK, BELL, BELL_OFF, CAMERA, FURTHEST, SHIELD_OUT, SHOULDER, WIDEST, type BankRound } from './measures';
 import { faceFor, pathOf, wayTo, type Rope, type Shield, type Table } from './path';
+import { turnTo } from '../../sums';
 
 export interface Bank extends Table {
   readonly round: Round;
@@ -45,7 +46,6 @@ const CLEAR = metres(0.12);
 const HEIGHTS = [1.5, 1.9, 2.35] as const;
 const ROPE_PART = { foot: metres(1.55), most: metres(2.2), least: metres(1.1) } as const;
 
-export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 export const sideOf = (from: Vec, to: Vec): number => Math.atan2(from.x - to.x, from.z - to.z);
 /** Where the camera is for a bow held at `eye` that points some way. */
 export function cameraAt(eye: Vec, yaw: number, pitch: number): Vec {

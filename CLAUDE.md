@@ -10,7 +10,7 @@ When this file describes the code differently from how it is, follow the code, s
 - **Stack** (Ed, 2026-12-25: "The engineering approach sounds fine"): TypeScript, Three.js, Vite and vitest, as Night Factor. Each castle comes from a castle recipe and a seed number, and the generator (plain data) is kept apart from the drawing.
 - **The code**, one line per part, so that each change edits its own line (Ed, 2026-12-26: refactor for parallel builders). Add a line for a new part; keep each to one line.
   - `src/grid/`: the sketch grid as plain data (`grid.ts`: cuts to cells; `patterns.ts`: the page's four patterns).
-  - `src/rng.ts`: the seeded random generator.
+  - `src/rng.ts`: the seeded random generator. `src/sums.ts`: the small sums many parts use (`clamp`, `ease`, `turnTo`), one of each (#267).
   - `src/recipe/`: the castle recipe and its refusals.
   - `src/topology/`: the topology made from it ([docs/TOPOLOGY.md](docs/TOPOLOGY.md)).
   - `src/symmetry/`: the kinds of symmetry the grid has. `src/diagram/`: its diagram in SVG.
