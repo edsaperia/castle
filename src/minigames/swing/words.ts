@@ -2,7 +2,9 @@
 import { inWords } from '../swoop/words';
 import type { SwingRun } from './swing';
 
-export const INTRO = 'Hold, and he leaps.';
+/** What is to be done, and what for, as it begins (#161); and how, while he waits to set off. */
+export const INTRO = 'Not a paw on this floor: the bat swings across, to the way on.';
+export const HINT = 'Hold, and he leaps.';
 const SAID_FOR = 1.3;
 const upper = (words: string) => `${words[0].toUpperCase()}${words.slice(1)}`;
 const many = (count: number, one: string) => `${inWords(count)} ${one}${count === 1 ? '' : 's'}`;
@@ -14,7 +16,7 @@ export function taskOf({ doing, isAlone }: SwingRun): string {
 }
 
 export function saysNow({ time, doing, happenings, ahead, isAlone }: SwingRun): string | undefined {
-  if (doing === 'waits') return INTRO;
+  if (doing === 'waits') return HINT;
   const lately = happenings.filter(({ at }) => time - at < SAID_FOR);
   if (lately.some(({ kind }) => kind === 'misses')) return 'Wings. Nobody saw that.';
   const turned = lately.find(({ kind }) => kind === 'turns');
@@ -24,8 +26,9 @@ export function saysNow({ time, doing, happenings, ahead, isAlone }: SwingRun): 
 }
 
 export function resultWords({ course, turns, misses, joined, style }: SwingRun): string {
-  const did = turns > 0 ? `, ${many(turns, 'turn')} in the air` : '';
-  const worth = style > 0 ? ` Style ${style}.` : '';
-  if (misses === 0 && joined === course.things.length - 1) return `All in one line${did}.${worth}`;
-  return misses === 0 ? `Never touched the floor${did}.${worth}` : `There, with ${many(misses, 'flap')}${did}.${worth}`;
+  // What came of it, and how well as a second half at most, with no numbers, for each is recorded (#161).
+  void turns;
+  void style;
+  if (misses === 0 && joined === course.things.length - 1) return 'Across, and never touched the floor, all in one line.';
+  return misses === 0 ? 'Across, and never touched the floor.' : 'Across, with a flap or two.';
 }
