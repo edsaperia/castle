@@ -55,6 +55,14 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 - **Nothing makes them do their habits yet**, nor hold or lead anybody: that is for the scene past the guards and the capture (#158).
 - **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
 
+### The guard in the wheel
+
+A castle with a treadwheel ([MACHINES.md](MACHINES.md)) has one of its house's guards walking in it (`src/guards/wheelGuard.ts`, plain data; drawn by the `wheel guard` feature). When it stops he gets out, looks at it from its open side and then from the drum's, and waits by it. Once it can go he gets in again: it does not go without him, and what is then `missing` of it is he.
+
+**A scene has him** as `wheelGuardInPlay(castle.dressed)` (`src/guards/live.ts`): `sendOff(places)` has him go off by those places and stay at the last, `comeBack()` ends that, and `leaveItTo(true)` leaves the wheel to somebody else, who then says by `mend` and `fail` whether it goes.
+
+He sees nobody yet. **A shut gate** stops no guard on his round, for none goes by the front gate; one who gives chase is stopped by it as the player is.
+
 ### The gaoler
 
 The castle's own house's guard, without his helmet, sits on the stool at the dungeon's table ([UNDERGROUND.md](UNDERGROUND.md)) with his head on his arms, asleep. The `gaoler` feature (`src/castle/features/gaoler.ts`) draws him in every castle that has a dungeon and is somebody's. He is at `castle.dungeon.gaoler`, which is where he stands when he has got up: his movements reach over to the stool from there, 0.51 m.

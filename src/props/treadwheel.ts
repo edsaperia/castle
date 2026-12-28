@@ -2,12 +2,12 @@
 // so that one sees in and gets in from the other, and an axle to that side on two trestles, with a drum loose on it. It turns about x.
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
-import { TREADWHEEL_FLOOR } from '../machines/wheels';
+import { TREADWHEEL_FLOOR, TREADWHEEL_LIP } from '../machines/wheels';
 import { metres } from '../scale';
 import { box, Parts } from './parts';
 
 /** Metres. `floor` is from its middle to the boards one treads on, `lip` how high those are over the ground at the lowest, and the drum's middle so far along the axle. */
-export const TREADWHEEL = { rim: 1.52, floor: TREADWHEEL_FLOOR, wide: 1, lip: 0.22, axle: 0.09, drum: { at: 1.15, half: 0.36, radius: 0.27 }, trestles: [0.68, 1.64], boards: 26 } as const;
+export const TREADWHEEL = { rim: 1.52, floor: TREADWHEEL_FLOOR, wide: 1, lip: TREADWHEEL_LIP, axle: 0.09, drum: { at: 1.15, half: 0.36, radius: 0.27 }, trestles: [0.68, 1.64], boards: 26 } as const;
 /** So much chain goes over the pulleys as the bridge comes down, in grid units. */
 export const CHAIN_DRAWN = metres(2.6);
 /** Its middle over the ground it stands on. */
