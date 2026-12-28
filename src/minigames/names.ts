@@ -46,3 +46,6 @@ export function asksForCell(search: string): boolean {
   const name = askedFor(search)?.name;
   return name === 'snatch' || name === 'fit' && new URLSearchParams(search).has('cell');
 }
+
+/** Whether the lock's rules are asked for on the long shot's pieces instead (`?minigame=fit&crossbow`, #276): Mouse puts the great crossbow together. */
+export const asksForCrossbow = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('crossbow');

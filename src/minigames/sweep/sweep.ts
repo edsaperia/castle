@@ -5,6 +5,7 @@
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { darkness, type Lanes, type On } from './floor';
 import { ASKS, BACK, DASH, FOX, HELPS, LINGERS, REST, SEEN, SWEEP, WHISKER } from './measures';
+import { clamp } from '../../sums';
 
 export type SweepKind = 'crouched' | 'dashed' | 'landed' | 'whisker' | 'seen' | 'across';
 export interface SweepRun {
@@ -40,7 +41,6 @@ export const parOf = ({ round }: Lanes): number => {
   return Math.round(4 + rows * ((every[0] + every[1]) / 2) * 0.5);
 };
 const LONGEST = 4;
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export function startSweep(lanes: Lanes): SweepRun {
   const { lights, half, long, strips } = lanes;

@@ -18,9 +18,11 @@ export const GUARDS = {
   /** How long a guard stands at each post of its patrol, looking about. */
   postWait: 2.5,
 
-  /** How far a guard sees in full light, and half the angle of its cone of sight. */
+  /** How far a guard sees where it is light, and half the angle of its cone of sight. */
   sightRange: metres(18),
   sightHalfAngle: (50 * Math.PI) / 180,
+  /** In full dark its cone has these shares of its length and of its width (Ed, 2026-12-27: "In the dark, guards vision cone is much smaller"). */
+  inDark: { reach: 0.4, angle: 0.65 },
   /** From the guard's feet. The player is looked at at the chest. */
   eyeHeight: metres(1.65),
   chestHeight: metres(1.3),
@@ -31,15 +33,6 @@ export const GUARDS = {
   forgetRate: 0.22,
   /** At this much it turns and looks; at 1 it gives chase. */
   suspicious: 0.3,
-
-  /** How light it is, 0 to 1, where the player stands: by day and by night, outdoors and in. */
-  light: { dayOutside: 1, nightOutside: 0.28, dayInside: 0.6, nightInside: 0.38 },
-  /** The player's own candle makes them easier to see, the more so the darker it is. */
-  carriedLight: 0.3,
-  /** Within this reach, a guard's own lantern lights the player as much as day. */
-  lanternReach: metres(5),
-  /** Never quite invisible. */
-  darkest: 0.12,
 
   /** Running is heard this far, through walls at half the reach; walking only very near. */
   hearRunning: metres(11),

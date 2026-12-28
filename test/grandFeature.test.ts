@@ -1,14 +1,20 @@
 // A castle's grand feature, which its heist always goes through (docs/CRITICAL_ROUTE.md, *Grand features*; #213).
-import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed, CASTLES } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { climbWindowOf, dressCastle } from '../src/castle/dressCastle';
+import { castleSolids, planFor } from '../src/castle/createCastle';
+import { climbWindowOf, dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import type { HeistStop } from '../src/heist/ask';
 import { hearthWall } from '../src/floorplan/floorPlan';
 import { answerCritical } from '../src/floorplan/criticalAnswer';
 import { createTopology } from '../src/topology/createTopology';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { checkPlan } from '../src/heist/checkPlan';
+import { planFromAnswer, type ToldPlan } from '../src/heist/fromAnswer';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
@@ -253,6 +259,26 @@ describe('the heist of a castle with a great kitchen', () => {
     }
     expect(flues).toBe(3);
     expect(asked).toBeGreaterThan(5);
+  });
+
+  // In the first the hall's table can't be reached, and in the second a way goes along every row of it and it has none.
+  describe.each([1, 8])('whose hall has no place for the salt cellar: seed %i', (seed) => {
+    let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
+    beforeAll(() => { dressed = dressCastle(heistPlan('mousehold', seed)); });
+    beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+    beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
+    beforeAll(() => { told = planFromAnswer(dressed, graph, level)!; });
+
+    it('has it on another table of the kitchen, and the scene there, so that each round has something to take', () => {
+      const kitchen = dressed.storeys.plan.rooms.find(({ purpose }) => purpose === 'kitchen')!;
+      const things = told.plan.beats.flatMap(({ round, where, item }) => (item ? [{ round, room: where.room, kind: item.kind, at: item.at }] : []));
+      const [salt, ewer] = ['Salt cellar', 'Silver ewer'].map((kind) => things.find((one) => one.kind === kind)!);
+      expect([salt.round, salt.room]).toEqual([1, kitchen.id]);
+      expect(ewer.room).toBe(kitchen.id);
+      expect(Math.hypot(salt.at.x - ewer.at.x, salt.at.z - ewer.at.z)).toBeGreaterThan(0.3);
+      expect(new Set(things.map(({ round }) => round))).toEqual(new Set([1, 2]));
+      expect(checkPlan(told.plan, dressed, graph, level)).toEqual([]);
+    });
   });
 
   it('has the ewer on the table with the most floor before it, of three that stand close together', () => {

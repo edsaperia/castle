@@ -11,5 +11,6 @@ export function saysNow({ happenings, time }: Kit): string | undefined {
   if (last.kind === 'is caught') return 'His wings have him.';
   if (last.kind === 'over the top') return 'And over.';
   if (last.kind === 'stands') return 'The rope stays, for somebody.';
+  if (last.kind === 'up the rope') return 'And there it is.';
   return undefined;
 }

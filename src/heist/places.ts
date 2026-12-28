@@ -32,6 +32,8 @@ export interface NamedRoom {
   /** For a room or a corridor with no name of its own: "a room with a bed", by each thing to see in it, what is seen best first, and where such things are, in plan. */
   sights: readonly { words: string; at: readonly { x: number; y: number }[] }[];
   source?: Source;
+  /** In a great kitchen, its other tables: where something can lie that has no place in the hall. */
+  spare?: readonly Omit<Source, 'kind'>[];
 }
 
 /** What a room's furniture says it is: its name, how to know it, and what can be taken from it, from what. */
@@ -176,6 +178,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     return stop.given && thing && (purpose === 'bell tower' || purpose === 'cloister') ? [[stop.room, thing] as const] : [];
   }));
 
+  const kitchens = new Set((plan.critical?.places ?? []).flatMap((one) => (one.given && one.asked.is === 'great kitchen' ? one.rooms : [])));
   const read = plan.rooms.map((room) => {
     const own = pieces.get(room.id) ?? [];
     const counts = new Map<FurnishingKind, number>();
@@ -184,6 +187,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     // A bare corridor has nothing to tell it by.
     const reading = found?.landmark ? found : undefined;
     let source: Source | undefined;
+    let spare: NamedRoom['spare'];
     if (room.kind === 'topRoom') {
       const [x, y, z] = dressed.crown;
       source = { kind: 'Crown', on: 'its stand', at: { x, y: z + STAND.height, z: -y } };
@@ -198,10 +202,12 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
         const [px, py] = [x + Math.cos(facing) * far, y + Math.sin(facing) * far];
         return Math.min(...own.filter(({ piece }) => piece.at[0] !== x || piece.at[1] !== y).map(({ piece: { at } }) => Math.hypot(at[0] - px, at[1] - py)));
       };
-      const [found] = from.flatMap((one) => pieces(one).sort((a, b) => Math.min(CLEAR, clear(b)) - Math.min(CLEAR, clear(a)))).flatMap((piece) => { const at = placeOn(piece); return at ? [{ at, kind: piece.model.kind, facing: piece.piece.facing }] : []; });
-      if (found) source = { kind, on: found.kind === from[0] ? on : `the ${found.kind.toLowerCase()}`, at: found.at, turn: found.facing + Math.PI / 2 };
+      const [found, ...others] = from.flatMap((one) => pieces(one).sort((a, b) => Math.min(CLEAR, clear(b)) - Math.min(CLEAR, clear(a)))).flatMap((piece) => { const at = placeOn(piece); return at ? [{ at, kind: piece.model.kind, facing: piece.piece.facing }] : []; });
+      const lies = (one: typeof found) => ({ on: one.kind === from[0] ? on : `the ${one.kind.toLowerCase()}`, at: one.at, turn: one.facing + Math.PI / 2 });
+      if (found) source = { kind, ...lies(found) };
+      if (kitchens.has(room.id)) spare = others.map(lies);
     }
-    return { room, reading, source };
+    return { room, reading, source, spare };
   });
 
   // A name used twice is told apart by its floor; still twice, it is "a" one.
@@ -210,13 +216,13 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const withFloor = (name: string, floor: number) => (plain.get(name)! > 1 ? `${name} on the ${floorName(floor)}` : name);
   const full = count(read.flatMap(({ room, reading }) => (reading ? [withFloor(reading.name, room.floor)] : [])));
 
-  return new Map(read.map(({ room, reading, source }) => {
+  return new Map(read.map(({ room, reading, source, spare }) => {
     const name = reading ? withFloor(reading.name, room.floor) : room.kind === 'corridor' ? 'corridor' : 'room';
     return [room.id, {
       room: room.id, floor: room.floor, kind: room.kind, name, isOnly: reading !== undefined && full.get(name) === 1,
       short: reading?.name ?? name, isOnlyShort: reading !== undefined && plain.get(reading.name) === 1,
       landmark: reading?.landmark, isNotable: reading !== undefined && !NOT_NOTABLE.has(reading.name),
-      sights: reading ? [] : sightsOf(room, name), ...(source ? { source } : {}),
+      sights: reading ? [] : sightsOf(room, name), ...(source ? { source } : {}), ...(spare?.length ? { spare } : {}),
     }];
   }));
 }

@@ -10,6 +10,7 @@ import { createRng, type Rng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { CAMERA, ROPE, SHOT, SHOULDER, SIZES, SWINGS_IN, type TargetKind } from './measures';
+import { turnTo } from '../../sums';
 
 export interface Mark {
   readonly kind: TargetKind;
@@ -140,7 +141,6 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
   return { round, seed, feet, yaw, pitch: 0.06, marks: marks.map(({ side: _, ...mark }) => mark), room: room.id };
 }
 
-export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** The shot that a castle has for a round and a seed, if it has a room for one: in that room, if one is named. The same castle, round and seed always give the same. */
 export function rangeIn(...asked: Parameters<typeof findRange>): Range | undefined {

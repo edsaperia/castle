@@ -5,7 +5,7 @@
 import { isRoom, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
 import type { Point } from '../../grid/grid';
-import { sightOf, yawTowards } from '../../guards/senses';
+import { ALL_LIT, lightBefore, sightOf, yawTowards, type HowLit } from '../../guards/senses';
 import { fits } from '../../play/body';
 import type { Level } from '../../player/level';
 import { WALK_SPEED } from '../../player/measures';
@@ -206,8 +206,8 @@ function together(rounds: readonly GuardRound[]): GuardRound[] | undefined {
   return evened.every(({ posts }) => posts.every(({ stands }) => stands < 9)) ? evened : undefined;
 }
 
-/** Looks for a scene in the room that a way goes through, stopping every few milliseconds for a page that has pictures to draw meanwhile. */
-export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to }: Through): Generator<void, Watch | undefined> {
+/** Looks for a scene in the room that a way goes through, by the light there is while everything burns, stopping every few milliseconds for a page that has pictures to draw meanwhile. */
+export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to }: Through, howLit: HowLit = ALL_LIT): Generator<void, Watch | undefined> {
   const room = storeys.plan.rooms.find((one) => one.id === id);
   if (!level.cast || !room || !KINDS.has(room.kind)) return undefined;
   const rng = createRng((seed * 6113 + round * 7919) ^ 0x6a4d);
@@ -273,10 +273,11 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       for (const guard of guards) {
         const pose = poseAt(guard, (m / moments) * period);
         const looker = { x: pose.x, y: pose.y, z: pose.z, yaw: lookOf(pose) };
+        const light = lightBefore(looker, howLit, isClear, tuning);
         for (let i = 0; i < spots.length; i++) {
           const far = Math.hypot(spots[i].x - pose.x, spots[i].z - pose.z);
           if (far > wider.sightRange) continue;
-          const sight = sightOf(looker, spots[i], 1, isClear, wider);
+          const sight = sightOf(looker, spots[i], light, isClear, wider);
           plain[i][m] = Math.max(plain[i][m], sight);
           seen[i][m] ||= far < tuning.hearWalking * 1.1 || sight > 0;
         }
@@ -424,10 +425,10 @@ function throughRooms(storeys: Storeys, inRoom: string | undefined, rng: Rng): T
 }
 
 /** The scene that a castle has for a round and a seed, if it has a room for one: in that room, if one is named. The same castle, round and seed always give the same. */
-export function watchIn(storeys: Storeys, level: Level, round: Round, seed: number, inRoom?: string): Watch | undefined {
+export function watchIn(storeys: Storeys, level: Level, round: Round, seed: number, inRoom?: string, howLit?: HowLit): Watch | undefined {
   const rng = createRng((seed * 4093 + round * 7919) ^ 0x19d3);
   for (const through of throughRooms(storeys, inRoom, rng)) {
-    const looking = findWatch(storeys, level, round, seed, through);
+    const looking = findWatch(storeys, level, round, seed, through, howLit);
     for (;;) {
       const { done, value } = looking.next();
       if (!done) continue;
