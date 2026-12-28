@@ -29,6 +29,7 @@ export const NAMED = [
   { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
   { name: 'balance', label: 'The beam and the ledge', words: 'Fox’s own way: along a ledge between two windows, and over a hall by a beam, between the gusts.' },
   { name: 'walls', label: 'Inside the walls', words: 'Mouse, in at a mousehole and out at another, along inside the castle’s own walls: remember the turns.' },
+  { name: 'longshot', label: 'The long shot', words: 'Fox on a roof with skis, a lute, a bottle, a washing line and an umbrella: one bolt, a long way.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */
