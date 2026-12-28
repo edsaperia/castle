@@ -91,7 +91,9 @@ try {
   const briefing: string[] = [];
   while (await page.isVisible('.tavern-line')) {
     const line = (await page.textContent('.tavern-line'))!;
-    await until(`checks.narrator.voice.last === ${JSON.stringify(line)}`, 20_000);
+    // A new line comes before its recording (`npm run test:recorded`): it is shown, and not said.
+    if (await checks(`checks.narrator.voice.has(${JSON.stringify(line)})`)) await until(`checks.narrator.voice.last === ${JSON.stringify(line)}`, 20_000);
+    else console.log(`    still to be recorded: ${line}`);
     briefing.push(line);
     await page.waitForTimeout(400);
     await page.touchscreen.tap(500, 120);
