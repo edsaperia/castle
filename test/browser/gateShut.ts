@@ -1,7 +1,7 @@
 // The gate found shut in a whole heist (docs/MACHINES.md), on `vite preview` of the build, at the size of a phone held sideways:
-// the campaign's Houndsmoor, from the tavern's table to Dog's walk in the great wheel.
+// the campaign's Houndsmoor, from the tavern's table to the guard in his great wheel, and Dog behind it.
 //   node test/browser/gateShut.ts [folder for pictures, or -] [seed]
-// The bridge is down in the first round, and up once they have gone deeper; Dog's beat begins the great wheel; walked, the bridge is down and
+// The bridge is down in the first round, and up once they have gone deeper; Dog's beat begins the wheel that stopped; let go as he pushes, the bridge is down and
 // stays so. Other minigames are left out. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -40,7 +40,7 @@ try {
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
     const begin = minigames.begin.bind(minigames);
-    minigames.begin = (...asked: unknown[]) => (asked[0] === 'wheel' || asked[5] === undefined ? begin(...asked) : false);
+    minigames.begin = (...asked: unknown[]) => (asked[0] === 'stopped' || asked[5] === undefined ? begin(...asked) : false);
   });
   await page.waitForTimeout(1500);
   await page.tap('.tavern-go');
@@ -54,8 +54,8 @@ try {
   await page.keyboard.down('KeyW');
   await until(`heist.clock.state === 'running'`);
   await page.keyboard.up('KeyW');
-  await until(`heist.plan?.beats.some(({ game }) => game?.name === 'wheel')`, 300_000);
-  const beat = await read<number>(`heist.plan.beats.findIndex(({ game }) => game?.name === 'wheel')`);
+  await until(`heist.plan?.beats.some(({ game }) => game?.name === 'stopped')`, 300_000);
+  const beat = await read<number>(`heist.plan.beats.findIndex(({ game }) => game?.name === 'stopped')`);
   assert.equal(await read(`heist.plan.beats[${beat}].who`), 'dachshund');
   assert.equal(await isShut(), false);
   step(`in the castle, whose gate is open; the great wheel is Dog's beat ${beat}`);
@@ -85,7 +85,7 @@ try {
     const at = await read<number>('heist.clock.beat');
     if (await read(`heist.plan.beats[${at}].kind === 'spring'`)) await spring();
     if (await playBeat(page, at) !== 'minigame') continue;
-    if (await read(`minigames.playing.button === 'Walk'`)) break;
+    if (await read(`heist.plan.beats[heist.clock.beat].game?.name === 'stopped' && minigames.playing.doing !== undefined`)) break;
     await (await read('minigames.playing.run?.glide !== undefined') ? playGlideOut(page) : playOut(page));
     await until('!minigames.isPlaying', 300_000);
   }
@@ -95,19 +95,15 @@ try {
   assert.equal(await isShut(), true);
   await picture('dog-comes-in');
   step(`the great wheel begins: "${await read<string>('minigames.playing.says.task')}"`);
-  await until('minigames.playing.seconds > 2.1');
-  await page.keyboard.down('Space');
-  await page.waitForTimeout(2500);
-  await picture('walks');
-  await until('!minigames.isPlaying');
-  await page.keyboard.up('Space');
+  await picture('he-winds');
+  await playOut(page);
   assert.equal(await isShut(), false);
   await until(`heist.clock.beat > ${beat} || heist.clock.state === 'done'`);
   await page.waitForTimeout(5000);
   await picture('the-plan-after');
   assert.equal(await isShut(), false);
   assert.deepEqual(errors, []);
-  step('walked, the bridge is down, and stays so; no errors on the page');
+  step('he has let the bridge down himself: the bridge is down, and stays so; no errors on the page');
 } finally {
   await browser.close();
   await new Promise<void>((done) => server.httpServer.close(() => done()));

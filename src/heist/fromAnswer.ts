@@ -19,6 +19,7 @@ import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import { heldIn, type Held } from './jail';
 import { vaultDoor } from './vault';
+import { toFamilysVault } from './vaultStop';
 import { HEIST } from './measures';
 import { metres } from '../scale';
 import { doorOf } from './links';
@@ -104,7 +105,8 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
  * where each of them starts, if not where `startsOf` has them; `flies`, who comes in from the sky, wherever the others are; `hasRope`, that Bat strings the castle's rope in his first scene (batRope.ts), for whoever comes after. The graph must be cleared of furniture (`clearJoins`).
  */
 export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: Level, starts: Start[] = startsOf(dressed, whole), flies?: CrewName, hasRope = false): ToldPlan | undefined {
-  const { critical, gate, seed } = dressed.storeys.plan;
+  const { gate, seed } = dressed.storeys.plan;
+  const critical = toFamilysVault(dressed.storeys.plan);
   if (!critical) return undefined;
   const names = nameRooms(dressed);
   // What is walled up is no way until Dog has a way through it.
@@ -115,8 +117,9 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
   const inside = reachable(graph, atGate);
   const making = { graph, level, names, storeys: dressed.storeys, marks: marksOf(dressed), inside };
   const crownRoom: string | undefined = prizeRoomOf(dressed.storeys.plan);
-  /** No way before the crown's own beat leads through its room, if there is another. */
-  const crownPlaces = new Set(graph.room.flatMap((room, id) => (room !== undefined && room === crownRoom ? [id] : [])));
+  /** No way before the crown's own beat leads through its room, if there is another; nor through the top room of a castle that was asked for that, and is told of its vault. */
+  const kept = new Set([crownRoom, ...(critical === dressed.storeys.plan.critical ? [] : [dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')?.id])]);
+  const crownPlaces = new Set(graph.room.flatMap((room, id) => (room !== undefined && kept.has(room) ? [id] : [])));
   const [dropped, unkept]: string[][] = [[], []];
   for (const one of critical.stops) if (!one.given) (askedOf(one).wayIn ? unkept : dropped).push(`${askedOf(one).who}'s ${askedOf(one).wayIn ?? askedOf(one).purpose}: ${one.why}`);
 
@@ -145,7 +148,10 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
       const stop = askedOf(one);
       if (!one.given || stop.round !== round) continue;
       // Whoever has only just been sprung goes on from the jail; if they have not been, it is the other's after all.
-      const who = stop.playedBy && walkers.has(stop.playedBy) ? stop.playedBy : stop.who;
+      // And if the castle had no place for the stop that was to be theirs, or no way to it, the first that it did have is: nobody is let out for nothing (#161).
+      const isLeftOut = frees && walkers.has(frees) && round > 1 && !played.some((own, i) => i >= played.indexOf(one) && own.given && askedOf(own).playedBy === frees) && beats.every((beat) => beat.who !== frees);
+      const theirs = isLeftOut ? frees : stop.playedBy;
+      const who = theirs && walkers.has(theirs) ? theirs : stop.who;
       const own = walkers.get(who);
       const isBroken = beats.some(({ route }) => route.path.includes(walled!));
       setWalled(!isBroken && who !== 'dachshund');

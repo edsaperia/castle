@@ -1,10 +1,10 @@
 // The great spit of Mousehold's kitchen (docs/MACHINES.md, #263): as plain data, and in the castles that have it.
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { distance } from '../src/architecture/plan';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { burnsByItsFlue, LOW } from '../src/castle/machines/hearthFire';
 import { puffAt } from '../src/castle/machines/smoke';
 import { createSnuffed } from '../src/castle/snuffed';
@@ -25,6 +25,7 @@ import { teethOf } from '../src/props/machineParts';
 import { metres } from '../src/scale';
 import { SPIT } from '../src/spitMeasures';
 import { askedMachines } from '../src/castle/drawnBridges';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const yaw = 0.7;
 const hearth = { foot: { x: 3, y: 0, z: -2 }, yaw };
@@ -344,7 +345,7 @@ describe.each([1, 4, 7, 11, 16, 17])('the kitchen of Mousehold, seed %i', (seed)
   });
 
   let castle: DressedCastle;
-  beforeAll(() => { castle = dressCastle(planFor(settle(castleNamed('mousehold')!.recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed('mousehold')!.recipe, seed), seed, true, (own) => { castle = own; });
 
   it('has the great spit on a wall of its own, with nothing else in its way', () => {
     const { kitchen, hearth: wall, hall, waiter } = spitWallsOf(castle.storeys)!;

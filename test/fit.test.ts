@@ -212,8 +212,9 @@ describe('a piece in the paws', () => {
     dragHome(run, { piece: 0, at: { x: 0, y: 0, turn: 0 } });
     wait(run, 0.5);
     const was = { ...run.pieces[1].at };
-    // The other bar right over the first: the only room is a whole square higher.
-    dragHome(run, { piece: 1, at: { x: 0, y: 0, turn: 0 } });
+    // The other bar under the first: the only room is a square and a half higher.
+    dragHome(run, { piece: 1, at: { x: 0, y: -0.5, turn: 0 } });
+    expect(run.lands).toBeUndefined();
     expect(run.pieces[1].slot).toBeUndefined();
     expect(run.happenings.at(-1)).toMatchObject({ kind: 'nearly', piece: 1 });
     wait(run, 1.5);
@@ -224,6 +225,25 @@ describe('a piece in the paws', () => {
     run.tick(TICK, touch('up', { x: side * 1.5, y: -0.6 }));
     wait(run, 1);
     expect(Math.sign(run.pieces[1].at.x)).toBe(side);
+  });
+
+  it('has the place that it drops into lit from a little over a square away, in any round, and goes there let go', () => {
+    const run = startFit(twoBars(2));
+    dragHome(run, { piece: 0, at: { x: 0, y: 0, turn: 0 } });
+    wait(run, 0.5);
+    // Too low by a square and a fifth: not drawn in, but shown where it goes.
+    const to = fingerFor(run, { piece: 1, at: { x: 0, y: 1, turn: 0 } });
+    const low = { x: to.x, y: to.y - 1.2 * run.square };
+    run.tick(TICK, touch('down', metalOf(run, 1)));
+    expect(run.lands).toBeUndefined();
+    run.tick(TICK, touch('move', low));
+    wait(run, 0.5);
+    expect(run.over).toBeUndefined();
+    expect(run.lands).toEqual({ piece: 1, at: { x: 0, y: 1, turn: 0 } });
+    expect(run.pieces[1].at.y).toBeCloseTo(run.corner.y + run.square * (1.5 - 1.2), 3);
+    run.tick(TICK, touch('up', low));
+    expect(run.pieces[1].slot).toEqual({ x: 0, y: 1 });
+    expect(run.lands).toBeUndefined();
   });
 
   it('goes home where the lock glows for it, though it is let go a square and a half away', () => {
@@ -249,7 +269,7 @@ describe('a piece in the paws', () => {
     const to = fingerFor(run, { piece, at });
     const way = at.y === 0 ? -1 : 1;
     const row = at.y === 0 ? 0 : run.puzzle.hollow.high - run.puzzle.pieces[piece].turned[at.turn].high;
-    const off = { x: to.x, y: to.y + (row - at.y + way * 1.3) * run.square };
+    const off = { x: to.x, y: to.y + (row - at.y + way * 1.5) * run.square };
     run.tick(TICK, touch('down', metalOf(run, piece)));
     run.tick(TICK, touch('move', off));
     run.tick(TICK, touch('up', off));

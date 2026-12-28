@@ -27,6 +27,40 @@ export function middlesOf({ route, friend, where }: Pick<Beat, 'route' | 'friend
     .sort((a, b) => a.leaves - b.leaves);
 }
 
+/**
+ * Whoever has just been let out does first what only they can: one of their own minigames, on their first scene that has a
+ * place for one, before a guard to creep past or anything else is put there. A stranger freed Bat and only ever walked as
+ * him (#161). The first round of a game that fits, however late in the heist: nobody has played as them before.
+ */
+export function* placeFirstOfFreed(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, { seen = {}, games = HEIST_GAMES }: { seen?: Readonly<Record<string, number>>; games?: readonly HeistGame[] } = {}): Generator<void, Plan> {
+  const beats = [...plan.beats];
+  if (dressed.storeys.plan.recipe.watches === 0) return plan;
+  for (const [freed, { friend }] of plan.beats.entries()) {
+    const theirs = plan.beats.flatMap((beat, i) => (friend && i > freed && beat.who === friend.who && beat.kind !== 'out' ? [i] : []));
+    if (theirs.some((i) => HEIST_GAMES.some(({ name, who }) => who === friend!.who && name === beats[i].game?.name))) continue;
+    // The least seen first, and else as they are listed: Bat's echo, which is flown from memory, is the last of his.
+    const own = games.filter(({ who }) => who === friend?.who).sort((a, b) => (seen[a.name] ?? 0) - (seen[b.name] ?? 0));
+    place: for (const i of theirs) {
+      if (beats[i].game) continue;
+      const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
+      for (const game of own) for (const { room } of middlesOf(beats[i], graph)) {
+        if (taken.has(room) || beats.some((one) => one.game?.name === game.name) || (game.isInTheWay && isUsedBefore(plan.beats, i, room, graph))) continue;
+        const seed = plan.seed * 31 + i;
+        try {
+          const found = yield* game.place({ dressed, level, graph }, { room, round: 1, seed, beat: beats[i], beats });
+          if (!found) continue;
+          beats[i] = withGame(beats[i], game, room, 1, seed, found, names.get(room), game.isRough, plan.beats);
+          break place;
+        } catch (error) {
+          console.warn(`The minigame “${game.name}” could not be placed:`, error);
+          break;
+        }
+      }
+    }
+  }
+  return { ...plan, beats };
+}
+
 /** It stops every few milliseconds, for a page that has pictures to draw meanwhile. `seen` is how often each of the rough ones has been seen on this device: the least first. */
 export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, { seen = {}, games = HEIST_GAMES }: { seen?: Readonly<Record<string, number>>; games?: readonly HeistGame[] } = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);

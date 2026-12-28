@@ -59,6 +59,22 @@ const pivotOf = (eye: View) => new THREE.Vector3(eye.x, eye.y - 0.8 + 0.775, eye
 const placeOf = (seen: View) => new THREE.Vector3(seen.x, seen.y, seen.z);
 
 describe('the camera behind the fox', () => {
+  it('draws the dog whole from 1 m, who takes no more of the picture there than the fox does from 1.4 m', () => {
+    // A roof, so that it looks about for a place, and walls close on every side.
+    const cell = [floor, box(-0.57, 0, -3, -0.55, 2, 0.57), box(0.55, 0, -3, 0.57, 2, 0.57), box(-0.57, 0, 0.55, 0.57, 2, 0.57), box(-0.7, 1.9, -3, 0.7, 2, 0.7)];
+    const bodyOf = (tall?: number) => {
+      const camera = createFollowCamera(createMeshLevel(cell));
+      camera.tall = tall;
+      let seen = camera.follow(eyeOf(0, 0, 0), 0);
+      for (let i = 0; i < 120; i++) seen = camera.follow(eyeOf(0, 0, 0), 1 / 60);
+      return seen;
+    };
+    const [dog, fox] = [bodyOf(TALL.dachshund), bodyOf()];
+    for (const { distance } of [dog, fox]) expect(distance).toBeLessThan(0.59);
+    expect(dog.body).toBeGreaterThan(0.95);
+    expect(fox.body).toBeLessThan(dog.body!);
+  });
+
   // A stranger looked up on a ground floor, and the castle was gone but for its flags and furniture, on a lawn under the sky.
   it.each([['fox', undefined], ['dachshund', TALL.dachshund], ['mouse', TALL.mouse]] as const)('is on the floor that the %s stands on, however far they look up, and not on the one below', (_, tall) => {
     const camera = createFollowCamera(createMeshLevel([floor]));

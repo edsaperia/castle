@@ -56,6 +56,6 @@ export function saysNow(run: BankRun): string | undefined {
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, left: number): string {
   if (left > 0) return 'That will have to do. The others can pull it down.';
-  if (mistakes === 0) return clean ? 'Not one wasted, and by a whisker.' : 'Not one wasted.';
+  if (mistakes === 0) return clean ? 'All down, and not a bolt wasted, by a whisker.' : 'All down, and not a bolt wasted.';
   return grade === 'well' ? 'All down, and quick about it.' : grade === 'slowly' ? 'All down, in the end.' : 'All down. They will have heard that.';
 }

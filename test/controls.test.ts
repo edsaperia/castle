@@ -387,4 +387,16 @@ describe('jumping', () => {
     jump.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 4, pointerType: 'touch' }));
     expect(controls.takeJump()).toBe(false);
   });
+
+  it('is held for as long as the thumb is down, wherever it slides, and no longer', () => {
+    jump.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 4, pointerType: 'touch' }));
+    window.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 5 }));
+    expect(controls.isJumpHeld).toBe(true);
+    window.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 4 }));
+    expect(controls.isJumpHeld).toBe(false);
+    key('keydown', 'Space');
+    expect(controls.isJumpHeld).toBe(true);
+    key('keyup', 'Space');
+    expect(controls.isJumpHeld).toBe(false);
+  });
 });

@@ -15,7 +15,7 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
-import { placeBetween } from './between';
+import { placeBetween, placeFirstOfFreed } from './between';
 import { withLedges, withRopeWalk, withWindowRope } from './games/balance';
 import { placeGames, placeInstead, placeRough, type RoughAsked } from './games';
 import { HEIST_GAMES } from './games/list';
@@ -67,7 +67,7 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   // the castle is for, and its scenes past the guards.
   const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
   const watched = isShort
-    ? yield* placeBetween(yield* placeWatches(yield* placeGames(waiting, dressed, level, names, HEIST_GAMES.filter(({ isItsOwn }) => isItsOwn)), dressed, level, names, graph), dressed, level, names, graph, rough)
+    ? yield* placeBetween(yield* placeWatches(yield* placeFirstOfFreed(yield* placeGames(waiting, dressed, level, names, HEIST_GAMES.filter(({ isItsOwn }) => isItsOwn)), dressed, level, names, graph, rough), dressed, level, names, graph), dressed, level, names, graph, rough)
     : yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);

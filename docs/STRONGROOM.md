@@ -31,7 +31,7 @@ Of the page's Bearbridges 1 to 20, 19 have it, its stair no more than 28 m from 
 
 ## Foxhall's
 
-Its opener is `family`: all four of the crew open it, by hand, one after another at the one door (`src/heist/allFour.ts`). The castle is asked for one last stop there, Bat's; `withAllFour` makes four scenes of it, so that only Bat walks there and the others are at the door:
+Its opener is `family`: all four of the crew open it, by hand, one after another at the one door (`src/heist/allFour.ts`). The plan has one last stop there, Bat's; `withAllFour` makes four scenes of it, so that only Bat walks there and the others are at the door:
 
 | | Scene | What it is |
 |---|---|---|
@@ -49,6 +49,7 @@ Its opener is `family`: all four of the crew open it, by hand, one after another
 - **To try it:** `?castle=foxhall&try=vault&seed=4` on the heist's site begins with Bat and the key, and `try=fit` and `try=haul` at the door. By themselves, `?castle=foxhall&minigame=` with `fit`, `haul` or `paw`. `node test/browser/allFour.ts` plays all of it.
 
 - **His wall** (`src/castle/crownHook.ts`): the one furthest from the door with 1.6 m for his table and 2.75 m of floor before it. It is chosen from the plan, before the room is furnished, so that the chests stand elsewhere: all 14 of the different castles of seeds 1 to 23 have one, where only 12 had when it was looked for afterwards.
+- **The way to it from the door** is kept clear of what would stand in it (`wayToHook`): in Foxhall 18 crates cut it off for the plan.
 - **Never a sunken room** (`findStrongroom`): that has a ledge along its walls, where the table would be.
 - **`standIn` is not where the crown is.** The two other castles' prizes are on a stand there; Foxhall's hangs at `crownHookIn`.
 
@@ -64,11 +65,13 @@ Its opener is `family`: all four of the crew open it, by hand, one after another
 
 Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which are Owlscar's `clock`, Bearbridge's `mill` and Foxhall's `family`. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
 
-- **Asked for** by `writeAsk.ts` (`vault`) as the last stop, for the purpose `strongroom`, on the ground; never whoever's work opens it (`OPENERS`): Mouse at the clock, Dog at the mill. In Foxhall it is Bat's. Where the castle has none, `criticalAnswer.ts` gives the top room.
+- **Asked for** by `writeAsk.ts` (`vault`) as the last stop, for the purpose `strongroom`, on the ground; never whoever's work opens it (`OPENERS`): Mouse at the clock, Dog at the mill. **Foxhall is asked for its crown room instead,** as before its heist ended in the vault, and `toFamilysVault` (`vaultStop.ts`) turns that stop to the vault, and to Bat, as the plan is told. Asked for the vault itself it was another castle, with 3.1 stretches of corridor between two stops in place of 2.2. No way before that leads through its top room, as in a castle whose prize is there. Where the castle has none, `criticalAnswer.ts` gives the top room.
 - **The great prize** stands there (`prizeRoomOf`), and the best of the rest is higher up. The top room is then a room as any other, with no stand in it.
 - **The offer before it** is by its name (`vaultNext` in `rounds.ts`): *We leave now with the astrolabe, or we try the vault for the orrery.* On its button and on the plan: *Try the vault*.
+- **Before Mouse's scene** at the clock its goal says what the clock is to the vault: *Next, our mouse will start the clock that opens the vault.* (`CLOCK_DOES` in `liftWords.ts`). The lift, which it drives too, is told of at the clock.
 - **At the table** it is the last thing told before the time there is: *The vault is last. It will open when the clock strikes twelve, and shut when it stops.*
-- **What is said of it** is in `src/heist/vaultWords.ts`, by what opens it.
+- **What is said of it** is in `src/heist/vaultWords.ts`, by what opens it. At the great door it is said within 4 m of it, on its outside (`isAtDoor`), and not by the room: two of 24 of Owlscar's open off a stairwell, where nothing was said, and at another it took the place of the way across a hall.
+- **It is seen as one comes to it:** the camera leans over the shoulder within 8 m of it, in any castle's room for its great prize (`src/heist/beforePrize.ts`), by the same lean as for what can fall ([CLATTER.md](CLATTER.md)). Straight behind, Bat's head hid the orrery all the way there.
 
 **Owlscar's** (`src/heist/vault.ts`): Mouse sets the star clock going with her cogs, as the lift needs too, and the door's `by` is that scene. In the last scene the clock is put on to strike twelve (`strikeTwelveIn`) some 7 s after they would be there at a walk, once anything that is to be played on the way is over. The strokes are heard all over the castle (`strongroomEars`), and the door stands open for as long as they last, some 21 s. Whoever misses it has the next quarter 18 s later, and the ones after that, which are shorter; nobody is stuck. If the clock was left standing, it has been seen to since.
 

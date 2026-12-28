@@ -34,7 +34,7 @@ export interface Air {
   readonly places: readonly Place[];
 }
 
-type Dressed = Pick<DressedCastle, 'storeys' | 'lamps' | 'candlelit' | 'furnishings'>;
+type Dressed = Pick<DressedCastle, 'storeys' | 'lamps' | 'candlelit' | 'furnishings'> & Partial<Pick<DressedCastle, 'windows'>>;
 /** The map is drawn so finely. */
 const GRID = 0.2;
 
@@ -306,7 +306,9 @@ const LARGEST = 8;
 /** A hall for a round and a seed, or none. It stops every few milliseconds, with nothing, for a page that has pictures to draw. */
 export function* findHall(castle: { dressed: Dressed; level: Level }, round: Round, seed: number, wanted?: string): Generator<void, Hall | undefined> {
   const rng = createRng(seed * 7 + 5);
-  const all = hallsOf(castle.dressed).filter(({ id }) => wanted === undefined || id === wanted);
+  // Not where somebody sleeps behind drawn curtains: nothing burns there (docs/ASLEEP.md).
+  const dark = new Set((castle.dressed.windows ?? []).flatMap(({ room, isCurtained }) => (isCurtained ? [room] : [])));
+  const all = hallsOf(castle.dressed).filter(({ id }) => (wanted === undefined || id === wanted) && !dark.has(id));
   // The castle's candlelit halls first.
   const isLit = new Set(castle.dressed.candlelit.map(({ room }) => room));
   const order = [...all.slice(0, LARGEST).map((room) => ({ room, at: rng() })).sort((a, b) => a.at - b.at).map(({ room }) => room), ...all.slice(LARGEST)];

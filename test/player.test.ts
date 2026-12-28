@@ -5,6 +5,7 @@ import { prism } from '../src/architecture/parts';
 import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
 import type { Level } from '../src/player/level';
+import { GLIDE_FALL } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { look, placePlayer, STAND_STILL, tick, type Player, type Wish } from '../src/player/movement';
 import { lookFromSwipe, stickPush, wishFromStick } from '../src/player/sticks';
@@ -318,6 +319,25 @@ describe('jumping', () => {
     expect(highest).toBeCloseTo(0.25, 1);
     expect(player.standing).toBe(true);
     expect(player.y).toBeCloseTo(0, 6);
+  });
+
+  it('comes down slowly on wings held open, going no higher, and drops as they close', () => {
+    const level = createMeshLevel([floor]);
+    const flown = (wings: boolean) => {
+      let player = tick(level, { ...placePlayer(0, 0, 0), standing: true }, { ...FORWARD, jump: true, wings });
+      let [ticks, top, fastest] = [1, player.y, 0];
+      while (!player.standing && ticks < 600) { player = tick(level, player, { ...FORWARD, wings }); ticks++; top = Math.max(top, player.y); fastest = Math.min(fastest, player.vy); }
+      return { ticks, top, fastest, far: Math.hypot(player.x, player.z) };
+    };
+    const [leapt, glided] = [flown(false), flown(true)];
+    expect(glided.top).toBeCloseTo(leapt.top, 5);
+    expect(glided.fastest).toBeGreaterThanOrEqual(-GLIDE_FALL - 1e-9);
+    expect(glided.far).toBeGreaterThan(leapt.far * 1.2);
+    let player = { ...placePlayer(0, 0, 0), y: 10 };
+    for (let i = 0; i < 60; i++) player = tick(level, player, { ...FORWARD, wings: true });
+    const slow = player.vy;
+    for (let i = 0; i < 30; i++) player = tick(level, player, FORWARD);
+    expect(player.vy).toBeLessThan(slow * 2);
   });
 
   it('does not jump from the air: a second press on the way up does nothing', () => {
