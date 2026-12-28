@@ -56,7 +56,7 @@ FACES = {
 }
 
 
-def head(M, face):
+def head(M, face, big=BIG, bare=False, eyes=(.064, .070, .038), slant=-6):
     f = {**FACE, **face}
     sm, puff = f['smile'], f['puff']
     skull = blend((ell((0, .025, .035), (.158, .165, .150)), 0),
@@ -103,11 +103,15 @@ def head(M, face):
         # a moustache that has seen a good many winters
         up = f['smile'] + f.get('skew', 0) * sd
         o = [bend(H + A(sd * x, y, z)) for x, y, z in ((.016, -.388, -.044), (.050, -.372, -.048), (.088, -.335, -.066 + .010 * up), (.128 + .010 * puff, -.300, -.084 + .034 * up))]
-        g = M.tube(o, [(.012, .012), (.022, .020), (.022, .018), (.010, .010)], 'head', GRIZ, n=5, tip=.010, base=True, soft=.3)
-        eye(M, sd, H + A(sd * .080, -.112, .052), (sd * .46, -1, .14), (.064, .070, .038), f, CHOC_L, ('#7a4a26', '#a8682f'), brow=TAN_L, slant=-6,
+        if not bare:
+            M.tube(o, [(.012, .012), (.022, .020), (.022, .018), (.010, .010)], 'head', GRIZ, n=5, tip=.010, base=True, soft=.3)
+        eye(M, sd, H + A(sd * .080, -.112, .052), (sd * .46, -1, .14), eyes, f, CHOC_L, ('#7a4a26', '#a8682f'), brow=TAN_L, slant=slant,
             lash_tip=0, skin_at=(skull, H), brow_low=True, lash_w=12, brow_beta=72, brow_out=1.16, brow_thick=.025, brow_len=(-36, 40), iris_r=64, pupil_r=38, white='#fbf2df', lash='#24110f', thick=1.16, shine=(-.42, .33))
-    cap_(M)
-    M.swell(start, (0, 0, .955), BIG)
+    if not bare:
+        cap_(M)
+    M.swell(start, (0, 0, .955), big)
+    if bare:
+        return s
     # long ears, hung low
     for sd, b, t in ((1, 'earL', 'tipL'), (-1, 'earR', 'tipR')):
         o = RIG0.at(b) + A(0, 0, .015)

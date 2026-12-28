@@ -360,7 +360,7 @@ def climbing(t, up=0., along=0., still=False):
         u = (t + ph) % 1
         off, lift = hold(u, duty), 0 if still else lifted(u, duty)
         sg = 1 if q == 'L' else -1
-        a.hand(q, (.185 + sg * along * away * off, WALL + .048 + .060 * lift, .965 + up * reach * off + along * .05 * lift), (1, .5, -.5), (.12, 0, 1), (0, -1, 0), of='world')
+        a.hand(q, (.185 + sg * along * away * off, WALL + .051 + .060 * lift, .965 + up * reach * off + along * .05 * lift), (1, .5, -.5), (.12, 0, 1), (0, -1, 0), of='world')
     for q, ph in (('R', .62), ('L', .76)):
         u = (t + ph) % 1
         off, lift = hold(u, duty), 0 if still else lifted(u, duty)
