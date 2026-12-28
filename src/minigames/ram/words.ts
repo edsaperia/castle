@@ -10,7 +10,7 @@ export const TASKS: Readonly<Record<Shut, string>> = {
   stones: 'A doorway walled up with loose stones. Break through.',
   door: 'A door jammed in its frame. Shoulder it open.',
 };
-const INTROS: Readonly<Record<Shut, readonly [plain: string, hidden: string]>> = {
+export const INTROS: Readonly<Record<Shut, readonly [plain: string, hidden: string]>> = {
   stones: ['Somebody walled this up in a hurry. Our dog doesn’t mind walls.', 'Somebody walled this up in a hurry. The dog will knock first.'],
   door: ['This one sticks. It won’t for long. The dog will see to that.', 'This one sticks. The dog will knock first.'],
 };
