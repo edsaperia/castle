@@ -397,7 +397,7 @@ function onceThroughRoute(graph: NavGraph, own: Beat, route: PlanRoute): PlanRou
 }
 
 /** A route from its paths joined end to end, as one. */
-function joined(graph: NavGraph, ...paths: (readonly number[])[]): PlanRoute {
+export function joined(graph: NavGraph, ...paths: (readonly number[])[]): PlanRoute {
   const path = paths.reduce<number[]>((all, own) => (all.length ? [...all, ...own.slice(1)] : [...own]), []);
   return { path, length: pathLength(graph, path), through: throughOf(graph, path) };
 }
@@ -415,7 +415,7 @@ function insertBeats(plan: Plan, at: number, added: readonly Beat[]): Plan {
  * Whoever a put-in beat leaves somewhere new walks on from there: the way back is put before their next beat's own, and
  * their ways out after the rounds in which that beat is their last begin there.
  */
-function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>): Plan {
+export function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>): Plan {
   const { graph, names } = guide;
   const { who, route: { path } } = plan.beats[i];
   const at = path.at(-1)!;
