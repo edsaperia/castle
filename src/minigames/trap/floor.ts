@@ -5,7 +5,7 @@ import type { Round } from '../frame';
 import { TRAP } from './measures';
 
 /** Stones in rows, counted from the near left. One is crossed from the left, column 0, to the right. */
-export interface Board { readonly wide: number; readonly high: number; /** Whether there is a stone there at all: a pillar may stand there. */ readonly open: Uint8Array }
+export interface Board { readonly wide: number; readonly high: number; /** Whether there is a stone there at all: a pillar may stand there. */ readonly open: Uint8Array; /** The rows that Mouse begins on and that the lever is at the end of, where they are not the middle ones. */ readonly rows?: { readonly start: number; readonly lever: number } }
 
 export interface TrapFloor extends Board {
   readonly round: Round;
@@ -117,7 +117,7 @@ function lay(board: Board, round: Round, seed: number, start: number, lever: num
 export function layFloor(board: Board, round: Round, seed: number): TrapFloor | undefined {
   const rng = createRng((seed * 7331 + round * 97) ^ 0x7a9);
   const { thought, steps: [least, most] } = TRAP[round];
-  const [first, last] = [middleRow(board, 0), middleRow(board, board.wide - 1)];
+  const [first, last] = board.rows ? [board.rows.start, board.rows.lever] : [middleRow(board, 0), middleRow(board, board.wide - 1)];
   if (first === undefined || last === undefined) return undefined;
   let best: { floor: TrapFloor; off: number } | undefined;
   for (let tries = 0; tries < 500; tries++) {

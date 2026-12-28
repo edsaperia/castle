@@ -19,10 +19,13 @@ import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME, fallen, laden, RIDER, rideFrom, seekRide, type RideSought } from './ride';
 import { beginsAt, placeScenes } from './watches';
+import { awayByRope, outByRope, zipLineOf } from './zipLine';
 import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
+import { roomsWithHoles } from '../castle/mouseholes';
+import { resetFloorLevers } from '../castle/floorLevers';
 import { DOOR_LINES, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES, withDarkLink, withLinks } from './links';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
@@ -459,6 +462,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     levers.reset();
     ridden.clear();
     castle?.greatDoors.again();
+    resetFloorLevers();
     // Those of the castle's own are drawn as they move, and not twice.
     takeDown('heist', castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
     showInPlay();
@@ -675,7 +679,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const own of standing.values()) own.open();
     const from = whereEach();
     if (playing && end !== undefined) from.set(playing, end);
-    const all = leavingBeats(plan, round, playing, { graph, storeys: castle!.dressed.storeys, names, marks }, plan.beats[done]?.hour ?? HEIST.firstHour, from);
+    const guide = { graph, storeys: castle!.dressed.storeys, names, marks };
+    const ways = leavingBeats(plan, round, playing, guide, plan.beats[done]?.hour ?? HEIST.firstHour, from);
+    // After a hit with the long shot, down its rope, one after another; blown, or after a miss, the way there was before.
+    const zip = isBlown ? undefined : zipLineOf(plan, castle!.ropes);
+    const all = zip ? outByRope(ways, zip, guide, from, plan.seed) : ways;
     // Blown, whoever is played runs for it, and the rest are seen to get away after them.
     const outs = isBlown ? all.filter(({ who }) => who === playing) : all;
     if (isBlown) scramble.begin();
@@ -824,7 +832,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const own = { beat: clock.beat, isOver: false };
     game = own;
     const { level } = castle;
-    const isBegun = minigames.begin(() => throughMouseDoor(one, level, player), 1, plan!.seed, ({ seconds }) => {
+    const isBegun = minigames.begin(() => throughMouseDoor(one, level, player, plan!.beats[one.door.for].who as CrewName), 1, plan!.seed, ({ seconds }) => {
       own.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + seconds };
       guiding = undefined;
@@ -1608,7 +1616,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return {
           from: playing, side: 'right', isLate: false, kind: choice !== 'moment' ? choice : 'iris',
           thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
-          escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayWords(who) })),
+          escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayByRope(zipLineOf(plan, castle!.ropes), who, awayWords(who)) })),
           progress: progressOf({ ...plan, beats }, plan.beats.length, graph, standsAt, extent, {}),
           words: [how === 'crown' ? CROWNED : endingHeadline(held(), false, leaving?.round ?? 1, leaving?.rounds ?? 1, sprung()), homeWords(how, held().length + (sprung() ? 1 : 0), plan.seed, slips.count > 0)],
         };
@@ -1654,7 +1662,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         thing: leaving || changing.isSeen ? undefined : item && things.find((one) => one.at === item.at),
         ...(!leaving && !changing.isSeen && freed ? { friend: freed } : {}),
         // Whoever has walked out is seen to be away.
-        ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayWords(playing) }] }),
+        ...(leaving && { escapes: [{ who: playing, load: loadOf(playing), words: awayByRope(zipLineOf(plan, castle!.ropes), playing, awayWords(playing)) }] }),
         progress: came ? { ...progress, pawns: progress.pawns.map((one) => (one.who === to ? { ...one, at: came, goes: one.at } : one)) } : progress,
         words: [beat < 0 ? OVER_THE_WALL : doneWords(plan, beat, names, missed.has(beat), backup()), goalOf(plan, beat + 1, names).words],
       };
@@ -1850,7 +1858,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors, clearOf(castle.dressed), flight && !isByRope(flight) ? flight.glide.course.window : undefined);
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks, holes: roomsWithHoles(castle.dressed) }, castle.dressed.doors, clearOf(castle.dressed), flight && !isByRope(flight) ? flight.glide.course.window : undefined);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (made) made = withLift(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed, castle.level);
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph, { seen: tried.seen(), wants: tried.wants });
@@ -2019,6 +2027,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       arrived = arrived && arrived.left > seconds ? { ...arrived, left: arrived.left - seconds } : undefined;
       // Only on the picture a beat ends in: once the heist is over, there is no beat to read.
       if (wasRunning && (clock.beat !== beatBefore || clock.state === 'done')) {
+        // A door that was to be unbarred in it is open, however they got on: whoever it was for would be stuck before it.
+        for (const one of doors) if (one.door.by === beatBefore && one.share === 0) {
+          one.share = 1;
+          castle?.shut.delete(one.door);
+        }
         if (plan.beats[beatBefore].game && game?.beat !== beatBefore) {
           missed.add(beatBefore);
           slips.note(beatBefore);

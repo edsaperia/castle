@@ -49,7 +49,7 @@ describe('the ask', () => {
     for (const { recipe } of FIRST_THREE) {
       const frees = recipe.frees!;
       for (let seed = 1; seed <= 40; seed++) {
-        const beats = writeAsk(seed, recipe.pathsToTopRoom, 2, 'everyRound', frees).stops.filter(({ wayIn }) => !wayIn);
+        const beats = writeAsk(seed, { crew: recipe.pathsToTopRoom, rounds: 2, loot: 'everyRound', frees }).stops.filter(({ wayIn }) => !wayIn);
         const first = beats.filter(({ round }) => round === 1);
         expect(first.map(({ purpose }) => purpose).indexOf('dungeon'), `${seed}`).toBe(first.length - 1);
         expect(first.at(-1)).toMatchObject({ purpose: 'dungeon', rank: 'must' });
@@ -62,7 +62,7 @@ describe('the ask', () => {
   });
   it('is as it always was where nobody is to be sprung', () => {
     for (let seed = 1; seed <= 40; seed++) for (const crew of [1, 2, 3, 4]) {
-      const { stops } = writeAsk(seed, crew, 3);
+      const { stops } = writeAsk(seed, { crew, rounds: 3 });
       expect(stops.some(({ purpose, playedBy }) => purpose === 'dungeon' || playedBy)).toBe(false);
     }
   });

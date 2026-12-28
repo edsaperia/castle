@@ -1,6 +1,7 @@
 // The trap floor as the page plays it: the run on a real room's floor, turned into Mouse's body, a camera that goes up from
 // behind Mouse to over the whole floor as the room's lid comes off, and words.
 import type { OpenCastle } from '../../castle/createCastle';
+import { throwFloorLever } from '../../castle/floorLevers';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import { craned, ease, underFinger } from '../crane';
@@ -21,7 +22,7 @@ const NEARER = 0.4;
 /** A peg in the fingers is held so far over them, to be seen. */
 const OVER_FINGER = 0.2;
 
-export function crossing(place: TrapPlace, floor: TrapFloor, level: OpenCastle['level']): Playing & { run: TrapRun; place: TrapPlace } {
+export function crossing(place: TrapPlace, floor: TrapFloor, level: OpenCastle['level'], dressed?: object): Playing & { run: TrapRun; place: TrapPlace } {
   const { ground, board } = place;
   const { origin, right, away, camera } = ground;
   /** A narrow screen shows less of the corner: the pouch comes in with its edge. */
@@ -88,7 +89,7 @@ export function crossing(place: TrapPlace, floor: TrapFloor, level: OpenCastle['
     heard: ears,
     draw(stage, seconds) {
       const peg = run.carried && over({ x: run.carried.x, y: run.carried.y + OVER_FINGER });
-      (view ??= createTrapView(stage, place, run)).draw(run, seconds, off, peg, off >= 1 && run.since === undefined ? held(underFinger(camera, pouch(), origin.y)) : undefined);
+      (view ??= createTrapView(stage, place, run, (share) => { if (dressed) throwFloorLever(dressed, ground.room, share); })).draw(run, seconds, off, peg, off >= 1 && run.since === undefined ? held(underFinger(camera, pouch(), origin.y)) : undefined);
     },
     dispose() {
       view?.dispose();
@@ -104,10 +105,10 @@ export const trap: Minigame = {
   begin(castle, round, seed, room) {
     const place = trapPlaceIn(castle, round, seed, room);
     const floor = place && layFloor(place.board, round, seed);
-    return place && floor && crossing(place, floor, castle.level);
+    return place && floor && crossing(place, floor, castle.level, castle.dressed);
   },
-  beginLaid({ level }, laid) {
+  beginLaid({ level, dressed }, laid) {
     const { place, floor } = laid as { place: TrapPlace; floor: TrapFloor };
-    return crossing(place, floor, level);
+    return crossing(place, floor, level, dressed);
   },
 };

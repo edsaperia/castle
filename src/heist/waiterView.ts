@@ -2,14 +2,11 @@
 import * as THREE from 'three';
 import { lightByCarried } from '../castle/carriedLight';
 import type { MinigameStage } from '../minigames/stage';
-import { cheeseWedge, waiterCover } from '../props/spitWorks';
+import { cheeseWedge, IN_A_PAW, waiterCover } from '../props/spitWorks';
 
 /** Where a thing lies, and how far it leans to its right, in radians. */
 export interface Lies { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number; readonly tilts: number }
 export interface WaiterView { show(cover: Lies, cheese: Lies | undefined): void; dispose(): void }
-
-/** The wedge from the spit is as long as she is wide: this one goes in a paw. */
-const IN_A_PAW = 0.6;
 
 export function createWaiterView({ group, carried, litAt }: MinigameStage, room: string, at: { readonly x: number; readonly y: number; readonly z: number }): WaiterView {
   const plain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });

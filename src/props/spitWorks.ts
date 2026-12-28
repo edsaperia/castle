@@ -56,6 +56,8 @@ export function spitRod(long: number): THREE.BufferGeometry {
     tinted(wheel(12, 0.13, 0.05).rotateY(Math.PI / 2).translate(half - 0.02, 0, 0), METAL.brass),
   ]);
 }
+/** The wedge on the spit is as long as Mouse is wide: this much of it goes in a paw. */
+export const IN_A_PAW = 0.6;
 /** And all it is for: one small wedge of cheese. */
 export function cheeseWedge(): THREE.BufferGeometry {
   const wedge = new THREE.Shape([new THREE.Vector2(-0.23, -0.11), new THREE.Vector2(0.2, -0.11), new THREE.Vector2(0.2, 0.16)]);

@@ -56,6 +56,8 @@ export interface Playing {
   readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** The stick points something in it, so the push of one who was walking as it began is not heard until it is let go. */
+  readonly isPointed?: true;
   /** It is walked, crouched too, and has a button besides. */
   readonly walksToo?: true;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
