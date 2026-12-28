@@ -44,7 +44,7 @@ export const sleepers = feature({
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
     // The bats, so far: the others have no pose for a bed's curtains yet.
-    if (plan.recipe.household !== 'asleep by day' || plan.recipe.house !== 'dangle') return { models: [], pieces: [], asleep: [] };
+    if (plan.recipe.asleep !== 'by day' || plan.recipe.house !== 'dangle') return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
     const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
     const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside });
@@ -138,8 +138,8 @@ export const sleepers = feature({
         globalThis.window?.removeEventListener('heist-noise', hears);
         setAsleep(dressed, undefined);
         for (const { guard } of all) guard?.dispose();
-        for (const one of [blaze, dayMaterial]) one.dispose();
         goose?.dispose();
+        for (const one of [blaze, dayMaterial]) one.dispose();
       },
     };
   },
