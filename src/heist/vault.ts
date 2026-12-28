@@ -1,7 +1,8 @@
 // The last scene of a castle that has a strongroom (#407, docs/STRONGROOM.md; a player reads *vault*): whoever goes in is to be
 // at its great door as it opens. In Owlscar that is as the star clock strikes twelve, which Mouse has set going: it is put
 // on so that it strikes about as they get there, and the door stands open for as long as it does. Too late, it strikes
-// again soon after, though not for so long. The door itself is the castle's (`src/castle/strongroom.ts`).
+// again soon after, though not for so long. In Bearbridge it is once Dog
+// has stopped the mill, whose river stands before it (millStop.ts). The door itself is the castle's (`src/castle/strongroom.ts`).
 import { putTogether, trainIn, trainOf } from '../castle/machines/clockTrain';
 import { OPENS, strongroomIn } from '../castle/strongroom';
 import type { DressedCastle } from '../castle/dressCastle';
@@ -9,6 +10,7 @@ import { hastenOn, strikeTwelveIn, untilItStrikes } from '../machines/clock';
 import { machinesInPlay } from '../machines/live';
 import { pathLength } from '../guards/navigation';
 import { isVaultInHeists } from '../recipe/recipe';
+import { HAND_WHEEL, millIn } from '../minigames/sluice/place';
 import type { LinkKind } from './linksInPlay';
 import type { HeistNow } from './play';
 import { HEIST } from './measures';
@@ -61,6 +63,11 @@ export const VAULT: LinkKind = {
     const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
     if (!door || !strong || heist.clock.beat !== door.for || heist.clock.state !== 'running') return;
     const { dressed } = heist.castle!;
+    // However the sluice went, or if it was left: the mill is stopped by now, for the plan always had that in it.
+    if (door.opener === 'mill') {
+      const mill = millIn(dressed);
+      if (mill && !strong.isEntered && !mill.faultOf(HAND_WHEEL)) mill.fail(HAND_WHEEL, 'shut');
+    }
     const clock = machinesInPlay(dressed).find(({ machine }) => machine.name === 'star clock');
     if (now?.heist !== heist || now.beat !== door.for) now = { heist, beat: door.for, seconds: 0, within: undefined, isMissed: false };
     now.seconds += seconds;
@@ -87,6 +94,6 @@ export const VAULT: LinkKind = {
     const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
     if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || heist.clock.beat !== door.for || room !== door.room || strong.isEntered) return undefined;
     const lines = linesOf(heist);
-    return strong.share > 0 ? lines.open : now?.isMissed ? lines.missed : lines.waits;
+    return strong.share > 0 ? lines.open : (now?.isMissed && lines.missed) || lines.waits;
   },
 };
