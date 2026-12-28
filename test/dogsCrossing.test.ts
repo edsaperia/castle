@@ -12,11 +12,11 @@ import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 
-// Dog's push on a crossing laid out for it (#227, #312): Bearbridge at seed 5 with crossings asked for and no mill, which would have Dog's stop, where Dog stops
+// Dog's push on a crossing laid out for it (#227, #312): Bearbridge at seed 6 with crossings asked for, where Dog stops
 // in the crossing first and Mouse after.
 describe('Dog’s push on a crossing', () => {
   let [dressed, level, graph, heist] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('bearbridge')!.recipe, machine: 'none', crossings: 1 }, 5), 5, true).plan); }, 60_000);
+  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('bearbridge')!.recipe, crossings: 1 }, 6), 6, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); heist = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
 

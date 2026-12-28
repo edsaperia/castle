@@ -13,6 +13,7 @@ import { MIDDLE, UNIT } from '../../minigames/cogs/measures';
 import { layWorks, type Peg } from '../../minigames/cogs/works';
 import { FRAME } from '../../props/clockFrame';
 import type { Building } from '../feature';
+import type { Storeys } from '../storeys';
 import { FLOOR, HALF_WALL } from '../measures';
 import { STAR_TRAIN, TRAIN, tendTrain } from './clockTrain';
 import { LIFT_DRIVE, shaftOf, UNDER } from './lift';
@@ -34,29 +35,38 @@ const DRIVES = { out: metres(0.03), right: 0.48, across: 1.4, beside: 0.17 } as 
 
 /** Where it hangs: by a lift, the wall of the deck at its head, where there is floor before it; else the wall that is best seen from the open middle. Of those on the topmost floor that have nothing on them. */
 export function starWallOf({ storeys, hasWindow, made: { lamps, furnishings, doors } }: Building): { room: string; middle: Point; inwards: Point; foot: number; isByLift: boolean } | undefined {
+  const own = starWallsOf(storeys, hasWindow);
+  if (!own) return undefined;
+  const { room, foot } = own;
+  const isHere = ({ room: one, at: [, , z] }: { room: string | null; at: readonly [number, number, number] }) => one === room && z > foot - 0.2 && z < foot + FLOOR;
+  const taken = [...lamps, ...furnishings.pieces, ...doors.pieces].filter(isHere).map(({ at }) => at);
+  return own.walls.filter(({ middle }) => !taken.some(([x, y]) => Math.hypot(x - middle[0], y - middle[1]) < STAR_CLOCK.clear))[0];
+}
+
+/** The walls it could hang on, best first, before anything is put on them; nothing where the castle has no open stairwell. */
+function starWallsOf(storeys: Storeys, hasWindow: Building['hasWindow']) {
   const well = storeys.plan.stairwells.find(({ isMagic }) => !isMagic);
   const room = well && storeys.at(well.from, well.cells[4]);
   if (!well || typeof room !== 'object') return undefined;
   const foot = (well.to - 1) * FLOOR;
   const [cx, cy] = storeys.cells.get(well.cells[4])!.centre;
-  const isHere = ({ room: own, at: [, , z] }: { room: string | null; at: readonly [number, number, number] }) => own === room.id && z > foot - 0.2 && z < foot + FLOOR;
   const deck = liftPlaceOf(storeys.plan)?.deck;
-  const taken = [...lamps, ...furnishings.pieces, ...doors.pieces].filter(isHere).map(({ at }) => at);
   const walls = well.cells.flatMap((cell) => storeys.cells.get(cell)!.sides.flatMap((side, i) => {
     const stand = storeys.standing(well.to, cell, side);
     if (stand.kind !== 'wall' || stand.opening || side.length < STAR_CLOCK.wide || hasWindow(well.to, cell, i)) return [];
     const inwards = leftOf(direction(side.from, side.to));
     const middle: Point = [(side.from[0] + side.to[0]) / 2 + inwards[0] * HALF_WALL, (side.from[1] + side.to[1]) / 2 + inwards[1] * HALF_WALL];
-    if (taken.some(([x, y]) => Math.hypot(x - middle[0], y - middle[1]) < STAR_CLOCK.clear)) return [];
     const away = Math.hypot(cx - middle[0], cy - middle[1]);
     return [{ room: room.id, middle, inwards, foot, isByLift: cell === deck, seen: ((cx - middle[0]) * inwards[0] + (cy - middle[1]) * inwards[1]) / away }];
   }));
-  return walls.sort((a, b) => Number(b.isByLift) - Number(a.isByLift) || b.seen - a.seen)[0];
+  return { room: room.id, foot, walls: walls.sort((a, b) => Number(b.isByLift) - Number(a.isByLift) || b.seen - a.seen) };
 }
 
 export const starClock: MachineMaker = {
   name: 'star clock',
   goesWith: 'lift',
+  // Before the castle has its windows, any wall of the right length may be one.
+  canBe: (storeys) => (starWallsOf(storeys, () => false)?.walls.length ?? 0) > 0,
   tends(run) {
     const [strike, tend] = [strikes(run), tendTrain(run)];
     return (seconds) => { tend(); strike(seconds); for (const [id] of BELLS) letSwing(run, id); };

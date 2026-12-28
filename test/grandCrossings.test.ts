@@ -49,8 +49,8 @@ describe.each(FEATURES)('the ask of a heist with a crossing, in %s', (id, is, pu
 });
 
 it('a cloister, whose walk is narrow, takes the squares that Dog has a stop in from no more heists than have none without it', () => {
-  const without = (grandFeature: GrandFeature) => Array.from({ length: 200 }, (_, i) => i + 1).filter((seed) => !heistRecipe({ ...recipeOf('goosemere', seed), grandFeature }, seed).criticalRoute!.places!
-    .some(({ is, by: [first, second], least }) => is === 'crossing' && first.who === 'dachshund' && second && 'at' in second && least?.squares?.join() === '3,3')).length;
+  const without = (grandFeature: GrandFeature) => Array.from({ length: 200 }, (_, i) => i + 1).filter((seed) => !heistRecipe({ ...recipeOf('goosemere', seed), grandFeature }, seed).criticalRoute!.places
+    ?.some(({ is, by: [first, second], least }) => is === 'crossing' && first.who === 'dachshund' && second && 'at' in second && least?.squares?.join() === '3,3')).length;
   expect(without('cloister')).toBeLessThanOrEqual(without('none'));
 });
 

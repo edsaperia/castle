@@ -158,15 +158,17 @@ it('whatever tells of a later beat by its number means the same one once the bac
     keys: [{ door: 1, hands: [{ who: 'fox', beat: 0 }, { who: 'mouse', beat: 1 }, { who: 'bat', beat: 2 }] }],
     darks: [{ room: 'hall', by: 0, for: 2 }, { room: 'cellar', by: 1, for: 2 }],
     windows: [{ room: 'loft', by: 1, for: 2 }],
+    rope: { bridge: 'bridge 1', by: 0, for: 2 },
     places: [{ id: 'p1', by: [{ who: 'fox', beat: 0 }, { who: 'fox', beat: 2 }], overlooked: { who: 'bat', room: 'loft', beat: 2 } }],
   } as unknown as Plan;
-  const { beats, places, doors, keys, darks, windows } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
+  const { beats, places, doors, keys, darks, windows, rope } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
   expect(beats.map(({ words }) => words)).toEqual(['a', 'sprung', 'b', 'c']);
   expect(beats[0].links!.map((link) => link.beat)).toEqual([3, 0]);
   expect(places![0].by.map((one) => one.beat)).toEqual([0, 3]);
   expect(doors!.map((door) => [door.by, door.for])).toEqual([[0, 2], [2, 3]]);
   expect(keys![0].hands.map((one) => one.beat)).toEqual([0, 2, 3]);
   expect(darks!.map((one) => [one.by, one.for])).toEqual([[0, 3], [2, 3]]);
+  expect([rope!.by, rope!.for]).toEqual([0, 3]);
   expect(windows!.map((one) => [one.by, one.for])).toEqual([[2, 3]]);
   expect(places![0].overlooked!.beat).toBe(3);
   expect(beats[2].game).toBeUndefined();

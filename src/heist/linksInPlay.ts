@@ -9,6 +9,7 @@ import type { Clock } from './clock';
 import type { CrewName } from './ask';
 import { cue } from './guide';
 import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
+import { BEEN_HERE } from './dogBreaks';
 import { KEY_LINES, LINK_KEY, LINK_WINDOW } from './links';
 import type { Plan } from './plan';
 import type { Spot } from './play';
@@ -121,6 +122,12 @@ export function keyLine({ keys, plan, doors, playing, clock, spots }: LinksNow, 
     if (one.handed > 0 && playing === hands[one.handed - 1].who && isNear(spots.get(next.who))) return KEY_LINES.give(next.who);
   }
   return undefined;
+}
+
+/** What whoever comes after Dog sees at the way that she broke open for them, near it and on their own side of it. */
+export function beenHere({ plan, clock }: LinksNow, player: Player, room: string | undefined): string | undefined {
+  const isNear = ([x, y]: readonly number[]) => Math.hypot(x - player.x, y + player.z) <= KEY_TOLD;
+  return plan?.doors?.some((door) => door.lock === 'ram' && door.for === clock.beat && room === door.other && isNear(door.at)) ? BEEN_HERE : undefined;
 }
 
 /** A door once begun swings on open in every picture, through a change too, for the scene often ends as it is opened. */

@@ -32,6 +32,8 @@ export interface NavGraph {
   readonly next: number[][];
   /** The place at the castle's gate and those of its jail, which has to be walked to from there (wayRound.ts). */
   readonly jail?: { gate: number; places: readonly number[] };
+  /** The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): joined like any other, and no way goes through it while it is here. */
+  readonly walled?: number;
   /** The castle's passages (docs/WAYS.md): the places along each, and the cells' places at its ends. Nobody's `next` has them: `withPassages` in `src/heist/route.ts` gives them to whoever goes by one. */
   readonly passages?: readonly { id: string; kind: PassageKind; places: readonly number[]; ends: readonly [number, number] }[];
 }
@@ -81,6 +83,10 @@ class Builder {
     return id;
   }
 }
+
+const middleOf = ([[ax, ay], [bx, by]]: readonly [Point, Point]): [number, number] => [(ax + bx) / 2, (ay + by) / 2];
+/** The graph's place in a doorway: on a floor, with its middle there; or -1. */
+export const placeAt = (graph: NavGraph, floor: number, x: number, y: number): number => graph.kind.findIndex((kind, id) => kind === 'way' && graph.floor[id] === floor && Math.hypot(graph.x[id] - x, graph.y[id] - y) < 0.01);
 
 /** The graph of a castle's floor plan, with each open stairwell as one room, as `Storeys` has it. */
 export function buildNavGraph(storeys: Storeys): NavGraph {
@@ -216,7 +222,9 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
   const { dungeon, gate } = plan;
   const [atGate, inJail] = [b.cells.get(`${gate.floor} ${gate.cell}`), dungeon ? b.graph.room.flatMap((room, id) => (room === dungeon.room ? [id] : [])) : []];
   const jail = atGate !== undefined && inJail.length ? { jail: { gate: atGate, places: inJail } } : {};
-  if (!plan.passages?.length) return { ...b.graph, ...jail };
+  const walled = plan.walledUp && placeAt(b.graph, plan.walledUp.floor, ...middleOf(plan.walledUp.edge));
+  const wall = walled === undefined || walled < 0 ? {} : { walled };
+  if (!plan.passages?.length) return { ...b.graph, ...jail, ...wall };
   // The places along each passage are joined to nothing here: nobody walks there who is not told to.
   const passages = plan.passages.flatMap(({ id, kind, from, to, line }) => {
     const ends = [from, to].map(({ floor, cell }) => b.cells.get(`${floor} ${cell}`));
@@ -224,7 +232,7 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
     const places = line.map(([x, y, height]) => b.add([x, y], height, Math.max(1, Math.round(height / 2) + 1), 'passage'));
     return [{ id, kind, places, ends: [ends[0], ends[1]] as const }];
   });
-  return { ...b.graph, ...jail, passages };
+  return { ...b.graph, ...jail, ...wall, passages };
 }
 
 /** The places joined to `from`, it among them: those a guard can get to. */
@@ -293,6 +301,7 @@ function search(graph: NavGraph, from: number, isGoal: (id: number) => boolean, 
     if (done.has(at)) continue;
     done.add(at);
     for (const next of graph.next[at]) {
+      if (next === graph.walled) continue;
       const through = cost.get(at)! + stepLength(graph, at, next);
       if (through < (cost.get(next) ?? Infinity)) {
         cost.set(next, through);
@@ -321,6 +330,7 @@ export function distancesFrom(graph: NavGraph, from: number, limit = Infinity): 
     if (done.has(at)) continue;
     done.add(at);
     for (const next of graph.next[at]) {
+      if (next === graph.walled) continue;
       const through = far.get(at)! + stepLength(graph, at, next);
       if (through <= limit && through < (far.get(next) ?? Infinity)) {
         far.set(next, through);
