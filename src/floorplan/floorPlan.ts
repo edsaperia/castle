@@ -260,6 +260,17 @@ export interface WayUnder {
 }
 
 /** What lies below ground. Its rooms, openings and stairs are listed with the others, on floors 0 and −1. */
+/** A small cellar by a mill, down a straight stair, that the river's water stands in while the mill goes. */
+export interface WetCellar {
+  /** The stair's room and the cellar's, on floor 0. */
+  readonly stair: string;
+  readonly room: string;
+  /** The cell that one comes to the stair by, over the ground. */
+  readonly from: string;
+  /** The edge half way down the stair, between its two cells, which is as high as the river. */
+  readonly edge: [Point, Point];
+}
+
 export interface Underground {
   /** The lowest floor with a room on it: 1 if there was no space for any below ground. */
   lowest: number;
@@ -429,6 +440,8 @@ export interface FloorPlan {
   channel?: Channel;
   /** In a castle that asks for floors below ground. `floors` are only those from the ground up. */
   underground?: Underground;
+  /** In a heist's castle that asks for one, if there was a place for it. */
+  wetCellar?: WetCellar;
   /** In a castle whose critical route asks for one, if there was a place for it. */
   dungeon?: Dungeon;
   /** In a heist's castle that asks for one, if a room of it would do (`strongroom.ts`). */

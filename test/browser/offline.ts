@@ -1,6 +1,6 @@
 // Offline mode in a real Chromium, at the size of a phone held sideways, on `vite preview` of the build:
 //   node test/browser/offline.ts [folder for screenshots, or -] [button]
-// With `button`, only the cog's Check for updates is tried. All of it takes some two minutes without a graphics card, so CI does not run it. It needs Playwright, which this
+// With `button`, only the cog's Check for updates is tried. All of it takes some two minutes without a graphics card, so GitHub runs it (docs/CHECKS.md). It needs Playwright, which this
 // project does not list: a global one will do, found through NODE_PATH.
 import assert from 'node:assert/strict';
 import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -68,7 +68,8 @@ async function checkCastle() {
     return { name, files: sizes.length, bytes: sizes.reduce((sum, size) => sum + size, 0) };
   });
   const session = await context.newCDPSession(page);
-  assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+  // But that a private window, which is what a check has, cannot install anything.
+  assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors.filter(({ errorId }: { errorId: string }) => errorId !== 'in-incognito'), []);
   step('Chrome finds nothing against putting it on the home screen');
   step(`one visit online keeps ${kept.files} files, ${(kept.bytes / 1e6).toFixed(2)} MB, as "${kept.name}"`);
 

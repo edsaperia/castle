@@ -69,6 +69,8 @@ const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach
 
 /** Torches are fixed this high over the floor: over the player's head where they stand out. */
 const TORCH_HEIGHT = 0.9;
+/** Over the mill's water, which stands a unit under the ground, one hangs so high. */
+const OVER_WATER = -0.05;
 /** Rooms that a heist's plan asked for that may have a fireplace. */
 const WARM: ReadonlySet<RoomPurpose> = new Set(['great hall', 'games room', 'bath room']);
 /** Two torches of one room are at least so far apart: 5 m. */
@@ -305,6 +307,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'crypt':
         return [...candelabra(room, 2), ...torches(room, 4, room.floor)].slice(0, 4);
       case 'cellar':
+        // The mill's water stands in this one, over where a torch would hang.
+        if (room.id === plan.wetCellar?.room) return [];
         return torches(room, 3, room.floor).slice(0, 2);
       case 'storeRoom':
         return isLit(0.5) ? torches(room, 2, room.floor).slice(0, 1) : [];
@@ -321,6 +325,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'cloister':
         return torches(room, 4, room.floor);
       case 'stairTower': case 'straightStair':
+        // The way down to the mill's water has a torch over it, for the water is to be seen from the stair's head; and one by that.
+        if (room.id === plan.wetCellar?.stair) return room.cells.flatMap((id, i) => plainWalls(room.floor + 1, storeys.cells.get(id)!).slice(0, 1).map((wall) => onWall('Wall torch', room.id, wall, i === 0 ? OVER_WATER : TORCH_HEIGHT)));
         return isLit(0.75) ? upSpiral(room, room.floor + 1) : [];
       case 'stairwell':
         return wellLamps(room);
