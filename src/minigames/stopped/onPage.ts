@@ -93,6 +93,8 @@ export function stopping(run: MachineRun, laid: LaidStopped, { dressed, level }:
   const middle = by(0.2, 0);
   const holds = spot(at(SHE.at), yawTo(at(SHE.at), at(SHE.faces)));
   const ends = spot(at(SHE.ends), holds.yaw);
+  /** The wheel has her along with it a little, as he pushes. */
+  const dragged = at([SHE.at[0], SHE.at[1] + 0.14]);
   const mix = (a: Vec, b: Vec, k: number): Vec => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
   /** Along a way of places, by so much of it. */
   const goes = (places: readonly Vec[], k: number): Vec => { const on = Math.min(places.length - 2, Math.floor(k * (places.length - 1))); return mix(places[on], places[on + 1], k * (places.length - 1) - on); };
@@ -119,7 +121,7 @@ export function stopping(run: MachineRun, laid: LaidStopped, { dressed, level }:
       case 'climbs in': return does(goes([lays, open, within(-0.2)], k), k < 0.8 ? yawTo(lays, inside) : windsYaw, 'treads', { speed: metres(1.1) });
       // He only treads at it, upright; and steps back to think.
       case 'tries': return does(within(-0.3), windsYaw, 'treads');
-      case 'spits': return does(inside, windsYaw, 'wonder');
+      case 'spits': return does(within(-0.2), windsYaw, 'wonder');
       case 'heaves': return does(within(-0.2), windsYaw, 'heaves');
       case 'gives up': return does(within(UP), windsYaw, 'wonder');
       case 'it goes': return k < 0.5 ? does(out, yawTo(out, middle)) : does(goes([out, open, within(UP)], k * 2 - 1), yawTo(open, inside), undefined, { speed: metres(1.1) });
@@ -158,7 +160,7 @@ export function stopping(run: MachineRun, laid: LaidStopped, { dressed, level }:
       if (phase === 'over') return { ...ends, standing: true, vy: 0, doing: { feels: 'delighted' } };
       const isAfter = isHisDoing();
       // Off she comes with the last of her pull, and stands back to see it.
-      const place = isAfter ? mix(holds, ends, phase === 'whips' ? ease(through) : 1) : holds;
+      const place = isAfter ? mix(holds, ends, phase === 'whips' ? ease(through) : 1) : phase === 'heaves' ? mix(holds, dragged, through) : holds;
       return { ...place, yaw: holds.yaw, standing: true, vy: 0, doing: isAfter ? { feels: 'delighted', ...(phase !== 'whips' && { play: 'proud' }) } : isHeld ? { feels: 'straining', play: 'pull' } : { feels: 'sly' } };
     },
     camera(): Seen {
@@ -181,7 +183,7 @@ export function stopping(run: MachineRun, laid: LaidStopped, { dressed, level }:
     get seconds() { return own.seconds; },
     par: PAR,
     another: 'Another go',
-    counts: { clean: ['fooled at the first go', ''], mistakes: ['let go too soon once', 'times let go too soon'] },
+    counts: { clean: ['he never knew', ''], mistakes: ['let go too soon once', 'times let go too soon'] },
     get result() { return own.result; },
     get verdict() { return own.result && HIMSELF; },
     ends,
