@@ -1,6 +1,7 @@
 // Where Dog can be sent to break a way open for somebody else (src/heist/dogBreaks.ts).
 import { describe, expect, it } from 'vitest';
 import { BREAK, breakWords, everyBreakLine, findBreak, type Break } from '../src/heist/dogBreaks';
+import { pathLength } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { doorFact, withLinks } from '../src/heist/links';
 import { clearOf, marksOf } from '../src/heist/places';
@@ -34,6 +35,8 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
     // She goes through it once, and has no longer a walk than that before it.
     expect(route.path.filter((id) => id === way)).toHaveLength(1);
     expect(route.length).toBeLessThanOrEqual(BREAK.walks);
+    // And they come to it soon after their scene begins.
+    expect(pathLength(graph, theirs.slice(0, k + 1))).toBeLessThanOrEqual(BREAK.soon);
   });
 
   it(isChosen ? 'opens the way in the plan, which is solid until she is through and open to whoever comes after' : 'leaves it to another', () => {

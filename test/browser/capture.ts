@@ -189,10 +189,9 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
   const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. So ${NAMES[rescuer]} comes up behind him, and bonk.`), their(THANKS[who])];
-  // The picture cuts by way of the plan, bent (#286), and it is said that there is a backup, and then the cut's own words: nothing else comes between.
+  // The picture cuts by way of the plan, bent (#286), and it is said whom they have and that there is a backup, as one line (#411), and then the cut's own words: nothing else comes between.
   assert.ok(cry >= 0 && (isAlone ? task < 0 : task > cry), `the cry, and then the task: ${JSON.stringify(heard)}`);
-  const caught = `They have ${who === 'fox' ? 'me' : name}. `;
-  if (!isAlone) assert.deepEqual(heard.slice(cry + 1, task).filter((line) => !everyLineWrong().includes(line.startsWith(caught) ? line.slice(caught.length) : line)), [`Meanwhile, ${NAMES[rescuer]}…`]);
+  if (!isAlone) assert.deepEqual(heard.slice(cry + 1, task).filter((line) => !everyLineWrong().some((words) => line === words || line === `They have ${who === 'fox' ? 'me' : name}. ${words}`)), [`Meanwhile, ${NAMES[rescuer]}…`]);
   assert.equal(thanks > cry, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out.
   const mute = await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }) as string[];
