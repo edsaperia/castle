@@ -6,6 +6,8 @@ body {
   background: #cfd6da;
   font: 16px/1.2 system-ui, sans-serif;
   color: #2f2b26;
+  /* A touch on the picture would otherwise flash all of it blue in Chrome on a phone. It is inherited. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 #view {

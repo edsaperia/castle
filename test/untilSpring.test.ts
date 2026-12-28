@@ -1,13 +1,14 @@
 // Bearbridge, asleep until spring (docs/ASLEEP.md, *Until spring*): its bears on their own beds behind drawn curtains, the
 // castle put up for the winter, and all of them up as the plan is blown.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { AT_HOME } from '../src/campaign/atHome';
 import { castleNamed } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
 import { ASLEEP, faceOf } from '../src/castle/sleepers';
 import { settle } from '../src/castle/wish';
 import { createGaoler, HOW_ASLEEP } from '../src/guards/gaoler';
 import { asleepIn, setAsleep, wakeAll } from '../src/guards/live';
-import { SLEEPER } from '../src/heist/lightSleeper';
+import { BEAR_SAYS, SLEEPER } from '../src/heist/lightSleeper';
 import { shotOfSleeper } from '../src/heist/scenes/lootShots';
 import type { Level } from '../src/player/level';
 import { POTS_IN_ROW, rowOfPots } from '../src/potsFitting';
@@ -21,6 +22,11 @@ const inBed = () => createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HO
 
 it('Bearbridge is in winter, and asleep until spring', () => {
   expect([sky.season, asked.asleep]).toEqual(['winter', 'until spring']);
+});
+
+it('nobody who only stirs is said to do what ends the time', () => {
+  expect(AT_HOME.bearbridge.why).toMatch(/turns over/);
+  expect(BEAR_SAYS.stirs).not.toMatch(/turns over/);
 });
 
 describe('one who sleeps in bed', () => {

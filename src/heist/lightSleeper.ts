@@ -116,7 +116,7 @@ export const GOOSE_SAYS = {
 /** And of a bear, asleep until spring. */
 export const BEAR_SAYS = {
   near: 'Asleep until spring, this one. Unless somebody runs.',
-  stirs: 'He turns over. That’s one. We go softly.',
+  stirs: 'He grumbles, and dreams on. We go softly.',
   wakes: 'He’s awake! It isn’t spring.',
   sees: 'He has seen us. A dream, he decides. He has had longer ones.',
 } as const satisfies SleeperSays;
