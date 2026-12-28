@@ -50,7 +50,7 @@ for (const seed of [9, 4, 6, 1, 2, 10]) {
   await page.goto(`http://localhost:4409/castle/?heist&tavern=no&seed=${seed}&time=day&season=summer&weather=clear`);
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
   await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.beats.length, null, { timeout: 300_000 });
-  door = await heist<Door | undefined>('(heist.plan.doors ?? []).find(({ lock, isMouses }) => !lock && !isMouses)');
+  door = await heist<Door | undefined>('(heist.plan.doors ?? []).find(({ lock, isMouses, by, for: need }) => !lock && !isMouses && heist.plan.beats[by].who !== heist.plan.beats[need].who)');
   if (door) { step(`castle ${seed} has a door barred for another, which ${await heist<string>(`heist.plan.beats[${door.by}].who`)} opens`); break; }
 }
 assert.ok(door, 'one of the castles has a barred door, not Mouse’s');
@@ -74,9 +74,10 @@ await placeAt({ x: x + door.out[0] * 0.36, y: z, z: -(y + door.out[1] * 0.36) },
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.button === 'Lift', null, limit);
 await page.waitForTimeout(1500);
 assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${door.by}).share`), 0, 'it does not open by itself');
-assert.equal(await page.evaluate(() => (window as any).castleChecks.minigames.playing.says.task), 'Hold to lift the bar.');
+const forWho = await heist<string>(`({ fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' })[heist.plan.beats[${door.for}].who]`);
+assert.equal(await page.evaluate(() => (window as any).castleChecks.minigames.playing.says.task), `Hold to lift the bar for ${forWho}.`);
 await picture('heist-bar-hold');
-step('up to it, the bar is taken hold of, and it stays shut until the button is held: "Hold to lift the bar."');
+step(`up to it, the bar is taken hold of, and it stays shut until the button is held: "Hold to lift the bar for ${forWho}."`);
 await page.keyboard.down('Space');
 await page.waitForFunction((by: number) => (window as any).castleChecks.heist.doors.find(({ door }: any) => door.by === by).share > 0.2, door.by, limit);
 await page.waitForTimeout(250);

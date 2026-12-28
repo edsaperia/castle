@@ -31,15 +31,18 @@ export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
 /** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
-export const barWords = (friend: string) => ({ ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} in.` });
+export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} in.` } : BAR_ALONE);
+/** For one who opens it for nobody but themselves, such as Fox past a door his ledge went round. */
+const BAR_ALONE = { task: 'Lift the bar off the door.', heave: 'Hold to lift the bar.', off: 'That’s the bar.' } as const;
 
 /** Whoever is played, come up to a barred door on its barred side: up to the bar, and it is lifted for as long as the button is held. */
 export const liftingBar = (one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName, who: CrewName): Playing => throughMouseDoor(one, level, from, friend, who);
 
+
 /** Mouse through her own door; or, given someone else who lifts it, only the bar, from its own side. */
 export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName, who?: CrewName): Playing {
   const isThrough = who === undefined;
-  const words = (isThrough ? mouseDoorWords : barWords)(NAMES[friend]);
+  const words = isThrough ? mouseDoorWords(NAMES[friend]) : barWords(friend === who ? undefined : NAMES[friend]);
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
   /** So far through her own door from the middle of the wall, in the drawing's coordinates; for the bar alone, the middle. */
