@@ -13,6 +13,7 @@ import {
   CLIMB, FEEL_ABOUT, FUMBLE, FUMBLE_TIRES, FUMBLES_COUNTED, GRAVITY, GUARD, HELP, HOOK, IN_SIGHT, IVY_SLIDES, IN_AT_WINDOW, LEAP, LEAP_PACE, LEAP_TIRES, LEAST_FLIGHT, LEAST_SWING,
   LONGEST_FLIGHT, OVER, PAWS_UP, REACH, REACH_TIME, REST, RING_CLOSES, SETTLE, SPRING, WINDED,
 } from './measures';
+import { clamp } from '../../sums';
 
 export type ClimbKind = 'nothing' | 'too far' | 'catch' | 'spring' | 'leap' | 'fumble' | 'crumbles' | 'tears' | 'slips' | 'lands' | 'hook' | 'swing' | 'lets go' | 'guard' | 'heard' | 'help' | 'over';
 
@@ -82,7 +83,6 @@ const MID_REACH = 0.5;
 /** Under this a thumb's push is a slip. */
 const PUSH = 0.35;
 
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
 /** How long the climb is meant to take: a leap a second, and a little for each swing, each guard and the top. */
 export function parOf({ holds, round }: Climb): number {

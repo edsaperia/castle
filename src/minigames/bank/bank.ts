@@ -7,7 +7,8 @@ import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { BANK, CLANG, CLOSES, FINE, FLIES, FURTHEST, HEEDS, HELPS, LOOKS, RIDES, SHOULDER, SHOWN, SWIPE, TURN_RATE, WHISKER, WIDEST } from './measures';
 import { lengthOf, meets, pathOf, placeOn, type Leg, type Near } from './path';
-import { cameraAt, turnTo, type Bank } from './place';
+import { cameraAt, type Bank } from './place';
+import { clamp, turnTo } from '../../sums';
 
 export type BankKind = 'loosed' | 'bounced' | 'whisker' | 'so close' | 'cut' | 'rang' | 'missed' | 'nothing there';
 export interface Flight { readonly legs: readonly Leg[]; readonly long: number; /** How far it has gone. */ readonly gone: number; /** Seconds since it ended, if it has. */ readonly since: number | undefined }
@@ -45,7 +46,6 @@ export interface BankRun {
   tick(seconds: number, asked: Asked): void;
 }
 
-const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 /** How long it is meant to take: to see where the ropes are, and for each to be lined up and ridden to. */
 export const parOf = ({ ways, shields }: Bank): number => 3 + ways.reduce((sum, { shields: own }) => sum + 7 + (own.length - 1) * 5 + (shields[own[0]].turns.by ? 3 : 0), 0);
 /** It is over by this many times its par, cut or not. */

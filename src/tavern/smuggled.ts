@@ -20,8 +20,8 @@ export const SMUGGLED: Readonly<Partial<Record<TavernName, Readonly<Record<Piece
     skis: { at: [-2.05, 0, 0.1], turn: Math.PI / 2 },
     // Propped by the crate in the corner, its belly to the room.
     lute: { at: [2.0, 0, -0.15], turn: -0.6 },
-    // On the table, by Fox's paw.
-    bottle: { at: [-0.34, 0.74, 0.3], turn: 0 },
+    // On the table by Fox's paw, a hand's breadth off the plan, where its pawns and lines come later.
+    bottle: { at: [-0.66, 0.74, 0.3], turn: 0 },
     // Hung on the wall by the life ring, as if it were the harbour's own.
     line: { at: [-2.0, 1.1, -1.78], turn: 0, isHung: true },
     // Leaning beside the lute.

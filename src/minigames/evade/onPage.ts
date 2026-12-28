@@ -1,6 +1,6 @@
 // The scene past the guards as the page plays it: the player's own walk and the camera behind them, with the guards on
 // their rounds, their light on the floor, and words.
-import { underBells } from '../../machines/cover';
+import { underMachines } from '../../machines/cover';
 import type { OpenCastle } from '../../castle/createCastle';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import { underfootIn } from '../../castle/underfoot';
@@ -109,7 +109,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
 
   /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
   const hearNoise = (event: Event) => {
-    const { at, carries } = underBells(castle.dressed, (event as CustomEvent<{ at: { x: number; y: number; z: number }; carries: number }>).detail);
+    const { at, carries } = underMachines(castle.dressed, (event as CustomEvent<{ at: { x: number; y: number; z: number }; carries: number }>).detail);
     run.noise(at, carries);
   };
   globalThis.addEventListener?.('heist-noise', hearNoise);

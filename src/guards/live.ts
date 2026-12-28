@@ -2,6 +2,7 @@
 // of them (the `guards` feature's view) reads them, each knowing nothing else of the other.
 import type { Gaoler } from './gaoler';
 import type { GuardBody } from './guards';
+import type { WheelGuard } from './wheelGuard';
 
 export interface GuardsInPlay {
   /** The castle they are in: its dressed stone, as the page and the drawing both have it. */
@@ -31,3 +32,11 @@ export const gaolerOf = (dressed: object): Gaoler | undefined => gaolerInPlay(dr
 
 export const setGaolerInPlay = (dressed: object, own: Gaoler | undefined): void => { gaoler = own && { dressed, gaoler: own }; };
 export const gaolerInPlay = (dressed: object): Gaoler | undefined => (gaoler?.dressed === dressed ? gaoler.gaoler : undefined);
+
+/** The guard of this castle's treadwheel, once it is drawn, for a scene to send off or to have the wheel of. */
+let inWheel: { readonly dressed: object; readonly guard: WheelGuard } | undefined;
+export const setWheelGuard = (dressed: object, guard: WheelGuard | undefined): void => {
+  if (guard) inWheel = { dressed, guard };
+  else if (inWheel?.dressed === dressed) inWheel = undefined;
+};
+export const wheelGuardInPlay = (dressed: object): WheelGuard | undefined => (inWheel?.dressed === dressed ? inWheel.guard : undefined);
