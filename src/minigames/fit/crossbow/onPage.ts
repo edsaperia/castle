@@ -59,11 +59,13 @@ export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   if (after === 'bolt' || after === 'back' || after === 'done') return 'And old fox puts in the bolt.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
-  // What became of the last piece let go is said until another is taken, and no longer.
-  const isTaking = happenings.at(-1)?.kind === 'taken';
+  // What became of the last piece let go is said until another is taken, and no longer: not while it is carried over its
+  // place either (#382: "Nearly" was still said as the piece went in).
+  const isTaking = happenings.filter(({ kind }) => kind !== 'over its place').at(-1)?.kind === 'taken';
   const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
   if (latest('helped')) return 'The mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
+  if (latest('turned wrong')) return 'Turn it first.';
   if (latest('slips')) return 'It doesn’t go there.';
   if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
   if (time - (happenings.at(-1)?.at ?? 0) > TELLS_WRONG && run.isSpoilt) return 'Something’s in the wrong place. Take it out again.';
