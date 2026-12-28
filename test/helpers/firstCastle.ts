@@ -94,21 +94,21 @@ export function firstCastle(id: string, wish: RecipeRequest, has: (plan: FloorPl
   throw new Error(`No castle of ${id} has it, of seeds 1 to ${SEEDS}.`);
 }
 
-/** One castle of several, with its seed. */
-export interface Made<T> { seed: number; made: T }
+/** One castle of several, with its seed, and the seed it was asked for by. */
+export interface Made<T> { seed: number; asked: number; made: T }
 
 /** The plans of the first castles built for their heist, no two of them one castle, a castle in each hook: planned once for all the tests of a file. */
 export function castlesInHooks(count: number, asked: Asked, done: (all: readonly Made<FloorPlan>[]) => void) {
   const all: Made<FloorPlan>[] = [];
   const nextOf = castlesOf(asked);
-  for (let i = 0; i < count; i++) beforeAll(() => { const { plan } = nextOf(); all.push({ seed: plan.seed, made: plan }); }, 60_000);
+  for (let i = 0; i < count; i++) beforeAll(() => { const { plan, asked: own } = nextOf(); all.push({ seed: plan.seed, asked: own, made: plan }); }, 60_000);
   beforeAll(() => done(all));
 }
 
 /** What is made of each of several castles, one in each hook: such as each of them dressed. */
-export function eachInHooks<T, U>(count: number, from: () => readonly Made<T>[], make: (made: T) => U, done: (all: readonly Made<U>[]) => void) {
+export function eachInHooks<T, U>(count: number, from: () => readonly Made<T>[], make: (made: T, asked: number) => U, done: (all: readonly Made<U>[]) => void) {
   const all: Made<U>[] = [];
-  for (let i = 0; i < count; i++) beforeAll(() => { const { seed, made } = from()[i]; all.push({ seed, made: make(made) }); }, 60_000);
+  for (let i = 0; i < count; i++) beforeAll(() => { const { seed, asked, made } = from()[i]; all.push({ seed, asked, made: make(made, asked) }); }, 60_000);
   beforeAll(() => done(all));
 }
 
