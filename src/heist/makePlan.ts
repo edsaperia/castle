@@ -1,6 +1,7 @@
 // A plan for any castle: about six beats in its real rooms (the kitchen, the library, the chapel, the stables, the great
 // hall, the great prize and so on), the same for the same castle. Each beat's target is the length of the way there at the
 // walking pace, and an allowance for its kind (measures.ts).
+import { prizeRoomOf } from '../floorplan/strongroom';
 import type { DressedCastle } from '../castle/dressCastle';
 import { reachable, type NavGraph, type Solid } from '../guards/navigation';
 import { createRng } from '../rng';
@@ -30,7 +31,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const inside = reachable(graph, gate);
 
   // The rooms a beat can be in, each once: named only by itself, with something to know it by, and somewhere to stand.
-  const crownRoom = [...names.values()].find(({ kind }) => kind === 'topRoom');
+  const crownRoom = names.get(prizeRoomOf(dressed.storeys.plan) ?? '');
   const candidates = [...names.values()].filter((place) => place.isOnly && place.isNotable && place.landmark && !ONLY_WAYS.has(place.kind) && place !== crownRoom
     && placesIn(graph, place.room, inside).length > 0);
   // Shuffled by the seed, so that of rooms as near as each other, which comes first is the seed's.

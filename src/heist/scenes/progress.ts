@@ -37,7 +37,7 @@ export interface Progress {
   readonly caught?: Caught;
   readonly bend?: Bend;
   /** Between two rounds: the way out from where they are, and the way further in. */
-  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[] };
+  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[]; /** What going on is called: *Go deeper*, or *Try the vault*. */ readonly title: string };
   /** How far across the castle is, to draw things by. */
   readonly extent: Blueprint['extent'];
 }
