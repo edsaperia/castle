@@ -4,7 +4,7 @@ import { pathLength } from '../src/guards/navigation';
 import type { CrewName } from '../src/heist/ask';
 import { kindOf } from '../src/heist/beats';
 import { NAMES } from '../src/heist/crewNames';
-import { COUNTDOWN } from '../src/heist/countdown';
+import { COUNTDOWN, goesOnWith } from '../src/heist/countdown';
 import { leastFor, LOCKED, onwardSeconds, seekLockedUp, springSeconds, withBackup, type LockedAsk, type LockedUp } from '../src/heist/lockedUp';
 import { HEIST } from '../src/heist/measures';
 import type { NamedRoom } from '../src/heist/places';
@@ -103,7 +103,7 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
 
   it('leaves the crew as they were: all of them go home, and the plan’s own friend is still the one who joined', () => {
     for (let done = 0; done <= plan.beats.length; done++) expect(crewAfter(plan, done)).toEqual(castle.plan.crew);
-    expect(new Set(endOf(plan, plan.beats.length, [], 'crown', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
+    expect(new Set(endOf(plan, plan.beats.length, [], 'prize', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
     const deeds = crewDeeds(plan, plan.beats.length, []);
     expect(deeds.join(' ')).toMatch(/ let \w+ out of the dungeon/);
     expect(deeds.join(' ')).not.toContain('still in the dungeon');
@@ -190,4 +190,11 @@ it('the doors that links keep shut are the same ones in the same order once the 
   const after = withBackup(before, 1, beat() as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
   expect(shutByLinks(before).map(({ room }) => room)).toEqual(['a', 'c']);
   expect(shutByLinks(after).map(({ room, by, for: need }) => [room, by, need])).toEqual([['a', 0, 2], ['c', 3, 4]]);
+});
+
+it('nobody goes on with more time than they were caught with, nor with less than their way needs', () => {
+  expect(goesOnWith(123, 96, 60)).toBe(96);
+  expect(goesOnWith(80, 96, 60)).toBe(80);
+  expect(goesOnWith(40, 96, 60)).toBe(60);
+  expect(goesOnWith(40, 20, 60)).toBe(60);
 });

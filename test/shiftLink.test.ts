@@ -20,9 +20,10 @@ import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Player } from '../src/player/movement';
 
+// Without the bridge that Owlscar asks for on Fox's way, which makes other castles of these.
 describe.each([['bearbridge', 6], ['owlscar', 2]] as const)('the sacks that Dog shifts in %s %i', (id, seed) => {
   let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed(id)!.recipe, highBridges: 0 }, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => { bare = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
@@ -75,7 +76,7 @@ describe('a scene of Dog’s that has its game already', () => {
 
 describe('a place that somebody only passes, in Owlscar 11', () => {
   let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('owlscar')!.recipe, 11), 11, true).plan); }, 60_000);
+  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('owlscar')!.recipe, highBridges: 0 }, 11), 11, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => { bare = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);

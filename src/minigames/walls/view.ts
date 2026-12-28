@@ -12,7 +12,7 @@ import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { Maze } from './maze';
 import { beamsOn, lightLeft, type Boots, type Nose } from './inside';
-import { BEAM, BOOTS, BORE } from './measures';
+import { BANG, BEAM, BOOTS, BORE, GLIMPSE } from './measures';
 import type { WallsRun } from './walls';
 
 export interface WallsView { /** `isIn` while the eye is inside. */ draw(run: WallsRun, seconds: number, isIn: boolean, outside?: readonly { readonly x: number; readonly z: number }[]): void;
@@ -25,7 +25,12 @@ const CRACK = { half: metres(0.055), low: metres(0.03), high: metres(0.46), each
 const DUST = 16;
 /** Dog's nose, against the size it is made at. */
 const SNOUT = metres(1.35);
+/** The arrows at a fork: so far round what lies there, a little less up and down than aside, and how high the middle of it is, in metres. */
+const AROUND = { off: 0.23, high: 0.8, middle: 0.17 } as const;
 const GOLD = new THREE.Color(0xffc23d);
+/** The light in the air of a crack with something gold before it, against the others'; and how wide the light round that is. */
+const GOLDEN = [2, 1, 0.2] as const;
+const HALO = metres(1.1);
 const [FAR_ORDER, OWN_ORDER] = [20, 21];
 /** Ways are drawn as far as this many corners on. */
 const DRAWN = 3;
@@ -79,9 +84,11 @@ class Shape {
   }
 }
 
-interface Glow { readonly at: Point; readonly into: Point; readonly half: number; /** Between which nodes. */ readonly a: number; readonly b: number }
+/** A crack of its own in one side of a way: for Dog's nose, or to see something gold by. */
+interface OwnCrack { readonly at: Point; readonly into: Point; readonly half: number; readonly isGold: boolean; readonly between: readonly number[] }
+interface Glow { readonly isGold: boolean; readonly at: Point; readonly into: Point; readonly half: number; /** Between which nodes. */ readonly a: number; readonly b: number }
 /** The sides, the floor and the roof of the way between two nodes, its cracks left open. `glows` gets where light falls in. */
-function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, { left: Point; right: Point }>[], glows: Glow[], half: number, each: number, nose?: Nose): Shape {
+function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, { left: Point; right: Point }>[], glows: Glow[], half: number, each: number, cracks: readonly OwnCrack[]): Shape {
   const shape = new Shape();
   const { nodes, base } = maze;
   const [here, there] = [sides[a].get(b)!, sides[b].get(a)!];
@@ -96,17 +103,16 @@ function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, 
     const open = rooms.some((one) => one.out[0] * out[0] + one.out[1] * out[1] > 0.7);
     const count = open ? Math.max(0, Math.round((long - 2 * CRACK.end) / each) + 1) : 0;
     let s = 0;
-    // One of its own for Dog's nose, and none too near that.
-    const its = nose && out[0] * nose.into[0] + out[1] * nose.into[1] < -0.9 ? ((nose.at[0] - from[0]) * (to[0] - from[0]) + (nose.at[1] - from[1]) * (to[1] - from[1])) / long : undefined;
-    const middles = Array.from({ length: count }, (_, i) => (count === 1 ? long / 2 : CRACK.end + ((long - 2 * CRACK.end) * i) / (count - 1))).filter((one) => its === undefined || Math.abs(one - its) > half * 3);
-    if (its !== undefined) middles.push(its);
-    for (const middle of middles.sort((a, b) => a - b)) {
+    // Those of their own, and none too near one of them.
+    const owned = cracks.filter(({ into }) => out[0] * into[0] + out[1] * into[1] < -0.9).map((one) => ({ middle: ((one.at[0] - from[0]) * (to[0] - from[0]) + (one.at[1] - from[1]) * (to[1] - from[1])) / long, half: one.half, own: one }));
+    const usual = Array.from({ length: count }, (_, i) => ({ middle: count === 1 ? long / 2 : CRACK.end + ((long - 2 * CRACK.end) * i) / (count - 1), half, own: undefined as OwnCrack | undefined })).filter((one) => owned.every((its) => Math.abs(one.middle - its.middle) > its.half + half * 2));
+    for (const { middle, half, own } of [...usual, ...owned].sort((a, b) => a.middle - b.middle)) {
       if (middle - half <= s) continue;
       shape.upright(on(s), on(middle - half), low, high);
       shape.upright(on(middle - half), on(middle + half), low, low + CRACK.low);
       shape.upright(on(middle - half), on(middle + half), low + CRACK.high, high);
       // Dog fills her own, and no light comes by it.
-      if (middle !== its) glows.push({ at: on(middle), into: [-out[0], -out[1]], half, a, b });
+      if (!own || own.isGold) glows.push({ at: on(middle), into: [-out[0], -out[1]], half, a, b, isGold: !!own });
       s = middle + half;
     }
     shape.upright(on(s), to, low, high);
@@ -154,9 +160,14 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   const isHis = (a: number, b: number) => boots.some(({ between }) => between.includes(a) && between.includes(b));
   const ways: { a: number; b: number; meshes: THREE.Object3D[] }[] = [];
   const add = (mesh: THREE.Mesh, order: number) => { mesh.renderOrder = order; mesh.frustumCulled = false; own.add(mesh); return mesh; };
+  const { glimpse } = maze;
+  const cracks: OwnCrack[] = [
+    ...(nose ? [{ at: nose.at, into: nose.into, half: CRACK.half * (isHis(nose.fork, nose.next) ? BOOTS.wider : 1), isGold: false, between: [nose.fork, nose.next] }] : []),
+    ...(glimpse ? [{ ...glimpse, half: GLIMPSE.half, isGold: true }] : []),
+  ];
   nodes.forEach(({ links }, a) => links.forEach((b) => {
     if (b < a) return;
-    const geometry = keep(wayShape(maze, a, b, sides, glows, CRACK.half * (isHis(a, b) ? BOOTS.wider : 1), isHis(a, b) ? BOOTS.cracks : CRACK.each, nose && [nose.fork, nose.next].includes(a) && [nose.fork, nose.next].includes(b) ? nose : undefined).make(span));
+    const geometry = keep(wayShape(maze, a, b, sides, glows, CRACK.half * (isHis(a, b) ? BOOTS.wider : 1), isHis(a, b) ? BOOTS.cracks : CRACK.each, cracks.filter(({ between }) => between.includes(a) && between.includes(b))).make(span));
     ways.push({ a, b, meshes: [add(new THREE.Mesh(geometry, away), FAR_ORDER), add(new THREE.Mesh(geometry, stone), OWN_ORDER)] });
   }));
 
@@ -237,11 +248,13 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
 
   // What light the cracks let fall on the floor before them.
   const patch = keep(new THREE.MeshBasicMaterial({ color: 0xffb869, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  const falls = new Shape();
-  for (const { at: [x, y], into: [ix, iy], half } of glows) {
+  const [falls, golden] = [new Shape(), new Shape()];
+  for (const { at: [x, y], into: [ix, iy], half, isGold } of glows) {
     const place = (into: number, aside: number): Point => [x + ix * into - iy * aside, y + iy * into + ix * aside];
-    falls.level([place(0, -half), place(0, half), place(BORE.half * 2, half * 2.4), place(BORE.half * 2, -half * 2.4)], base + metres(0.02), true);
+    for (const [shape, high] of [[falls, 0.02], ...(isGold ? [[golden, 0.025] as const] : [])] as const) shape.level([place(0, -half), place(0, half), place(BORE.half * 2, half * 2.4), place(BORE.half * 2, -half * 2.4)], base + metres(high), true);
   }
+  // Over the light that any crack lets in, for that has a most.
+  if (glimpse) add(new THREE.Mesh(keep(golden.make(1)), keep(new THREE.MeshBasicMaterial({ color: 0xff9a10, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))), OWN_ORDER + 1);
   const fallen = keep(falls.make(1));
   fallen.setAttribute('color', new THREE.Float32BufferAttribute(new Array(glows.length * 18).fill(1), 3));
   const light = add(new THREE.Mesh(fallen, patch), OWN_ORDER + 1);
@@ -260,16 +273,19 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   shafts.setAttribute('position', new THREE.Float32BufferAttribute(beamsAt, 3));
   shafts.setAttribute('color', new THREE.Float32BufferAttribute(fades, 3));
   add(new THREE.Mesh(shafts, keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.035, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))), OWN_ORDER + 1).visible = glows.length > 0;
+  // The one with something gold before it is brighter than the rest, and golden.
+  const tints = glows.map(({ isGold }) => (isGold ? GOLDEN : [1, 1, 1]));
   /** How much of its light each crack has: somebody outside takes it as he goes by. */
-  const had = new Float32Array(glows.length).fill(1);
+  const had = new Float32Array(glows.length).fill(-1);
   function shade(outside: readonly { readonly x: number; readonly z: number }[]) {
     glows.forEach(({ at: [x, y], into }, i) => {
+      const [red, green, blue] = tints[i];
       const has = Math.min(1, ...outside.map((one) => lightLeft([one.x - x, -one.z - y], into)));
       if (Math.abs(has - had[i]) < 0.01) return;
       had[i] = has;
       const [ground, air] = [fallen.getAttribute('color'), shafts.getAttribute('color')];
-      for (let k = i * 6; k < i * 6 + 6; k++) ground.setXYZ(k, has, has, has);
-      for (let k = i * 12 * 3; k < (i + 1) * 12 * 3; k++) air.array[k] = fades[k] * has;
+      for (let k = i * 6; k < i * 6 + 6; k++) ground.setXYZ(k, has * red, has * green, has * blue);
+      for (let k = i * 12 * 3; k < (i + 1) * 12 * 3; k++) air.array[k] = fades[k] * has * tints[i][k % 3];
       ground.needsUpdate = air.needsUpdate = true;
     });
   }
@@ -280,7 +296,37 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   dust.frustumCulled = false;
   own.add(dust);
 
-  const arrow = keep(new THREE.ShapeGeometry(new THREE.Shape([[0, 0.5], [0.5, -0.1], [0.24, -0.1], [0, 0.18], [-0.24, -0.1], [-0.5, -0.1]].map(([x, y]) => new THREE.Vector2(x, y)))));
+  // The thing itself shines, as she sees it: a soft gold round it, that breathes.
+  const halo = glimpse && new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: dust.material.map, color: GOLD, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })));
+  if (halo && glimpse) {
+    halo.position.set(glimpse.thing.at.x, glimpse.thing.at.y + metres(0.12), glimpse.thing.at.z);
+    [halo.renderOrder, halo.frustumCulled] = [OWN_ORDER + 1, false];
+    own.add(halo);
+  }
+
+  // Bits of the wall that come down before her as somebody bangs on it, each with its own moment, and stay where they fall.
+  const bits = keep(new THREE.InstancedMesh(lump, stone, BANG.bits));
+  bits.visible = false;
+  add(bits, OWN_ORDER);
+  const falling = Array.from({ length: BANG.bits }, () => ({ along: BANG.near + (BANG.far - BANG.near) * rng(), aside: (rng() * 2 - 1) * BORE.half * 0.85, waits: 0.3 * rng() * rng(), size: metres(0.006 + 0.026 * rng() * rng()), turn: rng() * 6 }));
+  let bangedAt: { x: number; y: number; hx: number; hy: number } | undefined;
+  function crumble({ sinceBang, at: [x, y], heading: [hx, hy] }: WallsRun) {
+    if (sinceBang === Infinity) return;
+    if (sinceBang < 0.1 || !bangedAt) bangedAt = { x, y, hx, hy };
+    bits.visible = true;
+    const from = bangedAt;
+    falling.forEach(({ along, aside, waits, size: big, turn: round }, i) => {
+      const falls = Math.max(0, sinceBang - waits);
+      const up = Math.max(big * 0.6, BORE.high - 0.5 * BANG.falls * falls * falls);
+      where.set(from.x + from.hx * along - from.hy * aside, base + up, -(from.y + from.hy * along + from.hx * aside));
+      bits.setMatrixAt(i, crumb.compose(where, turn.setFromEuler(new THREE.Euler(round + (up > big ? falls * 9 : 0), round * 2, 0)), size.set(big, big * 0.8, big)));
+    });
+    bits.instanceMatrix.needsUpdate = true;
+  }
+  const crumb = new THREE.Matrix4();
+
+  // An arrow with a shaft: a head by itself, pointing back, was taken for a corner of what lay behind it.
+  const arrow = keep(new THREE.ShapeGeometry(new THREE.Shape([[0, 0.55], [0.42, 0.05], [0.17, 0.05], [0.17, -0.5], [-0.17, -0.5], [-0.17, 0.05], [-0.42, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)))));
   const marks = Array.from({ length: 5 }, () => add(new THREE.Mesh(arrow, keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, side: THREE.DoubleSide }))), OWN_ORDER + 2));
   // A flame's worth, that goes with her.
   const lamp = new THREE.PointLight(0xffcf98, 0.03, metres(7), 1.2);
@@ -294,11 +340,16 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
       shade(outside);
       const near = new Set([run.from, run.to]);
       // Looking out, she has other stretches before her across the room, in walls that are drawn over whatever is there.
-      for (let i = 0; i < (run.beside ? 0 : DRAWN); i++) for (const node of [...near]) for (const one of nodes[node].links) near.add(one);
+      for (let i = 0; i < (run.beside || run.isLooking ? 0 : DRAWN); i++) for (const node of [...near]) for (const one of nodes[node].links) near.add(one);
       for (const { a, b, meshes } of ways) for (const mesh of meshes) mesh.visible = near.has(a) && near.has(b);
       const { at: [x, y], heading: [hx, hy], options, shown, time } = run;
+      crumble(run);
       // It drifts, all together, and never far.
       dust.position.set(Math.sin(time * 0.4) * metres(0.02), Math.sin(time * 0.7) * metres(0.015), Math.cos(time * 0.33) * metres(0.02));
+      if (halo) {
+        halo.scale.setScalar(HALO * (1 + 0.06 * Math.sin(time * 2.2)));
+        halo.material.opacity += ((run.isLooking ? 0.75 : 0.45) - halo.material.opacity) * Math.min(1, seconds * 3);
+      }
       // It sniffs: in short breaths, a few and then a rest.
       const sniff = Math.max(0, Math.sin(time * 1.3)) * Math.sin(time * 17);
       snout?.scale.set(SNOUT * (1 + 0.05 * sniff), SNOUT * (1 + 0.06 * sniff), SNOUT * (1 + 0.08 * Math.sin(time * 1.3)));
@@ -310,17 +361,15 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
         const option = options[i];
         mark.visible = !!option;
         if (!option) return;
-        const to = nodes[option.node].at;
-        const l = Math.hypot(to[0] - cx, to[1] - cy);
-        const [dx, dy] = [(to[0] - cx) / l, (to[1] - cy) / l];
         const isShown = shown === option.node;
         // Held on to, the one straight ahead swells until it is taken.
         const held = option.name === 'straight on' ? run.heldOn : 0;
-        const off = metres(0.15);
-        // Upright before her, and pointing the way that the stick goes for it.
-        mark.position.set(cx + dx * off, base + metres(0.12 + (isShown ? 0.02 * Math.sin(time * 5) : 0)), -(cy + dy * off));
+        // Upright before her, round what lies there as the hours round a clock, and pointing the way that the stick goes for it.
+        const off = metres(AROUND.off + (isShown ? 0.015 * Math.sin(time * 5) : 0));
+        const [aside, up] = [-Math.sin(option.turn) * off, Math.cos(option.turn) * off * AROUND.high];
+        mark.position.set(cx - hx * metres(0.12) + hy * aside, base + metres(AROUND.middle) + up, -(cy - hy * metres(0.12) - hx * aside));
         mark.rotation.set(0, Math.atan2(-hx, hy), option.turn, 'YXZ');
-        mark.scale.setScalar(metres(isShown ? 0.16 : 0.11 + 0.07 * held));
+        mark.scale.setScalar(metres(isShown ? 0.17 : 0.13 + 0.06 * held));
         const material = mark.material as THREE.MeshBasicMaterial;
         material.color.set(isShown ? 0xffc23d : 0xfff3da);
         if (held) material.color.lerp(GOLD, held);

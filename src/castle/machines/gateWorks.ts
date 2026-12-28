@@ -13,6 +13,7 @@ import { DECK as PLANKS, POST } from '../drawnBridges';
 import { entrancesOf } from '../entrances';
 import { wayThrough } from '../measures';
 import { withShutWays, type ShutWay } from '../shutWays';
+import { isDry, STANDING_WATER, wetWay } from '../wetCellar';
 import type { FloorPlan } from '../../floorplan/floorPlan';
 import { distance } from '../../architecture/plan';
 
@@ -47,12 +48,14 @@ function shutWayOf(plan: FloorPlan, part: Part): ShutWay {
   return { at: [x + out[0] * middle, -z + out[1] * middle, y], out, half: halfWidth + 0.05, high: 2, thick: part.size - 0.2 };
 }
 
-/** A level in which the gate is as shut as its machine has it. */
+/** A level in which the gate is as shut as its machine has it, and the wet cellar as deep in water. */
 export function withGateWorks(level: Level, dressed: { readonly machines: readonly Machine[] }, plan: FloorPlan): Level {
   const ways = dressed.machines.flatMap((machine) => machine.parts.filter(isGateWork).map((part) => ({ name: machine.name, id: part.id, way: shutWayOf(plan, part) })));
-  if (!ways.length) return level;
+  const wet = wetWay(plan);
+  if (!ways.length && !wet) return level;
   return withShutWays(level, { * [Symbol.iterator]() {
     const runs = machinesInPlay(dressed);
+    if (wet && !isDry(runs.find(({ machine }) => machine.name === 'mill')?.movedOf(STANDING_WATER) ?? 1)) yield wet;
     for (const { name, id, way } of ways) if ((runs.find(({ machine }) => machine.name === name)?.movedOf(id) ?? 1) < CLEAR) yield way;
   } });
 }

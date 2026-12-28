@@ -136,12 +136,6 @@
   gap: 12px;
 }
 
-.tavern-haul .tavern-haul-all {
-  margin-top: 2px;
-  padding-top: 2px;
-  border-top: 1px solid rgb(255 217 138 / 35%);
-  color: #ffd98a;
-}
 
 .tavern-deeds {
   flex: none;
@@ -176,21 +170,6 @@
   font-weight: bold;
 }
 
-/* The campaign's stars, and what the next would take. */
-.tavern-stars {
-  margin: 0 0 8px;
-  color: #ffd98a;
-}
-
-.tavern-stars span {
-  font-size: 26px;
-  letter-spacing: 4px;
-}
-
-.tavern-stars small {
-  display: block;
-  color: #cdb58c;
-}
 
 /* What a button does, under words that do not say it. */
 .tavern-choices small {
@@ -198,4 +177,17 @@
   margin-top: 1px;
   font-size: 12px;
   font-weight: normal;
+}
+
+/* The film of what there is to take: the castle's own picture under the page, and only the line over it. */
+#tavern.is-filming {
+  background: none;
+}
+
+.is-filming > canvas {
+  visibility: hidden;
+}
+
+.is-filming .tavern-narration {
+  background: linear-gradient(transparent, rgb(8 4 2 / 62%) 70%);
 }

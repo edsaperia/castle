@@ -65,8 +65,10 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(by).toBeGreaterThanOrEqual(0);
     expect(at).toBeGreaterThan(by);
     expect(plan.beats[by].who).toBe('mouse');
-    // One of the rough ones, and no other in its round.
-    expect(plan.beats.filter(({ game, round }) => game?.isRough && round === plan.beats[by].round)).toEqual([plan.beats[by]]);
+    // With its walks to be short a round has as many of the rough ones as it has scenes, but none twice in a heist (docs/HEIST.md, *Short walks*).
+    const rough = plan.beats.flatMap(({ game }) => (game?.isRough ? [game.name] : []));
+    expect(rough).toContain('pipes');
+    expect(new Set(rough).size).toBe(rough.length);
     expect(plan.beats[by].water).toEqual({ for: his().who });
     expect(his().item).toBeDefined();
     expect(goalOf(plan, by, castle.names).does).toMatch(/^stops the fountain, so that .* can slip past the guard$/);
@@ -166,9 +168,9 @@ describe('where a thing is said to be', () => {
   });
 });
 
-describe('the fountain of Goosemere, seed 13', () => {
+describe('the fountain of Goosemere, seed 11', () => {
   let plan: Plan, level: HeistCastle['level'];
-  heistInHooks(13, (own) => { level = own.level; plan = withScenes(own.plan, own.dressed, level, own.names, own.graph); }, goosemere);
+  heistInHooks(11, (own) => { level = own.level; plan = withScenes(own.plan, own.dressed, level, own.names, own.graph); }, goosemere);
   it('has him all the same where he hardly ever looks at the way to it: for the story, and there is a way past him', () => {
     const his = plan.beats.find(({ game }) => game?.fed)!;
     expect(plan.beats.find(({ water }) => water)).toMatchObject({ who: 'mouse', water: { for: his.who }, game: { name: 'pipes' } });

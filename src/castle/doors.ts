@@ -136,6 +136,8 @@ export interface Doors extends Furnishings {
   blind: ReadonlyMap<string, BlindWay>;
   /** Where gates stand open across a court. Their posts are with the railings. */
   crossed: readonly Narrows[];
+  /** What stands open in each way that has a door at all, by the middle of the way. Many have none. */
+  hung: readonly { readonly floor: number; readonly at: Point; readonly kind: 'door' | 'iron gate' }[];
 }
 
 /** What a piece takes up in plan, as `hangDoors` counts it. */
@@ -165,6 +167,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   const models: Model[] = [];
   const numbers = new Map<string, number>();
   const pieces: Furnishing[] = [];
+  const hung: Doors['hung'][number][] = [];
   /** What the leaves hung so far take up, by floor. */
   const taken = new Map<number, Footprint[]>();
   for (const bridge of drawnBridges) for (const [x, y] of postsOf(bridge)) taken.set(bridge.floor, [...(taken.get(bridge.floor) ?? []), strip([x - LEVER_ROOM, y], [x + LEVER_ROOM, y], LEVER_ROOM)]);
@@ -369,7 +372,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
       const leaf: Footprint = { at: [middle[0] + front[0] * shift - (run[0] * LEAF.pin) / 2, middle[1] + front[1] * shift - (run[1] * LEAF.pin) / 2], run, long, wide };
       // Which side of it the wall beside the way is, where the corner behind an open door is (`src/castle/pieceLevel.ts`).
       const wallOnFront = along[0] * way1 * front[0] + along[1] * way1 * front[1] > 0;
-      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront } };
+      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront, shuts: [-along[0] * way1, -along[1] * way1] as const } };
     };
     /** Places along a leaf and its height there, where that is over the lowest that a vault comes down to. */
     const tops = Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).map((from) => [from, heightIn(way, from + DOOR.gap)] as const).filter(([, top]) => top > LOWEST_VAULT);
@@ -460,6 +463,13 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     }
     const [isWide, roll] = [hole.width > 0.7, chance(`door ${name}`)];
     const isOutside = !isIndoors(a) || !isIndoors(b);
+    // The strongroom's is drawn as its great door (`strongroom.ts`): one leaf, that opens to where it is seen from, and else inwards.
+    const strong = plan.strongroom;
+    if (strong && [a, b].some(({ id }) => id === strong.room)) {
+      const [inside, before] = strong.between;
+      if (![before, inside].some((id) => hang(GRAND_SINGLE, floor, id, edge, name))) hang(SINGLE, floor, inside, edge, name);
+      continue;
+    }
     // A stable is open to its court.
     if (isOutside && [a, b].some(({ id }) => workRooms.get(id)?.use === 'stable')) continue;
     const grand = isGrand(a) || isGrand(b);
@@ -470,7 +480,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const isSmall = [a, b].some((room) => isPlain(room) && room.cells.length <= 2);
     const styles: DoorStyle[] = isIron ? [isWide ? IRON_DOUBLE : IRON_SINGLE] : !isWide ? [grand ? GRAND_SINGLE : SINGLE]
       : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
-    order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)));
+    if (order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
   }
   // Tall gates across courts, well apart, wherever there is room for them to stand open.
   const crossed: Narrows[] = [];
@@ -482,7 +492,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const sides = [[one.cell, one.side], [one.side.beyond!, beyond]] as const;
     if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { across: { side, way: COURT_WAY } }))) crossed.push(one);
   }
-  return { models, pieces, blind, crossed };
+  return { models, pieces, blind, crossed, hung };
 }
 
 /** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */

@@ -69,7 +69,7 @@ If what is kept cannot be read, the worker asks the site instead.
 - `test/offline.test.ts` builds the real site, compares the list with the built folder, and runs the built service worker against a stand-in for the browser's caches and network. It is part of `npm test`.
 - `test/heistSite.test.ts` builds both sites, looks for anything in the heist's that points to `/castle/`, runs both service workers over the same caches, and runs the first step of the heist's workflow. It is part of `npm test`.
 - `node test/browser/heistSite.ts [folder for pictures]` serves both at one address in a real Chromium: the heist's front page and everything that must stay in it, and each site offline and updated beside the other. Two to three minutes; run it after any change to `src/offline/` or `src/site/`.
-- `node test/browser/offline.ts [folder for screenshots]` does it in a real Chromium at the size of a phone held sideways: offline, updating, taking offline mode out, and *Check for updates* (only that with `- button` after it). It takes some two minutes, so CI does not run it. Run it after any change to `src/offline/`.
+- `node test/browser/offline.ts [folder for screenshots]` does it in a real Chromium at the size of a phone held sideways: offline, updating, taking offline mode out, and *Check for updates* (only that with `- button` after it). It takes some two minutes, so Run it after any change to `src/offline/`.
 
 ## Full screen on an iPhone
 

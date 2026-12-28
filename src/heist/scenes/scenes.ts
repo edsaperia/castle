@@ -3,6 +3,7 @@
 // is next (Ed, 2026-12-27: "they should be a bit more cinematic, and they give the player a chance to breathe and
 // reorient"; "The scene cuts could go via the blueprint, which is kind of a progress bar?"). The heist's clock stands still
 // meanwhile. The page asks it each picture where the camera is, where the player is, and what the paws do.
+import { isWorn } from '../../play/carry';
 import type { Blueprint } from '../../castle/blueprint';
 import type { Doing } from '../../crew/acts';
 import { mixLimb } from '../../crew/acts';
@@ -28,6 +29,7 @@ import type { Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { downTheTower, type Tower } from './bellTower';
+import { shotOfThing, type LootShot, type Seen } from './lootShots';
 import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
 import { bendAt, createTelling, FREED, goingOnAt, planAt, RUBS_FOR, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
@@ -59,6 +61,8 @@ export interface Change {
   readonly friend?: Freed;
   /** The next scene is for the bell tower: it is seen first, from under the bells as they are struck, down to what is to be had there. */
   readonly tower?: Tower;
+  /** Before an offer: the best that the next round has, where it stands, and what is said of it. */
+  readonly stake?: { readonly seen: Seen; readonly words: string; readonly isPrize: boolean };
   /** Something is taken by one who goes straight on: that is seen, and nothing else. */
   readonly isTake?: boolean;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
@@ -227,6 +231,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let before: View | undefined;
   let collar: Collar | undefined;
   let tower: Shot | undefined;
+  let stake: LootShot | undefined;
   /** The player and the camera as they were, where one stands to take the thing, and which way that faces. */
   let start: { player: Player; facing: number } | undefined;
   let stand: { x: number; z: number; yaw: number } | undefined;
@@ -271,7 +276,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -294,7 +299,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     carry(undefined);
     putAway();
     if (collar) page.guard(undefined);
-    [collar, before, tower] = [undefined, undefined, undefined];
+    [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
     [isToAnswer, isHurried, answered, chose, heldFor, inking] = [false, false, undefined, undefined, 0, 0];
     planView.hide();
@@ -415,7 +420,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const { up, away } = holding;
     if (t < TAKING.lifts[0]) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
     // The crown goes on the head, and stays there.
-    if (thing.kind === 'Crown' && t > TAKING.lifts[1]) {
+    if (isWorn(thing.kind) && t > TAKING.lifts[1]) {
       const [paws, head] = [page.paws(), page.head()];
       const on = ease(within(TAKING.crowns, t));
       const way = { x: -Math.sin(facing) * metres(0.06), z: -Math.cos(facing) * metres(0.06) };
@@ -445,7 +450,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     page.prop(escape.prop, prop);
     const own = shots[timeline.pieces[index].which].load;
     if (!own) return;
-    if (own.kind === 'Crown') own.carried = { ...page.head(), size: WORN };
+    if (isWorn(own.kind)) own.carried = { ...page.head(), size: WORN };
     else if (load === 'paws') {
       const paws = page.paws();
       const far = AHEAD[escape.who];
@@ -562,7 +567,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       [change, time, isGoneOn, isToAnswer, followsAnswer] = [next, 0, false, next.asks !== undefined, isAfterAnswer && next.isSeen === true && !next.progress.caught?.isNew];
       telling = createTelling(next.isOffer ?? false, toldIn(next.progress), followsAnswer, rubsFor(next.progress));
       const table = next.thing ? (next.thing.at.y - player.y) / metres(1) : 0;
-      own = next.thing && next.thing.kind !== 'Crown' && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
+      own = next.thing && !isWorn(next.thing.kind) && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
       shots = shotsOf(next);
       timeline = timed(next);
       start = { player, facing: faced };
@@ -610,6 +615,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         // roofs to whoever is under them.
         if (now.part === 'plan') cut = { kind: change.kind, name: '', side: change.side };
         else if (now.part === 'escape') cut = { kind: change.isLate ? 'straight' : AWAYS[now.which % AWAYS.length], name: '', side: now.which % 2 ? 'left' : 'right' };
+        else if (now.part === 'stake') cut = { kind: 'straight', name: '', side: change.side };
         // Up the bell tower, and from there straight to whoever is on the way to it.
         else if (now.part === 'bells') cut = { kind: change.kind, name: '', side: change.side };
         else if (now.part === 'opening' && part === 'bells') cut = { kind: 'straight', name: change.to ? NAMES[change.to] : '', side: change.side };
@@ -631,6 +637,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' && !chose) say(change.words[telling.line]);
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, share);
       if (part === 'bells') say(change.words[1]);
+      if (part === 'stake') say(change.stake!.words);
       if (part === 'opening' && !change.tellsTheWay) say(now.share < 0.5 && !change.isOffer ? change.words[1] : '');
     },
     takeCut() {
@@ -653,6 +660,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' || part === 'down') return from(over(0));
       if (part === 'above') return from(over(share * NEARER));
       const level = page.level()!;
+      if (part === 'stake') return from((stake ??= shotOfThing(level, change.stake!.seen, 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
       opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);
@@ -660,7 +668,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       return from(view, own.isFirstPerson && share > 0.93 ? 0 : 10);
     },
     light(seen, own) {
-      if (part === 'bells') return { ...own, x: seen.x, y: seen.y, z: seen.z };
+      if (part === 'bells' || part === 'stake') return { ...own, x: seen.x, y: seen.y, z: seen.z };
       if (part !== 'closing' && part !== 'opening' && part !== 'escape' && !collar) return own;
       const [dx, dy, dz] = [seen.x - own.x, seen.y - own.y, seen.z - own.z];
       const far = Math.max(1e-3, Math.hypot(dx, dy, dz));

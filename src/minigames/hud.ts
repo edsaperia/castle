@@ -112,11 +112,11 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   /**
    * Keeps the line about this moment clear of everything else at the top: the game's own box, its meter, the cog and the
    * heist's countdown at its largest. Where it would be over one, it goes down under it. Asked each picture, for each of
-   * those can change its size.
+   * those can change its size. Fading out, it stays where it was read.
    */
   const keepClear = () => {
-    now.style.top = '';
     if (!now.classList.contains('shown')) return;
+    now.style.top = '';
     const face = document.querySelector<HTMLElement>('#heist-countdown');
     const size = `${page.offsetWidth} ${page.offsetHeight}`;
     if (face && !face.hidden && largest?.size !== size) largest = { size, place: largestCountdown(face) };

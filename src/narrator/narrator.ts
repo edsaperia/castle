@@ -2,7 +2,7 @@
 // the music and the world's sounds go down under it, and keeps the cog's two switches, for the voice and for the words, on the device.
 import type { Store } from '../sounds/soundSwitch';
 import type { CrewName } from '../heist/ask';
-import { ownLine, type Moment } from './crew';
+import { ownLine, quoted, type Moment } from './crew';
 import { createTurns, type ToSay } from './turns';
 import type { Voice } from './voice';
 import './narrator.css';
@@ -44,6 +44,19 @@ export interface Narrator {
   readonly isTelling: boolean;
 }
 
+/** So many letters of a line are read in a second. */
+const READ = 15;
+/** As much of a line of the story as he has recorded, in whole sentences from its beginning; the rest is only shown. With not even its first, all of it, which he then does not say. */
+function saidOf(line: string, voice: Pick<Voice, 'has'>): string {
+  if (quoted(line) || voice.has(line)) return line;
+  const sentences = line.match(/[^.!?…]+[.!?…]*\s*/g) ?? [];
+  for (let k = sentences.length - 1; k > 0; k--) {
+    const begins = sentences.slice(0, k).join('').trim();
+    if (voice.has(begins)) return begins;
+  }
+  return line;
+}
+
 /** `under` is told as the voice begins and ends, for what plays to go down under it. */
 export function createNarrator(store: Store, voice: Voice, under: (isDown: boolean) => void, page: HTMLElement = document.body, now = () => performance.now() / 1000): Narrator {
   const turns = createTurns();
@@ -67,6 +80,14 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
     if (next !== shown) page.dataset.narrated = shown = next;
   }
   show();
+  /** Says a line over whatever is being said, and then the way again if it was the way that was cut off. */
+  function atOnce(line?: string, more?: { readonly isStory: true }) {
+    if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
+    isOwn = false;
+    first = undefined;
+    const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
+    voice.say(rest ? `${line} ${rest}` : line, 'now', more);
+  }
   return {
     voice,
     get isTelling() { return isTelling; },
@@ -90,7 +111,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (first) {
         const line = first;
         first = undefined;
-        return voice.say(line, 'now');
+        return voice.say(line, 'now', { isStory: true });
       }
       const next = turns.advance(seconds, toSay, voice.isSpeaking);
       if (next) {
@@ -98,16 +119,11 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
         voice.say(next.words, next.when);
       }
     },
-    warn(line) {
-      if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
-      isOwn = false;
-      first = undefined;
-      const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
-      voice.say(rest ? `${line} ${rest}` : line, 'now');
-    },
+    warn: (line) => atOnce(line),
     begin(line) {
       if (isOwn) first = line;
-      else this.warn(line);
+      // It is what the whole minigame is about, so it is as true if the page stalls as the minigame begins.
+      else atOnce(line, { isStory: true });
     },
     own(who, moment) {
       const line = ownLine(who, moment, said.get(moment));
@@ -126,7 +142,13 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (!line) {
         turns.reset();
         voice.hush();
-      } else if (telling.voice) voice.say(line, 'now', { ...(hold && { begun: hold }), isStory: true });
+      } else if (telling.voice) {
+        const said = saidOf(line, voice);
+        if (said !== line && voice.canBeHeard && !voice.unsaid.includes(line)) voice.unsaid.push(line);
+        // What is only shown is read once he is quiet.
+        const read = (line.length - said.length) / READ;
+        voice.say(said, 'now', { ...(hold && { begun: (seconds: number) => hold(seconds + read) }), isStory: true });
+      }
     },
     again: () => turns.ask(),
   };

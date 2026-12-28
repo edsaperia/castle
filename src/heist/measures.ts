@@ -12,7 +12,7 @@ export const HEIST = {
   /** With its walks to be short: one longer than this is two beats, with a room in its middle, of which neither half is more than such a share of it. 50 m. */
   longWalk: metres(36),
   half: 0.8,
-  /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
+  /** How many beats a plan has, the great prize's among them, if the castle has rooms enough. */
   beats: 6,
   /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */
   leastGiven: 0.5,
@@ -23,6 +23,8 @@ export const HEIST = {
   inHand: 30,
   /** A thing is picked up within this reach of the feet, on the same floor: 1.4 m, for a book lies in the middle of a table 1.6 m deep. */
   reach: 0.7,
+  /** And past the edge of what it stands on, 1.9 m, with no wall between (inReach.ts). The plan has them stand nearer. */
+  reachOver: 0.95,
   /** What each bolt gone wide costs in a minigame, or each time a guard hears: the crew keep still until it is quiet again. */
   hush: 3,
   /** The hour the first beat is set at, and how long each takes in the story, in hours. */
@@ -33,7 +35,7 @@ export const HEIST = {
 
 /** One round of a heist: a few beats at one depth of the castle, after which the whole crew leaves or goes on (Ed, 2026-12-27). */
 export interface Round {
-  /** How many beats it has, at least and at most. The crown is the last beat of the last. */
+  /** How many beats it has, at least and at most. The great prize is the last beat of the last. */
   beats: readonly [least: number, most: number];
   /** How deep in the castle: how high up its rooms are. */
   height: Height;

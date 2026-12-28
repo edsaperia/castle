@@ -2,6 +2,7 @@
 // she ducks under; and somebody's boots, going by outside the cracks. Plain data, in plan coordinates.
 import type { Point } from '../../grid/grid';
 import type { GuardBody } from '../../guards/guards';
+import { HALF_WALL } from '../../castle/measures';
 import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
@@ -61,7 +62,7 @@ export const ducksAt = (maze: Pick<Maze, 'nodes' | 'seed'>, from: number, to: nu
 
 /** Where somebody goes by outside the wall: beside the way through, with nothing standing there, towards whoever comes along inside. */
 export interface Boots { readonly from: Point; readonly to: Point; /** From him to the wall. */ readonly into: Point; readonly between: readonly [number, number] }
-export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow'>, most = 1, dogs?: string): Boots[] {
+export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow' | 'cast'>, most = 1, dogs?: string): Boots[] {
   const found: { boots: Boots; worth: number; at: number }[] = [];
   maze.way.slice(1).forEach((to, i) => {
     const from = maze.way[i];
@@ -75,7 +76,9 @@ export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceB
       const isFree = (s: number) => {
         const [x, y] = at(s);
         const ground = level.surfaceBelow(x, -y, maze.base + metres(0.4), maze.base - metres(0.4));
-        return ground !== undefined && Math.abs(ground - maze.base) < metres(0.08) && !level.nearest(x, -y, maze.base + metres(0.12), maze.base + metres(1.7), BOOTS.wide);
+        return ground !== undefined && Math.abs(ground - maze.base) < metres(0.08) && !level.nearest(x, -y, maze.base + metres(0.12), maze.base + metres(1.7), BOOTS.wide)
+          // And he is seen from the wall there, with no cupboard between.
+          && !level.cast?.(x - ox * (out - HALF_WALL - metres(0.03)), maze.base + BORE.eye, -(y - oy * (out - HALF_WALL - metres(0.03))), ox, 0, -oy, out - HALF_WALL - metres(0.03));
       };
       // The longest stretch of it that is free.
       for (let s = BOOTS.end, begun = -1; ; s += BOOTS.step) {

@@ -1,7 +1,8 @@
 // The open window that a heist opens with (docs/MINIGAMES.md, *The climb*): the wall it is over, what is seen through it,
 // and the climb to it.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
 import { isBeforeClimb, type ClimbWindow } from '../src/castle/climbWindow';
 import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -21,6 +22,7 @@ import { createFollowCamera } from '../src/player/followCamera';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { metres } from '../src/scale';
 import { play, playerNamed } from './helpers/climbers';
+import { planInHooks } from './helpers/castleInHooks';
 import { firstCastleInHooks, firstInHooks } from './helpers/firstCastle';
 
 const ground = () => new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
@@ -202,5 +204,29 @@ describe('a castle with no heist', () => {
     const { climbTo, windows } = dressed;
     expect(climbTo).toBeUndefined();
     expect(windows.some(({ isOpen }) => isOpen === 'climb')).toBe(false);
+  });
+});
+
+// A stranger's leap there went through a stair tower that stands beside the wall, and the whole castle was black (#436).
+describe('the wall of Foxhall 2, with a stair tower beside it', () => {
+  let [planned, found] = [] as unknown as [Planned, NonNullable<ReturnType<typeof climbedTo>>];
+  planInHooks(settle(castleNamed('foxhall')!.recipe, 2), 2, true, (own) => { planned = own; });
+  beforeAll(() => { found = climbedTo(planned, 2)!; });
+
+  it('has nothing between it and the camera, anywhere that the camera goes', () => {
+    const { climb: { wall, holds, top }, level } = found;
+    const blocked: string[] = [];
+    let tried = 0;
+    // No nearer to its ends than a metre, and at its highest over the sill.
+    for (let u = 0.5; u <= wall.width - 0.5; u += metres(0.25)) for (let v = holds[0].v; v < top.v + metres(1.3); v += metres(0.5)) {
+      const from = placeOn(wall, u, v, metres(1));
+      const camera = cameraAt({ ...wall, seenFrom: wall.seenFrom! }, u, v);
+      const far = Math.hypot(camera.x - from.x, camera.z - from.z);
+      tried++;
+      if (level.cast!(from.x, v, from.z, (camera.x - from.x) / far, 0, (camera.z - from.z) / far, far)) blocked.push(`${u.toFixed(2)} along, ${v.toFixed(2)} up`);
+    }
+    expect(tried).toBeGreaterThan(300);
+    expect(blocked).toEqual([]);
+    expect(wall.seenFrom!.out).toBeGreaterThan(metres(4));
   });
 });

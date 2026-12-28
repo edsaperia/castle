@@ -246,7 +246,7 @@ export class Joinery extends Work<FurnitureStuff> {
   }
 
   /** At the castle's scale, with its flames. */
-  finish(name: FurnitureKind, library: MaterialLibrary, isLamp: boolean): THREE.Group {
+  finish(name: FurnitureKind | 'Drawn curtains', library: MaterialLibrary, isLamp: boolean): THREE.Group {
     const work = new Joinery();
     const size = metres(1);
     work.take(this, new THREE.Matrix4().makeScale(size, size, size));

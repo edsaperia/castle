@@ -9,16 +9,14 @@ const degrees = (angle: number) => (angle * Math.PI) / 180;
 export const SHOULDER = metres(1.5);
 /** The camera: behind the shoulder, to its right and over it. */
 export const CAMERA = { behind: metres(1.45), right: metres(0.9), above: metres(0.62) } as const;
-/** The stick turns the bow this fast at a full push; this share of that with the button held, and while the line is on a shield. */
-export const TURN_RATE = degrees(48);
-export const FINE = { held: 0.3, onShield: 0.55 } as const;
+/** The stick turns the bow this fast at a full push; this share of that while the line is on a shield, and of that again with the button held. */
+export const TURN_RATE = degrees(62);
+export const FINE = { held: 0.24, onShield: 0.6 } as const;
 /** A swipe or the mouse turns it by this share of what it turns the view when walking, and by this share of that with the button held. */
-export const SWIPE = { share: 0.4, held: 0.4 } as const;
+export const SWIPE = { share: 0.65, held: 0.3 } as const;
 /** It turns no further than this from the way it first faces, to the sides and up or down. */
 export const WIDEST = { side: degrees(85), up: degrees(45), down: degrees(35) } as const;
 
-/** With the button held the picture closes in by this share of the way to the shield, this fast. */
-export const CLOSES = { by: 0.2, rate: 6 } as const;
 /** After a ride the stick is heeded again once it has been let go to this, or this many seconds later. */
 export const HEEDS = { push: 0.25, after: 0.6 } as const;
 
@@ -41,6 +39,8 @@ export const RIDES = { behind: metres(1.3), stops: metres(2.8), out: metres(0.3)
 export const CLANG = { pace: 0.12, lasts: 0.26 } as const;
 /** After the bolt has ended, it is looked at for this long: when it cut a rope, and when it did not. */
 export const LOOKS = { cut: 1.15, missed: 0.75 } as const;
+/** A way that goes by a rope no further off than this shows how far off it is. */
+export const WIDE = metres(3);
 /** At the start each rope is shown for this long. */
 export const SHOWN = 1.25;
 /** What a sack has fallen, times the seconds squared. */

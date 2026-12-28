@@ -240,7 +240,8 @@ export function startShot(range: Range, level: Level): ShotRun {
 
     // Let go with the eye at the sight: the bolt is loosed, where the ring was gold if it was a moment ago. Before the eye
     // has come there, it was a tap, or a swipe to look round.
-    if (wasHeld && !asked.isHeld && winding === 0 && bolts > 0 && overAt === undefined && sight >= SIGHT.ready) {
+    // A finger that began to swipe is looking round, and its letting go is no letting go (`Playing.swipeLooks`).
+    if (wasHeld && !asked.isHeld && !asked.isLook && winding === 0 && bolts > 0 && overAt === undefined && sight >= SIGHT.ready) {
       loose(quarrels, eye, !isOn && gold && time - gold.at <= GRACE ? gold.way : aimed());
       bolts--;
       winding = WIND;

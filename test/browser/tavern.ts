@@ -2,7 +2,7 @@
 //   node test/browser/tavern.ts [folder for pictures, or -]
 // It opens at a phone's size held sideways, on a phone whose own page is upright, and on a computer; draws without an error;
 // draws the plan of the castle asked for; is not dark, nor all one colour; the candle goes out; and it says what a picture
-// takes. The barn has Fox alone, and Mouse too after a win. In no tavern is there anybody but the crew: look at the pictures for that. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// takes. The barn has Fox alone, and Mouse too after a win. In no tavern is there anybody but the crew: look at the pictures for that. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -45,13 +45,13 @@ const SCREENS = [
   { name: 'barn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=mousehold&back=Goblet,Candlestick' },
   { name: 'alehouse', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=belfry-crag' },
   { name: 'shepherds', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=houndsmoor' },
-  { name: 'shepherds-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=houndsmoor&back=Goblet,Crown' },
+  { name: 'shepherds-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=houndsmoor&back=Goblet,Hunting cup' },
   { name: 'harbour', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=goosemere' },
-  { name: 'harbour-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=goosemere&back=Goblet,Crown' },
+  { name: 'harbour-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=goosemere&back=Goblet,Golden egg' },
   { name: 'inn', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=bearbridge' },
-  { name: 'inn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=bearbridge&back=Goblet,Crown' },
+  { name: 'inn-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=bearbridge&back=Goblet,Honey pot' },
   { name: 'lodge', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar' },
-  { name: 'lodge-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar&back=Goblet,Crown' },
+  { name: 'lodge-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=owlscar&back=Goblet,Orrery' },
   { name: 'hotel', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=foxhall' },
   { name: 'hotel-after-a-win', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&castle=foxhall&back=Goblet,Crown' },
   { name: 'candle-out', viewport: { width: 844, height: 390 }, isPhone: true, asked: '&candle=out' },
