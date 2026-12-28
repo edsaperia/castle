@@ -9,6 +9,7 @@ import type { HeistPlay } from '../heist/play';
 import { won } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
+import { VAULT_LINES } from '../heist/vaultWords';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { stopsOf, totalTarget, type Beat, type Plan } from '../heist/plan';
@@ -39,7 +40,10 @@ export function theJob(seed: number, { recipe }: Pick<FloorPlan, 'recipe'>, jobs
 
 /** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
 export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
-export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
+export const VAULT_LINE = 'There is a vault, and the river stands before it. For as long as the mill goes.';
+export const itsMachines = (machines: readonly Pick<Machine, 'name'>[], isBehindWater = false): Line[] => [
+  ...(machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []), ...(isBehindWater ? [{ words: VAULT_LINE }] : []),
+];
 
 /** How each gets in, told before it is done. */
 const WAYS: Readonly<Record<WayIn | 'by the gate', string>> = {
@@ -84,8 +88,10 @@ export function whoDoesWhat(plan: Plan, why?: string): Line[] {
     const isI = who === 'fox' && (why?.startsWith('I’ll') || (plan.seed + turn) % 2 === 0);
     return { who, words: `${spokenOf(`${wayIn(who, by, false, isI)}.`, plan.seed + turn)}${why ? ` ${again(who, why)}` : ''}` };
   });
+  // The last scene of a castle with a vault, and what it waits for.
+  const vault = plan.doors?.find(({ opener }) => opener)?.opener;
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: why ? `${why} That gives us about ${count(minutes, 'minute')}.` : `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), ...(vault ? [{ words: VAULT_LINES[vault].table }] : []), { words: why ? `${why} That gives us about ${count(minutes, 'minute')}.` : `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
 }
 
 /**

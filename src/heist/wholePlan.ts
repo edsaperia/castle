@@ -9,7 +9,7 @@ import { findBatsWayIn, isByRope, startsIn, withWayIn } from './batRope';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { withSomething } from './fuller';
 import { withoutEmpty } from './leftOut';
-import { withLift } from './liftLink';
+import { withLiftKept } from './liftLink';
 import { withDarkLink, withLinks } from './links';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './openingClimb';
 import { clearOf, marksOf, nameRooms, type NamedRoom } from './places';
@@ -36,7 +36,7 @@ export function wholePlan(dressed: DressedCastle, level: Level, graph: NavGraph)
   // Linked as the game links it (links.ts), before its scenes and minigames are placed.
   const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed), { dressed, level });
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
-  const lifted = withSet(withSomething(withLift(linked, guide, dressed, level), guide, level), dressed, graph);
+  const lifted = withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight), guide, level), dressed, graph);
   const plan = withoutEmpty(withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
   return { plan, names, dropped, unkept };
 }

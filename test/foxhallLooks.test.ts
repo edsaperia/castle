@@ -7,7 +7,11 @@ import { castleNamed } from '../src/campaign/castles';
 import type { Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
-import { waysLooks } from '../src/castle/furnish';
+import { floorOf } from '../src/castle/floorOf';
+import { wayThrough, FLOOR } from '../src/castle/measures';
+import { isIndoors } from '../src/castle/storeys';
+import { waysLooks } from '../src/castle/waysLooks';
+import { chanceOf } from '../src/castle/chance';
 import { settle } from '../src/castle/wish';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { planInHooks } from './helpers/castleInHooks';
@@ -28,7 +32,7 @@ describe.each([2, 5, 8])('Foxhall %i, its ways', (seed) => {
   beforeAll(() => {
     names = nameRooms(dressed);
     for (const { props: { models, pieces } } of propsOf(dressed)) {
-      for (const { room, model } of pieces) kinds.set(room, [...kinds.get(room) ?? [], { kind: models[model].kind, isFurniture: models[model].furniture !== undefined }]);
+      for (const { room, model } of pieces) if (!models[model].isOverDoorway) kinds.set(room, [...kinds.get(room) ?? [], { kind: models[model].kind, isFurniture: models[model].furniture !== undefined }]);
     }
     const { plan } = dressed;
     // Which rooms have looks does not hang on the chances, only which look each has.
@@ -63,6 +67,36 @@ describe.each([2, 5, 8])('Foxhall %i, its ways', (seed) => {
         if (!dressedHere.has(id) || !next || !dressedHere.has(next) || floors.get(id) !== floors.get(next)) return;
         expect(`${id} ${tell(id)}`).not.toBe(`${id} ${tell(next)}`);
       });
+    }
+  });
+
+  it("has the house's arms over each doorway of its ways, on both faces, just over the arch, where there is room under the beams", () => {
+    const { plan, storeys, furnishings: { models, pieces } } = dressed;
+    const onWays = new Set(plan.critical!.ways.flatMap((way) => (way.given ? way.rooms : [])));
+    const shields = pieces.filter(({ model }) => models[model].kind === 'Shield' && models[model].arms?.house === 0);
+    let [faces, skipped] = [0, 0];
+    for (const { floor, kind, between, edge: [p, q] } of plan.openings) {
+      const [one, other] = between.map((cell) => storeys.at(floor, cell));
+      if (kind !== 'doorway' || !isIndoors(one) || !isIndoors(other) || !onWays.has(one.id) || !onWays.has(other.id)) continue;
+      const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      const over = (floor - 1) * FLOOR + wayThrough('doorway', Math.hypot(q[0] - p[0], q[1] - p[1])).top;
+      for (const room of [one, other]) {
+        // A wide doorway's arch leaves no room under the beams of a room one storey high.
+        if (room.floorsHigh === 1 && Math.hypot(q[0] - p[0], q[1] - p[1]) >= 1.5) { [skipped] = [skipped + 1]; continue; }
+        faces++;
+        expect(shields.some(({ room: own, at: [x, y, z] }) => own === room.id && Math.hypot(x - mx, y - my) < 0.25 && z > over && z < over + 0.2), `${room.id} at ${mx.toFixed(2)} ${my.toFixed(2)}`).toBe(true);
+      }
+    }
+    expect(faces).toBeGreaterThan(4);
+  });
+
+  it('has each corridor of its ways floored by its look: boards under portraits and tapestries, stone under arms and banners', () => {
+    const { plan, workRooms } = dressed;
+    const looks = waysLooks(plan, chanceOf(plan.seed), new Set(workRooms.keys()));
+    const corridors = plan.rooms.filter(({ id, kind }) => kind === 'corridor' && looks.has(id));
+    expect(corridors.length).toBeGreaterThan(0);
+    for (const room of corridors) {
+      expect(floorOf(room, workRooms, chanceOf(plan.seed), plan), room.id).toBe(['portraits', 'tapestries'].includes(looks.get(room.id)!) ? 'Plank floor' : 'Flagstone floor');
     }
   });
 });

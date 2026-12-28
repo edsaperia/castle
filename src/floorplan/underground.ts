@@ -136,6 +136,14 @@ class Digger {
       && !this.routes.some((route) => route.some(({ floor, cell }) => floor === 1 && (cell === head || cell === foot)));
   }
 
+  /** Whether its head is come to from a door of the room, past what stands in it. */
+  private isComeTo(room: Room, { before, head, foot }: Shaft, busy: ReadonlySet<string>): boolean {
+    const free = new Set(room.cells.filter((cell) => cell !== head && cell !== foot && !busy.has(cell)));
+    const seen = new Set([before]);
+    for (const here of seen) for (const { id } of this.beside.get(here)!) if (free.has(id)) seen.add(id);
+    return [...seen].some((cell) => this.waysThrough(1, cell).length > 0);
+  }
+
   digBy(by: Room, busy: ReadonlySet<string>, hidesVault: boolean): FloorPlan {
     this.motions = MOTIONS.none;
     const own = new Set(by.cells);
@@ -148,7 +156,8 @@ class Digger {
       return shaft && this.canSinkIn(by, shaft, busy) ? [shaft] : [];
     }));
     const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
-    const shafts = [...inside, ...beside];
+    const [open, behind] = [true, false].map((isOpen) => inside.filter((shaft) => this.isComeTo(by, shaft, busy) === isOpen));
+    const shafts = [...open, ...beside, ...behind];
     this.sinksIn = by.id;
     for (const shaft of shafts) {
       const taken = [shaft.head, shaft.foot];

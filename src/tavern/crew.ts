@@ -7,15 +7,13 @@ import type { Limb, Pose } from '../crew/motion';
 import { reachTo } from '../crew/reach';
 import type { ThingKind } from '../play/carry';
 import { metres } from '../scale';
+import { chairShape, SAT_ON } from './chair';
 import { createRegards, faceOf, nodding, placeOf, SEAT_OF, sitting, SITTERS, type Mood, type Sitter } from './crewAtTable';
 import { COLOURS, type Strengths } from './lights';
 import { createLoot, disposeLoot } from './loot';
 import { FIRE, MOON_GOES, TABLE, type Place } from './places';
 import { TAVERNS } from './taverns';
 import { SHADOW_FAR, SHADOW_REACH, SHADOWS, type Room } from './room';
-
-/** Over the feet of a hanging bat, the ceiling it holds (src/crew/bat.ts), in metres. */
-const CEILING = 1.85;
 
 const LIT = `
   {
@@ -101,6 +99,8 @@ function soften(geometry: THREE.BufferGeometry, crease = 0.95) {
 /** Fetches the crew's model files. One that cannot be had is drawn plain. */
 export const readyCrew = (present: readonly Sitter[] = SITTERS) => Promise.all(present.map((who) => animalNamed(who).model?.load()));
 
+/** How long a yawn is, in seconds. */
+const YAWN = 1.7;
 const REST = { left: 0, up: 0 };
 /** The motion's own pose, of which nothing is kept. */
 const NOBODYS = {} as Pose;
@@ -135,6 +135,8 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
   };
   // One for the plain ones, and one for each with a painted picture of its own.
   const plain = inThisLight();
+  const oak = inThisLight();
+  const chairs: THREE.BufferGeometry[] = [];
 
   const pose = (who: Sitter, animal: Animal, time: number) => sitting(who, animal, time, mood);
   let mood: Mood = 'planning';
@@ -148,15 +150,30 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
     const figure = createFigure(animal, material);
     const seat = SEAT_OF[who];
     const hips = model ? model.bones.find(({ name }) => name === 'root')!.at[1] : animal.bones.hips[1][1];
-    const foot = seat.hangs ? seat.at[1] - CEILING : seat.at[1] - hips;
+    // One that sits by a clip has its hips where that puts them, over the floor.
+    const clip = model && seat.clip ? model.clips[seat.clip] : undefined;
+    const foot = clip ? 0 : seat.at[1] - hips;
     // Its own soft shadow under the feet is for the open ground, so it is left far below.
     // The models' arms are shorter, so they sit nearer the edge.
-    const ahead = !model || seat.hangs ? 0 : who === 'mouse' ? 0.1 : 0.06;
+    const ahead = !model || clip ? 0 : who === 'mouse' ? 0.1 : 0.06;
     figure.place(metres(seat.at[0] - ahead * Math.sin(seat.facing)), metres(foot), metres(seat.at[2] - ahead * Math.cos(seat.facing)), seat.facing, -100);
     people.add(figure.object);
     let mesh!: THREE.SkinnedMesh;
     figure.object.traverse((one) => { if (one instanceof THREE.SkinnedMesh) mesh = one; });
     if (!model) soften(mesh.geometry);
+
+    if (seat.clip) {
+      const chair = Object.assign(new THREE.Mesh(chairShape(), oak), { name: 'chair' });
+      const root = mesh.skeleton.getBoneByName('root');
+      // With his hips, which tip it up; or where it stands, under the plain one.
+      if (clip && root) root.add(chair.translateY(-SAT_ON.up).translateZ(-SAT_ON.behind));
+      else {
+        chair.position.set(seat.at[0], 0, seat.at[2]);
+        chair.rotation.y = seat.facing;
+        object.add(chair);
+      }
+      chairs.push(chair.geometry);
+    }
 
     object.updateMatrixWorld(true);
     const at = pose(who, animal, 0);
@@ -202,11 +219,13 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
       for (const one of sat) {
         const base = pose(one.who, one.animal, time);
         const posed: Pose = { ...base, arms: [one.paws[0] ?? base.arms[0], one.paws[1] ?? base.arms[1]] };
-        // Its joints are all this pose's, and a face that acts is a performance with no clips; but one that hangs does so by its own clip.
-        const hang = SEAT_OF[one.who].hangs ? one.animal.model?.model?.clips.hang : undefined;
+        // Its joints are all this pose's, and a face that acts is a performance with no clips; but the bat sits by a clip of his own.
+        const own = SEAT_OF[one.who].clip;
+        const clip = own ? one.animal.model?.model?.clips[own] : undefined;
+        const yawned = clip?.marks.yawns === undefined ? 1 : (time % clip.seconds - clip.marks.yawns) / YAWN;
         one.figure.apply(one.animal.model ? { ...posed, performance: {
-          of: hang ? posed : NOBODYS, layers: hang ? [{ clips: [{ clip: 'hang', at: (time / hang.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, inMouth: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
-          face: faceOf(one.who, time, regards.addressed === one.who ? 'addressed' : mood),
+          of: clip ? posed : NOBODYS, layers: clip ? [{ clips: [{ clip: own!, at: (time / clip.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, inMouth: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
+          face: faceOf(one.who, time, regards.addressed === one.who ? 'addressed' : mood, yawned > 0 && yawned < 1 ? Math.sin(yawned * Math.PI) ** 0.6 : 0),
         } } : posed);
         // The bat's hood is down among friends.
         one.mesh.skeleton.getBoneByName('hood')?.scale.setScalar(1e-4);
@@ -218,8 +237,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
         neck.updateWorldMatrix(true, false);
         const [x, y, z] = placeOf(regards.of(one.who).at, heads, viewer.toArray());
         goal.set(x, y, z).applyMatrix4(inverse.copy(neck.matrixWorld).invert()).sub(one.head.position);
-        // The bat's long ears would sweep the table if it turned as far as the others.
-        const wanted = { yaw: clamp(Math.atan2(-goal.x, -goal.z), one.who === 'bat' ? 0.7 : 1.15), pitch: clamp(Math.atan2(goal.y, Math.hypot(goal.x, goal.z)), 0.85) };
+        const wanted = { yaw: clamp(Math.atan2(-goal.x, -goal.z), 1.15), pitch: clamp(Math.atan2(goal.y, Math.hypot(goal.x, goal.z)), 0.85) };
         // Quick at first and then slowly, as heads turn; the mouse's is the quickest.
         const share = 1 - Math.exp(-seconds * { fox: 3, mouse: 8, bat: 3.5, dachshund: 2.4 }[one.who]);
         one.look.yaw += (wanted.yaw - one.look.yaw) * share;
@@ -267,7 +285,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
     dispose() {
       if (loot) disposeLoot(loot);
       for (const { figure } of sat) figure.dispose();
-      for (const one of [...materials, caster, shadows]) one.dispose();
+      for (const one of [...materials, ...chairs, caster, shadows]) one.dispose();
     },
   };
 }

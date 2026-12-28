@@ -89,6 +89,8 @@ export interface CastleView {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
   redrawNext(): void;
+  /** The triangles, nine numbers each, of the furnishings near a place in the castle shown. */
+  furnishingsNear(at: { x: number; y: number; z: number }, reach: number): Float32Array;
   /** Which light the player carries, from the next picture on. */
   hold(light: HeldLight): void;
   readonly effort: Effort;
@@ -317,7 +319,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
       const glass = glassMaterials(sheet);
-      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep === 'by day');
+      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep);
       toFree.push(sheet, glass.inside, glass.outside);
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
       const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen }) => isOpen));
@@ -396,7 +398,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       materials.setSeason(seen.season);
       grassWind.set(seen.wind, dressed.cloths.windWay);
-      materials.light.setSky(seen, plan.recipe.asleep === 'by day');
+      materials.light.setSky(seen, plan.recipe.asleep);
       materials.light.uniforms.snowRock.value = toPlan.clone().invert().elements[13] + ROCK_FROM;
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
@@ -413,6 +415,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       stoodAt = '';
       changed = true;
     },
+
+    furnishingsNear: (at, reach) => new Float32Array((shown?.props ?? []).flatMap((one) => one.near(at, reach))),
 
     async furnish({ dressed, snuffed }, store) {
       const into = shown;

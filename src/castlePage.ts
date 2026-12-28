@@ -2,7 +2,7 @@ import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
-import { setStrongroomInPlay } from './castle/strongroom';
+import { setStrongroomInPlay, strongroomEars } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -41,6 +41,7 @@ import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
 import { OPENING_GOAL } from './heist/scenes/goals';
+import { aboutThing } from './castle/thingAbout';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
 import { reachTo } from './crew/reach';
@@ -262,6 +263,7 @@ const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
   blueprint: () => blueprint,
+  aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   paws: () => fox.pawsAt(),
   reach(player, facing, at, lean) {
     fox.place(player.x, player.y, player.z, facing);
@@ -461,6 +463,7 @@ const opening = createOpening({
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
     view?.draw(from, seconds);
   },
+  aboutThing: (kind, at, turn) => aboutThing(view, kind, at, turn),
   isFurnished: () => castle !== undefined && canvas.dataset.furnished === String(castle.plan.seed) && stage.name === 'done',
   home: () => scenes.stop(),
   addFigure: (object, material) => view?.addFigure(object, material),
@@ -620,6 +623,7 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
     setStrongroomInPlay(castle.dressed, castle.strongroom);
+    vaultEars = undefined;
     shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
@@ -639,6 +643,7 @@ async function build(seed: number) {
     // Its clock tells the hour that its sky does.
     for (const run of machines) if (run.machine.parts.some(({ kind }) => kind === 'hands')) run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
     machineEars = machines.length ? createMachineEars(machines) : undefined;
+    vaultEars = castle?.strongroom && strongroomEars(castle.strongroom, castle.plan.recipe.strongroom === 'clock' ? machines.find(({ machine }) => machine.name === 'star clock') : undefined);
     opening.ready(castle, heistPlay.spotOf('fox'));
     // Fox's recordings are fetched only now that the castle can be walked in, so as not to keep anybody from it.
     if (heistPlay.isOn && narrator.telling.voice) narrator.voice.prepare();
@@ -843,6 +848,7 @@ function frame(now: number) {
   }
 }
 /** Listens to the castle's machines, if it has any. */
+let vaultEars: ReturnType<typeof strongroomEars> | undefined;
 let machineEars: ReturnType<typeof createMachineEars> | undefined;
 /** A grunt or a gasp of whoever is played, now and then. */
 const smallSounds = createSmallSounds();
@@ -862,6 +868,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
     steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler || isNearSleeper, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (machineEars) sounds.hear(machineEars());
+  if (vaultEars) sounds.hear(vaultEars());
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (sleeperEars && isNearSleeper) sounds.hear(sleeperEars(seconds, sleepers, { x, y, z }));
