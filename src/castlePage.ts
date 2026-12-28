@@ -2,6 +2,7 @@ import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
+import { createHoleEyes, holeEyesInPlay, holeSpots, setHoleEyesInPlay } from './castle/holeEyes';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
@@ -558,6 +559,7 @@ async function build(seed: number) {
     if (isHeist) fetchCrew();
     clatter.open(castle);
     setGlobesInPlay(castle.dressed, createGlobes(globesOf(castle.dressed)));
+    setHoleEyesInPlay(castle.dressed, createHoleEyes(holeSpots(castle.dressed.mouseholes.holes)));
     [escapes, escapesLooked] = [undefined, undefined];
     scenes.stop();
     heistPlay.open(castle);
@@ -870,6 +872,7 @@ function walkAndDraw(now: number) {
     if (clock) clock.ring(CLOCK_BELLS.hour);
     else if (heistPlay.tolls) sounds.hear([{ name: 'bell rings', loud: 1, pitch: 0.62, at: { x: walk.player.x + 1, y: walk.player.y + 4, z: walk.player.z } }]);
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
+    if (castle && !isInMinigame && !scenes.isPlaying) sounds.hear(holeEyesInPlay(castle.dressed)?.advance(seconds, walk.player, fox.animal.name) ?? []);
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);
     lookForEscapes();
@@ -897,8 +900,8 @@ function walkAndDraw(now: number) {
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
     const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? acts.doing;
-    // Under the small door in the great ones.
-    const ducks = !isInMinigame && castle !== undefined && ducksAt(castle.greatDoors, fox.animal.name, walk.player);
+    // Under the small door in the great ones, or to look in at a mousehole.
+    const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.isStooping === true));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
     const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way.

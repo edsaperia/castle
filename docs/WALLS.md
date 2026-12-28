@@ -10,6 +10,8 @@ The castle's walls are half a metre thick, and there is nothing in them. `hollow
 
 A small arch with a worn rim at the foot of a wall, one in most rooms, clear of the furniture and the doors. They are a feature of every castle, `mouseholes`, there whether or not anybody goes in. The dark in one is painted on the wall: nothing is cut.
 
+**Somebody lives in each** (`src/castle/holeEyes.ts`). Come within 2.6 m of one, on its side of the wall, and a pair of eyes opens in the dark of it and blinks. They are gone from anybody who runs, and from Fox, Bat or Dog within 0.8 m. Mouse can stand before one: she stoops and looks in for 2.6 s, and is looked at, and then they are gone. Once for each hole. It means nothing for a heist, and says nothing.
+
 ## The game (`src/minigames/walls/`)
 
 Fox tells Mouse the way: *At the forks: sharp left, right, then left.* She goes in, and from then on it is seen with her own eyes, 36 cm over the floor.
