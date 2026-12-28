@@ -3,8 +3,8 @@
 import type { Climb, CriticalPlace, CriticalRoute, CriticalStop, CriticalWay, Height, StopPurpose } from '../recipe/criticalRoute';
 
 /** Stops that are not rooms of their own on a path: its two ends, and those that are found on the finished plan. */
-const FOUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room', 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister']);
-const ON_GROUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'court', 'store room', 'cellar', 'dungeon', 'cloister']);
+const FOUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room', 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister', 'strongroom']);
+const ON_GROUND: ReadonlySet<StopPurpose> = new Set(['gate hall', 'court', 'store room', 'cellar', 'dungeon', 'cloister', 'strongroom']);
 /** Rooms that nobody walks through on the way to another. They stand beside the path. */
 export const BESIDE_THE_WAY: ReadonlySet<StopPurpose> = new Set(['chapel', 'bath room', 'best bedchamber']);
 
