@@ -1,0 +1,46 @@
+# The long shot
+
+Ed, 2026-12-27, on #276: "Yes. All of those ideas are great." A great crossbow with a spyglass, too big to carry past anybody, goes into a castle as five innocent things, each carried by one of the crew in their own way, and is put together on a roof at the height of the heist. Fox shoots one bolt with it, at a bell, a rope's mark or a bowl of soup, never at anybody.
+
+## The five pieces
+
+`src/props/longShot.ts`. Each thing is one shape with its colours at its corners, drawn at once like the other carried things (`playThings.ts`). The crossbow is made of those very shapes, moved, so that it reads at a glance as them.
+
+| Looks like | Carried by | Is |
+|---|---|---|
+| a pair of skis, red with two cream bands, as on the lodge's wall, with their poles | Dog | the bow, laid across the front, the tips curling forward; the two poles are its two front legs |
+| a lute | Fox | the stock: its belly at the front carries the bow, its neck runs back to the shoulder, and its pegs at the back are the winder (Dog winds the pegs) |
+| a bottle of wine | Mouse | the spyglass, strapped beside the neck, its foot forward |
+| a coil of washing line with three pegs still on it | Bat | the string, tied short of each ski's tip and drawn back to the nut, a peg still on near each end |
+| a furled umbrella | whoever is left | the bolt, along the neck, its iron ferrule past the bow |
+
+`longShotShape(drawn, stage)`: `drawn` is how far the string is wound back, from 0 to 1. `stage` is how many pieces are on the lute, in the order Mouse puts them on (`LONG_SHOT_STAGES`): skis (with the poles), line and bottle; then Fox puts in the umbrella. Behind, it stands only on Fox's shoulder, or, while it is put together, on the parapet.
+
+## In the taverns
+
+`src/tavern/smuggled.ts` stands the five about a tavern beforehand, in its own light, where a sharp player may see them and nobody says a word. They are first in the harbour, which is told before Goosemere: skis in a harbour tavern are the joke and the clue. Each tavern that has them has its own places for them, clear of what its picture shows there (`SMUGGLED`).
+
+Where they are, never twice in the same place, and all five to be found on a phone held either way (`tavern.html?at=lodge`):
+
+| | skis | lute | bottle | washing line | umbrella |
+|---|---|---|---|---|---|
+| harbour | by the door | by the crate | by Fox's paw | by the life ring | beside the lute |
+| inn | by the hearth, among the pans | in the dark corner | among the innkeeper's own, on the mantel | by the window | drying before the fire |
+| lodge | beside the lodge's own crossed pair, where nobody would look twice | before the logs | under Mouse's chin | by the lamp | in the corner |
+| hotel | against the white panels | under the palm | in the ice bucket | on the wallpaper | against the panels |
+
+## Putting it together
+
+This is the moment in which the player sees what the skis were for. Mouse puts it together on the lock's own rules (`src/minigames/fit/fit.ts`, [MINIGAMES.md](MINIGAMES.md), *The lock*): *pick up, turn, put in*, with nothing of the lock's rules changed. Then Dog winds it (*wind up*), and Fox puts the umbrella in. `src/minigames/fit/crossbow/` has the rest:
+
+| File | |
+|---|---|
+| `puzzle.ts` | One hand-made puzzle of four pieces: **the left ski** and **the right ski**, each under its own strap across the front of the belly; **the coil of line** on the hook at the pegs; and **the bottle** in the cradle on the neck. Its places are not drawn: the lute's own straps, buckles, hook and cradle show them (`luteFittings` in `src/props/longShot.ts`). Each piece fits only its own place, and one anywhere else spoils it, as a lock's piece may. They lie on the tray as they were carried: each ski upright (one tap), the bottle with its neck away (two), the coil any way. It is played as the lock's round 2 whatever the heist's round, so its par is 36 s. A square is 0.12 m on the roof. |
+| `view.ts` | Seen from straight over the lute, which is half the picture's height: a cloth whose far corner lifts in the wind, a lantern's warm light from beyond the foot of the picture, and Mouse's paws with whatever is held. A ski that goes in **springs out to its own side**; with both skis in and the line on its hook, the line runs **from tip to tip** as a string; as Dog winds, the skis **bend into a bow** and the string comes back to the nut; and the umbrella slides in along the neck. Nothing changes by magic: the crossbow is the very pieces, where they went. |
+| `onPage.ts` | The eye from behind Mouse's shoulder to over the lute. When the four are in: **one looks through the bottle** for a second, the view ringed by its glass; **Dog winds** at the pegs while it is held (the button, a finger, or Space), 1.4 s held, or by himself after 6 s; **Fox puts the umbrella in**; and the eye goes back. Dog's ears, and then Fox's, come into the foot of the picture. |
+
+`?minigame=fit&crossbow` plays it by itself, on clear floor in a room (1.8 m round its middle, or 1.2 m, or 0.8 m in a castle of small rooms), until a heist asks for it on a roof, where the slates will be under the cloth.
+
+## Still to come
+
+The roof at Bearbridge, with the shot and the ride, with Fox's builder. Dog winds it with a turn of the pegs (*wind up, let go*). The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips.

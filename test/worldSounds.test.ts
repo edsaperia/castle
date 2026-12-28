@@ -56,10 +56,15 @@ describe('the sounds themselves', () => {
 describe('what a phone has to hold', () => {
   const megabytes = (names: readonly EffectName[]) => names.reduce((sum, name) => sum + Array.from({ length: VERSIONS[name] }, (_, k) => effect(name, k).length * 4).reduce((a, b) => a + b, 0), 0) / 1e6;
 
-  it('is each sound in one group, and under 5 MB of those that every castle has', () => {
-    const groups = (['always', 'minigames', 'guards', 'storm', 'clatter'] as const).map(effectsIn);
+  it('is each sound in one group, but for those that machines borrow, and under 5 MB of those that every castle has', () => {
+    const groups = (['always', 'minigames', 'guards', 'storm', 'clatter', 'machines'] as const).map(effectsIn);
     const houses = HOUSE_NAMES.flatMap((house) => effectsIn(`guards of ${house}`));
-    expect([...groups.flat(), ...houses].sort()).toEqual([...NAMES].sort());
+    const machinery = groups.pop()!;
+    const others = [...groups.flat(), ...houses];
+    const borrowed = machinery.filter((name) => others.includes(name));
+    expect([...borrowed].sort()).toEqual(['armour clinks', 'armour lands', 'lid rings', 'sack lands', 'stone lands']);
+    expect([...others, ...machinery.filter((name) => !borrowed.includes(name))].sort()).toEqual([...NAMES].sort());
+    expect(megabytes(machinery)).toBeLessThan(2);
     const [always, minigames, guards, storm, clatter] = groups.map(megabytes);
     expect(always).toBeLessThan(5);
     expect(minigames).toBeLessThan(3);
@@ -74,6 +79,7 @@ describe('what a phone has to hold', () => {
     const sky = { hour: 12, season: 'summer', weather: 'clear' } as const;
     expect(loopsFor({ sky, waters: none })).toEqual(['fire', 'torch', 'wind']);
     expect(loopsFor({ sky: { ...sky, weather: 'storm' }, waters: { ...none, still: some, fountain: some } })).toEqual(['fire', 'torch', 'wind', 'rain', 'lapping', 'fountain']);
+    expect(loopsFor({ sky, waters: none, stones: [{ x: 0, y: 0, z: 0, room: 'mill' }] })).toEqual(['fire', 'torch', 'wind', 'millstones']);
     for (const name of loopsFor({ sky: { ...sky, weather: 'rain' }, waters: { river: some, still: some, sea: some, fountain: some } })) expect(LOOPS).toHaveProperty(name);
   });
 
@@ -107,6 +113,12 @@ describe('water and weather', () => {
     expect(middle('rain')).toBeGreaterThan(middle('fountain'));
     for (const name of ['rain', 'river', 'fountain'] as const) expect(swings(name), name).toBeLessThan(6);
     for (const name of ['sea', 'lapping'] as const) expect(swings(name), name).toBeGreaterThan(9);
+  });
+
+  it('is millstones as deep as the river, that come and go a little as they turn', () => {
+    expect(middle('millstones')).toBeLessThan(middle('fountain') / 2);
+    expect(swings('millstones')).toBeGreaterThan(3);
+    expect(swings('millstones')).toBeLessThan(9);
   });
 
   it('is rain in the rain and harder in a storm, and none in the snow', () => {

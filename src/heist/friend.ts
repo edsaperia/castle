@@ -5,15 +5,33 @@ import type { Dungeon } from '../castle/dungeon';
 import { BARS_AHEAD, HUG_APART } from '../crew/storybook/together';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
+import type { Round } from '../minigames/frame';
+import type { Snatch } from '../minigames/snatch/lay';
 import type { CrewName } from './ask';
 
-/** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board. */
-export interface Friend { readonly who: CrewName; readonly cell: number; readonly by: 'keys'; /** The place of the guards' graph before the door, where they are once they are out. */ readonly node: number }
+/** Who is locked up, in which of the dungeon's cells, and how they are let out: with the keys from their board; by Mouse, who needs none, at the door's own lock; or by Bat, who takes the keys on the wing (the snatch). */
+export interface Friend {
+  readonly who: CrewName;
+  readonly cell: number;
+  readonly by: 'keys' | 'lock' | 'snatch';
+  /** The place of the guards' graph before the door, where they are once they are out. */
+  readonly node: number;
+  /** How hard that is, for a minigame, and the seed it is laid out from. */
+  readonly game?: { readonly round: Round; readonly seed: number };
+  /** For Bat, his way through the air of the jail. */
+  readonly ring?: Snatch;
+}
 
 /** The keys are taken, and the door opened, by walking up to each: within this of them, level, in grid units (1.1 m, 1.3 m). */
 export const REACH = { keys: 0.55, door: 0.65 } as const;
 /** How long the door takes to swing open, in seconds. */
 export const SWINGS = 1.1;
+
+/** Whether somebody is near enough to a cell's door to open it, or to begin on its lock. */
+export function isAtDoor({ cells }: Pick<Dungeon, 'cells'>, { cell }: Pick<Friend, 'cell'>, at: { x: number; y: number; z: number }): boolean {
+  const { door } = cells[cell];
+  return Math.hypot(door.x - at.x, door.z - at.z) <= REACH.door && Math.abs(door.y - at.y) < 0.5;
+}
 
 /**
  * Lets time pass in the jail, with whoever has come for them at a place: the keys are taken from their board, and with

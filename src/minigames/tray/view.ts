@@ -2,7 +2,6 @@
 // arrows before the bends, sparks and dust.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
-import { setLid } from '../../castle/lid';
 import { chevronShape, jarShape, pipShape, puffShape, shardShape } from '../../props/bargeThings';
 import { barrelsShape } from '../../props/pushThings';
 import { LOOT_SHAPES, shieldShape } from '../../props/trayThings';
@@ -13,7 +12,7 @@ import { at } from './course';
 import { PACE, WINDS } from './measures';
 import type { TrayRun } from './run';
 
-export interface TrayView { draw(run: TrayRun, body: { x: number; y: number; z: number; yaw: number }, lift: number, looks: number): void; dispose(): void }
+export interface TrayView { draw(run: TrayRun, body: { x: number; y: number; z: number; yaw: number }, looks: number): void; dispose(): void }
 
 const JAR_SIZE = metres(0.62);
 const BARRELS_SIZE = metres(0.86);
@@ -28,13 +27,6 @@ const NEAR = { ahead: metres(17), behind: metres(6), high: metres(1.6) } as cons
 /** An arrow so far apart, before and through a bend; in the first rounds all along. */
 const ARROWS = 1.1;
 
-/** The castle is cut away round her: nothing higher than a knee stands between her and the eye, nor anything higher than walls over her. */
-const CUT = { side: metres(9), near: metres(7), far: metres(16), knee: metres(0.55), walls: metres(1.7), over: metres(7) } as const;
-function cutAway({ x, y, z }: { x: number; y: number; z: number }, lift: number, looks: number) {
-  const away = { x: -Math.sin(looks), z: -Math.cos(looks) };
-  const round = { left: -CUT.side, right: CUT.side, near: -CUT.near, far: CUT.far };
-  setLid(lift <= 0 ? undefined : { origin: { x, y, z }, right: { x: -away.z, z: away.x }, away, board: round, room: { left: -60, right: 60, near: -60, far: 60 }, knee: CUT.over + (CUT.knee - CUT.over) * lift, walls: CUT.over + (CUT.walls - CUT.over) * lift });
-}
 /** Dark ground under all of it, so that no sky shows where a room is not drawn. */
 const UNDER = { reach: metres(90), below: metres(0.4), colour: 0x16130f } as const;
 
@@ -79,8 +71,7 @@ export function createTrayView({ group, carried }: MinigameStage, run: TrayRun):
   const dust: { x: number; y: number; z: number; at: number }[] = [];
 
   return {
-    draw(now, body, lift, looks) {
-      cutAway(body, lift, looks);
+    draw(now, body, looks) {
       const { time, s, u, pace, aside, dropped, smashed, isDug, charge, isOff, wound, endedAt } = now;
       const here = at(course, s, u);
       const [sin, cos] = [Math.sin(body.yaw), Math.cos(body.yaw)];
@@ -178,8 +169,8 @@ export function createTrayView({ group, carried }: MinigameStage, run: TrayRun):
       const force = wound !== undefined ? now.force : charge * WINDS.length;
       pips.count = isShown ? WINDS.length * 2 : 0;
       if (isShown) for (let i = 0; i < WINDS.length; i++) for (const [k, by, colour] of [[i, 0.55, night], [WINDS.length + i, 0, force >= i + 1 - 1e-6 ? lit : dull]] as const) {
-        const c = metres((i - 1.5) * (lift > 0 ? 0.3 : 0.14));
-        put(pips, k, body.x + across * c, body.y + metres(lift > 0 ? 1.5 : 1.35), body.z + along * c, (0.75 + by * 0.6) * (lift > 0 ? 1 : 0.45));
+        const c = metres((i - 1.5) * 0.14);
+        put(pips, k, body.x + across * c, body.y + metres(1.35), body.z + along * c, (0.75 + by * 0.6) * 0.45);
         pips.setColorAt(k, colour);
       }
       pips.instanceMatrix.needsUpdate = true;
@@ -187,7 +178,6 @@ export function createTrayView({ group, carried }: MinigameStage, run: TrayRun):
       group.updateMatrixWorld(true);
     },
     dispose() {
-      setLid(undefined);
       group.remove(...meshes);
       for (const mesh of meshes) {
         mesh.geometry.dispose();

@@ -1,10 +1,11 @@
 // The tavern's own sound under the band: the fire on the right, where its light comes from, a few people talking in
-// the next room, and the breath that puts the candle out.
+// the next room, the breath that puts the candle out,
+// and a cough.
 import { AIR_RATES, type AirMade } from './airSizes';
 import type { Speaker } from './speaker';
 
 /** How loud each is beside the band, in decibels, and where it is, from -1 (left) to 1 (right). */
-export const AIR_LEVELS = { fire: { level: -10, side: 0.55 }, voices: { level: -11, side: -0.25 }, puff: { level: -9, side: 0 } } as const;
+export const AIR_LEVELS = { fire: { level: -10, side: 0.55 }, voices: { level: -11, side: -0.25 }, puff: { level: -9, side: 0 }, cough: { level: -13, side: 0.4 } } as const;
 type AirName = keyof typeof AIR_LEVELS;
 
 export interface TavernAir {
@@ -13,6 +14,8 @@ export interface TavernAir {
   /** Brings the fire and the voices in, as soon as they are made and a tap has let sound out. */
   begin(): void;
   puff(): void;
+  /** Somebody coughs, with nothing to say. */
+  cough(): void;
   /** Lets it die away, within some seconds. */
   end(seconds?: number): void;
   /** At 0, as with *Sounds* off, nothing is made either. */
@@ -44,6 +47,15 @@ export function createTavernAir(speaker: Speaker, seed = 1): TavernAir {
     const { level, side } = AIR_LEVELS[name];
     source.connect(new GainNode(context, { gain: 10 ** (level / 20) })).connect(new StereoPannerNode(context, { pan: side })).connect(to);
   }
+  function once(name: 'puff' | 'cough') {
+    const { context } = speaker;
+    if (!context || !made || !volume) return;
+    const all = new GainNode(context, { gain: volume });
+    all.connect(context.destination);
+    const source = new AudioBufferSourceNode(context, { buffer: made[name] });
+    out(context, name, source, all);
+    source.start();
+  }
   speaker.onOpen(start);
 
   return {
@@ -67,15 +79,8 @@ export function createTavernAir(speaker: Speaker, seed = 1): TavernAir {
       if (volume) this.prepare();
       start();
     },
-    puff() {
-      const { context } = speaker;
-      if (!context || !made || !volume) return;
-      const all = new GainNode(context, { gain: volume });
-      all.connect(context.destination);
-      const source = new AudioBufferSourceNode(context, { buffer: made.puff });
-      out(context, 'puff', source, all);
-      source.start();
-    },
+    puff: () => once('puff'),
+    cough: () => once('cough'),
     end(seconds = 1) {
       isWanted = false;
       if (!playing || !speaker.context) return;

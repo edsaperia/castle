@@ -1,5 +1,5 @@
 import type { CutMap, Point } from '../grid/grid';
-import type { CriticalPlace, CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import type { CriticalPlace, CriticalStop, CriticalWay, StopPurpose, WayIn, PassageKind } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
 
 /**
@@ -336,7 +336,16 @@ export interface PlaceGiven {
     /** Rooms on a floor above that look down into it, by a gallery or an opening. */
     overlookedFrom: string[];
   };
+  /** For a great kitchen: the hall over it. */
+  under?: {
+    room: string;
+    /** The walls that both have, one over the other, without a door in either: each by the cell on this side and the one beyond. The first that has open air behind it at the hall's height is for the hearth and its flue, and no window is put in it. */
+    walls: { cell: string; beyond: string; isOutside: boolean }[];
+  };
 }
+
+/** The wall of a great kitchen, and of the hall over it, that its hearth is to stand against, if there is one with open air behind it. */
+export const hearthWall = ({ critical }: Pick<FloorPlan, 'critical'>) => (critical?.places ?? []).flatMap((one) => (one.given && one.under ? [{ rooms: [one.rooms[0], one.under.room], wall: one.under.walls.find(({ isOutside }) => isOutside) }] : []))[0];
 
 /** A room on a way with more than one way on: which to take, and which not. What is by one of them can say which it is. */
 export interface Fork { way: { from: string; to: string }; room: string; floor: number; take: WayOn; not: WayOn[] }
@@ -345,10 +354,30 @@ export interface Fork { way: { from: string; to: string }; room: string; floor: 
  * What a castle that was built round a critical route has of it (docs/CRITICAL_ROUTE.md). Each stop and each way that was
  * asked for is there once, given or not. Whether a room could be furnished for its purpose is known only once it has been.
  */
+/**
+ * A way between two rooms, or within one, that is not simply walked (docs/WAYS.md): along a beam, through a pipe, over a
+ * roof. Only a way that asked for its kind goes by it, and no guard does.
+ */
+export interface Passage {
+  id: string;
+  kind: PassageKind;
+  /** What it is, for the words that tell the way: "the beam", "the crack in the skirting". */
+  called: string;
+  /** Its two ends: the cells that one steps off and on to. It can be gone along either way, unless `isOneWay`. */
+  from: Spot & { room: string };
+  to: Spot & { room: string };
+  /** The line that is gone along between them: plan x and y, and the height over the plan's ground. */
+  line: readonly (readonly [number, number, number])[];
+  isOneWay?: boolean;
+}
+
+/** A stretch of a given way that goes by a passage: from room `after` of its `rooms` on. */
+export interface PassageTaken { kind: PassageKind; passage: string; after: number; isBackwards?: true }
+
 export interface CriticalAnswer {
   stops: Given<CriticalStop, { room: string; floor: number; /** For one who comes in over the wall or from above: the cell they come to, and the open one that they come from. */ entry?: { cell: string; beyond: string } }>[];
   /** `rooms` go from stop to stop, both among them. `passed` counts the things between: rooms, stairs, and stretches of corridor. */
-  ways: Given<CriticalWay, { rooms: string[]; passed: number; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
+  ways: Given<CriticalWay, { rooms: string[]; passed: number; /** Where it goes by a passage. All else is walked. */ stretches?: PassageTaken[]; /** The kinds asked for that it has not, and why. */ without?: { kind: PassageKind; why: string }[]; second?: { given: true; rooms: string[]; passed: number } | { given: false; why: string } }>[];
   forks: Fork[];
   /** The nearest way out from each one's last stop of each round, `rooms` from there to the way out: the gate, the wall, or for one who came from above, the window. */
   waysOut: { who: string; round: number; from: string; by: 'gate' | WayIn; rooms: string[]; passed: number }[];
@@ -386,6 +415,8 @@ export interface FloorPlan {
   /** With more than one of the recipe's `scales`, each size of the shape that repeats. Otherwise empty. */
   scales: ScaledShape[];
   walkways: Walkway[];
+  /** The ways that are not simply walked, where any was asked for. */
+  passages?: Passage[];
   cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;

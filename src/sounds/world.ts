@@ -14,6 +14,9 @@ import type { WorldAsked, WorldMade } from './worldSizes';
 
 const KEY = 'castle sounds';
 
+/** Somewhere that something runs, and may stop: how much of its loudness it has now, from 0 to 1. All of it, unless it says. */
+export interface Running extends Spot { loud?(): number }
+
 /** What a castle has to be heard. */
 export interface World {
   readonly seed: number;
@@ -23,7 +26,9 @@ export interface World {
   readonly fires: readonly Source[];
   readonly torches: readonly Source[];
   /** Places on the water near by, of each kind, and its fountains. */
-  readonly waters: Readonly<Record<WaterName, readonly Spot[]>>;
+  readonly waters: Readonly<Record<WaterName, readonly Running[]>>;
+  /** Millstones, which rumble while they turn. */
+  readonly stones?: readonly (Running & Source)[];
 }
 
 /** One picture's worth: what the player does, where they listen from, and the room they are in, with its size in cells. */
@@ -35,6 +40,8 @@ export interface Now extends Moment {
   readonly isInMinigame?: boolean;
   /** There are things that can be knocked over (src/clatter/). */
   readonly hasClatter?: boolean;
+  /** Its machines tick, or ring. */
+  readonly hasMachines?: boolean;
   /** Whether there are guards about, whose sounds are then made; `hear` is told of them. */
   readonly hasGuards?: boolean;
   /** Whose they are, for what only that house's are heard doing. */
@@ -75,13 +82,16 @@ type LampName = keyof typeof LAMPS;
 type WaterName = 'river' | 'still' | 'sea' | 'fountain';
 /** The same for each kind of water, from the place on it that is nearest, and the loop it has. */
 const WATER = { river: { near: 2.5, far: 26 }, still: { near: 1, far: 8 }, sea: { near: 9, far: 110 }, fountain: { near: 0.9, far: 11 } } as const;
+/** Millstones are felt through the walls. */
+const STONES = { near: 1.4, far: 24, through: 0.55 } as const;
 const WATERS = Object.keys(WATER) as WaterName[];
 const LOOP_OF = { river: 'river', still: 'lapping', sea: 'sea', fountain: 'fountain' } as const;
 /** What there is to be heard all the time somewhere in a castle. */
-export function loopsFor({ sky, waters }: Pick<World, 'sky' | 'waters'>): LoopName[] {
+export function loopsFor({ sky, waters, stones }: Pick<World, 'sky' | 'waters' | 'stones'>): LoopName[] {
   const own: LoopName[] = ['fire', 'torch', 'wind'];
   if (RAIN[sky.weather]) own.push('rain');
   for (const name of WATERS) if (waters[name].length) own.push(LOOP_OF[name]);
+  if (stones?.length) own.push('millstones');
   return own;
 }
 /** The same for sounds somewhere in the castle, and for birds, which are far off and loud. */
@@ -236,11 +246,18 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
     steady('rain', (RAIN[world.sky.weather] ?? 0) * (isIndoors ? ROOF : 1));
     heardWaters = [];
     for (const name of WATERS) {
-      const spot = closest(world.waters[name], listener);
+      // One that has stopped is not heard, however near.
+      const spot = closest(world.waters[name].filter((one) => (one.loud?.() ?? 1) > 0), listener);
       const { gain, side } = spot ? placed(listener, spot, WATER[name].near, WATER[name].far) : { gain: 0, side: 0 };
       // It is all along the bank, and so never all to one side.
-      steady(LOOP_OF[name], gain * (isIndoors ? THROUGH.gain : 1), side * (name === 'fountain' ? 1 : 0.6));
+      steady(LOOP_OF[name], gain * (spot?.loud?.() ?? 1) * (isIndoors ? THROUGH.gain : 1), side * (name === 'fountain' ? 1 : 0.6));
       if (gain > 0) heardWaters.push(name);
+    }
+    const stones = world.stones?.[0];
+    if (stones) {
+      const { gain, side } = placed(listener, stones, STONES.near, STONES.far);
+      const isMuffled = isThroughWall(stones, room);
+      for (const loop of mixer.loops.millstones ?? []) setLoop(loop, gain * (stones.loud?.() ?? 1) * (isMuffled ? STONES.through : 1), side, isMuffled, 0.3);
     }
     mixer.echo.gain.setTargetAtTime(isIndoors ? 0.12 + 0.3 * Math.min(1, (size ?? 1) / 14) : 0.03, mixer.context.currentTime, 0.3);
   }
@@ -301,9 +318,10 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       const isOutside = now.room === undefined;
       const [calls, crack] = [birds(now.seconds, now.at), thunder?.(now.seconds)];
       // Whoever plays a minigame may meet its guard.
-      if (now.isInMinigame) want('minigames', 'guards');
+      if (now.isInMinigame) want('minigames', 'guards', 'machines');
       if (now.hasGuards) want('guards');
       if (now.hasClatter) want('clatter');
+      if (now.hasMachines) want('machines');
       if (now.guardsOf && (now.hasGuards || now.isInMinigame)) want(`guards of ${now.guardsOf}`);
       if (!settings.isOn || !mixer) return;
       for (const one of heard.slice(0, MOST_AT_ONCE)) play(one);

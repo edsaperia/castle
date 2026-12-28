@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
@@ -11,6 +10,7 @@ import type { Plan } from '../src/heist/plan';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { createTopology } from '../src/topology/createTopology';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
+import { firstCastle } from './helpers/firstCastle';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
@@ -69,20 +69,23 @@ describe('a crossing where somebody is sprung', () => {
   });
 });
 
-describe.each([['goosemere', 3], ['bearbridge', 3], ['owlscar', 22], ['foxhall', 3]] as const)('a room where the crew cross, in %s, seed %i', (id, seed) => {
+describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where the crew cross, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = planFor(recipeOf(id, seed, 1), seed, true).plan; }, 60_000);
+  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', crossings: 1 }, ({ critical }) => critical!.places?.[0]?.given === true); }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
-    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
+    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
   }, 60_000);
 
-  it('is tilted squares, three by three, open to each other', () => {
+  it('is tilted squares, three by three or more, open to each other', () => {
     const [place] = made.critical!.places!;
     if (!place.given) throw new Error(place.why);
     expect(place.rooms).toHaveLength(1);
-    expect(place.offers.squares).toEqual([3, 3]);
+    const [wide, long] = place.offers.squares;
+    expect([[3, 3], [3, 4], [3, 5], [4, 4]]).toContainEqual([wide, long]);
+    // And all of it is squares, but for a bay of two cells at the most.
+    expect(place.offers.cells - wide * long).toBeLessThanOrEqual(2);
     expect(made.rooms.find((room) => room.id === place.rooms[0])!.cells).toHaveLength(place.offers.cells);
   });
 

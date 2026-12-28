@@ -95,3 +95,20 @@ export function puff(rate: number, seed: number): Float32Array {
   }
   return endSoftly(out, rate);
 }
+
+/** Somebody clears a small throat, twice: the breath bursts out, with a little voice in it, through an open mouth. */
+export function cough(rate: number, seed: number): Float32Array {
+  const rng = createRng(seed);
+  const [chest, mouth, air] = [bandPass(rate, 620, 1.6), bandPass(rate, 1350, 2.2), bandPass(rate, 3000, 0.8)];
+  const out = new Float32Array(Math.round(0.95 * rate));
+  let phase = 0;
+  for (let k = 0; k < out.length; k++) {
+    const t = k / rate;
+    let much = 0;
+    for (const [at, loud] of [[0.02, 1], [0.36, 0.7]]) if (t > at) much += loud * Math.min(1, (t - at) / 0.012) * Math.exp(-(t - at) / 0.075);
+    phase += (210 - 60 * ((t * 2.9) % 1)) / rate;
+    const breath = noise(rng) * (0.75 + 0.25 * Math.sin(2 * Math.PI * phase)) + 0.5 * Math.sin(2 * Math.PI * phase);
+    out[k] = much * (chest(breath) + 0.8 * mouth(breath) + 0.3 * air(breath));
+  }
+  return endSoftly(out, rate);
+}

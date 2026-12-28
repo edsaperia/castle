@@ -5,7 +5,7 @@
 import type { HouseName } from '../houses';
 import { HOUSE_ARMS } from '../materials/houseArms';
 import type { Colour } from '../materials/surface';
-import { walksOf } from './askedRooms';
+import { squaresToClear, walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
 import { designsOf, isFreeStanding, sizesOf, type FurnitureKind } from '../furnitureFitting';
@@ -16,6 +16,7 @@ import type { Timber } from '../props/furnitureWork';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import { FIREPLACE_BLOCK, type Lamp } from './lamps';
 import { lanesOf } from './lanes';
+import { millWorksIn } from './machines/millPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
@@ -44,6 +45,8 @@ const FOOT = 0.045;
 const WALK = BODY_RADIUS + 0.02;
 /** Half the width kept clear along a route. */
 const ROUTE = 0.2;
+/** Of a square that is to be clear, so much is kept on each side of its middle: a crate is 2.3 m across. */
+const CLEAR = 0.6;
 /** The floor kept clear before a fire: its hearth, and room to stand. */
 const FIRE = { width: 0.95, depth: 0.8 };
 const CANDELABRUM = 0.14;
@@ -71,6 +74,8 @@ export interface FloorOptions {
   leaves: readonly Footprint[];
   /** Whether every one of its cells is to be walked into, and not only its ways and what stands there. */
   isWhole?: boolean;
+  /** Whether the squares of a place that is to be clear are kept so (`squaresToClear`): always, but where the room can't be furnished for its purpose then. */
+  isClear?: boolean;
 }
 
 /** One room's floor: what is free of it, and what already stands there. */
@@ -107,7 +112,7 @@ export class RoomFloor {
   private readonly walked: Point[][] = [];
   private taken = 0;
 
-  constructor({ storeys, room, hasWindow, lamps, leaves, isWhole = false }: FloorOptions) {
+  constructor({ storeys, room, hasWindow, lamps, leaves, isWhole = false, isClear = true }: FloorOptions) {
     const level = storeys.levelCells(room);
     const cells = new Set(level);
     this.outlines = level.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
@@ -143,6 +148,8 @@ export class RoomFloor {
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
     this.bodies.push(...leaves);
+    const works = millWorksIn(storeys, room.id);
+    if (works) this.bodies.push({ at: works.at, run: works.inwards, long: works.along, wide: works.aside });
     for (const { kind, room: own, at: [x, y], facing } of lamps) {
       if (own !== room.id) continue;
       if (kind === 'Fireplace') {
@@ -151,6 +158,16 @@ export class RoomFloor {
         this.bodies.push(standing([x, y], facing, FIREPLACE_BLOCK.width, FIREPLACE_BLOCK.depth));
       }
       if (kind === 'Floor candelabrum') this.bodies.push({ at: [x, y], run: [1, 0], long: CANDELABRUM, wide: CANDELABRUM });
+    }
+    // Of a place that is to be clear, the floor of each square but a strip along its walls.
+    const clear = new Set(isClear ? squaresToClear(storeys.plan).get(room.id) : []);
+    for (const id of clear) {
+      const cell = storeys.cells.get(id);
+      if (!cell || room.floor !== floor) continue;
+      const [side] = [...cell.sides].sort((a, b) => b.length - a.length);
+      this.kept.push({ at: [...cell.centre], run: direction(side.from, side.to), long: CLEAR, wide: CLEAR });
+      // And the way from each to the next, for what is pushed or dragged along them.
+      for (const { beyond, from, to } of cell.sides) if (beyond !== undefined && clear.has(beyond)) this.kept.push(strip([...cell.centre], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], CLEAR));
     }
     // Along every route, from the middle of each cell to the ways on.
     for (const route of walksOf(storeys.plan)) {
@@ -188,9 +205,9 @@ export class RoomFloor {
     this.queue = new Int32Array(count);
     // All the floor within the room's cells, and then not what is too near its walls, its shafts, or what stands there.
     for (let i = 0; i < count; i++) if (this.isInside(this.placeOf(i))) this.free[i] = 1;
-    const clear = (body: Footprint, reach: number) => { for (const i of this.around(body, reach)) this.free[i] = 0; };
-    for (const body of [...this.walls, ...this.bodies]) clear(body, WALK);
-    for (const { at, radius } of this.posts) clear({ at, run: [1, 0], long: 0, wide: 0 }, radius + WALK);
+    const shut = (body: Footprint, reach: number) => { for (const i of this.around(body, reach)) this.free[i] = 0; };
+    for (const body of [...this.walls, ...this.bodies]) shut(body, WALK);
+    for (const { at, radius } of this.posts) shut({ at, run: [1, 0], long: 0, wide: 0 }, radius + WALK);
     for (const way of this.ways) {
       const door = this.near(way, 0.25);
       if (door === undefined || this.doors.includes(door)) continue;
@@ -436,7 +453,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       return [beds, ...rest.map((want, i) => ({ want, by: chance(`rest ${i}`) + i * 0.08 })).sort((a, b) => a.by - b.by).map(({ want }) => want), ...(isLarge ? ['Day bed', 'Desk', 'Chess table'] as const : [])];
     }
     // Of a castle's grand feature: somebody watches the stars from the tower, and somebody writes in the cloister, a desk to each.
-    case 'bell tower': return [['Desk', 'Reading table'], 'Ropes', 'Chest', 'Globe'];
+    case 'bell tower': return [['Desk', 'Reading table'], ...(as.hasClock ? ['Clock frame'] as const : []), 'Ropes', 'Chest', 'Globe'];
     case 'cloister': return [['Desk', 'Reading table', 'Console table'], 'Desk', 'Desk'];
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
@@ -484,7 +501,7 @@ export interface RoomOrder {
   /** Whether it has a lamp. A room without one has candles where it can. */
   isLit: boolean;
   /** For a castle that a heist's plan asked for rooms: whether this is one, or whether it has another best bedchamber than this. */
-  as?: { isAsked?: boolean; hasNoFourPoster?: boolean };
+  as?: { isAsked?: boolean; hasNoFourPoster?: boolean; /** The castle's clock is to stand in it. */ hasClock?: boolean };
   /** For the room of a grand feature: the door that one of the heist's crew comes in by, which its first piece stands across the floor from. */
   door?: Point;
   /** The room's own choices. */

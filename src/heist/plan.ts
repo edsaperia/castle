@@ -3,9 +3,10 @@
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
-import type { PlaceKind, WayIn } from '../recipe/criticalRoute';
+import type { PlaceKind, WayIn, WayKind } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
+import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
@@ -50,7 +51,12 @@ export interface PlanRoute {
   length: number;
   /** The rooms passed through on the way, in order, without the first and the last. */
   through: string[];
+  /** How it is gone along, stretch by stretch (docs/WAYS.md), where any of it is not walked: from which of the path's places to which. Left out, all of it is walked. */
+  stretches?: Stretch[];
 }
+
+/** A stretch of a way: walked, or by one of the castle's passages. Each begins at the place where the one before it ends. */
+export interface Stretch { kind: WayKind; from: number; to: number; passage?: string }
 
 /** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/HEIST.md, *Links*). */
 export interface PlanLink {
@@ -85,7 +91,9 @@ export interface Beat {
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
-    isRough?: true };
+    isRough?: true;
+    /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
+    work?: DogsWork };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
@@ -103,6 +111,25 @@ export interface Beat {
   stages: { room: string; words: string }[];
   /** What the words name, for the checks: rooms passed and the room arrived in, and the landmark there. */
   named: { rooms: string[]; landmark: string };
+}
+
+/**
+ * A door that a link keeps shut until one of the crew opens it (links.ts): where it stands, as the dungeon's ways are
+ * written, and on which side it is barred, by the room there.
+ */
+export interface LinkDoor {
+  /** The middle of its foot, in plan x and y and the height of the floor; `out` faces into the barred side. */
+  at: [number, number, number];
+  out: [number, number];
+  half: number;
+  high: number;
+  thick: number;
+  /** The room on the barred side, from which it is opened, and the other. */
+  room: string;
+  other: string;
+  /** The beat that opens it, and the one that needs it open. */
+  by: number;
+  for: number;
 }
 
 /** Where one of the crew is when the heist begins: inside, where their way in leads. */
@@ -138,6 +165,12 @@ export interface PlanPlaceShared {
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
   by: { who: CrewMember; beat: number; endsThere: boolean }[];
   offers: PlaceGiven['offers'];
+  /** Its cells that are on nobody's way, in or out, all joined to each other: where a puzzle can have things put aside. */
+  aside: string[];
+  /** Its cells that nothing stands on, if it was to be clear. */
+  clear?: readonly string[];
+  /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
+  overlooked?: { who: CrewMember; room: string; beat: number };
 }
 
 export interface Plan {
@@ -156,6 +189,8 @@ export interface Plan {
   places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
+  /** The doors that links keep shut until they are opened (links.ts). */
+  doors?: LinkDoor[];
 }
 
 /** The plan's whole target, in seconds. */

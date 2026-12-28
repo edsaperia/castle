@@ -134,6 +134,43 @@ Sounds there are already: a step on stone for each square walked; a scrape (*paw
 for each crate moved; a clunk (*stone lands*) and a note for each plate held, each a step higher; a soft knock when it
 won't go; and a high note at the end.
 
+## On the castle's own cells (#94)
+
+Ed's ruling on #94: Dog moves things on the castle's own cells, where the crew's ways meet, each push done for somebody;
+crates only pushed, sacks only pulled; always doable, and never spoiling the heist; Undo as far back as one likes, *Again*,
+and paw prints once it can no longer be done; 5 to 12 moves of things.
+
+- **The board** (`cells.ts`): the cells within a few arches of where Dog's way and a later way of Mouse's (or Bat's) meet,
+  at most 20. The dog walks through any way; a thing goes only through one at least 1.2 units (2.3 m) wide. A crate is
+  pushed straight on; a sack is dragged into the cell the dog leaves, round a corner too. It is done when every plate holds
+  a crate, the other's passage holds nothing, and the dog can still walk on its way. Every position's distance from done is
+  found once, searching backwards from all the done ones, so every start can be done and a position that can't is known.
+- **Where** (`src/heist/dogsWork.ts`): nothing stands at first on the way of anyone before Dog, nothing is left on the way
+  of anyone after, and the one it is for has a longer way round, which they would take without it. The plate lifts a grille
+  in a doorway of their way, next to the board.
+- **The castles it is in** (`src/heist/dogArches.ts`, `dogArchesTable.ts`): ways between the crew's rooms are mostly
+  doorways, too narrow for a thing, so `npm run dog-arches` (`tools/dogArches/`) finds, for a campaign castle and a run of
+  seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
+  seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
+  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=10` (for Mouse), `goosemere&seed=1` (for Bat).
+- **On crossings** (#227): a heist that asks for crossings (`&crossings=1`, which the campaign's castles take from the
+  address for now) has Dog's work wherever it lays, with no table and no arches, a crossing's room first. In ten seeds
+  each, it laid in 4 of Goosemere's (1 at the crossing), 3 of Bearbridge's (3), 7 of Owlscar's (3) and 7 of Foxhall's (5).
+  The 3 by 3 of a crossing is nearly all on the crew's later ways, so a board on it alone takes at most 3 moves: the room
+  that would make the best board is asked for on #94.
+- **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
+  for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
+  solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
+  where Dog left them, and the grille is up.
+- **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
+  nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
+  wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
+- **Seen**: the camera rises high over the board as the lid comes off. What is in sight is worked out from inside every
+  room the board reaches into (`View.alsoFrom`, read by `castleView.ts`), so all of them are drawn, floors and all, and the
+  cells round them are darkened. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
+  does, dark for a wall; the plate's cell is ringed in gold and the other's way edged in blue. The grille, which the lid
+  leaves whole, goes up as soon as the plate is held; at the end the picture looks down at it from over the board.
+
 ## The files
 
 | File | |
@@ -144,6 +181,7 @@ won't go; and a high note at the end.
 | `place.ts` | A floor in any castle, its camera high over it, where that rises from, and the grille |
 | `run.ts` | The push played, tick by tick |
 | `onPage.ts`, `view.ts`, `words.ts`, `sounds.ts`, `src/props/pushThings.ts` | The body, the camera and the words; the drawing (six draws); what is said and heard; the shapes |
+| `cells.ts`, `cellRun.ts`, `cellsOnPage.ts` | On the castle's own cells: the rules and the search backwards; the run; the body, camera and words |
 
 `Playing.actions` and `Playing.act` (`src/minigames/minigame.ts`) are new and optional: a minigame's own small buttons,
 each with a key. The push's are *Again* and *Undo*; the others have none. `Minigame.begin`'s `ask` and `Playing.leaves`
@@ -174,11 +212,23 @@ both once, at the start.
 - `test/lid.test.ts`: the lid's test given to the castle's own shaders, to the flames' shader of its own, and once only,
   after what a material did before; not to the minigame's own stage, raw shaders, or one it cannot find its way into; off
   until it is taken off.
+- `test/pushCells.test.ts`, `test/pushCellRun.test.ts`: the rules on cells on boards drawn by hand (pushed straight,
+  dragged round a corner, never the other way, the dog's way on at the end); the run by the stick and the button, a position
+  that can't be done and its prints, Undo as far back as one likes, and its own solution.
+- `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, its arches are there and its heist
+  has Dog's work, laid in the plan, with a board that its best way plays to the end; it says when the table is stale.
+- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:10` for another castle in the table): Bearbridge at
+  seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
+  the cells and Mouse through after; with `push`, only as far as the push.
+- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=16&dogs&out=…`: the heist played by script
+  up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.
 
 ## Not done
 
+- **On cells:** about fifty seeds a castle for the campaign to choose among (session_018uvzSLM8sRNY73udso59DC's); the arch
+  behind a chest; no sounds of its own yet; Bat's way gets it only where Mouse's does not.
 - **The other goals:** a way cleared through the room (`ask` kind `clear`), a step built below a ledge (`step`), a statue
   that can only be pushed, and the dungeon's loose wall to lean on (#167).
 - The heist does not yet pass `ask` or keep `leaves`: that is the heist builder's, as agreed on #94.

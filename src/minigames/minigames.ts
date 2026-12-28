@@ -1,4 +1,5 @@
 // Every minigame. A new one is a file or a folder of its own and one line here.
+import { balance } from './balance/onPage';
 import { bank } from './bank/onPage';
 import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
@@ -15,12 +16,15 @@ import { swoop } from './swoop/onPage';
 import { echo } from './echo/onPage';
 import { swing } from './swing/onPage';
 import { brew } from './brew/onPage';
+import { roofs } from './roofs/onPage';
 import { shot } from './shot/onPage';
+import { snatch } from './snatch/onPage';
 import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
 import { tray } from './tray/onPage';
 import { tug } from './tug/onPage';
 import { sweep } from './sweep/onPage';
+import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
 
 export const MINIGAMES: readonly Minigame[] = [
@@ -36,8 +40,10 @@ export const MINIGAMES: readonly Minigame[] = [
   evade,
   bonk,
   drop,
+  snatch,
   trap,
   swoop,
+  roofs,
   swing,
   echo,
   bank,
@@ -46,6 +52,8 @@ export const MINIGAMES: readonly Minigame[] = [
   cogs,
   brew,
   sweep,
+  balance,
+  walls,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);

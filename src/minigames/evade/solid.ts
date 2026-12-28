@@ -10,6 +10,8 @@ export const withPeople = (level: Level, people: () => readonly Pick<GuardBody, 
   surfaceBelow: level.surfaceBelow.bind(level),
   ...(level.pieces && { pieces: level.pieces }),
   ...(level.cast && { cast: level.cast.bind(level) }),
+  // The people move all the time.
+  changing: () => undefined,
   nearest(x, z, bottom, top, radius) {
     let best = level.nearest(x, z, bottom, top, radius);
     for (const one of people()) {

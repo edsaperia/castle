@@ -55,7 +55,7 @@ export type ClimbingTowerChoice = 'none' | 'one' | 'low';
 export type GroundChoice = 'any' | 'green';
 
 /** The grand features that a heist can be made to go through, so far. */
-export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister';
+export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 'stairwell' | 'great kitchen';
 
 export type LootChoice = 'chance' | 'everyRound';
 
@@ -122,6 +122,8 @@ export interface CastleRecipe {
   watches: number;
   /** At most so many rooms of a heist where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md). */
   crossings: number;
+  /** At most so many of those that Fox looks down into, from a gallery outside a room of his own a floor above. */
+  overlooks: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
   /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
@@ -172,18 +174,20 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   frees: null,
   watches: 3,
   crossings: 0,
+  overlooks: 0,
   loot: 'chance',
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
 };
 
-type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
+type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'overlooks' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
 
 /** The most of each that the generator is tested with; not a rule of the game. */
 const COUNTS: Record<CountProperty, { name: string; least: number; tooFew: string; most: number }> = {
   size: { name: 'units from its middle to its edge', least: 14, tooFew: 'A castle needs at least 14 units from its middle to its edge, or it has no space for its rooms.', most: 32 },
   rounds: { name: 'rounds', least: 1, tooFew: 'A heist has at least 1 round.', most: 3 },
+  overlooks: { name: 'rooms where the crew cross that Fox looks down into', least: 0, tooFew: 'Fox can’t look down into fewer than no rooms.', most: 1 },
   crossings: { name: 'rooms where the crew’s ways cross', least: 0, tooFew: 'A heist can’t have fewer than no rooms where the crew’s ways cross.', most: 2 },
   watches: { name: 'scenes past the guards', least: 0, tooFew: 'A heist can’t have fewer than no scenes past the guards.', most: 3 },
   floors: {
@@ -233,7 +237,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
-  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister'] },
+  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },

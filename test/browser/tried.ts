@@ -31,9 +31,23 @@ assert.equal(beat.game?.name, name);
 assert.equal(await checks('checks.fox().animal'), beat.who);
 assert.notEqual(await checks('checks.heist.room'), beat.game!.room);
 step(`the heist begins without its table, as the ${beat.who}, just before the ${beat.game!.room} that has the ${name}`);
+// They walk all the way, along the plan's way and only turned by the check: there may be a stair with a turn before the room.
+await page.evaluate(() => {
+  const { heist, player, face } = (window as any).castleChecks;
+  const { x, y } = heist.graph;
+  const { path } = heist.plan.beats[heist.clock.beat].route as { path: number[] };
+  const far = (id: number) => { const at = player(); return Math.hypot(x[id] - at.x, -y[id] - at.z); };
+  let next = path.reduce((best, id, i) => (far(id) < far(path[best]) ? i : best), 0);
+  (window as any).steering = setInterval(() => {
+    while (next < path.length - 1 && far(path[next]) < 0.3) next++;
+    const at = player();
+    face(Math.atan2(-(x[path[next]] - at.x), y[path[next]] + at.z));
+  }, 50);
+});
 await page.keyboard.down('KeyW');
 await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, { timeout: 40_000 });
 await page.keyboard.up('KeyW');
+await page.evaluate(() => clearInterval((window as any).steering));
 if (pictures !== '-') await page.screenshot({ path: join(pictures, `tried-${name}.jpg`), type: 'jpeg', quality: 82 });
 step('it begins as they walk in');
 

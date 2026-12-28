@@ -1,12 +1,11 @@
-// The shapes of the shot's marks (docs/MINIGAMES.md): the iron bracket they hang on, a lantern, a bell, and a sack on a
-// rope. Each hangs from the origin, down; the wall is behind it, at -z. Colours are in the corners.
+// The shapes of the shot's marks (docs/MINIGAMES.md): the iron bracket they hang on, a lantern, and a sack on a
+// rope; the bell is `bell.ts`. Each hangs from the origin, down; the wall is behind it, at -z. Colours are in the corners.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { metres } from '../scale';
-import { box, post, turned } from './parts';
+import { box, post } from './parts';
 
 const IRON = 0x3a3a40;
-const BRONZE = 0xe0aa48;
 const SACK = 0xa98c5e;
 const CORD = 0xe0c68c;
 
@@ -37,6 +36,19 @@ export const bracket = (out: number): THREE.BufferGeometry => joined([
 export const chain = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.012), metres(0.012), 1, 5, 6).translate(0, -0.5, 0), IRON);
 export const cord = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.035), metres(0.035), 1, 6, 4).translate(0, -0.5, 0), CORD);
 
+/** A rope `long` long, down from the origin: three strands laid round one another, each a shade of its own. */
+export function laidRope(long: number, radius = metres(0.03)): THREE.BufferGeometry {
+  const turns = long / (radius * 9);
+  const steps = Math.ceil(turns * 10);
+  return joined([0, 1, 2].map((strand) => {
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const turn = ((i / steps) * turns + strand / 3) * 2 * Math.PI;
+      return new THREE.Vector3(Math.cos(turn) * radius * 0.5, (-i / steps) * long, Math.sin(turn) * radius * 0.5);
+    });
+    return tinted(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, radius * 0.56, 5), [0xe6cf98, 0xc8a869, 0xa9874c][strand]);
+  }));
+}
+
 /** The iron of a lantern, its middle at the origin, `radius` to its sides. Its glass is by itself. */
 export function lanternFrame(radius: number): THREE.BufferGeometry {
   const [wide, high] = [radius * 1.1, radius * 1.7];
@@ -49,13 +61,6 @@ export function lanternFrame(radius: number): THREE.BufferGeometry {
   ]);
 }
 export const lanternGlass = (radius: number): THREE.BufferGeometry => box(radius * 0.98, radius * 1.6, radius * 0.98);
-
-export function bell(radius: number): THREE.BufferGeometry {
-  return joined([
-    tinted(turned([[0, radius * 0.95], [radius * 0.3, radius * 0.9], [radius * 0.52, radius * 0.6], [radius * 0.6, 0], [radius * 0.75, -radius * 0.6], [radius * 1, -radius * 0.9], [radius * 0.92, -radius * 0.9], [radius * 0.6, -radius * 0.3], [0, radius * 0.6]], 0, 0, 0, 14), BRONZE),
-    tinted(new THREE.SphereGeometry(radius * 0.17, 7, 5).translate(0, -radius * 0.95, 0), IRON),
-  ]);
-}
 
 /** A heavy sack, its neck at the origin. */
 export const sack = (): THREE.BufferGeometry => joined([

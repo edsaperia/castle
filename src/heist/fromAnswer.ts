@@ -1,10 +1,17 @@
 // The plan told from what a castle gave of its heist's ask (`plan.critical`, docs/CRITICAL_ROUTE.md), by making and not by
 // searching: each beat in the room that was given, by the way that was given. What was not given is dropped, and the plan
 // says so.
+import { openDungeon } from '../castle/dungeon';
+import { propsOf } from '../castle/features';
+import { overlaps, type Footprint } from '../castle/footprint';
 import type { DressedCastle } from '../castle/dressCastle';
+import { FIT } from '../minigames/fit/measures';
+import { lockedCells } from '../minigames/fit/place';
+import { snatchIn } from '../minigames/snatch/lay';
+import { parOf as snatchPar } from '../minigames/snatch/snatch';
 import type { Level } from '../player/level';
 import type { CriticalAnswer } from '../floorplan/floorPlan';
-import { findPathToAny, reachable, type NavGraph, type Solid } from '../guards/navigation';
+import { findPathToAny, reachable, type NavGraph } from '../guards/navigation';
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
@@ -15,13 +22,17 @@ import { HEIST } from './measures';
 import type { Beat, Plan, PlanPlaceShared, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
 import { signsFor } from './signs';
-import { gatePlace, placesIn, routeTo } from './route';
+import { gatePlace, placesIn, routeBy, routeTo } from './route';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
 export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
 
 /** The heist hands its own stops to the castle, which hands them back as they were. */
 const askedOf = (one: CriticalAnswer['stops'][number]) => one.asked as HeistStop;
+/** Half of what is clear in the middle of a square that nothing stands on. */
+const CLEAR = 0.59;
+/** Whoever begins a way elsewhere than the castle thought, as at the window they climbed to or where another ended, goes by a passage of theirs if it makes the way no longer than this many times. */
+const WORTH_GOING_ROUND = 1.5;
 const yawTo = (dx: number, dy: number) => Math.atan2(-dx, dy);
 /** The height of a place's floor; the start of a flight for one on a stair. */
 const heightAt = (graph: NavGraph, id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
@@ -86,7 +97,7 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
  * the plan says so. Undefined if the castle was built round none. `starts` is
  * where each of them starts, if not where `startsOf` has them; `flies`, who comes in from the sky, wherever the others are. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid & Pick<Level, 'cast'>, starts: Start[] = startsOf(dressed, graph), flies?: CrewName): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Level, starts: Start[] = startsOf(dressed, graph), flies?: CrewName): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
@@ -123,16 +134,26 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
       const isGathered = before !== undefined && beats.at(-1)!.round !== round && !(who === flies && beats.every((beat) => beat.who !== who));
       const walker = own && isGathered ? { ...own, at: before!.at, stepBack: before!.stepBack } : own;
       const place = names.get(one.room);
+      const inKitchen = walker && stop.purpose === 'great hall' && stop.thing ? kitchenBeat(stop, who, { ...walker, hour }, place, isGathered) : undefined;
+      if (inKitchen) {
+        unkept.push(`the ${stop.thing!.toLowerCase()} in the great hall: it is in the kitchen`);
+        beatOf.set(stop.id, beats.length);
+        beats.push(inKitchen.beat);
+        for (const id of inKitchen.beat.route.path) walked.add(id);
+        walkers.set(who, before = inKitchen.walker);
+        hour = inKitchen.walker.hour;
+        continue;
+      }
       if (!walker || !place?.landmark) {
         dropped.push(`${stop.who}'s ${stop.purpose}: ${walker ? 'nothing there tells it from another room' : `${who} has nowhere to start`}`);
         continue;
       }
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       if (stop.thing && !hasThing) unkept.push(`the ${stop.thing.toLowerCase()} in the ${stop.purpose}: it has none`);
-      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, place, walker) : undefined;
+      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
       const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
-      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
+      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
       const beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
@@ -148,27 +169,52 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     for (const { who, by, where } of starts) waysOut.push(wayOut(who, by, where.room, round));
   }
 
+  /** What a hall has no place for, or only one that nobody can reach, is on another table of the great kitchen under it, and the scene is there. */
+  function kitchenBeat(stop: HeistStop, who: CrewName, walker: Walker, hall: NamedRoom | undefined, isGathered: boolean): ReturnType<typeof beatIn> {
+    const kitchen = [...names.values()].find(({ spare }) => spare);
+    if (!kitchen || (hall?.landmark && hall.source?.kind === stop.thing && beatIn(making, walker, hall, 'pick up', who, (ends) => routeTo(graph, walker.at, ends, crownPlaces), stop.round))) return undefined;
+    // The way that was given to the hall is no way to the kitchen.
+    for (const table of kitchen.spare!) {
+      const made = tryBeat({ ...stop, id: 'kitchen', purpose: 'kitchen' }, who, { ...kitchen, source: { kind: stop.thing!, ...table } }, walker, true, undefined, isGathered);
+      if (made?.beat.kind === 'pick up') return made;
+    }
+    return undefined;
+  }
+
   /** Whoever is locked up, in the cell whose door is seen best from where one comes in, and how much further it is by way of the keys. */
-  function friendIn(who: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number } | undefined {
+  function friendIn(who: CrewName, by: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number; par?: number } | undefined {
     const { cells, keys } = dressed.dungeon!.places;
     const inRoom = placesIn(graph, place.room, inside);
     const come = routeTo(graph, walker.at, inRoom, crownPlaces)?.path.at(-1);
     if (come === undefined) return undefined;
     const [x, y, height] = [graph.x[come], graph.y[come], graph.height[come] + 0.7];
-    const seen = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }, cell) => {
-      const front = { x: ax + ox * 0.4, y: ay + oy * 0.4 };
+    const fronts = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }) => ({ x: ax + ox * 0.4, y: ay + oy * 0.4 }));
+    const inSight = fronts.map((front, cell) => {
       const [dx, dy] = [front.x - x, front.y - y];
       const far = Math.hypot(dx, dy);
       const isHidden = far > 0.01 && level.cast?.(x, height, -y, dx / far, 0, -dy / far, far) !== undefined;
-      return { cell, front, by: far + (isHidden ? 100 : 0) };
-    }).sort((a, b) => a.by - b.by)[0];
+      return { cell, by: far + (isHidden ? 100 : 0) };
+    }).sort((a, b) => a.by - b.by);
+    const [seen] = inSight;
     const to = (spot: { x: number; y: number }) => (id: number) => Math.hypot(graph.x[id] - spot.x, graph.y[id] - spot.y);
     const nearest = (away: (id: number) => number) => [...inRoom].sort((a, b) => away(a) - away(b))[0];
-    const [node, byKeys] = [nearest(to(seen.front)), nearest(to({ x: keys.x, y: -keys.z }))];
+    const before = (cell: number) => nearest(to(fronts[cell]));
+    const game = { round: starts.length > 2 ? 2 : 1, seed: seed * 31 + 11 } as const;
+    const dungeon = openDungeon(dressed.dungeon!.places)!;
+    // Mouse goes straight to the door, if there is room before it to be at its lock.
+    if (by === 'mouse' && lockedCells(dungeon, level).some(({ into }) => into === cells[seen.cell].room)) {
+      return { who, cell: seen.cell, by: 'lock', node: before(seen.cell), game, past: 0, par: FIT[game.round].par };
+    }
+    // And Bat flies, in a jail with the air for it, to whichever cell it can be done at.
+    if (by === 'bat') for (const { cell } of inSight) {
+      const ring = snatchIn({ dressed, dungeon, level }, cell, game.round, game.seed);
+      if (ring) return { who, cell, by: 'snatch', node: before(cell), game, ring, past: 0, par: snatchPar(ring) };
+    }
+    const [node, byKeys] = [before(seen.cell), nearest(to({ x: keys.x, y: -keys.z }))];
     return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };
   }
 
-  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number }, isGathered = false): ReturnType<typeof beatIn> {
+  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number; par?: number }, isGathered = false): ReturnType<typeof beatIn> {
     const by = (find: Parameters<typeof beatIn>[5]) => (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
       ?? beatIn(making, walker, place, 'walk', who, find, stop.round);
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
@@ -177,10 +223,23 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     // Nor to one who goes on from where another has just been.
     const way = isGathered ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id && !isElsewhere(asked.from));
     let made: ReturnType<typeof by>;
+    // They still go by the passages of it, unless that is much longer than to walk.
+    const theirs = way ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id);
+    if (theirs?.given && theirs.stretches) {
+      const { stretches } = theirs;
+      made = by((ends) => routeBy(graph, walker.at, stretches, ends, crownPlaces));
+      const walked = by(shortest);
+      if (made && walked && made.beat.route.length > walked.beat.route.length * WORTH_GOING_ROUND) made = undefined;
+      if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch is too far from where they begin`);
+    }
     if (way?.given) {
       const allowed = new Set(way.rooms);
       const outside = new Set(graph.room.flatMap((room, id) => (room && !allowed.has(room) ? [id] : [])));
-      made = by((ends) => routeTo(graph, walker.at, ends, outside, true));
+      const { stretches } = way;
+      if (stretches) made = by((ends) => routeBy(graph, walker.at, stretches, ends, outside, true));
+      if (stretches && !made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch cannot be got to`);
+      for (const { kind, why } of way.without ?? []) unkept.push(`a ${kind} stretch on ${stop.who}'s way to the ${stop.purpose}: ${why}`);
+      made ??= by((ends) => routeTo(graph, walker.at, ends, outside, true));
       if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: the one given cannot be walked`);
     } else if (way && !way.given) unkept.push(`${stop.who}'s way to the ${stop.purpose}: ${way.why}`);
     made ??= by(shortest);
@@ -201,6 +260,37 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     return { who, round, by: out.by, route, target: Math.round(route.length / HEIST.pace) };
   }
 
+  /** The cells of a room that nothing solid stands on, as it has been furnished: a square of 2.4 m in the middle of each, and the way from each to the next. */
+  function clearIn(room: string): string[] {
+    const { floor, cells } = dressed.storeys.plan.rooms.find(({ id }) => id === room)!;
+    const solid = propsOf(dressed).flatMap(({ props }) => props.pieces.flatMap(({ room: own, at: [x, y, z], facing, block }): Footprint[] => {
+      if (own !== room || !block || z > (floor - 1) * 2 + 0.5) return [];
+      const [fx, fy, middle] = [Math.cos(facing), Math.sin(facing), (block.from + block.to) / 2];
+      return [{ at: [x + fx * middle, y + fy * middle], run: [-fy, fx], long: block.width / 2, wide: (block.to - block.from) / 2 }];
+    }));
+    return cells.filter((id) => {
+      const { centre: [x, y], sides } = dressed.storeys.cells.get(id)!;
+      const [{ from, to, length }] = [...sides].sort((a, b) => b.length - a.length);
+      const square: Footprint = { at: [x, y], run: [(to[0] - from[0]) / length, (to[1] - from[1]) / length], long: CLEAR, wide: CLEAR };
+      return !solid.some((one) => overlaps(square, one));
+    });
+  }
+
+  /** The most cells of a room, joined to each other, that no beat's way and no way out goes over. */
+  function asideIn(room: string): string[] {
+    const { floor, cells } = dressed.storeys.plan.rooms.find(({ id }) => id === room)!;
+    const over = new Set([...beats, ...waysOut].flatMap(({ route }) => route.path.flatMap((id) => (graph.floor[id] === floor ? [dressed.storeys.cellAt(graph.x[id], graph.y[id])] : []))));
+    const left = new Set(cells.filter((cell) => !over.has(cell)));
+    const groups: string[][] = [];
+    for (const first of left) {
+      const group = [first];
+      left.delete(first);
+      for (const cell of group) for (const { beyond } of dressed.storeys.cells.get(cell)!.sides) if (beyond !== undefined && left.delete(beyond)) group.push(beyond);
+      groups.push(group);
+    }
+    return groups.sort((a, b) => b.length - a.length)[0] ?? [];
+  }
+
   // A crossing is in the plan only if the beats go there, whatever the castle gave: the ways walked can turn out otherwise.
   const places = (critical.places ?? []).flatMap((one): PlanPlaceShared[] => {
     if (!one.given) {
@@ -214,7 +304,10 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
       return { who: beats[beat]?.who ?? (use.who as CrewName), beat, endsThere: 'at' in use };
     });
     const isThere = by.every(({ beat, endsThere }, i) => beat >= 0 && (i === 0 || beat > by[i - 1].beat) && (endsThere ? beats[beat].where.room === room : beats[beat].route.path.some((id) => graph.room[id] === room)));
-    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers }];
+    const lookout = beats.findIndex(({ who, where }) => who === one.asked.overlookedBy && one.offers.overlookedFrom.includes(where.room));
+    if (one.asked.overlookedBy && lookout < 0) unkept.push(`${one.asked.overlookedBy} to look down into ${room}: no gallery there has a door from a room of theirs`);
+    const overlooked = lookout < 0 ? {} : { overlooked: { who: beats[lookout].who, room: beats[lookout].where.room, beat: lookout } };
+    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers, aside: asideIn(room), ...(one.asked.wants?.isClear ? { clear: clearIn(room) } : {}), ...overlooked }];
     unkept.push(`the ${one.asked.is} in ${room}: a beat goes round it`);
     return [];
   });

@@ -1,14 +1,18 @@
 // A whole castle to walk in, from a recipe and a seed: its plan, its stone, its land, and where the player starts.
 import { createSnuffed, type Snuffed } from './snuffed';
+import { createRopes, type Ropes } from '../ropes/ropes';
 import * as THREE from 'three';
 import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import { withArches } from '../floorplan/dogsArches';
+import { dogArchesFor } from '../heist/dogArches';
 import { HEIST } from '../heist/measures';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { piecesOf, withPieces } from './pieceLevel';
 import { withShutWays, type ShutWay } from './shutWays';
+import { withGateWorks } from './machines/gateWorks';
 import { openMeshLevel, packMeshLevel, type PackedLevel } from '../player/meshLevel';
 import { placePlayer, type Player } from '../player/movement';
 import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
@@ -160,15 +164,16 @@ export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerra
 
 /**
  * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
- * site has to know the land first; any other does not.
+ * site has to know the land first; any other does not. A heist's castle whose seed is among those found for Dog's work
+ * (src/heist/dogArches.ts) has arcades in place of the doorways its board needs, unless `isPlain`.
  */
-export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): Planned {
+export function planFor(recipe: RecipeRequest, seed: number, isHeist = false, isPlain = false): Planned {
   let terrain: Terrain | undefined;
   const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
     terrain = terrainFor(recipe, own);
     return { edge: siteEdge(terrain, turnFor(terrain)) };
   });
-  return { plan, terrain };
+  return { plan: isHeist && !isPlain ? withArches(plan, dogArchesFor(recipe, plan.seed)) : plan, terrain };
 }
 
 /** The castle's stone and all that is in it, and how the player meets it. */
@@ -278,6 +283,8 @@ export interface CastleShape {
   dungeon?: Dungeon;
   /** Which of its candles have been put out. */
   snuffed: Snuffed;
+  /** The ropes that somebody has left in it. */
+  ropes: Ropes;
 }
 /** And to walk in it. */
 export interface OpenCastle extends CastleShape {
@@ -287,10 +294,10 @@ export interface OpenCastle extends CastleShape {
 }
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed() };
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed(), ropes: createRopes() };
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, level: withShutWays(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shut) };
+  return { ...shape, shut, level: withShutWays(withGateWorks(withDungeonWays(withPieces(bothLevels(openMeshLevel(stone), openMeshLevel(land)), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

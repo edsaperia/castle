@@ -1,5 +1,7 @@
 // Where the castle's candles, torches and fires are, as plain data. Each room has at most `MOST_LAMPS`, so that however
 // large the castle, what lights a stone is always a short list.
+import { millLantern } from './machines/millPlace';
+import { isUnderChains } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { direction, distance, leftOf } from '../architecture/plan';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
@@ -178,7 +180,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   }
 
   /** Chandeliers under the middles of some cells, well apart. */
-  function chandeliers(room: Room, most: number, candidates = room.cells): Lamp[] {
+  function chandeliers(room: Room, most: number, candidates = room.cells.filter((id) => !isUnderChains(storeys, room.id, id))): Lamp[] {
     const chosen: Lamp[] = [];
     for (const id of candidates) {
       const cell = storeys.cells.get(id)!;
@@ -253,6 +255,9 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     // One lamp for the gaoler, and none for whoever is locked up.
     if (room.purpose === 'dungeon') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
     if (room.purpose === 'dungeon cell') return [];
+    // A mill's works are to be seen.
+    const lantern = millLantern(storeys, room.id);
+    if (lantern) return [lamp('Lantern', room.id, lantern.at, lantern.facing), ...torches(room, 2, room.floor), ...candelabra(room, 1)];
     switch (workRooms.get(room.id)?.use) {
       // A kitchen has the light of its own hearth besides (`furnish.ts`), and its walls are all wanted.
       case 'kitchen': return chandeliers(room, 2);

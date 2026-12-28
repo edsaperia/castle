@@ -17,6 +17,7 @@ import { crypts } from './features/crypts';
 import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { dungeon } from './features/dungeon';
+import { linkDoors } from './features/linkDoors';
 import { gaoler } from './features/gaoler';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
@@ -28,13 +29,16 @@ import { heist } from './features/heist';
 import { lamps } from './features/lamps';
 import { lightWells } from './features/lightWells';
 import { machines } from './features/machines';
+import { wheelGuard } from './features/wheelGuard';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
+import { mouseholes } from './features/mouseholes';
 import { openWindow } from './features/openWindow';
 import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
+import { ropes } from './features/ropes';
 import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
 import { walkways } from './features/walkways';
@@ -71,12 +75,16 @@ export const FEATURES: readonly AnyFeature[] = [
   furnishings,
   candlelit,
   dungeon,
+  linkDoors,
   gaoler,
   garden,
   cloths,
   mouldings,
+  mouseholes,
   openWindow,
+  ropes,
   machines,
+  wheelGuard,
   wallParts,
   guards,
   heist,
