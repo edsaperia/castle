@@ -36,6 +36,8 @@ export const JOINS = metres(4);
 const STEP = 1 / 60;
 /** Nose and tail are so far aside of their middle, and his light on one of them for so long, in seconds, is a near thing too. */
 const [ASIDE, GRAZED] = [metres(0.35), 0.4];
+/** It is told no oftener than this. */
+const NOT_AGAIN = 12;
 /** How light it is before the guards is looked at once in so many steps. */
 const LOOKS_EVERY = 4;
 
@@ -184,7 +186,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       else if (mind.awareness >= NEARLY || (grazed[i] = sight === 0 && isGrazed(looker, i, own) ? grazed[i] + STEP : 0) > GRAZED) almost[i] = true;
       else if (almost[i] && mind.awareness === 0 && grazed[i] === 0) {
         almost[i] = false;
-        happens('nearly');
+        if (!happenings.some(({ kind, at }) => kind === 'nearly' && time - at < NOT_AGAIN)) happens('nearly');
       }
       if (mind.state !== 'chasing' || held) return;
       held = { by: i, capture: onCaught(guard, player) };
