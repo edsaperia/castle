@@ -6,7 +6,7 @@ import { castleSolids } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { doesJingle, withCarriedOut } from '../src/heist/carryOut';
+import { doesJingle, outWords, withCarriedOut } from '../src/heist/carryOut';
 import type { Guide } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
@@ -34,6 +34,9 @@ describe.each([['belfry-crag', 'Jewelled bell', 1], ['belfry-crag', 'Jewelled be
     const out = beats.at(-1)!;
     expect(out).toMatchObject({ kind: 'out', who: last.who });
     expect(out.where.room).not.toBe(last.where.room);
+    // Where it ends one can stand, and is in that room.
+    const end = out.route.path.at(-1)!;
+    expect([graph.kind[end], graph.room[end]]).toEqual(['cell', out.where.room]);
     out.route.path.slice(1).forEach((id, i) => expect(graph.next[out.route.path[i]]).toContain(id));
     // Ten to twenty seconds of it, or a little more, at a walk.
     const seconds = out.route.length / WALK_SPEED;
@@ -52,4 +55,9 @@ describe.each([['belfry-crag', 'Jewelled bell', 1], ['belfry-crag', 'Jewelled be
 it('is no other prize’s: only what hung over somebody asleep, and rings or clinks', () => {
   const [hung, stood] = [{ crown: [0, 0, 0, 'hung'] }, { crown: [0, 0, 0] }] as unknown as Pick<DressedCastle, 'crown'>[];
   expect([doesJingle('Crown', hung), doesJingle('Crown', stood), doesJingle('Goblet' as never, hung), doesJingle(undefined, hung)]).toEqual([true, false, false, false]);
+});
+
+it('is told by whether it rang', () => {
+  expect([outWords('Crown', false), outWords('Jewelled bell', false)]).toEqual(['And out, without a clink.', 'And out, without a ring.']);
+  expect(outWords('Crown', true)).toBe(outWords('Jewelled bell', true));
 });

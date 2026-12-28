@@ -14,6 +14,8 @@ import { thingName } from './beats/pickUp';
 /** What jingles, where it hung from a hook over somebody asleep. */
 export const doesJingle = (kind: ThingKind | undefined, { crown }: Pick<DressedCastle, 'crown'>): boolean => crown[3] !== undefined && (kind === 'Jewelled bell' || kind === 'Crown');
 
+/** As they are out with it: whether it rang on the way, and by what it would have been heard. */
+export const outWords = (kind: ThingKind, hasRung: boolean): string => (hasRung ? 'And out. We are nearly sure nobody noticed.' : kind === 'Crown' ? 'And out, without a clink.' : 'And out, without a ring.');
 /** It is at least so long; and it goes on by the next who sleeps so near the way, on its own floor, if that is no longer than this. */
 const LONG = { least: metres(16), most: metres(34), near: metres(8), beyond: metres(3) } as const;
 const NO_END: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell', 'bridge']);
@@ -36,7 +38,7 @@ export function withCarriedOut(plan: Plan, guide: Guide, at: number | undefined,
   const past = path.findIndex((_, i) => along[i] < LONG.most && isBy(i));
   const least = Math.max(LONG.least, past < 0 ? 0 : along[past] + LONG.beyond);
   // Into the first room after that: stepping into it, one is out with it.
-  const end = path.findIndex((id, i) => i > 0 && along[i] >= least && graph.room[id] !== undefined && graph.room[id] !== last.where.room && !NO_END.has(kindOf.get(graph.room[id]!) ?? '') && !path.slice(0, i).some((one, k) => along[k] < least - metres(2) && graph.room[one] === graph.room[id]));
+  const end = path.findIndex((id, i) => i > 0 && along[i] >= least && graph.kind[id] === 'cell' && graph.room[id] !== undefined && graph.room[id] !== last.where.room && !NO_END.has(kindOf.get(graph.room[id]!) ?? '') && !path.slice(0, i).some((one, k) => along[k] < least - metres(2) && graph.room[one] === graph.room[id]));
   if (end < 0) return plan;
   const room = graph.room[path[end]]!;
   const own = path.slice(0, end + 1);

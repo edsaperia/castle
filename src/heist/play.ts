@@ -39,7 +39,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
 import { offItsHook } from './bellHook';
-import { doesJingle, withCarriedOut } from './carryOut';
+import { doesJingle, outWords, withCarriedOut } from './carryOut';
 import { createJingling, JINGLE, type Jingling } from './jingle';
 import type { HeardAt } from '../sounds/ears';
 import { gaolersHook } from '../castle/gaolersHook';
@@ -97,7 +97,7 @@ import type { OfferView, Told } from './hud';
 import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
-import type { Gaoler } from '../guards/gaoler';
+import type { Gaoler, Noise } from '../guards/gaoler';
 import { asleepIn, gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
@@ -250,6 +250,8 @@ export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; 
 /** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
 /** How loud and how high the bell and the crown are. */
 const JINGLES = { tinkles: { bell: { loud: 0.1, pitch: 2.9 }, crown: { loud: 0.3, pitch: 2.4 } }, rings: { bell: { loud: 0.45, pitch: 1.9 }, crown: { loud: 1.1, pitch: 1.7 } } } as const;
+/** Out with it, at the end of the way within so much, or after so many seconds in the room. */
+const WELL_IN = { near: metres(0.9), seconds: 1.6 } as const;
 /** The steady paw begins with the player so near to where Fox stands for it, or to the keys. */
 const PAW_FROM = 0.55;
 /** Who stands so much over somebody locked up is still on the stairs down to them. */
@@ -568,7 +570,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const speak = (who: CrewName, words: string, isUrgent = false) => { [heist.lines, heist.lineLeft] = isUrgent ? [[{ who, words }], 0] : [[...heist.lines, { who, words }], heist.lineLeft]; };
   heist.seenBy = new Set<CrewName>();
   /** The great prize as it is walked out, if it jingles, and what is still to be heard of it. */
-  let jingling: { readonly own: Jingling; readonly thing: ThingToTake; heard: HeardAt[]; /** Which way the player would go, by the stick. */ asked?: number; /** The last noise of it, and seconds since. */ last?: { x: number; y: number; z: number; reach: number; since: number } } | undefined;
+  let jingling: { readonly own: Jingling; readonly thing: ThingToTake; heard: HeardAt[]; /** Which way the player would go, by the stick. */ asked?: number; /** Whether it has rung; and how long they have been in the room that it is walked out to. */ hasRung: boolean; inFor: number; /** The last noise of it, and seconds since. */ last?: { x: number; y: number; z: number; reach: number; since: number } } | undefined;
   const whispered = new Set<CrewName>();
   heist.waved = 0;
   /** What opens the friend's cell cannot be played in this castle after all. */
@@ -738,6 +740,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun));
     }
   }
+  /** Whether whoever walks the great prize out has got to where the way ends, or been long enough in its room. */
+  function isWellIn(player: Player, isInRoom: boolean, seconds: number) {
+    const end = heist.graph && heist.plan?.beats[heist.clock.beat].route.path.at(-1);
+    if (!jingling || end === undefined || !isInRoom) return false;
+    jingling.inFor += seconds;
+    return jingling.inFor > WELL_IN.seconds || Math.hypot(heist.graph!.x[end] - player.x, heist.graph!.y[end] + player.z) < WELL_IN.near;
+  }
   /** The great prize on its way out, in the paws or on the head of whoever has it: what it does, and who hears it. */
   function jingle(player: Player, seconds: number) {
     if (!jingling || heist.leaving || heist.plan?.beats[heist.clock.beat]?.kind !== 'out') return;
@@ -745,10 +754,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (jingling.last) jingling.last.since += seconds;
     if (!does) return;
     const at = { x: player.x, y: player.y + 0.5, z: player.z };
+    jingling.hasRung ||= does === 'rings';
+    // As with footsteps, not through a wall or a floor: whoever is told that somebody stirs is to see who it is.
+    const reaches = (to: { x: number; y: number; z: number }) => {
+      const [dx, dy, dz] = [to.x - at.x, to.y + 0.65 - at.y, to.z - at.z];
+      const far = Math.hypot(dx, dy, dz);
+      return far < 0.2 || heist.castle!.level.cast?.(at.x, at.y, at.z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
+    };
     const isBell = jingling.thing.kind === 'Jewelled bell';
     jingling.heard.push({ name: isBell ? 'bell rings' : 'armour clinks', at, ...JINGLES[does][isBell ? 'bell' : 'crown'] });
     jingling.last = { x: player.x, y: player.y, z: player.z, reach: JINGLE[does].carries, since: 0 };
-    globalThis.dispatchEvent?.(new CustomEvent('heist-noise', { detail: { at, carries: JINGLE[does].carries } }));
+    globalThis.dispatchEvent?.(new CustomEvent('heist-noise', { detail: { at, carries: JINGLE[does].carries, reaches } satisfies Noise }));
   }
   function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false) {
     if (!heist.warnedOf.has(asleep) && room === theirs) {
@@ -1572,7 +1588,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const beats = [...heist.plan.beats, ...(heist.made?.beats.slice(heist.plan.beats.filter(({ kind, isBackup }) => kind !== 'out' && !isBackup).length) ?? [])];
         return {
           from: heist.playing, side: 'right', isLate: false, kind: heist.choice !== 'moment' ? heist.choice : 'iris',
-          isKept: jingling !== undefined,
+          isKept: jingling !== undefined, ...(jingling && !heist.leaving && { says: outWords(jingling.thing.kind, jingling.hasRung) }),
           thing: heist.leaving ? undefined : item && offItsHook(heist.things.find((one) => one.at === item.at), heist.plan.beats[beat], heist.changing.player),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayByRope(zipLineOf(heist.plan, heist.castle!.ropes), who, awayWords(who)) })),
           progress: progressOf({ ...heist.plan, beats }, heist.plan.beats.length, heist.graph, standsAt, extent, {}),
@@ -2052,13 +2068,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // The countdown, not the running total, blows the plan.
         // A beat in which a link's key comes to somebody is done only once it has.
         const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);
-        const isDone = !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver && !heist.game.isMeeting, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
+        // Out with the great prize, not in its doorway, but once they are well in.
+        const isInDoorway = jingling !== undefined && beat.kind === 'out' && !isWellIn(player, room === beat.where.room, seconds);
+        const isDone = !isToGoUp() && !isInDoorway && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver && !heist.game.isMeeting, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
         // What jingles is not out yet, though it is theirs: they walk on with it (carryOut.ts).
         if (isDone && !heist.leaving && !jingling && heist.clock.beat === heist.plan.beats.length - 1 && thing?.isTaken && doesJingle(thing.kind, heist.castle.dressed)) {
           const { dressed } = heist.castle;
           heist.plan = withCarriedOut(heist.plan, { graph: heist.graph!, storeys: dressed.storeys, names: heist.names!, marks: heist.marks }, placeOf(player, room) ?? placeOf(player), dressed.sleepers.asleep);
           if (heist.plan.beats.length > heist.clock.beat + 1) {
-            jingling = { own: createJingling(), thing, heard: [] };
+            jingling = { own: createJingling(), thing, heard: [], hasRung: false, inFor: 0 };
             heist.castle.greatDoors.open();
             // Whoever slept through its being lifted has nothing left to hold him now.
             for (const one of asleepIn(dressed)) one.own.lightens();

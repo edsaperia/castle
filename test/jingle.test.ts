@@ -55,6 +55,8 @@ describe('a great prize that jingles', () => {
     expect(by(noise('tinkles', metres(1)))).toBe('stirring');
     expect(by(noise('tinkles', metres(3)))).toBe('asleep');
     expect(noise('rings', metres(7))).toBeGreaterThan(0);
+    // Nor through a wall, where it is told that there is one.
+    expect(loudnessOf({ at: { x: 1, y: 0, z: 0 }, carries: 9, reaches: ({ x }) => x > 1 }, { x: 0, y: 0, z: 0 })).toBe(0);
   });
 });
 

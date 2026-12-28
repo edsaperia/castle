@@ -70,6 +70,8 @@ export interface Change {
   readonly isTake?: boolean;
   /** And kept in their paws after, to be walked out with. */
   readonly isKept?: boolean;
+  /** Said as their face is seen, where nothing is taken then. */
+  readonly says?: string;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
   readonly isBend?: boolean;
   /** The plan is blown: a guard has whoever ran by the collar, and there the picture stops, and stays. */
@@ -293,7 +295,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined, isKept: own.says !== undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -405,7 +407,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const { thing } = change;
     if (!thing || !stand) {
       // Nothing to take: a look round, as whoever has got where they were going.
-      walk.advance(seconds, STAND_STILL, (player) => ({ ...player, vx: 0, vz: 0 }));
+      walk.advance(seconds, STAND_STILL, (player) => ({ ...player, vx: 0, vz: 0, crouching: false }));
       [doing, facing] = [change.isKept ? { isCarrying: true, feels: 'delighted' } : t < LOOKS || !page.can('wave on') ? { play: 'look', feels: 'sly' } : { play: 'wave on', feels: 'sly' }, start.facing];
       return;
     }
@@ -662,6 +664,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'closing') act(walk(), seconds);
       // Said as it is in the paws.
       if (part === 'closing' && (change.isTake || change.thing)) say(now.share > SAID_AT ? change.words[0] : '');
+      else if (part === 'closing' && change.says) say(change.says);
       else if (part === 'escape') getAway(walk(), (time - timeline.startOf(index)) / (timeline.pieces[index].seconds / escape!.seconds), seconds);
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);

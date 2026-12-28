@@ -78,12 +78,17 @@ const NODS_AFTER = 9;
 const [SETTLES, GRACE] = [2, 2];
 
 /** What the page tells of a noise, as a `heist-noise` event's detail: where it was, and how far it is heard, in grid units. */
-export interface Noise { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly carries: number }
+export interface Noise {
+  readonly at: { readonly x: number; readonly y: number; readonly z: number };
+  readonly carries: number;
+  /** Whether it gets to somebody at a place at all, where a wall is to keep it from them. */
+  readonly reaches?: (to: { readonly x: number; readonly y: number; readonly z: number }) => boolean;
+}
 
 /** How loud a noise is to somebody at a place: 1 beside them, 0.4 at the end of its reach, and beyond that nothing. */
-export function loudnessOf({ at, carries }: Noise, to: { readonly x: number; readonly y: number; readonly z: number }): number {
+export function loudnessOf({ at, carries, reaches }: Noise, to: { readonly x: number; readonly y: number; readonly z: number }): number {
   const far = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
-  return far < carries ? 1 - (0.6 * far) / carries : 0;
+  return far < carries && (reaches?.(to) ?? true) ? 1 - (0.6 * far) / carries : 0;
 }
 
 export function createGaoler({ at, soundness, hasKeys: carries = false, how = HOW_ASLEEP.seated, isUnarmed = false }: GaolerSetting): Gaoler {
