@@ -8,7 +8,7 @@ import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { bearing, bendTo, canSee, comingIn, exitsOf, guideOn, lineFor, linesAlong, segmentsOf, wayOut, yawAlong, type Exit, type Guide, type Guiding, type Segment } from '../src/heist/guide';
+import { bearing, bendTo, canSee, comingIn, exitsOf, guideOn, lineFor, linesAlong, segmentsOf, sideOfEdgeOn, wayOut, yawAlong, type Exit, type Guide, type Guiding, type Segment } from '../src/heist/guide';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -47,11 +47,13 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
         const spot = { x: own.x - Math.cos(from) * 2, y: own.y - Math.sin(from) * 2 };
         const here = dressed.storeys.under(spot.x, (segment.out - 1) * 2 + 0.1, -spot.y);
         if (typeof here !== 'object' || here.id !== segment.room || !canSee(dressed.storeys, segment.room, segment.out, spot, next)) continue;
-        const { words } = wayOut(guide, { room: segment.room, floor: segment.out }, spot, yawAlong(own.x - spot.x, own.y - spot.y), next.to, segment.door);
-        tried++;
+        const { words } = wayOut(guide, { room: segment.room, floor: segment.out }, { ...spot, facing: yawAlong(own.x - spot.x, own.y - spot.y), as: 'in' }, next.to, segment.door);
         expect(words).not.toMatch(/straight ahead/);
+        // One told by what it is, or by what is beside it, has no side.
+        if (!/on the (left|right) as/.test(words)) continue;
+        tried++;
         // Off to the left of its wall as they look along it, they have it on the right.
-        expect(words, `${segment.room} ${off}`).toMatch(off > 0 ? /ahead on the left/ : /ahead on the right/);
+        expect(words, `${segment.room} ${off}`).toMatch(off > 0 ? /on the left as/ : /on the right as/);
       }
     }
     expect(tried).toBeGreaterThan(0);
@@ -144,7 +146,7 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const [hand, far] = [side === 'left' ? 1 : -1, (one: { x: number; y: number }) => Math.hypot(one.x - from.x, one.y - from.y)];
       const before = [...exits.filter((one) => one !== exit && one !== entry && nameOf(one) === nameOf(exit)), ...shut].filter((one) => {
         const off = bearing(from, from.facing, one) * hand;
-        return !bendTo(guide, { room, floor }, from, one) && off > 0.5 && off < 2.5 && far(one) < far(exit);
+        return !bendTo(guide, { room, floor }, from, one) && (off > 0.5 ? off < 2.5 : off > -0.5 && 'kind' in one && sideOfEdgeOn(dressed.storeys, { room, floor }, from, from.facing, one) === side) && far(one) < far(exit);
       });
       if (count === 'first') expect(before.length, room).toBe(0);
       else if (count !== 'last') expect(before.length, `${room}: ${count}`).toBe(['first', 'second', 'third', 'fourth'].indexOf(count));
