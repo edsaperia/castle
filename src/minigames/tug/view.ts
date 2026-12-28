@@ -1,5 +1,5 @@
 // The drawing of Dog's tug: the portcullis in the doorway behind him, and its chain, which comes over the arch to his paw and on
-// to her teeth, so that every pace he is hauled lifts it; a line on the floor for each, spots over each for how hard they pull,
+// to her teeth, so that every pace he is hauled lifts it; a line on the floor for him, spots over each for how hard they pull,
 // and dust. The portcullis and the chain are the castle's, and stand there with nobody playing too.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
@@ -26,6 +26,7 @@ export interface TugView {
 const [LINKS, LINK] = [130, metres(0.085)];
 /** The chain comes out over the arch, so far in from it. */
 const OVER = { up: metres(0.12), out: metres(0.32) } as const;
+const LAMP = { strength: 3.2, high: metres(1.7), towards: metres(1.5) } as const;
 /** With nobody at it, so much of it lies on the floor. */
 const LIES = metres(1.1);
 const PUFFS = 26;
@@ -60,8 +61,8 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
   });
   grille.rotation.y = across;
   group.add(grille);
-  // The line he is to be pulled over, gold, and the one she must not be.
-  const lines = [[STANDS.him + STANDS.shifts, 0xffc648], [STANDS.him + STANDS.apart - STANDS.shifts, 0xe8503a]].map(([far, colour]) => {
+  // The line he is to be pulled over.
+  const lines = [[STANDS.him + STANDS.shifts, 0xffc648]].map(([far, colour]) => {
     const line = add(new THREE.Mesh(lineShape(metres(1.3)), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })));
     const { x, y, z } = inFrom(place, far);
     line.position.set(x, y + metres(0.03), z);
@@ -71,6 +72,12 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
   const many = (shape: THREE.BufferGeometry, count: number, of: THREE.Material = material) => add(new THREE.InstancedMesh(shape, of, count));
   const pips = many(pipShape(metres(0.85)), SPOTS * 4, new THREE.MeshBasicMaterial({ vertexColors: true, depthTest: false }));
   pips.renderOrder = 5;
+  // A light on the two of them, from between them and the camera, while they are at it.
+  const lamp = new THREE.PointLight(0xffdcae, LAMP.strength, 0, 2);
+  const mid = inFrom(place, STANDS.him + STANDS.apart / 2);
+  const [cx, cz] = [place.camera.x - mid.x, place.camera.z - mid.z];
+  const off = LAMP.towards / Math.hypot(cx, cz);
+  lamp.position.set(mid.x + cx * off, mid.y + LAMP.high, mid.z + cz * off);
   const links = many(linkShape(LINK), LINKS);
   const puffs = many(puffShape(), PUFFS, new THREE.MeshBasicMaterial({ color: 0xd9cdb8, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }));
   const [dull, gold, red, night] = [new THREE.Color(0x6a4a30), new THREE.Color(0xffc648), new THREE.Color(0xe8503a), new THREE.Color(0x1a120c)];
@@ -108,6 +115,7 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
 
   return {
     idle(isUp) {
+      group.remove(lamp);
       for (const one of [...lines, pips, puffs]) one.visible = false;
       // Up, it is hooked at the side, out of the way.
       const foot = { ...top, y: place.at.y + metres(0.03) };
@@ -117,6 +125,7 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
     },
     draw(run, { him, her, his: held, hers, up }) {
       const { time, phase, through, charge, dug } = run;
+      if (!lamp.parent) group.add(lamp);
       for (const one of [pips, puffs]) one.visible = true;
       for (const line of lines) line.visible = run.flungAt === undefined;
       hang(up, [wheel, held, ...(hers ? [hers] : [])]);
@@ -154,7 +163,8 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
       group.updateMatrixWorld(true);
     },
     dispose() {
-      group.remove(grille, ...meshes);
+      group.remove(lamp, grille, ...meshes);
+      lamp.dispose();
       grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
       for (const iron of irons.values()) iron.dispose();
       for (const mesh of meshes) {

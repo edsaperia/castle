@@ -62,6 +62,7 @@ export function createToppleView(stage: MinigameStage, floor: BargeFloor, run: T
     set.playing(!isIdle);
     if (lift !== undefined) set.lid(lift);
     if (gone) set.plinths(gone);
+    set.find(lift !== undefined && lift > 0.5 ? dog : undefined);
     const { pieces, falling, turning, rocked, moving } = now;
     const [beside, help] = isIdle ? [] : [now.beside, now.help];
     const time = isIdle ? now.time + LATER : now.time;
