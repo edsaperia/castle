@@ -78,7 +78,9 @@ describe.each([1, 13, 14])('Bearbridge %i', (seed) => {
     });
     afterAll(() => setMachinesInPlay(dressed, undefined));
     const pass = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 20) { mill.tick(1 / 20); strong.tick(1 / 20, { x: 999, y: 0, z: 999 }); VAULT.toBegin!(heist, 1 / 20); } };
-    const near = () => VAULT.near!(heist, undefined as never, undefined as never, vaultOf(plan)!.room) as string;
+    // On its outside, half a unit from it: it is said by the door, whatever the room there is called.
+    const { at: [dx, dy, dz], out: [ox, oy] } = vaultOf(plan)!;
+    const near = () => VAULT.near!(heist, undefined as never, { x: dx + ox * 0.5, y: dz, z: -(dy + oy * 0.5) } as never, undefined) as string;
 
     it('runs on until the last scene, and then has been stopped: the river runs off, and the door opens', () => {
       pass(5);
