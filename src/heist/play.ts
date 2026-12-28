@@ -37,8 +37,10 @@ import { bonking } from '../minigames/bonk/onPage';
 import { setGuardsInPlay } from '../guards/live';
 import type { GuardBody } from '../guards/guards';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
-import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
+import type { BatFlight } from './batFlight';
+import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from './batRope';
 import { gliding } from '../minigames/glide/onPage';
+import { overRoofs } from '../minigames/roofs/overPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
 import type { MinigamePlay } from '../minigames/play';
 import { minigameNamed } from '../minigames/minigames';
@@ -53,7 +55,7 @@ import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
 import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
+import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, outByWords, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
 import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
@@ -283,8 +285,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let drawnAt = performance.now();
   let openingClimb: OpeningClimb | 'looking' | undefined;
   /** The same for the bat's flight in; what became of it since the heist began. */
-  let seekingFlight: ReturnType<typeof findBatFlight> | undefined;
-  let flight: BatFlight | undefined;
+  let seekingFlight: ReturnType<typeof findBatsWayIn> | undefined;
+  let flight: BatFlight | BatRope | undefined;
   let flown: 'not yet' | 'flying' | 'done' = 'not yet';
   /** Seconds that the way in cost, on the clock from its start. */
   let owed = 0;
@@ -598,7 +600,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const out = from !== undefined && way ? routeTo(graph, from, [way.route.path.at(-1)!]) : undefined;
     if (!out || !deeper) return undefined;
     // Each way named by where it goes, for the two may start through the same door.
-    const outBy = way!.by === 'gate' ? 'by the gate' : way!.by === 'over the wall' ? 'over the wall' : 'the way we came';
+    const outBy = outByWords(way!);
     const place = names?.get(next.where.room);
     const [now, further, inHand] = [held(), nextRoundThings(plan, done), takenOn(countdown.left, keptNow())];
     const view = { held: offerHeld(now, sprung()), next: offerNext(further), time: inHandWords(inHand) };
@@ -1152,9 +1154,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (name === WAITER_TRY) return goToWaiter();
     // Mouse's own door is no game of a beat's: it is on the way of hers that opens it.
     const mouses = name === MOUSE_DOOR_TRY ? plan!.doors?.find(({ isMouses }) => isMouses) : undefined;
-    const i = mouses ? mouses.by : plan!.beats.findIndex(({ game: own }) => own?.name === name);
+    const i = mouses ? mouses.by : plan!.beats.findIndex(({ game: own, comesIn: first }) => own?.name === name || first?.name === name);
     const { game, who, route, comesIn } = plan!.beats[i] ?? {};
-    const own = mouses ?? game;
+    // One that its beat begins with, from before the way.
+    const isFirst = !mouses && comesIn?.name === name;
+    const own = mouses ?? (isFirst ? { room: graph?.room[route?.path[0] ?? -1] } : game);
     if (!own || !who || !route || !graph) {
       gone = tried.another() ? 'no place' : 'nowhere';
       return;
@@ -1170,11 +1174,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const into = route.path.findIndex((id) => graph!.room[id] === own.room);
     const at = shortOf(graph, route.path, into);
     clock = { state: 'running', beat: i, elapsed: 0, took: plan!.beats.slice(0, i).map(({ target }) => target) };
-    if (comesIn) flown = 'done';
+    if (comesIn && !isFirst) flown = 'done';
     playing = who;
     met = new Set(spots.keys());
     spots.set(who, spotAt(route.path[at], route.path[Math.min(route.path.length - 1, at + 1)], true));
     playAs(who, spots.get(who));
+    if (isFirst && flight) flyIn(false);
   }
   /** The heist as it would be with Mouse in the kitchen, before what she came for, and the dinner going. */
   function goToWaiter() {
@@ -1236,13 +1241,20 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return { x: x[id], y: Number.isNaN(height[id]) ? (floor[id] - 1) * 2 : height[id], z: -north[id], yaw: isTowards ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz) };
   }
 
-  /** The bat's first scene begins in the sky. Until a cut to it is over it is held still, as it will begin. */
+  /** Where each of them starts, with the fox in at the window it climbs to. */
+  function startsNow(): Start[] {
+    const own = startsOf(castle!.dressed, graph!);
+    return openingClimb && openingClimb !== 'looking' ? startsOver(own, openingClimb, graph!) : own;
+  }
+
+  /** The bat's first scene begins in the sky, or on the roofs. Until a cut to it is over it is held still, as it will begin. */
   function flyIn(isHeld: boolean) {
-    const { glide, node } = flight!;
+    const own = flight!;
+    const { node } = own;
     flown = 'flying';
     asleep = [];
     hud.hide();
-    minigames.hold(() => gliding(glide), ({ seconds, noises }) => {
+    minigames.hold(({ level, ropes }) => (isByRope(own) ? overRoofs(level, own.over, ropes) : gliding(own.glide)), ({ seconds, noises }) => {
       flown = 'done';
       const took = seconds + noises * HEIST.hush;
       if (clock.state === 'waiting') [owed, isOver] = [owed + took, true];
@@ -1575,17 +1587,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (!sought.done) return hud.show(undefined, clock, [], undefined, before);
           const { value } = sought;
           [seeking, openingClimb] = [undefined, value];
-          seekingFlight = findBatFlight(castle, graph, startsOf(castle.dressed, graph).find(({ who }) => who === 'bat'), castle.plan.seed);
+          seekingFlight = findBatsWayIn(castle, graph, startsNow(), castle.plan.seed);
         } else if (seekingFlight) {
           let sought = seekingFlight.next();
           while (!sought.done && performance.now() < now + Math.max(SEEKING_SHARE, share)) sought = seekingFlight.next();
           if (!sought.done) return hud.show(undefined, clock, [], undefined, before);
           [seekingFlight, flight] = [undefined, sought.value];
-          let own = startsOf(castle.dressed, graph);
-          if (openingClimb && openingClimb !== 'looking') own = startsOver(own, openingClimb, graph);
-          if (flight) own = startsFlown(own, flight, graph);
-          made = planFromAnswer(castle.dressed, graph, castle.level, own, flight ? 'bat' : undefined)?.plan;
-          if (made && flight) made = withFlight(made, flight);
+          made = planFromAnswer(castle.dressed, graph, castle.level, startsIn(startsNow(), flight, graph), flight ? 'bat' : undefined, isByRope(flight))?.plan;
+          if (made) made = withWayIn(made, flight);
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
