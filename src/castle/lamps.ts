@@ -70,8 +70,8 @@ const WARM: ReadonlySet<RoomPurpose> = new Set(['great hall', 'games room', 'bat
 const TORCHES_APART = 2.5;
 /** A doorway with no lamp nearer than this, 5 m, is hard to make out at night, and so is one further than this from the torch that is hung for it. */
 const NEAR_DOOR = 2.5;
-/** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. */
-const ON_SPIRAL = { near: 1.1, up: 0.25 } as const;
+/** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. One that is by no doorway is higher still, clear of the steps on whichever wall it is. */
+const ON_SPIRAL = { near: 1.1, up: 0.25, alone: 0.5 } as const;
 /** By the doorway at the foot of a straight flight, whose first cell rises by 2 m, it is over the middle steps. */
 const UP_FLIGHT = 0.5;
 /** Rooms with sky or water over or under them, and the cells of the dungeon, stay as dark as they are. */
@@ -125,12 +125,12 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   const pick = <T>(items: readonly T[], name: string): T | undefined => items[Math.floor(chance(name) * items.length)];
 
   /** A torch every so many cells of a room, on its plain walls. */
-  function torches(room: Room, every: number, floor: number): Lamp[] {
+  function torches(room: Room, every: number, floor: number, up = 0): Lamp[] {
     const first = Math.floor(chance(`first torch ${room.id}`) * every);
     return room.cells.flatMap((id, i) => {
       if (i % every !== first % Math.min(every, room.cells.length)) return [];
       const wall = pick(plainWalls(floor, storeys.cells.get(id)!), `torch ${room.id} ${id}`);
-      return wall ? [onWall('Wall torch', room.id, wall, (floor - 1) * FLOOR + TORCH_HEIGHT)] : [];
+      return wall ? [onWall('Wall torch', room.id, wall, (floor - 1) * FLOOR + TORCH_HEIGHT + up)] : [];
     });
   }
 
@@ -245,7 +245,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height));
     }
     if (lamps.length || room.kind === 'straightStair') return lamps;
-    return isSpiral ? torches(room, room.cells.length, room.floor + 1) : byTheWay(room, []).slice(0, 1);
+    return isSpiral ? torches(room, room.cells.length, room.floor + 1, ON_SPIRAL.alone) : byTheWay(room, []).slice(0, 1);
   }
 
   const lampsOf = (room: Room): Lamp[] => {
@@ -291,7 +291,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'cloister':
         return torches(room, 4, room.floor);
       case 'stairTower': case 'straightStair':
-        return isLit(0.75) ? torches(room, room.cells.length, room.floor + 1) : [];
+        return isLit(0.75) ? torches(room, room.cells.length, room.floor + 1, ON_SPIRAL.alone) : [];
       case 'stairwell':
         return wellLamps(room);
       case 'chamber':
