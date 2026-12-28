@@ -82,6 +82,16 @@ class Blocks {
     return this.filled[(storey * this.across + row) * this.across + column] === 1;
   }
 
+  /** Whether anything stands along a way from a place, as far as it is looked: the steps along it as `WAYS` has them. */
+  isHiddenAlong(px: number, py: number, pz: number, { xs, ys, zs }: Way): boolean {
+    for (let k = 0; k < xs.length; k++) {
+      const height = pz + zs[k];
+      if (height > this.highest) return false;
+      if (this.isFilled(px + xs[k], py + ys[k], height)) return true;
+    }
+    return false;
+  }
+
   /** The top of what is under a place, or the ground. */
   floorUnder(x: number, y: number, z: number): number {
     let storey = Math.floor(Math.max(0, z + 0.05) / FLOOR);
@@ -98,10 +108,14 @@ class Blocks {
 
 }
 
-const WAYS = HEIGHTS.flatMap((up, j) => Array.from({ length: ROUND }, (_, i) => {
+/** A way looked along, and how far each of its steps goes along x, y and z, worked out once. */
+interface Way { readonly x: number; readonly y: number; readonly z: number; readonly weight: number; readonly xs: Float64Array; readonly ys: Float64Array; readonly zs: Float64Array }
+
+const WAYS: readonly Way[] = HEIGHTS.flatMap((up, j) => Array.from({ length: ROUND }, (_, i) => {
   const turn = ((i + j / HEIGHTS.length) / ROUND) * 2 * Math.PI;
   // Each height stands for a band of the sky, and the lowest band is the widest.
-  return { x: Math.cos(turn) * Math.cos(up), y: Math.sin(turn) * Math.cos(up), z: Math.sin(up), weight: Math.cos(up) };
+  const [x, y, z] = [Math.cos(turn) * Math.cos(up), Math.sin(turn) * Math.cos(up), Math.sin(up)];
+  return { x, y, z, weight: Math.cos(up), xs: Float64Array.from(STEPS, (far) => x * far), ys: Float64Array.from(STEPS, (far) => y * far), zs: Float64Array.from(STEPS, (far) => z * far) };
 }));
 
 /** The share of the sky, as it counts for a face that way, that is not hidden from a place. */
@@ -109,21 +123,12 @@ function skySeen(blocks: Blocks, px: number, py: number, pz: number, nx: number,
   let seen = 0;
   let all = 0;
   for (let i = 0; i < WAYS.length; i++) {
-    const { x, y, z, weight: band } = WAYS[i];
-    const facing = x * nx + y * ny + z * nz;
-    const weight = band * (Math.max(0, facing) + 0.08);
+    const way = WAYS[i];
+    const facing = way.x * nx + way.y * ny + way.z * nz;
+    const weight = way.weight * (Math.max(0, facing) + 0.08);
     all += weight;
     if (facing < -0.15) continue;
-    let isHidden = false;
-    for (const far of STEPS) {
-      const height = pz + z * far;
-      if (height > blocks.highest) break;
-      if (blocks.isFilled(px + x * far, py + y * far, height)) {
-        isHidden = true;
-        break;
-      }
-    }
-    if (!isHidden) seen += weight;
+    if (!blocks.isHiddenAlong(px, py, pz, way)) seen += weight;
   }
   return seen / all;
 }

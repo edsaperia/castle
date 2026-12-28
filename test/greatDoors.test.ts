@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { createGreatDoors, ducksAt, greatDoorsOf, type GreatDoor } from '../src/castle/greatDoors';
+import { areBetween, createGreatDoors, ducksAt, greatDoorsOf, type GreatDoor } from '../src/castle/greatDoors';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
@@ -34,6 +34,28 @@ describe.each(['gatehouse', 'porch'] as const)('the great doors of a castle with
     for (let i = 0; i < 60 * 9; i++) player = tick(level, player, { right: 0, forward: 1, fast: false });
     return (player.x - x) * out[0] + (-player.z - y) * out[1];
   }
+
+  it('are gone while they stand between the camera and whoever goes in by the small one, and the camera goes through them', () => {
+    const put = createGreatDoors(all, shut);
+    put.put(true);
+    const past = withShutWays({ ...stone, pastLeaves: stone }, shut).pastLeaves!;
+    for (const door of all) {
+      const { doorway: { at: [x, y, z], out, half }, along, small } = door;
+      const placeAt = (from: number, aside: number) => ({ x: x + out[0] * from + along[0] * aside, y: z + 0.5, z: -(y + out[1] * from + along[1] * aside) });
+      const middle = (small[0] + small[1]) / 2;
+      expect(areBetween(door, placeAt(1.4, middle), placeAt(-0.3, middle))).toBe(true);
+      expect(areBetween(door, placeAt(-1.4, middle), placeAt(0.3, middle))).toBe(true);
+      expect(areBetween(door, placeAt(0.1, middle), placeAt(0.1, middle))).toBe(true);
+      // Before them, behind them and past the end of the wall they are where they always are.
+      expect(areBetween(door, placeAt(2, middle), placeAt(0.6, middle))).toBe(false);
+      expect(areBetween(door, placeAt(-0.6, middle), placeAt(-2, middle))).toBe(false);
+      expect(areBetween(door, placeAt(1, half + 2), placeAt(-1, half + 2))).toBe(false);
+      const [from, way] = [placeAt(0.6, -0.3), { x: -out[0], z: out[1] }];
+      expect(level.cast!(from.x, from.y, from.z, way.x, 0, way.z, 1)).toBeDefined();
+      expect(past.cast!(from.x, from.y, from.z, way.x, 0, way.z, 1)).toBeUndefined();
+    }
+    put.put(false);
+  });
 
   it('have a small door 0.36 wide in the right one, and all the rest is shut', () => {
     expect(all.length).toBeGreaterThan(0);
