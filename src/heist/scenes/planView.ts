@@ -561,13 +561,13 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
-      return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
+      return { own, size: (Math.min(step * 0.44, 0.042) * unit) / scale };
     };
     marks.forEach(({ who, round, state, isCrown }, i) => {
       const { own: [x, y], size } = place(i);
       if (i > 0) {
         const isWalked = state === 'done' || state === 'now' || (state === 'next' && on > 0.9);
-        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.68), place(i - 0.32), place(i - 0.5)];
+        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.62), place(i - 0.38), place(i - 0.5)];
         pen.beginPath();
         pen.moveTo(...from); pen.lineTo(...to);
         [pen.strokeStyle, pen.globalAlpha, pen.lineWidth] = [isWalked ? GOLD : LINE, isWalked ? 0.95 : 0.4, Math.max(1, size * 0.14)];

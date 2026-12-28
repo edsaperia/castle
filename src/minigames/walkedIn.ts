@@ -1,5 +1,6 @@
-// The stick of one who walks into a minigame that aims: the push that brought them there is not meant for the bow, which
-// it would tilt up to the ceiling. It counts once it has been let go, or pushed clearly another way.
+// The stick of one who walks into a minigame that aims, or that is played on the picture itself: the push that brought them
+// there is not meant for the bow, which it would tilt up to the ceiling, nor for choosing a piece as the arrow keys do, for
+// which a phone was told of keys that it has not got (#415). It counts once it has been let go, or pushed clearly another way.
 
 interface Push { readonly right: number; readonly up: number }
 

@@ -313,7 +313,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
         if (isJoining) own.joins?.(player);
         isJoining = false;
         const push = { right: wish.right, up: wish.forward };
-        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
