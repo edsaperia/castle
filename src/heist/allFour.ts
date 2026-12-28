@@ -85,7 +85,7 @@ export function withAllFour(plan: Plan, guide: Guide, dressed: DressedCastle, le
   beats.push(beat(key ? 'pass' : 'walk', 'bat', door.room, come, Math.round(come.length / HEIST.pace + HEIST.allowance.walk),
     key ? 'Down to the vault with its key, for the mouse at its door.' : 'Down to the door of the vault.', key ? { hand: 2, links: [...(whole.links ?? []), link], leaves: [KEYED] } : { ...(whole.links && { links: whole.links }) }));
 
-  const lock = plan.crew.includes('mouse') ? greatLock({ dressed, level }, FOURS_ROUNDS.lock, seed) : undefined;
+  const lock = plan.crew.includes('mouse') ? greatLock({ dressed, level }, FOURS_ROUNDS.lock, seed, key !== undefined) : undefined;
   if (lock) {
     const { yaw, ...stand } = lock.locked.stand;
     beats.push(beat('lock', 'mouse', door.room, beside, FIT[FOURS_ROUNDS.lock].par + LOOKS, 'The lock of the vault, by its key and then by hand.', {

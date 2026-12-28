@@ -90,9 +90,11 @@ import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
 import narratorsFirst from './narrator/recordings.pack?url';
+import narratorsLater from './narrator/later.pack?url';
 import narratorsRest from './narrator/seldom.pack?url';
 import { geeseInPlay } from './castle/geese';
 import { toHear } from './castle/toHear';
+import { carryKeys, type Holder } from './heist/carriedKeys';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
 import { carriersIn, moveCarriers } from './castle/machines/lift';
@@ -185,7 +187,7 @@ const GAOLER_HEARD = 12;
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
 const narrator = createNarrator(deviceStore, createVoice({
   speaker,
-  fetchPacks: [narratorsFirst, narratorsRest].map((file) => async () => {
+  fetchPacks: [narratorsFirst, narratorsLater, narratorsRest].map((file) => async () => {
     const answer = await fetch(file);
     if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
     return answer.arrayBuffer();
@@ -407,7 +409,7 @@ let lastFailure = '';
 let eye: View | undefined;
 
 // The first castle's panes of glass come before the walls on their thread, for they are sooner needed.
-const seedAsked = asked.seed ?? anySeed();
+const seedAsked = asked.seed ?? campaign?.seedFor(anySeed()) ?? anySeed();
 /** The seed of the castle being made, or, once it is made, its own. */
 let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
@@ -466,7 +468,7 @@ const opening = createOpening({
       void build(seedNow);
     },
   },
-  another: () => void build(anySeed()),
+  another: () => void build(campaign?.seedFor(anySeed()) ?? anySeed()),
   choose: () => chooser.open(wanted),
   controls: () => openPanel(true),
   draw(from, seconds = 0, face) {
@@ -992,11 +994,13 @@ function walkAndDraw(now: number) {
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
+    const isKeyInPaws = heistPlay.keys.some(({ toBelt }) => toBelt !== undefined);
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     atRest.look();
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0);
-    const took = heistPlay.taken.length > hadTaken;
-    if (took) narrator.own(fox.animal.name as CrewName, 'taken');
+    const tookThing = heistPlay.taken.length > hadTaken;
+    const took = tookThing || (!isKeyInPaws && heistPlay.keys.some(({ toBelt }) => toBelt !== undefined));
+    if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
     castle?.strongroom?.tick(seconds, walk.player);
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
@@ -1025,8 +1029,10 @@ function walkAndDraw(now: number) {
     }
     heistMusic.follow(heistPlay, fox.animal.name);
     narrator.follow(seconds, isInMinigame || opening.hasPlayer ? undefined : heistPlay.toSay);
-    // One line as each minigame begins, but for the opening's climb.
+    // One line as each minigame begins, but for the opening's climb; and one as it ends, of what came of it (#161: a game
+    // that began and ended with no word of how it went), which its page shows the while.
     if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.told ?? minigames.playing?.intro));
+    if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
     lastGame = isInMinigame ? minigames.playing : undefined;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();
@@ -1076,6 +1082,13 @@ function walkAndDraw(now: number) {
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
     // While the fox is on the wall, its place inside is empty, and the others are where the flight passes them.
     drawOthers(shown, isClimbing, scenes.isPlaying || inCut || isClimbing || eye ? undefined : seen);
+    // The key that somebody has, in their paws or at their belt; and none before the camera of one who is thinned out for it.
+    carryKeys(heistPlay.keys, heistPlay.keysHeld, (who): Holder | undefined => {
+      const isPlayed = who === fox.animal.name;
+      const other = waiting.get(who);
+      const own = isPlayed ? (fox.object.visible && body > 0.5 ? { figure: fox, motion: motion! } : undefined) : other?.figure.object.visible && (other.drawn ?? 1) > 0.5 ? other : undefined;
+      return own && { paws: () => own.figure.pawsAt(), belt: () => own.figure.beltAt(), yaw: own.motion.facing };
+    });
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;

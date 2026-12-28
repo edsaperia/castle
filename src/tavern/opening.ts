@@ -80,7 +80,7 @@ export interface OpeningPage {
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
-  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; wasBlown(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -144,12 +144,18 @@ const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** Not one of the lines of what there is to take: the last of the briefing. */
 const WHERE_THEY_ARE = -1;
 /** The shot of those whose castle it is: out on their lake, or one of them asleep in bed. None where neither is to be seen. */
-function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys }, level }: OpenCastle): LootShot | undefined {
+function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys, furnishings }, level }: OpenCastle): LootShot | undefined {
   if (geese) return (share) => shotOfLake(geese, share);
   for (const one of sleepers.asleep) {
     const face = faceOf(one);
     const shot = one.how === 'inBed' && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw);
     if (shot) return shot;
+  }
+  // They are all out, and it is what they got up from that is seen.
+  const left = furnishings.pieces.find(({ model }) => furnishings.models[model].isLeft);
+  if (left?.room) {
+    const { at: [x, y, z], room, model } = left;
+    return shotOfThing(level, { ...seenIn(storeys, { x, y: z + metres(0.7), z: -y }, room), size: { wide: metres(1.1), deep: Math.min(furnishings.models[model].length, metres(1.8)), high: metres(0.16), turn: left.facing } });
   }
   return undefined;
 }
@@ -216,8 +222,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   const isFilmReady = () => film !== undefined && !film.left.length && film.drawn >= film.shots.length;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
-  /** Whether the next try follows one that was blown: then it begins inside, and its briefing is one line (`goInside`). */
-  let isTryingAgain = false;
+  /** Whether the next try follows one that was blown, here or, in the campaign, the last time at this castle: then it begins inside, and its briefing is one line (`goInside`). */
+  let isTryingAgain = page.campaign?.wasBlown() ?? false;
 
   function go(next: Stage) {
     [stage, since, isParting] = [next, 0, false];

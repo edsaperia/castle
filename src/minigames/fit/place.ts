@@ -25,6 +25,10 @@ export interface LockedDoor {
   readonly cell?: Pick<OpenWay, 'open'>;
   /** What is said as it gives, where that is not of a door that swings open. */
   readonly opens?: string;
+  /** Said as Mouse comes to it, in place of what is said at any lock. */
+  readonly intro?: string;
+  /** A light on Mouse, so strong, from the side that the eye is on. */
+  readonly isLit?: number;
   /** Whether its hinges are on the left, as it is seen from its front. */
   readonly isLeft: boolean;
   /** How far the lock is off the middle of the leaf's back. */

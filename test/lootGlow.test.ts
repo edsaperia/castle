@@ -71,3 +71,9 @@ it('the best bedchamber has a casket in some heists and a bracelet in others, an
   for (const own of asked) expect(own.length).toBeLessThan(2);
   for (const kind of ['Jewel casket', 'Bracelet']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
 });
+
+it('leaves each thing its own colours where no light falls on it', () => {
+  const shader = { fragmentShader: '#include <emissivemap_fragment>' };
+  lootMaterial().onBeforeCompile(shader as never, undefined as never);
+  expect(shader.fragmentShader).toMatch(/totalEmissiveRadiance \+= diffuseColor\.rgb \* \(0\.[4-9]/);
+});

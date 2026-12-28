@@ -274,7 +274,8 @@ body.minigame-ready #jump {
 
 /* Played with fingers on the picture: no stick and no button. */
 body.minigame-by-touch #jump,
-body.minigame-by-touch #move-stick {
+body.minigame-by-touch #move-stick,
+body.minigame-all-button #move-stick {
   display: none;
 }
 
