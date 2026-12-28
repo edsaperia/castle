@@ -126,7 +126,7 @@ So it works for a room of any size and shape, and for one that is walked through
 
 ## Known limits
 
-- There are no horses. No library has a gallery, and no kitchen's smoke comes out of a chimney.
+- There are no horses. No library has a gallery.
 - A stable may have stained glass, for windows are chosen before it is.
 
 - Furniture throws no shadows, like the other furnishings.

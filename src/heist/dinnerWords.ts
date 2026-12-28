@@ -8,4 +8,4 @@ export const dinnerDoes = (who: CrewName, forWho: CrewName): string =>
 /** The same of Mouse, who goes up with it. */
 export const ridesDoes = (forWho: CrewName): string => `goes up with the guard’s dinner, so that ${forWho === 'fox' ? 'I' : NAMES[forWho]} can slip by behind him`;
 /** Said in the kitchen, for as long as the machine stands still. */
-export const LEVER_LINE = 'We pull the lever by the hearth.';
+export const LEVER_LINE = 'The dinner lift’s stuck. We pull the lever by the hearth.';
