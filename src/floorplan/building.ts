@@ -115,6 +115,8 @@ export class Building {
   readonly blocked: Uint8Array;
   /** The cells over a river or a gorge, where there is no ground: what is built there stands on piers. */
   readonly channel: Uint8Array;
+  /** The cells of a river that nothing is ever built over: a mill's wheel turns there. */
+  openWater = new Set<number>();
   /** The lowest floor that may be built over the channel. */
   lowest: 1 | 2 = 1;
   /** The cells that are octagons on every floor, and those that must stay whole tilted squares. */
@@ -195,7 +197,7 @@ export class Building {
   remember(): () => void {
     const { owner, height, spanTo, octagons, squares, rooms, openings, stairs, stairwells } = this;
     const [owners, heights, octagon, square] = [owner.map((cells) => cells.slice()), height.slice(), new Set(octagons), new Set(squares)];
-    const [spans, isInside, isUnhung] = [spanTo.slice(), this.inside.slice(), new Set(this.unhung)];
+    const [spans, isInside, isUnhung, isOpen] = [spanTo.slice(), this.inside.slice(), new Set(this.unhung), new Set(this.openWater)];
     // Filling the castle can give a room more cells.
     const roomCells = rooms.map(({ cells }) => cells);
     const [roomCount, openingCount, stairCount, stairwellCount] = [rooms.length, openings.length, stairs.length, stairwells.length];
@@ -213,11 +215,12 @@ export class Building {
       this.inside.set(isInside);
       this.unhung.clear();
       for (const room of isUnhung) this.unhung.add(room);
+      this.openWater = new Set(isOpen);
     };
   }
 
   isFree(floor: number, cell: number): boolean {
-    return cell >= 0 && this.inside[cell] === 1 && this.blocked[cell] === 0 && this.owner[floor][cell] === FREE;
+    return cell >= 0 && this.inside[cell] === 1 && this.blocked[cell] === 0 && this.owner[floor][cell] === FREE && !this.openWater.has(cell);
   }
 
   onSide(cell: number, side: Side): boolean {
@@ -384,6 +387,7 @@ export class Building {
   /** Builds up to this floor under a room, so that it stands on something. */
   buildUnder(cells: readonly number[], floor: number): void {
     for (const cell of this.withImages(cells)) {
+      if (this.openWater.has(cell)) continue;
       // What stands on a span stands on its arch, and the air under it stays.
       if (this.spanFrom[cell] > 0 && floor >= this.spanFrom[cell]) {
         this.spanTo[cell] = Math.max(this.spanTo[cell], floor);
@@ -392,6 +396,19 @@ export class Building {
       this.height[cell] = Math.max(this.height[cell], floor);
       // Over a gorge it stands on its piers from the ground floor up.
       if (this.channel[cell] && this.lowest === 1 && this.owner[1][cell] === AIR) this.owner[1][cell] = FREE;
+    }
+  }
+
+  /** Whether nothing stands over these cells of a river, nor is carried over them. */
+  canStayOpen(cells: readonly number[]): boolean {
+    return cells.every((cell) => cell >= 0 && this.channel[cell] === 1 && this.curtain[cell] === 0 && this.spanFrom[cell] === 0 && this.support[cell] === 0 && this.owner.every((owners, floor) => floor < 2 || owners[cell] === FREE));
+  }
+
+  /** Keeps cells of a river open to the sky, whatever was to be built up over them. */
+  keepOpen(cells: readonly number[]): void {
+    for (const cell of cells) {
+      this.openWater.add(cell);
+      this.height[cell] = 0;
     }
   }
 

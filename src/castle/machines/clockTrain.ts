@@ -15,6 +15,8 @@ import { metres } from '../../scale';
 
 /** What it and the wheel that drives it are called in the machine, and which of the clockwork's rounds it is: the one that a heist's first asks for. */
 export const TRAIN = { id: 'going train', what: 'train', drive: 'drive', round: 2 } as const;
+/** The star clock's is mended later in a heist, and so is a harder one. */
+export const STAR_TRAIN = 3;
 /** The clockwork's bench, at the height of the plate. */
 export const CLOCK_BENCH = { ...BENCH, top: metres(FRAME.plate) } as const;
 

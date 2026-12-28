@@ -170,7 +170,7 @@ describe('a castle for a heist', () => {
 /** The demo's castles, and one with an open stairwell on two of the ways, whose rooms the dressing makes one. */
 const CASTLES: [string, RecipeRequest, number][] = [
   ['of the demo', DEMO_RECIPE, 3], ['whose furniture stood in the fox’s way', DEMO_RECIPE, 9],
-  ['with a symmetric outline', { ...DEMO_RECIPE, symmetry: 'quarterTurn', magic: 2 }, 12],
+  ['with a symmetric outline', { ...DEMO_RECIPE, symmetry: 'quarterTurn', magic: 2 }, 13],
   ['where two ways pass an open stairwell', { ...DEMO_RECIPE, pathsToTopRoom: 5 }, 18],
 ];
 

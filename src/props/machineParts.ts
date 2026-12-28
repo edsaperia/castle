@@ -70,6 +70,21 @@ export const pendulum = (long: number): THREE.BufferGeometry => joined([
   tinted(new THREE.SphereGeometry(metres(0.17), 18, 10).scale(1, 1, 0.3).translate(0, -long, 0), METAL.brass),
 ]);
 
+/** An iron shelf, its top at 0 and its back towards -z, on two brackets from the wall `off` behind it. */
+export const clockShelf = (wide: number, deep: number, off: number): THREE.BufferGeometry => {
+  const [thick, back] = [metres(0.04), -deep / 2 - off];
+  return joined([
+    tinted(box(wide, metres(0.012), deep, 0, -metres(0.006), 0), METAL.iron),
+    tinted(box(wide, thick, metres(0.03), 0, -thick / 2 - metres(0.012), deep / 2 - metres(0.015)), METAL.iron),
+    ...[-1, 1].flatMap((side) => {
+      const x = side * (wide / 2 - thick);
+      const [long, high] = [deep + off, metres(0.34)];
+      const brace = box(thick, thick * 0.8, Math.hypot(long, high) * 0.96, 0, 0, 0).rotateX(-Math.atan2(high, long)).translate(x, -high / 2 - thick, back + long / 2);
+      return [tinted(box(thick, thick, long, x, -thick / 2 - metres(0.012), back + long / 2), METAL.iron), tinted(box(thick, high + thick * 2, thick, x, -high / 2 - thick, back + thick / 2), METAL.iron), tinted(brace, METAL.iron)];
+    }),
+  ]);
+};
+
 /** A shaft so long, with a small bevelled cog at each end. It is square, so that one sees it turn. */
 export const shaft = (long: number): THREE.BufferGeometry => joined([
   tinted(box(metres(0.045), metres(0.045), long), METAL.iron),

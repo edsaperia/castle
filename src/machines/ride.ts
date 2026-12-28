@@ -14,6 +14,8 @@ export interface Ride {
   readonly moved: number;
   /** Shares of its whole way in a second: up, or below 0 down. */
   readonly speed: number;
+  /** Has it stand at one of its ends. */
+  stand(end: 0 | 1): void;
   /** Moves it on, if nothing is wrong with what drives it. */
   tick(seconds: number, about: About, isSound?: boolean): void;
 }
@@ -27,6 +29,7 @@ export function createRide(takes: number, starts: 0 | 1 = 0): Ride {
   return {
     get moved() { return moved; },
     get speed() { return speed; },
+    stand(end) { [moved, speed, target, waited, hasBrought] = [end, 0, end, 0, false]; },
     tick(seconds, { isOn, waitsAt, isUnder }, isSound = true) {
       const isAtRest = moved === target;
       if (!isOn) hasBrought = false;

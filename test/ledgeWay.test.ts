@@ -12,6 +12,7 @@ import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { withLedges } from '../src/heist/games/balance';
 import { withLinks } from '../src/heist/links';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { beginsAt } from '../src/heist/watches';
@@ -29,7 +30,10 @@ describe.each([[112, true], [113, false]] as const)('the ledge on Fox’s way, i
   let plan: Plan;
   let beat: Beat;
   let course: Course;
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, seed), seed, true).plan); });
+  let floorPlan: FloorPlan;
+  // A step in each hook, for each has its own time.
+  beforeAll(() => { floorPlan = planFor(settle({}, seed), seed, true).plan; });
+  beforeAll(() => { dressed = dressCastle(floorPlan); });
   beforeAll(() => {
     level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
