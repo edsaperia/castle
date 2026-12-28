@@ -136,6 +136,15 @@ export function measure(level: Level, eye: { x: number; y: number; z: number; ya
 
 /** Walks a way at the walking pace, turning to it as a player would, and measures every picture. */
 export function walkWay(level: Level, points: readonly (readonly [number, number, number])[], camera: FollowCamera): Picture[] {
+  const steps = walkWaySteps(level, points, camera);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** `walkWay` a stretch at a time, for what gives each stretch time of its own, such as a test's hooks: it yields the stretches walked so far after each. */
+export function* walkWaySteps(level: Level, points: readonly (readonly [number, number, number])[], camera: FollowCamera): Generator<number, Picture[]> {
   const pictures: Picture[] = [];
   if (points.length < 2) return pictures;
   let [x, y, z] = points[0];
@@ -172,6 +181,7 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
       pictures.push({ ...shown, isDownhill, turn: (turned * 180) / Math.PI / TICK, slide, at: [x, y, z, yaw], place: seen.place, body: seen.body });
       before = now;
     }
+    yield k;
   }
   return pictures;
 }

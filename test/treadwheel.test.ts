@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { placeByHand } from '../src/castle/features/machines';
 import { DECK } from '../src/castle/entranceStone';
 import { machineSolids, withGateWorks } from '../src/castle/machines/gateWorks';
@@ -18,14 +17,15 @@ import { effectsIn } from '../src/sounds/effects';
 import { startMachine } from '../src/machines/run';
 import { TREADWHEEL, TREADWHEEL_HIGH } from '../src/props/treadwheel';
 import { metres } from '../src/scale';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
 /** Its castles, each made once, in a hook of its own. */
 const made = new Map<number, DressedCastle>();
 const dressed = (seed: number) => made.get(seed)!;
-for (const seed of [3, 5, 9]) beforeAll(() => { made.set(seed, dressCastle(planFor(settle(houndsmoor, seed), seed, true).plan)); }, 60_000);
+for (const seed of [3, 5, 9]) dressedInHooks(settle(houndsmoor, seed), seed, true, (own) => { made.set(seed, own); });
 let without: DressedCastle;
-beforeAll(() => { without = dressCastle(planFor(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true).plan); }, 60_000);
+dressedInHooks(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true, (own) => { without = own; });
 
 describe('the treadwheel in the gate hall', () => {
   it.each([3, 5, 9])('stands clear in castle %i, with nothing on it or hanging in its chains', (seed) => {

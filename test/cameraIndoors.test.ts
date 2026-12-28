@@ -1,8 +1,8 @@
 // The third-person camera on the stairs of a real castle, as playtesters met them: standing at each step's turn of its
 // spiral stairs and looking every way, it is seldom at the eye or right behind the head, and never in the stone.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { createFollowCamera, FOLLOW, freeShare } from '../src/player/followCamera';
 import type { Level } from '../src/player/level';
@@ -11,13 +11,14 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import type { View } from '../src/player/walk';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { isInPicture, spiralsOf, walkSpiral } from './helpers/spiralWalk';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 describe('the camera on the spiral stairs of castle 102', () => {
   let [dressed, level] = [] as unknown as [DressedCastle, Level];
   const eyes: View[] = [];
+  dressedInHooks(settle({}, 102), 102, false, (own) => { dressed = own; });
+  beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
   beforeAll(() => {
-    dressed = dressCastle(planFor(settle({}, 102), 102).plan);
-    level = createMeshLevel(castleSolids(dressed));
     const { plan, cells } = dressed.storeys;
     for (const { kind, bottom } of plan.stairs.filter((stair) => stair.kind === 'spiral').slice(0, 8)) {
       expect(kind).toBe('spiral');
