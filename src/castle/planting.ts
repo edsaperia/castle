@@ -2,8 +2,9 @@
 // slopes it follows: which piece goes where, and all their shapes in one mesh for each material.
 import * as THREE from 'three';
 import type { FloorPlan } from '../floorplan/floorPlan';
-import { fitBench, fitFlowerBed, fitKnot, fitRound, KNOT_PATTERNS, STATUE_FIGURES, type GardenModel } from '../gardenFitting';
+import { fitBench, fitFlowerBed, fitKnot, fitRound, KNOT_PATTERNS, OF_THE_HOUSE, STATUE_FIGURES, type GardenModel } from '../gardenFitting';
 import type { Point } from '../grid/grid';
+import { isInStone } from '../houses';
 import { footingUnder, gardenShapes } from '../props/garden';
 import { hedgeAlong } from '../props/plants';
 import { createRng } from '../rng';
@@ -55,6 +56,8 @@ export function plantGrounds({ plan, grounds, approach, heightAt, chance }: Plan
   const [front] = entrancesOf(plan);
   /** A palace has more, and more formal, gardens. */
   const isPalace = front.kind === 'porch';
+  /** Its statues are of its own house. */
+  const isHoused = isInStone(plan.recipe.house);
   const maker = new MeshMaker();
   const planted: Planted = { meshes: [], plots: [], pieces: [], maze: null, hedges: [] };
   const inPlan = (u: number, v: number) => outOfFrame(front, u, v);
@@ -99,7 +102,7 @@ export function plantGrounds({ plan, grounds, approach, heightAt, chance }: Plan
     const kind = pick(`middle ${name}`, ['Statue', 'Bird bath', 'Urn', 'Sundial', 'Topiary'] as const);
     if (kind === 'Topiary') return topiaryAt(name, at, 0.8);
     const model = fitRound(kind, { width: { Statue: 0.6, 'Bird bath': 0.42, Urn: 0.36, Sundial: 0.5 }[kind], height: 9 });
-    add(model && { ...model, version: Math.floor(chance(`version ${name}`) * 3), ...(kind === 'Statue' && { design: pick(`figure ${name}`, STATUE_FIGURES), isWorn: chance(`worn ${name}`) < 0.25 }) }, at, outwards + Math.PI);
+    add(model && { ...model, version: Math.floor(chance(`version ${name}`) * 3), ...(kind === 'Statue' && (isHoused ? { design: OF_THE_HOUSE } : { design: pick(`figure ${name}`, STATUE_FIGURES), isWorn: chance(`worn ${name}`) < 0.25 })) }, at, outwards + Math.PI);
   };
 
   function plantMaze({ at: [u, v], half: [half] }: Plot) {
@@ -131,7 +134,7 @@ export function plantGrounds({ plan, grounds, approach, heightAt, chance }: Plan
     const facing = Math.atan2(-(front.along[1] * inwards[0] + front.out[1] * inwards[1]), -(front.along[0] * inwards[0] + front.out[0] * inwards[1]));
     const kind = pick('maze middle', ['Basin fountain', 'Statue', 'Tiered fountain'] as const);
     const model = fitRound(kind, { width: kind === 'Statue' ? 0.8 : 1.8, height: 9 });
-    add(model && { ...model, ...(kind === 'Statue' && { design: pick('maze figure', STATUE_FIGURES) }) }, place([middle, middle]), facing);
+    add(model && { ...model, ...(kind === 'Statue' && { design: isHoused ? OF_THE_HOUSE : pick('maze figure', STATUE_FIGURES) }) }, place([middle, middle]), facing);
     if (kind === 'Statue') for (const x of [-0.95, 0.95]) add(fitBench(0.8), place([middle + x, middle]), facing + (x * Math.PI) / 1.9);
     // Roses over the way in.
     const arbour = fitRound('Rose arbour', { width: step - MAZE.thick + 0.06, height: 9 });
