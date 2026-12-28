@@ -19,6 +19,7 @@ import type { Level } from '../player/level';
 import { NAMES } from './crewNames';
 import { BREAK, breakWords, everyBreakLine, findBreak, gameOf, parOf, type Break } from './dogBreaks';
 import { kindOf } from './beats';
+import { everyShiftLine, mayHaveDogsWork } from './dogsPlace';
 import { linesAlong, type Guide } from './guide';
 import { HEIST, ROUNDS } from './measures';
 import { called, type NamedRoom } from './places';
@@ -165,7 +166,7 @@ export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => 
 export function everyLinkLine(): string[] {
   const crew = Object.keys(NAMES) as Beat['who'][];
   const each = (words: (by: Beat['who'], other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).map((other) => words(by, other)));
-  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), ...each(windowWords), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyBreakLine()];
+  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), ...each(windowWords), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
@@ -262,12 +263,15 @@ type Opener = { readonly by: 'passing'; readonly door: LinkDoor } | { readonly b
  * Who opens a door for another, of all who could: Mouse by her own door in it, Dog by breaking a way open, one who goes
  * through one from its barred side anyway, or anybody else who can be sent round to that side. Whoever has had least to do
  * in the plan does it, so that it is not the same one in every heist; and of those who have had as little, the first here.
+ * Where she has sacks to shift for another (dogsPlace.ts), Dog opens a way already, and breaks one only where nobody else can.
+ * Those are laid later, and may yet not be: then somebody else has a door to open, and she has not.
  */
 function openerOf(plan: Plan, { graph, storeys, holes }: Guide, doors?: OwnDoors, castle?: RamCastle): Opener | undefined {
   const others = plan.crew.filter((who) => who !== 'mouse');
   const mouse = plan.crew.includes('mouse') ? findUnbarLink(plan, graph, storeys.plan, doors, holes, ['mouse']) : undefined;
-  const breaks = castle && breakIn(plan, graph, castle);
   const shared = findDoorLink(plan, graph, storeys.plan);
+  const isShifting = (mouse || shared) && mayHaveDogsWork(plan, storeys);
+  const breaks = castle && !isShifting ? breakIn(plan, graph, castle) : undefined;
   const all: { readonly who: Beat['who']; readonly has: () => Opener | undefined }[] = [
     ...(breaks ? [{ who: 'dachshund' as const, has: (): Opener => ({ by: 'ram', breaks }) }] : []),
     ...(mouse ? [{ who: 'mouse' as const, has: (): Opener => ({ by: 'sent', sent: mouse }) }] : []),
@@ -685,13 +689,27 @@ function isTooFar(linked: Plan, plan: Plan, { storeys }: Guide): boolean {
 }
 
 /**
+ * The places that two of them come to, once links have sent somebody elsewhere first: one that they only pass on their way
+ * may be passed in that scene now, and no longer in the one it was asked of.
+ */
+function stillPassed(plan: Plan, graph: NavGraph): Plan {
+  if (!plan.places) return plan;
+  const passes = (i: number, who: Beat['who'], room: string) => plan.beats[i]?.who === who && plan.beats[i].route.path.some((id) => graph.room[id] === room);
+  return { ...plan, places: plan.places.map((place) => ({ ...place, by: place.by.map((one) => {
+    if (one.endsThere || passes(one.beat, one.who, place.room)) return one;
+    const beat = plan.beats.findIndex((_, i) => passes(i, one.who, place.room));
+    return beat < 0 ? one : { ...one, beat };
+  }) })) };
+}
+
+/**
  * The plan with its links: a door to unbar, and a key to take and bring to a locked door, each on the beat that makes it,
  * with the fact it leaves for the beat that needs it. Beats are put in where the plan has none that does it already.
  * `doors` are the castle's own, whose leaves a link's doors are; `isClear` says where by a wall the key can hang and be seen;
  * and Dog can be sent to break a way open only where `castle` is given, for her ram to be laid in.
  */
 export function withLinks(plan: Plan, guide: Guide, doors?: OwnDoors, isClear?: IsClear, window?: OpenWindow, castle?: RamCastle): Plan {
-  return withWindowLink(withKeyLink(withDoorLink(plan, guide, doors, castle), guide, isClear, doors), guide, window);
+  return stillPassed(withWindowLink(withKeyLink(withDoorLink(plan, guide, doors, castle), guide, isClear, doors), guide, window), guide.graph);
 }
 
 /** How much longer Bat's way in is reckoned with the window shut (prising it), how far one of the crew is sent to it, and how near it they come to open it (grid units). */

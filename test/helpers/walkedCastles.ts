@@ -57,6 +57,10 @@ export function checkCameraWalksOf(seeds: readonly number[]) {
       expect(figures.mostlyHidden).toBeLessThan(figures.tight * 0.02);
     });
 
+    it('draws the animal: less than half of it in under a tenth of all pictures, for by doors and walls it was in a third', () => {
+      expect(figuresOf(walks).faint).toBeLessThan(0.1);
+    });
+
     it('neither jumps nor swings: it turns under 90°/s beyond the player in 99% of pictures, jumps in under 0.5%, and crosses sides seldom', () => {
       const figures = figuresOf(walks);
       expect(figures.turn99).toBeLessThan(90);

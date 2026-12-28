@@ -5,6 +5,7 @@ import { CREW_NAMES, type CrewName } from '../heist/ask';
 import { CROWNED, NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { everyBreakLine } from '../heist/dogBreaks';
+import { everyShiftLine } from '../heist/dogsPlace';
 import { clockFace } from '../heist/countdown';
 import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
 import { LOOT } from '../heist/loot';
@@ -70,7 +71,7 @@ function forAnother(beats: readonly Beat[]): string | undefined {
   if (!beat) return undefined;
   const [{ kind, for: forWho, words }] = beat.links!;
   // A way broken open is said as what it is, and not as a door unbarred.
-  const does = kind === 'door' && !everyBreakLine().includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
+  const does = kind === 'door' && ![...everyBreakLine(), ...everyShiftLine()].includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
   return does ? `${NAMES[beat.who]} ${does(forWho)}.` : words;
 }
 

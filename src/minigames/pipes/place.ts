@@ -9,7 +9,7 @@ import type { View } from '../../player/walk';
 import { metres } from '../../scale';
 import type { Spot } from '../minigame';
 import { sightFrom, viewFrom } from '../tug/place';
-import { squareAt } from './course';
+import type { OnSquares } from './turning';
 import { PANEL } from './measures';
 
 export interface PipesPlace {
@@ -103,15 +103,15 @@ function* fountainFrom(own: Part | undefined, level: Level, { at }: Part): Gener
   return best?.view;
 }
 
-/** The square under a place on the picture, seen from `close`. */
-export function squareUnder({ part, close }: PipesPlace, { x, y }: { x: number; y: number }): number | undefined {
+/** Where on the panel a place on the picture is, seen from `close`: in squares from its left and from its foot, and beyond it too. */
+export function onSquares({ part, close }: PipesPlace, { x, y }: { x: number; y: number }): OnSquares {
   const { out, right } = waysOf(part);
   const [dx, dz] = [close.x - part.at.x, close.z - part.at.z];
   // The pipes stand a little out from the wall.
   const far = dx * out.x + dz * out.z - metres(0.19);
   const tall = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / (close.zoom ?? 1);
   const [aside, up] = [dx * right.x + dz * right.z + x * tall * far, close.y - part.at.y + y * tall * far];
-  return squareAt(Math.floor(aside / PANEL.square + PANEL.across / 2), Math.floor(up / PANEL.square + PANEL.up / 2));
+  return { column: aside / PANEL.square + PANEL.across / 2, row: up / PANEL.square + PANEL.up / 2 };
 }
 /** The middle of a square, so far out from the wall. */
 export function onPanel({ at, yaw }: Part, square: number, far: number, aside = 0, up = 0): { x: number; y: number; z: number } {
