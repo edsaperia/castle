@@ -97,6 +97,14 @@ function placeFor(is: RoomFeature, stops: HeistStop[], passedOver = 0, isToMend 
   const fits = free.filter(({ where: { height } }) => heights.includes(height));
   const mender = isToMend ? free.find(({ who, round }) => who === MENDER && round === 1) : undefined;
   const stop = free.find((one) => one.purpose === purpose) ?? mender ?? [...free.filter((one) => !fits.includes(one)), ...fits].at(-1 - passedOver) ?? free.at(-1)!;
+  // Dog's own stop may have been for it: hers has what this one was for, for there is one such room.
+  const hers = stops.find((one) => one !== stop && one.purpose === purpose);
+  if (hers) {
+    const canBe = ONLY_ON[stop.purpose]?.includes(hers.where.height) ?? true;
+    Object.assign(hers, { purpose: canBe ? stop.purpose : 'way', isOnly: canBe && stop.isOnly });
+    if (!canBe || !stop.thing) delete hers.thing;
+    else hers.thing = stop.thing;
+  }
   const thing = things.find((one) => stops.every((other) => other === stop || other.thing !== one)) ?? things[0];
   Object.assign(stop, { purpose, isOnly: true, thing, rank: 'must', where: { ...stop.where, height: stop !== mender && heights.includes(stop.where.height) ? stop.where.height : heights[0] } });
   return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, ...(least ? { least } : {}), rank: 'must' };
