@@ -175,17 +175,26 @@ function addBreakfast(parts: Parts, rng: Rng, count: number, width: number, half
   }
 }
 
+/** How far across a cloth one of its points is, from -1 to 1 of all of them: with one just on the table's edge, or the wood would come through. */
+function overEdge(share: number, points: number, half: number, drop: number): number {
+  const edge = 1 - (HANGS * 2) / points;
+  const far = Math.abs(share);
+  return Math.sign(share) * (far <= edge + 1e-6 ? (far / edge) * half : half + ((far - edge) / (1 - edge)) * drop);
+}
+/** So many of its rows of points hang down at each side. */
+const HANGS = 4;
+
 /** A dust sheet over a table that nobody will sit at until spring: it hangs down all round in folds, and lies over whatever was left standing. */
 function addSheet(parts: Parts, rng: Rng, width: number, half: number): void {
   const [w, drop] = [width / 2 + metres(0.02), metres(0.46)];
   const l = half + metres(0.02);
   const lumps = Math.max(2, Math.round(half / 0.45));
   const under = Array.from({ length: lumps }, (_, k) => ({ x: (rng() - 0.5) * width * 0.35, z: (((k + 0.5) / lumps) * 2 - 1) * half * 0.86, high: metres(0.09 + rng() * 0.14), wide: metres(0.1 + rng() * 0.07) }));
-  const [across, along] = [20, Math.max(24, Math.ceil((l + drop) * 26))];
+  const [across, along] = [20, 2 * Math.max(12, Math.ceil((l + drop) * 13))];
   const cloth = new THREE.PlaneGeometry(1, 1, across, along);
   const place = cloth.getAttribute('position');
   for (let i = 0; i < place.count; i++) {
-    const [s, t] = [place.getX(i) * 2 * (w + drop), place.getY(i) * 2 * (l + drop)];
+    const [s, t] = [overEdge(place.getX(i) * 2, across, w, drop), overEdge(place.getY(i) * 2, along, l, drop)];
     const [overX, overZ] = [Math.max(0, Math.abs(s) - w), Math.max(0, Math.abs(t) - l)];
     const down = Math.max(overX, overZ);
     // Further out the lower it hangs, in folds.
