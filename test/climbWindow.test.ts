@@ -158,7 +158,7 @@ describe('the wall under the open window', () => {
 // at all, and Fox went in over the outer wall, 286 m from his first stop.
 describe.each([['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
   let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
-  beforeAll(() => { planned = planFor(settle(castleNamed(id)!.recipe, seed), seed, true); });
+  beforeAll(() => { planned = planFor(settle({ ...castleNamed(id)!.recipe, crossings: 0 }, seed), seed, true); });
   beforeAll(() => { dressed = dressCastle(planned.plan); });
 
   it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {

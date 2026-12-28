@@ -162,11 +162,13 @@ function stairwellFor(stops: HeistStop[], hasLift = false): CriticalPlace {
 /**
  * The same place for two of the crew, one after the other: a stop of each, of which one is for it already if any is. They are at
  * one height, or one of them comes up from the ground for it, or stays there. The first is Dog if it can be, and the second has what there is to
- * take, so that no round is left with nothing. The second can be played by whoever has been sprung.
+ * take, so that no round is left with nothing. The second can be played by whoever has been sprung. Where there is a mill, Dog is one of
+ * them only if she has another stop for that.
  */
-function sharedPlaceFor(is: RoomFeature, stops: HeistStop[]): CriticalPlace | undefined {
+function sharedPlaceFor(is: RoomFeature, stops: HeistStop[], hasMill = false): CriticalPlace | undefined {
   const { purpose, heights, least, things } = GRAND[is];
-  const free = stops.filter((stop) => !stop.wayIn && !SET.has(stop.purpose) && ['ground', 'low'].includes(stop.where.height));
+  const isMiller = hasMill && stops.filter(({ who, wayIn, playedBy, purpose }) => who === 'dachshund' && !wayIn && !playedBy && !SET.has(purpose)).length < 2;
+  const free = stops.filter((stop) => !(isMiller && stop.who === 'dachshund') && !stop.wayIn && !SET.has(stop.purpose) && ['ground', 'low'].includes(stop.where.height));
   // Where they are at two, the higher that the feature may be at: nobody who came in high up goes down to the ground for it.
   const heightOf = (first: HeistStop, second: HeistStop) => (first.where.height === second.where.height ? first.where.height : heights[0]);
   const canBeAt = ({ who, where }: HeistStop, height: Height) => where.height === height || height !== 'ground' || WAY_IN[who].height === 'ground';
@@ -295,7 +297,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
   // From the climbing tower one comes down to the wall-walk. The first stop is on that floor, and not up another stair.
   const first = stops.find(({ who, wayIn }) => who === 'fox' && !wayIn);
   if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
-  const grand = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops, hasLift)] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0, isToMend, hasMill)];
+  const grand = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops, hasLift)] : [(passedOver === null ? sharedPlaceFor(feature, stops, hasMill) : undefined) ?? placeFor(feature, stops, passedOver ?? 0, isToMend, hasMill)];
   const waysNow = () => crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => {
@@ -309,11 +311,13 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
   const mill = hasMill ? millFor(stops, grand) : undefined;
   const places = crossingsIn(stops, waysNow(), crossings, [...grand, ...(mill ? [mill] : [])]);
   if (mill) {
+    // One that is in the grand feature, or where two of them cross, stays there.
+    const isAtPlace = (id: string) => places.some(({ by }) => by.some((use) => 'at' in use && use.at === id));
     // With a mill the ground floor is full: another stop there may be given up, and a small mill has no space for its chest. No round has all that it has to take down there.
     for (const round of new Set(stops.flatMap((stop) => stop.round ?? []))) {
       const own = stops.filter((stop) => stop.round === round);
       if (own.some(({ thing, where }) => thing && where.height !== 'ground')) continue;
-      const other = own.find(({ thing, where, purpose }) => !thing && where.height !== 'ground' && !['dungeon', 'crown room'].includes(purpose));
+      const other = own.find(({ id, thing, where, purpose }) => !thing && where.height !== 'ground' && !['dungeon', 'crown room'].includes(purpose) && !isAtPlace(id));
       const canBe = (purpose: StopPurpose, height: Height) => THINGS[purpose] && (ONLY_ON[purpose]?.includes(height) ?? true) && stops.every((stop) => stop.purpose !== purpose && stop.thing !== THINGS[purpose]);
       const purpose = other && (THINGS[other.purpose] && stops.every(({ thing }) => thing !== THINGS[other.purpose]) ? other.purpose : ROUNDS.flatMap(({ rooms }) => rooms).find((one) => canBe(one, other.where.height)));
       if (other && purpose) Object.assign(other, { purpose, isOnly: true, thing: THINGS[purpose] });

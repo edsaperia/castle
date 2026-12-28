@@ -11,17 +11,28 @@ import { readRecipe } from '../src/recipe/recipe';
 const { recipe } = castleNamed('bearbridge')!;
 
 describe('the heist of Bearbridge', () => {
-  it('has one stop in the hall over the river, which is never Dog’s, for she has the mill, and something to take in every round', () => {
+  it('has a stop in the hall over the river, or two of the crew’s, and Dog’s in the mill besides, and something to take in every round', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const ask = heistRecipe(settle(recipe, seed), seed).criticalRoute!;
       const stops = ask.stops as readonly HeistStop[];
       expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
-      const [hall, ...more] = stops.filter(({ purpose }) => purpose === 'great hall');
-      expect(more, `seed ${seed}`).toEqual([]);
-      expect(hall, `seed ${seed}`).toMatchObject({ where: { height: 'low' }, rank: 'must', isOnly: true });
-      expect(hall.who).not.toBe('dachshund');
-      expect(ask.places!.map(({ is }) => is), `seed ${seed}`).toEqual(['hall over water', 'mill']);
+      const halls = stops.filter(({ purpose }) => purpose === 'great hall');
+      expect(halls.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
+      expect(halls.length, `seed ${seed}`).toBeLessThanOrEqual(2);
+      expect(new Set(halls.map(({ who }) => who)).size).toBe(halls.length);
+      for (const hall of halls) expect(hall, `seed ${seed}`).toMatchObject({ where: { height: 'low' }, rank: 'must', isOnly: true });
+      const place = ask.places!.find(({ is }) => is === 'hall over water')!;
+      expect(place.by.map((use) => ('at' in use ? use.at : '')).sort()).toEqual(halls.map(({ id }) => id).sort());
+      const mills = stops.filter(({ purpose }) => purpose === 'mill');
+      expect(mills.map(({ who }) => who), `seed ${seed}`).toEqual(['dachshund']);
       for (const round of [1, 2, 3]) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
+    }
+  });
+
+  it('leaves Dog’s one stop to the mill, where nobody is asked to cross', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const stops = heistRecipe({ ...settle(recipe, seed), crossings: 0 }, seed).criticalRoute!.stops;
+      expect(stops.filter(({ purpose }) => purpose === 'great hall').map(({ who }) => who), `seed ${seed}`).not.toContain('dachshund');
     }
   });
 
@@ -35,7 +46,7 @@ describe('the heist of Bearbridge', () => {
 describe('the hall over the river', () => {
   it.each([1, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 19])('stands in castle %i on the first floor there is over it, two storeys high, with nine cells or more over the water, and the mill stands beside', (seed) => {
     const { plan } = planFor(settle(recipe, seed), seed, true);
-    const [hall, mill] = plan.critical!.places!;
+    const [hall, mill] = (['hall over water', 'mill'] as const).map((is) => plan.critical!.places!.find(({ asked }) => asked.is === is)!);
     if (!hall.given || !mill.given) throw new Error('not given');
     const room = plan.rooms.find(({ id }) => id === hall.rooms[0])!;
     expect([room.purpose, room.floor]).toEqual(['great hall', 2]);
