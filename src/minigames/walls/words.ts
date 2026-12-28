@@ -29,7 +29,7 @@ export function saysNow(run: WallsRun): string | undefined {
   if (isHeldOn) return 'Let go, then point the way.';
   if (shown !== undefined) return 'The one with the light in it.';
   if (isTold) return wayIn(forks, isBehind);
-  if (doing === 'goes' && lost.get(from) === 'nose' && to === way[way.indexOf(from) + 1] && happenings.some((one) => one.kind === 'chosen' && one.node === from && time - one.at < SAID_FOR)) return 'Good boy.';
+  if (doing === 'goes' && lost.get(from) === 'nose' && to === way[way.indexOf(from) + 1] && happenings.some((one) => one.kind === 'chosen' && one.node === from && time - one.at < SAID_FOR)) return 'Good girl.';
   if (latest('turns')) return 'Round we go.';
   if (doing === 'chooses') return `${options.map(({ name }) => name).join(' or ').replace(/^./, (first) => first.toUpperCase())}?`;
   return undefined;

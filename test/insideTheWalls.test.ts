@@ -186,7 +186,7 @@ describe('Dog’s nose', () => {
   // The way goes on from 1 straight up to 2, with the hall on its right side there, and from 2 to the right, to 3, with rooms on both sides.
   const withDog: Maze = { ...maze, hasDog: true, beside: [{ from: 1, to: 2, rooms: [{ room: 'hall', cell: '0,0', out: [1, 0] }] }] };
 
-  it('is in at a crack of the right way on from a fork, and he stands outside it, facing the wall', () => {
+  it('is in at a crack of the right way on from a fork, and she stands outside it, facing the wall', () => {
     const nose = noseBy(withDog, open)!;
     expect([nose.fork, nose.next, nose.room, nose.into[0]]).toEqual([1, 2, 'hall', -1]);
     // On the side of the way, and beyond the fork.
@@ -195,7 +195,7 @@ describe('Dog’s nose', () => {
     expect(nose.stands).toEqual([expect.closeTo(NOSE.outs[0], 9), nose.at[1]]);
   });
 
-  it('is nowhere without him, nor where he has no space, nor behind a corner', () => {
+  it('is nowhere without her, nor where she has no space, nor behind a corner', () => {
     expect(noseBy({ ...withDog, hasDog: false }, open)).toBeUndefined();
     expect(noseBy(withDog, { ...open, nearest: () => ({ distance: 0, dx: 0, dz: 0 }) })).toBeUndefined();
     // At 2 the way turns right: a room on the near side of it is behind the corner, and one on the far side is not.
@@ -215,22 +215,22 @@ describe('Dog’s nose', () => {
   });
 
   it('is there only where that leaves a room for whoever goes by, if there is one for either', () => {
-    // The hall beside both: he would take the only room there is.
+    // The hall beside both: Dog would take the only room there is.
     const both: Maze = { ...withDog, beside: [...maze.beside, ...withDog.beside] };
     expect(whoIsOutside(both, open, 2)).toMatchObject({ boots: [{ between: [0, 1] }, { between: [1, 2] }] });
     expect(whoIsOutside(both, open, 2).nose).toBeUndefined();
-    // With another room beside the way before, each has his own.
+    // With another room beside the way before, each has a room.
     const apart = whoIsOutside({ ...both, beside: [{ from: 0, to: 1, rooms: [{ room: 'study', cell: '0,0', out: [1, 0] }] }, ...withDog.beside] }, open, 2);
     expect([apart.nose?.room, apart.boots.map(({ between }) => between)]).toEqual(['hall', [[0, 1]]]);
-    // And where nobody could go by at all, he is there.
+    // And where nobody could go by at all, she is there.
     const narrow: Level = { ...open, surfaceBelow: (x) => (Math.abs(x - NOSE.outs[0]) < 1e-6 ? 0 : undefined) };
     expect(whoIsOutside(withDog, narrow, 2)).toMatchObject({ boots: [], nose: { fork: 1 } });
   });
 
-  it('has him told he is a good boy, once she has gone by it the right way', () => {
+  it('has Dog told she is a good girl, once Mouse has gone by it the right way', () => {
     const nose = noseBy(withDog, open)!;
     const tick = (run: WallsRun, seconds: number, asked: object) => { for (let i = 0; i < Math.round(seconds * 60); i++) run.tick(1 / 60, { ...NOTHING_ASKED, ...asked }); };
-    for (const [asked, says] of [[{ up: 1 }, 'Good boy.'], [{ right: -1 }, undefined]] as const) {
+    for (const [asked, says] of [[{ up: 1 }, 'Good girl.'], [{ right: -1 }, undefined]] as const) {
       const run = startWalls(withDog, false, [], nose);
       for (let i = 0; i < 900 && run.doing !== 'chooses'; i++) run.tick(1 / 60, { ...NOTHING_ASKED, up: 1 });
       tick(run, 0.1, {});

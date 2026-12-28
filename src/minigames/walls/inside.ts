@@ -39,7 +39,7 @@ export function forksFrom(maze: Ways, lost: ReadonlyMap<number, Lost>, from: num
   const path = pathTo(maze, from, to);
   return turnsFrom(maze, from, to).map((turn, i) => {
     const thing = lost.get(forks[i]);
-    // His nose is seen from the way there, and not from a wrong one.
+    // Dog's nose is seen from the way there, and not from a wrong one.
     const isSeen = thing !== 'nose' || path[path.indexOf(forks[i]) - 1] === maze.way[maze.way.indexOf(forks[i]) - 1];
     return isSeen ? { turn, thing } : { turn };
   });
@@ -122,7 +122,7 @@ export function guardAt(boots: Boots, base: number, { share, isListening }: Outs
   };
 }
 
-/** Dog's nose, in at a crack of the right way on from the last fork: where that is in the wall, and where he stands outside. */
+/** Dog's nose, in at a crack of the right way on from the last fork: where that is in the wall, and where she stands outside. */
 export interface Nose { readonly room: string; readonly fork: number; readonly next: number; readonly at: Point; /** Into the wall. */ readonly into: Point; readonly stands: Point }
 /** Every place for it, at the last fork first: by then she has the way to remember as well. */
 export function* nosesBy(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow'>): Generator<Nose> {
@@ -161,7 +161,7 @@ export function* nosesBy(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelo
   }
 }
 
-/** Who is outside: those who go by, and Dog where he keeps none of them from it. */
+/** Who is outside: those who go by, and Dog where she keeps none of them from it. */
 export function whoIsOutside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow'>, most: number): { readonly boots: readonly Boots[]; readonly nose?: Nose } {
   const all = bootsBeside(maze, level, most);
   const tried = new Set<string>();

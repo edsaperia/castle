@@ -105,7 +105,7 @@ function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, 
       shape.upright(on(s), on(middle - half), low, high);
       shape.upright(on(middle - half), on(middle + half), low, low + CRACK.low);
       shape.upright(on(middle - half), on(middle + half), low + CRACK.high, high);
-      // He fills his own, and no light comes by it.
+      // Dog fills her own, and no light comes by it.
       if (middle !== its) glows.push({ at: on(middle), into: [-out[0], -out[1]], half, a, b });
       s = middle + half;
     }
@@ -210,7 +210,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
     thing.scale.setScalar(metres(1));
   }
 
-  // Dog's nose, in at his crack.
+  // Dog's nose, in at her crack.
   const snout = nose && new THREE.Group();
   if (snout) {
     const shape = keep(dogsNose());
@@ -224,7 +224,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   }
   if (snout && nose) {
     snout.position.set(nose.at[0], base + metres(0.17), -nose.at[1]);
-    // Turned to the fork, for he has smelt her.
+    // Turned to the fork, for she has smelt Mouse.
     const [fx, fy] = nodes[nose.fork].at;
     const far = Math.hypot(fx - nose.at[0], fy - nose.at[1]);
     const [dx, dy] = [nose.into[0] * 0.75 + (fx - nose.at[0]) / far, nose.into[1] * 0.75 + (fy - nose.at[1]) / far];

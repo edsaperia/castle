@@ -10,7 +10,7 @@ export const walls: HeistGame = {
   harder: [[1], [2, 1], [3, 2, 1]],
   *place({ dressed, level, graph }, { round, seed, room, beat, along, beats = [] }) {
     if (!graph) return undefined;
-    // Dog can wait by the way only if he is in the castle by then, and free: a scene of his has come before.
+    // Dog can wait by the way only if she is in the castle by then, and free: a scene of hers has come before.
     const hasDog = beats.slice(0, Math.max(0, beats.indexOf(beat))).some(({ who }) => who === 'dachshund');
     if (along) {
       // In and out by the holes that were made for it, and by no others.

@@ -24,7 +24,7 @@ export const LONG = { least: metres(7), most: metres(14), each: metres(7) } as c
 
 /** Half as wide as the way is, how high it is, and how high her eyes are on all fours. */
 export const BORE = { half: metres(0.2), high: metres(0.8), eye: metres(0.25) } as const;
-/** Dog, outside by a fork, with his nose in at a crack of the right way: so far along that, stood so far out from the middle of the wall, the first that is free, with so much space; and seen no further round than this from where Mouse has to choose. */
+/** Dog, outside by a fork, with her nose in at a crack of the right way: so far along that, stood so far out from the middle of the wall, the first that is free, with so much space; and seen no further round than this from where Mouse has to choose. */
 export const NOSE = { along: [metres(0.7), metres(0.55), metres(0.45), metres(0.36), metres(0.28), metres(0.9)], /** It comes so far in from the side of the way. */ pokes: metres(0.2), outs: [metres(1.05), metres(0.9), metres(1.25)], wide: metres(0.2), seen: 0.85 } as const;
 /** Beams across the way: how high their undersides are, how thick, about how far apart, clear of the corners by so much, and from how far off she ducks and how low. */
 export const BEAM = { under: metres(0.33), thick: metres(0.1), each: metres(2.4), end: metres(0.9), ducks: metres(0.55), low: metres(0.07) } as const;
