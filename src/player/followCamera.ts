@@ -183,6 +183,10 @@ export interface FollowCamera {
   follow(eye: View, seconds: number, isAiming?: boolean, isPeeking?: boolean, kept?: readonly Kept[]): FollowView;
   /** How far aside of the way the player faces it looks for want of room, to the left; 0 on a spiral stair, where the steps lead. */
   readonly looksAside: number;
+  /** How far the picture looks aside of the way they face for any reason, that of a spiral stair too. */
+  readonly turned: number;
+  /** On a spiral stair, which way the player is to go, where that is known: 1 up, -1 down. The picture keeps to that side. */
+  on?: 1 | -1;
   /** The same, for the player to be turned by as they push the stick: the way it looks is theirs from then on, and the picture stays as it is. */
   takeAside(): number;
 }
@@ -443,6 +447,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
 
   return {
     get looksAside() { return isWinding ? 0 : swing ?? 0; },
+    get turned() { return swing ?? 0; },
+    on: undefined,
     takeAside() {
       const by = isWinding ? 0 : swing ?? 0;
       if (by === 0) return 0;
@@ -452,7 +458,7 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     },
     follow(own, seconds, isAiming = false, isPeeking = false, kept = []) {
       const spiral = level.cast && spiralUnder(whole, { x: own.x, y: own.y - EYE_HEIGHT, z: own.z });
-      const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0) : 0;
+      const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0, this.on) : 0;
       sinceAside += seconds;
       const turnedBy = lastFaced === undefined ? 0 : Math.atan2(Math.sin(own.yaw - lastFaced), Math.cos(own.yaw - lastFaced));
       if (Math.abs(turnedBy) > 1e-3) turnedTo = Math.sign(turnedBy);
@@ -553,7 +559,9 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       // Turned aside on the steps, to the wall or to the newel, they go down as steeply; only looking back up them do they not.
       const steepness = Math.hypot(rises.x, rises.z);
       const along = steepness > 0 ? (Math.sin(own.yaw) * rises.x + Math.cos(own.yaw) * rises.z) / steepness : 0;
-      const falls = steepness * Math.min(1, Math.max(0, (along + 0.3) / 0.6));
+      // Where down is the way, the picture is of the steps down for anyone who does not look back up them.
+      const isDown = spiral !== undefined && this.on === -1 && along > -0.8;
+      const falls = steepness * (isDown ? 1 : Math.min(1, Math.max(0, (along + 0.3) / 0.6)));
       const share = Math.min(1, Math.max(0, (falls - FOLLOW.downhill.from) / (FOLLOW.downhill.whole - FOLLOW.downhill.from)));
       const steep = Math.min(FOLLOW.downhill.most, Math.atan(Math.max(0, falls))) * share * share * (3 - 2 * share) * Math.min(1, Math.max(0, (FOLLOW.downhill.fall - falls) / 0.5));
       downhill = steep - (steep - downhill) * FOLLOW.downhill.eases ** seconds;
