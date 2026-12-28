@@ -37,7 +37,7 @@ export function createSluiceView({ group, carried, litAt }: MinigameStage, place
       const river = phase === 'tells' ? Math.ceil(through * (run.isFeint ? 2 : 3)) : phase === 'pulls' ? 3 : phase === 'rages' ? Math.ceil(through * 4) : phase === 'heaves all' ? 4 : 0;
       const rows: SpotRow[] = [];
       if (dug !== undefined) rows.push({ at: her, up: metres(1.25), lit: Math.floor(charge * SPOTS + 1e-6), colour: 'gold', count: SPOTS });
-      if (river > 0) rows.push({ at: place.at, up: metres(1.6), lit: river, colour: 'red', count: isLast ? 4 : 3 });
+      if (river > 0) rows.push({ at: place.at, up: metres(1.25), lit: river, colour: 'red', count: isLast ? 4 : 3 });
       strain.draw(rows, yaw, time);
       if ((phase === 'pulls' || phase === 'heaves all') && time - (dust.at(-1)?.at ?? -1) > 0.05) { const { x, y, z } = inFrom({ at: her, out: place.out }, 0, Math.sin(time * 80) * metres(0.2)); dust.push({ x, y, z, at: time }); }
       while (dust.length > PUFFS || (dust.length && time - dust[0].at > PUFF_LASTS)) dust.shift();
