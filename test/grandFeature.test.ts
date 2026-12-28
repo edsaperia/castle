@@ -6,6 +6,8 @@ import { climbWindowOf, dressCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import type { HeistStop } from '../src/heist/ask';
+import { answerCritical } from '../src/floorplan/criticalAnswer';
+import { createTopology } from '../src/topology/createTopology';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
@@ -25,7 +27,7 @@ describe('the heist of a castle with a feasting hall', () => {
       const [{ id, who, where: { height }, thing, rank }] = halls;
       expect({ thing, rank }).toEqual({ thing: 'Salt cellar', rank: 'must' });
       expect(['ground', 'low']).toContain(height);
-      expect(ask.places).toEqual([{ id: 'feature', is: 'great hall', by: [{ who, at: id }], where: { height }, least: { squares: [3, 5], high: 2 }, rank: 'must' }]);
+      expect(ask.places).toEqual([{ id: 'feature', is: 'great hall', by: [{ who, at: id }], where: { height }, least: { high: 2 }, rank: 'must' }]);
     }
   });
 
@@ -140,4 +142,60 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.includes(way[inside].cell) && between.includes(way[inside - 1].cell))!;
     expect(2 * Math.hypot(source!.at.x - (ax + bx) / 2, -source!.at.z - (ay + by) / 2)).toBeGreaterThan(8);
   });
+});
+
+it.each([['belfry-crag', 6], ['houndsmoor', 2], ['goosemere', 1]].flatMap(([id, high]) => [1, 2, 3, 4].map((seed) => [id, seed, high] as [string, number, number])))('answers that the feature is there, and how high it is: %s, seed %i', (id, seed, high) => {
+  const place = heistPlan(id, seed).critical!.places!.find(({ asked }) => asked.id === 'feature')!;
+  if (!place.given) throw new Error(place.why);
+  expect(place.offers.high).toBe(high);
+});
+
+describe.each([['owlscar', 3, 5], ['foxhall', 5, 7]] as const)('the heist of a castle with an open stairwell: %s', (id, least, most) => {
+  it('has somebody go up it or down between two of their own stops, and not whoever begins a later round, at any seed', () => {
+    const { recipe } = castleNamed(id)!;
+    for (let seed = 1; seed <= 100; seed++) {
+      const ask = heistRecipe(settle(recipe, seed), seed).criticalRoute!;
+      expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
+      const stops = ask.stops as readonly HeistStop[];
+      const [{ is, by: [use], rank }] = ask.places!;
+      if (!('from' in use)) throw new Error('nobody goes through it');
+      expect([is, rank]).toEqual(['stairwell', 'must']);
+      const own = stops.filter(({ who }) => who === use.who).map((stop) => stop.id);
+      expect(own.indexOf(use.to), `seed ${seed}`).toBe(own.indexOf(use.from) + 1);
+      // Whoever begins a later round goes on from where the last one ended, which may be anywhere.
+      const { round } = stops.find((stop) => stop.id === use.to)!;
+      if (round! > 1) expect(stops.find((stop) => stop.round === round)!.id, `seed ${seed}`).not.toBe(use.to);
+      for (const one of [1, 2, 3]) expect(stops.some((stop) => stop.round === one && stop.thing), `seed ${seed}, round ${one}`).toBe(true);
+    }
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('has their way lead by every one of its landings: seed %i', (seed) => {
+    const plan = heistPlan(id, seed);
+    const [place] = plan.critical!.places!;
+    if (!place.given) throw new Error(place.why);
+    const [well] = plan.stairwells;
+    expect(well.to - well.from + 1).toBeGreaterThanOrEqual(least);
+    expect(well.to - well.from + 1).toBeLessThanOrEqual(most);
+    expect(place.rooms.map((room) => plan.rooms.find((one) => one.id === room)!.floor)).toEqual(Array.from({ length: well.to - well.from + 1 }, (_, i) => well.from + i));
+    const [use] = place.asked.by;
+    const way = plan.critical!.ways.find(({ asked }) => 'from' in use && asked.from === use.from && asked.to === use.to)!;
+    expect(way.given && place.rooms.every((room) => way.rooms.includes(room))).toBe(true);
+    expect(place.offers).toMatchObject({ cells: 9, squares: [3, 3], high: well.to - well.from + 1 });
+  });
+});
+
+it('Foxhall has its two great towers within its two rings, and its heist all its rooms', () => {
+  const plan = heistPlan('foxhall', 5);
+  expect(plan.towers).toHaveLength(2);
+  expect(plan.critical!.stops.filter(({ given, asked }) => !given && !asked.wayIn)).toEqual([]);
+});
+
+it('says that a stairwell is not there for somebody whose way goes elsewhere', () => {
+  const plan = heistPlan('foxhall', 5);
+  const asked = plan.recipe.criticalRoute!;
+  const [place] = asked.places!;
+  const other = asked.ways.find((way) => plan.critical!.ways.some((one) => one.given && one.asked.from === way.from && one.asked.to === way.to && !(plan.critical!.places![0] as { rooms: string[] }).rooms.some((room) => one.rooms.includes(room))))!;
+  const who = asked.stops.find(({ id }) => id === other.from)!.who;
+  const wrong = { ...asked, places: [{ ...place, by: [{ who, from: other.from, to: other.to }] }] };
+  expect(answerCritical(plan, wrong, createTopology(plan.recipe, plan.seed), new Map()).places![0]).toMatchObject({ given: false });
 });

@@ -245,13 +245,16 @@ function onPicture(sin: number, cos: number, ps: number, pc: number, tan: number
   return ahead <= 0.05 ? [0, undefined] : [right / ahead / tan, up / ahead / tan];
 }
 
+/** A floor to be seen whole: `square` is how large its squares are, if not the push's own. */
+export interface SeenFloor extends Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'> { readonly square?: number }
+
 /** What a picture of the floor must hold: every corner of every square, and the dog and the crates on the far row. */
-export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>): Vec[] {
-  const { width, height, origin, away, right, open } = floor;
+export function cornersOf(floor: SeenFloor): Vec[] {
+  const { width, height, origin, away, right, open, square: size = SQUARE } = floor;
   const point = (column: number, row: number, up = 0) => ({
-    x: origin.x + (right.x * column + away.x * row) * SQUARE,
+    x: origin.x + (right.x * column + away.x * row) * size,
     y: origin.y + up,
-    z: origin.z + (right.z * column + away.z * row) * SQUARE,
+    z: origin.z + (right.z * column + away.z * row) * size,
   });
   const corners: Vec[] = [];
   for (let square = 0; square < open.length; square++) {
@@ -269,7 +272,7 @@ export function cornersOf(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
  * and the thumbs: of the pitches it may have, the one whose shallowest square is deepest. With the lid off, nothing is in
  * the way and no ceiling is over it.
  */
-export function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, also: readonly Vec[] = []): View {
+export function cameraFor(floor: SeenFloor, also: readonly Vec[] = []): View {
   let best: { view: View; depth: number } | undefined;
   for (const degrees of LOOKS_DOWN) {
     const view = cameraAt(floor, (degrees * Math.PI) / 180, also);
@@ -280,8 +283,8 @@ export function cameraFor(floor: Pick<PushFloor, 'width' | 'height' | 'origin' |
 }
 
 /** As near as it can be, looking down so steeply. */
-function cameraAt(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' | 'right' | 'open'>, down: number, also: readonly Vec[]): View {
-  const { width, height, origin, away, right } = floor;
+function cameraAt(floor: SeenFloor, down: number, also: readonly Vec[]): View {
+  const { width, height, origin, away, right, square = SQUARE } = floor;
   const corners = [...cornersOf(floor), ...also];
   const yaw = Math.atan2(-away.x, -away.z);
   // Back along the way it looks.
@@ -289,7 +292,7 @@ function cameraAt(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' 
   let best: { far: number; room: number; eye: Vec } | undefined;
   for (let shift = -1.5; shift <= 1.5001; shift += 0.1) {
     const [column, row] = [(width - 1) / 2, (height - 1) / 2 + shift];
-    const aim = { x: origin.x + (right.x * column + away.x * row) * SQUARE, y: origin.y, z: origin.z + (right.z * column + away.z * row) * SQUARE };
+    const aim = { x: origin.x + (right.x * column + away.x * row) * square, y: origin.y, z: origin.z + (right.z * column + away.z * row) * square };
     // Further off, the floor is smaller in the picture, so the nearest distance at which it fits is found by halving.
     const from = (far: number) => ({ x: aim.x - back.x * far, y: aim.y + back.y * far, z: aim.z - back.z * far, zoom: NARROW });
     let [near, far] = [0.5, FURTHEST];
@@ -303,17 +306,17 @@ function cameraAt(floor: Pick<PushFloor, 'width' | 'height' | 'origin' | 'away' 
     const room = roomInPicture(eye, yaw, -down, corners);
     if (!best || far < best.far - 0.02 || (far < best.far + 0.02 && room > best.room)) best = { far, room, eye };
   }
-  const middle = { x: origin.x + (right.x * (width - 1) / 2 + away.x * (height - 1) / 2) * SQUARE, z: origin.z + (right.z * (width - 1) / 2 + away.z * (height - 1) / 2) * SQUARE };
+  const middle = { x: origin.x + (right.x * (width - 1) / 2 + away.x * (height - 1) / 2) * square, z: origin.z + (right.z * (width - 1) / 2 + away.z * (height - 1) / 2) * square };
   return { ...best!.eye, yaw, pitch: -down, sightFrom: { x: middle.x, y: origin.y + INSIDE, z: middle.z } };
 }
 
 /** How deep the shallowest square is on the picture, as a share of its whole height: from its near edge to its far one, through its middle. */
-export function shallowest(eye: View, floor: Pick<PushFloor, 'width' | 'origin' | 'away' | 'right' | 'open'>): number {
-  const { width, origin, away, right, open } = floor;
+export function shallowest(eye: View, floor: Omit<SeenFloor, 'height'>): number {
+  const { width, origin, away, right, open, square: size = SQUARE } = floor;
   const tan = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / (eye.zoom ?? 1);
   const [sin, cos, ps, pc] = [Math.sin(eye.yaw), Math.cos(eye.yaw), Math.sin(eye.pitch), Math.cos(eye.pitch)];
   const high = (column: number, row: number) => {
-    const [x, z] = [origin.x + (right.x * column + away.x * row) * SQUARE, origin.z + (right.z * column + away.z * row) * SQUARE];
+    const [x, z] = [origin.x + (right.x * column + away.x * row) * size, origin.z + (right.z * column + away.z * row) * size];
     return onPicture(sin, cos, ps, pc, tan, x - eye.x, origin.y - eye.y, z - eye.z)[1] ?? 0;
   };
   let least = Infinity;

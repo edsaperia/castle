@@ -7,8 +7,8 @@ const EASES = { goes: 0.9, rests: 0.5 } as const;
 /** No step is longer than this, so that a slow phone sees the same. */
 const STEP = 0.05;
 
-/** `there`: a part with ends has come to its far one. `back`: to its near one. */
-export type MachineTold = 'goes' | 'rests' | 'mended' | 'fails' | 'there' | 'back';
+/** `there`: a part with ends has come to its far one. `back`: to its near one. `rings`: a bell was struck. */
+export type MachineTold = 'goes' | 'rests' | 'mended' | 'fails' | 'there' | 'back' | 'rings';
 export interface MachineHappening { readonly kind: MachineTold; readonly part: string; /** Counted from 1 since the castle was made: a listener keeps the last it has heard. */ readonly number: number }
 
 export interface MachineRun {
@@ -23,12 +23,18 @@ export interface MachineRun {
   /** Puts a part right, and all that waits on it begins, one after another. */
   mend(id: string): void;
   fail(id: string, fault: Fault): void;
+  /** Puts what a part has moved to so much: a clock's hands to an hour. */
+  put(id: string, moved: number): void;
+  /** Strikes a bell, whoever does it: its clock, or somebody who swings from it. */
+  ring(id: string): void;
+  /** Seconds since it was last struck: Infinity if it never was. */
+  rungAgo(id: string): number;
   tick(seconds: number): void;
   /** The last 32 things that happened. */
   readonly happenings: readonly MachineHappening[];
 }
 
-interface Going { readonly part: Part; fault?: Fault; isGoing: boolean; /** Seconds it has been about to change. */ waits: number; speed: number; moved: number; /** For one that goes to and fro: whether it is on its way back, and for how long it still waits. */ isBack: boolean; rests: number }
+interface Going { readonly part: Part; fault?: Fault; isGoing: boolean; /** Seconds it has been about to change. */ waits: number; speed: number; moved: number; /** For one that goes to and fro: whether it is on its way back, and for how long it still waits. */ isBack: boolean; rests: number; rung: number }
 
 /** A machine as one finds it: whatever nothing stops has been going all along. */
 export function startMachine(machine: Machine): MachineRun {
@@ -37,7 +43,7 @@ export function startMachine(machine: Machine): MachineRun {
     const isGoing = !part.fault && (part.by ?? []).every((one) => all.get(one)!.isGoing);
     const isToAndFro = part.rests !== undefined;
     const moved = part.starts ?? (part.ends && isGoing && !isToAndFro ? 1 : 0);
-    all.set(part.id, { part, fault: part.fault, isGoing, waits: 0, isBack: false, rests: 0, speed: isGoing && !(part.ends && moved >= 1) ? 1 : 0, moved });
+    all.set(part.id, { part, fault: part.fault, isGoing, waits: 0, isBack: false, rests: 0, speed: isGoing && !(part.ends && moved >= 1) ? 1 : 0, moved, rung: Infinity });
   }
   const of = (id: string): Going => {
     const own = all.get(id);
@@ -51,6 +57,7 @@ export function startMachine(machine: Machine): MachineRun {
   function step(seconds: number) {
     for (const own of all.values()) {
       const { part } = own;
+      own.rung += seconds;
       const wants = !own.fault && (part.by ?? []).every((one) => all.get(one)!.isGoing);
       // What is itself at fault stops at once; what it drove, one after another.
       if (wants === own.isGoing) own.waits = 0;
@@ -93,6 +100,9 @@ export function startMachine(machine: Machine): MachineRun {
       if (!own.fault) tell('fails', id);
       own.fault = fault;
     },
+    put(id, moved) { of(id).moved = moved; },
+    ring(id) { of(id).rung = 0; tell('rings', id); },
+    rungAgo: (id) => of(id).rung,
     tick(seconds) {
       for (let left = seconds; left > 1e-9; left -= STEP) step(Math.min(STEP, left));
     },

@@ -299,15 +299,16 @@ while (await page.evaluate(() => (window as any).castleChecks.heist.clock.state)
 await skipChange(page);
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
-// Blown, they scramble out; with nothing carried out, the table is bare, and that is said.
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^Blown in round 1, and away with nothing\. The time ran out\.$/);
-assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
+// Blown, it was never tried: nothing is added up, but where it fell apart is said.
+assert.equal(await page.textContent('.tavern-outcome h2'), 'So. Instead…');
+assert.match((await page.textContent('.tavern-deeds p'))!, /^That one fell apart /);
+assert.equal(await page.locator('.tavern-outcome li').count(), 0);
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');
-await page.tap('.tavern-outcome button:has-text("Plan another")');
+await page.tap('.tavern-outcome button:has-text("What did we do instead?")');
 await until('table');
 await page.waitForFunction((seed: string) => { const now = document.querySelector('.by-plan .tavern-now')?.textContent; return now && /^Seed \d+$/.test(now) && now !== `Seed ${seed}`; }, seed, limit);
-step('blown, the table is bare; *Plan another* draws another castle on it');
+step('blown, they are still at the table, with a new sheet; *What did we do instead?* draws another castle on it');
 assert.deepEqual(errors, []);
 await browser.close();
 await new Promise((done) => server.httpServer.close(done));

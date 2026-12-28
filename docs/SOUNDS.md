@@ -47,6 +47,20 @@ In the glide, with sounds from the others until it has its own:
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
 
+In Fox's three games, with sounds from the others until they have their own:
+
+| Sound | When |
+|---|---|
+| A lid rings, armour clinks | the bank shot: a bolt off a shield, a note higher at each one |
+| A rope cut, a sack lands, a bell | what the bolt gets to; on stone, it strikes stone |
+| A deep breath in and out | the steady paw: the sleeper's, as his hook heaves |
+| Armour clinks, high | the ring touches the hook |
+| The heart, a guard's mutter | he is near to stirring; he stirs |
+| A rope creaks | the sweep: a lantern turns back at the end of its swing |
+| A leap, paws catch | a dash, and where it lands |
+| *Who's there?* | Fox is in the light |
+| A clean spring | by a whisker, in all three |
+
 In the drop, with sounds from the others until it has its own:
 
 | Sound | When |
@@ -68,6 +82,8 @@ At Mouse's lock, with sounds from the others until it has its own:
 | A bolt on stone, soft | a piece slides back |
 | The bow winds, the hook bites, the sack lands | the bolt goes back, and its clunk |
 | A board creaks, three times | the door |
+
+Mouse's other games borrow in the same way until they have sounds of their own (each one's `sounds.ts`): on the trap floor a click for every false stone that is heard; at the puzzle box a click for every square a bolt goes over, and a knock where it is stopped; at the clockwork its ticking, the louder the more of it turns; at the recipe a note for every bottle that is right, higher for one in its place.
 
 In the shot:
 

@@ -8,10 +8,11 @@ import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
 import { CROWNED, NAMES } from './crewNames';
 import { thingName } from './beats/pickUp';
-import { linesAlong, type Guide } from './guide';
+import { linesAlong, sideWords, type Guide } from './guide';
 import { LOOT } from './loot';
 import { HEIST } from './measures';
 import { routeTo } from './route';
+import { WHY_NOT } from './scenes/wentWrong';
 import { crewAfter, type Beat, type Plan, type WayOut } from './plan';
 
 
@@ -91,6 +92,9 @@ export function outAct(outBy: string, side: string, isAtEnd: boolean): string {
   return isAtEnd ? 'stop here, and away' : `${what} ${side}; stop there, and away`;
 }
 
+/** Each of those there is, for whoever records them. */
+export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'the way you came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
+
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
  * your left: the door, into a room. Then: out by the gate; or deeper, to the chapel."
@@ -144,18 +148,18 @@ function roomBefore(graph: NavGraph, path: readonly number[]): string | undefine
 
 /** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
 export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
-  if (friend && isBlown) return `Blown in round ${roundsDone}, but ${NAMES[friend]} is out.`;
+  if (isBlown) return WHY_NOT;
   if (friend && roundsDone < rounds) return `Out after round ${roundsDone} of ${rounds}, with ${NAMES[friend]}.`;
-  if (isBlown) return out.length ? `Blown in round ${roundsDone}, but not empty-handed.` : `Blown in round ${roundsDone}, and away with nothing.`;
   if (roundsDone >= rounds) return CROWNED;
   return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
 }
 
 /** What was got away with, and what was left: for the end of a heist. */
 export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
+  if (isBlown) return WHY_NOT;
   const things = out.length ? `${listed(out)}, worth ${worth(out)}` : '';
   const away = `away with ${friend ? `${NAMES[friend]}${things && `, and ${things}`}` : things || 'nothing'}`;
-  const how = isBlown ? `Blown in round ${roundsDone}, but ${away}` : roundsDone >= rounds ? `${CROWNED} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
+  const how = roundsDone >= rounds ? `${CROWNED} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
   return `${how}.${behind}`;
 }

@@ -20,6 +20,10 @@ A material from the library has it already. To show a library material's picture
 
 A new surface made of separate stones says which pixel belongs to which in `pieces`, and is named in `VARIED` in `library.ts`.
 
+## Copper
+
+`src/materials/copper.ts`, for pipes, tanks, flues, pans, weights and gutters. Up its picture it goes from polished copper to plain, to brown in the hollows, to verdigris, and back again, so whoever shapes a thing says how each part has worn: `worn(0)` is a bright edge, about 0.25 plain, 0.5 brown, and over 0.6 green. `addCopper` in `src/props/copperWork.ts` works that out from the way each part faces, and from where it is `wet`: `wetAt` greens the joints one gives it, with runs below them. The polished edge gives off a very little light, to be followed across a dark room.
+
 ## Measured
 
 `test/repetition.test.ts` reads each material's own shader and compares the tones at 500 places with those a whole number of repeats away: 1 is the same again, 0 is nothing in common. Every surface measured 1.00 before. What is left close by is the joints, which stay where they are.

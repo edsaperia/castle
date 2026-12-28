@@ -1,5 +1,5 @@
 // What is said while a friend is led off: who, what matters just now, and how it went.
-import type { CrewName } from '../../heist/ask';
+import { CREW_NAMES, type CrewName } from '../../heist/ask';
 import { NAMES } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { BonkRun } from './bonk';
@@ -8,6 +8,9 @@ const SAID_FOR = 2;
 
 /** `friend` is whoever is in his grip, where that is known. Fox is the one who tells it. */
 export const taskOf = (friend: CrewName | undefined): string => `He’s got ${!friend ? 'your friend' : friend === 'fox' ? 'me' : NAMES[friend]}. Up behind him, and bonk.`;
+
+/** Each task there is, for whoever records them. */
+export const everyTask = (): string[] => CREW_NAMES.map(taskOf);
 
 export function saysNow(run: BonkRun): string | undefined {
   const { happenings, time, guard, canBonk, isFreed } = run;
