@@ -5,7 +5,6 @@ import { isRoom, type Storeys } from '../castle/storeys';
 import type { LaidCells } from '../minigames/push/cellsOnPage';
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
-import { dogArchesFor } from './dogArches';
 import { dogsWorkIn } from './dogsWork';
 import { HEIST } from './measures';
 import type { Plan } from './plan';
@@ -17,8 +16,8 @@ export const WAY_CLEAR = 'way clear';
 export const GRILLE_UP = 'grille up';
 
 export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, names: ReadonlyMap<string, NamedRoom>): Plan {
-  // Only where the castle was laid out for it: a heist that asked for crossings, or a castle and seed found for it.
-  if (!(storeys.plan.recipe.crossings > 0) && !dogArchesFor(storeys.plan.recipe, plan.seed).length) return plan;
+  // Only where the castle was laid out for it: a heist that asked for crossings, as the campaign's four large castles do.
+  if (!(storeys.plan.recipe.crossings > 0)) return plan;
   const work = dogsWorkIn(plan, storeys, graph);
   if (!work) return plan;
   const beats = [...plan.beats];
