@@ -25,7 +25,7 @@ const NAMES: Record<string, string> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', 
 const CRIES: Record<string, string> = { fox: 'Evening', mouse: 'Mind the bottles', bat: 'Unhand me', dachshund: 'Put me down' };
 const THANKS: Record<string, string> = { fox: 'But thank you', mouse: 'You came back for me', bat: 'I had a plan', dachshund: 'About time' };
 /** What Fox says of the first slip, or of the second (src/heist/scenes/wentWrong.ts). */
-const BACKUPS = [1, 2].flatMap((nth) => [0, 1, 2].map((seed) => backupWords(seed, nth)));
+const BACKUPS = [1, 2].flatMap((nth) => [0, 1, 2, 3].map((seed) => backupWords(seed, nth)));
 const step = (text: string) => console.log(`ok  ${text}`);
 
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -120,13 +120,14 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
     for (let i = 1; await page.evaluate(() => (window as any).castleChecks.scenes.part === 'plan'); i++) { await page.waitForTimeout(700); await picture(`plan-${i}`); }
     await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, { timeout: 60_000 });
     const told: string[] = await page.evaluate(() => (window as any).lines);
-    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.includes(line)), [...told].join(' / '));
+    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.some((words) => line.startsWith(words!)) && / springs? (me|Mouse|Bat|Dog) from the dungeon\.$/.test(line)), [...told].join(' / '));
     await until('!heist.isCutting');
     assert.equal(await animal(), rescuer);
     assert.equal(await read('heist.plan.beats[heist.clock.beat].isBackup'), true);
     assert.equal(await read('heist.clock.beat'), own);
     await page.waitForTimeout(800);
     await picture('sets-out');
+    assert.match(await page.textContent('#heist .heist-clock') as string, /To the dungeon.*, to let (me|Mouse|Bat|Dog) out/);
     const by = await read<string>('heist.plan.beats[heist.clock.beat].friend.by');
     const walk = await read<number>('heist.plan.beats[heist.clock.beat].route.length * 2');
     step(`${how}: "${[...told].join(' ')}" The ${rescuer} is ${Math.round(walk)} m from the cell, with ${Math.round(await read<number>('heist.left')) - 6000} s: "${await read('heist.stage')}"`);
@@ -149,6 +150,9 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
       if (await read('minigames.isPlaying')) {
         await page.waitForTimeout(1500);
         await picture(by);
+        // What to do is not under the countdown.
+        const [words, clock] = await Promise.all(['#minigame-now', '#heist-countdown'].map((one) => page.locator(one).boundingBox()));
+        assert.ok(words && clock && (words.x + words.width <= clock.x || words.y >= clock.y + clock.height), `${JSON.stringify(words)} under ${JSON.stringify(clock)}`);
         await openCell(page);
       } else if (!await read('heist.isCutting')) {
         await page.evaluate((by: string) => {
@@ -181,7 +185,7 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   const back = await read<number>(`heist.plan.beats[${now}].route.length * 2`) / 1.4;
   assert.ok(has - back < left, `${left} s left at the cut, ${has} s now, and ${back} s to walk`);
   await page.waitForTimeout(1500);
-  if (isBonked) await picture('free');
+  await picture(isBonked ? 'free' : 'goes-on');
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
   const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. So ${NAMES[rescuer]} comes up behind him, and bonk.`), their(THANKS[who])];

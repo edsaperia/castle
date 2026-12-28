@@ -106,12 +106,23 @@ const countdownClear = await page.evaluate(() => {
 assert.deepEqual(countdownClear, [], 'the countdown clear of the cog, the stick, the buttons and the words');
 step(`the countdown shows as the first scene starts, with what it adds: "${face}"`);
 // A phone locked in the middle of a scene: the one long picture when it is opened again does not spend the countdown.
+// Where a scene begins in those seconds its time is added, which would hide what the picture spent: then it is locked again.
 const locked = await page.evaluate(async () => {
   const { heist } = (window as any).castleChecks;
-  const [left, until] = [heist.left, performance.now() + 6000];
-  while (performance.now() < until);
-  await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
-  return left - heist.left;
+  let isAdded = false;
+  const note = ({ detail }: any) => { isAdded ||= Boolean(detail.added); };
+  addEventListener('heist-countdown', note);
+  for (let tries = 0; tries < 4; tries++) {
+    isAdded = false;
+    const [left, until] = [heist.left, performance.now() + 6000];
+    while (performance.now() < until);
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    if (!isAdded) {
+      removeEventListener('heist-countdown', note);
+      return left - heist.left;
+    }
+  }
+  return NaN;
 });
 assert.ok(locked > 0 && locked < 4, `6 s with no pictures took ${locked} s off the countdown`);
 step(`6 s with no pictures, as on a locked phone, take ${locked.toFixed(1)} s off the countdown`);
@@ -421,7 +432,7 @@ for (let i = 0; i < count; i++) {
     assert.equal(await solid(), true, 'the door is solid while it is shut');
     const goal = await heist<string>(`heist.plan.beats[${i}].links.map(({ words }) => words).join(' ')`);
     assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
-    // In the door's room, a step or two back from it and out of reach, facing it: the line is only "We unbar the door."
+    // In the door's room, a step or two back from it and out of reach, facing it: the line is which door, "We unbar the door to …"
     const [x, y, z] = link.door.at;
     const near = { x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) };
     await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
@@ -432,7 +443,7 @@ for (let i = 0; i < count; i++) {
       await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
       await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
     }
-    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'We unbar the door.', null, { timeout: 10_000 }).catch(async (error: unknown) => {
+    await page.waitForFunction(() => /^We unbar the door( to .+)?\.$/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 }).catch(async (error: unknown) => {
       console.log('near the door:', JSON.stringify(await page.evaluate(() => { const { heist, minigames, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, beat: heist.clock.beat, state: heist.clock.state, kind: heist.plan.beats[heist.clock.beat].kind, game: minigames.isPlaying, cutting: heist.isCutting, player: player() }; })));
       throw error;
     });
@@ -443,6 +454,12 @@ for (let i = 0; i < count; i++) {
     }
     // Up to it on its barred side, within reach, as the way there comes: whether sent to it or going through it.
     await placeAt({ x: x + link.door.out[0] * 0.36, y: z, z: -(y + link.door.out[1] * 0.36) }, Math.atan2(link.door.out[0], -link.door.out[1]));
+    // It does not open by itself: the bar is taken hold of, and lifted for as long as the button is held.
+    await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, { timeout: 10_000 });
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.minigames.playing.meterName), 'Bar');
+    await page.waitForTimeout(600);
+    assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${i} && door.lock !== 'key').share`), 0, 'not open until the bar is lifted');
+    await playOut(page);
     await page.waitForFunction((i: number) => (window as any).castleChecks.heist.doors.find(({ door }: { door: { by: number; lock?: string } }) => door.by === i && door.lock !== 'key').share === 1, i, { timeout: 10_000 });
     await placeAt(end);
     assert.equal(await solid(), false, 'the door is open, and not in the way');
@@ -538,7 +555,7 @@ for (let i = 0; i < count; i++) {
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
 assert.ok(links.length >= 1, 'a link on the way');
-step(`a link: the door shut, barred and solid until it is unbarred from its side, then open: "${links[0]}"`);
+step(`a link: the door shut, barred and solid until its bar is lifted, held, from its side, then open: "${links[0]}"`);
 assert.match(keyTaken, /^(I take|(Mouse|Bat|Dog) takes) a key, so that (I|Mouse|Bat|Dog) can open a door\.$/);
 assert.ok(keyDoorOpened, 'the locked door opened with its key');
 if (await heist<boolean>('heist.plan.darks !== undefined')) {
@@ -728,14 +745,14 @@ const openSeed = async (seed: number) => {
   await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 };
 await openSeed(19);
-// Before they set out: the fox faces into the castle, and the door to take is off to one side, 52 degrees to the right by
-// the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
+// Before they set out: the fox faces into the castle, and the door to take is off to one side, some 60 degrees to the
+// right by the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
 // edge-on, and nobody finds such a door by "straight ahead" (#371).
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
 assert.match(asTheyStand, /^The door [^,.:]*on the right/);
-await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 0.9); });
+await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
 step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
