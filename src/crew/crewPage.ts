@@ -165,7 +165,7 @@ function draw(size?: readonly [number, number], nearer = 1) {
     figure.apply(motion.pose());
     friend?.figure.place(0, up, -metres(HUG_APART / 2), Math.PI, 0);
     friend?.figure.apply(friend.motion.pose());
-    for (const one of friend ? [figure, friend.figure] : [figure]) one.object.traverse((part) => { if (part instanceof THREE.SkinnedMesh) part.material = isDark ? shape : one.material; });
+    for (const one of friend ? [figure, friend.figure] : [figure]) one.object.traverse((part) => { if (part instanceof THREE.SkinnedMesh && !(part.parent instanceof THREE.SkinnedMesh)) part.material = isDark ? shape : one.material; });
     // What it has thrown is gone.
     if (pose.set === 'swung') thing.visible = true;
     if (pose.set === 'thing' || pose.set === 'table' || pose.set === 'underneath') { const { doing, holds } = pose.at(time); thing.visible = doing?.isCarrying === true || holds === true; }

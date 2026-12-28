@@ -46,6 +46,8 @@ export function modelGeometry(model: Model): THREE.BufferGeometry {
 
   const [position, normal, colour, uv] = [3, 3, 3, 2].map((size) => new Float32Array(count * size));
   const [index, weight] = [new Uint16Array(count * 4), new Float32Array(count * 4)];
+  const outward = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) smooth[place[triangles[i]]].toArray(outward, i * 3);
   const own = new THREE.Vector3();
   for (let i = 0; i < count; i++) {
     const [corner, face] = [triangles[i], Math.floor(i / 3)];
@@ -60,6 +62,7 @@ export function modelGeometry(model: Model): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+  geometry.setAttribute('outward', new THREE.BufferAttribute(outward, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geometry.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
@@ -135,6 +138,17 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
   leaning.add(bones.root);
   mesh.bind(new THREE.Skeleton(all));
   mesh.frustumCulled = false;
+  if (location.search.includes('outline')) {
+    const ink = new THREE.MeshBasicMaterial({ color: 0x150d10, side: THREE.BackSide });
+    ink.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 outward;').replace('#include <begin_vertex>', 'vec3 transformed = position + outward * 0.0075;');
+    };
+    const line = new THREE.SkinnedMesh(geometry, ink);
+    line.bind(mesh.skeleton, mesh.bindMatrix);
+    line.morphTargetInfluences = mesh.morphTargetInfluences;
+    line.frustumCulled = false;
+    mesh.add(line);
+  }
   mesh.scale.setScalar(1 / METRES_PER_UNIT);
   const influence = new Map(model.shapes.map(({ name }, i) => [name, i]));
 
