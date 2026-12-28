@@ -1,5 +1,6 @@
 // What is heard of Dog's push (docs/SOUNDS.md), from what happens in it, with sounds there are already: steps, a crate
 // scraping and thudding into place, a plate's clunk and a rising note for each held, and a cheer at the end. Plain data.
+import { againSounds } from '../again';
 import { createRng } from '../../rng';
 import { TREADS, type HeardAt } from '../../sounds/ears';
 import { grilleUp, type PushKind, type PushRun } from './run';
@@ -36,8 +37,7 @@ export function createPushEars(run: PushRun, hasGrille = false): (animal: string
         add('stone lands', 0.8, 0.6);
         add('clean spring', 1, RISES[Math.min(held() - 1, RISES.length - 1)]);
       },
-      again: () => add('breath out', 0.7),
-      undo: () => add('put down', 0.5, 0.9),
+      ...againSounds(add, 0.5),
       done: () => add('clean spring', 1.2, 2),
     };
     for (const { kind, number } of run.happenings) if (number > told) SOUNDS[kind]?.();

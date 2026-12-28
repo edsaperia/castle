@@ -148,17 +148,22 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
 }
 
 /** The signs for the ways of a heist's plan. The same castle and ways always give the same ones. A fork where none can be seen by the right way out has none. */
-export function signsFor(dressed: DressedCastle, guide: Guide, level: Partial<Rays>, routes: readonly PlanRoute[], seed: number): Sign[] {
-  if (!level.cast) return [];
+export const signsFor = (dressed: DressedCastle, guide: Guide, level: Partial<Rays>, routes: readonly PlanRoute[], seed: number): Sign[] =>
+  signsAt(dressed, guide, level, routes.flatMap((route) => turningsOf(guide, route)).filter(({ isPlain }) => !isPlain), seed);
+
+/** The signs for some forks, with those that hang already, which stay as they are. */
+export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Rays>, turnings: readonly Turning[], seed: number, had: readonly Sign[] = []): Sign[] {
+  if (!level.cast) return [...had];
   const rays = level as Rays;
-  const signs: Sign[] = [];
+  const signs: Sign[] = [...had];
   const hung: Hung[] = [
     ...propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter(({ model }) => AGAINST_WALLS.has(models[model].kind)).map(({ at: [x, y, z], model }) => ({ x, y: z + models[model].length / 2, z: -y, clear: WITH_SHIELDS.has(models[model].kind) ? FROM_ARMS : Math.max(CLEAR, (models[model].width + SIGN.width) / 2 + 0.05) }))),
     // A suit of armour that can be knocked over is not in the stone, and would hide what hangs behind it: its breast and its helm.
     ...propsOf(dressed).flatMap(({ props: { pieces } }) => pieces.filter(({ isLoose }) => isLoose).flatMap(({ at: [x, y, z] }) => [0.45, 0.85].map((up) => ({ x, y: z + up, z: -y, clear: BEHIND_LOOSE })))),
+    ...had.map(({ at }) => ({ ...at, clear: CLEAR })),
     ...dressed.lamps.filter(({ kind }) => kind === 'Wall torch').map(({ at: [x, y, z] }) => ({ x, y: z, z: -y, clear: CLEAR })),
   ];
-  const forks = routes.flatMap((route) => turningsOf(guide, route)).filter(({ room, isPlain }) => !isPlain && isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room)));
+  const forks = turnings.filter(({ room }) => isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room)));
   const isSame = (a: Pick<Exit, 'x' | 'y' | 'to'>, b: Exit) => a.to === b.to && Math.hypot(a.x - b.x, a.y - b.y) < 0.1;
   const hang = ({ room, floor, spot }: Turning, exit: Exit, isNamed: boolean) => {
     const here = signs.filter((sign) => sign.room === room && sign.floor === floor);

@@ -45,7 +45,5 @@ export const REPEAT = 0.05;
 export const FALLS = { first: 0.46, share: 0.9, least: 0.2 } as const;
 /** She gets up from a ram so long after, in seconds. */
 export const RECOVERS = 0.35;
-/** After so many times the par, what to do next is shown. */
-export const HELP_AFTER = 2;
 /** She is let through for so long before it is over. */
 export const PROUD = 3;

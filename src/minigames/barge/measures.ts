@@ -38,7 +38,5 @@ export const STOPS = { jar: 0.06 } as const;
 export const RECOVERS = { thud: 0.3, spent: 0.14 } as const;
 /** Something is hit so far before the middle of its square, in squares. */
 export const REACH = 0.55;
-/** After so many times the par, the next charge is shown, so that nobody is stuck for good. */
-export const HELP_AFTER = 2;
 /** She stands proud for so long before it is over. */
 export const PROUD = 3;

@@ -23,7 +23,7 @@ export type EffectName =
   | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'bonk' | 'guard snores' | 'thunder'
   | HouseSound
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
-export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain';
+export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain' | 'millstones';
 
 /** Something of every sound of the houses' own. */
 export const mapped = <T>(of: (own: (typeof HOUSE_SOUNDS)[HouseSound]) => T): Record<HouseSound, T> => Object.fromEntries(Object.entries(HOUSE_SOUNDS).map(([name, own]) => [name, of(own)])) as Record<HouseSound, T>;
@@ -45,6 +45,8 @@ export const EFFECT_RATE = 24000;
 export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readonly rate: number }>> = {
   fire: { seconds: 17, rate: 24000 }, torch: { seconds: 7, rate: 12000 }, wind: { seconds: 21, rate: 8000 },
   rain: { seconds: 9, rate: 24000 }, river: { seconds: 13, rate: 16000 }, lapping: { seconds: 19, rate: 8000 }, sea: { seconds: 34, rate: 12000 }, fountain: { seconds: 8, rate: 24000 },
+  // Four turns of the stones, about as fast as the river turns them.
+  millstones: { seconds: 14, rate: 8000 },
 };
 /** Those with nothing high in them are made at a lower rate, for a phone's memory. */
 const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, 'guard snores': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
@@ -617,6 +619,17 @@ export function loop(name: LoopName): Float32Array {
           foam += size * (since < 2.5 ? 0 : Math.min(1, (since - 2.5) / 0.5) * Math.exp(-(since - 2.5) / 2.2));
         }
         return low(x) * body + high(x) * 0.5 * foam + far(x) * 0.35;
+      });
+    });
+  }
+  if (name === 'millstones') {
+    // Stone on stone: a deep grumble that comes and goes once a turn, where the upper one rides a little high, and the grit under it.
+    return goesRound(seconds, rate, (length) => {
+      const [deep, body, grit, waver] = [lowPass(rate, 95), bandPass(rate, 210, 0.9), bandPass(rate, 1300, 0.7), wander(rate, 5, rng)];
+      return Float32Array.from({ length }, (_, k) => {
+        const [x, turn] = [noise(rng), (k / rate / 3.5) * 2 * Math.PI];
+        const rides = 0.68 + 0.24 * Math.sin(turn) + 0.08 * Math.sin(turn * 3 + 1);
+        return (deep(x) * 1.6 + body(x) * 0.7 * (0.8 + 0.2 * waver())) * rides + grit(x) * 0.09 * rides * rides;
       });
     });
   }

@@ -24,7 +24,7 @@ export interface CampaignHeist {
   /** Whether the heist that is over won the castle, by its verdict. Nothing is kept by asking. */
   isWon(): boolean;
   /** What came of it, with its stars, which are kept; and what can be done now. */
-  home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; choose(): void }[] };
+  home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; note?: string; choose(): void }[] };
 }
 
 /** The way back to the map in the cog's panel, before *New castle*. */
@@ -69,7 +69,7 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
       const verdict = verdictNow();
       if (!verdict) return { told, choices: [{ label: 'Try again: another castle', choose: another }, { label: 'Back to the map', choose: toMap }] };
       // A plan that was blown was never tried: no stars are lost by it, nor shown.
-      if (page.heist().end?.kind === 'blown') return { told: { ...told, deeds: [...(told.deeds ?? []), ...(verdict.next ? [verdict.next] : [])] }, choices: [{ label: INSTEAD_OF_THAT, choose: another }, { label: 'Back to the map', choose: toMap }] };
+      if (page.heist().end?.kind === 'blown') return { told: { ...told, deeds: [...(told.deeds ?? []), ...(verdict.next ? [verdict.next] : [])] }, choices: [{ ...INSTEAD_OF_THAT, choose: another }, { label: 'Back to the map', choose: toMap }] };
       const opened = record.won(castle.id, verdict.stars);
       const own = { ...told, words: `${castle.name} ${verdict.isWon ? 'is won' : 'is not won'}. ${told.words}`, stars: { count: verdict.stars, next: verdict.next } };
       const again = { label: verdict.isWon ? 'Once more' : 'Try again: another castle', choose: another };

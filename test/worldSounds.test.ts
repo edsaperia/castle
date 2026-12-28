@@ -79,6 +79,7 @@ describe('what a phone has to hold', () => {
     const sky = { hour: 12, season: 'summer', weather: 'clear' } as const;
     expect(loopsFor({ sky, waters: none })).toEqual(['fire', 'torch', 'wind']);
     expect(loopsFor({ sky: { ...sky, weather: 'storm' }, waters: { ...none, still: some, fountain: some } })).toEqual(['fire', 'torch', 'wind', 'rain', 'lapping', 'fountain']);
+    expect(loopsFor({ sky, waters: none, stones: [{ x: 0, y: 0, z: 0, room: 'mill' }] })).toEqual(['fire', 'torch', 'wind', 'millstones']);
     for (const name of loopsFor({ sky: { ...sky, weather: 'rain' }, waters: { river: some, still: some, sea: some, fountain: some } })) expect(LOOPS).toHaveProperty(name);
   });
 
@@ -112,6 +113,14 @@ describe('water and weather', () => {
     expect(middle('rain')).toBeGreaterThan(middle('fountain'));
     for (const name of ['rain', 'river', 'fountain'] as const) expect(swings(name), name).toBeLessThan(6);
     for (const name of ['sea', 'lapping'] as const) expect(swings(name), name).toBeGreaterThan(9);
+  });
+
+  it('is millstones deeper than a river, louder once in every turn', () => {
+    expect(middle('millstones')).toBeLessThan(middle('river'));
+    // The upper stone rides high in the first half of each of its four turns, and low in the second.
+    const [own, half] = [loop('millstones'), (LOOPS.millstones.rate * 3.5) / 2];
+    const [high, low] = [0, 1].map((k) => rms(Float32Array.from([0, 1, 2, 3].flatMap((turn) => [...own.slice((turn * 2 + k) * half, (turn * 2 + k + 1) * half)]))));
+    expect(20 * Math.log10(high / low)).toBeGreaterThan(3);
   });
 
   it('is rain in the rain and harder in a storm, and none in the snow', () => {

@@ -9,7 +9,7 @@ import { nameRooms, type NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { DEFAULT_RECIPE } from '../src/recipe/recipe';
-import { outcomeOf, theCastle, whoDoesWhat } from '../src/tavern/briefing';
+import { CLOCK_LINE, itsMachines, outcomeOf, theCastle, whoDoesWhat } from '../src/tavern/briefing';
 
 const room = (id: string, name: string, isOnly = true) => ({ room: id, name, isOnly, short: name, isOnlyShort: isOnly }) as NamedRoom;
 const NAMES = new Map([room('a', 'library'), room('b', 'guard room', false), room('c', 'crown room')].map((one) => [one.room, one]));
@@ -35,6 +35,10 @@ describe('the briefing', () => {
       { who: 'bat', words: 'You fly in, high up, and wait. There may yet be need of you.' },
       { words: 'About three minutes for all of it. 20 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.' },
     ]);
+  });
+
+  it('tells of a clock where there is one', () => {
+    expect([itsMachines([{ name: 'clock' }]), itsMachines([{ name: 'treadwheel' }])]).toEqual([[{ words: CLOCK_LINE }], []]);
   });
 
   describe('for a real castle’s heist', () => {
@@ -82,7 +86,7 @@ describe('how it went', () => {
   });
 
   it('adds nothing up for a plan that was blown, for it was thought of and not tried', () => {
-    const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one fell apart round about the chapel.'], isBlown: true };
+    const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one ran out of time round about the chapel.'], isBlown: true };
     expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'So. Instead…', beats: [], deeds: story.deeds });
   });
 

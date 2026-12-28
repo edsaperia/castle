@@ -55,6 +55,7 @@ h1 {
 
 #timeline .walk { background: #4a6b8a; }
 #timeline .pick-up { background: #8a5a3c; }
+#timeline .unbar { background: #5f7a3a; }
 
 #beats li {
   margin-bottom: 10px;

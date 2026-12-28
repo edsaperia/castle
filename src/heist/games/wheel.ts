@@ -8,8 +8,8 @@ export const wheel: HeistGame = {
   name: 'wheel',
   who: 'dachshund',
   harder: [[1], [2], [3]],
-  *place({ dressed }, { room, beat: { where } }) {
-    const laid = room === where.room ? wheelIn(dressed, room) : undefined;
+  *place({ dressed }, { room, beat: { kind, where } }) {
+    const laid = kind === 'walk' && room === where.room ? wheelIn(dressed, room) : undefined;
     return laid && { par: PAR, task: TASK, laid, opens: { words: FOR_US, at: laid.gate } };
   },
 };

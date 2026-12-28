@@ -118,6 +118,20 @@ describe('past the guards', () => {
     expect(run.time - from).toBeLessThan(5);
   });
 
+  it('says that he has seen something once he has, whether or not he heard it first', () => {
+    const run = startEvade(watch, castle.level);
+    while (run.isLooking) run.tick(TICK, STILL);
+    const [{ x, y, z }] = run.guards;
+    const said = new Set<string | undefined>();
+    // Right behind the player, so that he turns their way.
+    run.noise({ x: 2 * run.player.x - x, y, z: 2 * run.player.z - z }, 99);
+    while (run.heldFor === undefined && run.time < 20) {
+      said.add(saysNow(run));
+      run.tick(TICK, { ...STILL, up: 1 });
+    }
+    expect([...said].filter((one) => one?.startsWith('He’s'))).toEqual(['He’s heard something. Don’t be there when he looks!', 'He’s seen something. Out of his light!']);
+  });
+
   it('has something to wait for: whoever walks straight on once they can is seen', () => {
     for (const wait of [0, 0.7, 1.4]) expect(walkOn(wait).happenings.map(({ kind }) => kind), `after ${wait} s`).toContain('unsure');
   });
@@ -194,6 +208,21 @@ describe('past the guards', () => {
     }
   });
 
+  it('lets nobody hear who runs while something louder is heard, such as the castle’s bells', () => {
+    /** Behind his back, running away from him, at eight moments of his round: in how many he notices. */
+    const noticed = (isUnderNoise: () => boolean) => Array.from({ length: 8 }, (_, k) => {
+      const begins = watch.begins + (k * watch.period) / 8;
+      const { x, y, z, yaw } = poseAt(watch.guards[0], begins + EVADE.looksFor);
+      const run = startEvade({ ...watch, begins, start: { x: x + Math.sin(yaw) * 0.9, y, z: z + Math.cos(yaw) * 0.9 } }, castle.level, undefined, undefined, isUnderNoise);
+      while (run.isLooking) run.tick(TICK, STILL);
+      for (const until = run.time + 1.5; run.time < until && !run.result;) run.tick(TICK, { ...STILL, up: -1, fast: true });
+      return run.happenings.some(({ kind }) => kind === 'unsure');
+    }).filter(Boolean).length;
+    expect(noticed(() => false)).toBe(8);
+    // He still has eyes: twice he turns round and sees them.
+    expect(noticed(() => true)).toBe(2);
+  });
+
   it('has the guards wait while one of them is unsure, so that their rounds stay as they were learnt', () => {
     const run = blunder();
     const unsure = run.happenings.find(({ kind }) => kind === 'unsure')!;
@@ -220,6 +249,8 @@ describe('past the guards', () => {
     run.noise(at, 5);
     while (run.time < 3) run.tick(TICK, STILL);
     expect(run.guards[0].state).toBe('searching');
+    // Nobody has been seen: to be out of his light is not the point.
+    expect(saysNow(run)).toBe('He’s heard something. Don’t be there when he looks!');
     const looks = run.guards[0].yaw + run.guards[0].head!;
     expect(Math.cos(looks - Math.atan2(x - at.x, z - at.z))).toBeGreaterThan(0.95);
     while (run.time < 8) run.tick(TICK, STILL);
@@ -249,7 +280,8 @@ describe('past the guards', () => {
     expect(taskOf(watch, 'the kitchen', 'on your left')).toBe('Past the guard, unseen, and out by the doorway on your left, to the kitchen.');
     const { exit } = watch;
     const seen = (yaw: number) => wayOutOf(watch, { x: exit.x, z: exit.z + 4, yaw });
-    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['ahead', 'behind you', 'on your left', 'on your right']);
+    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['straight ahead', 'behind you', 'on your left', 'on your right']);
+    expect([seen(-0.5), seen(0.5)]).toEqual(['ahead on your left', 'ahead on your right']);
     const [post] = watch.guards[0].posts;
     expect(habitOf(watch, [{ words: 'the window', x: post.x, y: -post.z }])).toBe('He always stops by the window.');
     // Two of them, and nobody could tell which.
@@ -263,6 +295,7 @@ describe('past the guards', () => {
     const run = blunder();
     while (run.heldFor! < 1) run.tick(TICK, STILL);
     expect(saysNow(run)).toBe('“Got you!” By the scarf, too.');
+    expect(saysNow(run, undefined, { isStriking: true })).toBe('“Got you!” By the scarf, too.');
   });
 });
 

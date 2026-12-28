@@ -14,7 +14,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "Break through the cracked wall straight ahead" |
 | `over` | Bat | "Go over by the hall's roof behind you" |
 
-**No castle has a passage yet, and no heist asks for one:** every way is walked. This is the data that the builders of the passages need.
+**No heist asks for a passage yet:** every way is walked. Of the makers there is one, `balanced` (`src/floorplan/balanced.ts`): beams over tall halls and ledges along outside walls. Asked of the first castles that a heist has (seeds 100 to 120, one of which could not be asked), a beam alone was on no way of Fox's in the 11 tried, for they stand where nobody is going; with ledges, 11 of 20 castles have a way for Fox by one, and it is often shorter than on foot. Neither is built in stone yet.
 
 ## From the ask to the words
 
@@ -34,6 +34,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 
 ## Not there yet
 
+- **The mouse door is no passage.** It was tried as one of the kind `crawled`, chosen from the castle's answer: a door on Mouse's way that another of the crew goes through after her. In the seven campaign castles, seeds 1 to 6, none of Mouse's 56 ways shares a step with anybody else's, for the castle gives each of them rooms of their own. So it is made by the plan's link instead, which sends her to it ([HEIST.md](HEIST.md)).
 - **What Dog breaks open** is no way for anybody else afterwards: a passage is taken only by a way that asks for its kind.
 - **After a wrong turn** the way is found again on foot. Whoever has gone along a passage within a room is still told of it until they leave that room.
 - **Whoever begins a way elsewhere** than the castle thought, such as the first of a round, goes by a passage only if that makes the way at most half as long again (`WORTH_GOING_ROUND`).
