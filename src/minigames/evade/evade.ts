@@ -3,6 +3,7 @@
 // time, and are put back where they last hid. It ends at the way out, or by another way round. Plain data, no drawing.
 import { CALM, think, type Mind } from '../../guards/brain';
 import type { GuardBody } from '../../guards/guards';
+import { NEARLY } from '../../guards/tuning';
 import { ALL_LIT, coneOf, crouchedTuning, hearingOf, lightBefore, sightOf, turnBetween, yawTowards, type Cone, type HowLit, type Pace } from '../../guards/senses';
 import type { Level } from '../../player/level';
 import { STEEPEST_LOOK, WALK_SPEED } from '../../player/measures';
@@ -16,7 +17,7 @@ import { byTheScarf, type Capture, type OnCaught } from './caught';
 import { isClearIn } from './sight';
 import { withPeople } from './solid';
 
-export type EvadeKind = 'unsure' | 'calm' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way';
+export type EvadeKind = 'unsure' | 'calm' | 'nearly' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way';
 
 /** What the plan allows for it: a way past as it was found, once round to learn it, and a little more. */
 export const parOf = ({ takes, period }: Watch): number => Math.round(takes * 1.15 + period * 0.35 + 3 + EVADE.looksFor);
@@ -33,6 +34,10 @@ const HOLDS_UP = 1;
 /** Whoever is walking already goes on from where they are, if that is so near to the start. */
 export const JOINS = metres(4);
 const STEP = 1 / 60;
+/** Nose and tail are so far aside of their middle, and his light on one of them for so long, in seconds, is a near thing too. */
+const [ASIDE, GRAZED] = [metres(0.35), 0.4];
+/** It is told no oftener than this. */
+const NOT_AGAIN = 12;
 /** How light it is before the guards is looked at once in so many steps. */
 const LOOKS_EVERY = 4;
 
@@ -50,6 +55,8 @@ export interface EvadeRun {
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
   readonly guards: readonly GuardBody[];
+  /** Whoever is unsure has only heard something, and has seen nobody since. */
+  readonly isOnlyHeard: boolean;
   /** Where they go back to when caught. */
   readonly hide: Spot;
   readonly timesCaught: number;
@@ -69,7 +76,8 @@ export interface EvadeRun {
 
 /** `isUnderNoise` is whether something louder hides what they do, such as the castle's bells: then nobody hears them walk or run. */
 export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, howLit: HowLit = ALL_LIT, isUnderNoise: () => boolean = () => false): EvadeRun {
-  const tuning = tuningOf(watch.round);
+  // Whoever hears nothing for his own noise does not feel somebody beside him either, short of being run into.
+  const tuning = { ...tuningOf(watch.round), ...(watch.dinner === 'fed' && { catchReach: metres(0.3) }) };
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
   const par = parOf(watch);
@@ -87,6 +95,11 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   let looking: number = EVADE.looksFor;
   let result: MinigameResult | undefined;
   let wentRound = false;
+  let isOnlyHeard = false;
+  /** Who of them has all but noticed, and is still on his round. */
+  let almost = watch.guards.map(() => false);
+  /** For how long his light has been on their nose or tail, and not on their middle, by which he sees them. */
+  let grazed = watch.guards.map(() => 0);
   const happenings: Happening<EvadeKind>[] = [];
   const happens = (kind: EvadeKind) => { happenings.push({ kind, number: ++number, at: time }); };
 
@@ -104,6 +117,14 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   function paceOf({ vx, vz, crouching }: Player): Pace {
     const speed = Math.hypot(vx, vz);
     return speed < metres(0.15) ? 'still' : crouching ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
+  }
+
+  /** Whether his light falls on either side of them, as seen from him. */
+  function isGrazed(looker: Spot & { yaw: number }, i: number, own: typeof tuning): boolean {
+    const [dx, dz] = [player.x - looker.x, player.z - looker.z];
+    const far = Math.hypot(dx, dz);
+    if (far < 1e-6 || far > own.sightRange) return false;
+    return [-1, 1].some((side) => sightOf(looker, { ...player, x: player.x - (dz / far) * ASIDE * side, z: player.z + (dx / far) * ASIDE * side }, lights[i], isClear, own) > 0);
   }
 
   function end(isRound: boolean) {
@@ -134,6 +155,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       }
       player = { ...placePlayer(hide.x, hide.y, hide.z, yawTowards(hide, exit)), standing: true };
       minds = watch.guards.map(() => CALM);
+      almost = watch.guards.map(() => false);
+      grazed = watch.guards.map(() => 0);
       aside = aside.map(() => 0);
       held = undefined;
       happens('put back');
@@ -148,14 +171,23 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
       const sight = sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
-      const hearing = sight > 0 || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const hearing = sight > 0 || watch.dinner === 'fed' || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
       const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
       minds[i] = mind;
+      if (sight > 0 && mind.state !== 'patrolling') isOnlyHeard = false;
       if (before.state === 'patrolling' && mind.state === 'suspicious') {
         noises++;
+        isOnlyHeard = sight === 0;
         happens('unsure');
       } else if (before.state !== 'patrolling' && mind.state === 'patrolling') happens('calm');
+      // So near to a ? and yet none: it is told once it has passed.
+      if (mind.state !== 'patrolling') almost[i] = false;
+      else if (mind.awareness >= NEARLY || (grazed[i] = sight === 0 && isGrazed(looker, i, own) ? grazed[i] + STEP : 0) > GRAZED) almost[i] = true;
+      else if (almost[i] && mind.awareness === 0 && grazed[i] === 0) {
+        almost[i] = false;
+        if (!happenings.some(({ kind, at }) => kind === 'nearly' && time - at < NOT_AGAIN)) happens('nearly');
+      }
       if (mind.state !== 'chasing' || held) return;
       held = { by: i, capture: onCaught(guard, player) };
       timesCaught++;
@@ -206,12 +238,14 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         const { x, y, z } = by ?? guard;
         return {
           x, y, z, yaw: by ? by.yaw : guard.yaw + aside[i] * 0.75, head: by ? 0 : guard.head + aside[i] * 0.25,
+          ...(watch.dinner && { hasNapkin: true }),
           ...(by && !by.isRunning && { act: { clip: held!.capture.since < HOLDS_UP ? 'hold up' : 'holding' } }),
           state: by ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
           stride: guard.stride + (by?.stride ?? 0), speed: by?.isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,
         };
       });
     },
+    get isOnlyHeard() { return isOnlyHeard; },
     get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
     get timesCaught() { return timesCaught; },
@@ -232,6 +266,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         if (Math.hypot(guard.x - at.x, guard.y - at.y, guard.z - at.z) > (isInTheOpen ? carries : carries / 2)) return;
         if (minds[i].state === 'patrolling') {
           noises++;
+          isOnlyHeard = true;
           happens('unsure');
         }
         minds[i] = { state: 'searching', awareness: Math.max(minds[i].awareness, tuning.suspicious), timer: tuning.searchFor, lastKnown: at };

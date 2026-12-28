@@ -16,7 +16,7 @@ import type { Timber } from '../props/furnitureWork';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import { FIREPLACE_BLOCK, type Lamp } from './lamps';
 import { lanesOf } from './lanes';
-import { millWorksIn } from './machines/millPlace';
+import { handWorksIn, millWorksIn } from './machines/millPlace';
 import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
@@ -150,8 +150,8 @@ export class RoomFloor {
     this.posts = [...posts.values()];
     this.bodies.push(...leaves);
     this.bodies.push(...spitBodiesIn(storeys, room.id));
-    const works = millWorksIn(storeys, room.id);
-    if (works) this.bodies.push({ at: works.at, run: works.inwards, long: works.along, wide: works.aside });
+    this.kept.push(...spitBodiesIn(storeys, room.id, true));
+    for (const works of [millWorksIn(storeys, room.id), handWorksIn(storeys, room.id)]) if (works) this.bodies.push({ at: works.at, run: works.inwards, long: works.along, wide: works.aside });
     for (const { kind, room: own, at: [x, y], facing } of lamps) {
       if (own !== room.id) continue;
       if (kind === 'Fireplace') {

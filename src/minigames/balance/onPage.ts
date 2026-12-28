@@ -1,17 +1,19 @@
 // Balancing as the page plays it: Fox on the beam or the ledge, leaning, and the picture behind and over, so that the drop
 // is in it.
 import type { OpenCastle } from '../../castle/createCastle';
+import { buildNavGraph } from '../../guards/navigation';
 import { castIn } from '../../play/bolts';
+import { lieOf, type CastleRope } from '../../ropes/ropes';
 import { metres } from '../../scale';
-import type { Minigame, Playing, Seen } from '../minigame';
+import type { Minigame, Playing, Seen, Spot } from '../minigame';
 import { startBalance, type BalanceRun } from './balance';
 import { BEAM, CAMERA, LEDGE, SLIP } from './measures';
-import { findCourse, type Course } from './place';
+import { alongStrung, findCourse, ropesIn, type Course } from './place';
 import { createBalanceEars } from './sounds';
 import { createBalanceView, type BalanceView } from './view';
 import { resultWords, saysNow, taskOf } from './words';
 
-function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRun } {
+function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: BalanceRun } {
   const run = startBalance(course);
   const cast = castIn(level);
   let view: BalanceView | undefined;
@@ -19,6 +21,18 @@ function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRu
     const { from, to } = course.stretches[n];
     return Math.atan2(-(to.x - from.x), -(to.z - from.z));
   };
+  let ended: Spot | undefined;
+  /** Where it comes down, turned the way it went; or, with a wall close behind it there, the least from that for the picture to have room. */
+  function ends(): Spot {
+    if (ended) return ended;
+    const [{ lands }, own] = [course.stretches[run.on], yawOn(run.on)];
+    const roomBehind = (yaw: number) => cast({ ...lands, y: lands.y + metres(1) }, { x: Math.sin(yaw), y: 0, z: Math.cos(yaw) }, metres(3))?.distance ?? metres(3);
+    const yaws = [0, 1, -1, 2, -2, 3, -3, 4].map((k) => own + (k * Math.PI) / 4);
+    const yaw = yaws.find((one) => roomBehind(one) >= metres(2.6)) ?? yaws.reduce((best, one) => (roomBehind(one) > roomBehind(best) ? one : best));
+    const spot = { ...lands, yaw };
+    if (run.result || run.isAcross) ended = spot;
+    return spot;
+  }
   /** Behind it, and to the open side of a ledge, as far as there is no stone. */
   function seenFrom(): Seen {
     const { x, y, z } = run.at;
@@ -40,11 +54,13 @@ function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRu
     get body() {
       const { at, isUp, pace, lean, hangs, fellTo } = run;
       const yaw = yawOn(run.on);
+      // Over, the player goes on from inside: the page takes them from here.
+      if (run.result) return { ...ends(), standing: true, vy: 0, doing: {} };
       if (hangs !== undefined) {
         // By the front paws from its side, and up again at the end.
-        const k = Math.min(1, hangs * 6, (SLIP.takes - hangs) * 3.5);
+        const k = Math.min(1, hangs * 6, 1 - run.climbs);
         const out = { x: Math.cos(yaw) * fellTo, z: -Math.sin(yaw) * fellTo };
-        const off = ((run.course.stretches[run.on].out ? LEDGE.deep - LEDGE.off : BEAM.wide / 2) + SLIP.off) * k;
+        const off = ((run.course.stretches[run.on].out ? LEDGE.deep - LEDGE.off : run.course.stretches[run.on].rope !== undefined ? 0 : BEAM.wide / 2) + SLIP.off) * k;
         const facing = Math.atan2(out.x, out.z);
         return {
           x: at.x + out.x * off, y: at.y - SLIP.down * k, z: at.z + out.z * off, yaw: facing, standing: false, vy: 0,
@@ -65,8 +81,8 @@ function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRu
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
-    intro: 'Not by the stairs. Not tonight.',
-    get button() { return run.isUp ? 'Let go' : 'Hold'; },
+    intro: course.stretches[0].kind === 'rope' ? 'And there’s our rope. So Fox takes a walk.' : course.stretches[0].isBuilt ? 'A barred door. An open window.' : 'Not by the stairs. Not tonight.',
+    get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : run.hangs !== undefined ? 'Climb up' : 'Walk'; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },
@@ -75,11 +91,16 @@ function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRu
     counts: { clean: ['one gust well met', 'gusts well met'], mistakes: ['one slip', 'slips'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run.isAcross); },
-    get ends() { return { ...course.stretches[run.on].lands, yaw: yawOn(run.on) }; },
+    get ends() { return ends(); },
     others: [],
     heard: createBalanceEars(run),
-    draw(stage, seconds, paws) { (view ??= createBalanceView(stage, course)).draw(run, seconds, paws); },
+    draw(stage, seconds, paws) {
+      const { rope } = course.stretches[run.on];
+      if (rope !== undefined) ropes.bend(rope, run.isAcross ? undefined : run.at);
+      (view ??= createBalanceView(stage, course)).draw(run, seconds, paws);
+    },
     dispose() {
+      ropes.bend(0, undefined);
       view?.dispose();
       view = undefined;
     },
@@ -87,10 +108,28 @@ function play({ level }: OpenCastle, course: Course): Playing & { run: BalanceRu
   };
 }
 
+/** `&rope` in the address: along a rope, in place of the beam and the ledge, until a heist has Bat leave one. */
+const isByRope = () => new URLSearchParams(globalThis.location?.search ?? '').has('rope');
+/** One that is there already, or the longest that there is a place for, left as Bat would leave it. */
+function ropeFor(castle: OpenCastle): CastleRope | undefined {
+  const own = castle.ropes.all.find((rope) => rope.stands && lieOf(rope) === 'level');
+  if (own) return own;
+  const search = ropesIn(buildNavGraph(castle.dressed.storeys), castle.level);
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value[0] && castle.ropes.leave(value[0]);
+  }
+}
+
 export const balance: Minigame = {
   name: 'balance',
   label: 'The beam and the ledge',
   begin(castle, round, seed, room) {
+    if (isByRope()) {
+      const rope = ropeFor(castle);
+      const stretch = rope && alongStrung(rope, castle.level, rope.stands!.top);
+      return stretch && play(castle, { round, seed, room: '', stretches: [stretch] });
+    }
     const search = findCourse(castle.dressed, castle.level, round, seed, room);
     for (;;) {
       const { done, value } = search.next();

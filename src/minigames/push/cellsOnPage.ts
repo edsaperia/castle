@@ -1,6 +1,7 @@
 // Dog's push on the castle's own cells as the page plays it (#94): the run on the board Dog's work lays where the crew's
 // ways meet, turned into the dog's body, a camera that rises from behind the dog to high over the board as the lid comes
 // off, and words. What it leaves is where the things stand, for the heist to keep.
+import { againAndUndo, againOrUndo } from '../again';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { DogsWork } from '../../heist/dogsWork';
 import type { View } from '../../player/walk';
@@ -265,18 +266,10 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       return between(low, floor.camera, lift, floor.middle.y);
     },
     get says() { return wordsOf(run, floor, forWho); },
-    intro: `These are in ${forWho}’s way. Over to you, Dog.`,
+    intro: `These are in ${forWho}’s way. And then Dog is in theirs.`,
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
-    get actions() {
-      return [
-        { name: 'again', label: 'Again', key: 'KeyR' },
-        { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
-      ];
-    },
-    act(name) {
-      if (name === 'again') run.beginAgain();
-      if (name === 'undo') run.undo();
-    },
+    get actions() { return againAndUndo(run); },
+    act: (name) => againOrUndo(name, run),
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

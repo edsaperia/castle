@@ -115,10 +115,12 @@ describe('water and weather', () => {
     for (const name of ['sea', 'lapping'] as const) expect(swings(name), name).toBeGreaterThan(9);
   });
 
-  it('is millstones as deep as the river, that come and go a little as they turn', () => {
-    expect(middle('millstones')).toBeLessThan(middle('fountain') / 2);
-    expect(swings('millstones')).toBeGreaterThan(3);
-    expect(swings('millstones')).toBeLessThan(9);
+  it('is millstones deeper than a river, louder once in every turn', () => {
+    expect(middle('millstones')).toBeLessThan(middle('river'));
+    // The upper stone rides high in the first half of each of its four turns, and low in the second.
+    const [own, half] = [loop('millstones'), (LOOPS.millstones.rate * 3.5) / 2];
+    const [high, low] = [0, 1].map((k) => rms(Float32Array.from([0, 1, 2, 3].flatMap((turn) => [...own.slice((turn * 2 + k) * half, (turn * 2 + k + 1) * half)]))));
+    expect(20 * Math.log10(high / low)).toBeGreaterThan(3);
   });
 
   it('is rain in the rain and harder in a storm, and none in the snow', () => {

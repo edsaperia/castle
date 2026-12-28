@@ -10,6 +10,7 @@ import type { MeshMaker, Place } from './meshData';
 import { outerWalls, type OuterWall } from './outerWalls';
 import { isBuilt, isRoom, pointKey } from './storeys';
 import { isBeforeClimb } from './climbWindow';
+import { isBeforeLedge } from './ledges';
 import { alongWalkways } from './walkways';
 import { isLanding } from './wells';
 
@@ -175,7 +176,7 @@ function likeness(run: readonly Joint[]): string {
 const NONE: Buttresses = { plain: [], flying: [] };
 
 export function placeButtresses(castle: Building): Buttresses {
-  const { plan, storeys, chance, roofs, undersideAt, made, climbTo } = castle;
+  const { plan, storeys, chance, roofs, undersideAt, made, climbTo, ledges } = castle;
   if (plan.recipe.buttresses === 'none') return NONE;
   const shares = SHARES[plan.recipe.buttresses];
   const joints = jointsOf(castle);
@@ -189,8 +190,8 @@ export function placeButtresses(castle: Building): Buttresses {
   const lamps = made.lamps.filter(({ room }) => room === null);
   const isClear = (from: Point, to: Point, low: number, high: number) => {
     const own = strip(from, to, PIER_HALF + 0.01);
-    // Nor on the wall that a heist's climber goes up, nor before it.
-    return !(climbTo && isBeforeClimb(climbTo, from, to, low, high)) && !inTheWay.some(({ covered, foot }) => foot > low - FLOOR && foot < high && overlaps(own, covered))
+    // Nor on the wall that a heist's climber goes up, nor before it; nor in the way along a ledge.
+    return !(climbTo && isBeforeClimb(climbTo, from, to, low, high)) && !ledges.some((ledge) => isBeforeLedge(ledge, from, to, low, high)) && !inTheWay.some(({ covered, foot }) => foot > low - FLOOR && foot < high && overlaps(own, covered))
       && !lamps.some(({ at: [x, y, z] }) => z > low - 0.2 && z < high + 0.6 && overlaps(own, { at: [x, y], run: [1, 0], long: 0.16, wide: 0.16 }));
   };
 

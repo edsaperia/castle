@@ -1,5 +1,6 @@
 // Dog's push as the page plays it: the run on its floor, turned into the dog's body, a camera that rises from behind the
 // dog's shoulder to high over the floor as the room's lid comes off, and words.
+import { againAndUndo, againOrUndo } from '../again';
 import type { OpenCastle } from '../../castle/createCastle';
 import { createRng } from '../../rng';
 import { craned, ease } from '../crane';
@@ -90,21 +91,13 @@ export function pushing(floor: PushFloor, run: PushRun): Playing & { run: PushRu
       const left = leftOf(run);
       return { task: taskOf(run, floor.grille !== undefined), ...(left && { left }), ...(now && { now }) };
     },
-    intro: 'This lot needs shifting. Over to you, Dog.',
+    intro: 'This lot is in our way. And then Dog is in its way.',
     get button() {
       if (run.holding) return 'Let go';
       return 'Take hold';
     },
-    get actions() {
-      return [
-        { name: 'again', label: 'Again', key: 'KeyR' },
-        { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
-      ];
-    },
-    act(name) {
-      if (name === 'again') run.beginAgain();
-      if (name === 'undo') run.undo();
-    },
+    get actions() { return againAndUndo(run); },
+    act: (name) => againOrUndo(name, run),
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

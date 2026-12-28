@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
+import { everyLineWrong } from '../../src/heist/scenes/wentWrong.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -110,11 +111,14 @@ for (const isBonked of [true, false]) {
   if (isBonked) await picture('free');
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
-  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. Up behind him, and bonk.`), their(THANKS[who])];
-  assert.ok(cry >= 0 && task === cry + 1, `the cry, and then the task: ${JSON.stringify(heard)}`);
+  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. So ${NAMES[rescuer]} comes up behind him, and bonk.`), their(THANKS[who])];
+  // The picture cuts by way of the plan, bent (#286), and it is said that there is a backup, and then the cut's own words: nothing else comes between.
+  assert.ok(cry >= 0 && task > cry, `the cry, and then the task: ${JSON.stringify(heard)}`);
+  assert.deepEqual(heard.slice(cry + 1, task).filter((line) => !everyLineWrong().includes(line)), [`Meanwhile, ${NAMES[rescuer]}…`]);
   assert.equal(thanks > task, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out.
-  assert.deepEqual(await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }), []);
+  const mute = await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }) as string[];
+  assert.deepEqual(mute, []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);

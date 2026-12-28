@@ -60,12 +60,12 @@ export const TASKS = {
     return planned.planned.plan;
   },
 
-  /** The castle's plan, its stone and what is in it, and all that is solid of it, for `level`. */
+  /** The castle's plan, its stone and what is in it, and all that is solid of it, for `level`, but the door leaves that stand open (`withLeaves`). */
   stone: ({ recipe, seed, isHeist }: Wanted): PackedShape & { solids: Solids } => {
     const ready = planned?.key === JSON.stringify([recipe, seed, isHeist]) ? planned.planned : planFor(recipe, seed, isHeist);
     planned = undefined;
     const dressed = dressCastle(ready.plan);
-    return { ...packShape(dressed), solids: mergeSolids(castleSolids(dressed)) };
+    return { ...packShape(dressed), solids: mergeSolids(castleSolids(dressed, false)) };
   },
 
   /** How the player meets what is solid. */
