@@ -185,6 +185,23 @@ for (const [castle, seed, who, name] of CASTLES) {
     [false, false, ...Array.from({ length: await page.evaluate(() => (window as any).castleChecks.castle().dungeon.cells.length) }, () => 0), undefined, true]);
   step(`${castle}: started again, ${name} is behind bars, and the keys are on their board`);
 
+  // Another castle, with fewer cells than this one has: nobody is looked for in a cell that it has not got.
+  assert.deepEqual(await page.evaluate(() => {
+    const { heist, castle } = (window as any).castleChecks;
+    const own = castle();
+    const before = heist.others().length;
+    try {
+      heist.open(Object.create(own, { dungeon: { value: { ...own.dungeon, cells: [] } } }));
+      return [heist.others().length < before, heist.atBars, undefined];
+    } catch (error) {
+      return [false, undefined, String(error)];
+    } finally {
+      heist.open(own);
+    }
+  }), [true, undefined, undefined]);
+  await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.beats.length, null, limit);
+  step(`${castle}: and a castle with fewer cells can be opened after it`);
+
   // Out of time with Mouse at the lock: the lock is over, the door is shut, and whoever is in there is at the bars.
   if (by === 'lock') {
     await toTheJail();
