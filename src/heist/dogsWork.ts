@@ -111,7 +111,11 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph, isLoos
   }
   // Only where the other has a longer way round to take: otherwise the sacks were in nobody's way. Mouse's first, then the
   // one that takes most thought.
-  return found.filter(({ longer }) => longer > 0).sort((a, b) => FOR.indexOf(a.forWho) - FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
+  // A crossing's room, which the castle was laid out for, first; then Mouse's, then the one that takes most thought.
+  const crossings = new Set((plan.places ?? []).filter(({ is }) => is === 'crossing').map(({ room }) => room));
+  const atCrossing = (work: DogsWork) => work.board.cells.some(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) && crossings.has(room.id); });
+  return found.filter(({ longer }) => longer > 0)
+    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || FOR.indexOf(a.forWho) - FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
 }
 
 /** Lays the board, its things and its plate at one meeting, or says it will not do. */
