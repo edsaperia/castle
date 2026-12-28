@@ -212,6 +212,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         const { x, y, z } = by ?? guard;
         return {
           x, y, z, yaw: by ? by.yaw : guard.yaw + aside[i] * 0.75, head: by ? 0 : guard.head + aside[i] * 0.25,
+          ...(watch.dinner && { hasNapkin: true }),
           ...(by && !by.isRunning && { act: { clip: held!.capture.since < HOLDS_UP ? 'hold up' : 'holding' } }),
           state: by ? 'chasing' : minds[i].state === 'chasing' ? 'suspicious' : minds[i].state, awareness: minds[i].awareness,
           stride: guard.stride + (by?.stride ?? 0), speed: by?.isRunning ? metres(4) : minds.some(({ state }) => state !== 'patrolling') || held ? 0 : guard.speed, down: 0, hasLantern: true,

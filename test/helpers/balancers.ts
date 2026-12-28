@@ -44,7 +44,8 @@ export function balancer(name: keyof typeof SKILLS, seed: number): Balancer {
     const grows = (lean - last) / TICK;
     last = lean;
     shake = skill.shakes * (0.6 * Math.sin(t * 3.1) + 0.4 * Math.sin(t * 7.3 + 1));
-    const isDown = !skill.stands && (until < down || blows > 0);
+    // On a rope they wait for it to hang still again, but for the boldest.
+    const isDown = !skill.stands && (until < down || blows > 0 || (run.isSwinging && !run.isUp));
     if (isDown || run.hangs !== undefined) {
       if (blows > 0) down = Math.max(0.02, skill.down + (rng() * 2 - 1) * skill.sure);
       wait = skill.up;
@@ -65,4 +66,8 @@ export const plainCourse = (round: Course['round'], seed: number): Course => ({
     { kind: 'ledge', room: 'chamber', from: { x: 0, y: 4, z: 0 }, to: { x: 4, y: 4, z: 0 }, out: { x: 0, z: 1 }, drop: 4, lands: { x: 4, y: 3, z: -1 } },
     { kind: 'beam', room: 'hall', from: { x: 0, y: 2, z: 10 }, to: { x: 4.8, y: 2, z: 10 }, drop: 2, lands: { x: 4, y: 0, z: 10 } },
   ],
+});
+/** A rope across a drop, in the open: 10 m, and the far end a little lower. */
+export const plainRope = (round: Course['round'], seed: number): Course => ({
+  round, seed, room: '', stretches: [{ kind: 'rope', room: '', rope: 1, isBuilt: true, from: { x: 0, y: 9, z: 0 }, to: { x: 5, y: 8.6, z: 0 }, drop: 8, lands: { x: 5.6, y: 8.3, z: 0 } }],
 });

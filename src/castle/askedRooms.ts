@@ -20,10 +20,44 @@ export function walkToo(plan: FloorPlan, route: Route): void {
  * room, also one that no path of the plan goes through.
  */
 export function walksOf(plan: FloorPlan): readonly Route[] {
-  const { critical } = plan;
-  if (!critical) return plan.routes;
   const before = known.get(plan);
   if (before) return before;
+  const walks = foundWalks(plan);
+  known.set(plan, walks);
+  return walks;
+}
+
+/** Has all of those go round one cell of a room, for what is to stand there, if every one of them can, by the room's other cells on that floor. */
+export function walkRound(plan: FloorPlan, { floor, cell }: Spot): boolean {
+  const own = new Set(plan.rooms.find((room) => room.floor === floor && room.cells.includes(cell))?.cells.filter((one) => one !== cell));
+  const next = new Map<string, string[]>();
+  for (const opening of plan.openings) if (opening.floor === floor && opening.between.every((one) => own.has(one))) {
+    for (const [a, b] of [opening.between, [...opening.between].reverse()]) next.set(a, [...(next.get(a) ?? []), b]);
+  }
+  const between = (from: string, to: string): Route | undefined => {
+    const cameFrom = new Map<string, string | undefined>([[from, undefined]]);
+    for (const at of cameFrom.keys()) for (const there of next.get(at) ?? []) if (!cameFrom.has(there)) cameFrom.set(there, at);
+    if (!cameFrom.has(to)) return undefined;
+    const way: Route = [];
+    for (let at = cameFrom.get(to); at !== undefined && at !== from; at = cameFrom.get(at)) way.unshift({ floor, cell: at });
+    return way;
+  };
+  const walks: Route[] = [];
+  for (const route of walksOf(plan)) {
+    const i = route.findIndex((spot) => spot.floor === floor && spot.cell === cell);
+    if (i < 0) { walks.push(route); continue; }
+    const [before, after] = [route[i - 1], route[i + 1]];
+    const round = before?.floor === floor && after?.floor === floor ? between(before.cell, after.cell) : undefined;
+    if (!round) return false;
+    walks.push([...route.slice(0, i), ...round, ...route.slice(i + 1)]);
+  }
+  known.set(plan, walks);
+  return true;
+}
+
+function foundWalks(plan: FloorPlan): readonly Route[] {
+  const { critical } = plan;
+  if (!critical) return plan.routes;
   const cellsOf = new Map(plan.rooms.map(({ id, floor, floorsHigh, cells }) => [id, cells.flatMap((cell) => Array.from({ length: floorsHigh }, (_, i) => `${floor + i} ${cell}`))]));
   const next = new Map<string, Spot[]>();
   const join = (one: Spot, other: Spot) => {
@@ -56,9 +90,7 @@ export function walksOf(plan: FloorPlan): readonly Route[] {
   const cutOff = new Set(critical.ways.flatMap((way) => (way.given ? [] : [way.asked.from, way.asked.to])));
   const gateHall = plan.rooms.find(({ kind }) => kind === 'gateHall')!.id;
   const alone = critical.stops.flatMap((stop) => (stop.given && cutOff.has(stop.asked.id) && stop.room !== gateHall ? [stop.room] : []));
-  const walks = [...plan.routes, ...ways.filter((rooms) => rooms.length > 1).flatMap((rooms) => walk(rooms)), ...alone.flatMap((room) => walk([room, gateHall], true))];
-  known.set(plan, walks);
-  return walks;
+  return [...plan.routes, ...ways.filter((rooms) => rooms.length > 1).flatMap((rooms) => walk(rooms)), ...alone.flatMap((room) => walk([room, gateHall], true))];
 }
 
 /** The cells that are walked for certain, and those that are to be clear: `floor cell` each. */

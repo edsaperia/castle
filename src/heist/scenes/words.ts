@@ -6,7 +6,7 @@ import { SLEEPER_SAYS } from '../lightSleeper';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
 import { justDone } from './progress';
-import { everyLineWrong, JUST_SO } from './wentWrong';
+import { everyLineWrong, justSoWords } from './wentWrong';
 
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
@@ -46,8 +46,8 @@ export const LATER = 'The crown. That one is for last.';
 export const OVER_THE_WALL = 'That is the wall.';
 
 /** Over the plan as far as they got, last of all. */
-export const homeWords = (end: 'crown' | 'left', carried: number): string => (
-  end === 'crown' ? JUST_SO : carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.');
+export const homeWords = (end: 'crown' | 'left', carried: number, seed = 0, hasSlipped = false): string => (
+  end === 'crown' ? justSoWords(seed, hasSlipped) : carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.');
 
 /** The crew's own colours on the plan. */
 export const INKS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };

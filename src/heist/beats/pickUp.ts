@@ -9,6 +9,6 @@ export const thingName = (kind: string): string => LOOT[kind as ThingKind]?.name
 export const pickUp: BeatKind = {
   kind: 'pick up',
   fits: ({ source }) => (source ? { item: { kind: source.kind, at: source.at, on: source.on, ...(source.turn === undefined ? {} : { turn: source.turn }) } } : undefined),
-  act: (_, item) => `take the ${thingName(item!.kind)} from ${item!.on}`,
+  act: (_, item) => `we take the ${thingName(item!.kind)} from ${item!.on}`,
   isDone: (_, { hasItem }) => hasItem,
 };

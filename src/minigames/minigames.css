@@ -77,8 +77,8 @@ body.minigame-flies #minigame-now {
 }
 
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
-/* A line is drawn on the picture: the breath that is left is under the words. */
-body.minigame-by-touch.minigame-flies #minigame-meter {
+/* One of the crew is named, and the words are at the top: the breath that is left is under them. */
+body.minigame-flies #minigame-meter {
   top: calc(50px + var(--safe-top));
 }
 #minigame-now.verdict {

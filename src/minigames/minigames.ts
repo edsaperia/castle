@@ -23,9 +23,11 @@ import { snatch } from './snatch/onPage';
 import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
 import { tray } from './tray/onPage';
+import { ram } from './ram/onPage';
 import { tug } from './tug/onPage';
 import { sluice } from './sluice/onPage';
 import { sweep } from './sweep/onPage';
+import { wheel } from './wheel/onPage';
 import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
 
@@ -38,6 +40,7 @@ export const MINIGAMES: readonly Minigame[] = [
   barge,
   topple,
   tug,
+  ram,
   sluice,
   tray,
   evade,
@@ -55,6 +58,7 @@ export const MINIGAMES: readonly Minigame[] = [
   cogs,
   brew,
   sweep,
+  wheel,
   balance,
   walls,
   longshot,

@@ -13,7 +13,7 @@ import { dropIn, type Drop } from './lay';
 import { leaning } from './seat';
 import { createDropEars } from './sounds';
 import { createDropView, type DropView } from './view';
-import { INTRO, resultWords, saysNow, taskOf } from './words';
+import { INTRO, TOLD, resultWords, saysNow, taskOf } from './words';
 
 /** The middle of its body as it lies on the air, over its feet. */
 const MIDDLE = metres(0.7);
@@ -116,6 +116,7 @@ export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { reado
       return { task: taskOf(run, friend.called), left: left > 0 ? `${left} to drop` : 'all dropped', ...(now && { now }) };
     },
     intro: INTRO,
+    told: TOLD,
     // Nothing to let go of while it falls, or is fetched.
     get button() { return run.held ? 'Let go' : 'Wait'; },
     meter: undefined,
