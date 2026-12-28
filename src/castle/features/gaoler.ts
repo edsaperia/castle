@@ -8,7 +8,7 @@ import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf } from '../../houses';
 import { castleNamed } from '../../campaign/castles';
 import { SLEEPER } from '../../heist/lightSleeper';
-import { underBells } from '../../machines/cover';
+import { underMachines } from '../../machines/cover';
 import { feature } from '../feature';
 
 /** How lit he is by the lamp on his wall, besides his candle. */
@@ -31,7 +31,7 @@ export const gaoler = feature({
     let [isSeen, last] = [false, 0];
     void source.load();
     // A crash near by makes him stir; one that a scene has is told by the scene.
-    const hears = ({ detail }: Event & { detail?: Noise }) => { if (detail) own.hears(loudnessOf(underBells(dressed, detail), dungeon.gaoler)); };
+    const hears = ({ detail }: Event & { detail?: Noise }) => { if (detail) own.hears(loudnessOf(underMachines(dressed, detail), dungeon.gaoler)); };
     globalThis.window?.addEventListener('heist-noise', hears);
     return {
       object,
