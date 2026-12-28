@@ -24,14 +24,18 @@ export const ACROSS = {
 export type Strung = Omit<CastleRope, 'id'>;
 const hook = (at: Vec): RopeEnd => ({ at, by: 'hook' });
 
-/** Whether nobody would meet anything as they go along it, or under their paws as they hang from it. */
-function isBare(level: Level, from: Vec, to: Vec): boolean {
+/**
+ * Whether nobody would meet anything as they go along it, over it as one who walks or balances, or under it as one who
+ * hangs from it and rides it down.
+ */
+function isBare(level: Level, from: Vec, to: Vec, isHung = false): boolean {
   const way = sub(to, from);
   const long = length(way);
   const steps = Math.ceil(long / metres(0.4));
   for (let i = 0; i <= steps; i++) {
     const { x, y, z } = add(from, way, (ACROSS.ends + ((long - ACROSS.ends * 2) * i) / steps) / long);
-    if (level.nearest(x, z, y - metres(0.3), y + BODY_HEIGHT, ACROSS.clear)) return false;
+    const [low, high] = isHung ? [y - BODY_HEIGHT, y + metres(0.3)] : [y - metres(0.3), y + BODY_HEIGHT];
+    if (level.nearest(x, z, low, high, ACROSS.clear)) return false;
   }
   return true;
 }
@@ -46,26 +50,47 @@ function standBeyond(level: Level, end: Vec, x: number, z: number): Vec | undefi
   return undefined;
 }
 
+/**
+ * What a rope across may be, if not Bat's: how long at the least and the most; how far over the top it lies on its far
+ * end is tied, as on a post; whether it is for hanging from and riding down, so that it goes down from us all the way and
+ * the air is clear under it; and which of the places along it must be true of, at least one.
+ */
+export interface Reach {
+  readonly least: number;
+  readonly most: number;
+  readonly tied?: number;
+  readonly isRidden?: boolean;
+  readonly over?: (x: number, z: number) => boolean;
+  /** How finely the far end is looked for. */
+  readonly step?: number;
+}
+const BATS: Reach = { least: ACROSS.least, most: ACROSS.most };
+
 /** A rope from `near`, by where one stands, straight across along a level way to the first thing whose top it can lie on. */
-export function ropeAcross(level: Level, stand: Vec, near: Vec, way: Vec): Strung | undefined {
+export function ropeAcross(level: Level, stand: Vec, near: Vec, way: Vec, reach: Reach = BATS): Strung | undefined {
+  const { least, most, tied = metres(0.08), isRidden = false, over: isOver, step = metres(0.3) } = reach;
   let tries = 0;
-  for (let far = ACROSS.least; far <= ACROSS.most && tries < 8; far += metres(0.3)) {
+  for (let far = least; far <= most && tries < 8; far += step) {
     const [x, z] = [near.x + way.x * far, near.z + way.z * far];
     const top = level.surfaceBelow(x, z, near.y + far * ACROSS.up, near.y - far * ACROSS.down);
     if (top === undefined) continue;
-    const end = vec(x, top + metres(0.08), z);
+    const end = vec(x, top + tied, z);
+    // Ridden, it goes down from us all the way.
+    if (isRidden && end.y >= near.y) continue;
     // Over a drop, for most of the way.
-    let over = 0;
+    let drops = 0;
+    let isAnyOver = isOver === undefined;
     for (let i = 1; i <= 7; i++) {
       const { x: ax, y, z: az } = add(near, sub(end, near), i / 8);
-      if (level.surfaceBelow(ax, az, y - metres(0.1), y - ACROSS.drop) === undefined) over++;
+      if (level.surfaceBelow(ax, az, y - metres(0.1), y - ACROSS.drop) === undefined) drops++;
+      if (!isAnyOver && isOver!(ax, az)) isAnyOver = true;
     }
-    if (over < 5) continue;
-    const beyond = standBeyond(level, end, way.x, way.z);
+    if (drops < 5 || !isAnyOver) continue;
+    const beyond = standBeyond(level, vec(x, top + metres(0.08), z), way.x, way.z);
     if (!beyond) continue;
     // What is in the way of this one is in the way of most beyond it.
     tries++;
-    if (!isBare(level, near, end)) continue;
+    if (!isBare(level, near, end, isRidden)) continue;
     const isDown = near.y >= end.y;
     return { ends: isDown ? [hook(near), hook(end)] : [hook(end), hook(near)], stands: isDown ? { top: stand, foot: beyond } : { top: beyond, foot: stand } };
   }
