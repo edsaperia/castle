@@ -1,9 +1,12 @@
 // What the movement knows of the pieces that stand in a castle's rooms, besides their being solid (#220): the low ones that
 // one may hop up onto from their floor, and the doors that stand open, with the corner behind each. Plain numbers, by a grid.
 import { HOP_HEIGHT, STEP_HEIGHT } from '../player/measures';
+import { createMeshLevel } from '../player/meshLevel';
 import type { HopBox, Level, OpenLeaf, Pieces } from '../player/level';
 import type { DressedCastle } from './dressCastle';
+import { bothLevels } from './bothLevels';
 import { propsOf } from './features';
+import { leafSolids } from './solids';
 
 /** The grid's squares are so wide: wider than anything that is looked for in one. */
 const SQUARE = 2;
@@ -53,11 +56,18 @@ export function piecesOf(castle: DressedCastle): Pieces {
   return { hopsNear, leavesNear };
 }
 
+/** A level that has none of the door leaves that stand open, with them; it can still be asked without. */
+export function withLeaves(level: Level, castle: DressedCastle): Level {
+  const leaves = leafSolids(castle);
+  return leaves.length ? { ...bothLevels(level, createMeshLevel(leaves)), pastLeaves: level } : level;
+}
+
 /** A level that knows the pieces too. */
 export const withPieces = (level: Level, pieces: Pieces): Level => ({
   surfaceBelow: (x, z, top, bottom) => level.surfaceBelow(x, z, top, bottom),
   nearest: (x, z, bottom, top, radius) => level.nearest(x, z, bottom, top, radius),
   ...(level.cast && { cast: level.cast.bind(level) }),
   ...(level.changing && { changing: level.changing.bind(level) }),
+  ...(level.pastLeaves && { pastLeaves: level.pastLeaves }),
   pieces,
 });

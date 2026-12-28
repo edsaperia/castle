@@ -34,6 +34,8 @@ export interface Pieces {
 export interface Level {
   /** The pieces that stand in it, where it knows them: what one may hop onto, and the doors that stand open. */
   readonly pieces?: Pieces;
+  /** The same with no door leaves that stand open, where it can tell them apart: for the camera, which goes through them. */
+  readonly pastLeaves?: Level;
   /**
    * What in it may change from one moment to the next, such as the ways that are shut now: what is measured in it holds
    * only while these are the same, thing for thing. `undefined` from it: it changes all the time, and nothing measured in

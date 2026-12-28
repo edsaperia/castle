@@ -27,6 +27,7 @@ import { checkForUpdate, type Found } from './offline/updates';
 import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
+import { thinFor } from './castle/seeThrough';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -201,8 +202,6 @@ let castle: OpenCastle | undefined;
 let walk: Walk | undefined;
 /** The fox, or whichever of the crew the player plays as, which follows the walk, and the camera behind it. */
 const fox = createPlayerFigure(animalNamed(settings.playAs));
-// Thinned out by a fine dither, never sorted against itself as a see-through skin would be.
-fox.material.alphaHash = true;
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
@@ -895,7 +894,7 @@ function walkAndDraw(now: number) {
     const isOwnOrGame = seen === ownView || (!isClimbing && !scenes.isPlaying && !inCut);
     const body = (isOwnOrGame ? seen.body : undefined) ?? (seen.distance > INSIDE_FOX ? 1 : 0);
     fox.object.visible = !eye && !seen.isFirstPerson && body > 0.02;
-    fox.material.opacity = body;
+    fox.thin(body);
     if (fox.object.visible) {
       const ground = walk.player.standing ? feet : castle?.level.surfaceBelow(own.x, own.z, feet + 0.1, feet - 20);
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
@@ -922,6 +921,7 @@ function walkAndDraw(now: number) {
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
     view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
+    thinFor.value.set(own.x, own.y, own.z, !eye && fox.object.visible && !scenes.isPlaying ? 1 : 0);
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);

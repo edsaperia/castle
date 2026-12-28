@@ -29,6 +29,8 @@ import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
 import { besideOf, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
+/** The camera keeps a guard in view who is no further off than this. */
+const KEEPS = metres(12);
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
 /** The habit is said until then, after the rule about his light where that is told. */
@@ -100,6 +102,11 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     const way = facing(player.yaw + aside);
     return (player.x - x) * way.x + (player.z - z) * way.z > metres(0.4);
   }
+  /** What there is to see in it, for the camera to keep in view: who is not far off, and the way out. */
+  const kept = () => [
+    ...run.guards.filter(({ x, z }) => Math.hypot(x - run.player.x, z - run.player.z) < KEEPS).map(({ x, y, z }) => ({ x, y, z, counts: 1 })),
+    { ...watch.exit, counts: 0.4 },
+  ];
   const to = beyond(castle, watch);
   /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
   let where = { words: 'straight ahead', at: -Infinity };
@@ -158,7 +165,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         from ??= roomiest(level, run.player);
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
-      const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds);
+      const { distance: _, isFirstPerson, ...at } = follow.follow({ x, y: y + EYE_HEIGHT - (crouching ? CROUCH_DROP : 0), z, yaw: yaw + aside, pitch }, seconds, false, false, run.heldFor === undefined ? kept() : []);
       return isFirstPerson ? { ...at, distance: 0 } : at;
     },
     get says() {
