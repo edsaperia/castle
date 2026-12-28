@@ -175,6 +175,44 @@ function umbrellaUp(): THREE.BufferGeometry {
   ]);
 }
 
+/** How the open umbrella is made: its ribs, how long they are, where they meet the shaft, and their angle to it, furled and open. */
+const OPEN = { ribs: 8, long: 0.55, top: 0.05, furled: 0.06, wide: 1.22 } as const;
+
+/**
+ * The umbrella opening, in the same place as the furled one: along y from its ferrule at the origin to its crook.
+ * `open` goes from 0, furled about the shaft, to 1, wide, the canopy a dome round the ferrule with eight ribs and a
+ * gore between each two, sagging a little, with the stretchers under it. At Bearbridge it opens on the far bank, and
+ * that is what holds the rope. The canopy is drawn on both sides.
+ */
+export function umbrellaOpen(open = 1): THREE.BufferGeometry {
+  const angle = OPEN.furled + (OPEN.wide - OPEN.furled) * Math.max(0, Math.min(1, open));
+  const ribAt = (k: number, along: number) => at(Math.cos((k * 2 * Math.PI) / OPEN.ribs) * Math.sin(angle) * along, OPEN.top + Math.cos(angle) * along, Math.sin((k * 2 * Math.PI) / OPEN.ribs) * Math.sin(angle) * along);
+  const top = at(0, OPEN.top, 0);
+  const points: number[] = [];
+  for (let k = 0; k < OPEN.ribs; k++) {
+    const [a, b] = [ribAt(k, OPEN.long), ribAt(k + 1, OPEN.long)];
+    // The gore sags between its ribs: its middle is drawn in towards the shaft.
+    const sag = a.clone().add(b).multiplyScalar(0.5).lerp(top, 0.1);
+    for (const [p, q, r] of [[top, a, sag], [top, sag, b], [a, b, sag]]) points.push(...p.toArray(), ...q.toArray(), ...r.toArray(), ...p.toArray(), ...r.toArray(), ...q.toArray());
+  }
+  const canopy = new THREE.BufferGeometry();
+  canopy.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  canopy.computeVertexNormals();
+  const runner = at(0, OPEN.top + 0.26 * (1 - Math.max(0, Math.min(1, open))) + 0.12, 0);
+  const parts = [
+    lathe([[0, 0], [0.006, 0.0], [0.006, 0.05], [0, 0.05]], IRON, 8),
+    tinted(canopy, CANOPY),
+    rod(at(0, 0.05, 0), at(0, 0.86, 0), 0.006, IRON),
+    rod(at(0, 0.7, 0), at(0, 0.86, 0), 0.009, HANDLE),
+    tinted(new THREE.TorusGeometry(metres(0.045), metres(0.011), 6, 12, Math.PI).translate(metres(0.045), metres(0.86), 0), HANDLE),
+  ];
+  for (let k = 0; k < OPEN.ribs; k++) {
+    parts.push(rod(top, ribAt(k, OPEN.long), 0.003, IRON, 3));
+    parts.push(rod(runner, ribAt(k, OPEN.long * 0.45), 0.0025, IRON, 3));
+  }
+  return joined(parts);
+}
+
 /** The umbrella as the bolt, furled along the lute's neck: its crook at the nut, its ferrule out past the bow. */
 export const umbrellaInStock = (drawn = 1): THREE.BufferGeometry => umbrellaUp().rotateX(Math.PI / 2).translate(0, metres(0.075), nutAt(drawn).z - metres(0.86));
 
