@@ -23,7 +23,7 @@ import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
-import { climbWindowOf, dressCastle, type DressedCastle } from './dressCastle';
+import { climbOf, dressCastle, type DressedCastle } from './dressCastle';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
 import type { Block, Furnishing } from './furnish';
@@ -81,22 +81,42 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
   }
 }
 
+/** How many more times it is laid out then. */
+const LAID_AGAIN = 2;
+
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
  * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have, unless it
- * asks for a tower to climb.
+ * asks for a tower to climb. One that will not do is laid out again first, with other choices, if only a bridge's piers
+ * stand before its window, or if its wall follows its land: that takes far less time than another land does.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+  const lookAt = (plan: FloorPlan) => {
+    const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
+    const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
+    if (!hasJail || beats.filter(({ given }) => given).length < beats.length * HEIST.leastGiven) return { hasJail, has: 'too little' } as const;
+    // A tower built for the climb always has its window, which spares dressing the castle to find out.
+    if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS && (recipe.climbingTower ?? 'none') === 'none')) return { hasJail, has: 'all' } as const;
+    const { climbTo, isClimbBehindPiers } = plan.floors.length < LEAST_FLOORS ? { climbTo: undefined, isClimbBehindPiers: false } : climbOf(plan);
+    return { hasJail, has: climbTo ? 'all' : isClimbBehindPiers ? 'piers' : 'no window' } as const;
+  };
   let spare: FloorPlan | undefined;
   for (let next = seed, tried = 1; ; tried++) {
     const plan = firstPlan((own) => heistRecipe(recipe, own), next, options);
-    const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
-    const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
-    if (hasJail && beats.filter(({ given }) => given).length >= beats.length * HEIST.leastGiven) {
-      // A tower built for the climb always has its window, which spares dressing the castle to find out.
-      if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS ? (recipe.climbingTower ?? 'none') === 'none' : climbWindowOf(plan))) return plan;
-      spare ??= plan;
+    const { hasJail, has } = lookAt(plan);
+    if (has === 'all') return plan;
+    if (has === 'piers' || recipe.curtainWall === 'irregular') {
+      const own = typeof options === 'function' ? options(plan.seed) : options;
+      for (let again = 1; again <= LAID_AGAIN; again++) {
+        try {
+          const other = createFloorPlan(heistRecipe(recipe, plan.seed), plan.seed, { ...own, again });
+          if (lookAt(other).has === 'all') return other;
+        } catch (error) {
+          if (!(error instanceof NoFloorPlan)) throw error;
+        }
+      }
     }
+    if (has !== 'too little') spare ??= plan;
     // A friend who cannot be sprung is worse than few beats, or no window: for a jail it goes on looking.
     if (tried >= HEIST.castlesTried && (spare || hasJail) || tried >= HEIST.jailsTried) return spare ?? plan;
     next = plan.seed + 1;
@@ -171,9 +191,10 @@ export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerra
  */
 export function planFor(recipe: RecipeRequest, seed: number, isHeist = false, isPlain = false): Planned {
   let terrain: Terrain | undefined;
+  let landOf: number | undefined;
   const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
-    terrain = terrainFor(recipe, own);
-    return { edge: siteEdge(terrain, turnFor(terrain)) };
+    if (own !== landOf) [terrain, landOf] = [terrainFor(recipe, own), own];
+    return { edge: siteEdge(terrain!, turnFor(terrain!)) };
   });
   return { plan: isHeist && !isPlain ? withArches(plan, dogArchesFor(recipe, plan.seed)) : plan, terrain };
 }
