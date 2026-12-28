@@ -1,5 +1,7 @@
 // What stands and hangs in the castle's rooms, as plain data: which piece, how large, and where. Nothing solid stands on
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
+import { airyDoors, isSprungByBat } from './dungeon';
+import type { Point } from '../grid/grid';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
@@ -571,7 +573,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, cellDoors: purpose === 'dungeon' && isSprungByBat(plan.recipe) && plan.dungeon ? airyDoors(plan.dungeon, storeys).map((i): Point => { const [a, b] = plan.dungeon!.cells[i].edge; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }) : undefined, chance: own });
       if (placed.length) break;
     }
     // One chain is enough for anybody.

@@ -6,6 +6,7 @@ import type { Dungeon as DungeonPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
 import { CELL_DOOR, GAOLER_TABLE, KEYS_AT } from '../props/dungeon';
+import type { CastleRecipe } from '../recipe/recipe';
 import { metres } from '../scale';
 import type { RoomFurnishings } from './furnish';
 import { FLOOR, wayThrough } from './measures';
@@ -27,7 +28,7 @@ export interface DungeonPlaces {
   breach: { room: string; way: ShutWay } | null;
   /** By their table, facing it. */
   gaoler: Spot;
-  /** Where the ring of keys hangs: on its board, or where there was no wall for that, on the bars beside the first cell's door. */
+  /** Where the ring of keys hangs: on its board, or where there was no wall for that, on the bars beside a cell's door: the first's, or for Bat the one with the most air before it. */
   keys: Spot;
   /** The free end of the table's top, and whether there is a table: otherwise it is a place on the floor. */
   table: { x: number; y: number; z: number };
@@ -67,6 +68,16 @@ export function dungeonGrilles({ dungeon }: { dungeon?: DungeonPlan }): Grille[]
   ];
 }
 
+/** Whether it is Bat who springs somebody from the jail, on the wing: a heist has a path for each of its crew, and he is the third of them. */
+export const isSprungByBat = ({ frees, pathsToTopRoom }: Pick<CastleRecipe, 'frees' | 'pathsToTopRoom'>): boolean => frees !== null && pathsToTopRoom >= 3;
+
+/** The cells whose doors Bat has the most air before, by number: where the most of the gaoler's own cells meet. */
+export function airyDoors({ room, cells }: DungeonPlan, storeys: Storeys): number[] {
+  const own = new Set(storeys.plan.rooms.find(({ id }) => id === room)!.cells);
+  const airs = cells.map(({ from }) => new Set(storeys.cells.get(from)!.sides.flatMap(({ beyond }) => (beyond !== undefined && own.has(beyond) ? [beyond] : []))).size);
+  return airs.flatMap((air, i) => (air === Math.max(...airs) ? [i] : []));
+}
+
 /** Beside a door, on the side of its lock, a little out from the bars. */
 function onTheBars({ at: [x, y], out: [ox, oy], half }: ShutWay, base: number): Spot {
   const [aside, before] = [half + metres(0.03), metres(0.07)];
@@ -103,6 +114,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
       door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06) },
     };
   });
+  const hangs = isSprungByBat(storeys.plan.recipe) ? airyDoors(dungeon, storeys)[0] : 0;
   const table = standing('Gaoler table', dungeon.room);
   const board = standing('Key board', dungeon.room);
   // Without a table all of it is on the floor, in the middle of the gaoler's room.
@@ -116,7 +128,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
     room: dungeon.room, isBelow: dungeon.floor < 1, cells,
     breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK } },
     gaoler: spotAt(gaoler, base, table ? [-face(table)[0], -face(table)[1]] : cells[0].door.out),
-    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[0].door, base),
+    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[hangs].door, base),
     table: { x: top[0], y: base + (table ? metres(GAOLER_TABLE.top) : 0), z: -top[1] },
     hasTable: table !== undefined,
   };

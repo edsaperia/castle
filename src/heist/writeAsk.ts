@@ -145,6 +145,9 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
     const count = least + Math.floor(rng() * (most - least + 1));
     // Whoever is locked up is let out by one who has a way of their own with a cell, where there is one: Fox has only the keys.
     if (frees && i === 0 && turns.length > 1 && (count - 1) % turns.length === 0) turn = 1;
+    // Bat before the others, for his way is seen nowhere else: he changes turns with whoever would be the one.
+    const [jailer, bat] = [(turn + count - 1) % turns.length, turns.indexOf('bat')];
+    if (frees && i === 0 && bat > 0) [turns[jailer], turns[bat]] = [turns[bat], turns[jailer]];
     for (let k = 0; k < count; k++) {
       const who = turns[turn++ % turns.length];
       const id = `s${stops.length + 1}`;
