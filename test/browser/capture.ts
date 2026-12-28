@@ -1,11 +1,11 @@
 // One of the crew caught in a heist, and another who comes for them, on `vite preview` of the build, at the size of a phone
 // held sideways:
-//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address] [bonked, late, nobody or blown: only that; else all four]
+//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address, or -] [bonked, late, nobody or blown, or some with commas: only those; else all four]
 // Whoever is seen past the guards is held up, and said to be nabbed; the picture cuts to one of the others, some way behind
 // the guard who leads them off; bonked, he sleeps, and the heist goes on with the same beat as the one who was caught, from
 // there. Too late, or with nobody near, they are taken to a cell, which is told on the plan with the guard's pawn, and are
 // sprung from it. They cry out as they are taken, Fox then says what to do about it, and whoever is freed on the way says
-// thank you. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// thank you. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -18,7 +18,8 @@ import { beginWatch, toWatch } from '../helpers/toWatch.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
-const [seed = '104', more = '', only] = process.argv.slice(3);
+const [seed = '104', asked = '-', only] = process.argv.slice(3);
+const more = asked === '-' ? '' : asked;
 const outDir = mkdtempSync(join(tmpdir(), 'castle-capture-'));
 const NAMES: Record<string, string> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' };
 /** What each of them says as they are caught, and once they are free (src/narrator/crew.ts). */
@@ -41,7 +42,7 @@ const until = (words: string, timeout = 60_000) => page.waitForFunction((words: 
 const animal = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
 
 for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
-  if (only && only !== how) continue;
+  if (only && !only.split(',').includes(how)) continue;
   const isBonked = how === 'bonked';
   await page.goto(`http://localhost:4393/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear&slack=6000${more}`);
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, { timeout: 120_000 });

@@ -3,7 +3,7 @@
 // A guard walks its round; one spots a player who stands in its cone, chases and catches them, and "Caught!" puts them back
 // at the start; another spots a player who then vanishes, searches, and goes back to its round; and a crossbow bolt (G)
 // knocks one down, and it gets up searching. With a folder, it keeps
-// pictures from the player's eye, the chase among them. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// pictures from the player's eye, the chase among them. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,7 +28,8 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 
 interface Body { x: number; y: number; z: number; yaw: number; state: string }
 const bodies = () => page.evaluate(() => (window as any).castleChecks.guards.bodies()) as Promise<Body[]>;
-const player = async () => (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+/** Where they are now: what is written on the page is where they were in the last picture. */
+const player = () => page.evaluate(() => { const { x, y, z, yaw } = (window as any).castleChecks.player(); return [x, y, z, yaw]; }) as Promise<number[]>;
 const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
 /** Waits for the page's own time to pass: its pictures are drawn on its own clock. */
 const wait = (ms: number) => page.evaluate((ms: number) => new Promise((done) => setTimeout(done, ms)), ms);
@@ -110,23 +111,29 @@ step(`guard ${i} loses a player who gets away: ${lost.join(' → ')}`);
 
 // A crossbow bolt (src/play/, G) at a guard ahead knocks it down; it gets up searching.
 let struck = -1;
+const misses: string[] = [];
 for (let tries = 0; tries < 6 && struck < 0; tries++) {
   await page.waitForFunction(() => (window as any).castleChecks.guards.bodies().every((body: Body) => body.state === 'patrolling'), null, { timeout: 30_000 });
   // From near by: a bolt shot level falls short of a guard some 5 units off, which is how far ahead some of the places are.
   i = await standBefore(3);
+  // The bolt leaves from where the last picture had them, so they are drawn there, and drawn again once they have aimed.
+  const drawn = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  await drawn();
   const target = (await bodies())[i];
-  const [x, y, z] = await player();
-  await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [x, y, z, Math.atan2(x - target.x, z - target.z)]);
+  const [x, , z] = await player();
+  await page.evaluate((yaw: number) => (window as any).castleChecks.face(yaw), Math.atan2(x - target.x, z - target.z));
+  await drawn();
   since = await logged();
   await page.keyboard.press('g');
   for (let k = 0; k < 20 && struck < 0; k++) {
     if ((await changesOf(i, since)).includes('stunned')) struck = i;
     else await wait(100);
   }
+  if (struck < 0) misses.push(`guard ${i}, ${Math.hypot(x - target.x, z - target.z).toFixed(1)} off: ${(await changesOf(i, since)).join(' → ') || 'nothing'}`);
   // Missed, or caught first: back to the start, and again.
   if (struck < 0) await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);
 }
-assert.ok(struck >= 0, 'no bolt hit a guard');
+assert.ok(struck >= 0, `no bolt hit a guard: ${misses.join('; ')}`);
 await wait(1500);
 await picture('stunned');
 await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [start[0], start[1], start[2], start[3]]);

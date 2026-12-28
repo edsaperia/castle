@@ -4,7 +4,7 @@
 // they set out; each next beat puts the player where its own one of the crew is, as that animal;
 // each beat's line shows in turn as the player reaches each place; the last ends the heist with each beat's time against
 // its target; and a plan left too long is blown, and *Start again* puts the player back at the start. The box of words
-// keeps clear of the cog. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// keeps clear of the cog. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -601,6 +601,7 @@ for (const cue of ['right', 'arrived', ...(isWrongTried ? ['wrong'] : [])]) asse
 step(`the cues for sounds were sent: ${[...new Set(heard)].join(', ')}`);
 // The cuts between the crew: each begun, its picture changed and ended, and the copy of the last picture not empty (an
 // iPhone hands back an empty one if it is not taken in the picture it is drawn in).
+await page.waitForFunction(() => !(window as any).castleChecks.cut().isPlaying, null, limit);
 const cuts: { kind: string; from: string; to: string; phase: string }[] = await page.evaluate(() => (window as any).cuts);
 const kinds = [...new Set(cuts.map(({ kind }) => kind))];
 if (new Set(whose).size > 1) {
@@ -754,6 +755,7 @@ await signed.waitForFunction(() => document.querySelector('#heist')?.textContent
 const asTheyStand = await firstLine();
 assert.match(asTheyStand, /^The door [^,.:]*on the right/);
 await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
+await signed.waitForFunction((before: string) => document.querySelector('#heist p')?.textContent !== before, asTheyStand, { timeout: 5_000 }).catch(() => undefined);
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
 step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);

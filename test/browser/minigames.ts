@@ -7,7 +7,7 @@
 // thumb is held, and looses when it lets go. The drop is played out,
 // with what comes down on the floor told to the guards. The lock's pieces go in by touch, on an upright page too. Dog's push: the
 // stick walks a square, a tap takes hold, *Begin again* by thumb,
-// and played out it ends with every plate held, heard. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and played out it ends with every plate held, heard. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -117,6 +117,8 @@ assert.equal(await page.locator('#minigame-card').isVisible(), false);
 step('Again begins it afresh');
 
 // On a phone whose own page is upright, the page is drawn sideways, and the right thumb is towards its foot.
+// One castle at a time: the first page would go on drawing its own.
+await page.goto('about:blank');
 const upright = await (await phone(390, 844)).newPage();
 upright.on('pageerror', (error: Error) => errors.push(`upright: ${error.message}`));
 await upright.goto('http://localhost:4396/castle/?minigame=climb&round=1&seed=6&time=noon');

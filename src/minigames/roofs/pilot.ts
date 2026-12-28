@@ -1,9 +1,11 @@
 // Somebody who goes over the roofs by leap and wings alone, straight for where he is to go. The scene is only laid out where
 // this one comes to the window: what he can do, anybody can.
 import { metres } from '../../scale';
+import type { Asked } from '../frame';
 import type { Spot } from '../minigame';
 import type { Kit, KitAsked } from './kit';
 import { KIT } from './measures';
+import { OVER, type Over } from './over';
 
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** Steeper than this he does not glide down to it. */
@@ -30,4 +32,28 @@ export function pilot(kit: Kit, goal: Place, ticks: number): KitAsked {
   if (kit.doing !== 'glides') return { right: 0, up: 1, isHeld: true, yaw };
   const down = (kit.at.y - goal.y) / Math.max(0.5, far);
   return { right: -Math.max(-1, Math.min(1, turnBy(kit.yaw, yaw) * 3)), up: down > 0.3 ? Math.min(1, (down - 0.25) * 2) : down < 0.12 ? -0.5 : 0, isHeld: true, yaw };
+}
+
+/** And through the whole scene, for the checks: by `pilot` to the window, and then the rope, aimed, thrown and pulled tight. Gives what is asked for in each sixtieth of a second. */
+export function rover({ kit, over, stageOf, faces }: { kit: Kit; over: Over; stageOf(): string; faces(yaw: number): void }): () => Asked {
+  let isBy = over.by === undefined;
+  let ticks = -1;
+  return () => {
+    ticks++;
+    let asked = { right: 0, up: 0, isHeld: false };
+    if (stageOf() === 'over') {
+      const goal = isBy ? over.window : over.by!;
+      if (!isBy && Math.hypot(goal.x - kit.at.x, goal.z - kit.at.z) < OVER.turnsIn) isBy = true;
+      const { yaw, ...own } = pilot(kit, goal, ticks);
+      faces(yaw);
+      asked = own;
+    } else if (kit.next === 'throw') {
+      const [{ at: a }, { at: b }] = over.rope.ends;
+      const far = ({ x, z }: typeof a) => Math.hypot(x - kit.at.x, z - kit.at.z);
+      const end = far(a) > far(b) ? a : b;
+      const off = turnBy(kit.yaw, Math.atan2(kit.at.x - end.x, kit.at.z - end.z));
+      asked = { right: -Math.max(-1, Math.min(1, off * 4)), up: 0, isHeld: kit.across !== undefined && ticks % 60 < 40 };
+    } else asked.isHeld = kit.across !== undefined && kit.across.tight < 0.9;
+    return { ...asked, press: asked.isHeld };
+  };
 }
