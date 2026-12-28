@@ -154,7 +154,9 @@ With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign ha
 - **Something in the middle** (`between.ts`): each scene has a minigame, as near the middle of its way as there is a place for one, and not one in each round wherever it falls. A walk of 36 m or more is two beats where a room about in its middle can be told by something in it.
 - **What the castle is for comes first** (`isItsOwn`, `games/game.ts`): Goosemere's fountain, Houndsmoor's wheel and Bearbridge's long shot, and then the scenes past the guards, before anything is put in the middle of a walk.
 - **A round has as many of the minigames on trial as it has scenes,** and not one, as elsewhere; but none twice in a heist, unless a link has Dog break a way as well as her own.
-- **A scene that came to nothing is left out** (`withoutEmpty`, `leftOut.ts`): a walk to a room with nothing to take, no link and, once they are all placed, no minigame. Whoever's it was goes straight on to their next. The first half of a walk in two is one walk again with the second. Only while nobody has set out, and never the first scene of a round.
+- **The far part of a long way** (`placeFar`, `farPart.ts`): where a minigame comes near one end of a way and leaves 60 m or more of it empty (`FAR`), the way is cut in two just past the minigame, or before it, and the empty part gets one of its own. Only if both parts then have one; each part is looked at again; no more than 6 times in a heist. A beat in which a key comes to somebody is never cut. A part cut at its minigame is over as that is (`isPastHalfway`). The links are moved to the part that has their door, window or dark room.
+- **Bat comes in near what he comes for** (`batFlight.ts`, `batRope.ts`): by a window within some 24 m of it if there is one, rather than any that he can reach.
+- **A scene that came to nothing is left out** (`withoutEmpty`, `leftOut.ts`): a walk to a room with nothing to take, no link and, once they are all placed, no minigame. Whoever's it was goes straight on to their next. The first half of a walk in two is one walk again with the second. Never the first scene of a round. This and the cutting of long ways are only done while nobody has set out: `placeAll` gives the plan both ways, and whoever is off before it is done keeps the scenes there were.
 - **Halfway is no stop** (`Beat.isHalfway`): the first part of a walk in two is told as what the whole of it is for, nothing is said on coming there, and the two are one line of how it went (`stopsOf`, `plan.ts`).
 - **No link makes a scene a longer walk than 150 m** (`links.ts`).
 - **They keep together** (`fromAnswer.ts`): whoever is next goes on from where the last one is, where that is nearer than where they were themselves; but not if their own way goes by a ledge, inside the walls, or to or through a place that the castle was asked for, such as the lift, a crossing or the fountain: whoever began there would have no way in to it.
@@ -170,16 +172,20 @@ With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign ha
 
 That is Mousehold: 21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
 
-The larger castles, 12 heists of each, before → now:
+**Over every castle of the campaign,** 8 seeds of each, planned as the page plans them (with how Fox and Bat come in, the links, the loot and every minigame; `pagePlan`), without → with the far part of a way (above). In seconds, at the 1.2 m/s that people walk:
 
-| | The longest walk with nothing on it, in the middle one | In the worst | All the walks |
-|---|---|---|---|
-| Belfry Crag | 148 → 89 m | 248 → 176 m | 572 → 413 m |
-| Houndsmoor | 168 → 66 m | 286 → 109 m | 598 → 439 m |
-| Goosemere | 236 → 138 m | 319 → 182 m | 1072 → 750 m |
-| Bearbridge | 170 → 98 m | 349 → 160 m | 818 → 640 m |
-| Owlscar | 206 → 102 m | 269 → 149 m | 1005 → 724 m |
-| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 748 m |
+| The longest walk of a heist with nothing on it | In the middle one | In the worst |
+|---|---|---|
+| Mousehold | 40 → 40 s | 55 → 50 s |
+| Belfry Crag | 65 → 48 s | 107 → 98 s |
+| Houndsmoor | 68 → 56 s | 153 → 107 s |
+| Goosemere | 102 → 67 s | 191 → 132 s |
+| Bearbridge | 100 → 72 s | 249 → 128 s |
+| Owlscar | 145 → 108 s | 232 → 148 s |
+| Foxhall (which had no `shortWalks` before) | 224 → 96 s | 360 → 154 s |
+| All 56 | 94 → 67 s | 360 → 154 s |
+
+The figures for the larger castles that stood here before were too good: they left out how Fox and Bat come in, and counted Foxhall as if it had `shortWalks`, which it had not.
 
 **What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 

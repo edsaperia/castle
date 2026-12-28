@@ -14,6 +14,7 @@ import { placesIn } from './route';
 
 /** A walk from the window to his first beat longer than this, 90 m, is left out, and the picture cuts to where the plan has him. */
 const TOO_FAR = 45;
+/** And with its walks to be short: 40 m, if the plan has him begin nearer than that. */
 const SHORT = 20;
 
 export interface BatRope {
