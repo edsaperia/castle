@@ -1347,6 +1347,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const thing = item && things.find(({ at }) => at === item.at);
       if (thing) thing.isTaken = true;
     }
+    // And whatever those beats open is open: the links' doors, with their keys handed on, and what stood to be played with.
+    for (const one of doors) if (one.door.by < i) {
+      one.share = 1;
+      castle?.shut.delete(one.door);
+    }
+    for (const one of keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length;
+    for (const [beat, own] of standing) if (beat < i) own.open();
     // A few steps before the room, or where the beat begins if that is nearer, facing along the way.
     const into = route.path.findIndex((id) => graph!.room[id] === own.room);
     const at = shortOf(graph, route.path, into);
