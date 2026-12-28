@@ -16,7 +16,8 @@ export const WAY_CLEAR = 'way clear';
 export const GRILLE_UP = 'grille up';
 
 export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, names: ReadonlyMap<string, NamedRoom>): Plan {
-  if (!dogArchesFor(storeys.plan.recipe, plan.seed).length) return plan;
+  // Only where the castle was laid out for it: a heist that asked for crossings, or a castle and seed found for it.
+  if (!(storeys.plan.recipe.crossings > 0) && !dogArchesFor(storeys.plan.recipe, plan.seed).length) return plan;
   const work = dogsWorkIn(plan, storeys, graph);
   if (!work) return plan;
   const beats = [...plan.beats];

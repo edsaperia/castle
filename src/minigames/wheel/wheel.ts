@@ -6,7 +6,7 @@ import { judge, type Asked, type MinigameResult } from '../frame';
 /** Seconds it is meant to take: the bridge takes about eleven. */
 export const PAR = 18;
 /** Getting in, seeing it land, and getting out again. */
-const TAKES = { in: 1.3, there: 2.2, out: 1.1 } as const;
+const TAKES = { in: 1.8, there: 2.2, out: 1.1 } as const;
 export type WheelPhase = 'in' | 'walks' | 'there' | 'out' | 'over';
 
 export interface WheelWalk {

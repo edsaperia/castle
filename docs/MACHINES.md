@@ -80,7 +80,7 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 
 ### The gate found shut
 
-In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is up and the grilles down from the start, and nobody is in the wheel. That is why everybody comes in another way. Her first work once she is out is to walk the bridge down, for their way out.
+In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is down in the first round, and whoever leaves then can leave by it. As they go deeper it has been wound up for the night: the grilles are down, and nobody is in the wheel (`comes`, in `src/minigames/standing.ts`). Her first work once she is out is to walk the bridge down, for their way out.
 
 - **The ask** (`src/heist/writeAsk.ts`): the beat that she has as she is sprung is a stop in the gate hall.
 - **The minigame** (`src/minigames/wheel/`, `wheel` in the heist's list): she gets in and walks, by the button or the stick. The castle's own machine does the rest, in 11 s or so. When she stands it stands, and stays where it is. Nothing is drawn for it, and nothing can go wrong but the time.

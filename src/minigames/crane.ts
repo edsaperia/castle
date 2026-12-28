@@ -3,7 +3,7 @@
 import { FIELD_OF_VIEW } from '../player/measures';
 import type { View } from '../player/walk';
 
-export const ease = (k: number): number => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
+export { ease } from '../sums';
 
 /** Where a view looks at the floor, and how far off that is. */
 function lookedAt(view: View, floorY: number): { x: number; z: number; far: number } {

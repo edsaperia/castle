@@ -39,12 +39,16 @@ for (const seed of [3, 5]) describe(`the gate of Houndsmoor, seed ${seed}, found
     expect(beat().links).toEqual([expect.objectContaining({ kind: 'door', beat: plan.beats.length - 1, words: 'Dog lets the bridge down, for our way out.' })]);
   });
 
-  it('stands shut, with nobody in the wheel, until she has walked it down', () => {
+  it('is down until they go deeper, and then shut, with nobody in the wheel, until she has walked it down', () => {
     const standing = stand(laid(), castle);
+    pass(1);
+    expect([isShut(), isWheelLeft(castle.dressed)]).toEqual([false, false]);
+    // They go deeper.
+    standing.comes!();
     pass(3);
     expect([isShut(), isWheelLeft(castle.dressed), run.movedOf('drawbridge')]).toEqual([true, true, 0]);
     const own = wheel.beginLaid!(castle as unknown as OpenCastle, laid())!;
-    pass(3, () => own.tick(1 / 60, NOTHING_ASKED));
+    pass(4, () => own.tick(1 / 60, NOTHING_ASKED));
     expect(own.says.now).toBe('Hold to walk.');
     expect(run.movedOf('drawbridge')).toBe(0);
     // Half way she rests, and it stays there.
@@ -68,6 +72,7 @@ for (const seed of [3, 5]) describe(`the gate of Houndsmoor, seed ${seed}, found
   it('opens by itself, its guard back in it, for whoever leaves before she has', () => {
     const first = stand(laid(), castle);
     const standing = stand(laid(), castle);
+    standing.comes!();
     // What stood there for a plan that is gone has no more say.
     first.open();
     pass(1);

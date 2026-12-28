@@ -1,7 +1,7 @@
 // The gate found shut in a whole heist (docs/MACHINES.md), on `vite preview` of the build, at the size of a phone held sideways:
 // the campaign's Houndsmoor, from the tavern's table to Dog's walk in the great wheel.
 //   node test/browser/gateShut.ts [folder for pictures, or -] [seed]
-// The bridge is up and nobody in the wheel from the start; Dog's beat begins the great wheel; walked, the bridge is down and
+// The bridge is down in the first round, and up once they have gone deeper; Dog's beat begins the great wheel; walked, the bridge is down and
 // stays so. Other minigames are left out. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -57,8 +57,8 @@ try {
   await until(`heist.plan?.beats.some(({ game }) => game?.name === 'wheel')`, 300_000);
   const beat = await read<number>(`heist.plan.beats.findIndex(({ game }) => game?.name === 'wheel')`);
   assert.equal(await read(`heist.plan.beats[${beat}].who`), 'dachshund');
-  assert.equal(await isShut(), true);
-  step(`in the castle, whose gate is shut; the great wheel is Dog's beat ${beat}`);
+  assert.equal(await isShut(), false);
+  step(`in the castle, whose gate is open; the great wheel is Dog's beat ${beat}`);
 
   /** Dog let out: her door walked up to, after the keys if they are what it takes; the lock fills itself in the end, and the ring is caught as it lights up. */
   const spring = () => page.waitForFunction(() => {
@@ -93,7 +93,7 @@ try {
   assert.equal(await isShut(), true);
   await picture('dog-comes-in');
   step(`the great wheel begins: "${await read<string>('minigames.playing.says.task')}"`);
-  await until('minigames.playing.seconds > 1.6');
+  await until('minigames.playing.seconds > 2.1');
   await page.keyboard.down('Space');
   await page.waitForTimeout(2500);
   await picture('walks');

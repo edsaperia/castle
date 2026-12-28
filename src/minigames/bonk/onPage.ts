@@ -3,6 +3,7 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
+import { howLitIn } from '../../guards/howLit';
 import { createGuardEars } from '../../guards/sounds';
 import type { CrewName } from '../../heist/ask';
 import { createFollowCamera } from '../../player/followCamera';
@@ -19,7 +20,7 @@ import { houseOf, type HouseName } from '../../houses';
 import { startBonk, type BonkRun, type Holds } from './bonk';
 import type { ClubKind } from './view';
 import { along, guardAt, type Lead } from './lead';
-import { BONK, LEADING, leadingTuning } from './measures';
+import { BONK } from './measures';
 import { patience } from './patience';
 import { leadIn } from './place';
 import { shotOf } from './shot';
@@ -39,7 +40,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
   const { level } = castle;
   const house = houseOf(castle.dressed.plan.seed);
   const club: ClubKind = lead.seed % 2 ? 'Loaf' : 'Candlestick';
-  const run = startBonk(lead, level, holdsOf(house, friend));
+  const run = startBonk(lead, level, holdsOf(house, friend), howLitIn(castle));
   const follow = createFollowCamera(level);
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(lead.seed), createGuardEars(underfoot, lead.seed, house)];
@@ -120,8 +121,8 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
       ];
     },
     draw(stage, seconds) {
-      light ??= createLanternLight(stage, level, 1, { reach: LEADING[lead.round].reach, halfAngle: leadingTuning(lead.round).sightHalfAngle, heard: BONK.hearWalking });
-      light.draw({ guards: [run.guard], time: run.time, sees: run.sees }, seconds);
+      light ??= createLanternLight(stage, level, 1, BONK.hearWalking);
+      light.draw({ guards: [run.guard], time: run.time, cones: [run.cone] }, seconds);
     },
     dispose() {
       light?.dispose();

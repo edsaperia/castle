@@ -34,35 +34,59 @@ export function daylightOf(sky: Pick<Sky, 'direct' | 'ambient'>): number {
   return Math.min(1, Math.max(0, sun, (sky.ambient.strength - 0.9) / 1.4));
 }
 
-/** How light it is on the player, 0 to 1: the sky's or a room's light, their own candle, and a guard's lantern near by. */
-export function lightOnPlayer(daylight: number, isInside: boolean, lanternDistance: number, t: GuardTuning = GUARDS): number {
-  const { dayOutside, nightOutside, dayInside, nightInside } = t.light;
-  const around = isInside ? nightInside + (dayInside - nightInside) * daylight : nightOutside + (dayOutside - nightOutside) * daylight;
-  const lit = around + t.carriedLight * (1 - around);
-  const lantern = lanternDistance < t.lanternReach ? 0.85 * (1 - lanternDistance / t.lanternReach) + 0.15 : 0;
-  return Math.min(1, Math.max(t.darkest, lit, lantern));
+/** How light it is at a place, from 0 in full dark to 1: `howLit.ts` says it of a castle. */
+export type HowLit = (place: Place) => number;
+/** For a guard in no castle, or where the light does not matter. */
+export const ALL_LIT: HowLit = () => 1;
+
+/** How far a guard sees, and half the angle of it. */
+export interface Cone { readonly reach: number; readonly halfAngle: number }
+
+/** How large a guard's cone is where it is so light, 0 to 1: much smaller in the dark. What he sees goes by this, and so does the light that is drawn for it. */
+export function coneOf(light: number, t: Pick<GuardTuning, 'sightRange' | 'sightHalfAngle' | 'inDark'> = GUARDS): Cone {
+  const share = (inDark: number) => inDark + (1 - inDark) * light;
+  return { reach: t.sightRange * share(t.inDark.reach), halfAngle: t.sightHalfAngle * share(t.inDark.angle) };
+}
+
+/** Where a guard looks to know how light it is before him: shares of how far he sees, and of how wide. */
+const LOOKS_AT = { far: [0.2, 0.45, 0.75], aside: [-0.5, 0, 0.5] } as const;
+
+/** How light it is where a guard is looking: on the whole, over what he could see there and himself. */
+export function lightBefore(guard: Looker, howLit: HowLit, isClear: IsClear, t: GuardTuning = GUARDS): number {
+  const eye = { x: guard.x, y: guard.y + t.eyeHeight, z: guard.z };
+  let [sum, count] = [howLit(guard), 1];
+  for (const aside of LOOKS_AT.aside) {
+    const way = facing(guard.yaw + aside * t.sightHalfAngle);
+    for (const share of LOOKS_AT.far) {
+      const at = { x: guard.x + way.x * share * t.sightRange, y: guard.y, z: guard.z + way.z * share * t.sightRange };
+      if (!isClear(eye, { ...at, y: at.y + t.chestHeight })) break;
+      sum += howLit(at);
+      count++;
+    }
+  }
+  return sum / count;
 }
 
 /**
- * How strongly a guard sees the player now, 0 if not at all: in its cone, within the reach the light gives, and with
- * nothing in the way. Close and well lit is 1.
+ * How strongly a guard sees the player now, 0 if not at all: in the cone that the light where he looks gives him, and with
+ * nothing in the way. Close by it is 1, in the dark too.
  */
 export function sightOf(guard: Looker, player: Place, light: number, isClear: IsClear, t: GuardTuning = GUARDS): number {
   const [dx, dz] = [player.x - guard.x, player.z - guard.z];
   const level = Math.hypot(dx, dz);
   const distance = Math.hypot(level, player.y - guard.y);
-  const reach = t.sightRange * (0.35 + 0.65 * light);
+  const { reach, halfAngle } = coneOf(light, t);
   if (distance >= reach) return 0;
   if (level > 1e-6) {
     const way = facing(guard.yaw);
     const angle = Math.acos(Math.min(1, Math.max(-1, (way.x * dx + way.z * dz) / level)));
     // Right beside it, it knows the player is there whichever way it faces.
-    if (angle > t.sightHalfAngle && distance > t.catchReach) return 0;
+    if (angle > halfAngle && distance > t.catchReach) return 0;
   }
   const eye = { x: guard.x, y: guard.y + t.eyeHeight, z: guard.z };
   const chest = { x: player.x, y: player.y + t.chestHeight, z: player.z };
   if (!isClear(eye, chest)) return 0;
-  return Math.min(1, (1 - distance / reach) * (0.5 + 0.5 * light) * 1.15);
+  return Math.min(1, (1 - distance / reach) * 1.15);
 }
 
 /** How strongly a guard hears the player, 0 if not at all: running carries, walking only very near, through walls by half. */

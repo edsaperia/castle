@@ -59,7 +59,8 @@ export function wheeling(run: MachineRun, laid: LaidWheel): Playing {
   const spot = (): Spot => {
     const { phase, through } = walk;
     if (phase === 'over') return { ...side, yaw: inYaw + Math.PI };
-    const k = phase === 'in' ? through : phase === 'out' ? 1 - through : 1;
+    // The wheel is seen before she is in it.
+    const k = phase === 'in' ? Math.max(0, through * 1.4 - 0.4) : phase === 'out' ? 1 - through : 1;
     const yaw = phase === 'in' ? inYaw : phase === 'out' ? inYaw + Math.PI : faces;
     return { x: side.x + (inside.x - side.x) * k, y: side.y + (inside.y - side.y) * Math.min(1, k * 2.5), z: side.z + (inside.z - side.z) * k, yaw };
   };
@@ -71,7 +72,7 @@ export function wheeling(run: MachineRun, laid: LaidWheel): Playing {
     get body() {
       const own = spot();
       const { phase } = walk;
-      const speed = phase === 'in' || phase === 'out' ? metres(1.1) : pace * run.speedOf(laid.wheel);
+      const speed = (phase === 'in' && walk.through > 0.29) || phase === 'out' ? metres(1.1) : phase === 'in' ? 0 : pace * run.speedOf(laid.wheel);
       return {
         ...own, standing: true, vy: 0, doing: { feels: phase === 'there' || phase === 'out' ? 'delighted' as const : 'straining' as const },
         walks: { vx: -Math.sin(own.yaw) * speed, vz: -Math.cos(own.yaw) * speed, pitch: 0, crouching: false }, faces: own.yaw,
@@ -101,15 +102,15 @@ export function wheeling(run: MachineRun, laid: LaidWheel): Playing {
 /** Whoever has shut a castle's gate last: one stood there before has no more say in it. */
 const keeps = new WeakMap<object, LaidWheel>();
 
-/** The gate as she finds it, from when the heist's plan is made: shut, and nobody in the wheel. The castle draws it, and lets nobody through. */
+/** The gate as she finds it, wound up as the round begins that she has it in, with nobody in the wheel; until then it is as by day. The castle draws it, and lets nobody through. */
 export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>): Standing {
-  setGate(dressed, laid, true);
   const own = { ...laid };
   keeps.set(dressed, own);
-  let isDone = false;
+  let [isShut, isDone] = [false, false];
   const open = () => {
     if (isDone || keeps.get(dressed) !== own) return;
     isDone = true;
+    if (!isShut) return;
     const run = runOf(dressed, laid);
     // Walked down already, it stays so, and nobody comes back to it tonight.
     if (!run || run.machine.parts.some(({ id, kind, ends }) => kind === 'works' && ends && run.movedOf(id) < 1)) setGate(dressed, laid, false);
@@ -118,6 +119,11 @@ export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>)
     rooms: [laid.room],
     around: { ...laid.gate, radius: metres(3) },
     shut: () => [],
+    comes() {
+      if (isShut || isDone || keeps.get(dressed) !== own) return;
+      isShut = true;
+      setGate(dressed, laid, true);
+    },
     open,
     show: () => ({ idle() {}, dispose: open }),
     isPlayed: false,
