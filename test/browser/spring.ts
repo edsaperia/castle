@@ -59,7 +59,7 @@ for (const [castle, seed, who, name] of CASTLES) {
         assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
         await settle();
         // One that was placed only after they were taken out of the plan, as on a slow machine, is left as a player leaves it.
-        if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run.glide === undefined; })) await playOut(page);
+        if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run?.glide === undefined; })) await playOut(page);
         if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
         await page.evaluate((one: number) => { const c = (window as any).castleChecks; for (const own of c.heist.plan.beats) delete own.game; const to = c.heist.endOf(one); c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0); }, beat);
         await page.waitForTimeout(1200);

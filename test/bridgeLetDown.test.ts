@@ -1,6 +1,6 @@
 // A high bridge that is let down at night, the rope that Bat leaves over it, and Fox's walk (docs/WAYS.md, *Bat's rope*).
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { castleSolids } from '../src/castle/createCastle';
 import { bridgeWorks, fromBehind, isTimber, LEVERS, leverSpots, overIt, POST, postsOf, ropeOver, WINCH, type DrawnBridge } from '../src/castle/drawnBridges';
 import { doorFootprint } from '../src/castle/doors';
 import { propsOf } from '../src/castle/features';
@@ -27,6 +27,8 @@ import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { lieOf } from '../src/ropes/ropes';
 import { metres } from '../src/scale';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { planInHooks } from './helpers/castleInHooks';
 
 /** The page's own castle: which of the campaign's have such a bridge changes with how they are laid out. */
 const SEED = 22;
@@ -35,13 +37,14 @@ let level: Level;
 let graph: NavGraph;
 let told: Plan;
 let plan: Plan;
-beforeAll(() => { dressed = dressCastle(planFor(settle({}, SEED), SEED, true).plan); });
+// A step in each hook, so that each has a hook's own time: CI took over 10 s to plan and dress it in one.
+let floors: FloorPlan;
+planInHooks(settle({}, SEED), SEED, true, ({ plan: own }) => { floors = own; });
+beforeAll(() => { dressed = dressCastle(floors); });
 beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
-beforeAll(() => {
-  graph = buildNavGraph(dressed.storeys);
-  told = planFromAnswer(dressed, graph, level)!.plan;
-  plan = withRopeWalk(told, dressed, graph);
-});
+beforeAll(() => { graph = buildNavGraph(dressed.storeys); });
+beforeAll(() => { told = planFromAnswer(dressed, graph, level)!.plan; });
+beforeAll(() => { plan = withRopeWalk(told, dressed, graph); });
 const nodesOver = (bridge: DrawnBridge) => new Set(graph.cell.flatMap((cell, id) => (graph.kind[id] === 'cell' && isTimber([bridge], graph.floor[id], cell ?? undefined) ? [id] : [])));
 const middleOf = ({ near, far }: DrawnBridge) => [(near[0] + far[0]) / 2, (near[1] + far[1]) / 2] as const;
 
