@@ -124,6 +124,36 @@ def cut(name, keep):
     return thing
 
 
+def parts_of(mesh):
+    """The pieces it is made of that hang together, each as the numbers of its corners."""
+    own = list(range(len(mesh.vertices)))
+
+    def root(i):
+        while own[i] != i:
+            own[i] = own[own[i]]
+            i = own[i]
+        return i
+    for edge in mesh.edges:
+        own[root(edge.vertices[0])] = root(edge.vertices[1])
+    # What is at one place is one corner, however many colours meet there.
+    at = {}
+    for v in mesh.vertices:
+        k = tuple(round(c, 4) for c in v.co)
+        own[root(v.index)] = root(at.setdefault(k, v.index))
+    parts = {}
+    for v in mesh.vertices:
+        parts.setdefault(root(v.index), []).append(v.index)
+    return list(parts.values())
+
+
+def hood_of(mesh):
+    """The corners of a hood: the largest piece about the middle of the head, which its ears are not."""
+    def size(part):
+        c = np.array([mesh.vertices[i].co for i in part])
+        return 0 if abs(c[:, 0].mean()) > 0.02 else float(np.prod(np.ptp(c, 0)))
+    return set(max(parts_of(mesh), key=size))
+
+
 def add(name, vertices, faces, material, smooth=False):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(vertices, [], faces)
@@ -184,14 +214,9 @@ def wood(is_stained=False):
     return material
 
 
-# What each pawn has painted in its own colour: the fox's coat, the mouse's hood, the bat's mask, the dachshund's cap. Told by
-# what colour it is on the crew themselves (red, green, blue, as they look), how high up it is, and how far to the front.
-PAINTED = {
-    'fox': lambda c, high, front: c[0] - c[2] > 0.4,
-    'mouse': lambda c, high, front: c[0] - c[2] > 0.3,
-    'bat': lambda c, high, front: max(c) < 0.3,
-    'dachshund': lambda c, high, front: high > 0.76 and max(c) < 0.85,
-}
+# What each pawn has painted in its own colour: the whole of its hood; and the dachshund, who has none, her ears, by how far a
+# place is to a side, from 0 to 1, and how high up.
+EARS = lambda aside, high: aside > 0.56 and high < 0.86
 
 
 def stain(mesh, name):
@@ -201,10 +226,11 @@ def stain(mesh, name):
     own, uv = mesh.color_attributes[0], mesh.uv_layers[0].data
     made, coat = (mesh.color_attributes.new(kind, 'FLOAT_COLOR', 'CORNER') for kind in ('stain', 'coat'))
     ink = linear(INKS[name])
-    heights, fronts = [v.co.z for v in mesh.vertices], [v.co.y for v in mesh.vertices]
-    low, tall, back, deep = min(heights), max(heights) - min(heights), min(fronts), max(fronts) - min(fronts)
+    heights = [v.co.z for v in mesh.vertices]
+    low, tall = min(heights), max(heights) - min(heights)
+    hood = hood_of(mesh) if name != 'dachshund' else None
+    wide = max(abs(v.co.x) for v in mesh.vertices)
     for polygon in mesh.polygons:
-        colours = []
         for loop in polygon.loop_indices:
             colour = np.array(own.data[loop if own.domain == 'CORNER' else mesh.loops[loop].vertex_index].color[:3])
             if pixels is not None:
@@ -213,9 +239,8 @@ def stain(mesh, name):
             light = float(np.clip(colour @ np.array([0.3, 0.55, 0.15]), 0, 1)) ** 0.45
             shade = 0.16 + 1.15 * light
             made.data[loop].color = (shade, shade * (0.9 + 0.1 * light), shade * (0.8 + 0.2 * light), 1)
-            colours.append(np.sqrt(np.clip(colour, 0, 1)))
         middle = sum((mesh.vertices[v].co for v in polygon.vertices), Vector()) / len(polygon.vertices)
-        is_on = PAINTED[name](np.mean(colours, axis=0), (middle.z - low) / tall, (middle.y - back) / deep)
+        is_on = all(v in hood for v in polygon.vertices) if hood else EARS(abs(middle.x) / wide, (middle.z - low) / tall)
         for loop in polygon.loop_indices:
             coat.data[loop].color = (*[c * (0.55 + 0.6 * light) for c in ink[:3]], 1 if is_on else 0)
 
@@ -224,7 +249,8 @@ def stain(mesh, name):
 def pawn(name):
     ink = paint('ink', linear(INKS[name], 0.85), 0.45)
     lime, face_wood = wood(), wood(True)
-    head = cut(name, {'head', 'earL', 'earR'})
+    # His hood is on a bone of its own.
+    head = cut(name, {'head', 'hood', 'earL', 'earR', 'tipL', 'tipR'})
     stain(head.data, name)
     # Carved: the same cuts as the crew have themselves, all of one wood.
     form = bmesh.new()
@@ -238,7 +264,7 @@ def pawn(name):
     low, high = min(c.z for c in corners), max(c.z for c in corners)
     middle = Vector((0, (min(c.y for c in corners) + max(c.y for c in corners)) / 2, 0))
     # All as high as each other, on the same foot; the crew's own faces are towards -y or +y as their files have them.
-    size = PAWN_HIGH * 0.68 / (high - low)
+    size = PAWN_HIGH * {'bat': 0.8}.get(name, 0.68) / (high - low)
     for corner in mesh.vertices:
         corner.co = (Vector((corner.co.x, corner.co.y, corner.co.z)) - middle - Vector((0, 0, low))) * size
     mesh.materials.clear()
@@ -260,6 +286,15 @@ def pawn(name):
 def paw(name):
     how = ARMS[name]
     arm = cut(name, {'armR', 'foreR', 'handR', 'fingR'})
+    # No plate nor torn edge about the shoulder, or it would go on as a sleeve.
+    tops = [v.co.z for v in arm.data.vertices]
+    clear = max(tops) - 0.45 * (max(tops) - min(tops))
+    gone = {i for part in parts_of(arm.data) if min(arm.data.vertices[i].co.z for i in part) > clear for i in part}
+    form = bmesh.new()
+    form.from_mesh(arm.data)
+    bmesh.ops.delete(form, geom=[v for v in form.verts if v.index in gone], context='VERTS')
+    form.to_mesh(arm.data)
+    form.free()
     corners = [v.co.copy() for v in arm.data.vertices]
     # Out of the shoulder's end, a sleeve long enough to go off the picture.
     lowest, highest = min(corners, key=lambda c: c.z), max(corners, key=lambda c: c.z)
@@ -269,7 +304,7 @@ def paw(name):
     form = bmesh.new()
     form.from_mesh(arm.data)
     bmesh.ops.remove_doubles(form, verts=form.verts, dist=0.0015)
-    rim = [edge for edge in form.edges if edge.is_boundary and sum((v.co for v in edge.verts), Vector()).z / 2 > highest.z - 0.12]
+    rim = [edge for edge in form.edges if edge.is_boundary and sum((v.co for v in edge.verts), Vector()).z / 2 > highest.z - min(0.12, 0.2 * (highest.z - lowest.z))]
     grown = bmesh.ops.extrude_edge_only(form, edges=rim)['geom']
     for vertex in [one for one in grown if isinstance(one, bmesh.types.BMVert)]:
         vertex.co = elbow + (vertex.co - elbow) * 1.25 - along * 2

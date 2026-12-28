@@ -129,13 +129,25 @@ describe.each(['plain', 'storybook'] as const)('the four at the table, the %s on
     expect(Math.abs(paw.z - 0.16)).toBeLessThan(0.33);
   });
 
-  it('has the bat by its feet from the beam, whose foot is 2.17 m up, its toes over the edge, the right way round to see the plan from over it', () => {
-    for (const name of ['footL', 'footR']) {
-      expect(bone('bat', name).y).toBeGreaterThan(2.0);
-      expect(bone('bat', name).y).toBeLessThan(2.26);
-    }
-    expect(bone('bat', 'head').y).toBeLessThan(1.65);
-    // Clear of the candle's flame, at 1.075 m.
+  it('has the bat astride a chair turned round, its back between him and the table, his hips on its seat and his feet on the floor', () => {
+    const chair = new THREE.Box3();
+    crew.object.updateMatrixWorld(true);
+    chair.setFromObject(crew.object.getObjectByName('chair')!, true);
+    // On the floor, as high as a chair, and clear of the table, whose edge is 0.8 m from its middle.
+    expect(chair.min.y).toBeCloseTo(0, 1);
+    expect(chair.max.y).toBeCloseTo(0.86, 1);
+    const rail = new THREE.Vector3((chair.min.x + chair.max.x) / 2, 0, chair.max.z);
+    expect(Math.hypot(rail.x, rail.z)).toBeGreaterThan(0.79);
+    const hips = bone('bat', 'hips');
+    expect(hips.y).toBeGreaterThan(0.45);
+    expect(hips.y).toBeLessThan(0.62);
+    expect(hips.x).toBeGreaterThan(chair.min.x);
+    expect(hips.x).toBeLessThan(chair.max.x);
+    for (const name of ['footL', 'footR']) expect(bone('bat', name).y, name).toBeLessThan(0.45);
+    // His arms are on its back, if he is the storybook one.
+    if (kind === 'storybook') for (const name of ['foreL', 'foreR']) expect(Math.abs(bone('bat', name).y - 0.87), name).toBeLessThan(0.12);
+    expect(bone('bat', 'head').y).toBeGreaterThan(0.85);
+    // Clear of the candle's flame.
     expect(bone('bat', 'head').distanceTo(new THREE.Vector3(0.1, 1.075, -0.3))).toBeGreaterThan(0.4);
   });
 

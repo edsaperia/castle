@@ -15,7 +15,7 @@ import numpy as np
 import bat_shape as F
 import friends
 from acting import Actor, ease, hold, keys, lifted, step, through, wave
-from crewkit import A, euler, lerp, rad, rz, turn_to, unit
+from crewkit import A, euler, lerp, rad, rx, rz, turn_to, unit
 
 m = lambda metres: metres / F.SCALE
 cos = lambda t, late=0., n=1: math.cos(2 * math.pi * (t * n - late))
@@ -173,7 +173,7 @@ def stand(t):
     return a.wings(lift=1.2 * b + 1, open_=.05 + .03 * b).sash(1.5 * b)
 
 
-@clip('preen', 5.2, 52)
+@clip('preen', 5.2, 48, near=4)
 def preen(t):
     """A stretch, as of somebody who has been waiting since supper: both arms up behind his head, his wings half out and trembling, up on his
     toes; and then all of it let go at once, and a shake of his ears."""
@@ -231,6 +231,42 @@ def crouch(t):
     return a.wings(lift=2 + b, open_=.16).sash(-32)
 
 
+SEAT, RAIL = .455, (-.262, .858)       # the chair at the tavern (src/tavern/chair.ts): how high its seat is, and where its back's top rail is, in metres
+
+
+@clip('astride', 14.0, 112, loops=True, marks={'yawns': 10.4}, near=5)
+def astride(t):
+    """On a chair turned back to front, his arms folded along its back. Now and then he lifts a finger to something on the plan; tips the chair
+    up on two legs, and lets it down; and yawns. The chair goes with his root."""
+    b = wave(t, 0, 4)
+    point = float(keys(t, (0, 0), (.16, 0), (.215, 1), (.315, 1), (.37, 0), (1, 0)))
+    tap = max(0, math.sin(2 * math.pi * (t - .23) / .028)) * (1 if .23 < t < .30 else 0)
+    tip = float(keys(t, (0, 0), (.42, 0), (.49, 1), (.60, .86), (.655, -.04), (.675, 0), (1, 0)))
+    yawn = float(keys(t, (0, 0), (.735, 0), (.775, 1), (.815, 1), (.87, 0), (1, 0)))
+    # Up on the two legs that are nearest the table.
+    lean = 9.5 * tip
+    foot, hip = A(0, m(RAIL[0] + .01), 0), F.RIG.at('root')
+    seat = A(0, m(.02), m(SEAT + .095))
+    at = foot + rx(lean) @ (seat - foot) - hip
+    a = Bat(at=at, whole=(lean, 0, 0), hips=(17 - 12 * yawn, 0, 0), spine=(10 - 7 * yawn + 2 * point, 0, -3 * point), chest=(9 + b * .8 - 12 * yawn, 0, -5 * point), neck=(-14 + 4 * yawn, 0, 0), head=(-14 - lean * .7, 0, 0))
+    for s, sg, y in (('L', 1, -.030), ('R', -1, -.070)):
+        a.foot(s, m(.315), m(y), 0, 20 * tip, 28, 52)
+    chair = lambda x, y, z: foot + rx(lean) @ (A(m(x), m(y), m(z)) - foot)
+    up = .012 + .004 * b
+    # The left forearm lies along the rail, and the right one over it; the hands hang over the ends of it.
+    l = chair(.105, RAIL[0] - .035, RAIL[1] + .030 + up)
+    l[0] *= -1
+    a.hand('L', l + A(0, 0, .06 * yawn), (1, .1, -.25), (-1, -.22, -.12), (0, .25, -1), of='world')
+    r = chair(.120, RAIL[0] - .040, RAIL[1] + .078 + up)
+    r[0] *= -1
+    out = A(m(.075), m(-.600), m(.880 - .022 * tap))
+    a.hand('R', lerp(r, out, point) + A(0, 0, .05 * yawn), (1, .1, -.25), by_way(point, (-1, -.22, -.12), (-.6, -1, -.1), (-.10, -1, -.30)), (0, .25, -1), of='world')
+    a.curl(.30, .25 + .45 * point)
+    ear = float(keys(t, (0, 0), (.10, 0), (.115, 1), (.15, 1), (.165, 0), (.68, 0), (.695, 1), (.73, 0), (1, 0)))
+    a.swivel((6 + 16 * yawn, 4 + 26 * ear), (6 + 16 * yawn, 4))
+    return a.wings(lift=5 - 6 * tip + b, open_=.08).sash(-34)
+
+
 # ---------------------------------------------------------------- on his wings
 
 def aloft(t, pitch=70., rise=0.):
@@ -263,9 +299,9 @@ def gliding(t, bank=0.):
     return a.swivel((24 + 8 * bank, -4), (24 - 8 * bank, -4)).sash(68 + 5 * v)
 
 
-clip('glide', 3.2, 32, loops=True)(gliding)
-clip('bank left', 3.2, 32, loops=True)(lambda t: gliding(t, 1))
-clip('bank right', 3.2, 32, loops=True)(lambda t: gliding(t, -1))
+clip('glide', 3.2, 32, loops=True, near=3)(gliding)
+clip('bank left', 3.2, 32, loops=True, near=3)(lambda t: gliding(t, 1))
+clip('bank right', 3.2, 32, loops=True, near=3)(lambda t: gliding(t, -1))
 
 
 @clip('fly', .62, 24, loops=True)
@@ -299,7 +335,7 @@ def jump(t):
     return a.wings(spread=.55 + .45 * out, beat=52 - 92 * down, late=66 - 118 * float(keys(t, (0, 0), (.20, 0), (.74, 1), (1, .7)))).sash(-20 + 34 * tuck)
 
 
-@clip('fall', 2.8, 16, loops=True)
+@clip('fall', 2.8, 16, loops=True, near=3)
 def fall(t):
     """He does not fall. He lies on the air with everything he has, tips a little to one side and then to the other, and is happy."""
     w, v, b = wave(t), wave(t, .18), wave(t, .1, 2)
