@@ -58,7 +58,8 @@ const now = () => page.evaluate(() => { const { heist, minigames } = (window as 
 /** Plays the minigame under way to its end. The guards' rounds take their time, and longer on a slow machine. */
 async function playGame() {
   if (await letBatIn(page)) return 'glide';
-  const name = await page.evaluate(() => ((window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot')) as string;
+  // A barred door that is lifted by hand, or one on trial, has no `run`.
+  const name = await page.evaluate(() => { const { meterName, run } = (window as any).castleChecks.minigames.playing; return !run ? meterName || 'another' : run.watch !== undefined ? 'evade' : 'shot'; }) as string;
   await playOut(page);
   await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
   await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 300_000 });
