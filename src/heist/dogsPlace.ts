@@ -10,7 +10,7 @@ import { dogsWorkIn, WORKS_FOR, type DogsWork } from './dogsWork';
 import { HEIST } from './measures';
 import type { Beat, CrewMember, Plan, PlanLink } from './plan';
 import { called, type NamedRoom } from './places';
-import { NAMES } from './crewNames';
+import { doing, everyForm, marked, our, spokenOf } from './crewNames';
 
 /** The fact Dog's work leaves: the sacks out of the way, and with a plate, the grille up too. */
 export const WAY_CLEAR = 'way clear';
@@ -19,12 +19,12 @@ export const GRILLE_UP = 'grille up';
 /** Only where the castle was laid out for it: a heist that asked for crossings, as the campaign's large castles do. */
 const isAskedFor = ({ plan }: Storeys): boolean => plan.recipe.crossings > 0;
 
-/** What she does there for the other, for a goal: "shifts the sacks, so that Mouse can come through". */
-export const shiftDoes = (forWho: CrewMember): string => `shifts the sacks, so that ${NAMES[forWho]} can come through`;
+/** What she does there for the other, for a goal: "shifts the sacks, so that our mouse can come through". */
+export const shiftDoes = (forWho: CrewMember): string => `shifts the sacks, so that ${marked(forWho)} can come through`;
 /** The link in one short sentence. */
-export const shiftWords = (forWho: CrewMember): string => `${NAMES.dachshund} ${shiftDoes(forWho)}.`;
+export const shiftWords = (forWho: CrewMember, turn = 0): string => spokenOf(`${doing('dachshund', shiftDoes(forWho))}.`, turn);
 /** Every line of these, for whoever records them. */
-export const everyShiftLine = (): string[] => WORKS_FOR.map(shiftWords);
+export const everyShiftLine = (): string[] => WORKS_FOR.flatMap((who) => everyForm(`${doing('dachshund', shiftDoes(who))}.`));
 
 /** The link is told only where the other comes to it within 80 m of where their scene begins: a promise is kept soon, or not made. */
 export const SHIFT = { soon: metres(80) } as const;
@@ -54,11 +54,11 @@ export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, name
   const facts = work.grille ? [WAY_CLEAR, GRILLE_UP] : [WAY_CLEAR];
   const round = Math.min(5, Math.max(1, dog.round ?? 1)) as Round;
   const place = names.get(work.room);
-  const forWho = NAMES[work.forWho];
+  const forWho = our(work.forWho);
   // The rooms the board is in, from which its things may be seen.
   const rooms = [...new Set(work.board.cells.flatMap(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) ? [room.id] : []; }))];
   const at = whereTheyCome(work, other, graph);
-  const link: PlanLink | undefined = at && { words: shiftWords(work.forWho), for: work.forWho, kind: 'door', beat: work.forBeat, at };
+  const link: PlanLink | undefined = at && { words: shiftWords(work.forWho, plan.seed + work.forBeat), for: work.forWho, kind: 'door', beat: work.forBeat, at };
   beats[work.dogBeat] = {
     ...dog, ...(link && { links: [...(dog.links ?? []), link] }), game: { name: 'push', round, seed: plan.seed * 41 + work.dogBeat, room: work.room, work, laid: { work, round, forWho, rooms } satisfies LaidCells },
     leaves: [...dog.leaves, ...facts],

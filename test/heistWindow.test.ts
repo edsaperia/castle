@@ -1,6 +1,7 @@
 // The fourth link, the window (src/heist/links.ts): one of the crew opens from inside the window that Bat glides in at,
 // in a scene of their own just before his. In castles of the page's own wishes, made as heist.html makes them, each step
 // in a hook of its own; and the key never goes to Bat before he has come in.
+import { anyTurn } from './helpers/anyTurn';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -24,8 +25,8 @@ import { flatGround } from './helpers/castleChecks';
 const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while (!next.done) next = made.next(); return next.value; };
 
 // Seeds whose Bat glides in: in 49 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog. In 2 he comes to a high bridge instead.
-// In the campaign's Foxhall 3 he comes over the roofs with his rope, to a window.
-describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes', 8], ['of the page’s own wishes', 12], ['foxhall', 3]] as const)('the window in castle %s, seed %i', (named, seed) => {
+// In the campaign's Foxhall 2 he comes in at a window too: 3 was the seed until its rooms were made grand (#213), and now has none.
+describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes', 8], ['of the page’s own wishes', 12], ['foxhall', 2]] as const)('the window in castle %s, seed %i', (named, seed) => {
   let [made, dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph, Start[], BatFlight | BatRope, Plan, Plan];
   beforeAll(() => { made = planFor(settle(named === 'foxhall' ? castleNamed('foxhall')!.recipe : {}, seed), seed, true).plan; });
   beforeAll(() => { dressed = dressCastle(made); });
@@ -90,7 +91,7 @@ describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes'
     expect(opener.leaves).toContain(fact);
     expect(flier.needs).toContain(fact);
     expect(flier.slower[fact]).toBe(LINK_WINDOW.slower);
-    expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: windowWords(opener.who, 'bat', window.told), at: window.at });
+    expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: anyTurn((turn) => windowWords(opener.who, 'bat', window.told, turn)), at: window.at });
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
   });
 

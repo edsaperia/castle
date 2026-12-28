@@ -34,6 +34,7 @@ import { createLandView, type LandView } from './landView';
 import type { Surface } from '../materials/surface';
 import type { Glass } from './tasks';
 import { LOOK_AGAIN } from './outlook';
+import { curtainsInTheSun } from './sleepersInTheSun';
 import { createShafts, FEWER_SHAFTS, MOST_SHAFTS, type Shafts } from './shafts';
 import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
@@ -190,15 +191,18 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
   const effort: Effort = { triangles: 0, draws: 0, rooms: 0, outside: true };
 
   /** Draws the glass from where the sun is, on white: what light has come through it takes its colours from this. */
-  function mapSunThroughGlass(sheet: THREE.Texture, panes: THREE.Mesh[]) {
+  /** `curtains` are cloths that hang behind some of it, and keep the sun out: furniture casts no shadow of its own. */
+  function mapSunThroughGlass(sheet: THREE.Texture, panes: THREE.Mesh[], curtains: THREE.BufferGeometry[]) {
     const plain = new THREE.MeshBasicMaterial({ map: sheet, side: THREE.DoubleSide, fog: false });
     const glass = new THREE.Scene();
     glass.background = new THREE.Color(0xffffff);
     for (const { geometry } of panes) glass.add(new THREE.Mesh(geometry, plain));
+    const cloth = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide, fog: false });
+    for (const geometry of curtains) glass.add(new THREE.Mesh(geometry, cloth));
     renderer.setRenderTarget(sunThroughGlass);
     renderer.render(glass, direct.shadow.camera);
     renderer.setRenderTarget(null);
-    plain.dispose();
+    for (const one of [plain, cloth, ...curtains]) one.dispose();
     materials.light.setSunThroughGlass(sunThroughGlass.texture);
   }
   const groupOf = (children: THREE.Object3D[]) => {
@@ -405,7 +409,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.position.set(0, 500, 0);
       camera.rotation.set(Math.PI / 2, 0, 0);
       renderer.render(scene, camera);
-      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'));
+      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed));
       stoodAt = '';
       changed = true;
     },

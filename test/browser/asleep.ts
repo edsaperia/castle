@@ -19,7 +19,7 @@ const page = await browser.newPage({ viewport: { width: 844, height: 390 }, serv
 const errors: string[] = [];
 page.on('pageerror', (error: Error) => errors.push(error.message));
 const picture = async (name: string) => { if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], `asleep-${name}.jpg`), type: 'jpeg', quality: 85 }); };
-await page.goto('http://localhost:4394/castle/?castle=belfry-crag&asleep=by+day&time=afternoon&heist&tavern=no&seed=5&slack=300');
+await page.goto('http://localhost:4394/castle/?castle=belfry-crag&heist&tavern=no&seed=5&slack=300');
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan && document.querySelector<HTMLElement>('#view')!.dataset.furnished, null, limit);
 await page.evaluate(() => {
   (window as any).told = [];
@@ -40,7 +40,7 @@ await page.waitForFunction(() => {
 const asleep = await page.evaluate(() => (window as any).castleChecks.castle().dressed.sleepers.asleep.length);
 assert.equal(asleep, 3);
 /** About two metres from one of them, where they can see each other, with space to run to and fro. */
-await page.evaluate(() => {
+const byOne = () => page.evaluate(() => {
   const { castle, placePlayer } = (window as any).castleChecks;
   const { level, dressed } = castle();
   for (const { at: [px, py, y] } of dressed.sleepers.asleep) for (let k = 0; k < 24; k++) for (const far of [1, 1.3, 0.8]) {
@@ -51,6 +51,7 @@ await page.evaluate(() => {
   }
   throw new Error('no space by anybody asleep');
 });
+await byOne();
 const heard = () => page.evaluate(() => (window as any).told.filter((words: string) => /light|stirs|awake|dream/.test(words))) as Promise<string[]>;
 await page.waitForFunction(() => (window as any).told.includes('This one sleeps lightly. So nobody runs.'), null, { timeout: 20_000 });
 await page.waitForTimeout(1500);
@@ -72,6 +73,40 @@ await goes(8);
 await page.keyboard.press('KeyC');
 assert.deepEqual(await heard(), ['This one sleeps lightly. So nobody runs.']);
 console.log('ok  whoever creeps about there is not heard');
+
+// A curtain of theirs, brushed past at a creep: the day comes in, and he stirs.
+await page.evaluate(() => {
+  const { castle, placePlayer } = (window as any).castleChecks;
+  const { level, dressed } = castle();
+  for (const { room } of dressed.sleepers.asleep) for (const { cell, side: i, floor } of dressed.windows.filter((one: any) => one.room === room)) {
+    const { from, to } = dressed.storeys.cells.get(cell).sides[i];
+    const { centre } = dressed.storeys.cells.get(cell);
+    const [mx, my] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const far = Math.hypot(centre[0] - mx, centre[1] - my);
+    const [x, y, h] = [mx + (centre[0] - mx) * 0.42 / far, my + (centre[1] - my) * 0.42 / far, (floor - 1) * 2];
+    // Facing along it.
+    if (!level.nearest(x, -y, h + 0.1, h + 0.8, 0.2)) {
+      // And from where it is looked at.
+      (window as any).before = [centre[0], h + 0.02, -centre[1], Math.atan2(centre[0] - mx, my - centre[1])];
+      return placePlayer(x, h + 0.02, -y, Math.atan2(from[0] - to[0], to[1] - from[1]));
+    }
+  }
+  throw new Error('no curtain to go by');
+});
+await page.keyboard.press('KeyC');
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(500);
+await page.keyboard.up('KeyW');
+await page.evaluate(() => (window as any).castleChecks.placePlayer(...(window as any).before));
+await page.waitForTimeout(150);
+await picture('curtain');
+await page.waitForFunction(() => (window as any).told.some((words: string) => words.startsWith('Mind the curtains')) && (window as any).told.includes('He stirs. We go softly.'), null, { timeout: 20_000 });
+await page.keyboard.press('KeyC');
+console.log('ok  a curtain brushed past swings, and the day that comes in has him stir');
+// Asleep again, and back beside one.
+await page.waitForTimeout(12_000);
+await byOne();
+await page.evaluate(() => { (window as any).told = ['This one sleeps lightly. So nobody runs.']; });
 
 await page.keyboard.down('ShiftLeft');
 await goes(20);

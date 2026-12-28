@@ -6,7 +6,9 @@ import { isRoom } from '../src/castle/storeys';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { dogsWorkIn, DOG_MOVES } from '../src/heist/dogsWork';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { cellFloorOf } from '../src/minigames/push/cellsOnPage';
+import { cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/cellsOnPage';
+import type { CellRun } from '../src/minigames/push/cellRun';
+import { roomInPicture } from '../src/minigames/push/place';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { firstCastleInHooks } from './helpers/firstCastle';
 
@@ -112,6 +114,99 @@ describe('the floor round Dog’s board', () => {
       const off = [...storeys.cells.values()].filter(({ id }) => !on.has(id) && isInRooms(id));
       const corners = new Set(beside.map((rim) => rim.map(([x, z]) => `${x.toFixed(3)} ${z.toFixed(3)}`).join()));
       for (const { sides } of off) expect(corners.has(sides.map(({ from: [x, y] }) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join())).toBe(true);
+    }
+  });
+});
+
+/** The stick pointed from the dog's cell to another, as the picture has right and up. */
+function toward(run: CellRun, floor: CellFloor, cell: number) {
+  const { cells } = run.board;
+  const [dx, dz] = [cells[cell].x - cells[run.state.dog].x, cells[cell].z - cells[run.state.dog].z];
+  const [right, up] = [dx * floor.right.x + dz * floor.right.z, dx * floor.away.x + dz * floor.away.z];
+  const length = Math.hypot(right, up) || 1;
+  return { right: right / length, up: up / length };
+}
+
+/** Dog's push played its best way, as a player with the stick and the button would, after `idle` seconds of looking. */
+function playOut(playing: ReturnType<typeof cellPushing>, idle = 0) {
+  const { run, floor } = playing;
+  const still = { right: 0, up: 0, press: false, isHeld: false };
+  for (let t = 0; t < idle; t += TICK) playing.tick!(TICK, still);
+  let [steps, at] = [run.solution(), 0];
+  for (let i = 0; i < 20_000 && run.took >= run.time; i++) {
+    const next = steps[at];
+    let asked = still;
+    if (next && !run.moving) {
+      if (next.holding !== undefined && run.holding !== next.holding) asked = { ...still, ...toward(run, floor, next.holding), press: true, isHeld: true };
+      else if (next.holding === undefined && run.holding !== undefined) asked = { ...still, press: true, isHeld: true };
+      else asked = { ...still, ...toward(run, floor, next.to) };
+    }
+    const wasMoving = run.moving;
+    playing.tick!(TICK, asked);
+    const moving = run.moving as CellRun['moving'];
+    if (next && !wasMoving && moving?.to.dog === next.to) at++;
+    else if (next && !run.moving && run.happenings.at(-1)?.kind === 'blocked') [steps, at] = [run.solution(), 0];
+  }
+}
+const TICK = 1 / 60;
+
+/** Where the highest and the lowest of some points are on the board's picture, as shares of half its height from the middle. */
+function heightsOn(view: { x: number; y: number; z: number; zoom?: number; yaw: number; pitch: number }, points: readonly { x: number; y: number; z: number }[]) {
+  const [far, near] = [1000, -1000];
+  const highest = -roomInPicture(view, view.yaw, view.pitch, points, { top: 0, foot: near, side: far, corner: near, cornerTop: near });
+  const lowest = roomInPicture(view, view.yaw, view.pitch, points, { top: far, foot: 0, side: far, corner: near, cornerTop: near });
+  return { highest, lowest };
+}
+
+// What strangers found of the push in a heist (#466): the board a third of the screen high, with the words over its top
+// row; Undo, Again and Take hold still up once it was done; and "Cleared, in the end." after one Undo, as a sneer.
+describe('Dog’s push, as it is seen and told', () => {
+  let found: readonly NonNullable<ReturnType<typeof pushOf>>[];
+  firstCastleInHooks({ what: 'Dog’s push with a grille', id: 'bearbridge', wish: { crossings: 1 }, least: 1, among: 20, has: (planned) => {
+    const own = pushOf(planned);
+    return own?.work.grille ? own : undefined;
+  } }, (_, __, all) => { found = all; });
+  const pushingIn = ({ dressed, level, work }: NonNullable<ReturnType<typeof pushOf>>) => cellPushing({ level, dressed }, { work, round: 1, forWho: 'Mouse', rooms: [] });
+
+  it('has the board under the words, and more than half the picture high', () => {
+    for (const own of found) {
+      const { floor, run } = pushingIn(own);
+      // The rims of the board's cells, on their floors: what is seen of it.
+      const rims = run.board.cells.flatMap(({ rim }, i) => (rim ?? []).map(([x, z]) => ({ x, y: floor.floors[i], z })));
+      const { highest, lowest } = heightsOn(floor.camera, rims);
+      // The words reach down to 0.42 half-heights above the middle on a phone held sideways.
+      expect(highest).toBeLessThan(0.42);
+      expect(highest - lowest).toBeGreaterThan(1);
+    }
+  });
+
+  it('is done once all is done, and then has nothing to take hold of or undo', () => {
+    for (const own of found) {
+      const playing = pushingIn(own);
+      expect(playing.isDone).toBe(false);
+      playOut(playing);
+      expect(playing.isDone).toBe(true);
+      expect(playing.result).toBeUndefined();
+    }
+  });
+
+  it('never sneers at whoever took a while', () => {
+    for (const own of found) {
+      const verdicts = new Map<string, string>();
+      // Its quality is 1.25 less half the seconds over the par: well to 1.1 pars, slowly to 1.8 and badly after. So it is
+      // played at once, and again after looking at it till its end comes at 1.45 pars, and at 2.2.
+      let playing = pushingIn(own);
+      playOut(playing);
+      const quick = playing.run.took;
+      const still = { right: 0, up: 0, press: false, isHeld: false };
+      for (const pars of [0, 1.45, 2.2]) {
+        if (pars) playOut(playing = pushingIn(own), pars * playing.par - quick);
+        for (let t = 0; t < 3 && !playing.result; t += TICK) playing.tick!(TICK, still);
+        verdicts.set(playing.result!.grade, playing.verdict!);
+      }
+      expect(verdicts.get('slowly')).toBe('Cleared. Mouse can come through.');
+      expect(verdicts.get('badly')).toBe('Cleared, though it took some shifting.');
+      expect(verdicts.get('well')).toBe('Cleared, and quick. Mouse won’t even slow down.');
     }
   });
 });

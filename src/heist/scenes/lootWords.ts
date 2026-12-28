@@ -4,6 +4,7 @@
 // worth is never said in a number (Ed, the same day). The film cuts to each as he says it (src/tavern/opening.ts, lootShots.ts). What sort of job it
 // is, which he says before that, is in src/tavern/briefing.ts.
 import { CREW_NAMES, type CrewName } from '../ask';
+import { our } from '../crewNames';
 import { LOOT } from '../loot';
 import { called, floorName, type NamedRoom } from '../places';
 import type { Friend } from '../friend';
@@ -95,12 +96,10 @@ function told(beat: Beat, names: ReadonlyMap<string, NamedRoom>, seed: number): 
   return placed(own[Math.abs(seed) % own.length], beat, names);
 }
 
-/** What Fox calls them, for the animals' names are not theirs (Ed, 2026-12-28, #226): "our mouse will pick the lock". */
-const OURS: Readonly<Record<CrewName, string>> = { fox: 'me', mouse: 'our mouse', bat: 'our bat', dachshund: 'our dog' };
 /** Whoever is locked up here, among the things, as they come to them. Two strangers had walked for three minutes and more before they learnt from a whisper through the bars that anybody was. */
 function friendIn(who: CrewName, i: number): string {
   if (who === 'fox') return `${i ? COUNTED[i] : 'First,'} there’s me. They have me in the dungeon.`;
-  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${OURS[who]} in the dungeon.`;
+  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${our(who)} in the dungeon.`;
 }
 
 /** A set, counted and placed: "six candlesticks made from solid gold, spread throughout the sixth floor". */

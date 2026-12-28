@@ -30,7 +30,7 @@ describe('Mouse at her own door', () => {
     expect(playing.friends![0]).toMatchObject({ who: 'dachshund' });
     expect(playing.friends![0].at.z).toBeCloseTo(0.625, 6);
     expect(Math.abs(playing.friends![0].at.x)).toBeCloseTo(0.375, 6);
-    expect(playing.says.task).toBe('In by the mouse door, to let Dog in.');
+    expect(playing.says.task).toBe('In by the mouse door, to let our dog in.');
     tick(playing, 1.25);
     expect(one.flap).toBeGreaterThan(0.5);
     tick(playing, 1.05);

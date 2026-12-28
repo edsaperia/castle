@@ -181,9 +181,9 @@ describe('what has fallen', () => {
 describe('what is told of them', () => {
   it('says at home who knocked over what', () => {
     expect(breakagesTold([])).toEqual(['Nobody knocked anything over.']);
-    expect(breakagesTold([{ who: 'fox', kind: 'vase' }])).toEqual(['The fox knocked over a vase.']);
+    expect(breakagesTold([{ who: 'fox', kind: 'vase' }])).toEqual(['Old fox knocked over a vase.']);
     expect(breakagesTold([{ who: 'bat', kind: 'armour' }, { who: 'fox', kind: 'vase' }, { who: 'bat', kind: 'vase' }, { who: 'bat', kind: 'armour' }, { who: 'bat', kind: 'pans' }]))
-      .toEqual(['The bat knocked over two suits of armour, a vase and a stack of pans.', 'The fox knocked over a vase.']);
+      .toEqual(['Our bat knocked over two suits of armour, a vase and a stack of pans.', 'Old fox knocked over a vase.']);
   });
 
   it.each(KINDS)('is heard: a clink for a brush, and more, and louder, for the whole fall of %s', (kind) => {

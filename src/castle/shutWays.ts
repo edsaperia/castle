@@ -4,8 +4,16 @@ import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
 import { BODY_HEIGHT } from '../player/measures';
 
+/** What a shut way wants before it opens, for whoever pushes at it to be told (shutPush.ts): a key, the works that move it from elsewhere, our dog's strength, our mouse's paws at a lock, or somebody on its other side. */
+export type ShutWants = 'key' | 'works' | 'dog' | 'mouse' | 'other side';
+
 /** The middle of its foot (in plan, and its height), the way through it in plan, of length 1, half its width, its height and how thick what shuts it is. */
-export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number; /** The camera goes through it, as through an open leaf: whatever is drawn there goes while it is between them. */ isSeenPast?: true }
+export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number; /** The camera goes through it, as through an open leaf: whatever is drawn there goes while it is between them. */ isSeenPast?: true; /** What it wants before it opens, where that is known. */ wants?: ShutWants; /** What it is made of, for the sound it gives when pushed. */ stuff?: 'wood' | 'iron' | 'stone' }
+
+const isShutWay = (one: object): one is ShutWay => 'at' in one && 'out' in one && 'half' in one && 'thick' in one && 'high' in one;
+
+/** Every way shut in a level now, whoever shut it: its own, a gate's works, a dungeon's, a heist's. */
+export const shutWaysIn = (level: Level): ShutWay[] => (level.changing?.() ?? []).filter(isShutWay);
 
 /** A level in which those ways are solid for as long as they are in `shut`. */
 export function withShutWays(level: Level, shut: Iterable<ShutWay>): Level {

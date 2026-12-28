@@ -151,6 +151,8 @@ await picture('dragging');
 await until('minigames.playing.run.took < minigames.playing.run.time', 180_000);
 await page.waitForFunction(() => (window as any).heldForGrille, null, { timeout: 120_000 });
 await picture('the-grille-goes-up');
+// Done, there is nothing to take hold of and nothing to undo, and their buttons are gone (#466).
+assert.deepEqual(await page.evaluate(() => ['#jump', '#minigame-actions'].map((one) => { const at = document.querySelector(one) as HTMLElement | null; return !at || at.hidden || getComputedStyle(at).display === 'none'; })), [true, true], 'Take hold, Undo and Again gone once it is done');
 await page.evaluate(() => (window as any).castleChecks.hold(false));
 if (isPushOnly) {
   await until('!minigames.isPlaying', 120_000);

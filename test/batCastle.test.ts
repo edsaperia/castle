@@ -4,7 +4,7 @@ import { swing } from '../src/heist/games/swing';
 import { swoop } from '../src/heist/games/swoop';
 import { placeRough } from '../src/heist/games';
 import type { HeistGame } from '../src/heist/games/game';
-import type { Beat, Plan } from '../src/heist/plan';
+import type { Beat } from '../src/heist/plan';
 import { NOTHING_ASKED, type Touch } from '../src/minigames/frame';
 import type { Playing, Spot } from '../src/minigames/minigame';
 import type { Course as EchoCourse } from '../src/minigames/echo/course';
@@ -16,25 +16,29 @@ import type { Hall } from '../src/minigames/swoop/hall';
 import { swooping } from '../src/minigames/swoop/onPage';
 import { onPicture } from '../src/minigames/swoop/picture';
 import { metres } from '../src/scale';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const TICK = 1 / 60;
 
-describe.each([8, 15])('Bat’s rough games in the heist of castle %i', (seed) => {
-  let castle: HeistCastle;
+interface Flown { castle: HeistCastle; beats: Record<string, Beat> }
+/** The first two castles that have a place for each of his games. */
+let flown: readonly Flown[];
+firstHeistInHooks({ what: 'a place for each of Bat’s rough games', least: 2, among: 30, has: (castle): Flown | undefined => {
   const beats: Record<string, Beat> = {};
-  heistInHooks(seed, (own) => { castle = own; });
-  beforeAll(() => {
-    for (const game of [swoop, swing, echo] as HeistGame[]) {
-      const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [game], graph: castle.graph });
-      let plan: Plan | undefined;
-      while (!plan) {
-        const { done, value } = search.next();
-        if (done) plan = value;
-      }
-      beats[game.name] = plan.beats.find((beat) => beat.game?.name === game.name)!;
-    }
-  });
+  for (const game of [swoop, swing, echo] as HeistGame[]) {
+    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [game], graph: castle.graph });
+    let step = search.next();
+    while (!step.done) step = search.next();
+    const own = step.value.beats.find((beat) => beat.game?.name === game.name);
+    if (!own) return undefined;
+    beats[game.name] = own;
+  }
+  return { castle, beats };
+} }, (_, __, all) => { flown = all; });
+
+describe.each([0, 1])('Bat’s rough games in a heist, the one %i after the first that has all three', (nth) => {
+  let { castle, beats } = {} as Flown;
+  beforeAll(() => { ({ castle, beats } = flown[nth]); });
 
   /** Whether anything is between the eye and a place. */
   function isHidden(from: { x: number; y: number; z: number }, x: number, y: number, z: number) {
