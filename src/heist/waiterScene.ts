@@ -31,15 +31,17 @@ const NEXT: Readonly<Record<Part, Part | undefined>> = {
   hops: 'covers', covers: 'rises', rises: 'waits', waits: 'rings', rings: 'lifts', lifts: 'looks', looks: 'asks', asks: 'sinks', sinks: 'looks', starts: 'lifts', takes: 'shuts', shuts: 'turns', turns: 'peeks', peeks: 'out', out: 'creeps', creeps: undefined,
 };
 /** In seconds, from the least to the most: how long he looks at first, and again; and how long his paw is out, the first time and after. */
-const [LOOKS, AGAIN, FIRST, ASKS] = [[1.3, 2.9], [0.8, 1.6], [1.1, 1.5], [0.9, 2.1]] as const;
-/** How long his paw sinks before he looks: all the warning there is. Now and then he only shifts it, and holds it out again. */
-const [SINKS, ONLY_SHIFTS] = [0.55, 0.35] as const;
+const [LOOKS, AGAIN, FIRST, ASKS] = [[1.3, 2.9], [0.8, 1.6], [1.1, 1.4], [0.8, 1.5]] as const;
+/** How long his paw sinks before he looks: all the warning there is. It is quicker once the cheese has come halfway, and so is near him. Now and then he only shifts it, and holds it out again. */
+const [SINKS, QUICKER, ONLY_SHIFTS] = [0.55, 0.42, 0.35] as const;
 /** So much longer after each start, up to three: his paw out, and its sinking. */
 const KINDER = [0.4, 0.12] as const;
 /** So long the button is held, in all, for the cheese to come to his paw; longer than his paw is ever out the first time. */
 const BRINGS = 2.9;
 /** How soon the cheese goes and stops as the button does, and how much of the way it is put back after a start. */
 const [STOPS, PUT_BACK] = [0.05, 0.5] as const;
+/** But no further along than the cover goes over. */
+const UNDER = 0.3;
 /** Nothing counts so soon after he begins to look: his eyes are still opening. */
 const GRACE = 0.2;
 /** Moving slower than this, as a share of its pace, it is still. */
@@ -82,6 +84,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
   let isFresh = false;
   /** How much of the way the cheese has come, how fast it goes as a share of its pace, and how much of the way it had come when he last looked. */
   let [given, goes, seenAt, isNearer] = [0, 0, 0, false];
+  let sinksFor: number = SINKS;
   let [looked, asked, hasShifted] = [0, 0, false];
   /** The cheese is his: he has it in his own paw, and then eats it. */
   let isHis = false;
@@ -123,7 +126,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
 
   const between = ([least, most]: readonly [number, number]) => least + (most - least) * rng();
   const kinder = (k: 0 | 1) => KINDER[k] * Math.min(3, starts);
-  const lasts = () => (is('looks', 'asks') ? turnFor : doing === 'sinks' ? SINKS + kinder(1) : TAKES[doing]);
+  const lasts = () => (is('looks', 'asks') ? turnFor : doing === 'sinks' ? sinksFor + kinder(1) : TAKES[doing]);
   const k = () => Math.min(1, since / lasts());
   const is = (...parts: Part[]) => parts.includes(doing);
   const isBelow = () => is('hops', 'covers', 'rises');
@@ -138,9 +141,10 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
       [isNearer, seenAt] = [given > seenAt + 0.08, given];
     }
     if (next === 'asks') turnFor = between(asked++ ? ASKS : FIRST) + kinder(0);
+    if (next === 'sinks') sinksFor = given < 0.5 ? SINKS : QUICKER;
     if (next === 'lifts') isFresh = false;
     if (next === 'rings') run.ring('dinner bell');
-    if (next === 'starts') { starts++; [given, goes] = [given * PUT_BACK, 0]; seenAt = given; }
+    if (next === 'starts') { starts++; [given, goes] = [Math.min(UNDER, given * PUT_BACK), 0]; seenAt = given; }
     if (next === 'shuts') isHis = true;
   }
   /** The tray is moved by hand while it lasts, and what is on it is drawn by the scene. */
@@ -182,7 +186,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     return { x, y: y + metres(0.78) * lifted, z, yaw, tilts: 0.22 * Math.min(1, lifted) * side };
   }
   function cheese(): Lies | undefined {
-    if (isHis) return undefined;
+    if (isHis || (doing === 'starts' && lidOff() < 0.4)) return undefined;
     // Along the tray and the ledge before it, by her nose; and once it is over the edge it falls into his right paw by itself.
     const [lies, edge, paw] = [place(0, 0.62, tray() + metres(0.1)), place(0.08, EDGE, tray() + metres(0.08)), place(0.12, HE_STANDS - 0.4, at.y + metres(0.66))];
     return doing === 'takes' ? { ...mix(edge, paw, Math.min(1, k() / 0.4) ** 2), tilts: 0 } : { ...mix(lies, edge, given), tilts: 0 };
