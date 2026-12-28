@@ -488,7 +488,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^We leave now with .*, or we go deeper for .*, worth \d+ more coins\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
@@ -573,7 +573,7 @@ if (pictures) {
   await picture('heist-9-the-crown-taken');
 }
 const result = await words();
-assert.match(result, /^We have the ([A-Za-z ]+)\. Away with .* and the \1, worth \d+ coins\.Done, /);
+assert.match(result, /^We have the ([A-Za-z ]+)\. Away with .* the \1\.Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
 step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
@@ -660,7 +660,7 @@ await choose('out');
 assert.equal(await heist<boolean>('heist.isLeaving'), true);
 const { quick: leftCuts, who: gotOut } = await getOut('leaving', beforeOut);
 const away = await words();
-assert.match(away, /^Out after round 1 of 3, away with the .*, worth \d+ coins\. Left further in: .*the [A-Z][A-Za-z ]+\./);
+assert.match(away, /^Out after round 1 of 3, away with the .*\. Left further in: .*the [a-z ]+\./);
 await picture('heist-away');
 step(`at the offer, walking out: ${gotOut.join(', ')} ${gotOut.length === 1 ? 'gets' : 'get'} out in turn, with ${leftCuts.length ? `${leftCuts.join(', ')} cuts` : 'no cut'} (the others never left their ways in), and the end says "${away.split('.Done')[0]}."`);
 

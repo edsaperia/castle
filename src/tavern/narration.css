@@ -136,12 +136,6 @@
   gap: 12px;
 }
 
-.tavern-haul .tavern-haul-all {
-  margin-top: 2px;
-  padding-top: 2px;
-  border-top: 1px solid rgb(255 217 138 / 35%);
-  color: #ffd98a;
-}
 
 .tavern-deeds {
   flex: none;
@@ -176,21 +170,6 @@
   font-weight: bold;
 }
 
-/* The campaign's stars, and what the next would take. */
-.tavern-stars {
-  margin: 0 0 8px;
-  color: #ffd98a;
-}
-
-.tavern-stars span {
-  font-size: 26px;
-  letter-spacing: 4px;
-}
-
-.tavern-stars small {
-  display: block;
-  color: #cdb58c;
-}
 
 /* What a button does, under words that do not say it. */
 .tavern-choices small {

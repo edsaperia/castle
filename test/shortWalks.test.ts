@@ -41,7 +41,7 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
   it('goes to the hall, the jail, the kitchen and the cheese, and can be carried out', () => {
     const things = plan.beats.filter(({ kind }) => kind !== 'walk');
     expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['mousehold', 'spring', 'mousehold', 'mousehold']);
-    expect(things.at(-1)!.item!.kind).toBe('Golden Cheese');
+    expect(things.at(-1)!.item!.kind).toBe('Golden cheese');
     expect(purposeOf(things[1].where.room)).toBe('dungeon');
     expect(purposeOf(things[2].where.room)).toBe('kitchen');
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);

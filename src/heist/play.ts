@@ -1,6 +1,7 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
+import { byGreatness } from './loot';
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { openAgain } from '../machines/live';
 import type { OpenCastle } from '../castle/createCastle';
@@ -63,7 +64,7 @@ import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
 import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, won, worth } from './rounds';
+import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
 import type { OfferView } from './hud';
 import { roundShut } from './walledUp';
 import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
@@ -683,7 +684,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The best of what one of the crew has taken. */
   function loadOf(who: CrewName): ThingToTake | undefined {
     const own = (heist.plan?.beats ?? []).flatMap((beat) => (beat.who === who && beat.item ? heist.things.filter((one) => one.isTaken && !one.isLost && one.at === beat.item!.at) : []));
-    return own.sort((a, b) => worth([b.kind]) - worth([a.kind]))[0];
+    return own.sort((a, b) => byGreatness(a.kind, b.kind))[0];
   }
 
   /** The place of the graph nearest the player, in their room. */

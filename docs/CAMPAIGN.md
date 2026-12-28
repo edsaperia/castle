@@ -45,10 +45,10 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 |---|---|
 | not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (`story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
-| ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the great prize aside; or the great prize |
-| ★★★ | the great prize, and three quarters of the rest |
+| ★★ | and something is out from deeper than the first round |
+| ★★★ | and everything is: every thing in its rooms, and the great prize |
 
-The great prize (at Foxhall the crown, and in each other castle one of its own) is counted by itself, for it is worth more than all the rest.
+There is no sum in it, for no thing has a number ([HEIST.md](HEIST.md)). **The stars are the map's, and nowhere else** (Ed, 2026-12-28: "And the stars aren't diegetic; just UI on the map"): nobody in the story speaks of them, and home shows none. Coming back to the map from a castle won, its new stars land there (`?from=mousehold&had=1`). Pressed, a castle that has been won opens a card (`#card` in `mapPage.ts`) with its stars, what the next would take (`NEXT_STAR`), and the way to its tavern; one that has not goes straight there.
 
 ## What is kept
 

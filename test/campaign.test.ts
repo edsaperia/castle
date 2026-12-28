@@ -4,7 +4,7 @@ import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles'
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
-import { setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
+import { NEXT_STAR, setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
 import { settle } from '../src/castle/wish';
 import type { CrewName, HeistAsk } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
@@ -96,22 +96,20 @@ describe('what a heist came to', () => {
     expect(verdictOn(setOut, alone)).toMatchObject({ isWon: false, stars: 0 });
   });
 
-  it('has two stars for going deeper and bringing a quarter, or the great prize; three for that and most of the rest', () => {
-    // The rest is worth 387 in all: 42 and 45, 35 and 75, and 190.
-    expect(stars(end('left early', ['Reliquary']))).toBe(1);
-    expect(stars(end('left early', ['Reliquary'], ['Silver ewer']))).toBe(1);
-    expect(stars(end('left early', ['Reliquary'], ['Silver ewer', 'Salt cellar']))).toBe(2);
-    expect(stars(end('left early', ['Reliquary', 'Silver ewer'], ['Jewelled book', 'Salt cellar', 'Astrolabe']))).toBe(2);
+  it('has two stars with anything from deeper than the first round, and three with everything there was', () => {
+    expect(stars(end('left early', ['Silver ewer'], ['Salt cellar']))).toBe(1);
+    expect(stars(end('left early', ['Reliquary']))).toBe(2);
     expect(stars(end('prize', ['Crown']))).toBe(2);
-    expect(stars(end('prize', ['Crown', 'Reliquary'], ['Astrolabe']))).toBe(2);
-    expect(stars(end('prize', ['Crown', 'Reliquary'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
-    expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[5]] }, end('prize', ['Crown'])).stars).toBe(3);
+    expect(stars(end('prize', ['Crown', 'Reliquary', 'Jewelled book'], ['Astrolabe', 'Salt cellar']))).toBe(2);
+    expect(stars(end('prize', ['Crown', 'Reliquary', 'Jewelled book'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
+    // Everything but the great prize is not everything.
+    expect(stars(end('left early', ['Reliquary', 'Silver ewer'], ['Jewelled book', 'Salt cellar', 'Astrolabe']))).toBe(2);
   });
 
-  it('calls the great prize by its name', () => {
-    const at = (prize: ThingKind) => verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[0], { kind: prize, round: 3 }] }, end('prize', [prize]));
-    expect(at('Crown')).toEqual({ isWon: true, stars: 2, next: 'The crown and nearly all the rest: three stars.' });
-    expect(at('Golden Egg')).toEqual({ isWon: true, stars: 2, next: 'The Golden Egg and nearly all the rest: three stars.' });
+  it('says why a castle is not won, and of one that is says nothing: its stars are the map’s to tell', () => {
+    expect(verdictOn(setOut, end('left early', ['Reliquary']))).toEqual({ isWon: true, stars: 2 });
+    expect(verdictOn(setOut, end('blown')).why).toBe('Leave while there is time, and the castle is won.');
+    expect(Object.values(NEXT_STAR).every((words) => words.length < 50)).toBe(true);
   });
 
   it('is not won with the friend still behind bars, where the heist can tell', () => {
@@ -216,7 +214,7 @@ describe('the map', () => {
     expect(links(draw({}))).toEqual(['./?castle=mousehold']);
     const map = draw({ mousehold: 3, 'belfry-crag': 1 });
     expect(links(map)).toEqual(['./?castle=mousehold', './?castle=belfry-crag', './?castle=houndsmoor']);
-    expect(map).toContain('aria-label="Mousehold, in a meadow in a wood. The house of the mice. Won, with 3 of 3 stars."');
+    expect(map).toContain('aria-label="Mousehold, in a meadow in a wood. The house of the mice. Won, with 3 of 3 stars. Everybody is home, and everything is out."');
     expect(map.match(/star is-won/g)).toHaveLength(4);
     for (const { name } of CASTLES.slice(3)) expect(map).not.toContain(name);
   });
@@ -251,7 +249,7 @@ describe('the campaign’s addresses', () => {
     expect([tavernOf(mousehold, SITES.heist), tavernOf(mousehold, SITES.castle)]).toEqual(['./?castle=mousehold', './?castle=mousehold&heist=']);
     expect([freePlay(SITES.heist), freePlay(SITES.castle)]).toEqual(['./?free', './?heist']);
     expect([onlyWalk(SITES.heist), onlyWalk(SITES.castle)]).toEqual([undefined, './?free']);
-    expect([mapFrom(), mapFrom(mousehold)]).toEqual(['map.html', 'map.html?from=mousehold']);
+    expect([mapFrom(), mapFrom(mousehold), mapFrom(mousehold, 2)]).toEqual(['map.html', 'map.html?from=mousehold&had=0', 'map.html?from=mousehold&had=2']);
     expect([castleNamed('mousehold'), castleNamed('nowhere'), castleNamed(null)]).toEqual([mousehold, undefined, undefined]);
   });
 });

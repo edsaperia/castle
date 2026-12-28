@@ -7,7 +7,7 @@ import { BOUNCE, FLIGHT_STEP, GRAVITY, HAND_REACH, LOWEST, THROW_LIFT, THROW_SPE
 import { add, dot, length, scale, unit, vec, type Vec } from './vec';
 
 /** What each castle's heist is about, one to a castle, in the campaign's order (src/heist/loot.ts). There is one crown, and it is the last. */
-export const GREAT_PRIZES = ['Golden Cheese', 'Bell That Never Rang', 'Moor Cup', 'Golden Egg', 'Honey Pot', 'Orrery', 'Crown'] as const;
+export const GREAT_PRIZES = ['Golden cheese', 'Jewelled bell', 'Hunting cup', 'Golden egg', 'Honey pot', 'Orrery', 'Crown'] as const;
 export type GreatPrize = (typeof GREAT_PRIZES)[number];
 
 export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn' | GreatPrize
@@ -43,21 +43,21 @@ export const THING_SIZES: Readonly<Record<ThingKind, { readonly height: number; 
   'Silver thimble': { height: metres(0.105), radius: metres(0.043) },
   Bracelet: { height: metres(0.128), radius: metres(0.056) },
   'Golden teapot': { height: metres(0.114), radius: metres(0.089) },
-  'Golden Cheese': { height: metres(0.209), radius: metres(0.132) },
+  'Golden cheese': { height: metres(0.209), radius: metres(0.132) },
   'Moonstone earrings': { height: metres(0.134), radius: metres(0.051) },
   'Silver hand bell': { height: metres(0.155), radius: metres(0.049) },
-  'Bell That Never Rang': { height: metres(0.415), radius: metres(0.150) },
+  'Jewelled bell': { height: metres(0.415), radius: metres(0.150) },
   'Hunting horn': { height: metres(0.154), radius: metres(0.134) },
   'Ruby collar': { height: metres(0.136), radius: metres(0.079) },
-  'Moor Cup': { height: metres(0.415), radius: metres(0.166) },
+  'Hunting cup': { height: metres(0.415), radius: metres(0.166) },
   'Silver frog': { height: metres(0.094), radius: metres(0.056) },
   'Pearl fan': { height: metres(0.190), radius: metres(0.141) },
-  'Golden Egg': { height: metres(0.319), radius: metres(0.145) },
+  'Golden egg': { height: metres(0.421), radius: metres(0.191) },
   'Silver trout': { height: metres(0.159), radius: metres(0.090) },
   'Amber necklace': { height: metres(0.148), radius: metres(0.078) },
   'Golden beehive': { height: metres(0.142), radius: metres(0.062) },
   'Golden scales': { height: metres(0.241), radius: metres(0.131) },
-  'Honey Pot': { height: metres(0.744), radius: metres(0.295) },
+  'Honey pot': { height: metres(0.744), radius: metres(0.295) },
   'Emerald spectacles': { height: metres(0.088), radius: metres(0.063) },
   'Jet owl': { height: metres(0.154), radius: metres(0.045) },
   'Star globe': { height: metres(0.222), radius: metres(0.078) },

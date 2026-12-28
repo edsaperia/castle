@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, ROUNDS, type Asked } from '../src/minigames/frame';
 import { at, STEP, type Course, type CoursePoint } from '../src/minigames/tray/course';
 import { fallen, laden } from '../src/heist/ride';
-import { worth } from '../src/heist/rounds';
+import { byGreatness } from '../src/heist/loot';
 import type { LaidTray } from '../src/minigames/tray/onPage';
 import type { ThingKind } from '../src/play/carry';
 import { LOOT } from '../src/minigames/tray/measures';
@@ -84,7 +84,7 @@ describe('the tray', () => {
     const own = laden(game, ['Crown', 'Silver ewer', 'Goblet']);
     const { loot } = own.laid as LaidTray;
     expect(loot!.at(-1)).toBe('Crown');
-    expect(worth([loot![0] as ThingKind])).toBeLessThanOrEqual(worth([loot![1] as ThingKind]));
+    expect(byGreatness(loot![0] as ThingKind, loot![1] as ThingKind)).toBeGreaterThanOrEqual(0);
     expect(fallen(own, 2)).toEqual(loot!.slice(0, 2));
     // Straight into every wall and stack there is.
     const run = startTray(course, 5, 1, 3, true);

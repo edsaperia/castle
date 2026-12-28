@@ -1,8 +1,8 @@
 // What there is to take in a heist: each castle's own few things and its great prize, how they are dealt to the rooms that
-// a heist asks for, and where on a piece of furniture one stands. The worths and weights are for the offer between rounds, and to be tuned.
+// a heist asks for, and where on a piece of furniture one stands. The weights are for what may have to be dropped, and to be tuned.
 import type { Model } from '../castle/furnish';
 import type { FloorPlan } from '../floorplan/floorPlan';
-import { isGreatPrize, type GreatPrize, type ThingKind } from '../play/carry';
+import { GREAT_PRIZES, isGreatPrize, type GreatPrize, type ThingKind } from '../play/carry';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import type { Hoard } from '../recipe/recipe';
 import { createRng } from '../rng';
@@ -11,87 +11,87 @@ import type { HeistAsk, HeistStop } from './ask';
 export interface Loot {
   /** What the words call it. */
   readonly name: string;
-  /** What it is worth on the tavern's table. No two are worth the same, and each castle's great prize is worth more than the last one's. */
-  readonly worth: number;
   /** In kilograms: what is heavy may have to be dropped. */
   readonly weight: number;
   /** The castle whose it is. */
   readonly of: Exclude<Hoard, 'mixed'>;
   /** The rooms that it is most at home in. */
   readonly rooms?: readonly StopPurpose[];
+  /** It is nothing to anybody else, and is dealt only beside something that is. */
+  readonly isKeepsake?: true;
   /** What is said as it is taken, where that is not only that it is ours. */
   readonly says?: string;
 }
 
 /**
  * Each castle's loot is its own, and grows as the game goes on (Ed, 2026-12-28, #410: "I think all castles should have
- * different loots. So just one crown in the game."): a few things in its rooms, the least first, and its great prize.
+ * different loots. So just one crown in the game."): a few things in its rooms, the least first, and its great prize. No
+ * thing has a number (Ed, 2026-12-28: "I don't think the number value of loot should be in the game"): only which is the greater.
  */
 const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readonly [ThingKind, Omit<Loot, 'of'>])[]; prize: readonly [GreatPrize, Omit<Loot, 'of'>] }>> = {
   mousehold: {
     things: [
-      ['Silver thimble', { name: 'silver thimble', worth: 10, weight: 0.05, rooms: ['best bedchamber'] }],
-      ['Bracelet', { name: 'jewelled bracelet', worth: 14, weight: 0.2, rooms: ['great hall'] }],
-      ['Golden teapot', { name: 'tiny gold teapot', worth: 18, weight: 0.4, rooms: ['kitchen'] }],
+      ['Silver thimble', { name: 'silver thimble', weight: 0.05, rooms: ['best bedchamber'] }],
+      ['Bracelet', { name: 'jewelled bracelet', weight: 0.2, rooms: ['great hall'] }],
+      ['Golden teapot', { name: 'tiny gold teapot', weight: 0.4, rooms: ['kitchen'] }],
     ],
-    prize: ['Golden Cheese', { name: 'Golden Cheese', worth: 50, weight: 1 }],
+    prize: ['Golden cheese', { name: 'golden cheese', weight: 1 }],
   },
   'belfry-crag': {
     things: [
-      ['Moonstone earrings', { name: 'moonstone earrings', worth: 20, weight: 0.05, rooms: ['great hall'] }],
-      ['Silver hand bell', { name: 'silver hand bell', worth: 25, weight: 0.4, rooms: ['bell tower'] }],
-      ['Reliquary', { name: 'reliquary', worth: 35, weight: 3, rooms: ['chapel'] }],
+      ['Moonstone earrings', { name: 'moonstone earrings', weight: 0.05, rooms: ['great hall'] }],
+      ['Silver hand bell', { name: 'silver hand bell', weight: 0.4, rooms: ['bell tower'] }],
+      ['Reliquary', { name: 'reliquary', weight: 3, rooms: ['chapel'] }],
     ],
-    prize: ['Bell That Never Rang', { name: 'Bell That Never Rang', worth: 90, weight: 3 }],
+    prize: ['Jewelled bell', { name: 'jewelled bell', weight: 3 }],
   },
   houndsmoor: {
     things: [
-      ['Hunting horn', { name: 'silver hunting horn', worth: 32, weight: 0.8, rooms: ['library'] }],
-      ['Salt cellar', { name: 'golden salt cellar', worth: 45, weight: 1, rooms: ['great hall'] }],
-      ['Ruby collar', { name: 'collar of rubies', worth: 60, weight: 0.5, rooms: ['chapel', 'games room'] }],
+      ['Hunting horn', { name: 'silver hunting horn', weight: 0.8, rooms: ['library'] }],
+      ['Salt cellar', { name: 'golden salt cellar', weight: 1, rooms: ['great hall'] }],
+      ['Ruby collar', { name: 'collar of rubies', weight: 0.5, rooms: ['chapel', 'games room'] }],
     ],
-    prize: ['Moor Cup', { name: 'Moor Cup', worth: 150, weight: 5 }],
+    prize: ['Hunting cup', { name: 'golden hunting cup', weight: 5 }],
   },
   goosemere: {
     things: [
-      ['Silver ewer', { name: 'swan-necked jug', worth: 42, weight: 1.5, rooms: ['great hall', 'kitchen'] }],
-      ['Scent bottle', { name: 'peacock-blue scent bottle', worth: 55, weight: 0.3, rooms: ['bath room', 'best bedchamber'] }],
-      ['Silver frog', { name: 'silver frog', worth: 65, weight: 0.9, rooms: ['games room', 'bath room'] }],
-      ['Jewelled book', { name: 'jewelled book', worth: 75, weight: 2.5, rooms: ['library', 'chapel', 'cloister'] }],
-      ['Pearl fan', { name: 'fan of pearl', worth: 88, weight: 0.2, rooms: ['best bedchamber', 'bath room'] }],
+      ['Silver ewer', { name: 'swan-necked jug', weight: 1.5, rooms: ['great hall', 'kitchen'] }],
+      ['Scent bottle', { name: 'peacock-blue scent bottle', weight: 0.3, rooms: ['bath room', 'best bedchamber'] }],
+      ['Silver frog', { name: 'silver frog', weight: 0.9, rooms: ['games room', 'bath room'] }],
+      ['Jewelled book', { name: 'jewelled book', weight: 2.5, rooms: ['library', 'chapel', 'cloister'] }],
+      ['Pearl fan', { name: 'fan of pearl', weight: 0.2, rooms: ['best bedchamber', 'bath room'] }],
     ],
-    prize: ['Golden Egg', { name: 'Golden Egg', worth: 240, weight: 7 }],
+    prize: ['Golden egg', { name: 'golden egg', weight: 7 }],
   },
   bearbridge: {
     things: [
-      ['Golden king', { name: 'carved chess king', worth: 58, weight: 0.8, rooms: ['games room', 'study'] }],
-      ['Silver trout', { name: 'silver trout', worth: 72, weight: 1.2, rooms: ['mill', 'kitchen'] }],
-      ['Amber necklace', { name: 'amber necklace', worth: 95, weight: 0.3, rooms: ['best bedchamber', 'bath room'] }],
-      ['Golden beehive', { name: 'little golden beehive', worth: 110, weight: 2, rooms: ['chapel'] }],
-      ['Golden scales', { name: 'tollkeeper’s golden scales', worth: 130, weight: 2.5, rooms: ['mill', 'games room'] }],
+      ['Golden king', { name: 'carved chess king', weight: 0.8, rooms: ['games room', 'study'] }],
+      ['Silver trout', { name: 'silver trout', weight: 1.2, rooms: ['mill', 'kitchen'] }],
+      ['Amber necklace', { name: 'amber necklace', weight: 0.3, rooms: ['best bedchamber', 'bath room'] }],
+      ['Golden beehive', { name: 'little golden beehive', weight: 2, rooms: ['chapel'] }],
+      ['Golden scales', { name: 'tollkeeper’s golden scales', weight: 2.5, rooms: ['mill', 'games room'] }],
     ],
-    prize: ['Honey Pot', { name: 'Honey Pot', worth: 380, weight: 20 }],
+    prize: ['Honey pot', { name: 'golden honey pot', weight: 20 }],
   },
   owlscar: {
     things: [
-      ['Emerald spectacles', { name: 'emerald spectacles', worth: 80, weight: 0.1, rooms: ['library', 'study'] }],
-      ['Jet owl', { name: 'jet owl', worth: 105, weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
-      ['Star globe', { name: 'silver star globe', worth: 140, weight: 3, rooms: ['study', 'library'] }],
-      ['Diamond hourglass', { name: 'hourglass of diamond dust', worth: 165, weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
-      ['Astrolabe', { name: 'astrolabe', worth: 190, weight: 1.5, rooms: ['study', 'library'] }],
+      ['Emerald spectacles', { name: 'emerald spectacles', weight: 0.1, rooms: ['library', 'study'] }],
+      ['Jet owl', { name: 'jet owl', weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
+      ['Star globe', { name: 'silver star globe', weight: 3, rooms: ['study', 'library'] }],
+      ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
+      ['Astrolabe', { name: 'astrolabe', weight: 1.5, rooms: ['study', 'library'] }],
     ],
-    prize: ['Orrery', { name: 'Orrery', worth: 560, weight: 30 }],
+    prize: ['Orrery', { name: 'orrery', weight: 30 }],
   },
   foxhall: {
     things: [
-      // Worth nothing to anybody else, and put only where the crown is taken after it.
-      ['Fox cub portrait', { name: 'portrait of a fox cub', worth: 0, weight: 0.6, says: 'That one’s not for selling.' }],
-      ['Gold candlestick', { name: 'solid gold candlestick', worth: 120, weight: 3, rooms: ['great hall', 'chapel'] }],
-      ['Ruby goblet', { name: 'ruby goblet', worth: 155, weight: 0.8, rooms: ['kitchen', 'games room'] }],
-      ['Golden hen', { name: 'golden hen', worth: 210, weight: 4, rooms: ['kitchen', 'library'] }],
-      ['Jewel casket', { name: 'jewel casket', worth: 270, weight: 4, rooms: ['best bedchamber', 'bath room'] }],
+      ['Fox cub portrait', { name: 'portrait of a fox cub', isKeepsake: true, weight: 0.6, says: 'That one’s not for selling.' }],
+      ['Gold candlestick', { name: 'solid gold candlestick', weight: 3, rooms: ['great hall', 'chapel'] }],
+      ['Ruby goblet', { name: 'ruby goblet', weight: 0.8, rooms: ['kitchen', 'games room'] }],
+      ['Golden hen', { name: 'golden hen', weight: 4, rooms: ['kitchen', 'library'] }],
+      ['Jewel casket', { name: 'jewel casket', weight: 4, rooms: ['best bedchamber', 'bath room'] }],
     ],
-    prize: ['Crown', { name: 'crown', worth: 1000, weight: 12 }],
+    prize: ['Crown', { name: 'crown', weight: 12 }],
   },
 };
 
@@ -114,11 +114,17 @@ export const prizeOf = ({ recipe, seed }: Pick<FloorPlan, 'recipe' | 'seed'>): G
 /** The great prize among these things, if it is there. */
 export const prizeAmong = (kinds: readonly ThingKind[]): GreatPrize | undefined => kinds.find(isGreatPrize);
 
-const worthOf = (kind: ThingKind): number => LOOT[kind]?.worth ?? 0;
+/** From the least to the greatest: by how far down its castle's list, then by how late the castle is, and the great prizes after everything. */
+const ORDER = new Map([
+  ...OWNERS.flatMap((of, castle) => HOARD[of].things.map(([kind], i, { length }) => ({ kind, at: i / length, castle }))).sort((a, b) => a.at - b.at || a.castle - b.castle).map(({ kind }) => kind),
+  ...GREAT_PRIZES,
+].map((kind, i) => [kind, i] as const));
+/** For sorting things, the greatest first. */
+export const byGreatness = (a: ThingKind, b: ThingKind): number => (ORDER.get(b) ?? -1) - (ORDER.get(a) ?? -1);
 
 /**
  * An ask with the castle's own things in it. What it asks for in a room is only the sort of thing that is found there:
- * here each becomes one of the castle's, dearer in each round than in the one before, and in each round where it is most
+ * here each becomes one of the castle's, greater in each round than in the one before, and in each round where it is most
  * at home. Where the castle has fewer things than that, the rounds with most go without, and none is left with nothing.
  */
 export function dealLoot<Ask extends Pick<HeistAsk, 'stops' | 'places'>>(ask: Ask, hoard: Hoard, seed: number): Ask {
@@ -126,27 +132,32 @@ export function dealLoot<Ask extends Pick<HeistAsk, 'stops' | 'places'>>(ask: As
   const prize = greatPrizeOf(hoard, seed);
   const last = Math.max(...ask.stops.map(({ round = 1 }) => round));
   const having = ask.stops.filter(({ thing }) => thing && !isGreatPrize(thing));
-  const all = (hoard === 'mixed' ? OWNERS.flatMap((of) => HOARD[of].things) : HOARD[hoard].things).map(([kind]) => kind).filter((kind) => worthOf(kind) < worthOf(prize));
-  // What is worth nothing is taken beside the great prize, or not at all.
-  const [keepsakes, dear] = [all.filter((kind) => worthOf(kind) === 0), all.filter((kind) => worthOf(kind) > 0)];
+  const all = (hoard === 'mixed' ? OWNERS.flatMap((of) => HOARD[of].things) : HOARD[hoard].things).map(([kind]) => kind);
+  const [keepsakes, dear] = [true, false].map((isOne) => all.filter((kind) => (LOOT[kind]!.isKeepsake ?? false) === isOne));
 
   const rounds = new Map<number, HeistStop[]>();
   for (const stop of having) rounds.set(stop.round ?? 1, [...rounds.get(stop.round ?? 1) ?? [], stop]);
   const kept = [...rounds.entries()].sort(([a], [b]) => a - b).map(([round, stops]) => ({ round, stops: [...stops] }));
   const count = () => kept.reduce((sum, { stops }) => sum + stops.length, 0);
-  const keepsake = hoard !== 'mixed' && kept.at(-1)?.round === last && kept.at(-1)!.stops.length > 1 ? keepsakes[0] : undefined;
+  let keepsake = hoard !== 'mixed' && kept.at(-1)?.round === last && kept.at(-1)!.stops.length > 1 ? keepsakes[0] : undefined;
   // A place that the castle makes for the heist has its thing whatever else goes without: somebody crosses a floor for it.
   const isMeant = ({ id }: HeistStop) => ask.places?.some(({ by }) => by.some((use) => 'at' in use && use.at === id)) ?? false;
-  while (count() > dear.length + (keepsake ? 1 : 0)) {
+  const spareOne = () => {
     const { stops } = kept.reduce((most, one) => (one.stops.length >= most.stops.length ? one : most));
     const spare = stops.filter((stop) => !isMeant(stop)).at(-1) ?? stops.at(-1)!;
     stops.splice(stops.indexOf(spare), 1);
+  };
+  while (count() > dear.length + (keepsake ? 1 : 0)) spareOne();
+  // And not if nothing but that would be left there.
+  if (keepsake && kept.at(-1)!.stops.length < 2) {
+    keepsake = undefined;
+    while (count() > dear.length) spareOne();
   }
 
   // So many of them as there are places, the least of them first.
   const left = [...dear];
   while (left.length > count() - (keepsake ? 1 : 0)) left.splice(Math.floor(rng() * left.length), 1);
-  left.sort((a, b) => worthOf(a) - worthOf(b));
+  left.sort((a, b) => byGreatness(b, a));
   const dealt = new Map<string, ThingKind>();
   for (const { round, stops } of kept) {
     const own = [...left.splice(0, stops.length - (keepsake && round === last ? 1 : 0)), ...(keepsake && round === last ? [keepsake] : [])];

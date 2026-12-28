@@ -6,7 +6,7 @@ import { propsOf } from '../src/castle/features';
 import { fitBanquetTable } from '../src/fitting';
 import { designsOf, sizesOf, type FurnitureKind } from '../src/furnitureFitting';
 import type { HeistStop } from '../src/heist/ask';
-import { dealLoot, greatPrizeOf, LOOT, PLACES_FOR_LOOT, spotOn } from '../src/heist/loot';
+import { byGreatness, dealLoot, greatPrizeOf, LOOT, PLACES_FOR_LOOT, spotOn } from '../src/heist/loot';
 import { nameRooms } from '../src/heist/places';
 import { writeAsk } from '../src/heist/writeAsk';
 import { createMaterialLibrary } from '../src/materials/library';
@@ -25,7 +25,7 @@ describe('a heist’s loot', () => {
   const CASTLES_OWN = HOARDS.filter((hoard) => hoard !== 'mixed');
   /** What a heist asks for, as a castle deals it, for many seeds. */
   const dealt = (hoard: Hoard) => Array.from({ length: 200 }, (_, seed) => dealLoot(writeAsk(seed, { loot: 'everyRound' }), hoard, seed).stops);
-  const worths = (stops: readonly HeistStop[], round: number) => stops.flatMap((stop) => (stop.round === round && stop.thing ? [LOOT[stop.thing]!.worth] : []));
+  const thingsIn = (stops: readonly HeistStop[], round: number) => stops.flatMap((stop) => (stop.round === round && stop.thing ? [stop.thing] : []));
 
   it('is each castle’s own, with one crown among them all, and it is the last', () => {
     expect(CASTLES.map(({ recipe }) => recipe.hoard)).toEqual(CASTLES.map(({ id }) => id));
@@ -39,28 +39,30 @@ describe('a heist’s loot', () => {
     }
   });
 
-  it('grows from castle to castle, and nothing in a castle is worth as much as its great prize', () => {
-    const prizes = GREAT_PRIZES.map((kind) => LOOT[kind]!);
-    for (let i = 1; i < prizes.length; i++) {
-      expect(prizes[i].worth).toBeGreaterThan(prizes[i - 1].worth);
-      expect(prizes[i].name === 'crown' || prizes[i].weight >= prizes[i - 1].weight).toBe(true);
+  it('grows from castle to castle, by what each great prize weighs and the space it takes, and no thing has a number', () => {
+    const [weights, sizes] = [GREAT_PRIZES.map((kind) => LOOT[kind]!.weight), GREAT_PRIZES.map((kind) => THING_SIZES[kind].height * THING_SIZES[kind].radius ** 2)];
+    // The crown is the last of them for what it is, and is no heavier than can be worn.
+    for (let i = 1; i < GREAT_PRIZES.length - 1; i++) {
+      expect(weights[i], GREAT_PRIZES[i]).toBeGreaterThan(weights[i - 1]);
+      expect(sizes[i], GREAT_PRIZES[i]).toBeGreaterThan(sizes[i - 1]);
     }
     const all = Object.values(LOOT);
-    for (const { of, worth } of prizes) expect(worth).toBeGreaterThan(Math.max(...all.filter((one) => one.of === of && one.worth !== worth).map((one) => one.worth)));
-    expect(new Set(all.map(({ worth }) => worth)).size).toBe(all.length);
+    expect(all.some((one) => 'worth' in one)).toBe(false);
     expect(new Set(all.map(({ name }) => name)).size).toBe(all.length);
+    expect((Object.keys(LOOT) as ThingKind[]).sort(byGreatness)[0]).toBe('Crown');
   });
 
-  it.each(HOARDS)('is worth more in each round than anything in the round before, and no round is left with nothing: %s', (hoard) => {
+  it.each(HOARDS)('has greater things in each round than in the round before, and no round is left with nothing: %s', (hoard) => {
     for (const stops of dealt(hoard)) {
-      const [first, second, last] = [1, 2, 3].map((round) => worths(stops, round));
+      const [first, second, last] = [1, 2, 3].map((round) => thingsIn(stops, round));
       for (const own of [first, second, last]) expect(own.length).toBeGreaterThan(0);
-      expect(Math.min(...second)).toBeGreaterThan(Math.max(...first));
-      // But for what is worth nothing to anybody else.
-      expect(Math.min(...last.filter((worth) => worth > 0))).toBeGreaterThan(Math.max(...second));
+      const isAfter = (later: readonly ThingKind[], sooner: readonly ThingKind[]) => later.every((a) => LOOT[a]!.isKeepsake || sooner.every((b) => byGreatness(a, b) < 0));
+      expect([isAfter(second, first), isAfter(last, second)]).toEqual([true, true]);
       const kinds = stops.flatMap(({ thing }) => thing ?? []);
       expect(new Set(kinds).size).toBe(kinds.length);
       expect(kinds.filter(isGreatPrize)).toHaveLength(1);
+      // What is nothing to anybody else is never the only thing beside the great prize.
+      if (kinds.some((kind) => LOOT[kind]!.isKeepsake)) expect(last.length).toBeGreaterThan(2);
     }
   });
 

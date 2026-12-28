@@ -10,7 +10,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import type { Level } from '../player/level';
 import type { Beat, Plan } from './plan';
 import type { ThingKind } from '../play/carry';
-import { worth } from './rounds';
+import { byGreatness } from './loot';
 
 /** One this near to its line is on it. */
 const NEAR = 1.5;
@@ -61,7 +61,7 @@ export function rideFrom(game: NonNullable<Beat['game']>, { x, y, z }: { x: numb
 /** The shield laden with what the crew has: no more than it holds, the best of it, the least of that the first to fall. */
 export function laden(game: NonNullable<Beat['game']>, held: readonly ThingKind[]): NonNullable<Beat['game']> {
   if (held.length === 0) return game;
-  const loot = [...held].sort((a, b) => worth([b]) - worth([a])).slice(0, LOOT).reverse();
+  const loot = [...held].sort(byGreatness).slice(0, LOOT).reverse();
   return { ...game, laid: { ...(game.laid as LaidTray), loot } };
 }
 /** What of it has fallen off. The great prize she holds on to. */

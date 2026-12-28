@@ -78,7 +78,7 @@ const MADE = {
     ring([-0.052, 0.054, 0], 0.022, 0.005, DEEP_GILT, [0, 0, Math.PI / 2], Math.PI, [5, 9]),
     lathe([[0.05, 0.049], [0.052, 0.052], [0.05, 0.055]], RUBY),
   ],
-  'Golden Cheese': () => {
+  'Golden cheese': () => {
     // A wheel with a wedge gone, holes and all, on a plate, and over it the ribs of its glass.
     const [open, high, wide] = [0.62, 0.075, 0.095];
     const wheel = new THREE.CylinderGeometry(wide, wide, high, 18, 1, false, open / 2, TURN - open).translate(0, 0.022 + high / 2, 0);
@@ -110,8 +110,8 @@ const MADE = {
     lathe([[0, 0.07], [0.01, 0.07], [0.012, 0.076], [0.006, 0.084], [0.009, 0.11], [0.0065, 0.132], [0, 0.133]], EBONY, 8),
     orb([0, 0.143, 0], 0.012, PALE_SILVER), orb([0, 0.013, 0], 0.012, DEEP_SILVER, [6, 5]),
   ],
-  'Bell That Never Rang': () => [
-    // In a frame of its own, with its great blue clapper to be seen under it.
+  'Jewelled bell': () => [
+    // In a frame of its own, with a great blue stone for its clapper.
     block([0.3, 0.022, 0.14], [0, 0.011, 0], EBONY), block([0.27, 0.01, 0.115], [0, 0.027, 0], GILT),
     ...[-1, 1].flatMap((side) => [rod([[side * 0.125, 0.03, 0], [side * 0.13, 0.18, 0], [side * 0.105, 0.31, 0], [0, 0.365, 0]], [0.012, 0.009, 0.009, 0.01], DEEP_GILT, 6), orb([side * 0.126, 0.04, 0], 0.018, PALE_GILT)]),
     orb([0, 0.378, 0], 0.017, PALE_GILT), jewel(0, 0.402, 0, SAPPHIRE, 0.013),
@@ -140,7 +140,7 @@ const MADE = {
     ...round(10, (a) => { const [x, , z] = at(a, 0.053, 0); return jewel(x, 0.062 - z * 0.22, z, RUBY, 0.0125); }),
     ring([0, 0.038, 0.058], 0.011, 0.003, PALE_GILT, [0.2, 0, 0], TURN, [4, 9]), jewel(0, 0.021, 0.062, RUBY, 0.017),
   ],
-  'Moor Cup': () => {
+  'Hunting cup': () => {
     /** A hound that has leapt up at the cup's lip: its paws on it, its tail curled at the stem. */
     const hound = (side: number): Shape[] => [
       rod([[side * 0.06, 0.135, 0], [side * 0.115, 0.15, 0], [side * 0.142, 0.21, 0], [side * 0.132, 0.275, 0], [side * 0.137, 0.312, 0]], [0.012, 0.02, 0.026, 0.022, 0.015], DEEP_GILT, 7),
@@ -178,7 +178,7 @@ const MADE = {
       ring([0, 0.036, 0.004], 0.088, 0.003, PALE_GILT, [0, 0, Math.PI / 2 - 1.15], 2.3, [4, 14]), jewel(0, 0.038, 0.013, SAPPHIRE, 0.013),
     ];
   },
-  'Golden Egg': () => [
+  'Golden egg': () => [
     // In a nest of silver twigs, which is all the wear it has ever had.
     lathe([[0, 0], [0.1, 0], [0.096, 0.012], [0.05, 0.026], [0, 0.03]], DEEP_SILVER, 14),
     ...round(3, (a, i) => ring([Math.cos(a) * 0.006, 0.05 + i * 0.013, Math.sin(a) * 0.006], 0.112 + i * 0.008, 0.012, i % 2 ? SILVER : PALE_SILVER, [Math.PI / 2 + 0.07 * Math.cos(a * 2), 0, 0.07 * Math.sin(a * 2 + 1)], TURN, [5, 16])),
@@ -186,7 +186,7 @@ const MADE = {
     lathe([[0, 0.04], [0.05, 0.05], [0.086, 0.09], [0.098, 0.14], [0.094, 0.19], [0.076, 0.243], [0.046, 0.283], [0.02, 0.299], [0, 0.302]], PALE_GILT, 20),
     ...[[0.0985, 0.15], [0.0805, 0.235]].map(([r, y]) => lathe([[r - 0.003, y - 0.006], [r + 0.0035, y], [r - 0.004, y + 0.006]], DEEP_GILT, 20)),
     ...jewels(0.0935, 0.192, 8, SAPPHIRE, 0.012), ...round(8, (a) => orb(at(a, 0.0945, 0.192), 0.0065, PEARL, [5, 4]), Math.PI / 8), jewel(0, 0.307, 0, SAPPHIRE, 0.012),
-  ],
+  ].map((part) => part.scale(1.32, 1.32, 1.32)),
   // ------------------------------------------------------------- Bearbridge
   'Silver trout': () => [
     // Leaping out of a little sea of its own.
@@ -218,7 +218,7 @@ const MADE = {
     ]),
     orb([0.095, 0.08, 0], [0.016, 0.012, 0.014], AMBER, [6, 5]), orb([0.103, 0.078, 0.013], 0.009, RUBY, [5, 4]),
   ],
-  'Honey Pot': () => {
+  'Honey pot': () => {
     const drip = (a: number, long: number): Shape => rod([at(a, 0.19, 0.5), at(a, 0.232, 0.485), at(a, 0.262, 0.44 - long * 0.3), at(a, 0.276, 0.43 - long)], [0.03, 0.028, 0.02, 0.027], AMBER, 6);
     return [
       lathe([[0, 0], [0.18, 0], [0.19, 0.02], [0.24, 0.08], [0.272, 0.19], [0.268, 0.31], [0.23, 0.41], [0.19, 0.45], [0.186, 0.475], [0.212, 0.49], [0.208, 0.508], [0.176, 0.508], [0, 0.5]], PALE_GILT, 24),

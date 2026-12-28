@@ -87,18 +87,16 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
 
 export interface Outcome {
   readonly words: string;
-  /** In the campaign, how many of the three stars it won, and what the next would take. */
-  readonly stars?: { readonly count: number; readonly next?: string };
   /** Each beat: where, how long it took, if it was done, and how long it had. */
   readonly beats: readonly { readonly where: string; readonly took: string | undefined; readonly target: string; readonly isLate: boolean }[];
-  /** What was carried out, each with its worth, and all of it together. */
-  readonly haul?: { readonly things: readonly { readonly name: string; readonly worth: number }[]; readonly worth: number };
+  /** What was carried out, by name. */
+  readonly haul?: readonly string[];
   /** What each of the crew did, a line each. */
   readonly deeds?: readonly string[];
 }
 
 /** How it went, with what can be done now. */
-export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; /** What it does, under it, where its words do not say so. */ readonly note?: string; choose(): void }[]): Narration {
+export function showOutcome(into: HTMLElement, { words, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; /** What it does, under it, where its words do not say so. */ readonly note?: string; choose(): void }[]): Narration {
   const box = make('div', 'tavern-outcome');
   const title = make('h2', '', words);
   title.setAttribute('role', 'status');
@@ -118,26 +116,9 @@ export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deed
   }));
   // What is on the table, and who did what: before the times, which matter less.
   const above: HTMLElement[] = [];
-  if (stars) {
-    const row = make('p', 'tavern-stars');
-    const drawn = make('span', '', '★'.repeat(stars.count) + '☆'.repeat(3 - stars.count));
-    drawn.setAttribute('role', 'img');
-    drawn.setAttribute('aria-label', `${stars.count} of 3 stars`);
-    row.append(drawn, ...(stars.next ? [make('small', '', stars.next)] : []));
-    above.push(row);
-  }
-  if (haul) {
+  if (haul?.length) {
     const table = make('ul', 'tavern-haul');
-    table.append(...haul.things.map(({ name, worth }) => {
-      const item = make('li', '');
-      item.append(make('span', '', name), make('span', 'tavern-time', `${worth}`));
-      return item;
-    }));
-    if (haul.things.length) {
-      const all = make('li', 'tavern-haul-all');
-      all.append(make('span', '', 'In all'), make('span', 'tavern-time', `${haul.worth} coins`));
-      table.append(all);
-    }
+    table.append(...haul.map((name) => make('li', '', name)));
     above.push(table);
   }
   if (deeds?.length) {

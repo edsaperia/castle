@@ -9,7 +9,7 @@ import type { CrewName } from './ask';
 import { NAMES, wonWords } from './crewNames';
 import { thingName } from './beats/pickUp';
 import { linesAlong, sideWords, type Guide } from './guide';
-import { LOOT, prizeAmong } from './loot';
+import { prizeAmong } from './loot';
 import { HEIST } from './measures';
 import { routeTo } from './route';
 import { WHY_NOT } from './scenes/wentWrong';
@@ -24,9 +24,6 @@ export function isRoundEnd(plan: Plan, i: number): boolean {
   const [beat, next] = [plan.beats[i], plan.beats[i + 1]];
   return beat !== undefined && next !== undefined && beat.kind !== 'out' && next.kind !== 'out' && roundOf(next) > roundOf(beat);
 }
-
-/** What a list of things is worth. */
-export const worth = (things: readonly ThingKind[]): number => things.reduce((sum, kind) => sum + (LOOT[kind]?.worth ?? 0), 0);
 
 /** "the goblet and the candlestick", "the book". */
 export function listed(things: readonly ThingKind[]): string {
@@ -45,11 +42,11 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
 
 /**
  * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "We leave now with the
- * goblet, worth 10 coins, or we go deeper for the book and the chess king, worth 45 more coins. 40 s in hand."
+ * goblet, or we go deeper for the book and the chess king. 40 s in hand."
  */
 export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName): string {
-  const leave = `We leave now with ${friend ? `${NAMES[friend]}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${held.length ? `${listed(held)}, worth ${worth(held)} coins` : ''}`;
-  const deeper = next.length ? `, or we go deeper for ${listed(next)}, worth ${worth(next)} more coins` : ', or we go deeper';
+  const leave = `We leave now with ${friend ? `${NAMES[friend]}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${listed(held)}`;
+  const deeper = next.length ? `, or we go deeper for ${listed(next)}` : ', or we go deeper';
   return `${leave}${deeper}. ${inHandWords(inHand)}.`;
 }
 
@@ -63,11 +60,11 @@ export function inHandWords(inHand: number): string {
 
 const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
 
-/** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer, worth 10 coins". */
-export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string => (friend ? `${NAMES[friend]}${held.length ? `, and ${listed(held)}, worth ${worth(held)} coins` : ''}` : held.length ? `${capital(listed(held))}, worth ${worth(held)} coins` : 'Nothing yet');
+/** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer". */
+export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string => (friend ? `${NAMES[friend]}${held.length ? `, and ${listed(held)}` : ''}` : held.length ? capital(listed(held)) : 'Nothing yet');
 
-/** And what going deeper is for, "The reliquary, worth 35 more coins". */
-export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `${capital(listed(next))}, worth ${worth(next)} more coins` : 'What is further in');
+/** And what going deeper is for, "The reliquary". */
+export const offerNext = (next: readonly ThingKind[]): string => (next.length ? capital(listed(next)) : 'What is further in');
 
 /** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
 export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean; /** Out of the castle altogether, by whatever door. */ readonly isOutside?: boolean }
@@ -164,7 +161,7 @@ export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roun
 /** What was got away with, and what was left: for the end of a heist. */
 export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
   if (isBlown) return WHY_NOT;
-  const things = out.length ? `${listed(out)}, worth ${worth(out)} coins` : '';
+  const things = listed(out);
   const away = `away with ${friend ? `${NAMES[friend]}${things && `, and ${things}`}` : things || 'nothing'}`;
   const how = roundsDone >= rounds ? `${won(out)} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';

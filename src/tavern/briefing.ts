@@ -8,7 +8,7 @@ import { clockFace } from '../heist/countdown';
 import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
 import { LOOT, prizeOf } from '../heist/loot';
 import type { HeistPlay } from '../heist/play';
-import { won, worth } from '../heist/rounds';
+import { won } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
@@ -32,7 +32,7 @@ const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {
   valley: 'down in its valley', crag: 'up on its crag', coast: 'on the edge of the sea', river: 'with a river running through it', gorge: 'astride its gorge',
 };
 
-/** The great prize, as it is spoken of: "its crown", which every castle is thought to have, or "the Golden Egg", which none other has. */
+/** The great prize, as it is spoken of: "its crown", which every castle is thought to have, or "the golden egg", which none other has. */
 const prizeWords = (recipe: FloorPlan['recipe'], seed: number) => { const kind = prizeOf({ recipe, seed }); return `${kind === 'Crown' ? 'its' : 'the'} ${LOOT[kind]!.name}`; };
 
 /** What can be said as soon as there is a floor plan: the castle, and what is wanted from it. */
@@ -99,7 +99,7 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>): 
 
 /**
  * How a heist went, once it is over. With its `story` (`HeistPlay.story`), as the rounds ended it: what came of it, what
- * was carried out and its worth, and what each of the crew did, after a scramble too.
+ * was carried out, and what each of the crew did, after a scramble too.
  */
 export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
   // It was thought of, and not tried: there is nothing to add up.
@@ -107,7 +107,7 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   const late = lateness(behind(plan, clock));
   const told = story && {
     words: `${story.headline} ${story.left > 0 ? `${clockFace(story.left)} to spare` : 'The time ran out'}.`,
-    haul: { things: story.carried.map((kind) => ({ name: capital(thingName(kind)), worth: LOOT[kind]?.worth ?? 0 })), worth: worth(story.carried) },
+    haul: story.carried.map((kind) => capital(thingName(kind))),
     deeds: story.deeds,
   };
   return {

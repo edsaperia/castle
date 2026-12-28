@@ -24,7 +24,7 @@ describe('the briefing', () => {
   it('begins with the castle and its great prize, from the floor plan alone', () => {
     const said = (hoard: Hoard) => theCastle({ seed: 1, recipe: { ...DEFAULT_RECIPE, siteKind: 'crag', floors: 5, curtainWall: 'concentric', hoard } }).map(({ words }) => words);
     expect(said('foxhall')).toEqual(['Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning it is to be on this table.']);
-    expect(said('goosemere')).toEqual(['Tonight, this castle, up on its crag. The Golden Egg is in the room at the top. By morning it is to be on this table.']);
+    expect(said('goosemere')).toEqual(['Tonight, this castle, up on its crag. The golden egg is in the room at the top. By morning it is to be on this table.']);
   });
 
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
@@ -105,12 +105,12 @@ describe('how it went', () => {
     ]);
   });
 
-  it('after leaving or a scramble, says what came of it in a few words, what was carried out with its worth, and what each did', () => {
+  it('after leaving or a scramble, says what came of it in a few words, what was carried out, and what each did', () => {
     // A salt cellar (15) and a reliquary (35): 50 in all. 45 of 50 and 70 of 60: 5 s behind.
-    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary, worth 80 coins.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['Fox took the reliquary.'] };
+    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['Fox took the reliquary.'] };
     const { words, haul, deeds } = outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story);
     expect(words).toBe('Out after round 2 of 3. 0:43 to spare.');
-    expect(haul).toEqual({ things: [{ name: 'Golden salt cellar', worth: 45 }, { name: 'Reliquary', worth: 35 }], worth: 80 });
+    expect(haul).toEqual(['Golden salt cellar', 'Reliquary']);
     expect(deeds).toEqual(['Fox took the reliquary.']);
   });
 
