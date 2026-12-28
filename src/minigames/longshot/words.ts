@@ -10,7 +10,7 @@ export function saysNow(run: LongRun): string | undefined {
   if (happenings.some(({ kind, at }) => kind === 'gasps' && time - at < 1.6)) return 'Out of breath. Let go, and hold again.';
   if (run.glass < 0.5) return 'Find the lantern. Hold, to put an eye to the glass.';
   if (range.round > 2) return undefined;
-  if (Math.abs(run.wind) > 0.25) return run.wind > 0 ? 'The wind takes it to the right. Wait for the ribbons to hang, or aim left.' : 'The wind takes it to the left. Wait for the ribbons to hang, or aim right.';
+  if (Math.abs(run.wind) > 0.25) return run.wind > 0 ? 'The wind takes it to the right. Wait for the ribbons to hang, or aim left. Let go to shoot.' : 'The wind takes it to the left. Wait for the ribbons to hang, or aim right. Let go to shoot.';
   return 'The ribbons hang. On the board? Let go.';
 }
 function missed({ off }: LongRun): string {

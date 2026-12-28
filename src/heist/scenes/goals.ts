@@ -2,7 +2,7 @@
 // next scene": "First, Fox scales the wall", "Next, Bat glides onto the roof"). A joining word that is true to the plan, who,
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
 import { createRng } from '../../rng';
-import { dinnerDoes } from '../dinnerWords';
+import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { liftDoes, ridesLift } from '../liftWords';
 import { doorDoes } from '../links';
 import type { CrewName } from '../ask';
@@ -61,6 +61,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter(ridesLift).map(liftDoes) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...(Object.keys(NAMES) as CrewName[]).map((other) => dinnerDoes(who, other)),
+      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== 'mouse').map(ridesDoes) : []),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -95,6 +96,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const lift = beat.kind === 'mend' ? beat.links?.find(({ kind }) => kind === 'lift') : undefined;
   const does = link ? doorDoes(link.for)
     : lift ? liftDoes(lift.for)
+    : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(NAMES[beat.friend.who])

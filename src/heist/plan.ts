@@ -109,7 +109,7 @@ export interface Beat {
   /** What it makes so for later ones. */
   links?: PlanLink[];
   /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
-  dinner?: { for: CrewMember };
+  dinner?: { for: CrewMember; /** And Mouse goes up with it, once it goes (waiterScene.ts). */ rides?: true };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */

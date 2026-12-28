@@ -44,6 +44,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 | `get up` | 1.2 | And everything picked up again. |
 | `habit begins`, then `habit` | 0.3 to 0.9 | Crumb sets down his lantern and eats a biscuit; Dangle goes up to hang from a bar 2.6 m up; Drool follows his nose. Honk stretches out his neck and honks; Scratch goes up and down with his back against whatever is behind him, his eyes shut, and hums; Hoot's head goes right round, to his left, in 7 s, stopping before and after; Swank struts, his nose too high to see what is under it. |
 | `habit ends` | the same | Back to his post. |
+| `begs`, then `begging` (Crumb) | 0.35 | Eyes shut and nose up, his right paw out for his dinner, which beckons. |
 | `asleep hanging` (Dangle) | round | Knocked out where he hangs: he holds on by one foot. |
 
 | `seated asleep`, `seated`, `stirs`, `snorts`, `nods off`, `slumps`, `rises` | | The gaoler's, below. |
