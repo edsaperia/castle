@@ -56,6 +56,8 @@ export interface EvadeRun {
   readonly isLooking: boolean;
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
+  /** Which of the guards has them, by his place among them. */
+  readonly heldBy: number | undefined;
   readonly guards: readonly GuardBody[];
   /** At his dinner, he is looking round, or about to: whoever stands still is not seen. */
   readonly isLookingRound: boolean;
@@ -270,6 +272,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     get time() { return time; },
     get took() { return time + cost; },
     get heldFor() { return held?.capture.since; },
+    get heldBy() { return held?.by; },
     get guards() {
       return lookers().map((guard, i): GuardBody => {
         const by = held?.by === i ? held.capture.guard : undefined;

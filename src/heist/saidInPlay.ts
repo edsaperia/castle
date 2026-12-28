@@ -9,6 +9,7 @@ import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { onwardFrom } from './goingOn';
 import { cue, guideOn, type Guiding } from './guide';
+import { isShutStill } from './shutInPlay';
 import type { HeistHud } from './hud';
 import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from './leverWords';
 import { lineAtClock, lineAtLift } from './liftLink';
@@ -92,6 +93,8 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     // The key's own is kept, for the page.
     heist.keyLineNow = atLinks.get(KEYS);
     // Something shut that was just pushed at: what it wants, said for a little while (castle/shutPush.ts).
+    // And no longer once it opens: "Locked. It wants a key." stood there with the door open (#429).
+    if (heist.shutSaid?.way && !isShutStill(heist, heist.shutSaid.way)) heist.shutSaid = undefined;
     if (heist.shutSaid) heist.shutSaid = heist.shutSaid.left > seconds ? { ...heist.shutSaid, left: heist.shutSaid.left - seconds } : undefined;
     // And a lever that they stop before, which is none of this scene's: what it is for.
     const lever = heist.clock.state === 'running' && !heist.leaving ? leverLooks.look(leverBefore(heist.castle.dressed, player), seconds) : undefined;

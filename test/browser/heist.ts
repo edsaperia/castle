@@ -224,12 +224,15 @@ if (segments.length >= 3 && await heist<string | undefined>('heist.plan.beats[0]
   segments = await waySegments();
 }
 if (segments.length >= 3) {
-  await intoRoom(segments[1].room, segments[1].floor);
-  // Read as it shows: it is gone again after a few seconds.
-  const ticked = await (await page.waitForFunction(() => {
+  // A minigame that the beat has in that room would begin instead, and whether its place has been found by now hangs on the machine.
+  await page.evaluate((room: string) => { const { heist } = (window as any).castleChecks; const beat = heist.plan.beats[heist.clock.beat]; if (beat.game?.room === room) delete beat.game; }, segments[1].room);
+  // Looked for from before they step in: it is gone again after 2.5 s, which a slow page can take to begin looking.
+  const isTicked = page.waitForFunction(() => {
     const [done, next] = ['#heist .heist-done', '#heist .heist-line'].map((selector) => document.querySelector(selector)?.textContent ?? '');
     return done.startsWith('✓ ') && `"${done}", then "${next}"`;
-  }, null, { timeout: 10_000 })).jsonValue();
+  }, null, { timeout: 20_000 });
+  await intoRoom(segments[1].room, segments[1].floor);
+  const ticked = await (await isTicked).jsonValue();
   await picture('heist-1-a-step-ticked');
   step(`in the next room of the way, the step is ticked: ${ticked}`);
   // Into a room off the way, next to one on it: said at once, and how to put it right. The first room on the way, after
