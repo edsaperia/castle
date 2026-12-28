@@ -39,7 +39,7 @@ export function setGate(dressed: object, laid: LaidWheel, isShut: boolean): void
 /** The eye, in metres along the axle, ahead of her and up; and what it looks at. */
 const EYES = {
   side: { from: [-3.1, -1, 1.5], to: [0.3, 0.2, 1] },
-  behind: { from: [2.1, -3.4, 2], to: [2.9, 4, 1.9] },
+  behind: { from: [2.1, -3.4, 2], to: [1.7, 4, 1.6] },
   bridge: { from: [3.41, 2.4, 1.7], to: [3.41, 9, 0.9] },
 } as const;
 /** The picture cuts to her with the gate beyond, once the bridge has come so far; just before it lands, to the bridge; and to her face after this share of what there is to see then. */

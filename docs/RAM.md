@@ -33,9 +33,9 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 **In a heist she can be sent to open a way for another of the crew:** to a doorway that they go through in their next scene and that nobody has gone through before, on the side they come from, through it, and on. It is a scene of her own, just before theirs. *"Dog breaks through a wall, so that Mouse can come through."* And as they come to it: *"Dog has been here."*, with the way they are to go after it. All along her own way there, under its line: *"To break a way open for Mouse"*.
 
 - **How far:** up to 90 m from where she is. In a round after the first, up to 180 m, with her scene beginning on the way, somewhere that has been walked before, no further than 40 m from its end.
-- **They come to it soon,** within 40 m of where their own scene begins.
+- **They come to it soon,** within 40 m of where their own scene begins, once every link is in the plan: where a later link sends them elsewhere first, somebody else opens a door in place of her.
 - **Nobody stands in anybody.** Whoever stood where she is to run waits a step aside meanwhile, and watches (so for every game in a heist). And whoever stops in the next one's way steps beside it.
-- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Where the heist has a crossing that Dog comes to first, she has sacks to shift there for another ([PUSH.md](PUSH.md)), and breaks a way open only where nobody else can open one. Of heists 1 to 20 Dog does in 7 and Mouse in 8.
+- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Where the heist has a crossing that Dog comes to first, she has sacks to shift there for another ([PUSH.md](PUSH.md)), and breaks a way open only where nobody else can open one. Of heists 1 to 20 Dog does in 4 and Mouse in 8.
 - It is in the plan's `doors`, as anything else that is kept shut, with the lock `ram`; but it stands there, and is solid, by itself.
 
 ## Two fresh players of the two scenes
@@ -52,6 +52,8 @@ One on a phone held upright, two castles each, given only pictures (`test/browse
 | "Dog has been here" stood where a direction should be | The direction follows it |
 | A hole for Bat three floors on, never come to: "a broken promise" | They come to it within 40 m |
 | Nothing said on the way whom she does it for | It does |
+
+A third, in a heist, saw through it: "let go when the button turns gold". So the button does not light up here; the spots over the doorway and over her do.
 
 ## Not yet
 

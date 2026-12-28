@@ -16,12 +16,12 @@ const INTROS: Readonly<Record<Shut, readonly [plain: string, hidden: string]>> =
 };
 /** Said as it begins, which also says to knock where that is needed: a quick thumb is before the next line. */
 export const introOf = ({ need }: RamRun, shut: Shut): string => INTROS[shut][need === undefined ? 1 : 0];
-export const taskOf = (run: RamRun, shut: Shut): string => (run.throughAt !== undefined ? 'A way through, for all of us.' : shut === 'stones' ? 'Break through the wall.' : 'Shoulder the door open.');
+export const taskOf = (run: RamRun, shut: Shut): string => (run.throughAt !== undefined ? 'A way through.' : shut === 'stones' ? 'Break through the wall.' : 'Shoulder the door open.');
 
 export function saysNow({ happenings, time, need, needs, given, wound, throughAt, isDown, seesStars, force }: RamRun): string | undefined {
   if (throughAt !== undefined) return 'Good dog.';
   const just = (kind: RamKind) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
-  if (seesStars) return 'Too hard: it’s loud, and she sees stars. Only as many spots as it has.';
+  if (seesStars) return 'It gives, but too hard: it’s loud, and she sees stars. Only as many spots as it has.';
   if (isDown || (wound === undefined && just('slips'))) return 'Her paws slipped: she can’t hold it for ever.';
   if (wound === undefined) {
     if (just('holds')) return 'Not hard enough. Fill as many spots as it has.';

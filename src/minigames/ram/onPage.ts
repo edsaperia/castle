@@ -11,7 +11,7 @@ import type { Round } from '../frame';
 import type { Minigame, Playing, Spot } from '../minigame';
 import { standFor, standingFor, type Standing } from '../standing';
 import type { OnTheWay } from '../barge/place';
-import { DOOR, HARDEST, STANDS, STRIKES } from './measures';
+import { DOOR, STANDS, STRIKES } from './measures';
 import { anyRamPlace, findRamPlace, shutBy, type RamPlace, type Shut } from './place';
 import { startRam, type RamKind, type RamRun } from './ram';
 import { createRamEars } from './sounds';
@@ -69,7 +69,6 @@ export function ramming(place: RamPlace, run: RamRun, shut: Shut, standing?: Sta
     saysLow: true,
     get button() { return run.isDown ? run.seesStars ? 'Dizzy' : 'Ouch' : run.wound === undefined ? 'Wind up' : 'Let go'; },
     get isIdle() { return run.isDown; },
-    get isReady() { return run.wound !== undefined && run.need !== undefined && run.force === run.need && run.force <= HARDEST; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },
@@ -107,7 +106,7 @@ export function stand(laid: LaidRam): Stands {
   const run = startRam(round, seed);
   let view: RamView | undefined;
   let [isOpen, isPlayed, version] = [false, false, 0];
-  const across: readonly ShutWay[] = [{ at: [at.x, -at.z, at.y], out: [out.x, -out.z], half: arch.width / 2, high: arch.top, thick: shut === 'door' ? DOOR.thick : metres(0.5) }];
+  const across: readonly ShutWay[] = [{ at: [at.x, -at.z, at.y], out: [out.x, -out.z], half: arch.width / 2, high: arch.top, thick: shut === 'door' ? DOOR.thick : metres(0.5), wants: 'dog', stuff: shut === 'door' ? 'wood' : 'stone' }];
   const NOTHING: readonly ShutWay[] = [];
   const own: Stands = {
     rooms: [room, ...(beyond === undefined ? [] : [beyond])],
