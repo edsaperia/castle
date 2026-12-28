@@ -16,15 +16,34 @@ export const RIDE_SHOT = {
   looksAt: metres(1.1), heights: 7,
   /** Seen for less of the way than this, it is not worth it, and the camera stays behind them. */
   least: 0.7,
+  /** What is to be seen besides as the floor goes past it, such as a guard on a landing: while the floor is so far under it to so far over it, in so many steps; and in the picture is so far to a side and up, for each unit ahead. */
+  besides: { within: metres(2.4), steps: 9, aside: 1, up: 0.5, high: metres(0.8) },
   /** Seconds to go out there, and back. */
   eases: 1.3,
 } as const;
 
-/** The best place to see a floor go by from, or nothing where none sees enough of it. */
-export function standBeside(level: Level, { at, rises }: Pick<Carrier, 'at' | 'rises'>): Vec | undefined {
+/** The best place to see a floor go by from, with something `besides` if it can be, or nothing where none sees enough of it. */
+export function standBeside(level: Level, { at, rises }: Pick<Carrier, 'at' | 'rises'>, besides?: Vec): Vec | undefined {
   if (!level.cast) return undefined;
-  const { outs, round, ups, high, clearance, looksAt, heights, least } = RIDE_SHOT;
-  let best: { place: Vec; seen: number } | undefined;
+  const { outs, round, ups, high, clearance, looksAt, heights, least, besides: other } = RIDE_SHOT;
+  /** For what share of the floor's way past it the other thing is in the picture, which has whoever rides in its middle. */
+  const seesBoth = (place: Vec): number => {
+    if (!besides) return 0;
+    const to = [besides.x - place.x, besides.y + other.high - place.y, besides.z - place.z];
+    const far = Math.hypot(...to);
+    if (level.cast!(place.x, place.y, place.z, to[0] / far, to[1] / far, to[2] / far, far - metres(0.1))) return 0;
+    let share = 0;
+    for (let i = 0; i < other.steps; i++) {
+      const [dx, dy, dz] = [at.x - place.x, besides.y + other.within * ((2 * i) / (other.steps - 1) - 1) + looksAt - place.y, at.z - place.z];
+      const [level, long] = [Math.hypot(dx, dz), Math.hypot(dx, dy, dz)];
+      const ahead = (to[0] * dx + to[1] * dy + to[2] * dz) / long;
+      const aside = (to[2] * dx - to[0] * dz) / level;
+      const up = (to[1] * level * level - (to[0] * dx + to[2] * dz) * dy) / (level * long);
+      if (ahead > 0 && Math.abs(aside) < ahead * other.aside && Math.abs(up) < ahead * other.up) share += 1 / other.steps;
+    }
+    return share;
+  };
+  let best: { place: Vec; seen: number; worth: number } | undefined;
   for (const up of ups) for (const out of outs) for (let k = 0; k < round; k++) {
     const angle = (k / round) * Math.PI * 2;
     const place = { x: at.x + Math.sin(angle) * out, y: at.y + rises * up + high, z: at.z + Math.cos(angle) * out };
@@ -37,7 +56,8 @@ export function standBeside(level: Level, { at, rises }: Pick<Carrier, 'at' | 'r
     }
     // Further out sees more of the stairs round it.
     seen += out * 0.02;
-    if (!best || seen > best.seen + 1e-9) best = { place, seen };
+    const worth = seen + (seen >= least ? seesBoth(place) : 0);
+    if (!best || worth > best.worth + 1e-9) best = { place, seen, worth };
   }
   return best && best.seen >= least ? best.place : undefined;
 }
@@ -52,16 +72,21 @@ export interface RideShot {
   view(own: FollowView, player: Vec, seconds: number, aside?: Aside): FollowView & { readonly sightFrom?: Vec };
 }
 
-export function createRideShot(level: Level, carriers: readonly Carrier[]): RideShot {
-  const stands = new Map<Carrier, Vec | undefined>();
+/** `besides` is what there is to be seen from a floor on its way just now. */
+export function createRideShot(level: Level, carriers: readonly Carrier[], besides: () => Vec | undefined = () => undefined): RideShot {
+  const stands = new Map<Carrier, { readonly place: Vec | undefined; readonly also: Vec | undefined }>();
   let from: Vec | undefined;
   let other: Aside | undefined;
   let share = 0;
   return {
     view(own, player, seconds, aside) {
       const taken = carriers.find((one) => one.ride.speed !== 0 && Math.hypot(player.x - one.at.x, player.z - one.at.z) < one.half * Math.SQRT2 && Math.abs(player.y - heightOf(one)) < 0.2);
-      if (taken && !stands.has(taken)) stands.set(taken, standBeside(level, taken));
-      const stand = taken ? stands.get(taken) : aside?.stand;
+      if (taken && (share === 0 || !stands.has(taken))) {
+        const also = besides();
+        const known = stands.get(taken);
+        if (!known || known.also?.x !== also?.x || known.also?.z !== also?.z) stands.set(taken, { place: standBeside(level, taken, also), also });
+      }
+      const stand = taken ? stands.get(taken)?.place : aside?.stand;
       if (stand && share === 0) [from, other] = [stand, taken ? undefined : aside];
       share = Math.min(1, Math.max(0, share + (stand ? seconds : -seconds) / RIDE_SHOT.eases));
       if (!from || share === 0) return own;
