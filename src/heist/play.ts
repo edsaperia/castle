@@ -45,7 +45,7 @@ import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Frie
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
-import { begunFrom, isGathered, onwardFrom, standsBeside } from './goingOn';
+import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
 import { createScramble } from './blown';
@@ -187,8 +187,6 @@ const OFFER_RISK = new URLSearchParams(globalThis.location?.search ?? '').has('c
 /** Whoever is next stands this near to the one before, 2 m, or not beside them at all; and where that one steps to then, to the side and ahead. */
 const CLOSE_BY = 1;
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
-/** Tried by the address, a minigame is begun by walking into its room from so many places of the graph before it. */
-const SHORT_OF = 2;
 const LOOKING = { 'not yet': 'Looking for a place to try it.', 'no place': 'This castle has no place for it. Another is on its way.', nowhere: 'No place for it was found. Try another castle.' } as const;
 
 /** How long a line of theirs is on the screen, in seconds, as the page has it. */
@@ -1051,7 +1049,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     }
     // A few steps before the room, or where the beat begins if that is nearer, facing along the way.
     const into = route.path.findIndex((id) => graph!.room[id] === own.room);
-    const at = Math.max(0, into - SHORT_OF);
+    const at = shortOf(graph, route.path, into);
     clock = { state: 'running', beat: i, elapsed: 0, took: plan!.beats.slice(0, i).map(({ target }) => target) };
     if (comesIn) flown = 'done';
     playing = who;
