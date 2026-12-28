@@ -10,7 +10,7 @@ import { HOUSES } from '../materials/flags';
 import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
-import { onlyPurposes, walksOf } from './askedRooms';
+import { keptClear, onlyPurposes, squaresToClear, walksOf } from './askedRooms';
 import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
@@ -149,7 +149,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const pieces: Furnishing[] = [];
   const candles: RoomLamp[] = [];
   const fires: RoomLamp[] = [];
-  const onRoute = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  const onRoute = keptClear(plan);
   /** Cells with a way through a wall in any of their sides, or a stair: these are walked through. So are those by a grille, to look through it. */
   const waysAt = new Set(plan.openings.filter(({ kind }) => kind !== 'open').flatMap(({ floor, between }) => between.map((cell) => `${floor} ${cell}`)));
   for (const { floor, cell } of plan.gates) waysAt.add(`${floor} ${cell}`);
@@ -557,7 +557,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
     const store = room.floor < 1 ? 'below' : room.id;
     const own = (name: string) => chance(`${store} ${name}`);
-    const floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id) });
+    const isToBeClear = squaresToClear(plan).has(room.id);
+    let floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id) });
     const neighbours = new Set([...besides.get(room.id) ?? []].flatMap((id) => purposes.get(id) ?? []));
     const walls = plainWalls(room).filter((wall) => wall.floor === room.floor);
     const open: OpenWall[] = walls.map(({ name, side }) => ({ name, side }));
@@ -571,7 +572,13 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
+      const furnished = () => furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: isToBeClear || purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
+      placed = furnished();
+      // With no space for its desk and a bookshelf in the end that is left for them, nobody would know the study for one: it is furnished as any other.
+      if (isToBeClear && purpose === 'study' && !['Desk', 'Bookshelf'].every((kind) => placed.some((one) => one.kind === kind))) {
+        floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id), isClear: false });
+        placed = furnished();
+      }
       if (placed.length) break;
     }
     // One chain is enough for anybody.

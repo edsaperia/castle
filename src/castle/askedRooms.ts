@@ -60,3 +60,41 @@ export function walksOf(plan: FloorPlan): readonly Route[] {
   known.set(plan, walks);
   return walks;
 }
+
+/** The cells that are walked for certain, and those that are to be clear: `floor cell` each. */
+export const keptClear = (plan: FloorPlan): ReadonlySet<string> => new Set([
+  ...walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)),
+  ...[...squaresToClear(plan)].flatMap(([id, cells]) => { const { floor } = plan.rooms.find((room) => room.id === id)!; return cells.map((cell) => `${floor} ${cell}`); }),
+]);
+
+const cleared = new WeakMap<FloorPlan, ReadonlyMap<string, readonly string[]>>();
+
+/** The cells of each place that is to be clear (`wants.isClear`), by its room: nothing stands on them, but what is flat or hangs. Two at one end are left out, for what is to be taken there has to stand on something. */
+export function squaresToClear(plan: FloorPlan): ReadonlyMap<string, readonly string[]> {
+  const before = cleared.get(plan);
+  if (before) return before;
+  const found = new Map<string, readonly string[]>();
+  const walked = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
+  for (const place of plan.critical?.places ?? []) {
+    if (!place.given || !place.asked.wants?.isClear) continue;
+    for (const id of place.rooms) {
+      const { floor, cells } = plan.rooms.find((room) => room.id === id)!;
+      const [wide, long] = place.asked.least?.squares ?? [0, 0];
+      // A room no larger than was asked for at the least has none to spare for its furniture, and is furnished as any other.
+      if (cells.length < wide * long + 2) continue;
+      const own = new Set(cells);
+      const doors = new Set([...plan.openings, ...plan.walkways.flatMap((walkway) => walkway.doors)].flatMap((opening) => (opening.floor === floor && opening.between.some((cell) => !own.has(cell)) ? opening.between : [])));
+      const at = (cell: string) => cell.split(':')[1].split(',').map(Number);
+      const joins = (cell: string) => { const [u, v] = at(cell); return cells.filter((other) => { const [p, q] = at(other); return Math.abs(p - u) === 1 && Math.abs(q - v) === 1; }).length; };
+      // The end of the room that is furthest from every door, a corner and the next square along its wall: whoever has something to take there goes right across the room for it.
+      const apart = (one: string, other: string) => { const [[u, v], [p, q]] = [at(one), at(other)]; return Math.hypot(u - p, v - q); };
+      const far = (cell: string) => Math.min(Infinity, ...[...doors].filter((door) => own.has(door)).map((door) => apart(cell, door)));
+      const first = cells.filter((cell) => !doors.has(cell)).sort((a, b) => Number(joins(a) > 2) - Number(joins(b) > 2) || Number(walked.has(`${floor} ${a}`)) - Number(walked.has(`${floor} ${b}`)) || far(b) - far(a) || (a < b ? -1 : 1)).slice(0, 1);
+      const next = cells.filter((cell) => !doors.has(cell) && first.some((one) => one !== cell && apart(one, cell) < 1.5)).sort((a, b) => Number(walked.has(`${floor} ${a}`)) - Number(walked.has(`${floor} ${b}`)) || joins(a) - joins(b) || far(b) - far(a) || (a < b ? -1 : 1)).slice(0, 1);
+      const spare = [...first, ...next];
+      found.set(id, cells.filter((cell) => !spare.includes(cell)));
+    }
+  }
+  cleared.set(plan, found);
+  return found;
+}

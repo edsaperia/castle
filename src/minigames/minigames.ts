@@ -25,6 +25,7 @@ import { tray } from './tray/onPage';
 import { tug } from './tug/onPage';
 import { sluice } from './sluice/onPage';
 import { sweep } from './sweep/onPage';
+import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
 
 export const MINIGAMES: readonly Minigame[] = [
@@ -54,6 +55,7 @@ export const MINIGAMES: readonly Minigame[] = [
   brew,
   sweep,
   balance,
+  walls,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);
