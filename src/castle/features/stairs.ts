@@ -1,12 +1,14 @@
 // The castle's stairs: spirals, straight flights between two walls, and open stairwells with their landings.
-import { direction, facesTowards } from '../../architecture/plan';
+import { direction, facesTowards, leftOf } from '../../architecture/plan';
 import type { FloorPlan, Room, Stairwell } from '../../floorplan/floorPlan';
 import type { Point } from '../../grid/grid';
 import { feature, type Building } from '../feature';
-import { guardSide, openFlight, slab, sunkenSteps } from '../flights';
+import { guardSide, HALF_CELL, openFlight, slab, sunkenSteps } from '../flights';
 import { frameOf } from '../halfWall';
 import { FLOOR } from '../measures';
-import type { MeshMaker } from '../meshData';
+import { LIFT } from '../machines/lift';
+import { liftPlaceOf, type LiftPlace } from '../machines/liftPlace';
+import type { MeshMaker, Place } from '../meshData';
 import { spiralFlight, straightFlight } from '../stairs';
 import { pointKey } from '../storeys';
 import { guardBay, type Rails } from '../walkways';
@@ -55,10 +57,28 @@ function wellMaker(castle: Building, well: Stairwell): MeshMaker {
   return well.isMagic ? castle.outsideAt(castle.storeys.cells.get(well.cells[4])!.centre) : castle.inRoom(wellRoom(castle, well));
 }
 
+/** The deck that a lift comes up to: level with the topmost landing and beside it, with a sill in between the shaft's piers to the lift's own floor. */
+function buildDeck(castle: Building, rails: Rails, { well, shaft, deck }: LiftPlace) {
+  const { cells } = castle.storeys;
+  const [maker, height] = [wellMaker(castle, well), (well.to - 1) * FLOOR];
+  const [{ centre, sides }, middle] = [cells.get(deck)!, cells.get(shaft)!.centre];
+  const way = direction(centre, middle);
+  slab(maker, centre, way, height);
+  const landing = well.landings.at(-1)!;
+  for (const { beyond } of sides) if (beyond && well.cells.includes(beyond) && beyond !== shaft && beyond !== landing) guardSide((from, to) => guardBay(rails, wellRoom(castle, well), from, to), centre, direction(centre, cells.get(beyond)!.centre), height);
+  const n = leftOf(way);
+  const at = (along: number, side: number, up: number): Place => [middle[0] - way[0] * along + n[0] * side, middle[1] - way[1] * along + n[1] * side, up];
+  const [far, near, half, low] = [HALF_CELL, LIFT.half + 0.01, LIFT.half + 0.02, height - 0.16];
+  maker.face('Carved stone', [at(far, -half, height), at(near, -half, height), at(near, half, height), at(far, half, height)]);
+  maker.face('Carved stone', [at(far, half, low), at(near, half, low), at(near, -half, low), at(far, -half, low)]);
+  for (const [p, q] of [[[near, -half], [near, half]], [[far, -half], [near, -half]], [[near, half], [far, half]]] as const) maker.face('Carved stone', [at(p[0], p[1], low), at(q[0], q[1], low), at(q[0], q[1], height), at(p[0], p[1], height)]);
+}
+
 /** The landings of the open stairwells, but for the lowest, which is on the floor. Where no flight goes on there is a balustrade. */
 function buildLandings(castle: Building, rails: Rails) {
   const { storeys } = castle;
   const { plan } = storeys;
+  const lift = liftPlaceOf(plan);
   for (const well of plan.stairwells) {
     const maker = wellMaker(castle, well);
     well.landings.forEach((id, i) => {
@@ -71,8 +91,10 @@ function buildLandings(castle: Building, rails: Rails) {
       const wayTo = (beyond: string) => direction(centre, storeys.cells.get(beyond)!.centre);
       if (i > 0) slab(maker, centre, wayTo(inner[0].beyond!), height);
       // In the open it has a walk's own battlements instead.
-      if (i > 0 && !well.isMagic) for (const { beyond } of inner) if (!flights.includes(beyond!)) guardSide((from, to) => guardBay(rails, wellRoom(castle, well), from, to), centre, wayTo(beyond!), height);
+      const isDeck = (beyond: string) => lift?.well === well && floor === well.to && beyond === lift.deck;
+      if (i > 0 && !well.isMagic) for (const { beyond } of inner) if (!flights.includes(beyond!) && !isDeck(beyond!)) guardSide((from, to) => guardBay(rails, wellRoom(castle, well), from, to), centre, wayTo(beyond!), height);
     });
+    if (lift?.well === well) buildDeck(castle, rails, lift);
   }
 }
 

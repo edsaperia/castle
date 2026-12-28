@@ -77,8 +77,9 @@ import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
-import { CLOCK_BELLS } from './machines/clock';
+import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
+import { moveCarriers } from './castle/machines/lift';
 import { machinesInPlay, setMachinesPace } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
@@ -238,7 +239,7 @@ const scenes = createScenes({
     startWalk({ ...placePlayer(x, y, z, yaw), standing: true });
   },
   prop: (kind, at) => escapeProps.show(kind, at),
-  strikes: () => { if (castle) machinesInPlay(castle.dressed).find(({ machine }) => machine.name === 'clock')?.ring(CLOCK_BELLS.hour); },
+  strikes: () => { if (castle) clockAmong(machinesInPlay(castle.dressed))?.ring(CLOCK_BELLS.hour); },
   guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [body], lightOf: () => 1 }); },
   stops() {
     heistMusic.stopDead();
@@ -555,7 +556,7 @@ async function build(seed: number) {
     const machines = machinesInPlay(castle.dressed);
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky), machines));
     // Its clock tells the hour that its sky does.
-    for (const run of machines) if (run.machine.name === 'clock') run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
+    for (const run of machines) if (run.machine.parts.some(({ kind }) => kind === 'hands')) run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
     machineEars = machines.length ? createMachineEars(machines) : undefined;
     opening.ready(castle, heistPlay.spotOf('fox'));
     // Fox's recordings are fetched only now that the castle can be walked in, so as not to keep anybody from it.
@@ -836,6 +837,7 @@ function walkAndDraw(now: number) {
     const isInMinigame = !isClimbing && !scenes.isPlaying && minigames.isPlaying;
     const flier = isInMinigame ? minigames.playing?.who : undefined;
     if (flier && fox.animal.name !== flier) fox.become(animalNamed(flier));
+    if (castle) moveCarriers(castle.dressed, walk.player, seconds);
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (scenes.isPlaying) scenes.advance(shown, () => walk!);
     else if (!isClimbing) abilities.advance(walk, seconds, wish);
@@ -850,7 +852,7 @@ function walkAndDraw(now: number) {
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.
-    const clock = heistPlay.tolls && castle ? machinesInPlay(castle.dressed).find(({ machine }) => machine.name === 'clock') : undefined;
+    const clock = heistPlay.tolls && castle ? clockAmong(machinesInPlay(castle.dressed)) : undefined;
     if (clock) clock.ring(CLOCK_BELLS.hour);
     else if (heistPlay.tolls) sounds.hear([{ name: 'bell rings', loud: 1, pitch: 0.62, at: { x: walk.player.x + 1, y: walk.player.y + 4, z: walk.player.z } }]);
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
