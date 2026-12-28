@@ -39,7 +39,7 @@ import { isStraightOn, withAllFour } from './allFour';
 import { gaolersHook } from '../castle/gaolersHook';
 import { OUT } from '../minigames/paw/measures';
 import { pawing } from '../minigames/paw/onPage';
-import { placeAt, type Table } from '../minigames/paw/place';
+import { isPrizes, placeAt, type Table } from '../minigames/paw/place';
 import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
@@ -1921,7 +1921,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A thing is taken by walking up to it.
         const thing = beat.item && heist.things.find(({ at }) => at === beat.item!.at);
         // The crown is lifted off its hook in the steady paw, and is in Fox's paws as that is over.
-        const isLifted = beat.game?.name === 'paw' && (beat.game.laid as Table | undefined)?.takes === 'crown' && heist.game?.beat === heist.clock.beat && heist.game.isOver;
+        const isLifted = beat.game?.name === 'paw' && isPrizes(beat.game.laid as Table | undefined) && heist.game?.beat === heist.clock.beat && heist.game.isOver;
         if (thing && !thing.isTaken && (isLifted || isInReach(player, thing.at, heist.castle.level))) {
           thing.isTaken = true;
           // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
@@ -2005,7 +2005,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       // Mouse goes on from the landing to the clock that she sets going.
       // And Fox to behind the cousin, from where the crown is lifted off its hook.
-      if ((beat.kind === 'mend' || (beat.game?.laid as Table | undefined)?.takes === 'crown') && beat.game?.from) return beat.game.from;
+      if ((beat.kind === 'mend' || isPrizes(beat.game?.laid as Table | undefined)) && beat.game?.from) return beat.game.from;
       const y = Number.isNaN(heist.graph.height[end]) ? (heist.graph.floor[end] - 1) * 2 : heist.graph.height[end];
       const stand = beat.item?.stand;
       // At a link: a door to unbar, a window to open, or where a link's key is to be had next (linksInPlay.ts).

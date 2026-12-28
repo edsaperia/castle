@@ -15,6 +15,7 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
+import { withBellLifted } from './bellHook';
 import { placeBetween, placeFirstOfFreed } from './between';
 import { withLedges, withRopeWalk, withWindowRope } from './games/balance';
 import { placeGames, placeInstead, placeRough, type RoughAsked } from './games';
@@ -59,6 +60,7 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
   // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
   // And where a vault is behind the mill's water, Dog is at the mill before anything else is asked of her there.
+  plan = withBellLifted(plan, dressed, level);
   const bare = yield* placeMillStop(withClockwork(yield* placeAtWall(yield* placeOwnWays(withRopeWalk(withWindowRope(withLedges(plan, dressed, level, graph), dressed, level, graph), dressed, graph), dressed, level, names, graph), dressed, level, names, graph), dressed, level, names), dressed, level, names);
   // The castle's own story first: the guard who waits for his dinner, or the one who looks after the fountain.
   const hungry = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);

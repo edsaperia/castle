@@ -32,7 +32,10 @@ export const ASLEEP = {
 } as const;
 
 /** Where one hangs: the place on the floor under the middle of its bar, facing the way they do, in plan coordinates and a height. */
-export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a floor, in a bed, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP; /** One of the family, asleep from the ball: unarmed, with nothing to guard, and nothing wakes him. */ readonly isGuest?: true }
+export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a floor, in a bed, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP; /** One of the family, asleep from the ball: unarmed, with nothing to guard, and nothing wakes him. */ readonly isGuest?: true; /** In a light room, whose windows are not drawn over. */ readonly isInLight?: true; /** How high the ceiling is that his bar hangs from, if not one floor. */ readonly under?: number }
+
+/** Those who sleep in a dark room, behind its drawn curtains: all of them but one in the light of the top room, by his bell. */
+export const inTheDark = <T extends Pick<Sleeper, 'isInLight'>>(asleep: readonly T[]): T[] => asleep.filter(({ isInLight }) => !isInLight);
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 

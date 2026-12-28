@@ -1,6 +1,7 @@
 // The drawing of the steady paw: his table, the crooked hook, the ring with its keys, and the paw that holds it. It reads
 // the run, and changes nothing in it.
 import * as THREE from 'three';
+import type { CrewName } from '../../heist/ask';
 import { lightByCarried } from '../../castle/carriedLight';
 import { gaolerTable } from '../../props/dungeon';
 import { furnitureMaterial } from '../../props/furnitureWork';
@@ -9,8 +10,8 @@ import type { MinigameStage } from '../stage';
 import { HOOK_UP, OUT, STIRS, TABLE, WIRE } from './measures';
 import { showing } from './showing';
 import { sinceFree, type PawRun } from './paw';
-import { ARM_UP, CHAIR, crookedWire, hangingCrown } from '../../props/crookedHook';
-import { facing, placeAt, type Table } from './place';
+import { ARMS, crookedWire, hangingBell, hangingCrown } from '../../props/crookedHook';
+import { facing, isPrizes, placeAt, type Table } from './place';
 import { onWire, type Flat } from './wire';
 
 /** How brightly its gold gives light of its own, as it hangs, and held up at the end. */
@@ -19,6 +20,9 @@ const GOLD = { hangs: 0.55, held: 1.15 } as const;
 const UP = new THREE.Vector3(0, 1, 0);
 /** The crown, its hook and the arm to it are drawn as if nearer by so many of the smallest steps of depth, a hand's breadth or two at that range. */
 const OVER = 4e5;
+
+/** The fur of each one's paw, and what light it has of its own. */
+const FUR: Readonly<Record<CrewName, readonly [number, number]>> = { fox: [0x8a4322, 0x2c140a], mouse: [0xa39488, 0x34302c], bat: [0x5b4358, 0x1e161d], dachshund: [0x6b3a22, 0x22120a] };
 
 export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
 
@@ -48,7 +52,8 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   flat.position.set(at.x, at.y, at.z);
   flat.rotation.y = yaw;
   // Keys of steel on a hook of brass; and the crown, with a ring of its own gold, on one of steel.
-  const isCrown = table.takes === 'crown';
+  const isCrown = isPrizes(table);
+  const isBell = table.takes === 'bell';
   const [BRASS, STEEL] = [[0xffd277, 0xb98a34], [0xe6edf4, 0x8894a0]] as const;
   const ofHook = isCrown ? STEEL : BRASS;
   const ofRing = isCrown ? BRASS : STEEL;
@@ -66,7 +71,8 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   strap.rotation.y = 0.75;
   // The crown's is an arm of steel, from the post of the chair that he sleeps in, and goes with his back.
   const steelArm = isCrown ? add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.014), metres(0.014), 1, 8).translate(0, 0.5, 0)), lit(STEEL[0], STEEL[1])), flat) : undefined;
-  const post = new THREE.Vector3(-CHAIR.aside, ARM_UP - HOOK_UP, CHAIR.out - OUT.hook);
+  const from = ARMS[isBell ? 'from a bar' : 'hung'];
+  const post = new THREE.Vector3(from[0], from[1] - HOOK_UP, from[2] - OUT.hook);
   if (steelArm) boss.visible = strap.visible = false;
   const ringCalm = new THREE.Color(ofRing[1]);
   const amber = new THREE.Color(0xff8a20);
@@ -80,7 +86,7 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   // The crown hangs from the ring by its cross, on a short link.
   const gold: THREE.MeshStandardMaterial[] = [];
   if (isCrown && library) {
-    const head = hangingCrown(library, 0);
+    const head = isBell ? hangingBell(0) : hangingCrown(library, 0);
     head.traverse((one) => {
       if (!(one instanceof THREE.Mesh)) return;
       keep(one.geometry as THREE.BufferGeometry);
@@ -103,7 +109,7 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const paw = add(new THREE.Group(), flat);
   // By the ring, from the side that it has come from: what is ahead on the wire is not to be behind it.
   if (isCrown) paw.rotation.z = -0.8;
-  const [fur, leather, plate, worn] = [lit(0x8a4322, 0x2c140a), lit(0x5a4033, 0x1c120d), lit(0x3d2925, 0x140c0a), lit(0x8d6b4d, 0x2c1f14)];
+  const [fur, leather, plate, worn] = [lit(...FUR[table.who ?? 'fox']), lit(0x5a4033, 0x1c120d), lit(0x3d2925, 0x140c0a), lit(0x8d6b4d, 0x2c1f14)];
   add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), fur), paw);
   for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), fur), paw);
   const [long, wrist, elbow] = [metres(isCrown ? 1.6 : 0.6), metres(0.03), metres(isCrown ? 0.075 : 0.06)];

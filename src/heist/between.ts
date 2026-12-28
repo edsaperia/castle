@@ -9,6 +9,7 @@ import { isUsedBefore, roomsOf, roundsFor, withGame } from './games';
 import type { HeistGame } from './games/game';
 import { gamesIn } from './friend';
 import { HEIST_GAMES } from './games/list';
+import { isPrizes, type Table } from '../minigames/paw/place';
 import type { NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
 
@@ -73,7 +74,8 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
   for (const own of [order.filter(({ isRough }) => !isRough), order]) for (const { beat, i } of longest) {
     if (beats[i].game || (own === order && beat.route.length < SHORT)) continue;
     const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
-    const had = new Set(beats.flatMap(gamesIn));
+    // The keys first, where the great prize is lifted at the end as they are.
+    const had = new Set(beats.flatMap((one) => (isPrizes(one.game?.laid as Table | undefined) ? [] : gamesIn(one))));
     place: for (const { room } of middlesOf(beat, graph)) {
       if (taken.has(room)) continue;
       for (const game of own) {

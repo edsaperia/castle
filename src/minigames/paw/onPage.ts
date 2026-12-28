@@ -12,20 +12,21 @@ import { houseOf } from '../../houses';
 import type { Minigame, Playing } from '../minigame';
 import { CAMERA_UP, CROWN_LINGERS, HOOK_UP, OUT, STANDS, STIRS } from './measures';
 import { sinceFree, startPaw, type PawRun } from './paw';
-import { crownTable, facing, feetAt, findTable, placeAt, type Table } from './place';
+import { crownTable, facing, feetAt, findTable, isPrizes, placeAt, type Table } from './place';
 import { createPawEars } from './sounds';
 import { showing } from './showing';
 import { createPawView, type PawView } from './view';
-import { CROWN_INTRO, CROWN_TASK, INTRO, resultWords, saysNow, TASK } from './words';
+import { introOf, resultWords, saysNow, taskOf } from './words';
 
 export function pawing({ dressed, level, strongroom, dungeon }: OpenCastle, table: Table): Playing & { run: PawRun } {
-  const run = startPaw(table.round, table.seed, table.takes === 'crown' ? CROWN_LINGERS : undefined);
+  const run = startPaw(table.round, table.seed, isPrizes(table) ? CROWN_LINGERS : undefined);
   const yaw = facing(table);
   const house = houseOf(dressed.plan.seed);
   const canSit = house !== undefined && GUARD_MODELS[house] !== undefined;
-  const isCrown = table.takes === 'crown';
+  // Foxhall's crown or Belfry Crag's bell: the castle's own, over or behind one of its own asleep.
+  const isCrown = isPrizes(table);
   // Whoever is at the crown has come in by the great door, and it stands open behind them.
-  if (isCrown) { strongroom?.put(true); putLantern(dressed, true); }
+  if (table.takes === 'crown') { strongroom?.put(true); putLantern(dressed, true); }
   const feet = isCrown ? feetAt(table, level) : placeAt(table, OUT.feet);
   const eye = placeAt(table, OUT.camera, 0, CAMERA_UP);
   let view: PawView | undefined;
@@ -54,12 +55,12 @@ export function pawing({ dressed, level, strongroom, dungeon }: OpenCastle, tabl
       stirred = times;
     },
     body: { ...feet, yaw, standing: true, vy: 0, doing: {} },
-    camera: () => ({ ...eye, yaw, pitch: -0.1, distance: 0 }),
+    camera: () => ({ ...eye, yaw, pitch: table.takes === 'bell' ? -0.05 : -0.1, distance: 0 }),
     get says() {
-      const now = saysNow(run, isCrown);
-      return { task: isCrown ? CROWN_TASK : TASK, ...(now && { now }) };
+      const now = saysNow(run, table.takes);
+      return { task: taskOf(table.takes), ...(now && { now }) };
     },
-    intro: isCrown ? CROWN_INTRO : INTRO,
+    intro: introOf(table.takes),
     isPointed: true,
     // The top of the wire is where the words would be.
     saysLow: true,
@@ -79,7 +80,7 @@ export function pawing({ dressed, level, strongroom, dungeon }: OpenCastle, tabl
     get others() { return theirs ? [] : [sleeper()]; },
     // He sleeps on at his table, which is still there too.
     get stays() { return theirs ? [] : [sleeper()]; },
-    heard: createPawEars(run, placeAt(table, OUT.hook, 0, HOOK_UP)),
+    heard: createPawEars(run, placeAt(table, OUT.hook, 0, HOOK_UP), table.takes),
     draw(stage, seconds) {
       // Once it is over the castle has its hook again, and the crown is gone from it.
       if (isCrown && run.result) {
