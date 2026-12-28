@@ -53,6 +53,13 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   it('are nearer their own way out than any other, and those the words name much nearer', () => {
     for (const sign of signs) {
       const { room, floor, at, to, door } = sign;
+      // One by nothing hangs well away from the right way out, so that the other is not alone.
+      if (!to) {
+        const named = signs.filter((one) => one.room === room && one.floor === floor && one.to);
+        expect(named, `${floor} ${room}`).toHaveLength(1);
+        expect(Math.hypot(named[0].door.x - at.x, named[0].door.y + at.z), `${floor} ${room}`).toBeGreaterThan(2.5);
+        continue;
+      }
       const least = isNamed(sign) ? 0.45 : 0;
       const far = (one: { x: number; y: number }) => Math.hypot(one.x - at.x, one.y + at.z);
       const own = far(door);
@@ -88,14 +95,14 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     }
   });
 
-  it('can be seen from the way in, or from the floor before the way out', () => {
+  it('can be seen from the way in, or from the floor before the way out or a cell or two before that', () => {
     const turnings = plan.beats.flatMap(({ route }) => turningsOf(plain, route));
     for (const { room, floor, at, turn, door } of signs) {
       const cells = dressed.storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => dressed.storeys.cells.get(id)!.centre);
-      const [before] = [...cells].sort((a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y));
+      const near = [...cells].sort((a, b) => Math.hypot(a[0] - door.x, a[1] - door.y) - Math.hypot(b[0] - door.x, b[1] - door.y));
       const spots = turnings.filter((one) => one.room === room && one.floor === floor).map(({ spot }) => spot);
       const inside = spots.map(({ x, y, yaw }) => ({ x: x - Math.sin(yaw) * 0.8, y: y + Math.cos(yaw) * 0.8 }));
-      const isSeen = [...spots, ...inside, { x: before[0], y: before[1] }].some(({ x, y }) => {
+      const isSeen = [...spots, ...inside, ...near.slice(0, 3).map(([x, y]) => ({ x, y }))].some(({ x, y }) => {
         const eye = [x, (floor - 1) * 2 + EYE_HEIGHT, -y];
         // To its middle, just before the wall.
         const [dx, dy, dz] = [at.x + Math.sin(turn) * 0.08 - eye[0], at.y - eye[1], at.z + Math.cos(turn) * 0.08 - eye[2]];

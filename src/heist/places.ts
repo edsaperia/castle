@@ -142,6 +142,8 @@ export interface Mark {
   isSmall?: true;
   /** What stands open in a way out: nothing to tell it by from the rest, but what it is called. A way with none is an arch. */
   hangs?: 'door' | 'iron gate';
+  /** The doorway that is walled up with loose stones (walledUp.ts). */
+  isWalledUp?: true;
   /** A door that leads nowhere, or out by a gate: nothing to tell a way by, but one that players see, and count. */
   isNoWay?: true;
   /** And the floor it is on. */
@@ -176,6 +178,11 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
   for (const { floor, cell, side } of dressed.doors.blind.values()) {
     const { from, to } = storeys.cells.get(cell)!.sides[side];
     noWay(floor, cell, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+  }
+  if (storeys.plan.walledUp) {
+    const { floor, between, edge: [p, q] } = storeys.plan.walledUp;
+    const [a, b] = between.map((cell) => storeys.at(floor, cell));
+    if (isRoom(a) && isRoom(b)) for (const [room, to] of [[a.id, b.id], [b.id, a.id]]) marks.set(room, [...marks.get(room) ?? [], { words: '', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, isWalledUp: true, to, floor }]);
   }
   for (const { floor, at: [x, y], kind } of dressed.doors.hung) {
     const opening = storeys.plan.openings.find(({ floor: own, edge: [p, q] }) => own === floor && Math.hypot((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y) < 0.01);

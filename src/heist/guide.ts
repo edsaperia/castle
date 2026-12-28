@@ -216,9 +216,13 @@ const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 const floors = (n: number) => `${NUMBERS[n] ?? n} floor${n === 1 ? '' : 's'}`;
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
+/** A doorway walled up until the dog breaks it (docs/WAYS.md, *The weak wall*), and what is left of the wall after: nobody takes it for an arch, or an arch for it. */
+const LOOSE = 'doorway of loose stones';
+
 /** What a way into a room is called: a stair, or by what is seen there: a door, an iron gate, or an arch, which is all that a doorway with nothing hung in it is. */
 function noun(exit: Exit, beyond: NamedRoom | undefined, floor: number, marks?: readonly Mark[]): string {
   if (beyond && STAIRS.has(beyond.kind)) return 'stair';
+  if (exit.kind === 'doorway' && marks?.some((mark) => mark.isWalledUp && mark.to === exit.to && mark.floor === floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < SAME)) return LOOSE;
   if (exit.kind === 'doorway') return marks ? marks.filter((mark) => mark.hangs && mark.to === exit.to && mark.floor === floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < 2.5).sort((a, b) => Math.hypot(a.x - exit.x, a.y - exit.y) - Math.hypot(b.x - exit.x, b.y - exit.y))[0]?.hangs ?? 'arch' : 'door';
   return exit.kind === 'arcade' ? 'arch' : 'way through';
 }
@@ -374,7 +378,7 @@ export function sideOfEdgeOn(storeys: Storeys, here: { room: string; floor: numb
  * Which way out of a room leads to `next`, in words that are right wherever in the room one stands and however one turns. By
  * the first of these that tells it from all the rest: the sign that hangs by it; that there is no other; what it is (*the
  * arch*); a thing beside it (*the door by the fire*); or its side, told `from` the door one comes in by, and which
- * there (*the second door on the left as we come in*), the nearest first. `isPlain` where it takes no count and no corner: the rest get signs (signs.ts).
+ * there (*the second door on the left as we come in*), the nearest first. `isPlain` where it takes no side: two strangers of two could do nothing with "as we come in" once they had turned round, and named the shields as the best directions there are (#462), so the rest get signs (signs.ts).
  */
 export function wayOut(guide: Guide, here: { room: string; floor: number }, from: From, next: string, door: { x: number; y: number } | undefined, cameFrom?: string, tried?: string): { words: string; isOne: boolean; isPlain: boolean } {
   const { storeys, names } = guide;
@@ -400,9 +404,9 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   // With the doors that lead nowhere, which nobody can tell from the rest until they have tried them.
   const blind = marks.filter(({ isNoWay, floor }) => isNoWay && floor === here.floor).map(({ x, y }): Exit => ({ to: '', x, y, kind: 'doorway' }));
   const others = [...exits, ...blind].filter((one) => one !== exit && one !== entry);
-  // A stair is known for one. But nobody takes "the door" for a word against "the arch" beside it: all other ways out are alike.
-  const isStairway = (one: Exit) => one.to !== '' && nounOf(one) === 'stair';
-  const alike = others.filter((one) => (kind === 'stair' ? isStairway(one) && nameOf(one) === what : !isStairway(one)));
+  // A stair is known for one, and loose stones. But nobody takes "the door" for a word against "the arch" beside it: all other ways out are alike.
+  const isKnown = (one: Exit) => one.to !== '' && (nounOf(one) === 'stair' || nounOf(one) === LOOSE);
+  const alike = others.filter((one) => (isKnown(exit) ? isKnown(one) && nameOf(one) === what : !isKnown(one)));
   /** One in a side wall, seen edge-on from there, is on that side and not straight ahead. */
   const sideAt = (one: { x: number; y: number }) => {
     const side = sideOf(bearing(from, from.facing, one));
@@ -427,12 +431,14 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   // Straight on and then round a corner: "straight ahead, round the corner" was no way to anywhere.
   const where = ` ${bend && side === 'straight' ? `straight on ${AS[from.as]}, then round the corner` : `${onSide(from, side)}${corner || (isAlong(exit) ? ', along the same wall' : '')}`}`;
   const isInSight = !bend && !isAlong(exit);
-  // Where one began in the middle of a room is soon forgotten, turning about there: that has a sign too, if it can.
-  const isPlain = isInSight && from.as !== 'start';
   if (!alike.length) {
     // No other way to go at all: what it is called need not be told right by the player. Its side, unless it is before their eyes.
-    if (!others.length && kind !== 'stair' && from.as !== 'off') return tell(entry ? 'only other ' : 'only ', side === 'straight' && isInSight ? '' : `,${where}`, !bend, 'way out');
-    return tell(entry && nameOf(entry) === what ? 'other ' : '', where, isPlain);
+    // Nor is one off a stair's landing, where all others are the steps.
+    if (!others.length && kind === 'stair') return tell(entry && nameOf(entry) === what ? 'other ' : '', corner, true);
+    if (!others.length) { const isSeen = side === 'straight' && isInSight || !entry; return tell(entry ? 'only other ' : 'only ', isSeen ? corner : `,${where}`, isSeen, 'way out'); }
+    // Seen at a glance for what it is, whichever way one has turned.
+    if (what === LOOSE) return tell('', corner, true);
+    return tell(entry && nameOf(entry) === what ? 'other ' : '', where, false);
   }
   // A thing beside it: seen on the way in as the way out is, right by it, and nothing like it near any other.
   const things = marks.filter((mark) => mark.words && !mark.isSign && !mark.isSmall && (mark.floor === undefined || mark.floor === here.floor));
@@ -442,7 +448,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   if (thing) return tell('', ` by ${thing.words}`, true);
   // Only with those that are in sight as it is, or round the corner as it is: nobody counts what they cannot see.
   const beside = alike.filter((one) => sideAt(aims.get(one)!) === side && isRound(one) === (bend !== undefined) && isAlong(one) === isAlong(exit));
-  if (!beside.length) return tell('', where, isPlain);
+  if (!beside.length) return tell('', where, false);
   // Two or three straight ahead, or as far off as each other, by hand; and else the nearest first, as one comes to them.
   const awayTo = (one: Exit) => Math.hypot(one.x - from.x, one.y - from.y);
   const isByHand = beside.length < 3 && (side === 'straight' || beside.some((one) => Math.abs(awayTo(one) - awayTo(exit)) < AS_FAR));
@@ -684,8 +690,9 @@ export function turningsOf(guide: Guide, route: PlanRoute): Turning[] {
     const [segment, next, before] = [segments[i], segments[i + 1], segments[i - 1]];
     const others = exitsOf(guide.storeys, segment.room, segment.out, guide.graph).filter(({ to }) => to !== next.room && to !== before?.room);
     const toNext = exitsOf(guide.storeys, segment.room, segment.out, guide.graph).filter(({ to }) => to === next.room);
-    if (!others.length || !toNext.length) return [];
+    if (!toNext.length) return [];
     const { isPlain } = wayOut(guide, { room: segment.room, floor: segment.out }, from, next.room, segment.door, before?.room);
+    if (!others.length && isPlain) return [];
     return [{ room: segment.room, floor: segment.out, next: next.room, way: nearestTo(toNext, segment.door), ...(before ? { cameFrom: before.room } : {}), spot, from, isPlain }];
   });
 }
