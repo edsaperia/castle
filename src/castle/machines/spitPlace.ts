@@ -43,7 +43,9 @@ function find(storeys: Storeys): SpitWalls | undefined {
   const { plan } = storeys;
   const kitchen = plan.rooms.find(({ purpose }) => purpose === 'kitchen');
   if (!kitchen) return undefined;
-  const hall = plan.rooms.find(({ purpose, floor }) => purpose === 'great hall' && floor === kitchen.floor + 1);
+  // The plan says which hall is over it, and which walls the two have.
+  const under = plan.critical?.places?.flatMap((one) => (one.given && one.under && one.rooms[0] === kitchen.id ? [one.under] : []))[0];
+  const hall = plan.rooms.find(({ id }) => id === under?.room);
   const isPlain = (room: Room, cell: string, i: number) => {
     const stand = storeys.standing(room.floor, cell, storeys.cells.get(cell)!.sides[i]);
     return stand.kind === 'wall' && !stand.opening;
@@ -59,7 +61,7 @@ function find(storeys: Storeys): SpitWalls | undefined {
     return [{ room: kitchen, cell, side: i, beyond: side.beyond, inwards, length: side.length, middle: [(side.from[0] + side.to[0]) / 2 + inwards[0] * HALF_WALL, (side.from[1] + side.to[1]) / 2 + inwards[1] * HALF_WALL] }];
   }));
   const hearths = walls.filter((wall) => isClear(hearthOn(wall), 0));
-  const waiters = hall ? walls.filter((wall) => hall.cells.includes(wall.cell) && isPlain(hall, wall.cell, wall.side) && isClear(waiterOn(wall), 0) && isClear(waiterOn(wall), 1)) : [];
+  const waiters = hall ? walls.filter((wall) => under!.walls.some(({ cell, beyond }) => cell === wall.cell && beyond === wall.beyond) && isPlain(hall, wall.cell, wall.side) && isClear(waiterOn(wall), 0) && isClear(waiterOn(wall), 1)) : [];
   /** How squarely it faces whoever comes in, on average. */
   const shown = (wall: SpitWall) => ways[0].reduce((sum, way) => {
     const [x, y] = [way[0] - wall.middle[0], way[1] - wall.middle[1]];
