@@ -101,6 +101,10 @@ describe('a look at it', () => {
     const run = startWalls(withBell, true, [boots]);
     toTheCrack(run);
     for (let i = 0; i < 600 && !run.beside; i++) run.tick(DT, NOTHING_ASKED);
+    go(run, 0.5, 0);
+    // Stood still and before the crack, but for him.
+    expect(run.pace).toBe(0);
+    expect(Math.abs(run.s - glimpse.s)).toBeLessThan(GLIMPSE.near);
     expect(run.beside).toBeDefined();
     expect(run.isLooking).toBe(false);
     for (let i = 0; i < 2000 && run.beside; i++) run.tick(DT, NOTHING_ASKED);
@@ -120,9 +124,9 @@ describe('a way that has to go by one wall', () => {
   // A square of four walls, two units each, with a tail at each of two corners next to each other:
   //   D---C
   //   |   |
-  // p-A---B-q     from p to q the short way is by AB; by DC it is AD, DC, CB.
-  const [p, a, b, q, c, d]: Point[] = [[-2, 0], [0, 0], [2, 0], [4, 0], [2, 2], [0, 2]];
-  const all = Object.fromEntries(([['pa', p, a], ['ab', a, b], ['bq', b, q], ['bc', b, c], ['cd', c, d], ['da', d, a]] as const).map(([key, from, to]) => [key, { key, from, to, long: 2, rooms: [] } as HollowWall]));
+  // p-A---B-q     and one down from A, to r. From p to q the short way is by AB; by DC it is AD, DC, CB.
+  const [p, a, b, q, c, d, r]: Point[] = [[-2, 0], [0, 0], [2, 0], [4, 0], [2, 2], [0, 2], [0, -2]];
+  const all = Object.fromEntries(([['pa', p, a], ['ab', a, b], ['bq', b, q], ['bc', b, c], ['cd', c, d], ['da', d, a], ['ar', a, r]] as const).map(([key, from, to]) => [key, { key, from, to, long: 2, rooms: [] } as HollowWall]));
   const at = new Map<string, HollowWall[]>();
   for (const wall of Object.values(all)) for (const end of [wall.from, wall.to]) at.set(pointKey(end), [...(at.get(pointKey(end)) ?? []), wall]);
   const walls = { walls: new Map(Object.entries(all)), at };
@@ -136,5 +140,7 @@ describe('a way that has to go by one wall', () => {
     // One to A, two round each of three walls, and one on from B.
     expect(way.long).toBeCloseTo(8, 9);
     expect([...waysPast(walls, here, all.cd, [there], 7.9)]).toEqual([]);
+    // To r she would have to come by A again.
+    expect([...waysPast(walls, here, all.cd, [{ at: [0, -1] as Point, wall: 'ar' }], 20)]).toEqual([]);
   });
 });

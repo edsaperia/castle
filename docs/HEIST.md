@@ -270,6 +270,7 @@ Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
 - `name`, and `who` it belongs to: it is placed only in a beat of theirs. Without `who`, in anybody's.
 - `isRough`, while it is being tried.
+- `hasBetter`: some of its places are worth more than others (`isWorthMore`); a heist takes the first of those, over all the beats it can be in, and any other only if there is none.
 - `harder`: which of its own rounds each round of the heist may ask for, the wished one first.
 - `place(castle, { room, round, seed, beat, beats })`: whether that room will do. `beats` are the plan's, with the minigames placed so far, for one that comes of another, as the long shot's shot comes of its putting together ([LONG_SHOT.md](LONG_SHOT.md), *In a heist*). A generator that stops every few milliseconds, and says no as soon as it can, for it is asked of many rooms. It gives the `par` in seconds, the `task` in a sentence, and, if it is to begin just as it was found, all of that as `laid`: the minigame's own `beginLaid(castle, laid)` then begins it with nothing looked for.
 
