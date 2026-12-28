@@ -35,7 +35,7 @@ The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives th
 - **The dressing** leaves their walls whole: no grille and no blind door is set into them. The mouseholes of the two rooms are in the walls that the way begins and ends in, as near their middle as can be, and furniture keeps off the floor before them.
 - **The minigame** *Inside the walls* is played along it, from the one hole to the other.
 
-Mouse has one in 10 of 20 heists in Goosemere (9 of them with the fountain's guard as well), 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
+Mouse has one in 10 of 20 heists in Goosemere (all of them with the fountain's guard as well), 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
 
 ## Bat's rope for Fox
 

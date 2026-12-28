@@ -161,10 +161,13 @@ describe('where a thing is said to be', () => {
 });
 
 describe('the fountain of Goosemere, seed 13', () => {
-  let plan: Plan;
-  heistInHooks(13, ({ dressed, level, graph, names, plan: own }) => { plan = withScenes(own, dressed, level, names, graph); }, goosemere);
-  it('has nobody to look after it, where hardly anybody would be seen: the pipes are there all the same', () => {
-    expect(plan.beats.some(({ game }) => game?.name === 'pipes')).toBe(true);
-    expect(plan.beats.filter(({ game, water }) => game?.fed || water)).toEqual([]);
+  let plan: Plan, level: HeistCastle['level'];
+  heistInHooks(13, (own) => { level = own.level; plan = withScenes(own.plan, own.dressed, level, own.names, own.graph); }, goosemere);
+  it('has him all the same where he hardly ever looks at the way to it: for the story, and there is a way past him', () => {
+    const his = plan.beats.find(({ game }) => game?.fed)!;
+    expect(plan.beats.find(({ water }) => water)).toMatchObject({ who: 'mouse', water: { for: his.who }, game: { name: 'pipes' } });
+    expect([his.game!.watch!, his.game!.fed!].map(isTurned)).toEqual([false, true]);
+    const crept = playEvade(startEvade(his.game!.watch!, level));
+    expect([crept.result !== undefined, crept.timesCaught]).toEqual([true, 0]);
   });
 });

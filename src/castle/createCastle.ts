@@ -211,17 +211,17 @@ export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): P
   }
 }
 
-/** `planFor` a step at a time, for what has its own time for each, such as a test's hooks. */
-export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false): Generator<void, Planned> {
+/** `planFor` a step at a time, for what has its own time for each, such as a test's hooks. Between them it gives the castle as it was planned first, with all it asks for. */
+export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false): Generator<Planned, Planned> {
   const own = planOnly(recipe, seed, isHeist);
   if (!isHeist || !((recipe.crossings ?? 0) > 0) || (recipe.machine ?? 'none') === 'none') return own;
-  yield;
+  yield own;
   const asked = makersOf(recipe.machine!).length;
   const dressed = dressCastle(own.plan);
   if (dressed.machines.length >= asked) return { ...own, dressed };
-  yield;
+  yield own;
   const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
-  yield;
+  yield own;
   const plain = dressCastle(without.plan);
   return plain.machines.length > dressed.machines.length ? { ...without, dressed: plain } : { ...own, dressed };
 }
