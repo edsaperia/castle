@@ -38,12 +38,16 @@ async function leave(page: any): Promise<void> {
 }
 
 async function stopTheWheel(page: any): Promise<void> {
-  // Pressed too soon, before the game's first picture or just after the cut to it, a button holds nothing: then it is let go and pressed again, as a player does.
+  // Pressed too soon, before the game's first picture or just after the cut to it, a button holds nothing: then it is let go and pressed again, as a player does, and each for a picture at least, for the game to see it.
+  const nextPicture = async () => {
+    const seconds = await page.evaluate(() => (window as any).castleChecks.minigames.playing.seconds);
+    await page.waitForFunction((seconds: number) => (window as any).castleChecks.minigames.playing.seconds > seconds, seconds, { timeout: 120_000 });
+  };
   for (let i = 0; ; i++) {
     if (i === 40) throw new Error('Dog never has hold of the wheel');
+    await nextPicture();
     await page.keyboard.down('Space');
-    const seconds = await page.evaluate(() => (window as any).castleChecks.minigames.playing.seconds);
-    await page.waitForFunction((seconds: number) => (window as any).castleChecks.minigames.playing.seconds > seconds + 0.05, seconds, { timeout: 120_000 });
+    await nextPicture();
     if (await page.evaluate(() => (window as any).castleChecks.minigames.playing.body.doing?.play === 'pull')) break;
     await page.keyboard.up('Space');
   }
