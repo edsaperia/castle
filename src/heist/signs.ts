@@ -47,6 +47,8 @@ const NAMED = { furthest: 2.2, nearer: 0.5 };
 const UNNAMED = { furthest: 2.4, nearer: 0.05 };
 /** Where no wrong way out has a place, the other shield hangs on any wall of the room so far from the right one: there to be read, and by nothing. */
 const ELSEWHERE = { furthest: 6, nearer: 0, off: 2.8 };
+/** A lamp lights a sign this near to it, enough for a black one to be seen: 5 m. */
+const LIT = 2.5;
 /** Signs hang this far apart. */
 const APART = 0.6;
 /** It hangs this far clear of what else is on the walls, and further from the castle's own arms, which have shields too. */
@@ -178,16 +180,19 @@ export function signsAt(dressed: DressedCastle, guide: Guide, level: Partial<Ray
   ];
   const forks = turnings.filter(({ room }) => isRoom(guide.storeys.plan.rooms.find(({ id }) => id === room)));
   const isSame = (a: Pick<Exit, 'x' | 'y' | 'to'>, b: Exit) => a.to === b.to && Math.hypot(a.x - b.x, a.y - b.y) < 0.1;
+  /** Near a lamp of the room's own. A black shield in the dark was named to a stranger who never saw it (#414), so it hangs in the light or not at all, by whichever way out. */
+  const isLit = (room: string, at: { x: number; y: number; z: number }) => dressed.lamps.some(({ room: own, light: [x, y, z] }) => own === room && Math.hypot(x - at.x, z - at.y, -y - at.z) < LIT);
   const hang = ({ room, floor, spot }: Turning, exit: Exit, isNamed: boolean, isElsewhere = false) => {
     const here = signs.filter((sign) => sign.room === room && sign.floor === floor);
     if (!isElsewhere && here.some(({ to, door }) => isSame({ to, ...door }, exit))) return;
     const rng = createRng([...`${seed} ${room} ${floor}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) | 0, 7));
-    const colour = signColoursFor(houseOf(dressed.plan.seed)).map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one).find((one) => here.every((sign) => areUnlike(sign.colour, one)));
     const others = exitsOf(guide.storeys, room, floor, guide.graph).filter((other) => !isSame(other, exit));
     const by = (share: number) => placeBy(guide, rays, hung, here, room, floor, exit, others, spot, isElsewhere ? ELSEWHERE : isNamed ? NAMED : UNNAMED, share);
-    const large = colour && by(1);
-    const place = colour && (large ?? by(SMALL));
-    if (!place) return;
+    const large = by(1);
+    const place = large ?? by(SMALL);
+    const colour = place && signColoursFor(houseOf(dressed.plan.seed)).map((one) => ({ one, by: rng() })).sort((a, b) => a.by - b.by).map(({ one }) => one)
+      .find((one) => (one !== 'black' || isLit(room, place.at)) && here.every((sign) => areUnlike(sign.colour, one)));
+    if (!place || !colour) return;
     hung.push({ ...place.at, clear: CLEAR });
     // By nothing: no way out is told by it.
     signs.push({ room, floor, to: isElsewhere ? '' : exit.to, colour, door: isElsewhere ? { x: place.at.x, y: -place.at.z } : { x: exit.x, y: exit.y }, ...place, ...(!large && { share: SMALL }) });

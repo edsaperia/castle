@@ -114,6 +114,15 @@ describe('walls', () => {
     expect(walkFor(level, cornered, 1, { right: 0, forward: -1, fast: false }).x).toBeLessThan(0.5);
   });
 
+  it.each([55, 70])('is let go by a frame that stands out from its wall, going along the wall at %i degrees (#414)', (slant) => {
+    // The wall's face is at z = 0, and the frame, 0.1 wide, stands 0.12 out from it. Beyond it the wall goes on.
+    const level = createMeshLevel([floor, box(-6, 0, -0.5, 6, 2, 0), box(0, 0, -0.5, 0.1, 2, 0.12)]);
+    const at = (slant * Math.PI) / 180;
+    expect(walkFor(level, placePlayer(-0.8, 0, 0.3, Math.atan2(-Math.sin(at), Math.cos(at))), 4, FORWARD).x).toBeGreaterThan(1);
+    // Whoever walks square at the wall just before the frame stays there.
+    expect(walkFor(level, placePlayer(-0.2, 0, 0.3), 4, FORWARD).x).toBeCloseTo(-0.2, 1);
+  });
+
   it('goes through a doorway, and not through the wall beside it', () => {
     // A wall along x with a doorway 0.6 wide in its middle, 0.12 thick, from z = 0 to -0.12.
     const { geometry } = archedWall([0, 0], [1, 0], { base: 0, height: 2, openings: [doorway(1, 'pointed')] });

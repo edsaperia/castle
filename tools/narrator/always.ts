@@ -8,6 +8,8 @@ import { EVERY_WORD } from '../../src/heist/places';
 import { everyGoal } from '../../src/heist/scenes/goals';
 import { everyLootLine } from '../../src/heist/scenes/lootWords';
 import type { ThingKind } from '../../src/play/carry';
+import { outWords } from '../../src/heist/carryOut';
+import { thingName } from '../../src/heist/beats/pickUp';
 import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
@@ -50,6 +52,7 @@ export const ALWAYS: readonly string[] = [
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
   ...THINGS.map((thing) => `The ${thing}.`), ...(Object.keys(LOOT) as ThingKind[]).map(oursWords),
+  outWords('Crown', false), outWords('Jewelled bell', false), outWords('Crown', true), ...(['Crown', 'Jewelled bell'] as const).map((kind) => `Out with the ${thingName(kind)}.`),
   ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), 'And, then, the door.',
   'Over the wall. The clock starts at the top.',
   'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.', 'Blown!',

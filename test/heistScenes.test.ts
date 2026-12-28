@@ -71,6 +71,12 @@ describe('when each part of a change is', () => {
   it('has no way down for a device set to less motion', () => {
     expect(timelineOf({ hasThing: true, isLate: false, isStill: true }).pieces.map(({ part }) => part)).toEqual(['closing', 'plan', 'opening']);
   });
+  it('out with the great prize in their paws, their face is seen before anybody gets away', () => {
+    const parts = (isKept: boolean) => timelineOf({ hasThing: false, isLate: false, escapes: [2, 2], isEnd: true, isKept }).pieces.map(({ part }) => part);
+    expect(parts(true)).toEqual(['closing', 'escape', 'escape', 'plan']);
+    expect(parts(false)).toEqual(['escape', 'escape', 'plan']);
+  });
+
   it('getting out, goes from one who is away to the next with no plan between, and ends with the plan', () => {
     const parts = (ask: Parameters<typeof timelineOf>[0]) => timelineOf(ask).pieces.map(({ part, which }) => (part === 'escape' ? `escape ${which}` : part));
     expect(parts({ hasThing: false, isLate: false, escapes: [3.7] })).toEqual(['escape 0', 'opening']);

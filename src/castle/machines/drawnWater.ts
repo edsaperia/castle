@@ -94,5 +94,8 @@ export const MILL_PARTS: Readonly<Record<string, DrawWet | undefined>> = {
   'mill shaft': ({ size }, { library }) => shown(uprightShaft(library, size)),
   'hand wheel': ({ size }, { library }) => shown(handWheel(library, size, MILL.hand.high)),
   millstones: ({ size }, { library }) => shown(millstones(library, size)),
-  'sack hoist': ({ size }, { library }) => shown(sackHoist(library, size)),
+  'sack hoist'({ size }, { library }) {
+    const { object, turn, bare } = sackHoist(library, size);
+    return { object, follows: (run) => `${run.movedOf('sack hoist')} ${run.isBare('sack hoist')}`, show(moved, run) { bare(run.isBare('sack hoist')); turn(moved); } };
+  },
 };

@@ -142,6 +142,28 @@ def of(F):
         for S, g in (('L', 1), ('R', -1)): a.free(S, a.on(A(g * w * .72, -b['arm'] * 1.95 - .03, s - .02)), (g * .7, .3, -.7), (0, -.45, 1), (0, -1, 0))
         return a.tail_(2 * q, 3).wings(8)
 
+    # A rope before him, straight down. What he does to it, and what it does to him.
+    ROPE = -.20; HOLDS = s + b['arm'] * 1.35
+
+    def on_rope(a, by=0.):
+        """Both paws round it, one over the other."""
+        for S, g, z in (('L', 1, .07), ('R', -1, -.07)): a.free(S, A(g * .035, ROPE, HOLDS + z + by), (g * .8, .5, -.4), (-g * .35, -.35, .85), (-g, -.1, 0))
+        return a
+
+    @clip('hauls', 1.0, 24, loops=True, face='awake')
+    def hauls(t):
+        """All his weight on a rope that will not come: he sinks at the knees, and bounces."""
+        q = wave(t); a = G(at=(0, .035, -L * .20 - .030 * q), hips=(-7, 0, 0), spine=(-3, 0, 2 * q), chest=(-3, 0, 0), neck=(4, 0, 0), head=(-20 - 3 * q, 0, 4 * wave(t, .2)))
+        a.feet((-.10, 0, 0), (.07, 0, 0), .04)
+        return on_rope(a).tail_(1.5 * q, 2).wings(6)
+
+    @clip('dangles', 1.2, 26, loops=True, face='awake')
+    def dangles(t):
+        """The rope has him: he hangs by his paws and looks down for the floor, and his feet run on nothing."""
+        q = wave(t); a = G(at=(.012 * wave(t, .3), 0, -b['arm'] * .42), hips=(8, 0, 5 * q), spine=(2, 0, 2 * q), chest=(-2, 0, 0), neck=(6, 0, 0), head=(20, 8 * wave(t, .25), 6 * q))
+        for S, k in (('L', t), ('R', t + .5)): a.foot(S, FX * .9, -.05 - .15 * wave(k), .10 + .06 * wave(k, .25) - b['arm'] * .2, 24 * wave(k, .1), 6, 6)
+        return on_rope(a).tail_(3 * q, 4).wings(4 + 6 * q, 10)
+
     R_ = (far * 1.0, far * 1.45, .36); RGOES = (R_[0] + R_[1]) / R_[2]
 
     @clip('run', RGOES / 2.9, 24, loops=True, goes=RGOES, face='awake')

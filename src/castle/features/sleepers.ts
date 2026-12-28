@@ -164,7 +164,7 @@ export const sleepers = feature({
         }
         return { from, to, floor, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, isGuest, isInLight, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(how === 'onBack' && { says: MOUSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
+      return { room, at, bar, own, how, isGuest, isInLight, curtains, guard: undefined as HouseGuard | undefined, isInEye: false, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(how === 'onBack' && { says: MOUSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -212,7 +212,7 @@ export const sleepers = feature({
             }
             day = Math.max(day, swings > 0 ? share : 0);
           }
-          one.guard?.show(one.isGuest ? { ...one.own.body, tailAside: BRUSH_ASIDE } : one.how === 'onBack' ? { ...one.own.body, hasNightcap: true } : one.own.body, seconds, one.isInLight ? IN_LIGHT : one.how === 'seated' ? BY_CANDLE : one.how === 'onBack' ? NIGHT_LIT : DIM + 0.6 * day, seen.has(one.room));
+          one.guard?.show(one.isGuest ? { ...one.own.body, tailAside: BRUSH_ASIDE } : one.how === 'onBack' ? { ...one.own.body, hasNightcap: true } : one.own.body, seconds, one.isInLight ? IN_LIGHT : one.how === 'seated' ? BY_CANDLE : one.how === 'onBack' ? NIGHT_LIT : DIM + 0.6 * day, seen.has(one.room) && !one.isInEye);
         });
       },
       dispose() {

@@ -460,7 +460,7 @@ describe('the words of a plan', () => {
           if (!spot) return;
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
-          const from = { ...spot, facing: 0, as: 'start' as const };
+          const from = { ...spot, facing: 0 };
           const { words } = wayOut(guide, { room: room.id, floor: segment.out }, from, segments[i + 1].room, door);
           // With no sign here, only what says that there is a corner can be right.
           expect(words, `${room.id}: "${words}"`).toMatch(/, (then )?round the corner[,.:]/);

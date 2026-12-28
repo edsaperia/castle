@@ -82,9 +82,10 @@ describe('a table on the middle of the only room on the way', () => {
   });
 });
 
+// Goosemere 61's was shut by the plan, and not by what stands there: its stair down had its door behind the stair up a court's wall (underground.test.ts).
 /** Those of the castles below whose way goes round something still: whatever a castle is asked for next makes another of its seeds. */
 const wentRound: string[] = [];
-describe.each([['bearbridge', 2], ['bearbridge', 12], ['bearbridge', 22], ['owlscar', 44], ['owlscar', 68], ['goosemere', 6], ['goosemere', 14], ['foxhall', 49]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
+describe.each([['bearbridge', 2], ['bearbridge', 12], ['bearbridge', 22], ['owlscar', 44], ['owlscar', 68], ['goosemere', 6], ['goosemere', 14], ['goosemere', 61], ['foxhall', 49]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
   const recipe = settle(CASTLES.find((one) => one.id === id)!.recipe, seed);
   let [planned, stone, land, level, graph] = [] as unknown as [Planned, Stone, Outdoors, Level, NavGraph];
   beforeAll(() => { planned = planFor(recipe, seed, true); });

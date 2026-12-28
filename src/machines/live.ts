@@ -13,7 +13,10 @@ export const setMachinesInPlay = (dressed: object, runs: readonly MachineRun[] |
   else if (current?.dressed === dressed) current = undefined;
 };
 export const machinesInPlay = (dressed: object): readonly MachineRun[] => (current?.dressed === dressed ? current.runs : []);
-/** Lets go again whatever has been shut since the castle was made, for a heist that begins anew. */
+/** Lets go again whatever has been shut since the castle was made, and puts back on it whatever was taken off, for a heist that begins anew. */
 export function openAgain(dressed: object): void {
-  for (const run of machinesInPlay(dressed)) for (const { id, fault } of run.machine.parts) if (fault !== 'shut' && run.faultOf(id) === 'shut') run.mend(id);
+  for (const run of machinesInPlay(dressed)) for (const { id, fault } of run.machine.parts) {
+    if (fault !== 'shut' && run.faultOf(id) === 'shut') run.mend(id);
+    run.bare(id, false);
+  }
 }
