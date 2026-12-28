@@ -49,3 +49,6 @@ export function waysWithout(storeys: Storeys, traces: readonly Trace[]): (readon
   return waysOf(storeys.plan).filter((rooms) => !comesInBy(storeys, rooms).some((one) => traces.some((trace) => trace.room === one.room && isSeen(one, trace.at))));
 }
 export const waysOf = ({ critical }: Pick<FloorPlan, 'critical'>): (readonly string[])[] => (critical?.ways ?? []).flatMap((way) => (way.given ? [way.rooms] : []));
+
+/** What says of a house that it is out hunting (docs/HEIST.md, *Who is at home*): its breakfast left, and the racks that its boots and its spears are gone from. */
+export const huntTracesOf = ({ models, pieces }: Furnished): Trace[] => pieces.filter(({ model }) => { const { kind, isLeft, isEmpty } = models[model]; return isLeft || kind === 'Boot rack' || (kind === 'Weapon rack' && isEmpty); });
