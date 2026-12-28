@@ -3,7 +3,8 @@
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
-import { AIR, mix, viewOf, type Spot } from './shots';
+import type { CrewName } from '../ask';
+import { AIR, FACE, mix, viewOf, type Spot } from './shots';
 
 /** The camera at a share of a shot's time. It narrows, as a long lens does. */
 export type LootShot = (share: number) => View;
@@ -28,7 +29,12 @@ const MOVES: readonly Move[] = [
 const LAST = MOVES.length - 1;
 
 /** Something to be seen: where its foot is, and whether a place is in the same room, where the castle can tell: a thing by a wall is seen from beyond it as well, in the dark. */
-export interface Seen { readonly at: Spot; isIn?(x: number, z: number): boolean }
+export interface Seen {
+  readonly at: Spot;
+  isIn?(x: number, z: number): boolean;
+  /** For one of the crew, at the bars of their cell (friend.ts): who, and the way they face. They are seen from before them, lower and further off, through the bars. */
+  readonly friend?: { readonly who: CrewName; readonly facing: number };
+}
 
 /** The things of a castle's plan, each with its own room. */
 export function seenIn(storeys: { readonly plan: { readonly rooms: readonly { readonly id: string; readonly cells: readonly string[] }[] }; cellAt(x: number, y: number): string | undefined }, at: Spot, room: string): Seen {
@@ -46,19 +52,20 @@ function sees(level: Level, { x, y, z }: View, about: Spot, byIt: number): boole
 }
 
 /** A shot of a thing, the `nth` of its film; `isLast` is the crown's, which draws back to show the room. */
-export function shotOfThing(level: Level, { at, isIn = () => true }: Seen, nth = 0, isLast = false): LootShot {
+export function shotOfThing(level: Level, { at, isIn = () => true, friend }: Seen, nth = 0, isLast = false): LootShot {
   const { turn, high, far } = MOVES[isLast ? LAST : nth % LAST];
-  const about = { x: at.x, y: at.y + OVER, z: at.z };
-  const from = (round: number, off: number, k: number) => viewOf({ about, round: round + mix(...turn, k), high: mix(...high, k), far: off * mix(...far, k) });
+  const about = { x: at.x, y: at.y + (friend ? FACE[friend.who] * 0.8 : OVER), z: at.z };
+  const [lower, further] = friend ? [0.35, 1.35] : [1, 1];
+  const from = (round: number, off: number, k: number) => viewOf({ about, round: round + mix(...turn, k), high: mix(...high, k) * lower, far: off * further * mix(...far, k) });
   let best = { round: 0, off: FAR[FAR.length - 1], worth: -Infinity };
-  for (const byIt of BY_IT) for (let i = 0; i < 32 && (i > 0 || best.worth < 0); i++) {
+  for (const byIt of BY_IT) for (let i = 0; i < 32 && (i > 0 || best.worth === -Infinity); i++) {
     const round = (i / 32) * 2 * Math.PI;
     // As far off as it is seen from all along the move.
     const off = FAR.find((one) => [0, 0.25, 0.5, 0.75, 1].every((k) => { const view = from(round, one, k); return isIn(view.x, view.z) && sees(level, view, about, byIt); }));
     if (off === undefined) continue;
     // The more of the room is behind the thing, over what stands on its table, the better it is known.
     const behind = level.cast?.(about.x, about.y + metres(0.35), about.z, Math.sin(round), 0, Math.cos(round), ROOM)?.distance ?? ROOM;
-    const worth = off / FAR[0] + (Math.min(ROOM, behind) / ROOM) * 0.7;
+    const worth = off / FAR[0] + (friend ? 2 * Math.cos(round - friend.facing) : (Math.min(ROOM, behind) / ROOM) * 0.7);
     if (worth > best.worth) best = { round, off, worth };
   }
   return (share) => ({ ...from(best.round, best.off, Math.min(1, Math.max(0, share))), zoom: LENS });

@@ -29,12 +29,11 @@ describe('the briefing', () => {
     ]);
   });
 
-  it('says first who is locked up, and only what each of them goes for', () => {
+  it('says only what each of them goes for', () => {
     const beats = [beat('fox', 'a', 60, 'Book'), beat('fox', 'b', 60), { ...beat('fox', 'd', 60), friend: { who: 'mouse' } }] as Beat[];
     const lines = whoDoesWhat({ ...PLAN, crew: ['fox'], beats });
-    expect(lines[0]).toEqual({ words: 'And they have Mouse in the dungeon. Mouse comes home too.' });
     // Not the guard room, where there is nothing to be had.
-    expect(lines[1]).toEqual({ who: 'fox', words: 'Fox goes over the wall. For the book, then Mouse.' });
+    expect(lines[0]).toEqual({ who: 'fox', words: 'Fox goes over the wall. For the book, then Mouse.' });
   });
 
   it('gives whoever takes nothing the reason they go, and never a room without one', () => {
@@ -49,7 +48,7 @@ describe('the briefing', () => {
   it('does not have whoever is locked up come in at the gate', () => {
     const beats = [{ ...beat('fox', 'b', 60), friend: { who: 'mouse' } }, beat('mouse', 'a', 60, 'Book')] as Beat[];
     expect(whoDoesWhat({ ...PLAN, crew: ['fox'], beats }).map(({ words }) => words)).toEqual([
-      'And they have Mouse in the dungeon. Mouse comes home too.', 'Fox goes over the wall. For Mouse.', 'About two minutes for all of it. If the time runs out, the plan is blown.',
+      'Fox goes over the wall. For Mouse.', 'About two minutes for all of it. If the time runs out, the plan is blown.',
     ]);
   });
 

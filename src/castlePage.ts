@@ -412,8 +412,11 @@ const opening = createOpening({
   another: () => void build(anySeed()),
   choose: () => chooser.open(wanted),
   controls: () => openPanel(true),
-  draw(from, seconds = 0) {
+  draw(from, seconds = 0, face) {
     view?.hold(HEIST_LIGHT);
+    // Whoever is locked up is there, at their bars.
+    if (castle && heistPlay.plan) drawOthers(seconds, false);
+    keyLight.shine(face ?? from, face ? KEY.bars : 0);
     view?.draw(from, seconds);
   },
   isFurnished: () => castle !== undefined && canvas.dataset.furnished === String(castle.plan.seed) && stage.name === 'done',

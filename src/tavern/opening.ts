@@ -13,8 +13,11 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
 import type { CrewName } from '../heist/ask';
 import type { HeistPlay } from '../heist/play';
+import { atTheBars, type Friend } from '../heist/friend';
+import { FACE } from '../heist/scenes/shots';
+import { metres } from '../scale';
 import { seenIn, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
-import { toSee } from '../heist/scenes/lootWords';
+import { PRIZES, toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
 import type { Grip } from '../play/climb';
@@ -46,8 +49,8 @@ export interface OpeningPage {
   another(): void;
   choose(): void;
   controls(): void;
-  /** Draws the castle from a place: to have it ready behind the table, or, with the seconds since the last picture, as film. */
-  draw(view: View, seconds?: number): void;
+  /** Draws the castle from a place: to have it ready behind the table, or, with the seconds since the last picture, as film. `face`: where a little light is to be, for somebody at their bars to be seen by. */
+  draw(view: View, seconds?: number, face?: { readonly x: number; readonly y: number; readonly z: number }): void;
   /** Whether its furniture is in it. */
   isFurnished(): boolean;
   /** The table is there to be seen, after a heist. */
@@ -178,7 +181,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;
   /** The film's shots of what there is to take, once the plan is known: a shot for each, and how many have been drawn once behind the table, for the first picture of a room takes the longest. */
-  let film: { readonly shots: readonly LootShot[]; drawn: number } | undefined;
+  let film: { readonly shots: readonly LootShot[]; /** Before the face of one who is locked up, for their shot. */ readonly faces: readonly ({ x: number; y: number; z: number } | undefined)[]; drawn: number } | undefined;
   /** The one that is shown, and since when. */
   let shot: { readonly which: number; since: number } | undefined;
   const isFilmReady = () => film !== undefined && film.drawn >= film.shots.length;
@@ -418,7 +421,13 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (!film) {
       const { level, dressed } = castle;
       const things = toSee(plan, names);
-      film = { drawn: 0, shots: things.map(({ beat: { item, where } }, i) => shotOfThing(level, seenIn(dressed.storeys, item!.at, where.room), i, i > 0 && i === things.length - 1)) };
+      const barsOf = (friend: Friend | undefined) => (friend && castle!.dungeon ? atTheBars(castle!.dungeon, friend.cell, level) : undefined);
+      const faces = things.map(({ beat: { friend } }) => { const at = barsOf(friend); return at && { x: at.x - Math.sin(at.yaw) * metres(0.75), y: at.y + FACE[friend!.who], z: at.z - Math.cos(at.yaw) * metres(0.75) }; });
+      film = { drawn: 0, faces, shots: things.map(({ beat: { item, friend, where } }, i) => {
+        const at = barsOf(friend);
+        if (!friend || !at) return shotOfThing(level, seenIn(dressed.storeys, item!.at, where.room), i, item!.kind in PRIZES);
+        return shotOfThing(level, { ...seenIn(dressed.storeys, at, where.room), friend: { who: friend.who, facing: at.yaw } }, i);
+      }) };
       return true;
     }
     if (isFilmReady()) return false;
@@ -599,7 +608,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (shot && film) {
         shot.since += seconds;
         const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        page.draw(film.shots[shot.which](isStill ? 0.5 : shot.since / FILM.move), seconds);
+        page.draw(film.shots[shot.which](isStill ? 0.5 : shot.since / FILM.move), seconds, film.faces[shot.which]);
         return true;
       }
       tavern.draw(seconds);

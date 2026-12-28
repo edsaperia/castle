@@ -61,7 +61,7 @@ export interface Change {
   /** The next scene is for the bell tower: it is seen first, from under the bells as they are struck, down to what is to be had there. */
   readonly tower?: Tower;
   /** Before an offer: the best that the next round has, where it stands, and what is said of it. */
-  readonly stake?: { readonly seen: Seen; readonly words: string; readonly isCrown: boolean };
+  readonly stake?: { readonly seen: Seen; readonly words: string; readonly isPrize: boolean };
   /** Something is taken by one who goes straight on: that is seen, and nothing else. */
   readonly isTake?: boolean;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
@@ -659,7 +659,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' || part === 'down') return from(over(0));
       if (part === 'above') return from(over(share * NEARER));
       const level = page.level()!;
-      if (part === 'stake') return from((stake ??= shotOfThing(level, change.stake!.seen, 1, change.stake!.isCrown))(isStill() ? 0.5 : share));
+      if (part === 'stake') return from((stake ??= shotOfThing(level, change.stake!.seen, 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
       opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);

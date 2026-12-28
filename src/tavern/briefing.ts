@@ -60,9 +60,6 @@ export const everyWayIn = (): string[] => CREW_NAMES.flatMap((who) => ([...THEIR
 /** Where Mouse is to go in by a door of her own size, and open the big one from inside (Ed, 2026-12-27). */
 export const HER_OWN_DOOR = 'And Mouse has a door of her own. The rest of us wait for the big one.';
 
-/** Why the dungeon. Two strangers had walked for three minutes and more before they learnt it from a whisper through the bars. */
-export const lockedUp = (who: CrewName): Line => (who === 'fox' ? { words: 'And they have me in the dungeon. I come home too.' } : { words: `And they have ${NAMES[who]} in the dungeon. ${NAMES[who]} comes home too.` });
-
 /** The first thing that one of them does for another: "Bat takes a key, so that Mouse can open a door." Fox by name, as in how he gets in. */
 function forAnother(beats: readonly Beat[]): string | undefined {
   const beat = beats.find(({ links }) => links?.length);
@@ -75,7 +72,7 @@ function forAnother(beats: readonly Beat[]): string | undefined {
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
 export function whoDoesWhat(plan: Plan): Line[] {
   const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
-  // Whoever is locked up does not come in, and is told of before the rest.
+  // Whoever is locked up does not come in, and has been told of with what there is to take (src/heist/scenes/lootWords.ts).
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])].filter((who) => who !== friend);
   const crew = order.map((who): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by ?? 'by the gate';
@@ -87,7 +84,7 @@ export function whoDoesWhat(plan: Plan): Line[] {
     return { who, words: `${wayIn(who, by)}.${why ? ` ${why}` : ''}` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...(friend ? [lockedUp(friend)] : []), ...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
 }
 
 /**
