@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { placeByHand } from '../src/castle/features/machines';
 import { DECK } from '../src/castle/entranceStone';
 import { machineSolids, withGateWorks } from '../src/castle/machines/gateWorks';
@@ -17,7 +17,12 @@ import { TREADWHEEL, TREADWHEEL_HIGH } from '../src/props/treadwheel';
 import { metres } from '../src/scale';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
-const dressed = (seed: number) => dressCastle(planFor(settle(houndsmoor, seed), seed, true).plan);
+/** Its castles, each made once, in a hook of its own. */
+const made = new Map<number, DressedCastle>();
+const dressed = (seed: number) => made.get(seed)!;
+for (const seed of [3, 5, 9]) beforeAll(() => { made.set(seed, dressCastle(planFor(settle(houndsmoor, seed), seed, true).plan)); }, 60_000);
+let without: DressedCastle;
+beforeAll(() => { without = dressCastle(planFor(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true).plan); }, 60_000);
 
 describe('the treadwheel in the gate hall', () => {
   it.each([3, 5, 9])('stands clear in castle %i, with nothing on it or hanging in its chains', (seed) => {
@@ -53,12 +58,12 @@ describe('the treadwheel in the gate hall', () => {
   });
 
   it('is in none that does not ask for it', () => {
-    expect(dressCastle(planFor(settle({ ...houndsmoor, machine: 'none' }, 3), 3, true).plan).machines).toEqual([]);
+    expect(without.machines).toEqual([]);
   });
 
   it('shuts the gate and lets the bridge be walked, as far as the machine has them', () => {
-    const { plan } = planFor(settle(houndsmoor, 3), 3, true);
-    const castle = dressCastle(plan);
+    const castle = dressed(3);
+    const { plan } = castle;
     const level = withGateWorks(createMeshLevel(machineSolids(castle.machines)), castle, plan);
     const run = startMachine(castle.machines[0]);
     let down = 1;
