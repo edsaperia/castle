@@ -388,7 +388,8 @@ class Dresser {
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
       const kept = new Set(this.wallsToKeep(room));
-      if (hearth?.wall && hearth.rooms.includes(room.id)) kept.add(`${hearth.wall.cell} ${storeys.cells.get(hearth.wall.cell)!.sides.findIndex(({ beyond }) => beyond === hearth.wall!.beyond)}`);
+      // All of it: the wall between two cells can be in three pieces.
+      if (hearth?.wall && hearth.rooms.includes(room.id)) storeys.cells.get(hearth.wall.cell)!.sides.forEach(({ beyond }, i) => { if (beyond === hearth.wall!.beyond) kept.add(`${hearth.wall!.cell} ${i}`); });
       const wayIn = entries.get(room.id);
       const isWell = room.kind === 'stairwell';
       const isSunken = storeys.dropOf(room) > 0;

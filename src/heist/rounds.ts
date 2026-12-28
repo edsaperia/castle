@@ -8,7 +8,7 @@ import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
 import { CROWNED, NAMES } from './crewNames';
 import { thingName } from './beats/pickUp';
-import { linesAlong, sideWords, type Guide } from './guide';
+import { everySide, linesAlong, type Guide } from './guide';
 import { LOOT } from './loot';
 import { HEIST } from './measures';
 import { routeTo } from './route';
@@ -107,7 +107,7 @@ export function outAct(outBy: string, side: string, isAtEnd: boolean): string {
 }
 
 /** Each of those there is, for whoever records them. */
-export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'under the wall', 'the way we came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
+export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'under the wall', 'the way we came'].flatMap((outBy) => everySide().flatMap((side) => [true, false].map((isAtEnd) => outAct(outBy, side, isAtEnd))));
 
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on

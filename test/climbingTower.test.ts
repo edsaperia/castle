@@ -220,7 +220,7 @@ describe('the climbing tower', () => {
       const graph = buildNavGraph(dressed.storeys);
       while (!clearJoins(graph, level)(1000));
       const { plan } = planFromAnswer(dressed, graph, level)!;
-      expect(plan.beats[0].stages[0].words).toMatch(/^The spiral stair .*: down one floor, to the first floor, then along the wall\.$/);
+      expect(plan.beats[0].stages[0].words).toMatch(/^The spiral stair.*: down one floor, to the first floor, then along the wall\.$/);
     });
 
     it('is climbed for 6 m or more, and comes out in its highest room', () => {

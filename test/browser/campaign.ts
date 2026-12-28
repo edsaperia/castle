@@ -119,7 +119,12 @@ try {
   await setOff();
   const firstSeed = await tried();
   // Every beat of the first round, and then the offer is taken.
-  while (!(await now()).isOffered) await doBeat((await now()).beat);
+  while (!(await now()).isOffered) {
+    const { beat, state } = await now();
+    // A heist that is over before its offer would be waited for without end.
+    if (state !== 'running') assert.fail(`seed ${firstSeed} is ${state} in beat ${beat}, before its offer: ${JSON.stringify(await page.evaluate(() => { const { heist } = (window as any).castleChecks; return { clock: heist.clock, beats: heist.plan.beats.map(({ kind, who, target }: any) => [kind, who, target]), line: document.querySelector('#heist')?.textContent }; }))}`);
+    await doBeat(beat);
+  }
   // On the plan, held until it is answered: a press anywhere else answers nothing.
   // Whoever presses to hurry it on, though it be where *Go deeper* will be, has chosen nothing.
   for (let i = 0; i < 60 && !await page.evaluate(() => (window as any).castleChecks.scenes.isAsking); i++) {

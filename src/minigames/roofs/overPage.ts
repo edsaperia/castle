@@ -57,7 +57,7 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     round: 1,
     isUnhurried: false,
     isCutTo: true,
-    get isSwiped() { return stage === 'strings'; },
+    get swipeLooks() { return stage === 'strings'; },
     tick(seconds, asked) {
       looked = asked.press || asked.isHeld || Math.hypot(asked.right, asked.up) > 0.1 || asked.turnLeft || asked.turnUp ? LOOK_BACK.takes : looked + seconds;
       // Once it is tight he stands and looks at it.

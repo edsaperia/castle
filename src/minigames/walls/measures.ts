@@ -43,6 +43,12 @@ export const TAKES = { turn: 0.45, in: 1.5, out: 1.7 } as const;
 /** After so much of the par, and so many seconds stood still, the right way shines. */
 export const HELP = { after: 1.2, quiet: 5 } as const;
 /** The par: a pace well under hers, for the bends, and so long for each choice. */
-export const PAR = { pace: metres(1.35), each: 2.5, both: 4, passer: 3 } as const;
+export const PAR = { pace: metres(1.35), each: 2.5, both: 4, passer: 3, look: 3 } as const;
 /** She stands so far before the hole, and gets up so far before the other. */
 export const STANDS = metres(0.85);
+/**
+ * Something to be longed for, seen by a crack: from so far off at most, no further round from square to the wall than this, from cracks this
+ * far from the ends of a wall and tried this far apart. She is told of it from so near, and sees it stood within so much of the crack, once she
+ * has looked for so long. A way with one is worth so much more, a choice being 10, and one meant for last so much more than another.
+ */
+export const GLIMPSE = { far: metres(11), /** Nearer than this she is under its table. */ nearest: metres(2.2), round: 0.75, end: metres(0.4), each: metres(0.2), told: metres(2.4), /** She goes slower from here. */ slows: metres(1.3), near: metres(0.7), looks: 0.4, worth: 14, great: 6, nearer: 4, /** Half its crack's width. */ half: metres(0.11), /** She looks from so far behind the crack, and what she looks at comes so much nearer, to be about as large as at so far. */ back: metres(0.07), as: metres(1.5), most: 3.5 } as const;

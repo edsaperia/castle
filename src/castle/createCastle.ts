@@ -14,6 +14,7 @@ import { piecesOf, withLeaves, withPieces } from './pieceLevel';
 import { castleSolids, geometryOf } from './solids';
 import { createGreatDoors, greatDoorsOf, type GreatDoors } from './greatDoors';
 import { withShutWays, type ShutWay } from './shutWays';
+import { withWetCellar } from './wetCellar';
 import { withCarriers } from './carriers';
 import { carriersIn } from './machines/lift';
 import { withGateWorks } from './machines/gateWorks';
@@ -250,7 +251,7 @@ function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planne
     if (own !== landOf) [terrain, landOf] = [terrainFor(recipe, own), own];
     return { edge: siteEdge(terrain!, turnFor(terrain!)) };
   });
-  return { plan, terrain };
+  return { plan: isHeist ? withWetCellar(plan) : plan, terrain };
 }
 
 /** The castle's stone and all that is in it, and how the player meets it. */

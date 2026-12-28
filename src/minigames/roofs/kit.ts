@@ -21,7 +21,7 @@ export type Next = 'leap' | 'run along' | 'climb' | 'hook' | 'glide' | 'let go' 
 export type KitKind = 'leaps' | 'vaults' | 'along a wall' | 'climbs' | 'over the top' | 'throws' | 'holds' | 'lets go' | 'opens his wings' | 'lands' | 'is caught' | 'goes down' | 'stands' | 'takes a rope' | 'up the rope' | 'aims across' | 'throws across' | 'falls short' | 'too short' | 'holds across' | 'slips' | 'is tight, level' | 'is tight, sloping' | 'slides down';
 export type KitHappening = Happening<KitKind>;
 
-export interface KitAsked { readonly right: number; readonly up: number; readonly isHeld: boolean; /** The way the eye looks, which the stick goes by. */ readonly yaw: number; /** How far a swipe turns him to the left as he aims, in radians. */ readonly swiped?: number }
+export interface KitAsked { readonly right: number; readonly up: number; readonly isHeld: boolean; /** The way the eye looks, which the stick goes by. */ readonly yaw: number; /** How far a swipe turns him to the left as he aims, in radians. */ readonly swiped?: number; /** The finger that held has begun to swipe: its letting go throws nothing. */ readonly isLook?: boolean }
 
 export interface Kit {
   /** His feet. */
@@ -516,6 +516,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     // What he held on to as he came is not the rope.
     // Nor is a press that was meant for his leap.
     if (isNew && time > settledAt) [isWound, whirledAt] = [true, time];
+    if (asked.isLook) isWound = false;
     if (!isLetGo || !isWound) return;
     isWound = false;
     strung = acrossAt(yaw);
