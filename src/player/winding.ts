@@ -16,6 +16,8 @@ export const WINDING = {
   onLanding: 0.7,
   /** But where the way is known, within this: one comes in at a landing's door across the way of the steps. */
   known: 1.9,
+  /** And to the steps from nearly any way: coming in aslant, a way down may be 140° round behind. */
+  knownSteps: 2.9,
   /** Pushed less than this it does nothing; and it turns no faster than so many radians a second. */
   least: 0.3,
   fastest: 2.6,
@@ -32,6 +34,33 @@ const turnBetween = (from: number, to: number) => Math.atan2(Math.sin(to - from)
 /** The spiral stair that somebody is on, between its foot and its head. */
 export function spiralUnder({ pieces }: Pick<Level, 'pieces'>, { x, y, z }: { x: number; y: number; z: number }): Spiral | undefined {
   return pieces?.spirals?.find(({ at, foot, head }) => Math.hypot(x - at[0], z - at[1]) < WINDING.reach && y > foot - WINDING.landing && y < head + WINDING.landing);
+}
+
+/**
+ * The camera behind somebody on a spiral stair. Straight behind them the wall is a metre and a half away, but past the newel
+ * it is across the well: so it looks this far outward of the way they face, and stands so much further back. By how far they
+ * face from straight out to the wall, in radians: how far from straight out it looks. At the door of a landing it looks past the newel
+ * to that; along the steps, out over them; and in from a doorway, straight.
+ */
+const LOOKS: readonly (readonly [faces: number, looks: number])[] = [[0, 0.37], [0.87, 0.6], [1.85, 1], [2.3, 1.5], [Math.PI, Math.PI]];
+/** All of it this near to the middle, and none of it at the reach of the stair, for whoever comes and goes by a door. */
+const WELL = metres(1.65);
+/** Facing straight out it stays on the side of the newel that it was on, until they have turned so far past that. */
+const STAYS = 0.25;
+
+/** How far to turn the camera from the way they face, to the left, on a spiral stair; `before` is how far it is turned now. */
+export function swingOn(spiral: Spiral, at: { x: number; z: number; yaw: number }, before: number): number {
+  const [dx, dz] = [at.x - spiral.at[0], at.z - spiral.at[1]];
+  const out = Math.hypot(dx, dz);
+  if (out < 1e-6) return 0;
+  // To the left of straight out.
+  const faces = turnBetween(Math.atan2(-dx, -dz), at.yaw);
+  const isLeft = Math.abs(faces) < STAYS && before !== 0 ? faces + before > 0 : faces > 0;
+  const size = isLeft === faces > 0 ? Math.abs(faces) : 0;
+  const next = LOOKS.findIndex(([from]) => from >= size);
+  const [[a, from], [b, to]] = next > 0 ? [LOOKS[next - 1], LOOKS[next]] : [LOOKS[0], LOOKS[1]];
+  const looks = (from + ((to - from) * (size - a)) / (b - a)) * (isLeft ? 1 : -1);
+  return (looks - faces) * Math.min(1, Math.max(0, (WINDING.reach - out) / (WINDING.reach - WELL)));
 }
 
 /** Where somebody means to get off a spiral stair, where that is known: the height of the landing, and its door. */
@@ -73,7 +102,7 @@ export function windingOf(level: Level, player: Player, { forward, right }: Wish
   const off = (way: 1 | -1) => Math.abs(turnBetween(player.yaw, tangent(way)));
   const known = offAt && (offAt.y > player.y ? 1 : -1);
   const way = isOnLanding && known ? known : off(1) < off(-1) ? 1 : -1;
-  if (off(way) > (!isOnLanding ? WINDING.along : known ? WINDING.known : WINDING.onLanding)) return 0;
+  if (off(way) > (!isOnLanding ? WINDING.along : known ? WINDING.knownSteps : WINDING.onLanding)) return 0;
   const next = angle + way * WINDING.ahead;
   // On a landing, only where the steps go on that way: at the foot and at the head one walks on.
   if (isOnLanding) {

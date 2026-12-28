@@ -105,7 +105,7 @@ describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
   it('is recorded: its briefing, and each beat’s way, whole and for one who walks [to be recorded]', () => {
     const ways = plan.beats.flatMap(({ route, kind, where, item }) => linesAlong(guide, route, kindOf(kind).act(guide.names.get(where.room)!, item)).map(({ words }) => words));
     expect(ways.length).toBeGreaterThan(20);
-    expect(unsaid([...theCastle(floors), ...whoDoesWhat(plan, guide.names, 30)].map(({ words }) => words))).toEqual([]);
+    expect(unsaid([...theCastle(floors), ...whoDoesWhat(plan, guide.names)].map(({ words }) => words))).toEqual([]);
     expect(unsaid([...ways, ...ways.map(forTheEar)])).toEqual([]);
   });
 });

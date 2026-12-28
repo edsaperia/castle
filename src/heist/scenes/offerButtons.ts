@@ -9,7 +9,7 @@ export interface Asks { readonly held: string; readonly next: string; readonly t
 export interface OfferButtons {
   /** Shows them, *Leave* and then *Go deeper* each so strong, as its way is drawn. */
   show(asks: Asks, strengths: readonly number[], ink: string): void;
-  /** Whether they can be pressed: not until both ways are drawn, for whoever only meant to hurry it on. */
+  /** Whether they can be pressed: not until both ways are drawn, for whoever only meant to hurry it on. Until then they are dim. */
   readyFor(isReady: boolean): void;
   hide(): void;
 }
