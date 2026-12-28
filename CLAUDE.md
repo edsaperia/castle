@@ -24,6 +24,7 @@ When this file describes the code differently from how it is, follow the code, s
   - `src/architecture/`: sketches of architectural features ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)): Three.js geometry from the grid's cells, with no colours, lights or camera.
   - `src/materials/`: surface textures from a seed as plain pixels; only `library.ts` and `variedMaterial.ts`, which keeps them from looking repeated ([docs/TEXTURES.md](docs/TEXTURES.md)), turn them into Three.js materials.
   - Each house's own stone, floors and roofs (tint, size of stones, pattern): `src/materials/houseStone.ts` ([docs/TEXTURES.md](docs/TEXTURES.md), *Whose castle it is*).
+  - A house's walls kept on the device once painted, for the next page with a castle of that house: `src/castle/keptPictures.ts` ([docs/OFFLINE.md](docs/OFFLINE.md), *A house's walls, kept once painted*).
   - `src/props/`: small objects from Three.js geometry and those materials, at sizes set through `src/scale.ts`.
   - Furnishings: `src/fitting.ts` works out how many whole repeats of a window, carpet, tapestry, table, fire or bookshelf fit a space, and `src/props/` builds them ([docs/FURNISHINGS.md](docs/FURNISHINGS.md)); `src/furnishings/` is the page that shows those.
   - Flags, pennants and banners: cloth that moves in the sky's wind, made in `src/materials/flags.ts` and `src/props/cloths.ts`, placed by `src/castle/cloths.ts` ([docs/FLAGS.md](docs/FLAGS.md)).
