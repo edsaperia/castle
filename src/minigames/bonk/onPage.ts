@@ -70,6 +70,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName): Play
       walked += Math.hypot(run.player.vx, run.player.vz) * seconds;
     },
     isCutTo: true,
+    told: taskOf(friend),
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
       return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, ...(run.isLooking && { faces: yaw }), doing: { feels: feeling(), ...swings() } };
