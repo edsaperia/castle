@@ -5,7 +5,7 @@ import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
 import type { MachineRun } from '../../machines/run';
 import { chain } from '../../props/chain';
-import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, weight } from '../../props/machineParts';
+import { clockDial, clockHand, clockShelf, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, weight } from '../../props/machineParts';
 import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
 import { metres } from '../../scale';
 import { liftCage } from '../../props/liftCage';
@@ -134,6 +134,7 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     const { library } = materials;
     const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''] ?? SPIT_WORKS[part.what ?? ''];
     if (wet) return wet(part, materials);
+    if (part.what === 'shelf') return { object: mesh(clockShelf(part.size, part.reach!, metres(0.05))) };
     if (part.what === 'lift') {
       const enters = entersAt(liftPlaceOf(plan)!);
       const cage = liftCage(library, { half: part.size, enters, rises: part.reach!, over: part.to!.y - part.at.y, weight: { side: weightAt(enters), far: LIFT.hangs }, wheel: LIFT.wheel });

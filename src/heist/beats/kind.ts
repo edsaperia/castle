@@ -11,6 +11,8 @@ export interface Now {
   hasItem: boolean;
   /** Whether a door the beat opens for a link is open (links.ts). */
   opened?: boolean;
+  /** Whether the beat's own minigame has been begun and is over, however it went. */
+  isGameOver?: boolean;
   /** Whether the beat's friend has been let out. */
   isFree?: boolean;
 }

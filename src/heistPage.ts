@@ -10,6 +10,7 @@ import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
+import { withLift } from './heist/liftLink';
 import { withLinks } from './heist/links';
 import { withScenes } from './heist/watches';
 import { findBatsWayIn, isByRope, startsIn, withWayIn } from './heist/batRope';
@@ -55,7 +56,8 @@ function show(seed: number) {
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
     const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors);
-    const plan = withScenes(linked, dressed, level, names, graph);
+    const lifted = withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level);
+    const plan = withScenes(lifted, dressed, level, names, graph);
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
