@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import type { FloorPlan } from '../src/floorplan/floorPlan';
+import type { FloorPlan, Opening } from '../src/floorplan/floorPlan';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -42,12 +42,6 @@ describe('the wall that Dog breaks', () => {
     expect(made.critical!.ways.flatMap((way) => (way.given ? way.stretches ?? [] : [])).filter(({ kind }) => kind === 'forced')).toEqual([]);
   });
 
-  it('has no door hung in it', () => {
-    const { floor, edge: [[ax, ay], [bx, by]] } = made.walledUp!;
-    const near = dressed.doors.pieces.filter(({ at: [x, y, z] }) => Math.abs(z - (floor - 1) * 2) < 0.5 && Math.hypot(x - (ax + bx) / 2, y - (ay + by) / 2) < 0.6);
-    expect(near).toEqual([]);
-  });
-
   it('is gone round by whoever comes before her, and by her first of all, who rams it there', () => {
     expect(plan.beats.slice(0, hers).filter(({ route }) => route.path.includes(at))).toEqual([]);
     const { who, route, game } = plan.beats[hers];
@@ -76,6 +70,16 @@ describe('the wall that Dog breaks', () => {
     if (round) expect(round.length).toBeGreaterThan(15);
     wall.open!();
     expect(routeTo(roundShut(graph, wall.shut()), before, [beyond])!.path).toEqual(direct.path);
+  });
+});
+
+describe('a doorway that is walled up', () => {
+  /** The leaves that hang at the doorway which `made` has walled up, in a castle dressed for a plan. */
+  const leavesAt = ({ floor, edge: [[ax, ay], [bx, by]] }: Opening, own: FloorPlan) => dressCastle(own).doors.pieces.filter(({ at: [x, y, z] }) => Math.abs(z - (floor - 1) * 2) < 0.5 && Math.hypot(x - (ax + bx) / 2, y - (ay + by) / 2) < 0.75);
+  let own: FloorPlan;
+  beforeAll(() => { own = firstCastle('goosemere', { ownWays: 1 }, (one) => one.walledUp !== undefined && leavesAt(one.walledUp, { ...one, walledUp: undefined }).length > 0); }, 60_000);
+  it('has no door in it, where any other doorway there would', () => {
+    expect(leavesAt(own.walledUp!, own)).toEqual([]);
   });
 });
 
