@@ -4,10 +4,10 @@ import { INSTEAD_OF_THAT } from '../heist/scenes/wentWrong';
 import { createHardness, type HardnessChoice } from '../heist/hardness';
 import type { HeistPlay } from '../heist/play';
 import type { Outcome } from '../tavern/narration';
-import { castleNamed, type CampaignCastle } from './castles';
+import { castleNamed, learningTimes, type CampaignCastle } from './castles';
 import { asksFirst, type UnderWay } from './leaveAsk';
 import { mapFrom } from './links';
-import { createRecord } from './record';
+import { createRecord, type CampaignRecord } from './record';
 import { setOutOf, verdictOn, type SetOut } from './verdict';
 
 export interface CampaignPage {
@@ -39,12 +39,22 @@ export function offerMap(panel: HTMLElement, underWay: UnderWay, go: (address: s
   asksFirst(panel, map, underWay, () => go(mapFrom()));
 }
 
+/** Counts a castle's blown tries, each plan once however often it is asked of (`CampaignRecord.blew`). */
+export function blownCounter(record: Pick<CampaignRecord, 'blew'>, id: string): (plan: object | undefined, isBlown: boolean) => void {
+  let counted: object | undefined;
+  return (plan, isBlown) => {
+    if (!plan || !isBlown || plan === counted) return;
+    counted = plan;
+    record.blew(id);
+  };
+}
+
 export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | 'setItem'>, page: CampaignPage, go: (address: string) => void = (address) => location.assign(address)): CampaignHeist | undefined {
   const castle = castleNamed(new URLSearchParams(search).get('castle'));
   if (!castle) return undefined;
   const record = createRecord(store);
   // Its own, whatever was last chosen for free play, which is left as it is.
-  const hardness = createHardness(undefined);
+  const hardness = createHardness(undefined, () => learningTimes(castle, record.blownIn(castle.id)));
   hardness.set(castle.hardness);
   const toMap = () => go(mapFrom());
 
@@ -59,6 +69,7 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
     if (plan && clock.state === 'waiting') setOut = setOutOf(plan);
   });
 
+  const countBlown = blownCounter(record, castle.id);
   const verdictNow = () => {
     const { plan, end, story } = page.heist();
     return plan && end ? verdictOn(setOut ?? setOutOf(plan), end, castle.frees && story?.freed) : undefined;
@@ -71,7 +82,9 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
       const verdict = verdictNow();
       if (!verdict) return { told, choices: [{ label: 'Try again: another castle', choose: another }, { label: 'Back to the map', choose: toMap }] };
       const deeds = [...(told.deeds ?? []), ...(verdict.why ? [verdict.why] : [])];
-      // A plan that was blown was never tried: no stars are lost by it.
+      // A plan that was blown was never tried: no stars are lost by it. It is counted, for the castle where the game is learnt
+      // gives more time after each (`LEARNING`), once for each plan however often this is asked.
+      countBlown(page.heist().plan, page.heist().end?.kind === 'blown');
       if (page.heist().end?.kind === 'blown') return { told: { ...told, deeds }, choices: [{ ...INSTEAD_OF_THAT, choose: another }, { label: 'Back to the map', choose: toMap }] };
       const had = record.starsOf(castle.id);
       const opened = record.won(castle.id, verdict.stars);

@@ -569,7 +569,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.seekingRide, heist.filmingRide] = [undefined, undefined];
     heist.clock = startClock();
     [heist.countdown, heist.isCounting] = [startCountdown(SLACK ?? HARDNESS[hardness.now].inHand), false];
-    heist.plan = heist.made && paced(heist.made, HARDNESS[hardness.now].times);
+    heist.plan = heist.made && paced(heist.made, hardness.times);
     heist.guiding = undefined;
     heist.arrived = undefined;
     [heist.cut, heist.changing, heist.offer, heist.leaving, heist.away, heist.hasOffered, heist.changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
@@ -803,7 +803,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!own) return;
     if (isGathered(heist.plan, beat) && next.route.path[0] === heist.plan.beats[beat - 1].route.path.at(-1)) {
       const from = placeOf(at, heist.here) ?? placeOf(at);
-      if (from !== undefined) next = begunFrom(heist.graph, next, from, HARDNESS[hardness.now].times);
+      if (from !== undefined) next = begunFrom(heist.graph, next, from, hardness.times);
       heist.plan = { ...heist.plan, beats: heist.plan.beats.map((one, i) => (i === beat ? next : one)) };
     }
     const [first] = next.route.path;
@@ -1068,7 +1068,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return reset(false);
       }
     }
-    const { beats } = paced(heist.made, HARDNESS[hardness.now].times);
+    const { beats } = paced(heist.made, hardness.times);
     const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
     const darks = heist.made.darks?.filter(({ by }) => !isBegun(by));
     const [scene] = heist.countdown.scenes.slice(-1);
@@ -1358,7 +1358,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     start();
   });
   // Chosen at the table, where the plan may be ready already: its times are of the hardness it is played at.
-  hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, HARDNESS[hardness.now].times); });
+  hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, hardness.times); });
 
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
