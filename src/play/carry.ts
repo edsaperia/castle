@@ -22,13 +22,14 @@ export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Ches
 
 export const isGreatPrize = (kind: string): kind is GreatPrize => (GREAT_PRIZES as readonly string[]).includes(kind);
 
-const MADE = {
+/** How big each is: its height, and how far it reaches out from its middle. */
+export const THING_SIZES: Readonly<Record<ThingKind, { readonly height: number; readonly radius: number }>> = {
   Goblet: { height: metres(0.17), radius: metres(0.045) },
   Book: { height: metres(0.06), radius: metres(0.15) },
   Candlestick: { height: metres(0.3), radius: metres(0.06) },
   'Chess king': { height: metres(0.1), radius: metres(0.022) },
   'Chess pawn': { height: metres(0.055), radius: metres(0.018) },
-  'Silver ewer': { height: metres(0.24), radius: metres(0.075) },
+  'Silver ewer': { height: metres(0.266), radius: metres(0.13) },
   'Salt cellar': { height: metres(0.2), radius: metres(0.07) },
   Reliquary: { height: metres(0.24), radius: metres(0.1) },
   'Jewelled book': { height: metres(0.07), radius: metres(0.14) },
@@ -38,44 +39,35 @@ const MADE = {
   'Jewel casket': { height: metres(0.13), radius: metres(0.12) },
   // As the castle draws it on its stand (src/castle/crown.ts).
   Crown: { height: 0.22, radius: 0.11 },
-} as const;
-
-/** What stands in for each thing that is still to be made (#410), and how much larger than it is. */
-export const STANDS_IN: Readonly<Partial<Record<ThingKind, { as: Exclude<keyof typeof MADE, 'Crown'>; size: number }>>> = {
-  Bracelet: { as: 'Golden king', size: 1 },
-  'Silver thimble': { as: 'Scent bottle', size: 1 },
-  'Golden teapot': { as: 'Silver ewer', size: 1 },
-  'Moonstone earrings': { as: 'Scent bottle', size: 1 },
-  'Silver hand bell': { as: 'Golden king', size: 1 },
-  'Hunting horn': { as: 'Astrolabe', size: 1 },
-  'Ruby collar': { as: 'Jewel casket', size: 1 },
-  'Pearl fan': { as: 'Jewelled book', size: 1 },
-  'Silver frog': { as: 'Jewel casket', size: 1 },
-  'Amber necklace': { as: 'Jewel casket', size: 1 },
-  'Golden scales': { as: 'Astrolabe', size: 1 },
-  'Golden beehive': { as: 'Salt cellar', size: 1 },
-  'Silver trout': { as: 'Jewel casket', size: 1 },
-  'Star globe': { as: 'Astrolabe', size: 1 },
-  'Emerald spectacles': { as: 'Scent bottle', size: 1 },
-  'Diamond hourglass': { as: 'Golden king', size: 1 },
-  'Jet owl': { as: 'Golden king', size: 1 },
-  'Gold candlestick': { as: 'Candlestick', size: 1 },
-  'Ruby goblet': { as: 'Goblet', size: 1 },
-  'Golden hen': { as: 'Salt cellar', size: 1 },
-  'Fox cub portrait': { as: 'Jewelled book', size: 1 },
-  'Golden Cheese': { as: 'Jewel casket', size: 1.4 },
-  'Bell That Never Rang': { as: 'Salt cellar', size: 1.4 },
-  'Moor Cup': { as: 'Goblet', size: 2.2 },
-  'Golden Egg': { as: 'Scent bottle', size: 2.6 },
-  'Honey Pot': { as: 'Silver ewer', size: 2.4 },
-  Orrery: { as: 'Astrolabe', size: 2.1 },
+  // The loot that src/props/lootThings.ts makes.
+  'Silver thimble': { height: metres(0.105), radius: metres(0.043) },
+  Bracelet: { height: metres(0.128), radius: metres(0.056) },
+  'Golden teapot': { height: metres(0.114), radius: metres(0.089) },
+  'Golden Cheese': { height: metres(0.209), radius: metres(0.132) },
+  'Moonstone earrings': { height: metres(0.134), radius: metres(0.051) },
+  'Silver hand bell': { height: metres(0.155), radius: metres(0.049) },
+  'Bell That Never Rang': { height: metres(0.415), radius: metres(0.150) },
+  'Hunting horn': { height: metres(0.154), radius: metres(0.134) },
+  'Ruby collar': { height: metres(0.136), radius: metres(0.079) },
+  'Moor Cup': { height: metres(0.415), radius: metres(0.166) },
+  'Silver frog': { height: metres(0.094), radius: metres(0.056) },
+  'Pearl fan': { height: metres(0.190), radius: metres(0.141) },
+  'Golden Egg': { height: metres(0.319), radius: metres(0.145) },
+  'Silver trout': { height: metres(0.159), radius: metres(0.090) },
+  'Amber necklace': { height: metres(0.148), radius: metres(0.078) },
+  'Golden beehive': { height: metres(0.142), radius: metres(0.062) },
+  'Golden scales': { height: metres(0.241), radius: metres(0.131) },
+  'Honey Pot': { height: metres(0.744), radius: metres(0.295) },
+  'Emerald spectacles': { height: metres(0.088), radius: metres(0.063) },
+  'Jet owl': { height: metres(0.154), radius: metres(0.045) },
+  'Star globe': { height: metres(0.222), radius: metres(0.078) },
+  'Diamond hourglass': { height: metres(0.203), radius: metres(0.046) },
+  Orrery: { height: metres(0.375), radius: metres(0.570) },
+  'Gold candlestick': { height: metres(0.300), radius: metres(0.066) },
+  'Ruby goblet': { height: metres(0.171), radius: metres(0.046) },
+  'Golden hen': { height: metres(0.168), radius: metres(0.089) },
+  'Fox cub portrait': { height: metres(0.215), radius: metres(0.079) },
 };
-
-/** How big each is: its height, and how far it reaches out from its middle. */
-export const THING_SIZES = {
-  ...MADE,
-  ...Object.fromEntries(Object.entries(STANDS_IN).map(([kind, { as, size }]) => [kind, { height: MADE[as].height * size, radius: MADE[as].radius * size }])),
-} as Readonly<Record<ThingKind, { readonly height: number; readonly radius: number }>>;
 
 export interface Thing {
   readonly id: number;

@@ -87,8 +87,8 @@ describe('a heist’s loot', () => {
     expect(Math.abs(min.y)).toBeLessThan(0.002);
     expect(Math.abs(max.y - height)).toBeLessThan(0.015);
     expect(Math.max(max.x, -min.x, max.z, -min.z)).toBeLessThanOrEqual(radius * 1.25);
-    // A few hundred triangles at most: there is one of each.
-    expect(shape.getAttribute('position').count / 3).toBeLessThan(700);
+    // There is one of each, and a great prize is what a whole room is looked at for.
+    expect(shape.getAttribute('position').count / 3).toBeLessThan(isGreatPrize(kind) ? 4000 : 1200);
   });
 });
 

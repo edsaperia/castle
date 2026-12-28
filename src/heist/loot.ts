@@ -46,9 +46,9 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
   },
   houndsmoor: {
     things: [
-      ['Hunting horn', { name: 'silver hunting horn', worth: 32, weight: 0.8, rooms: ['kitchen'] }],
+      ['Hunting horn', { name: 'silver hunting horn', worth: 32, weight: 0.8, rooms: ['library'] }],
       ['Salt cellar', { name: 'golden salt cellar', worth: 45, weight: 1, rooms: ['great hall'] }],
-      ['Ruby collar', { name: 'collar of rubies', worth: 60, weight: 0.5, rooms: ['chapel'] }],
+      ['Ruby collar', { name: 'collar of rubies', worth: 60, weight: 0.5, rooms: ['chapel', 'games room'] }],
     ],
     prize: ['Moor Cup', { name: 'Moor Cup', worth: 150, weight: 5 }],
   },
@@ -56,7 +56,7 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
     things: [
       ['Silver ewer', { name: 'swan-necked jug', worth: 42, weight: 1.5, rooms: ['great hall', 'kitchen'] }],
       ['Scent bottle', { name: 'peacock-blue scent bottle', worth: 55, weight: 0.3, rooms: ['bath room', 'best bedchamber'] }],
-      ['Silver frog', { name: 'silver frog', worth: 65, weight: 0.9, rooms: ['cloister', 'games room'] }],
+      ['Silver frog', { name: 'silver frog', worth: 65, weight: 0.9, rooms: ['games room', 'bath room'] }],
       ['Jewelled book', { name: 'jewelled book', worth: 75, weight: 2.5, rooms: ['library', 'chapel', 'cloister'] }],
       ['Pearl fan', { name: 'fan of pearl', worth: 88, weight: 0.2, rooms: ['best bedchamber', 'bath room'] }],
     ],
@@ -65,10 +65,10 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
   bearbridge: {
     things: [
       ['Golden king', { name: 'carved chess king', worth: 58, weight: 0.8, rooms: ['games room', 'study'] }],
-      ['Silver trout', { name: 'silver trout', worth: 72, weight: 1.2, rooms: ['mill', 'great hall', 'kitchen'] }],
+      ['Silver trout', { name: 'silver trout', worth: 72, weight: 1.2, rooms: ['mill', 'kitchen'] }],
       ['Amber necklace', { name: 'amber necklace', worth: 95, weight: 0.3, rooms: ['best bedchamber', 'bath room'] }],
-      ['Golden beehive', { name: 'little golden beehive', worth: 110, weight: 2, rooms: ['library', 'chapel'] }],
-      ['Golden scales', { name: 'tollkeeper’s golden scales', worth: 130, weight: 2.5, rooms: ['study', 'mill'] }],
+      ['Golden beehive', { name: 'little golden beehive', worth: 110, weight: 2, rooms: ['chapel'] }],
+      ['Golden scales', { name: 'tollkeeper’s golden scales', worth: 130, weight: 2.5, rooms: ['mill', 'games room'] }],
     ],
     prize: ['Honey Pot', { name: 'Honey Pot', worth: 380, weight: 20 }],
   },

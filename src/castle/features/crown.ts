@@ -2,7 +2,7 @@
 import { playStage } from '../../play/stage';
 import { lightInRoom } from '../castleLight';
 import { prizeOf } from '../../heist/loot';
-import { prizeStand, standingPrize } from '../crown';
+import { prizeStand, standingPrize, turnPrize } from '../crown';
 import { feature } from '../feature';
 import { FLOOR } from '../measures';
 import type { Place } from '../meshData';
@@ -26,7 +26,8 @@ export const crown = feature({
     lightInRoom(object, light, dressed.roomNumbers.get(topRoom)!, 0.2);
     rooms.get(topRoom)!.add(object);
     // The prototypes can take it off its stand (docs/PROTOTYPES.md).
-    playStage.standPrize(object.getObjectByName('Great prize'));
-    return {};
+    const prize = object.getObjectByName('Great prize')!;
+    playStage.standPrize(prize);
+    return prizeOf(plan) === 'Orrery' ? { move: (seconds) => turnPrize(prize, seconds) } : {};
   },
 });
