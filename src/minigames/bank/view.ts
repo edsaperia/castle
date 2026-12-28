@@ -5,7 +5,7 @@ import { lightByCarried } from '../../castle/carriedLight';
 import { add as plus, type Vec } from '../../play/vec';
 import { boltShape } from '../../props/playThings';
 import { bell } from '../../props/bell';
-import { cord, sack } from '../../props/shotTargets';
+import { cord, laidRope, sack } from '../../props/shotTargets';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { BankRun } from './bank';
@@ -47,13 +47,14 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
     arm.quaternion.setFromUnitVectors(Z, new THREE.Vector3(out.x, 0, out.z));
     return whole;
   });
+  const plain = keep(cord());
   const ropes = bank.ropes.map((rope) => {
-    const line = add(new THREE.Mesh(keep(cord()), seen));
+    const line = add(new THREE.Mesh(keep(laidRope(rope.top - rope.foot)), seen));
     const load = add(new THREE.Mesh(keep(sack()), seen));
-    const [ghost, ghostLoad] = [add(new THREE.Mesh(line.geometry, through())), add(new THREE.Mesh(load.geometry, through()))];
+    const [ghost, ghostLoad] = [add(new THREE.Mesh(plain, through())), add(new THREE.Mesh(load.geometry, through()))];
     for (const one of [line, ghost]) {
       one.position.set(rope.x, rope.top + metres(0.02), rope.z);
-      one.scale.set(one === ghost ? 1.8 : 1.2, rope.top - rope.foot, one === ghost ? 1.8 : 1.2);
+      if (one === ghost) one.scale.set(1.8, rope.top - rope.foot, 1.8);
     }
     ghost.renderOrder = ghostLoad.renderOrder = 5;
     return { line, load, ghost, ghostLoad };
@@ -96,7 +97,7 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
         const lowest = rope.floor + metres(0.62);
         load.position.set(rope.x, Math.max(lowest, rope.foot - drop), rope.z);
         ghostLoad.position.copy(load.position);
-        if (since >= 0) line.scale.y = (rope.top - rope.foot) * 0.4;
+        if (since >= 0) line.scale.y = 0.4;
         ghost.visible = ghostLoad.visible = isAiming && since < 0;
         (ghost.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.12 * Math.sin(time * 3);
       });

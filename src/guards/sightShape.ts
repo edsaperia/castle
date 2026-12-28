@@ -2,6 +2,7 @@
 // just where it does (#188, #230's players). What he sees is worked out elsewhere (`senses.ts`, the minigames' own rules);
 // this only says where it is, so that it can be drawn.
 import type { GuardBody } from './guards';
+import type { Cone } from './senses';
 
 /** Where he stands, the way he looks, how far and how wide he sees, and how far he has noticed whoever plays (0 to 1). */
 export interface SightShape {
@@ -26,9 +27,9 @@ export function noticedBy({ state, awareness }: Pick<GuardBody, 'state' | 'aware
 }
 
 /**
- * A guard of the minigames (past the guards, the bonk), who looks where his head is turned. `reach` is how far he sees
- * whoever plays as they are now, crouched or not, and `halfAngle` how wide.
+ * A guard of the minigames (past the guards, the bonk), who looks where his head is turned. His cone is what `coneOf` says
+ * of whoever plays as they are now, crouched or not, and of the light where he looks.
  */
-export const sightShapeOf = (body: GuardBody, reach: number, halfAngle: number): SightShape => ({
+export const sightShapeOf = (body: GuardBody, { reach, halfAngle }: Cone): SightShape => ({
   x: body.x, y: body.y, z: body.z, yaw: body.yaw + (body.head ?? 0), reach, halfAngle, noticed: noticedBy(body),
 });

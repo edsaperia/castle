@@ -199,7 +199,7 @@ describe('past the guards', () => {
     const noticed = (isUnderNoise: () => boolean) => Array.from({ length: 8 }, (_, k) => {
       const begins = watch.begins + (k * watch.period) / 8;
       const { x, y, z, yaw } = poseAt(watch.guards[0], begins + EVADE.looksFor);
-      const run = startEvade({ ...watch, begins, start: { x: x + Math.sin(yaw) * 0.9, y, z: z + Math.cos(yaw) * 0.9 } }, castle.level, undefined, isUnderNoise);
+      const run = startEvade({ ...watch, begins, start: { x: x + Math.sin(yaw) * 0.9, y, z: z + Math.cos(yaw) * 0.9 } }, castle.level, undefined, undefined, isUnderNoise);
       while (run.isLooking) run.tick(TICK, STILL);
       for (const until = run.time + 1.5; run.time < until && !run.result;) run.tick(TICK, { ...STILL, up: -1, fast: true });
       return run.happenings.some(({ kind }) => kind === 'unsure');

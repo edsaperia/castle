@@ -10,6 +10,7 @@ import type { HeistPlay } from '../heist/play';
 import { worth } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
+import { INSTEAD } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { totalTarget, type Plan } from '../heist/plan';
 import type { Machine } from '../machines/machine';
@@ -73,6 +74,8 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, i
  * was carried out and its worth, and what each of the crew did, after a scramble too.
  */
 export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
+  // It was thought of, and not tried: there is nothing to add up.
+  if (story?.isBlown) return { words: INSTEAD, beats: [], deeds: story.deeds };
   const late = lateness(behind(plan, clock));
   const told = story && {
     words: `${story.headline} ${story.left > 0 ? `${clockFace(story.left)} to spare` : 'The time ran out'}.`,

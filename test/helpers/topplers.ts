@@ -33,9 +33,8 @@ export function toppler(run: any): (seconds: number) => { right: number; up: num
   return (seconds) => {
     const nothing = { right: 0, up: 0, press: false, isHeld: false };
     if (run.burstAt !== undefined || run.moving || (run.falling && !run.falling.isOver)) return nothing;
-    const takes: Record<string, number> = { armour: 2, bookcase: 3, column: 4 };
     if (isWinding) {
-      if (run.force >= takes[run.pieces[plan.run[0].piece].kind]) { isWinding = false; return nothing; }
+      if (run.force >= 2) { isWinding = false; return nothing; }
       return { ...nothing, isHeld: true };
     }
     if ((waits -= seconds) > 0 || run.turning) return nothing;

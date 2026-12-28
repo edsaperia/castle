@@ -11,6 +11,8 @@ const DRAWN_IN = 14;
 /** It moves on this many times a second, for each time the whole sheet goes to the graphics again. */
 const PACE = 15;
 const BLUE = '#34659f';
+/** Seconds that a new sheet takes over the old one. */
+const LAID_IN = 0.7;
 /** Drawn small and enlarged so many times, for its lines to be thick enough to be seen across a table; and the margins of the small one. */
 const LARGER = 2.3;
 const MARGINS = [40, 30] as const;
@@ -39,6 +41,8 @@ export interface PlanSheet {
   readonly texture: THREE.Texture;
   /** Starts another castle's; with none, the sheet is blank. */
   draw(blueprint: Blueprint | undefined, isAtOnce?: boolean): void;
+  /** Another sheet, a blank one, is slid over it from the left. */
+  layAnother(): void;
   advance(seconds: number): void;
   dispose(): void;
 }
@@ -53,9 +57,13 @@ export function createPlanSheet(): PlanSheet {
   texture.colorSpace = THREE.NoColorSpace;
   let blueprint: Blueprint | undefined;
   let [time, shown] = [0, -1];
+  /** How far the new sheet is over the old one, from 0 to 1. */
+  let over: number | undefined;
+  /** The sheet as it was, under the new one. */
+  let under: HTMLCanvasElement | undefined;
 
-  function render(share: number) {
-    pen.setTransform(1, 0, 0, 1, 0, 0);
+  function render(share: number, aside = 0) {
+    pen.setTransform(1, 0, 0, 1, aside, 0);
     pen.globalAlpha = 1;
     pen.fillStyle = BLUE;
     pen.fillRect(0, 0, WIDE, HIGH);
@@ -80,10 +88,32 @@ export function createPlanSheet(): PlanSheet {
   return {
     texture,
     draw(next, isAtOnce = false) {
-      [blueprint, time, shown] = [next, isAtOnce ? DRAWN_IN : 0, -1];
+      [blueprint, time, shown, over, under] = [next, isAtOnce ? DRAWN_IN : 0, -1, undefined, undefined];
       if (!next) render(0);
     },
+    layAnother() {
+      under = document.createElement('canvas');
+      [under.width, under.height] = [WIDE, HIGH];
+      under.getContext('2d')!.drawImage(canvas, 0, 0);
+      [blueprint, over] = [undefined, 0];
+    },
     advance(seconds) {
+      if (over !== undefined && under) {
+        over = Math.min(1, over + seconds / LAID_IN);
+        const aside = -WIDE * (1 - over) ** 2;
+        pen.setTransform(1, 0, 0, 1, 0, 0);
+        pen.globalAlpha = 1;
+        pen.drawImage(under, 0, 0);
+        // Its edge is in the candle's light, and throws a shadow.
+        const edge = pen.createLinearGradient(aside + WIDE, 0, aside + WIDE + 46, 0);
+        edge.addColorStop(0, 'rgb(6 14 30 / 65%)');
+        edge.addColorStop(1, 'transparent');
+        pen.fillStyle = edge;
+        pen.fillRect(aside + WIDE, 0, 46, HIGH);
+        render(0, aside);
+        if (over === 1) [over, under] = [undefined, undefined];
+        return;
+      }
       if (!blueprint) return;
       time += seconds;
       const share = Math.min(1, Math.floor(time * PACE) / PACE / DRAWN_IN);

@@ -47,6 +47,20 @@ In the glide, with sounds from the others until it has its own:
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
 
+In Fox's three games, with sounds from the others until they have their own:
+
+| Sound | When |
+|---|---|
+| A lid rings, armour clinks | the bank shot: a bolt off a shield, a note higher at each one |
+| A rope cut, a sack lands, a bell | what the bolt gets to; on stone, it strikes stone |
+| A deep breath in and out | the steady paw: the sleeper's, as his hook heaves |
+| Armour clinks, high | the ring touches the hook |
+| The heart, a guard's mutter | he is near to stirring; he stirs |
+| A rope creaks | the sweep: a lantern turns back at the end of its swing |
+| A leap, paws catch | a dash, and where it lands |
+| *Who's there?* | Fox is in the light |
+| A clean spring | by a whisker, in all three |
+
 In the drop, with sounds from the others until it has its own:
 
 | Sound | When |

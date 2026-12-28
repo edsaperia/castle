@@ -1,4 +1,4 @@
-// The shapes of Dog's barge (docs/BARGE.md): the jars she breaks and their bits, the straw bales round the polished floor,
+// The shapes of Dog's barge (docs/BARGE.md): the jars she breaks and their bits, the busts that stop her,
 // the barricade over the way out and its planks, and what shows where she would go. Each is one shape with its colours in
 // its corners, standing on the origin.
 import * as THREE from 'three';
@@ -8,8 +8,9 @@ import { joined, tinted } from './pushThings';
 const CLAY = 0xc4673a;
 const PALE_CLAY = 0xe9d3ac;
 const DARK_CLAY = 0x7d3a20;
-const STRAW = 0xd8b25c;
-const TWINE = 0x7a5a2c;
+const MARBLE = 0xebe6da;
+const MARBLE_SHADE = 0xb9b1a2;
+const LAUREL = 0xc79a3c;
 const TIMBER = 0x7b5233;
 const BAR = 0x4b3524;
 const IRON = 0x3d3b39;
@@ -35,12 +36,16 @@ export function shardShape(size: number): THREE.BufferGeometry {
   return joined([tinted(own.clone(), CLAY), tinted(own.clone().scale(-0.96, 0.96, 0.96).rotateY(Math.PI), PALE_CLAY)]).center();
 }
 
-/** A straw bale along the edge of a square, `size` long, lying across the way out of it. */
-export function baleShape(size: number): THREE.BufferGeometry {
-  const [long, high, deep] = [size * 0.97, size * 0.3, size * 0.26];
+/** A marble bust on a heavy plinth, on its square: the kind of thing that no dog moves. */
+export function plinthShape(size: number): THREE.BufferGeometry {
+  const box = (y: number, w: number, h: number, colour: number) => tinted(new THREE.BoxGeometry(w * size, h * size, w * size).translate(0, y * size, 0), colour);
+  const s = (x: number, y: number) => [x * size, y * size] as const;
   return joined([
-    tinted(new THREE.BoxGeometry(long, high, deep).translate(0, high / 2, 0), STRAW),
-    ...[-0.27, 0.27].map((k) => tinted(new THREE.BoxGeometry(size * 0.035, high * 1.03, deep * 1.04).translate(k * size, high / 2, 0), TWINE)),
+    box(0.05, 0.72, 0.1, MARBLE_SHADE), box(0.13, 0.62, 0.06, MARBLE), box(0.4, 0.52, 0.48, MARBLE), box(0.67, 0.62, 0.07, MARBLE_SHADE),
+    lathe([s(0, 0.7), s(0.12, 0.7), s(0.1, 0.76), s(0.25, 0.84), s(0.27, 0.92), s(0.09, 1), s(0.09, 1.04)], MARBLE),
+    tinted(new THREE.SphereGeometry(0.14 * size, 14, 10).scale(1, 1.2, 1.05).translate(0, 1.17 * size, 0), MARBLE),
+    tinted(new THREE.ConeGeometry(0.035 * size, 0.09 * size, 6).rotateX(-0.4).translate(0, 1.16 * size, -0.15 * size), MARBLE_SHADE),
+    tinted(new THREE.TorusGeometry(0.135 * size, 0.022 * size, 5, 16).rotateX(Math.PI / 2).translate(0, 1.24 * size, 0), LAUREL),
   ]);
 }
 

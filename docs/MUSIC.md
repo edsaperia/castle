@@ -62,6 +62,7 @@ Whoever shows the tavern and the flight says so to `heistMusic.opening` (`heistM
 |---|---|---|
 | `tavern({ flight })` | the tavern is shown | the theme as a small band in the corner would play it: slow, swung and ornamented, dull and from the left. The lute leads, then the recorder, the vielle, and the lute with the bombard, round and round. Under it the fire, on the right, and a few people talking. It is all made at once, and heard from the first tap |
 | `candleOut()` | the candle is blown out | a breath, and the band stops dead. The fire goes on |
+| `cough()` | they are back at the table with a plan that will not do | somebody coughs |
 | `flight(seconds)` | the flight begins | everybody runs up the scale as the band comes out of its corner, then the tune by the whole band. **Its last hit falls just as the fox is on the wall**, 7 to 12 s on. Give `tavern` the same length, or its sounds have to be made as it starts |
 | `landed()` | the fox is on the wall, or the flight was skipped | nothing more, or straight to the hit; then the road, and the heist's music takes over with no gap |
 | `end()` | the tavern is left with no heist | it dies away |

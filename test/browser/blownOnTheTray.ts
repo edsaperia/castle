@@ -67,7 +67,7 @@ for (const isOff of [true, false]) {
   assert.equal(over.isRiding, false);
   const tolls = await page.evaluate(() => (window as any).tolls) as number;
   assert.ok(tolls >= 5, `the bell was struck ${tolls} times`);
-  await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'escape', null, limit);
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'stopped', null, limit);
   assert.deepEqual(errors, []);
   if (isOff) {
     const length = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.at(-1).game.laid.course.length) as number;

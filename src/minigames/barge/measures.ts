@@ -6,12 +6,12 @@ export type Force = 1 | 2 | 3 | 4;
 export const FORCES: readonly Force[] = [1, 2, 3, 4];
 
 export interface BargeRound {
-  /** Squares across and along the polished floor. */
+  /** Its things stand as thickly as on a floor so many squares across and along. */
   readonly size: readonly [number, number];
-  /** Jars, which break; crates, which fly; and stacks of barrels, which stop her. */
+  /** Jars, which break; crates, which fly; and busts on their plinths, which stop her. */
   readonly jars: number;
   readonly crates: number;
-  readonly barrels: number;
+  readonly busts: number;
   /** Bars across the way out: it takes a force of so many to burst it. */
   readonly bars: Force;
   /** How many charges the best solution takes, at least and at most. */
@@ -21,11 +21,11 @@ export interface BargeRound {
 }
 
 export const BARGE: Readonly<Record<Round, BargeRound>> = {
-  1: { size: [7, 4], jars: 6, crates: 0, barrels: 1, bars: 2, best: [2, 3], par: 20 },
-  2: { size: [8, 4], jars: 8, crates: 0, barrels: 2, bars: 2, best: [3, 4], par: 28 },
-  3: { size: [8, 5], jars: 11, crates: 1, barrels: 2, bars: 2, best: [4, 5], par: 40 },
-  4: { size: [9, 5], jars: 13, crates: 2, barrels: 3, bars: 3, best: [5, 7], par: 55 },
-  5: { size: [10, 5], jars: 16, crates: 3, barrels: 4, bars: 2, best: [6, 8], par: 75 },
+  1: { size: [7, 4], jars: 6, crates: 0, busts: 1, bars: 2, best: [2, 3], par: 20 },
+  2: { size: [8, 4], jars: 8, crates: 0, busts: 2, bars: 2, best: [3, 4], par: 28 },
+  3: { size: [8, 5], jars: 11, crates: 1, busts: 2, bars: 2, best: [4, 5], par: 40 },
+  4: { size: [9, 5], jars: 13, crates: 2, busts: 3, bars: 3, best: [5, 7], par: 55 },
+  5: { size: [10, 5], jars: 16, crates: 3, busts: 4, bars: 2, best: [6, 8], par: 75 },
 };
 
 /** Held for so long, in seconds, she is wound up to a force of 1, 2, 3 and 4. */
