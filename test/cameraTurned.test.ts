@@ -1,5 +1,6 @@
 // Whoever stops and turns on the spot, as strangers do at every door: is the animal in the picture a second later?
 import { beforeAll, describe, expect, it } from 'vitest';
+import { TALL } from '../src/crew/tall';
 import { createFollowCamera, type FollowView } from '../src/player/followCamera';
 import { EYE_HEIGHT } from '../src/player/measures';
 import { indoors } from './helpers/cameraIndoors';
@@ -53,6 +54,24 @@ describe.each([0, 1])('the camera behind one who stops along the ways of the hei
     // Before it looked far round, there was nobody in the picture in half of them.
     expect(tried).toBeGreaterThan(7);
     expect(gone / tried).toBeLessThan(0.15);
+  });
+
+  it.each(['dachshund', 'mouse'] as const)('has the head of the %s in the picture too, who is so much shorter than the fox', (who) => {
+    const { graph, level, plan } = castle;
+    const stops = plan.beats.flatMap(({ route }) => pointsOf(graph, route.path, level).filter((_, i) => i % 5 === 2)).slice(0, 10);
+    let [tried, missing] = [0, 0];
+    for (const [x, y, z] of stops) for (const turn of [0, Math.PI / 2, -Math.PI / 2]) {
+      const camera = createFollowCamera(level);
+      camera.tall = TALL[who];
+      const eye = { x, y: y + EYE_HEIGHT, z, yaw: turn, pitch: 0 };
+      let seen: FollowView | undefined;
+      for (let k = 0; k < 40; k++) seen = camera.follow({ ...eye, yaw: turn * Math.min(1, k / 10) }, 2 * TICK);
+      tried++;
+      if (!indoors(level, eye, seen!, TALL[who]).head) missing++;
+    }
+    console.log(`camera turned, castle ${nth}, the ${who}: her head out of the picture in ${missing} of ${tried}`);
+    expect(tried).toBeGreaterThan(20);
+    expect(missing / tried).toBeLessThan(0.15);
   });
 
   it('gives the way it looks to whoever pushes the stick, and the picture stays as it was', () => {

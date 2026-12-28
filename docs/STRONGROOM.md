@@ -2,7 +2,7 @@
 
 A vault in the last three castles, behind a great door that nobody opens alone ([issue #407](https://github.com/edsaperia/castle/issues/407)). In the code it is the **strongroom**, for a `vault` there is a ribbed ceiling; a player reads *vault*.
 
-**As it is now:** the room, its door, Owlscar's way to open it with the heist's last scene there, and the crown inside Foxhall's. The heists of the other two do not go there yet.
+**As it is now:** the room, its door, and the last scene of all three castles' heists there: Owlscar's, Bearbridge's and Foxhall's.
 
 ## The room
 
@@ -27,13 +27,27 @@ It has no window, no fire and no mousehole, and nobody breaks through its walls.
 
 `strongroom: 'mill'`. It is dug with the mill's wet cellar ([MACHINES.md](MACHINES.md), *The wet cellar*; `digWetCellar`), as a room of 4 cells behind it with no other way in, and not chosen among the plan's own rooms. While the mill goes, the river stands in the cellar and the door is under water. Once Dog has hauled the sluice shut and the last of it has run off, the door opens; if the river is let in again before anybody has been in, it shuts.
 
-Of the page's Bearbridges 1 to 20, 19 have it, its stair no more than 28 m from the mill and as near as there is space for; seed 20 has neither the cellar nor the vault, for water that hides nothing is a promise broken. In 10 the great door is straight ahead of one who comes down the stair, in 6 more 1.7 m to a side of that, and in 3 round the corner. Its stair is never dug from a part of the castle that nothing leads to from the gate: where only such a part has space, there is neither (the same castles with the hall over the river: 23 of seeds 1 to 24 have it, all but the 4th). No blind door is in either room, for it would be taken for the vault’s. **It is dug last of all as the castle is laid out** (`digLast` of `createFloorPlan`), and where a heist asks for a stop there (`purpose: 'strongroom'`) its ways are answered after that, so it is found.
+Its stair is as near the mill as there is space for: within 28 m of it, or where there is none, within 50 m (`WET`). It is never dug where nobody comes from the gate, nor from where the millworks stand; a castle with no other place for it has neither the cellar nor the vault, for water that hides nothing is a promise broken, and its heist ends in the top room. With the hall over the river all of seeds 1 to 24 have it. The great door is mostly straight ahead of one who comes down the stair, or 1.7 m to a side of that, and now and then round the corner. No blind door is in either room, for it would be taken for the vault’s. **It is dug last of all as the castle is laid out** (`digLast` of `createFloorPlan`), and where a heist asks for a stop there (`purpose: 'strongroom'`) its ways are answered after that, so it is found.
 
 ## Foxhall's
 
-Its opener is `family`: all four of the crew are to open it, Bat with the key, Mouse at the lock, Dog hauling the wheel on the door, and Fox goes in. **So far there is what is inside:** the crown on its hook, over a sleeping cousin, which is the steady paw ([MINIGAMES.md](MINIGAMES.md)). Nothing opens the door yet but beginning that by itself.
+Its opener is `family`: all four of the crew open it, by hand, one after another at the one door (`src/heist/allFour.ts`). The castle is asked for one last stop there, Bat's; `withAllFour` makes four scenes of it, so that only Bat walks there and the others are at the door:
 
-- **His wall** (`src/castle/crownHook.ts`): the one furthest from the door with 1.6 m for his table and 2.75 m of floor before it. It is chosen from the plan, before the room is furnished, so that the chests stand elsewhere: all 17 of the different castles of seeds 3 to 23 have one, where only 12 had when it was looked for afterwards.
+| | Scene | What it is |
+|---|---|---|
+| **Bat** | `pass` | takes the key from its nail, by a doorway early on the way (`keyOnWay`), and brings it to Mouse. What there is on that way is Bat's |
+| **Mouse** | `lock` | the lock, round 2 (`src/minigames/fit/greatDoor.ts`), on the door beside its wheel |
+| **Dog** | `haul` | the door itself, round 1, for the lock is just behind it and the crown still to come (`src/minigames/haul/`): the sluice's haul with a door on the chain. It stands ajar as far as she has it, and is solid until she lets go; then it swings open for good, seen from the side away from its hinges |
+| **Fox** | `pick up` | in, and the crown off its hook from over a sleeping cousin, round 3: the steady paw ([MINIGAMES.md](MINIGAMES.md)). The crown is Fox's as that is over |
+
+- **No plan between the last three** (`isStraightOn`): from the lock to Dog and from her to Fox is only a cut to a wide shot, 3 s, with the next one's goal said. The first to play it was sent back to the table twice, between scenes at one door, and lost the thread.
+- **Nobody is kept out:** each scene is over once its game is, played or left, and the door is open once Dog's is (`ended` in `vault.ts`), or as Fox's begins, if the castle has no floor for Dog's.
+- **Of the 14 different castles of seeds 1 to 23, all 14 have all four,** and `checkPlan` finds nothing wrong with any. Bat's way with the key is 41 to 403 m, about 200 in the middle one.
+- **Keys first** (`placeRough`): one of Fox's scenes in an earlier round has the steady paw as it is everywhere, on a sleeper's keys. 11 of those 14 have one; in the others none of those scenes has a place for it.
+- **The cousin is a guest, asleep from the ball** (`isGuest` of a sleeper, [ASLEEP.md](ASLEEP.md)): no halberd, and nothing wakes him. He, his supper table with its candle, his chair and the crown are the castle's own, to be seen once the door is open; the steady paw draws the hook and the crown itself while it is played (`setCrownPlayed`), and he stirs by its asking. The hook grows by an arm out of the post of his chair (`src/props/crookedHook.ts`).
+- **To try it:** `?castle=foxhall&try=vault&seed=4` on the heist's site begins with Bat and the key, and `try=fit` and `try=haul` at the door. By themselves, `?castle=foxhall&minigame=` with `fit`, `haul` or `paw`. `node test/browser/allFour.ts` plays all of it.
+
+- **His wall** (`src/castle/crownHook.ts`): the one furthest from the door with 1.6 m for his table and 2.75 m of floor before it. It is chosen from the plan, before the room is furnished, so that the chests stand elsewhere: all 14 of the different castles of seeds 1 to 23 have one, where only 12 had when it was looked for afterwards.
 - **Never a sunken room** (`findStrongroom`): that has a ledge along its walls, where the table would be.
 - **`standIn` is not where the crown is.** The two other castles' prizes are on a stand there; Foxhall's hangs at `crownHookIn`.
 
@@ -47,9 +61,9 @@ Its opener is `family`: all four of the crew are to open it, Bat with the key, M
 
 ## The last scene
 
-Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which is Owlscar's `clock` so far. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
+Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which are Owlscar's `clock`, Bearbridge's `mill` and Foxhall's `family`. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
 
-- **Asked for** by `writeAsk.ts` (`hasStrongroom`) as the last stop, for the purpose `strongroom`, on the ground; never Mouse's, who is at what opens it. Where the castle has none, `criticalAnswer.ts` gives the top room.
+- **Asked for** by `writeAsk.ts` (`vault`) as the last stop, for the purpose `strongroom`, on the ground; never whoever's work opens it (`OPENERS`): Mouse at the clock, Dog at the mill. In Foxhall it is Bat's. Where the castle has none, `criticalAnswer.ts` gives the top room.
 - **The great prize** stands there (`prizeRoomOf`), and the best of the rest is higher up. The top room is then a room as any other, with no stand in it.
 - **The offer before it** is by its name (`vaultNext` in `rounds.ts`): *We leave now with the astrolabe, or we try the vault for the orrery.* On its button and on the plan: *Try the vault*.
 - **At the table** it is the last thing told before the time there is: *The vault is last. It will open when the clock strikes twelve, and shut when it stops.*
@@ -57,6 +71,8 @@ Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`sr
 
 **Owlscar's** (`src/heist/vault.ts`): Mouse sets the star clock going with her cogs, as the lift needs too, and the door's `by` is that scene. In the last scene the clock is put on to strike twelve (`strikeTwelveIn`) some 7 s after they would be there at a walk, once anything that is to be played on the way is over. The strokes are heard all over the castle (`strongroomEars`), and the door stands open for as long as they last, some 21 s. Whoever misses it has the next quarter 18 s later, and the ones after that, which are shorter; nobody is stuck. If the clock was left standing, it has been seen to since.
 
+**Bearbridge's, in a heist:** Dog stops the mill, by the sluice ([MINIGAMES.md](MINIGAMES.md)), on her last stop there before the vault's (`src/heist/millStop.ts`), and the door's `by` is that. The river runs off from before the vault in 14 s, and the door stands open from then on: nothing is to be in time for. If the sluice was left, or the castle had no place for it, the mill is stopped as the last scene begins, so nobody ever stands before the water with no way on. Of castles 1 to 24 all end there, and in all Dog is at the mill before. **Where its stair is dug** (`digBy`): never where one could not come from the gate, as behind the top room (castle 14), or in a small court that the steps up its wall fill (castle 13).
+
 **What the striking hides:** what a hung bell does ([MACHINES.md](MACHINES.md)): a noise made within 10 m of the clock.
 
-**To try it:** `?castle=owlscar&try=vault` on the heist's site begins with the last scene, all the way of it. `node test/browser/vault.ts` plays it, missed once and then gone in by.
+**To try it:** `?castle=owlscar&try=vault` on the heist's site begins with the last scene, all the way of it. `?castle=bearbridge&try=vault` the same. `node test/browser/vault.ts` plays Owlscar's, missed once and then gone in by.

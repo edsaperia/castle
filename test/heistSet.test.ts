@@ -1,9 +1,8 @@
 // A set (src/heist/sets.ts; Ed, on #408: "Six solid gold candlesticks spread throughout the sixth floor"): one prize in
 // several pieces over the rooms of a floor or two, in the last round of a larger castle, each on somebody's way. In
 // castles of the campaign, made as the page makes them, a step in each hook; and its words, by hand.
-import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { castleSolids, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { castleNamed } from '../src/campaign/castles';
@@ -20,15 +19,17 @@ import { isEmptyScene, SET, setTakenWords, setWords, withSet } from '../src/heis
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
+import { planInHooks as stepsInHooks } from './helpers/castleInHooks';
 
 const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while (!next.done) next = made.next(); return next.value; };
 
 /** A castle of the campaign and its plan, linked, as the page makes it, a step in each hook. */
 function planInHooks(id: string, seed: number, done: (made: { dressed: DressedCastle; graph: NavGraph; linked: Plan; plan: Plan }) => void) {
   let [dressed, level, graph, starts, linked] = [] as unknown as [DressedCastle, Level, NavGraph, Start[], Plan];
-  let plan: FloorPlan;
-  beforeAll(() => { ({ plan } = planFor(settle(castleNamed(id)!.recipe, seed), seed, true)); });
-  beforeAll(() => { dressed = dressCastle(plan); });
+  // Planned a step in each hook too, for one with a machine or a high bridge may be planned three times: in one, Foxhall's was over its ten seconds on a slow machine.
+  let planned: Planned;
+  stepsInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { planned = own; });
+  beforeAll(() => { dressed = planned.dressed ?? dressCastle(planned.plan); });
   beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
   beforeAll(() => {
@@ -113,7 +114,8 @@ describe('the words of a set', () => {
     expect(setWords({ kind: 'Gold candlestick', pieces: [3, 4, 4].map(piece) }, floorName)).toBe('Three gold candlesticks, all over the third floor and the second floor.');
   });
   it('say how many of how many are had as each is taken', () => {
-    expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, 6))).toEqual(['One of six.', 'Two of six.', 'Five of six.', 'That’s all six.']);
+    const set = { kind: 'Gold candlestick' as const, pieces: [7, 7, 7, 7, 7, 7].map(piece) };
+    expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, set))).toEqual(['One of six gold candlesticks', 'Two of six gold candlesticks', 'Five of six gold candlesticks', 'All six gold candlesticks']);
   });
   it('count several of a kind in a list, and take what is held off what is left a piece for a piece', () => {
     expect(listed(['Jewelled book', 'Gold candlestick', 'Gold candlestick', 'Gold candlestick'])).toBe('the jewelled book and three gold candlesticks');

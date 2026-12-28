@@ -5,6 +5,7 @@
 // The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
 // camera and the paws until the fox is over the wall.
 import { our } from '../heist/crewNames';
+import type { ThingKind } from '../play/carry';
 import type * as THREE from 'three';
 import { blueprintOf, type Blueprint } from '../castle/blueprint';
 import type { OpenCastle } from '../castle/createCastle';
@@ -17,9 +18,10 @@ import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
 import { shotOfLake } from '../castle/geese';
-import { goesBehindWater } from '../heist/behindWater';
+import { LINE, WAY } from '../castle/blueprintView';
+import { byHand, drawPencil, drawWay } from '../castle/drawnByHand';
 import { faceOf } from '../castle/sleepers';
-import { seenIn, shotOfSleeper, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
+import { seenIn, shareSeen, shotOfSleeper, shotOfThing, type LootShot, type Seen } from '../heist/scenes/lootShots';
 import { toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
@@ -54,6 +56,8 @@ export interface OpeningPage {
   controls(): void;
   /** Draws the castle from a place: to have it ready behind the table, or, with the seconds since the last picture, as film. `face`: where a little light is to be, for somebody at their bars to be seen by. */
   draw(view: View, seconds?: number, face?: { readonly x: number; readonly y: number; readonly z: number }): void;
+  /** How large a thing is, and what stands about it, for a shot of it. */
+  aboutThing?(kind: ThingKind, at: { readonly x: number; readonly y: number; readonly z: number }, turn?: number): Pick<Seen, 'size' | 'around'>;
   /** Whether its furniture is in it. */
   isFurnished(): boolean;
   /** The table is there to be seen, after a heist. */
@@ -104,6 +108,8 @@ export interface Opening {
   again(): void;
   /** For the browser checks and the music: what it has got to. Each change is told to the window as `castle opening`. */
   readonly stage: Stage;
+  /** For the browser checks: each thing of the film, and the share of it that nothing hides. */
+  readonly inSight: readonly { readonly kind?: ThingKind; readonly share: number }[];
 }
 
 /** `table`: choosing. `briefing`: the start is pressed, and the narrator tells the plan. `waiting`: that is over, and the castle may not be ready. `home`: back at the table, the heist over. `down`: on to the plan. `air`: round the castle. `wall`: climbing. `over`: none of it. */
@@ -147,8 +153,11 @@ function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys }, level
   }
   return undefined;
 }
+/** What the briefing is, trying again after a blown plan: one line, and the whole of it only if it is asked for. */
+export const AGAIN = 'Again, then. We start where the climb ends, and go on from there.';
+
 /** A shot of the film: over which of its lines, and where a little light is, before the face of one who is locked up. */
-interface FilmShot { readonly line: number; readonly at: LootShot; readonly face?: { readonly x: number; readonly y: number; readonly z: number } }
+interface FilmShot { readonly line: number; readonly at: LootShot; readonly face?: { readonly x: number; readonly y: number; readonly z: number }; /** What it is of, and how much of that nothing hides, at the least. */ readonly thing?: { readonly kind?: ThingKind; share(): number } }
 
 export function createOpening(page: OpeningPage, body: HTMLElement = document.body): Opening {
   let stage: Stage = 'over';
@@ -201,12 +210,14 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;
   /** The film's shots of what there is to take, once the plan is known: a shot for each, and how many have been drawn once behind the table, for the first picture of a room takes the longest. */
-  let film: { readonly shots: readonly FilmShot[]; drawn: number } | undefined;
+  let film: { readonly shots: FilmShot[]; /** Those still to be found, one in each picture. */ readonly left: (() => FilmShot | undefined)[]; drawn: number } | undefined;
   /** The shots of the line that is told, how long it stays, and since when. */
   let shot: { readonly all: readonly FilmShot[]; readonly stays: number; since: number } | undefined;
-  const isFilmReady = () => film !== undefined && film.drawn >= film.shots.length;
+  const isFilmReady = () => film !== undefined && !film.left.length && film.drawn >= film.shots.length;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
+  /** Whether the next try follows one that was blown: then it begins inside, and its briefing is one line (`goInside`). */
+  let isTryingAgain = false;
 
   function go(next: Stage) {
     [stage, since, isParting] = [next, 0, false];
@@ -233,7 +244,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   const ownControls: Setting = { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() };
   const { campaign } = page;
-  const settings: Setting[] = campaign ? [{ by: 'plan', name: campaign.name, now: () => 'Back to the map', open: () => campaign.toMap() }, ownControls] : [
+  const settings: Setting[] = campaign ? [{ by: 'plan', name: campaign.name, now: () => 'Back to the map', isWayOut: true, open: () => campaign.toMap() }, ownControls] : [
     {
       by: 'window', name: 'Hour and weather',
       now: () => {
@@ -309,7 +320,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     }
   }
 
-  const sitDown = () => { menu = createMenu(whole!, settings, (thing) => tavern!.spot(thing), start); };
+  const sitDown = () => {
+    menu = createMenu(whole!, settings, (thing) => tavern!.spot(thing), () => start(!isTryingAgain), () => start(true));
+    menu.offerWhole(isTryingAgain);
+  };
 
   /** The heist is over: what they brought is on the table, or nothing is, and how it went is beside them. */
   function comeHome() {
@@ -320,6 +334,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (isUntried) tavern!.stillThere();
     else tavern!.back(loot, loot.length > 0 || campaign?.isWon());
     const another = () => {
+      isTryingAgain ||= isUntried;
       page.tell(undefined);
       outcome?.remove();
       outcome = undefined;
@@ -347,10 +362,32 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** The same heist from its start, on the wall. */
   function again() {
+    const wasBlown = page.heist.story?.isBlown ?? false;
     opened++;
     close();
+    // Told again after it was blown, it begins inside, as another plan after a blown one does.
+    if (wasBlown && game && castle) {
+      page.heist.reset();
+      goInside(game);
+      return;
+    }
     leave();
     page.heist.reset();
+  }
+
+  /**
+   * After a try that was blown, the next begins inside, at the top of the climb, as if it had been done (#161: two minutes
+   * of a briefing and a climb already seen, before each try, and a player would have stopped).
+   */
+  function goInside(climb: Climb) {
+    isTryingAgain = false;
+    waiting?.dispose();
+    waiting = undefined;
+    close();
+    const { arrival } = climb.top;
+    page.place({ ...arrival, pitch: 0, vx: 0, vy: 0, vz: 0, standing: true });
+    go('over');
+    isParting = !page.arrive();
   }
 
   /** Takes the table away and gives its memory back. */
@@ -388,16 +425,19 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     } else go('over');
   }
 
-  function start() {
+  /** `isWhole`: the whole briefing, or, trying again, only `AGAIN`. */
+  function start(isWhole = true) {
     if (stage !== 'table' || !whole) return;
     go('briefing');
     whole.classList.add('is-briefing');
-    const told: Line[] = [];
+    menu?.offerWhole(false);
+    const told: Line[] = isWhole ? [] : [{ words: AGAIN, goesOn: FILM.reads }];
     /** What is still to be told: of what there is to take, and of the rest. */
     let left: { loot: Line[]; rest: Line[] } | undefined;
     let waits: number | undefined;
     const goesOn = (words: string) => Math.min(FILM.most, Math.max(FILM.least, words.split(' ').length * FILM.aWord));
     const next = (): Line | 'wait' | undefined => {
+      if (!isWhole) return undefined;
       // What sort of job it is can be told as soon as the castle is planned, and the rest once the heist is.
       if (!floors) return 'wait';
       if (!told.length) { const words = theJob(seed, floors, campaign?.castle.jobs); return { words, goesOn: goesOn(words) }; }
@@ -407,7 +447,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
       // The time there is, which is the last, is told over a shot of those whose castle it is, where they are out and to be seen, or of one of them asleep till spring.
       const inSight = (lines: Line[]) => (whereTheyAre(castle!) ? lines.map((one, i) => (i === lines.length - 1 ? { ...one, film: WHERE_THEY_ARE } : one)) : lines);
-      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines, goesBehindWater(plan.beats, castle.dressed.plan)), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
+      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();
@@ -443,18 +483,30 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (!film) {
       const { level, dressed, dungeon } = castle;
       const things = toSee(plan, names, campaign?.castle.opensWithSet).flatMap(({ shown }, line) => shown.map((one) => ({ ...one, line })));
-      film = { drawn: 0, shots: things.map(({ at, room, friend, isPrize, line }, i): FilmShot => {
+      film = { drawn: 0, shots: [], left: things.map(({ at, room, friend, isPrize, line, kind, turn }, i) => (): FilmShot => {
         const bars = friend && dungeon && atTheBars(dungeon, friend.cell, level);
-        if (!friend || !bars) return { line, at: shotOfThing(level, seenIn(dressed.storeys, at!, room), i, isPrize) };
+        if (!friend || !bars) {
+          const seen = { ...seenIn(dressed.storeys, at!, room), ...(kind && page.aboutThing?.(kind, at!, turn)) };
+          const shot = shotOfThing(level, seen, i, isPrize);
+          return { line, at: shot, thing: { kind, share: () => Math.min(...[0, 0.5, 1].map((share) => shareSeen(seen, shot(share)))) } };
+        }
         const face = { x: bars.x - Math.sin(bars.yaw) * metres(0.75), y: bars.y + FACE[friend.who], z: bars.z - Math.cos(bars.yaw) * metres(0.75) };
         return { line, face, at: shotOfThing(level, { ...seenIn(dressed.storeys, bars, room), friend: { who: friend.who, facing: bars.yaw } }, i) };
       }) };
-      const theirs = whereTheyAre(castle);
-      if (theirs) film = { drawn: 0, shots: [...film.shots, { line: WHERE_THEY_ARE, at: theirs }] };
+      const isShown = castle;
+      // Found with the rest, and left out where there is none.
+      film.left.push(() => { const at = whereTheyAre(isShown); return at && { line: WHERE_THEY_ARE, at }; });
       return true;
     }
     if (isFilmReady()) return false;
-    page.draw(film.shots[film.drawn++].at(0.5));
+    const find = film.left.shift();
+    if (find) {
+      const found = find();
+      if (found) film.shots.push(found);
+      return true;
+    }
+    const { at, face } = film.shots[film.drawn++];
+    page.draw(at(0.5), 0, face);
     return true;
   }
 
@@ -492,28 +544,19 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const pen = lines.getContext('2d')!;
     pen.setTransform(dense, 0, 0, dense, 0, 0);
     pen.clearRect(0, 0, wide, high);
-    pen.lineCap = 'round';
-    pen.globalAlpha = strength;
+    pen.lineCap = pen.lineJoin = 'round';
     const on = onPicture(view, wide, high);
     // A blueprint has its own way up: its u and v are the plan's axes turned by an eighth.
     const at = ([u, v]: readonly [number, number]) => on({ x: (u + v) * Math.SQRT1_2, y: 0, z: -(v - u) * Math.SQRT1_2 });
-    const draw = (all: readonly (readonly (readonly [number, number])[])[], colour: string, width: number) => {
-      pen.beginPath();
-      for (const line of all) {
-        let isDown = false;
-        for (const point of line) {
-          const place = at(point);
-          if (place) pen[isDown ? 'lineTo' : 'moveTo'](place[0], place[1]);
-          isDown = place !== undefined;
-        }
-      }
-      pen.strokeStyle = colour;
-      pen.lineWidth = width;
-      pen.stroke();
-    };
-    draw(blueprint.floors[0], '#9fc4ea', 1.2);
-    draw(blueprint.paths, '#ffd98a', 2);
-    draw(blueprint.outline, '#dbe9f5', 3);
+    // The very strokes that are on the sheet, so that nothing jumps as the one goes over into the other.
+    const own = byHand(blueprint);
+    pen.strokeStyle = LINE;
+    drawPencil(pen, at, own.floor(0), 1, 1.4, strength);
+    drawPencil(pen, at, own.stairs, 1, 1.1, strength * 0.8);
+    for (const way of own.paths) drawWay(pen, at, way, 1, WAY, 2.6, strength);
+    pen.strokeStyle = LINE;
+    drawPencil(pen, at, own.outline, 1, 3, strength);
+    pen.globalAlpha = 1;
   }
 
   const above = () => overhead(blueprint!, DIVE.tall / sheetScale(blueprint!));
@@ -543,6 +586,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   return {
     get stage() { return stage; },
+    get inSight() { return (film?.shots ?? []).flatMap(({ thing }) => (thing ? [{ kind: thing.kind, share: thing.share() }] : [])); },
     get hasTable() { return isWanted; },
     get hasPlayer() { return stage === 'air' || stage === 'wall'; },
     get doing() { return !game && (stage === 'air' && foothold || stage === 'wall') ? { hold: { on: 'wall' as const, out: [foothold!.out.x, foothold!.out.z] as const } } : undefined; },
@@ -646,6 +690,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         page.draw(warmed === 0 || !flight ? above() : flight.at((flight.seconds * warmed) / 4));
         warmed++;
         return true;
+      }
+      if (stage === 'waiting' && isTryingAgain && game) {
+        goInside(game);
+        return false;
       }
       if (stage === 'waiting') {
         isOut = false;

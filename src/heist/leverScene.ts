@@ -128,7 +128,19 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
           const room = Math.min(1, ((level.cast?.(sx, look.y, sz, dx / far, dy / far, dz / far, far)?.distance ?? Infinity) + metres(0.2)) / far);
           return { room, x: look.x + dx * room, y: look.y + dy * room, z: look.z + dz * room };
         });
-        const best = free.find(({ room }) => room === 1) ?? free.reduce((a, b) => (b.room > a.room ? b : a));
+        // Them on it, too, and the lever: a doorway's side may stand between, where the seat itself is free.
+        const knob = knobOf(lever, 0);
+        const across = metres(0.35);
+        const marks = [knob, { ...knob, y: floor + metres(0.8) }, { x: at.x + ox * metres(0.12), y: at.y, z: at.z + oz * metres(0.12) }, ...[-across, across].map((aside) => ({ x: knob.x + oz * aside, y: knob.y, z: knob.z - ox * aside }))];
+        const sees = (eye: { x: number; y: number; z: number }) => marks.filter((mark) => {
+          const [dx, dy, dz] = [eye.x - mark.x, eye.y - mark.y, eye.z - mark.z];
+          const far = Math.hypot(dx, dy, dz);
+          return !level.cast?.(mark.x, mark.y, mark.z, dx / far, dy / far, dz / far, far);
+        }).length;
+        // Those that see the most of it, and of them the first with all its room.
+        const most = Math.max(...free.map(sees));
+        const from = free.filter((eye) => sees(eye) === most);
+        const best = from.find(({ room }) => room === 1) ?? from.reduce((a, b) => (b.room > a.room ? b : a));
         const [dx, dy, dz] = [look.x - best.x, look.y - best.y, look.z - best.z];
         seat = { x: best.x, y: best.y, z: best.z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), distance: 10 };
       }

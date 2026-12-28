@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
-import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles';
-import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
+import { CASTLES, castleNamed, crewOf, isCalled, learningTimes } from '../src/campaign/castles';
+import { blownCounter } from '../src/campaign/onCastlePage';
+import { createHardness } from '../src/heist/hardness';
+import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot, farWords } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
 import { NEXT_STAR, setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
@@ -259,5 +261,69 @@ describe('the campaign’s addresses', () => {
     expect([onlyWalk(SITES.heist), onlyWalk(SITES.castle)]).toEqual([undefined, './?free']);
     expect([mapFrom(), mapFrom(mousehold), mapFrom(mousehold, 2)]).toEqual(['map.html', 'map.html?from=mousehold&had=0', 'map.html?from=mousehold&had=2']);
     expect([castleNamed('mousehold'), castleNamed('nowhere'), castleNamed(null)]).toEqual([mousehold, undefined, undefined]);
+  });
+});
+
+it('a castle that is not known yet can be pressed on the map, and says who is in it and which comes first', () => {
+  const [first, second] = CASTLES;
+  const map = drawMap({ record: { starsOf: () => 0, isOpen: (castle) => castle === first, furthest: first }, link: () => '#' });
+  for (const { id } of CASTLES.slice(1)) expect(map).toMatch(new RegExp(`data-far="${id}"[\\s\\S]*?class="press"`));
+  expect(map).not.toContain(`data-far="${first.id}"`);
+  expect(farWords(second, first)).toBe('Our bat is in there somewhere. Mousehold first.');
+  expect(farWords(CASTLES.at(-1)!, second)).toBe('Nobody we know has been that far. Belfry Crag first.');
+});
+
+describe('where the game is learnt (#161)', () => {
+  it('is Mousehold alone', () => {
+    expect(CASTLES.filter(({ isLearnt }) => isLearnt).map(({ id }) => id)).toEqual(['mousehold']);
+  });
+
+  it('gives twice as much for each scene the first time, half as much again after each blown try, and no more after three', () => {
+    // 2, 2 × 1.5 = 3, 3 × 1.5 = 4.5, 4.5 × 1.5 = 6.75, and 6.75 after that.
+    expect([0, 1, 2, 3, 4, 9].map((blown) => learningTimes(mousehold, blown))).toEqual([2, 3, 4.5, 6.75, 6.75, 6.75]);
+    expect([0, 3].map((blown) => learningTimes(belfry, blown))).toEqual([1, 1]);
+  });
+
+  it('times the heist by its hardness and that together: Mousehold is easy, 1.35, so 2.7 the first time and 4.05 after one blown', () => {
+    const store = storeOf();
+    const record = createRecord(store);
+    const hardness = createHardness(undefined, () => learningTimes(mousehold, record.blownIn('mousehold')));
+    hardness.set(mousehold.hardness);
+    expect(hardness.times).toBeCloseTo(2.7, 9);
+    record.blew('mousehold');
+    expect(hardness.times).toBeCloseTo(4.05, 9);
+    // Belfry Crag's is its own.
+    const elsewhere = createHardness(undefined, () => learningTimes(belfry, record.blownIn('belfry-crag')));
+    elsewhere.set(belfry.hardness);
+    expect(elsewhere.times).toBeCloseTo(1.35, 9);
+  });
+
+  it('keeps the blown tries, on the device, and a win takes none of them away; nothing else in the entry is lost', () => {
+    const store = kept({ mousehold: 0 }, { later: 'kept' });
+    const record = createRecord(store);
+    expect(record.blownIn('mousehold')).toBe(0);
+    record.blew('mousehold');
+    record.blew('mousehold');
+    expect(createRecord(store).blownIn('mousehold')).toBe(2);
+    createRecord(store).won('mousehold', 1);
+    expect(createRecord(store).blownIn('mousehold')).toBe(2);
+    expect(createRecord(store).starsOf('mousehold')).toBe(1);
+    expect(JSON.parse(store.all.get('castle campaign')!).later).toBe('kept');
+    // What cannot be read counts as none.
+    expect(createRecord(kept({}, { blown: { mousehold: 'two', 'belfry-crag': -1 } })).blownIn('mousehold')).toBe(0);
+  });
+
+  it('counts each blown plan once, however often its end is asked of, and none that was not blown', () => {
+    const store = storeOf();
+    const record = createRecord(store);
+    const count = blownCounter(record, 'mousehold');
+    const [first, second] = [{}, {}];
+    count(first, true);
+    count(first, true);
+    count(second, false);
+    count(undefined, true);
+    expect(record.blownIn('mousehold')).toBe(1);
+    count(second, true);
+    expect(record.blownIn('mousehold')).toBe(2);
   });
 });

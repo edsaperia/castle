@@ -114,7 +114,7 @@ function upATower(plan: FloorPlan): FloorPlan | undefined {
 }
 
 /** The rooms that can be come to from the gate without going through the crown's. */
-export function withoutTheCrown(plan: FloorPlan): ReadonlySet<string> {
+function withoutTheCrown(plan: FloorPlan): ReadonlySet<string> {
   const at = new Map(plan.rooms.flatMap((room) => Array.from({ length: room.floorsHigh }, (_, i) => room.cells.map((cell) => [`${room.floor + i} ${cell}`, room] as const)).flat()));
   const joined = [...plan.openings.map(({ floor, between }) => between.map((cell) => at.get(`${floor} ${cell}`))), ...plan.stairs.map(({ bottom, top }) => [bottom, top].map(({ floor, cell }) => at.get(`${floor} ${cell}`)))];
   const next = new Map<string, string[]>();

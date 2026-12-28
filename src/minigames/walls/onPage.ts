@@ -157,6 +157,7 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
     intro: `In at the hole. ${wayIn(run.forks)}`,
     told: INTRO,
     button: '',
+    isSteered: true,
     get actions() { return WALLS[maze.round].isKept ? [] : [{ name: 'ask', label: 'Ask again', key: 'KeyR', isOff: run.isTold || !isIn() }]; },
     act(name) { if (name === 'ask') run.ask(); },
     meter: undefined,

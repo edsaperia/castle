@@ -9,6 +9,7 @@ import { CLIMB, IVY_SLIDES, LEAP as LEAP_FAR } from '../src/minigames/climb/meas
 import { climbIn, climbStart, coversOf } from '../src/minigames/climb/onPage';
 import { findWalls, isBare, placeOn, type ClimbWall, type Cover } from '../src/minigames/climb/wall';
 import { saysNow } from '../src/minigames/climb/words';
+import { createShowing, isToBeShown, SHOWS } from '../src/minigames/climb/showing';
 import { askedFor, asksForCell, NAMED } from '../src/minigames/names';
 import { MINIGAMES } from '../src/minigames/minigames';
 import type { Level } from '../src/player/level';
@@ -36,6 +37,53 @@ function until(run: ClimbRun, isSo: () => boolean, asked: Asked = NOTHING_ASKED)
 }
 const isOn = (run: ClimbRun, hold: number) => run.doing.kind === 'holds' && run.doing.hold === hold;
 const kinds = (run: ClimbRun) => run.happenings.map(({ kind }) => kind);
+
+describe('the clean spring, shown before the first press that counts', () => {
+  const holds = [['ledge', 5, 3], ['stone', 5, 3.9], ['stone', 5, 4.8], ['stone', 5, 5.7], ['stone', 5, 6.6], ['top', 5, 7.5]] as const;
+  it('leaps, and again as the ring closes, whatever is pressed meanwhile; and then it is theirs', () => {
+    const run = startClimb(drawn(holds, 1));
+    const showing = createShowing(run, true);
+    const said = new Set<string | undefined>();
+    const litAt: (string | boolean)[] = [];
+    let seconds = 0;
+    while (showing.isOn && seconds < 20) {
+      const [was, isNow] = [run.leaps, run.moment?.isNow === true];
+      showing.tick(TICK, { ...NOTHING_ASKED, press: Math.round(seconds * 60) % 20 === 0 });
+      seconds += TICK;
+      said.add(showing.words);
+      if (run.leaps > was) litAt.push(showing.isLit, isNow);
+    }
+    expect([run.leaps, run.clean, isOn(run, 2)]).toEqual([2, 1, true]);
+    // Lit at each press of its own: the first from a rest, and the second in the ring's moment.
+    expect(litAt).toEqual([true, false, true, true]);
+    expect([...said]).toEqual([SHOWS.leap, SHOWS.again, SHOWS.yours]);
+    expect(seconds).toBeGreaterThan(2);
+    expect(seconds).toBeLessThan(5);
+    expect(showing).toMatchObject({ leaps: 2, clean: 1, isLit: false });
+    // What it did is none of theirs: they are told how until they have done it.
+    expect(saysNow(run, showing)).toMatch(/ring closes/);
+    for (let i = 0; i < 30; i++) showing.tick(TICK, NOTHING_ASKED);
+    showing.tick(TICK, { ...NOTHING_ASKED, press: true });
+    expect([run.leaps, showing.words]).toEqual([3, undefined]);
+  });
+  it('is shown until somebody has made one on this device, and never where nothing is kept', () => {
+    const kept = new Map<string, string>();
+    const store = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); } };
+    expect([isToBeShown(store), isToBeShown(undefined)]).toEqual([true, false]);
+    store.setItem('castle clean spring', '');
+    expect(isToBeShown(store)).toBe(false);
+  });
+  it('leaves a climb that is not shown just as it was', () => {
+    const [one, other] = [startClimb(drawn(holds, 1)), startClimb(drawn(holds, 1))];
+    const showing = createShowing(one, false);
+    for (let i = 0; i < 300; i++) {
+      const asked = { ...NOTHING_ASKED, press: i % 40 === 0 };
+      showing.tick(TICK, asked);
+      other.tick(TICK, asked);
+    }
+    expect([one.spot, one.leaps, one.time]).toEqual([other.spot, other.leaps, other.time]);
+  });
+});
 
 describe('what helps whoever climbs for the first time', () => {
   // A stone up to the left, in reach; and one up to the right, too far off.

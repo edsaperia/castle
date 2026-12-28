@@ -124,6 +124,16 @@ body.at-table #choose {
   color: #cdb58c;
 }
 
+/* The way out opens no card, and is not marked as if it did. */
+.tavern-words.is-way-out .tavern-now::after {
+  content: none;
+}
+
+.tavern-words.is-way-out .tavern-now::before {
+  content: '‹ ';
+  color: #cdb58c;
+}
+
 /* Under the window, at the left edge. */
 .tavern-words.by-window {
   left: calc(16px + var(--safe-left));
@@ -162,6 +172,23 @@ body.at-table #choose {
   font-size: 20px;
   font-weight: bold;
   box-shadow: 0 0 28px rgb(255 170 70 / 35%);
+}
+
+.tavern-menu .tavern-whole {
+  position: absolute;
+  right: calc(16px + var(--safe-right));
+  bottom: calc(76px + var(--safe-bottom));
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 223 158 / 55%);
+  border-radius: 8px;
+  background: rgb(36 22 10 / 80%);
+  color: #f4e6c8;
+  font-size: 16px;
+}
+
+.tavern-menu .tavern-whole[hidden] {
+  display: none;
 }
 
 .tavern-menu .tavern-go:disabled {

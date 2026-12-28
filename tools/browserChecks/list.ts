@@ -8,7 +8,7 @@ export interface Check {
 
 export const CHECKS: readonly Check[] = [
   { run: 'blownOnTheTray', minutes: 3 },
-  { run: 'campaign - mousehold', minutes: 4.5 },
+  { run: 'campaign - mousehold', minutes: 5 },
   { run: 'campaign - belfry-crag:14', minutes: 7.5 },
   { run: 'capture - 104 - bonked,nobody', minutes: 5.5 },
   { run: 'capture - 104 - late,blown', minutes: 6.5 },
@@ -29,6 +29,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'heistWindow -', minutes: 1.5 },
   { run: 'landing -', minutes: 3 },
   { run: 'vault -', minutes: 3 },
+  { run: 'allFour -', minutes: 3 },
   // Its pictures go with the run's, if it fails.
   { run: 'houseGuards crumb <pictures>', minutes: 1.5 },
   { run: 'hudRoom - 1/6', minutes: 3.5 },

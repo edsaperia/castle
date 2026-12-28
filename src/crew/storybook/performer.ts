@@ -55,6 +55,7 @@ export interface Cue {
   readonly crouching: boolean;
   /** Up is more than nothing. */
   readonly fallSpeed: number;
+  /** As it is told, but for the way of a rope, which is by the way it faces: to its right, up and ahead. */
   readonly doing: Doing;
   /** Set for the one picture in which it lands, from 0 to 1 how hard; and in which it is put over a ledge, how far that moved it: to its right, up and back. */
   readonly landed?: number;
@@ -108,6 +109,8 @@ const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
 /** Metres over the feet of the things that `take` and `take high` are made for. */
 const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
+/** `sit` is made for a seat so high, in metres. */
+const SIT_HIGH = 0.46;
 /** Metres between the two that `hug high` and `hug low` are made for. */
 const MOST_BESIDE = 0.54;
 /** Metres over the feet of the helmets that `bonk` and `bonk high` are made for. */
@@ -185,6 +188,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
   let [reach, along, under, pawOver] = [0, 0, 0, 0];
   let [upShare, sideShare, underShare, ropeShare, pulled] = [0, 0, 0, 0, 0];
   let banked = 0;
+  let seat: number = SIT_HIGH;
   /** How much of `take` is from a high table. */
   let high = 0.5;
   /** How far `hug` is made for one taller than it (up to 1) or shorter (down to -1). */
@@ -266,6 +270,9 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     return states.reduce((share, { name, weight }, i) => share + ((name === 'ground' ? paces : name === 'jump' || name === 'fall' ? 1 : 0) - share) * (i === 0 ? 1 : ease(weight)), 0);
   }
 
+  /** How far it is let down on to what it sits on, coming and going with the clip. */
+  const lowered = () => states.reduce((down, { clip, weight }, i) => down + ((clip === 'sit' ? SIT_HIGH - seat : 0) - down) * (i === 0 ? 1 : ease(weight)), 0);
+
   function compose(): Performance {
     const fours = onFours();
     const layers: Layer[] = states.map((act, i) => ({ clips: clipsOf(act), weight: i === 0 ? 1 : ease(act.weight), on: 'all' as const }));
@@ -289,7 +296,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     const [t0, t1, t2] = tail.sways();
     return {
       layers, tilt, aimUp: aimUp * ease(aim), bow: ease((aim - 0.25) * 2.5),
-      offset: ledge && over < 1 ? [-ledge.by[0] * across, -ledge.by[1] * up, -ledge.by[2] * across] : [0, 0, 0],
+      offset: ledge && over < 1 ? [-ledge.by[0] * across, -ledge.by[1] * up, -ledge.by[2] * across] : [0, -lowered(), 0],
       look: { left: headLeft, up: headUp }, tail: [t0, t1, t2], inMouth: ease(carry) * fours, ears: ears.sways()[0], cape: cape.sways()[0], scarf: scarf.sways()[0],
       face: shown,
     };
@@ -333,6 +340,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
     }
     if (standing || hold) fallingFor = 0;
     banked = toward(banked, clamp(doing.banks ?? 0, -1, 1), 7);
+    if (doing.play === 'sit') seat = doing.seat ?? SIT_HIGH;
     if (doing.tableAt !== undefined) high = clamp((doing.tableAt - LOW_TABLE) / (HIGH_TABLE - LOW_TABLE), 0, 1);
     if (doing.strikesAt !== undefined) leaps = clamp((doing.strikesAt - LOW_HELMET) / (HIGH_HELMET - LOW_HELMET), 0, 1);
     if (doing.beside !== undefined) reachesUp = clamp(doing.beside / MOST_BESIDE, -1, 1);
