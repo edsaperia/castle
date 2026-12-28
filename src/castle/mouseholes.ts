@@ -80,9 +80,10 @@ function drawHole(castle: Building, { room, floor, at: [x, y], out: [ox, oy] }: 
   const [inner, outer] = [line(0), line(RIM.wide)];
   const [dark, rim] = [HALF_WALL + metres(0.004), HALF_WALL + RIM.proud];
   const on = ([s, z]: readonly [number, number], into: number): Place => frame.at(s, into, z);
-  maker.face('Wrought iron', [...inner].reverse().map((one) => on(one, dark)));
+  maker.face('Wrought iron', inner.map((one) => on(one, dark)));
   for (let i = 1; i < inner.length; i++) {
     maker.face('Carved stone', [on(inner[i - 1], rim), on(outer[i - 1], rim), on(outer[i], rim), on(inner[i], rim)]);
+    maker.face('Carved stone', [on(inner[i], rim), on(inner[i], dark), on(inner[i - 1], dark), on(inner[i - 1], rim)]);
     maker.face('Carved stone', [on(outer[i - 1], rim), on(outer[i - 1], HALF_WALL), on(outer[i], HALF_WALL), on(outer[i], rim)]);
   }
 }
