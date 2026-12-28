@@ -75,7 +75,8 @@ function* measurePlace(storeys: Storeys, level: Level, room: Room, { from, to }:
     while (through < metres(2.6) && isClear(-through - metres(0.3))) through += metres(0.3);
     if (through < metres(0.9)) continue;
     yield;
-    const camera = seenFrom(level, place);
+    // With the head of its arch in the picture, to see the chain go to it; or with less of it, where there is no room for that.
+    const camera = seenFrom(level, place, metres(HEADS.most)) ?? seenFrom(level, place, metres(HEADS.least));
     const beyond = storeys.plan.rooms.find((one) => one !== room && one.floor === room.floor && way.between.some((cell) => !own.has(cell) && one.cells.includes(cell)));
     if (camera) return { room: room.id, ...place, wide: width, arch, camera, through, ...(beyond && { beyond: beyond.id }) };
   }
@@ -84,6 +85,8 @@ function* measurePlace(storeys: Storeys, level: Level, room: Room, { from, to }:
 
 /** Where on the picture everything may be, in halves of its height from its middle: clear of the words above and of the two thumbs' corners. */
 const FRAME = { side: 1.45, top: 0.62, foot: 0.8 } as const;
+/** So high on its doorway, in metres, is to be in the picture. */
+const HEADS = { most: 3, least: 2.3 } as const;
 /** It sees no wider than this, and no narrower. */
 const ZOOMS = { least: 0.6, most: 1.25 } as const;
 
@@ -118,14 +121,14 @@ export const sightFrom = (level: Level, from: Vec) => (mark: Vec): boolean => {
  * From one side or the other, wherever both of them from one end of it to the other, are in sight and in the
  * picture, and as large as they can be; and the grille in sight too, if there is anywhere it is.
  */
-function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>): View | undefined {
+function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>, head: number): View | undefined {
   const { him, apart, shifts } = STANDS;
   const middle = him + apart / 2;
   const point = (far: number, up: number): Vec => { const { x, y, z } = inFrom(place, far); return { x, y: y + metres(up), z }; };
   /** What must be in sight, and what must be in the picture. */
   const track = Array.from({ length: 6 }, (_, i) => -shifts + (i / 5) * 2 * shifts);
   const marks = [...track.flatMap((by) => [point(him + by, 1.3), point(him + apart + by, 0.75), point(him + apart + by, 0.3)]), point(middle, 0.8)];
-  const framed = [point(metres(0.1), 2.3), point(metres(0.1), 0), point(him + apart + shifts + metres(0.45), 1.35), point(him + apart + shifts + metres(0.45), 0)];
+  const framed = [{ ...point(metres(0.1), 0), y: place.at.y + head }, point(metres(0.1), 0), point(him + apart + shifts + metres(0.45), 1.35), point(him + apart + shifts + metres(0.45), 0)];
   const door = [point(metres(0.2), 0.6), point(metres(0.2), 1.1)];
   let best: { view: View; worth: number } | undefined;
   for (const side of [1, -1]) for (const along of SEEN.along) for (const high of SEEN.highs) for (let far = SEEN.most; far >= SEEN.least; far -= metres(0.4)) {

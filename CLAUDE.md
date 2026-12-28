@@ -226,7 +226,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **lie** (of a rope): what it is good for: it **hangs** (a way up and down), is **level** (to walk along) or **slopes** (to slide down). **stands** (of a rope): where one stands to get on it, at its top and its foot.
 - **kit** (Bat's): all that he can do over the roofs, to be tried with no task. **hook** (his): three prongs on a rope, thrown by hand. **hold** (for it): where it would catch.
 - **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
-- **the tug**: Dog's minigame of tug of war. **pull** / **heave**: his turn at the chain / hers. **the gold line**: what he is to be pulled over, after which he pulls with all he has and she lets go of the chain.
+- **the tug**: Dog's minigame of tug of war. **pull** / **heave**: his turn at the chain / hers. Hauled far enough he **loses his temper** and pulls with all he has, and she lets go of the chain.
 - **the great wheel**: Dog's minigame of walking in the gate's treadwheel, which lets the drawbridge down.
 - **the shot**: the minigame with the crossbow. **mark**: what there is to hit: a **lantern**, a **rope** (with a sack on it) or a **bell**.
 - **brush** / **lean** / **crash** (of things that can fall): touched at a walk, which rocks them / pushed at for most of a second, or run into, which has them over. **pair**: two of them with the way between. **room left**: what there is between one and a body on the middle of a way.
