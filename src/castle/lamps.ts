@@ -4,6 +4,7 @@ import { millLantern } from './machines/millPlace';
 import { isBeforeSpit } from './machines/spitPlace';
 import { isUnderChains } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
+import { spiralSteps } from '../architecture/stairs';
 import { direction, distance, leftOf } from '../architecture/plan';
 import { liftPlaceOf } from './machines/liftPlace';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
@@ -14,6 +15,7 @@ import type { Place } from './meshData';
 import { BACK_FACE, entrancesOf, outOfFrame, PORCH_BUTTRESS } from './entrances';
 import type { ClimbWindow } from './climbWindow';
 import type { CastleWindow } from './dressCastle';
+import { landingOf } from './stairs';
 import type { PlanCell, Side, Storeys } from './storeys';
 import type { WorkRooms } from './workRooms';
 
@@ -72,8 +74,8 @@ const WARM: ReadonlySet<RoomPurpose> = new Set(['great hall', 'games room', 'bat
 const TORCHES_APART = 2.5;
 /** A doorway with no lamp nearer than this, 5 m, is hard to make out at night, and so is one further than this from the torch that is hung for it. */
 const NEAR_DOOR = 2.5;
-/** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. One that is by no doorway is higher still, clear of the steps on whichever wall it is. */
-const ON_SPIRAL = { near: 1.1, up: 0.25, alone: 0.3 } as const;
+/** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. One by no doorway is so high over the step before its wall as any is over a floor. */
+const ON_SPIRAL = { near: 1.1, up: 0.25 } as const;
 /** By the doorway at the foot of a straight flight, whose first cell rises by 2 m, it is over the middle steps. */
 const UP_FLIGHT = 0.5;
 /** Rooms with sky or water over or under them, and the cells of the dungeon, stay as dark as they are. */
@@ -127,14 +129,29 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   const pick = <T>(items: readonly T[], name: string): T | undefined => items[Math.floor(chance(name) * items.length)];
 
   /** A torch every so many cells of a room, on its plain walls. */
-  function torches(room: Room, every: number, floor: number, up = 0): Lamp[] {
+  function torches(room: Room, every: number, floor: number, over: (cell: string, side: Side) => number = () => 0): Lamp[] {
     const first = Math.floor(chance(`first torch ${room.id}`) * every);
     return room.cells.flatMap((id, i) => {
       if (i % every !== first % Math.min(every, room.cells.length)) return [];
       const wall = pick(plainWalls(floor, storeys.cells.get(id)!), `torch ${room.id} ${id}`);
-      return wall ? [onWall('Wall torch', room.id, wall, (floor - 1) * FLOOR + TORCH_HEIGHT + up)] : [];
+      return wall ? [onWall('Wall torch', room.id, wall, (floor - 1) * FLOOR + TORCH_HEIGHT + over(id, wall))] : [];
     });
   }
+
+  /** The torch of a spiral stair by no doorway, a floor up: over the middle one of the steps before its wall. */
+  const upSpiral = (room: Room, floor: number): Lamp[] => torches(room, room.cells.length, floor, (id, wall) => {
+    const stair = plan.stairs.find(({ kind, bottom }) => kind === 'spiral' && bottom.floor === floor && bottom.cell === id);
+    if (!stair) return 0;
+    const own = storeys.cells.get(id)!;
+    const { centre } = own;
+    const angleOf = ([x, y]: Point) => Math.atan2(y - centre[1], x - centre[0]);
+    const { steps } = spiralSteps(own.cell.outline, centre, landingOf(plan, floor, own));
+    const at = angleOf([(wall.from[0] + wall.to[0]) / 2, (wall.from[1] + wall.to[1]) / 2]);
+    const off = (angle: number) => Math.abs(Math.atan2(Math.sin(angle - at), Math.cos(angle - at)));
+    const middles = steps.map(({ top, outline: [, middle] }) => ({ top, by: off(angleOf(middle)) })).sort((a, b) => a.by - b.by);
+    // Before the landing's own wall there are none.
+    return middles[0].by < 0.2 ? middles[0].top : 0;
+  });
 
   const routes = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
 
@@ -248,7 +265,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height));
     }
     if (lamps.length || room.kind === 'straightStair') return lamps;
-    return isSpiral ? torches(room, room.cells.length, room.floor + 1, ON_SPIRAL.alone) : byTheWay(room, []).slice(0, 1);
+    return isSpiral ? upSpiral(room, room.floor + 1) : byTheWay(room, []).slice(0, 1);
   }
 
   const lampsOf = (room: Room): Lamp[] => {
@@ -294,7 +311,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'cloister':
         return torches(room, 4, room.floor);
       case 'stairTower': case 'straightStair':
-        return isLit(0.75) ? torches(room, room.cells.length, room.floor + 1, ON_SPIRAL.alone) : [];
+        return isLit(0.75) ? upSpiral(room, room.floor + 1) : [];
       case 'stairwell':
         return wellLamps(room);
       case 'chamber':
