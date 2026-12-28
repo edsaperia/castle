@@ -4,26 +4,24 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
+import { CROWN_HUNG } from '../minigames/paw/measures';
 import { metres } from '../scale';
+import { BELL_HUNG } from '../castle/crownHook';
 import { lootMaterial } from '../castle/lootGlow';
 import { crown } from './crown';
 import { HANGING_BAR } from './hangingBar';
 import { thingShape } from './playThings';
 import { bar, box, Parts } from './parts';
 
-/** The crown as it hangs, by the ring over its cross; its middle is so far behind the wire, which it hides none of. */
-export const CROWN_HUNG = { diameter: metres(0.26), height: metres(0.24), link: metres(0.012), behind: metres(0.15) } as const;
-
 /** The chair's back: its posts to either side of the sitter, how high, and how far out from the wall. */
 export const CHAIR = { aside: metres(0.27), high: metres(1.06), out: metres(0.96) } as const;
 /** Where the arm leaves its left post, over the floor. */
 export const ARM_UP = metres(0.9);
 
-/** How far out from the wall one hangs who sleeps over the bell, his face over the wire; and the bell as it hangs there, by the stone on top of its frame. */
+/** How far out from the wall one hangs who sleeps over the bell, his face over the wire. */
 export const BAR_OUT = metres(0.5);
 /** And so much lower than anywhere else, for his face to be in the picture. */
 export const BAR_LOWER = metres(0.28);
-export const BELL_HUNG = { height: metres(0.415), link: metres(0.012), behind: metres(0.17) } as const;
 /** What each hook's arm comes from: the left post of the chair, or that end of the bar. */
 export const ARMS = { hung: [-CHAIR.aside, ARM_UP, CHAIR.out], 'from a bar': [metres(-HANGING_BAR.half + 0.08), metres(HANGING_BAR.high) - BAR_LOWER, BAR_OUT] } as const;
 

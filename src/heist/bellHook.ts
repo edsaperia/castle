@@ -1,7 +1,7 @@
 // Belfry Crag's last scene (#553): the jewelled bell comes off its hook without a ring, over the bat who sleeps there, by
 // whoever's turn it is. Two strangers walked up to it and had it, and found that flat after the keys and the clock.
 import type { DressedCastle } from '../castle/dressCastle';
-import { HOOK_ROUNDS } from '../castle/crown';
+import { HOOK_ROUNDS } from '../castle/crownHook';
 import { crownTable, feetAt } from '../minigames/paw/place';
 import { parOf } from '../minigames/paw/paw';
 import { isGreatPrize } from '../play/carry';

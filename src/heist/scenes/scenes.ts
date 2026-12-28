@@ -26,7 +26,7 @@ import { byTheCollar, type Collar } from './collar';
 import type { Escape, Escapes } from './escapes';
 import { labelOf } from '../crewNames';
 import type { Answer } from '../offering';
-import { canAnswer, type Asks } from './offerButtons';
+import { canAnswer, wayMeant, type Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { downTheTower, type Tower } from './bellTower';
@@ -226,6 +226,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The offer has still to be answered; and whether the change that begins follows on from an answer, with the plan there already. */
   let isToAnswer = false;
   let isHurried = false;
+  /** Which of its buttons has been pressed, if one was before it could be had. */
+  let meant: Answer | undefined;
   /** Since when it could be answered, and since when it has been, in seconds of the change that go on while the plan is held. */
   let [heldFor, inking, shownFor] = [0, 0, 0];
   let chose: Answer | undefined;
@@ -306,7 +308,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
-    [isToAnswer, isHurried, answered, chose, heldFor, inking, shownFor] = [false, false, undefined, undefined, 0, 0, 0];
+    [isToAnswer, isHurried, answered, chose, meant, heldFor, inking, shownFor] = [false, false, undefined, undefined, undefined, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -504,7 +506,12 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   const drawnPage = phonePage();
   /** The offer can be answered: both ways are on the plan, and nobody is still pressing to hurry them. */
   const isReady = () => isToAnswer && !answered && part === 'plan' && canAnswer({ heldFor, shownFor, isHurried });
-  const press = () => { if (change && time > TOO_SOON && !isReady()) skip(); };
+  const press = (event?: PointerEvent) => {
+    if (!change || time <= TOO_SOON || isReady()) return;
+    // On a button that can be read already, it is that one that is meant, as soon as it can be had.
+    if (isToAnswer && event) meant = wayMeant(document.elementFromPoint?.(event.clientX, event.clientY)) ?? meant;
+    skip();
+  };
   window.addEventListener('pointerdown', press);
   // On the way itself, or its words: by a press that begins and ends there, as on a button.
   window.addEventListener('click', (event) => {
@@ -611,6 +618,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         if (part === 'plan' && time >= asksAt() - 1e-6) heldFor += seconds;
         if (part === 'plan' && planView.areBothShown) shownFor += seconds;
         planView.readyFor(isReady());
+        if (meant && isReady()) answered = meant;
       }
       const now = timeline.at(time);
       if (!now) return finish();

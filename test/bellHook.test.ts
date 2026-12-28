@@ -6,11 +6,14 @@ import { bellHookIn, prizeHookIn } from '../src/castle/bellHook';
 import type { OpenCastle } from '../src/castle/createCastle';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { inTheDark } from '../src/castle/sleepers';
+import { prizeUp } from '../src/castle/crown';
+import { standsAt } from '../src/castle/sight';
+import { faceOf, inTheDark } from '../src/castle/sleepers';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import type { Plan } from '../src/heist/plan';
+import { seenIn, shotOfHung } from '../src/heist/scenes/lootShots';
 import { wholePlan } from '../src/heist/wholePlan';
 import { OUT } from '../src/minigames/paw/measures';
 import { paw } from '../src/minigames/paw/onPage';
@@ -41,6 +44,19 @@ describe.each([1, 2, 3])('the jewelled bell of Belfry Crag %i', (seed) => {
     // It is light there: only the bedchambers are dark, and have their curtains drawn.
     expect(inTheDark(dressed.sleepers.asleep).map(({ room }) => room)).not.toContain(top.id);
     expect(dressed.windows.some(({ room, isCurtained }) => room === top.id && isCurtained)).toBe(false);
+  });
+
+  it('is seen in the briefing from its own floor, though the camera is low; and the others asleep from before their faces, away from their beds', () => {
+    const hook = prizeHookIn(dressed.storeys)!;
+    const [x, y, z] = dressed.crown;
+    const shot = shotOfHung(level, seenIn(dressed.storeys, { x, y: z + prizeUp(dressed.crown), z: -y }, hook.room), Math.atan2(-hook.out[0], hook.out[1]))!(0.5);
+    expect(dressed.storeys.under(shot.x, standsAt(shot), shot.z)).toMatchObject({ id: hook.room });
+    const beds = dressed.furnishings.pieces.filter(({ model }) => /bed$/.test(dressed.furnishings.models[model].kind) && dressed.furnishings.models[model].kind !== 'Day bed');
+    for (const one of inTheDark(dressed.sleepers.asleep)) {
+      const { x: fx, z: fz, yaw } = faceOf(one);
+      const [bed] = beds.filter(({ room }) => room === one.room);
+      expect((bed.at[0] - fx) * -Math.sin(yaw) + (-bed.at[1] - fz) * -Math.cos(yaw)).toBeLessThan(0);
+    }
   });
 
   it('is lifted in the last scene, by whoever has it, who has room to stand before him and a way out', () => {

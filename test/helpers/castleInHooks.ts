@@ -41,7 +41,7 @@ export function standInHooks(request: RecipeRequest, seed: number, done: (castle
  * What `planFor` plans, a step in each of six hooks: a heist's castle that asks for a machine, a high bridge and crossings may
  * be planned three times and dressed each time, to keep its machine.
  */
-export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (planned: Planned) => void) {
+export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (planned: Planned) => void, limit?: number) {
   let steps: Generator<Planned, Planned> | undefined;
   let planned: Planned | undefined;
   const step = () => {
@@ -50,18 +50,21 @@ export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolea
     const next = steps.next();
     if (next.done) planned = next.value;
   };
-  for (let i = 0; i < 6; i++) beforeAll(step);
+  for (let i = 0; i < 6; i++) beforeAll(step, limit);
   beforeAll(() => { done(planned!); });
 }
 
 /**
  * What `dressCastle(planFor(...).plan)` makes, a step in each hook: planned as `planInHooks` plans it, dressed in a hook of
  * its own after (or not again, where planning it dressed it already), and given to `done` in another. On GitHub's slow
- * machines a castle planned and dressed in one hook took over the ten seconds that a hook has.
+ * machines a castle planned and dressed in one hook took over the ten seconds that a hook has. One castle's floor plan
+ * alone can take that long there (castle 102, 5.7 s on a quick machine), and has no steps within it: so planning and
+ * dressing have twenty seconds each here, where the two together had sixty.
  */
+const LIMIT = 20_000;
 export function dressedInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (dressed: DressedCastle, planned: Planned) => void) {
   let [planned, dressed]: [Planned?, DressedCastle?] = [];
-  planInHooks(recipe, seed, isHeist, (own) => { planned = own; });
-  beforeAll(() => { dressed = planned!.dressed ?? dressCastle(planned!.plan); });
+  planInHooks(recipe, seed, isHeist, (own) => { planned = own; }, LIMIT);
+  beforeAll(() => { dressed = planned!.dressed ?? dressCastle(planned!.plan); }, LIMIT);
   beforeAll(() => { done(dressed!, planned!); });
 }

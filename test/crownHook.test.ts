@@ -1,14 +1,18 @@
 // The crown on its hook in Foxhall's vault (#407): the wall, table and floor that its castle keeps for it, and the steady
 // paw played there.
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { planFor, type OpenCastle } from '../src/castle/createCastle';
-import { crownHookIn } from '../src/castle/crownHook';
+import { hungPrize } from '../src/castle/crown';
+import { CROWN_UP, crownHookIn, crownPlace } from '../src/castle/crownHook';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
 import { openStrongroom, type Strongroom } from '../src/castle/strongroom';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { shotOfHung } from '../src/heist/scenes/lootShots';
+import { createMaterialLibrary } from '../src/materials/library';
 import { asksForCrown } from '../src/minigames/names';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { CROWN_LINGERS, OUT, STIRS } from '../src/minigames/paw/measures';
@@ -48,6 +52,36 @@ describe.each([3, 7, 16])('the vault of Foxhall %i', (seed) => {
     }
     const [eye, wall] = [placeAt(table, OUT.camera, 0, metres(1)), placeAt(table, 0, 0, metres(1))];
     expect(level.cast!(eye.x, eye.y, eye.z, (wall.x - eye.x) / OUT.camera, 0, (wall.z - eye.z) / OUT.camera, OUT.camera + 1)?.distance).toBeCloseTo(OUT.camera, 1);
+  });
+
+  it('has the crown recorded where it is drawn, in its own hook’s first dip', () => {
+    const hook = crownHookIn(dressed.storeys)!;
+    const prize = hungPrize(createMaterialLibrary(seed), hook, seed).getObjectByName('Great prize')!;
+    prize.updateWorldMatrix(true, true);
+    const drawn = new THREE.Box3().setFromObject(prize.children[1]).getCenter(new THREE.Vector3());
+    const [x, y] = crownPlace(hook, seed);
+    expect(Math.hypot(drawn.x - x, drawn.z + y)).toBeLessThan(metres(0.02));
+  });
+
+  it('has a last shot in the film, of the crown in the middle with him behind it', () => {
+    const hook = crownHookIn(dressed.storeys)!;
+    const [x, y] = crownPlace(hook, seed);
+    const at = { x, y: hook.base + CROWN_UP, z: -y };
+    const sleeper = dressed.sleepers.asleep[0];
+    const shot = shotOfHung(level, { at }, Math.atan2(-hook.out[0], hook.out[1]))!;
+    for (const share of [0, 0.5, 1]) {
+      const eye = shot(share);
+      const camera = new THREE.PerspectiveCamera(60, 844 / 390);
+      camera.rotation.order = 'YXZ';
+      camera.position.set(eye.x, eye.y, eye.z);
+      camera.rotation.set(eye.pitch, eye.yaw, 0);
+      camera.updateMatrixWorld();
+      const on = ({ x, y, z }: { x: number; y: number; z: number }) => new THREE.Vector3(x, y, z).project(camera);
+      expect(Math.abs(on(at).x), `${share}`).toBeLessThan(0.02);
+      const him = on({ x: sleeper.at[0], y: hook.base + metres(0.9), z: -sleeper.at[1] });
+      expect(Math.abs(him.x), `${share}`).toBeLessThan(0.5);
+      expect(him.z, `${share}`).toBeGreaterThan(on(at).z);
+    }
   });
 
   it('has Fox play for the crown there, with the great door open behind, and lets Fox out after', () => {

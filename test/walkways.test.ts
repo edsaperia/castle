@@ -7,7 +7,7 @@ import type { Point } from '../src/grid/grid';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { firstPlan } from '../src/castle/createCastle';
 import { settle } from '../src/castle/wish';
-import { gather, roomAt, spotKey, walkable, walks } from './helpers/floorPlans';
+import { gather, roomAt, spotKey, unreachedIn, walkable, walks } from './helpers/floorPlans';
 import { countSeparatePaths } from './helpers/separatePaths';
 
 const GRAND: RecipeRequest = { floors: 6, pathsToTopRoom: 4, otherDestinationRooms: 8, roomSizes: 'large', greatArches: 2, greatTowers: 2, stairwells: 1, descents: 1 };
@@ -95,18 +95,7 @@ describe('walkways and cloisters on a plan', () => {
   });
 
   it('leave every room within reach of the gate', () => {
-    plans.forEach((plan) => {
-      const roomOf = (floor: number, cell: string) => spotKey({ floor, cell });
-      const joined = plan.walkways.flatMap(({ kind, over, doors }) => {
-        const ends = doors.map(({ floor, between }) => roomOf(floor, between[0]));
-        const foot = kind === 'outsideStair' ? [[roomOf(1, plan.rooms.find(({ id }) => id === over)!.cells[0]), ends[0]] as const] : [];
-        return [...foot, ...ends.slice(1).map((end) => [ends[0], end] as const)];
-      });
-      const found = walkable([...walks(plan), ...joined], spotKey(plan.gate));
-      const landings = new Set(plan.stairwells.flatMap(({ cells }) => cells));
-      const unreached = plan.rooms.filter(({ floor, cells, kind }) => kind !== 'stairwell' && !cells.some((cell) => found.has(roomOf(floor, cell)) || landings.has(cell)));
-      expect(unreached.map(({ id }) => id), JSON.stringify(plan.recipe)).toEqual([]);
-    });
+    for (const plan of plans) expect(unreachedIn(plan), JSON.stringify(plan.recipe)).toEqual([]);
   });
 
   it('make no new way round: the separate routes are as many as before, and no walkway joins two places of the topology', () => {

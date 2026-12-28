@@ -112,8 +112,8 @@ function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room
     });
   });
   const [best] = all.sort((a, b) => a.by - b.by);
-  // They face away from their bed, into the room.
-  return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(best.y - bed.at[1], best.x - bed.at[0]), how: 'hanging' };
+  // They face away from their bed, into the room: a guard's model looks the other way from its `facing`.
+  return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(bed.at[1] - best.y, bed.at[0] - best.x), how: 'hanging' };
 }
 const reachOf = ({ block }: Furnishing) => (block ? Math.hypot(block.width / 2, (block.to - block.from) / 2) : 0);
 export function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {

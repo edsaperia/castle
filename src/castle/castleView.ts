@@ -482,6 +482,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
         lookedFromInside = from;
         lookedFromToo = view.alsoFrom;
         sight = from ? shown.sightlines.from(from.x, -from.z, from.y - EYE_HEIGHT, from.y) : shown.sightlines.from(view.x, -view.z, standsAt(view), view.y, facingOf(view, half + TURN_AGAIN));
+        // Never nothing: if the camera is somewhere that sees no room, as in the stone, what whoever is played sees from where they stand is drawn as well.
+        if (!sight.rooms.size && isIndoors(shown.storeys.under(carrier.x, carrier.y - EYE_HEIGHT, carrier.z))) sight = sightOfAll([sight, shown.sightlines.from(carrier.x, -carrier.z, carrier.y - EYE_HEIGHT, carrier.y)]);
         // From several rooms at once, what any of them sees.
         const { sightlines } = shown;
         if (from && view.alsoFrom?.length) sight = sightOfAll([sight, ...view.alsoFrom.map((one) => sightlines.from(one.x, -one.z, one.y - EYE_HEIGHT, one.y))]);

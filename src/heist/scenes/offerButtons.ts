@@ -12,6 +12,14 @@ export const READY = { hurried: 0.45, seen: 0.6 } as const;
 /** Whether an offer can be answered: `heldFor` so long after all of it is drawn, `shownFor` so long after both buttons are. A stranger pressed one that stood there in full, and it did nothing (#553). */
 export const canAnswer = ({ heldFor, shownFor, isHurried }: { readonly heldFor: number; readonly shownFor: number; readonly isHurried: boolean }): boolean => (isHurried ? heldFor > READY.hurried : heldFor > 0 || shownFor > READY.seen);
 
+/** So strongly drawn, a button can be read, and whoever presses it means it; before that they only hurry the drawing. */
+const READ = 0.4;
+/** Which way is meant by a press on this, if any is. */
+export const wayMeant = (on: Pick<HTMLElement, 'closest'> | Element | null | undefined): Answer | undefined => {
+  const button = on?.closest<HTMLElement>('.offer-answer');
+  return button && Number(button.style.opacity) >= READ ? button.dataset.answer as Answer : undefined;
+};
+
 export interface OfferButtons {
   /** Shows them, *Leave* and then *Go deeper* each so strong, as its way is drawn. */
   show(asks: Asks, strengths: readonly number[], ink: string): void;

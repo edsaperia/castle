@@ -22,6 +22,8 @@ const WAYS = 16;
  * clear round the lute, as much as can be had of each in turn; and how level its floor is to be.
  */
 export const ROOF = { ahead: metres(0.6), high: metres(1), stands: metres(0.9), clears: [metres(1.6), metres(1), metres(0.6)], level: metres(0.04) } as const;
+/** A place is passed over for another where the floor beside it, both sides together, is clear for less than this in metres: the skis and the line would lie in a wall or over an edge. */
+export const LEAST_BESIDE = 0.6;
 /** The putting together is no further than this from where Fox shoots, so that a roomy roof is found where a narrow walk is all there is by the edge: Fox carries it there by a cut. */
 export const FURTHEST = metres(25);
 /** Where the long shot's line is tied on its post: at the board's middle, 0.7 m under the post's top. */
@@ -129,19 +131,23 @@ export function* findLongShotRoof({ dressed, level }: { dressed: Pick<DressedCas
    * The nearest room for the lute and Mouse, the roomiest first, for the cloth with the pieces on it is some 4 m across: on
    * the same roof if there is room on it, else on the nearest roof that has room, from which Fox carries it up. Facing the
    * way the rope goes if there is room for that; else as near that as there is, as along a narrow walk, and Fox turns it
-   * to shoot.
+   * to shoot. Where the pieces have clear floor beside it, unless no place near has.
    */
   const placeBy = (x: number, y: number, z: number, k: number): BenchPlace | undefined => {
     const isSame = (one: { y: number }) => Math.abs(one.y - y) <= ROOF.level;
     const near = roofs.filter((one) => Math.hypot(one.x - x, one.z - z) <= FURTHEST)
       .sort((a, b) => Number(!isSame(a)) - Number(!isSame(b)) || Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
     const turns = Array.from({ length: WAYS }, (_, d) => (k + (d % 2 ? (d + 1) / 2 : -d / 2) + WAYS) % WAYS);
+    let narrow: BenchPlace | undefined;
     for (const clear of ROOF.clears) for (const same of [true, false]) for (const turn of turns) for (const one of near) {
       if (isSame(one) !== same) continue;
       const place = roomAt(one.x, one.y, one.z, turn, clear);
-      if (place) return place;
+      if (!place) continue;
+      const beside = clearBeside(level, place);
+      if (beside.left + beside.right >= LEAST_BESIDE) return place;
+      narrow ??= place;
     }
-    return undefined;
+    return narrow;
   };
   // The highest first: a rope ridden down a long way is most often found from high up. As long as the long shot asks if
   // there is one, and else the longest there is.

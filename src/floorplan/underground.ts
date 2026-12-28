@@ -33,8 +33,8 @@ const LEFT_OF_CHAMBER = 3;
 const LEFT_OF_WAY_ROOM = 4;
 /** And of a court that has a house for one: 100 m². */
 const LEFT_OF_COURT = 9;
-/** Where the mill's water stands: so many cells at the foot of its stair, which begins no further than this from the mill's room, in grid units. */
-const WET = { cells: 2, near: 14 } as const;
+/** Where the mill's water stands: so many cells at the foot of its stair, which begins near the mill's room, in grid units, or where there is no space near, no further than the furthest. */
+const WET = { cells: 2, near: 14, furthest: 25 } as const;
 /** The strongroom behind it: a stand, and chests round it. */
 const VAULT = { least: 2, most: 4 } as const;
 /** A sunken hall has at least so many walls to the open, for its high windows. */
@@ -156,7 +156,9 @@ class Digger {
       const shaft = foot && after ? { before, head, foot, after } : undefined;
       return shaft && this.canSinkIn(by, shaft, busy) ? [shaft] : [];
     }));
-    const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
+    const all = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.furthest && this.in(1, head)!.cells.length > 2);
+    // Further off only where there is no space for one near.
+    const [near, off] = [true, false].map((isNear) => all.filter(({ before }) => (far(before) < WET.near) === isNear).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before)));
     const [open, behind] = [true, false].map((isOpen) => inside.filter((shaft) => this.isComeTo(by, shaft, busy) === isOpen));
     // Nor where nobody comes: a chamber can lie behind the top room, with no other way to it from the gate, or a small court be
     // full of the steps up its wall.
@@ -164,7 +166,8 @@ class Digger {
     const walk = onFoot(plan);
     const cellsOf = (kind: RoomKind) => plan.rooms.filter((room) => room.kind === kind).flatMap(({ id }) => walk.cellsOf(id));
     const come = walk.far(cellsOf('gateHall'), new Set([...cellsOf('topRoom'), ...plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map(({ cell }) => `1 ${cell}`))]));
-    const shafts = [...open, ...beside, ...behind].filter(({ before }) => come.has(`1 ${before}`));
+    // Nor from where the works stand.
+    const shafts = [...open, ...near, ...behind, ...off].filter(({ before }) => come.has(`1 ${before}`) && !(own.has(before) && busy.has(before)));
     this.sinksIn = by.id;
     for (const shaft of shafts) {
       const taken = [shaft.head, shaft.foot];

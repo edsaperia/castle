@@ -26,7 +26,8 @@ export const crown = feature({
   make: ({ plan, storeys }) => {
     const vault = prizeVaultOf(plan);
     const hook = prizeHookIn(storeys);
-    if (hook) return [...crownPlace(hook), hook.base, vault ? 'hung' : 'from a bar'];
+    const how = vault ? 'hung' : 'from a bar';
+    if (hook) return [...crownPlace(hook, plan.seed, how), hook.base, how];
     return (vault && standIn(storeys)) ?? [...plan.crown.at, (plan.crown.floor - 1) * FLOOR];
   },
   // What it hangs behind is in the way there, and not it.
