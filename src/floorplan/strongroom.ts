@@ -47,6 +47,8 @@ export function findStrongroom(plan: FloorPlan): Strongroom | undefined {
     ...plan.walkways.flatMap(({ doors }) => doors).flatMap(({ floor, between }) => between.map((cell) => ownerAt.get(`${floor} ${cell}`)?.id)),
     ...plan.gates.map(({ floor, cell }) => ownerAt.get(`${floor} ${cell}`)?.id),
     ...[...plan.arches, ...(plan.channel?.bridges ?? [])].flatMap(({ rooms }) => rooms),
+    // The family's has a table against its wall, and a sunken room has a ledge there.
+    ...(plan.recipe.strongroom === 'family' ? plan.underground?.sunkenHalls ?? [] : []).map(({ room }) => room),
     plan.dungeon?.room, plan.dungeon?.breach?.room, plan.underground?.wayUnder?.room,
   ]);
   const walked = new Set(plan.routes.flat().map(({ floor, cell }) => ownerAt.get(`${floor} ${cell}`)?.id));
