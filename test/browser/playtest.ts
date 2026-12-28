@@ -12,6 +12,7 @@
 //     the castle's own cells, which is then the tester's (a few minutes before the first picture)
 //   curl -s "localhost:4390/new?minigame=evade&seed=40&dark&out=/tmp/a"    the same with the lamps of its room put out
 //   curl -s "localhost:4390/new?heist&castle=belfry-crag&seed=2&watch&out=/tmp/a"    the same, up to its first scene past the guards
+//   curl -s "localhost:4390/new?heist&seed=113&ledge&out=/tmp/a"    a heist whose castle has a ledge for Fox, begun at its window
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -53,9 +54,20 @@ async function begin(own: URLSearchParams): Promise<string> {
   own.delete('dark');
   const isWatch = own.has('watch');
   own.delete('watch');
+  const isLedge = own.has('ledge');
+  own.delete('ledge');
   // It begins at the beat that has the scene.
-  if (isWatch) own.set('try', 'evade');
-  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs || isWatch ? '&tavern=no&slack=36000' : ''}`);
+  if (isWatch || isLedge) own.set('try', isWatch ? 'evade' : 'balance');
+  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs || isWatch || isLedge ? '&tavern=no&slack=36000' : ''}`);
+  if (isLedge) {
+    await page.waitForFunction(() => { const { heist } = (window as any).castleChecks ?? {}; return heist?.clock?.state === 'running' && !heist.isCutting; }, null, { timeout: 300_000 });
+    // Two steps back from its window, and turned to it.
+    await page.evaluate(() => {
+      const { heist, placePlayer } = (window as any).castleChecks;
+      const { x, y, z, yaw } = heist.plan.beats[heist.clock.beat].game.from;
+      placePlayer(x + Math.sin(yaw) * 0.85, y, z + Math.cos(yaw) * 0.85, yaw);
+    });
+  }
   if (isDogs || isWatch) {
     await page.waitForFunction(() => (window as any).castleChecks?.heist.clock && !document.body.classList.contains('making'), null, { timeout: 300_000 });
     if (isDogs) await toDogsPush(page);

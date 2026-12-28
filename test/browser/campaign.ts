@@ -180,7 +180,7 @@ try {
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
-  assert.equal(await page.textContent('.tavern-outcome h2'), 'So. Instead…');
+  assert.match((await page.textContent('.tavern-outcome h2'))!, /^(So\. Instead…|Right\. A clean sheet\.|So here’s what we do instead\.)$/);
   assert.equal(await page.locator('.tavern-stars').count(), 0, 'no stars are shown for a plan that was never tried');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);

@@ -8,7 +8,8 @@ import type { Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
-import { inFrom, sightFrom, viewFrom } from '../tug/place';
+import { inFrom } from '../doorway';
+import { sightFrom, viewFrom } from '../tug/place';
 
 /** Of the mill's parts, the one that is let go of to stop it. */
 export const HAND_WHEEL = 'hand wheel';

@@ -5,7 +5,7 @@ import type { TugKind, TugRun } from './tug';
 const SAID_FOR = 1.4;
 
 export const TASK = 'A portcullis, and a guard on its chain. Haul it up.';
-export const taskOf = (run: TugRun): string => (run.flungAt === undefined ? 'Haul him over the gold line.' : 'Up it goes.');
+export const taskOf = (run: TugRun): string => (run.flungAt === undefined ? 'Haul on the chain till the gate is up.' : 'Up it goes.');
 
 export function saysNow(run: TugRun): string | undefined {
   const { happenings, time, phase, dug, isDown } = run;

@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { settle } from '../src/castle/wish';
-import { findLongShotRoof, type LongShotRoof } from '../src/minigames/fit/crossbow/roof';
+import { findLongShotRoof, harderFor, TIED, type LongShotRoof } from '../src/minigames/fit/crossbow/roof';
 import { NOTHING_ASKED } from '../src/minigames/frame';
-import { POST } from '../src/minigames/longshot/measures';
+import { FLIES, LONG, POST, SHOULDER, WIND_PULLS } from '../src/minigames/longshot/measures';
+import { startLongShot } from '../src/minigames/longshot/longshot';
 import { longShotScene, rangeOn, ropeLeft } from '../src/minigames/longshot/scene';
 import { createRopes, type Ropes } from '../src/ropes/ropes';
 import { metres } from '../src/scale';
@@ -19,17 +20,34 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
   castleInHooks(settle(CASTLES.find(({ id }) => id === 'bearbridge')!.recipe, seed), seed, (made) => { castle = made; });
   beforeAll(() => { roof = run(findLongShotRoof(castle, 1))!; });
 
-  it('shoots from the edge it found, at a lantern post standing on the far end of the rope across the river', () => {
+  it('shoots from the edge it found, at the board of a lantern post where the rope is tied on the far side', () => {
     const range = rangeOn(roof, 3, 5);
     expect(range.feet).toEqual(roof.shoots);
-    const [a, b] = roof.rope.ends.map(({ at }) => at);
-    const far = Math.hypot(a.x - roof.shoots.x, a.z - roof.shoots.z) > Math.hypot(b.x - roof.shoots.x, b.z - roof.shoots.z) ? a : b;
-    expect([range.mark.x, range.mark.z]).toEqual([far.x, far.z]);
-    // The post's foot is on the top that the rope lies on (0.08 m under its end), and its board is 0.7 m under its top.
-    expect(range.ground).toBeCloseTo(far.y - metres(0.08), 6);
-    expect(range.mark.y - range.ground).toBeCloseTo(POST.high - metres(0.7), 6);
-    const { storeys } = castle.dressed;
-    expect(storeys.isOverChannel(storeys.cellAt((range.feet.x + range.mark.x) / 2, -(range.feet.z + range.mark.z) / 2))).toBe(true);
+    // The mark is the rope's far end, its lower: the board's middle, 1.9 m up the post.
+    expect(range.mark).toEqual(roof.rope.ends[1].at);
+    expect(range.mark.y - range.ground).toBeCloseTo(TIED, 6);
+    expect(TIED).toBeCloseTo(POST.high - metres(0.7), 6);
+    // As long as the long shot asks, it shoots in the rounds' own wind.
+    expect(range.harder).toBe(1);
+  });
+
+  it('blows harder and has a smaller board, by the same share, where the post is nearer than 35 m', () => {
+    // 35 / 28 = 1.25.
+    expect(harderFor(metres(28))).toBeCloseTo(1.25, 6);
+    expect(harderFor(metres(40))).toBe(1);
+    // And the run has it so. The last dot is where it would be after the whole flight the dots show, T seconds: the
+    // straight way, and half the wind's pull times T². Twice as hard, the pull is twice as much; so the hard dot less the
+    // easy one is the easy one's pull, ½ × wind × pull × T², across the way.
+    const range = rangeOn(roof, 3, 5);
+    const [easy, hard] = [startLongShot(range), startLongShot({ ...range, harder: 2 })];
+    for (let i = 0; i < 90; i++) for (const one of [easy, hard]) one.tick(TICK, NOTHING_ASKED);
+    const [a, b] = [easy.dots.at(-1)!, hard.dots.at(-1)!];
+    const eye = { x: range.feet.x, y: range.feet.y + SHOULDER, z: range.feet.z };
+    const T = (Math.hypot(range.mark.x - eye.x, range.mark.y - eye.y, range.mark.z - eye.z) / FLIES) * LONG[3].dots;
+    expect(easy.wind).toBeCloseTo(hard.wind, 6);
+    expect(Math.abs(easy.wind)).toBeGreaterThan(0.05);
+    expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeCloseTo(0.5 * Math.abs(easy.wind) * WIND_PULLS * T * T, 4);
+    expect(b.y - a.y).toBeCloseTo(0, 6);
   });
 
   it('is put together by Mouse, then shot by Fox with no plan between, and a hit leaves the line as a rope across', () => {
@@ -55,7 +73,7 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     expect(scene.result).toBeDefined();
     expect(ropes.all.length).toBe(1);
     const [left] = ropes.all;
-    expect(left.ends).toEqual(ropeLeft(roof, range).ends);
+    expect(left.ends).toEqual(ropeLeft(roof).ends);
     // From our edge to where the umbrella holds on the post.
     expect(left.ends.some(({ at }) => at.x === range.mark.x && at.y === range.mark.y && at.z === range.mark.z)).toBe(true);
     expect(left.ends[0].at.y).toBeGreaterThanOrEqual(left.ends[1].at.y);

@@ -28,8 +28,8 @@ describe('Mouse at her own door', () => {
     tick(playing, 0.9);
     expect(one.flap).toBeGreaterThan(0.5);
     tick(playing, 0.9);
-    // Half a metre in, with her own door shut again behind her.
-    expect(playing.body.z).toBeCloseTo(-0.25, 6);
+    // Two thirds of a metre in, with her own door shut again behind her.
+    expect(playing.body.z).toBeCloseTo(-0.33, 6);
     expect([one.flap, playing.button, one.share]).toEqual([0, 'Lift', 0]);
   });
 

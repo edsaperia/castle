@@ -29,6 +29,8 @@ import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
 import { besideOf, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
+/** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
+const EATS = { clip: 'habit begins' } as const;
 /** Steps for each grid unit walked, as heard. */
 const STEPS = 2.6;
 /** The habit is said until then, after the rule about his light where that is told. */
@@ -113,6 +115,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
+  const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(watch.seed), createGuardEars(underfoot, watch.seed, houseOf(castle.plan.seed))];
   let view: LanternLight | undefined;
@@ -190,7 +193,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };
     },
-    get others() { return run.guards; },
+    // Whoever has his dinner is at it, until something is the matter.
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;
