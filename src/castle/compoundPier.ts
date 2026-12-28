@@ -5,6 +5,7 @@
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Corner } from './halfWall';
+import { overAbacus } from './heads';
 import { FLOOR } from './measures';
 import type { CastleMaterial, MeshMaker, Place } from './meshData';
 
@@ -90,7 +91,7 @@ function turned(maker: MeshMaker, material: CastleMaterial, [x, y]: Point, [from
 }
 
 /** Which parts of a pillar's height are in one storey: whether its plinth is, and how far it goes down into the ground; and where its capital's top is, if it is. */
-export interface PillarStorey { base: number; hasFoot: boolean; head?: number; sink?: number; /** Its foot is so far down, in a sunken hall. */ drop?: number; /** The storey's own height, if it is not a whole one. */ height?: number }
+export interface PillarStorey { base: number; hasFoot: boolean; head?: number; /** The top of the springer on its abacus, and of any stilt (heads.ts). */ springer?: number; stilt?: number; sink?: number; /** Its foot is so far down, in a sunken hall. */ drop?: number; /** The storey's own height, if it is not a whole one. */ height?: number }
 
 /** A shaft's profile in one storey. */
 function shaftProfile(r: number, { hasFoot, head, height = FLOOR }: PillarStorey): [number, number][] {
@@ -104,13 +105,18 @@ function shaftProfile(r: number, { hasFoot, head, height = FLOOR }: PillarStorey
 }
 
 /** The core's profile in one storey: the plinth, the core itself, and the abacus over all the capitals. */
-function coreProfile({ core, shaft, plinth }: PillarSize, { hasFoot, head, sink = 0, height = FLOOR }: PillarStorey): [number, number][] {
+function coreProfile(size: PillarSize, { hasFoot, head, springer, stilt, sink = 0, height = FLOOR }: PillarStorey): [number, number][] {
+  const { core, plinth } = size;
   const foot: [number, number][] = hasFoot ? [[plinth, -sink], [plinth, PLINTH - 0.05], [plinth - 0.02, PLINTH], [core, PLINTH]] : [[core, 0]];
   if (head === undefined) return [...foot, [core, height]];
-  const reach = core + 0.4 * shaft + shaft + 0.045;
-  // Its top is against the vault, and never seen.
-  return [...foot, [core, head - ABACUS], [reach, head - ABACUS], [reach, head]];
+  const reach = abacusReach(size);
+  // On the abacus, the springer, a little inside its edge, up to where the ribs have come out of it. Its top is against the vault, and never seen.
+  const over = overAbacus({ abacus: head, springer: springer ?? head, stilt }, reach - 0.01, core);
+  return [...foot, [core, head - ABACUS], [reach, head - ABACUS], [reach, head], ...over];
 }
+
+/** How far a pillar's abacus reaches from its middle: over every shaft's capital. */
+export const abacusReach = ({ core, shaft }: PillarSize) => core + 0.4 * shaft + shaft + 0.045;
 
 /**
  * The part of a compound pillar in one corner of a cell, in one storey: its core, its plinth and abacus, and its shafts.

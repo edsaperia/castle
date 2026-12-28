@@ -8,7 +8,7 @@ import { FLOOR, FOOTING, PIER } from '../measures';
 import { footAt } from '../overChannel';
 import { isBuilt, pointKey } from '../storeys';
 import { shapeOfArch } from '../vaultBays';
-import { drawRib, vaultRibs } from '../vaultRibs';
+import { drawRib, vaultRibs, wideHead } from '../vaultRibs';
 import { compoundPier, GREAT_PILLAR, shaftReach, shaftsIn, WIDE_SHAFTS } from '../compoundPier';
 
 export const greatArches = feature({
@@ -106,7 +106,9 @@ function compoundGreatPier(castle: Building, at: Point, foot: number, top: numbe
   }
   if (foot === 0) castle.standOnGround(at);
   const whole = { at, from: 0, to: 2 * Math.PI };
-  compoundPier(castle.outsideAt(at), whole, GREAT_PILLAR, { base: foot, hasFoot: true, head: top - foot, sink: depth }, shaftsIn(whole, WIDE_SHAFTS, top - foot));
+  // Under the feet of the ribs, which start on its shafts at the springing.
+  const head = wideHead(top);
+  compoundPier(castle.outsideAt(at), whole, GREAT_PILLAR, { base: foot, hasFoot: true, head: head.abacus - foot, springer: head.springer - foot, sink: depth }, shaftsIn(whole, WIDE_SHAFTS, head.abacus - foot));
   return true;
 }
 

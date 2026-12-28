@@ -3,6 +3,7 @@
 // a little under it.
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import { H, type Point } from '../grid/grid';
+import { headUnder, type Head } from './heads';
 import { HALF_BAND, heightOver, type Facet, type Rows } from './greatVaults';
 import type { MeshMaker, Place } from './meshData';
 import { pointKey, type Storeys } from './storeys';
@@ -10,6 +11,9 @@ import { shapeOfHall } from './vaultBays';
 
 /** How broad and how deep a wide vault's ribs are. */
 export const WIDE_RIB = { half: 0.06, deep: 0.09 };
+
+/** The head of a pillar under a wide vault whose ribs start on it at a springing (heads.ts). */
+export const wideHead = (springing: number): Head => headUnder([{ under: springing - WIDE_RIB.deep, top: springing }], springing);
 
 /** A rib, as places along its top, which lies against the vault. */
 export interface VaultRib { kind: 'crease' | 'arch'; line: Place[] }
