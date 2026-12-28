@@ -483,7 +483,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
-  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain' };
+  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain', mill: 'plain' };
   function useOf(room: Room): Use {
     const asked = room.purpose && ASKED_USES[room.purpose];
     if (asked) return asked;
@@ -646,7 +646,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
-  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower' };
+  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower', mill: 'store room' };
   for (const room of plan.rooms) {
     const purpose = room.purpose && OF_PURPOSE[room.purpose];
     if (purpose && !apart.has(room.id)) furnishChamber(room, purpose);

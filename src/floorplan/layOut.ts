@@ -54,6 +54,8 @@ const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
 const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: number }>> = {
   'great hall': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)], high: 3 },
   // One storey, with the hall over it (`OVER`).
+  // On the bank, with a wall on the water (`openRiverBefore`).
+  mill: { shapes: [rect(3, 3), rect(2, 3), rect(3, 2), rect(2, 2)], high: 1 },
   'great kitchen': { shapes: [rect(3, 4), rect(4, 3), rect(3, 3), rect(2, 4), rect(4, 2), rect(2, 3), rect(3, 2)], high: 1 },
   // Its corners are octagons, which rise as turrets.
   'great tower': { shapes: [{ ...rect(3, 3), octagons: [[0, 0], [0, 2], [2, 0], [2, 2]] }], high: Infinity },
@@ -686,6 +688,29 @@ export class LayoutMaker {
   }
 
   /**
+   * The river before a room on its bank, where a mill's wheel can turn: three cells along the bank and two out, with
+   * nothing over them. The room has the floor behind the middle one, two cells deep for the stones and the hoist, and
+   * beside it for the hand wheel; and no octagon beside cuts the wall between. The place that costs the least of what
+   * was to be built there, and the two cells that are to stay whole squares.
+   */
+  private openRiverBefore(cells: readonly number[]): { river: number[]; whole: number[] } | null {
+    const { building, lattice } = this;
+    const own = new Set(cells);
+    let best: { river: number[]; whole: number[]; cost: number } | null = null;
+    for (const cell of cells) {
+      const [a, b] = [lattice.a(cell), lattice.b(cell)];
+      const out = -Math.sign(a);
+      if (Math.abs(a) !== CHANNEL_REACH + 1 || !own.has(lattice.at(a - out, b)) || ![b - 1, b + 1].some((beside) => own.has(lattice.at(a, beside)))) continue;
+      const river = [1, 2].flatMap((far) => [-1, 0, 1].map((aside) => lattice.at(a + out * far, b + aside)));
+      const whole = [cell, lattice.at(a + out, b)];
+      if (!building.canStayOpen(river) || !whole.every((one) => building.canStaySquare(one))) continue;
+      const cost = river.filter((one) => building.isRoomy(2, one)).length;
+      if (!best || cost < best.cost) best = { river, whole, cost };
+    }
+    return best;
+  }
+
+  /**
    * The same for a stop of a critical route: the largest of the shapes for its purpose that has a place near enough. A
    * chapel in a castle that was asked for no route is only a wish: with no place for a good one, this says so, and it is a room like any other.
    */
@@ -716,6 +741,7 @@ export class LayoutMaker {
     const cookedIn = purpose === 'great hall' ? this.topology.places.find(({ id, floor: on }) => this.featureOf.get(id) === 'great kitchen' && on === floor - 1)?.id : undefined;
     const kitchen = new Set(cookedIn !== undefined && this.placeRooms.has(cookedIn) ? building.rooms[this.placeRooms.get(cookedIn)!].cells : []);
     const over = (cells: readonly number[]) => cells.filter((cell) => kitchen.has(cell)).length;
+    const isMill = this.featureOf.get(place) === 'mill';
     const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
     for (const [group, floorsHigh, least = 0] of [...(kitchen.size ? OVER_KITCHEN.flatMap((some) => [OVER, 2].map((cells) => [some, high, cells] as const)) : []), ...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? (high > 1 || (this.seenFromAbove.has(place) && floor < this.floors) ? [2, 1] : [1]).flatMap((storeys) => blocks.map((block) => [block, storeys] as const)) : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
@@ -731,8 +757,11 @@ export class LayoutMaker {
           const raised = cells.filter((cell) => !building.isRoomy(floor, cell)).length;
           const walk = walks.reduce((sum, steps) => sum + Math.min(...cells.map((cell) => steps[cell])), 0);
           if (walk === Infinity) continue;
+          // What was to stand over the river there is given up for it.
+          const river = isMill ? this.openRiverBefore(cells) : null;
+          if (isMill && !river) continue;
           const isByCourt = BY_COURT.has(purpose) && cells.some((cell) => lattice.neighbours[cell].some((n) => n >= 0 && building.isFree(floor, n) && !building.curtain[n] && !building.isRoomy(floor, n)));
-          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) - (isBeside(cells) ? TO_LOOK_DOWN : 0) + (isFromAbove ? 12 * Math.max(0, 3 - this.openSides(floor, cells)) : 0) + 1.5 * this.request.rng();
+          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) - (isBeside(cells) ? TO_LOOK_DOWN : 0) + (isFromAbove ? 12 * Math.max(0, 3 - this.openSides(floor, cells)) : 0) + (river ? river.river.filter((cell) => building.isRoomy(2, cell)).length : 0) + 1.5 * this.request.rng();
           if (best && score >= best.score) continue;
           if (cells.every(allowed) && this.leavesSpace(cells, floor, corridors)) best = { score, shape, cells, anchor, floorsHigh };
         }
@@ -744,6 +773,11 @@ export class LayoutMaker {
       return false;
     }
     if (!best) throw new DeadEnd(`no space for the ${purpose}`);
+    if (isMill) {
+      const { river, whole } = this.openRiverBefore(best.cells)!;
+      building.keepOpen(river);
+      for (const cell of whole) building.addSquare(cell);
+    }
     this.put(best.shape, best.cells, best.anchor, 'destinationRoom', floor, best.floorsHigh, place);
     if (blocks.some((block) => block.includes(best.shape))) for (const cell of best.cells) building.addSquare(cell);
     if (purpose !== 'chapel') return true;
