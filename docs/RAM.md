@@ -6,11 +6,11 @@ A minigame (`src/minigames/ram/`, `?minigame=ram&round=1..5`), and the first str
 
 ## The rules (`ram.ts`)
 
-- It takes 2 to 5 **blows**. Red spots over it show how hard the next has to be, from two to four; gold ones over her show how hard hers is.
-- **Just as many** spots, and it gives, with hardly a sound. **Fewer**, and it holds. **More**, and it gives too, but loudly.
-- From round 3 the red spots are not to be seen until she has **knocked**: a tap, which costs nothing and tells how hard. Each blow has to be knocked for anew.
+- It takes 2 to 5 **blows**. Red spots over it show how hard the next has to be, from two to four; gold ones over her show how hard hers is. They turn gold too when hers is just as hard, and red again once it is harder.
+- **Just as many** spots, and it gives, with hardly a sound. **Fewer**, and it holds. **More**, and it gives too, but loudly, and she sits and sees stars for two and a half seconds: longer than a knock takes, so that going at it as hard as she can each time is the slow way.
+- From round 3 the red spots are not to be seen until she has **knocked**: a tap, which costs nothing and tells how hard. Each blow has to be knocked for anew. In those rounds four spots are right for one blow at most, and never for the last.
 - Wound right up, she can't hold it for ever: after about a second her paws slip.
-- Each blow leaves its mark. The wall comes down from the top, so that the room beyond is seen over it; the door stands a little further ajar. The last blow takes her through.
+- Each blow leaves its mark. The wall comes down from the top, so that the room beyond is seen over it; the door stands a good deal further ajar. The last blow takes her through.
 
 | Round | Blows | Has to be knocked for | Par |
 |---|---|---|---|

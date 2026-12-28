@@ -25,9 +25,13 @@ export const RAM: Readonly<Record<Round, RamRound>> = {
 /** Held for so long, in seconds, her paws slip: about a second after she is wound right up. And she is off them for so long. */
 export const HOLDS = WINDS[HARDEST - 1] + 1.1;
 export const DOWN = 0.7;
+/** Harder than it needed, she sees stars: off her paws for so long, which is longer than a knock takes. */
+export const STARS = 2.6;
 /** From letting go to the blow, the gentlest and the hardest; and from the blow until she is back and can go again. */
 export const RUNS = { gentle: 0.42, hard: 0.24 } as const;
 export const BACK = 0.55;
+/** A knock takes so long, there and back. */
+export const KNOCK = { runs: 0.3, back: 0.25 } as const;
 /** She stands proud beyond it for so long before it is over. */
 export const PROUD = 2.2;
 
@@ -38,7 +42,7 @@ export const STRIKES = metres(0.62);
 export const LANE = metres(3);
 /** A way is walled up, or a door hung, no narrower than this. */
 export const WIDE = { least: metres(0.95), most: metres(2.2) } as const;
-/** A jammed door gives so far at each blow but the last, and then swings wide, in radians. */
-export const DOOR = { gives: 0.09, opens: (88 * Math.PI) / 180, swings: 0.5, thick: metres(0.12) } as const;
+/** A jammed door gives so far in all before the last blow, and then swings wide, in radians. */
+export const DOOR = { gives: 0.6, opens: (88 * Math.PI) / 180, swings: 0.5, thick: metres(0.12) } as const;
 /** The stones of a blow are down so long after it. */
 export const FALLS = 0.7;

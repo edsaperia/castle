@@ -40,6 +40,17 @@ describe('the ram', () => {
     const loud = startRam(1, [1, 2, 3, 4, 5, 6, 7, 8].find((seed) => needsOf(1, seed)[0] === 3)!);
     blow(loud, upTo(4));
     expect(loud).toMatchObject({ given: 1, clean: 0, noises: 1 });
+    expect(loud.isDown).toBe(true);
+    expect(saysNow(loud)).toContain('stars');
+  });
+
+  it('is slower gone at as hard as she can each time than knocked for', () => {
+    for (const round of [3, 4, 5] as const) for (const seed of [1, 2, 3, 4, 5]) {
+      const [careful, hard] = [play(startRam(round, seed), 0.15), startRam(round, seed)];
+      for (let k = 0; k < 60 * 120 && !hard.result; k++) tick(hard, { isHeld: hard.runs === undefined && !hard.isDown && (hard.wound === undefined ? k % 2 === 0 : hard.force < 4) });
+      expect(hard.took, `round ${round}, seed ${seed}: ${careful.took.toFixed(1)} s`).toBeGreaterThan(careful.took);
+      expect(hard.noises).toBeGreaterThan(0);
+    }
   });
 
   it('tells how hard from round 3 on only once she has knocked, which costs nothing, for each blow anew', () => {

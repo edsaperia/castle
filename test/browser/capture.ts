@@ -111,7 +111,7 @@ for (const isBonked of [true, false]) {
   if (isBonked) await picture('free');
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
-  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. Up behind him, and bonk.`), their(THANKS[who])];
+  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. So ${NAMES[rescuer]} comes up behind him, and bonk.`), their(THANKS[who])];
   // The picture cuts by way of the plan, bent (#286), and the cut's own words are said over it: nothing else comes between.
   assert.ok(cry >= 0 && task > cry, `the cry, and then the task: ${JSON.stringify(heard)}`);
   assert.deepEqual(heard.slice(cry + 1, task), [`Meanwhile, ${NAMES[rescuer]}…`]);

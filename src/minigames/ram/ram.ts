@@ -1,10 +1,10 @@
 // Dog's ram played, tick by tick, as plain numbers, so that a script can play it (docs/RAM.md): something shuts a doorway,
 // and she winds up, lets go and runs at it. Each blow has to be just so hard: a softer one does nothing, a harder one does
-// as well but is heard. After the last there is a way, and there is one from then on.
+// as well, but is heard, and leaves her seeing stars. After the last there is a way, and there is one from then on.
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import { createWind } from '../windUp';
-import { BACK, DOWN, HARDEST, HOLDS, PROUD, RAM, RUNS, type Force } from './measures';
+import { BACK, DOWN, HARDEST, HOLDS, KNOCK, PROUD, RAM, RUNS, STARS, type Force } from './measures';
 
 export type RamKind = 'winds' | 'wound up' | 'goes' | 'knocks' | 'holds' | 'gives' | 'loud' | 'through' | 'slips' | 'done';
 
@@ -23,6 +23,8 @@ export interface RamRun {
   /** On her way back from it: from 0 to 1, and how hard she struck. */
   readonly back: number | undefined;
   readonly isDown: boolean;
+  /** Down for having gone at it too hard, and not for holding on too long. */
+  readonly seesStars: boolean;
   /** When each blow that told did, in seconds into the run. */
   readonly blows: readonly number[];
   readonly throughAt: number | undefined;
@@ -44,7 +46,9 @@ export function needsOf(round: Round, seed: number): Force[] {
   const rng = createRng((seed * 3571 + round * 97) ^ 0x2d1);
   const needs: Force[] = [];
   while (needs.length < RAM[round].blows) {
-    const others = ([2, 3, 4] as const).filter((one) => one !== needs.at(-1));
+    // Where it has to be knocked for, all she has is seldom right: once at most, and never for the last.
+    const isSeldom = RAM[round].isHidden && (needs.includes(4) || needs.length === RAM[round].blows - 1);
+    const others = ([2, 3, 4] as const).filter((one) => one !== needs.at(-1) && !(isSeldom && one === 4));
     needs.push(others[Math.floor(rng() * others.length)]);
   }
   return needs;
@@ -72,7 +76,10 @@ export function startRam(round: Round, seed: number): RamRun {
     happenings.push({ kind, number: number++, at: time });
     if (happenings.length > MOST_KEPT) happenings.shift();
   };
-  const lasts = () => RUNS.gentle + ((RUNS.hard - RUNS.gentle) * (struck - 1)) / (HARDEST - 1);
+  /** Whether she only knocks. */
+  let isKnock = false;
+  const lasts = () => (isKnock ? KNOCK.runs : RUNS.gentle + ((RUNS.hard - RUNS.gentle) * (struck - 1)) / (HARDEST - 1));
+  const goesBack = () => (isKnock ? KNOCK.back : BACK);
 
   function strike() {
     const need = needs[given];
@@ -95,7 +102,10 @@ export function startRam(round: Round, seed: number): RamRun {
       noises++;
       tell('loud');
     }
-    if (given < needs.length) tell('gives');
+    if (given < needs.length) {
+      tell('gives');
+      if (struck > need) [mustLetGo, downTill] = [true, time + BACK + STARS];
+    }
     else {
       throughAt = time;
       tell('through');
@@ -109,8 +119,9 @@ export function startRam(round: Round, seed: number): RamRun {
     get wound() { return wind.wound; },
     get force() { return wind.wound === undefined ? struck : wind.force; },
     get runs() { return wentAt === undefined ? undefined : Math.min(1, (time - wentAt) / lasts()); },
-    get back() { return hitAt === undefined || throughAt !== undefined ? undefined : Math.min(1, (time - hitAt) / BACK); },
+    get back() { return hitAt === undefined || throughAt !== undefined ? undefined : Math.min(1, (time - hitAt) / goesBack()); },
     get isDown() { return time < downTill; },
+    get seesStars() { return time < downTill && happenings.filter(({ kind }) => kind === 'loud' || kind === 'slips').at(-1)?.kind === 'loud'; },
     get blows() { return blows; },
     get throughAt() { return throughAt; },
     get clean() { return clean; },
@@ -136,7 +147,7 @@ export function startRam(round: Round, seed: number): RamRun {
         return;
       }
       if (hitAt !== undefined) {
-        if (time - hitAt < BACK) return;
+        if (time - hitAt < goesBack()) return;
         hitAt = undefined;
       }
       if (time < downTill) return;
@@ -149,6 +160,7 @@ export function startRam(round: Round, seed: number): RamRun {
       }
       if (!asked.isHeld) {
         struck = wind.force;
+        isKnock = struck === 1 && !isShown;
         wentAt = time;
         wind.stop();
         tell('goes');

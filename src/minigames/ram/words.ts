@@ -16,17 +16,18 @@ export const INTROS: Readonly<Record<Shut, string>> = {
 };
 export const taskOf = (run: RamRun, shut: Shut): string => (run.throughAt !== undefined ? 'A way through, for all of us.' : shut === 'stones' ? 'Break through the wall.' : 'Shoulder the door open.');
 
-export function saysNow({ happenings, time, need, given, wound, throughAt, isDown }: RamRun): string | undefined {
+export function saysNow({ happenings, time, need, given, wound, throughAt, isDown, seesStars, force }: RamRun): string | undefined {
   if (throughAt !== undefined) return 'Good dog.';
   const just = (kind: RamKind) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  if (seesStars) return 'Too hard: it’s loud, and she sees stars. Only as many as it has.';
   if (isDown) return 'Her paws slipped: she can’t hold it for ever.';
   if (wound === undefined) {
     if (just('holds')) return 'Not hard enough. Fill as many spots as it has.';
-    if (just('loud')) return 'Harder than it needed, and louder.';
     if (just('gives')) return 'It gives!';
   }
-  if (need === undefined) return given === 0 ? 'Knock first: tap, and it tells how hard.' : 'Knock again: this one is different.';
-  if (given === 0 && !happenings.some(({ kind }) => kind === 'goes' && need === undefined)) return `Hold to wind up, and let go at ${NUMBERS[need]}.`;
+  if (wound !== undefined && need !== undefined && force > need) return 'Too much!';
+  if (need === undefined) return given === 0 ? 'Knock first: tap, and it tells how hard.' : 'Knock again: what’s left is different.';
+  if (given === 0 && !happenings.some(({ kind }) => kind === 'goes' && need === undefined)) return `Hold to wind up, and let go at ${NUMBERS[need]} spots.`;
   return undefined;
 }
 

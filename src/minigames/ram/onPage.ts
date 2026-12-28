@@ -47,7 +47,7 @@ export function ramming(place: RamPlace, run: RamRun, shut: Shut, standing?: Sta
       return {
         ...spot(), standing: true, vy: 0,
         doing: throughAt !== undefined ? { feels: 'delighted' as const, play: time - throughAt < RUNS_ON ? 'run' : 'proud' }
-          : isDown ? { feels: 'afraid' as const, play: 'sit' }
+          : isDown && back === undefined ? { feels: 'afraid' as const, play: 'sit' }
           : wound !== undefined ? { feels: 'straining' as const, play: 'run' }
           : runs !== undefined ? { feels: 'straining' as const, play: 'lean on it' }
           : { feels: back !== undefined ? 'straining' as const : 'alert' as const },

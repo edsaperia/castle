@@ -29,6 +29,7 @@ const { isMouses, by, who } = await checks<{ isMouses: boolean; by: number; who:
 assert.equal(isMouses, true);
 assert.equal(await checks('checks.heist.clock.beat'), by);
 assert.equal(await checks('checks.fox().animal'), 'mouse');
+assert.equal(await checks('checks.heist.doors.length'), 1, 'the castle is told of the door, to draw it');
 await picture('before');
 await page.keyboard.down('KeyW');
 await until('checks.minigames.isPlaying');

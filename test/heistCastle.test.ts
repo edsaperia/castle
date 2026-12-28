@@ -241,7 +241,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
   });
 
   /** Walks along a way of the graph as the player does, and says how many seconds it took. */
-  function follow({ path }: PlanRoute, name: string, last: readonly { x: number; y: number }[] = []): number {
+  function follow({ path, stretches = [] }: PlanRoute, name: string, last: readonly { x: number; y: number }[] = []): number {
     const [first] = path;
     const high = Number.isNaN(graph.height[first]) ? (graph.floor[first] - 1) * 2 : graph.height[first];
     let player = placePlayer(graph.x[first], high + 0.05, -graph.y[first], 0);
@@ -251,7 +251,12 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
       player = done.player;
       ticks += done.ticks;
     };
-    for (const id of path) go(graph.x[id], -graph.y[id], 0.15);
+    path.forEach((id, i) => {
+      // Along a passage one goes by its own minigame, and is put down at its other end.
+      const by = stretches.find(({ passage, from, to }) => passage !== undefined && i > from && i <= to);
+      if (by && i === by.to) player = placePlayer(graph.x[id], graph.height[id] + 0.05, -graph.y[id], 0);
+      if (!by) go(graph.x[id], -graph.y[id], 0.15);
+    });
     // Round a table if need be, to where the thing is in reach.
     for (const { x, y } of last) go(x, -y, 0.06);
     return ticks / TICKS_PER_SECOND;
@@ -274,13 +279,15 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
 
   it('can be left after any round by each of the crew once, the one played first, each by a way that can be walked', () => {
     const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed) };
+    let ways = 0;
     for (const round of [1, 2, 3]) {
       const last = told.plan.beats.filter((one) => one.round === round).at(-1)!;
       const outs = leavingBeats(told.plan, round, last.who, guide, 23);
       // Each who has left their way out; one who stands at it still is out with no beat.
       const moved = (who: string) => told.plan.waysOut!.filter((one) => one.who === who && one.round <= round).at(-1)!.route.length >= 1;
       expect(outs.map(({ who }) => who)).toEqual([...new Set([last.who, ...told.plan.crew])].filter(moved));
-      expect(outs.length).toBeGreaterThan(0);
+      // None at all where what they came for was in the room of the very window: then they are out at once.
+      ways += outs.length;
       for (const out of outs) {
         expect(out.kind).toBe('out');
         expect(out.round).toBe(round + 1);
@@ -288,6 +295,7 @@ describe.each(CASTLES)('the heist in a castle %s', (_, recipe, seed) => {
         expect(follow(out.route, `${out.who} out after round ${round}`), `${out.who} out after round ${round}`).toBeLessThanOrEqual(out.target);
       }
     }
+    expect(ways).toBeGreaterThan(0);
   });
 
   it('is left, blown before anyone has gone anywhere, by each from where they started: none who came in the way they leave', () => {
