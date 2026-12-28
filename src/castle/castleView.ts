@@ -40,7 +40,7 @@ import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
 import { coverWithLid } from './lid';
-import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
+import { facingOf, looksOut, Sightlines, sightlinesOf, type OuterDoor, type Sight } from './sight';
 
 /** Nearer than the player's side ever is to a wall. */
 const NEAREST = 0.04;
@@ -320,7 +320,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep === 'by day');
       toFree.push(sheet, glass.inside, glass.outside);
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
-      const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen, isClear }) => isOpen || isClear), dressed.peeps);
+      const sightlines = sightlinesOf(dressed);
       const rooms = new Map([...dressed.rooms.keys()].map((id) => [id, new THREE.Group()]));
       const sheets = darkDoors(sightlines.doors, darkMaterial);
       const stone = createStoneView(dressed.rooms, [...dressed.outside, stoneOnLand].flat(), (name) => (name === 'Stained glass' || name === 'Stained glass from outside' ? own[name] : materials.get(name)));

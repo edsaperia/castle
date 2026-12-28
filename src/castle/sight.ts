@@ -121,6 +121,10 @@ function clip(a: Point, b: Point, right: Point | null, left: Point | null): [Poi
   return cross(a, b) > 1e-9 ? [a, b] : null;
 }
 
+/** What can be seen from where in a dressed castle, as the game sees it: through its open windows, its clear ones and its stairs' openings. */
+export const sightlinesOf = ({ storeys, windows, peeps }: { storeys: Storeys; windows: readonly CastleWindow[]; peeps: readonly Peep[] }) =>
+  new Sightlines(storeys, windows.filter(({ isOpen, isClear }) => isOpen || isClear), peeps);
+
 export class Sightlines {
   readonly doors: readonly OuterDoor[];
   /** Where each of `doors` is. */

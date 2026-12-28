@@ -2,6 +2,7 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
+import { NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
 import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
@@ -45,7 +46,7 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | 'Stone beast';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | 'Stone beast' | NicheThing;
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -868,22 +869,36 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const octagon = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
     add({ kind: 'Stair runner', width: 1, length: 1, version: 0, stair: { octagon, landing: landingOf(plan, bottom.floor, cell) } }, room, [...cell.centre, baseOf(bottom.floor)], 0);
   }
-  // In each niche of a spiral stair, the house's shield or its beast in stone, by turns as the seed has it (#213).
+  // In each niche of a spiral stair, one thing (#213): mostly a candle or an oil lamp, which light the steps before them,
+  // else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
+  // and the shield is in at most one of any four.
+  const inNiches = new Map<string, NicheKind[]>();
   for (const { room: id, cell: own, side: i, floor, foot, width } of niches) {
     const room = plan.rooms.find((one) => one.id === id);
     if (!room) continue;
     const side = storeys.cells.get(own)!.sides[i];
     const [nx, ny] = leftOf(direction(side.from, side.to));
+    const facing = Math.atan2(ny, nx);
     // Against the niche's back, at the middle of the wall.
     const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * 0.01, (side.from[1] + side.to[1]) / 2 + ny * 0.01];
-    if (ownHouse && chance(`niche ${id} ${floor} ${i}`) < NICHE_BEASTS) {
+    const before = inNiches.get(id) ?? [];
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined);
+    inNiches.set(id, [...before, kind]);
+    const base = foot + NICHE_FOOT;
+    if (kind === 'Stone beast') {
       const size = width - 0.12;
-      add({ kind: 'Stone beast', width: size, length: size, version: 0 }, room, [...middle, foot + NICHE_SHIELD_FOOT], Math.atan2(ny, nx));
-      continue;
+      add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);
+    } else if (kind === 'Shield') {
+      const display: Display = { kind: 'Shield', shield: 'Heater shield' };
+      const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
+      if (fit) add({ kind, width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
+    } else {
+      add({ kind, width: 0.2, length: 0.2, version: 0 }, room, [...middle, base], facing);
+      if (kind === 'Niche candle' || kind === 'Oil lamp') {
+        const out = NICHE_THING.out + 0.05;
+        candles.push({ room: id, light: [middle[0] + nx * out, middle[1] + ny * out, base + (kind === 'Oil lamp' ? NICHE_THING.lampFlame : NICHE_THING.candleFlame) + 0.05], ...NICHE_LIGHT });
+      }
     }
-    const display: Display = { kind: 'Shield', shield: 'Heater shield' };
-    const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
-    if (fit) add({ kind: 'Shield', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, foot + NICHE_SHIELD_FOOT], Math.atan2(ny, nx));
   }
 
   // In a sunken hall all that is in its ground storey goes down with its floor.
@@ -893,9 +908,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }
 
-/** What is in a spiral stair's niche stands so high over its sill; and so many of them have the house's beast in stone, the rest its shield. */
-const NICHE_SHIELD_FOOT = 0.12;
-const NICHE_BEASTS = 0.5;
+/** What is in a spiral stair's niche stands so high over its sill; and how strong and far its light, if it burns. */
+const NICHE_FOOT = 0.12;
+const NICHE_LIGHT = { strength: 0.6, reach: 4 };
+
 
 /** So many portraits make a room a portrait gallery (`src/heist/places.ts`). */
 const FEWER_THAN_GALLERY = 5;

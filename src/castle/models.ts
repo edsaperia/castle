@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { stairRunner } from '../props/stairRunner';
 import { stoneBeast } from '../props/stoneBeast';
+import { nicheThing } from '../props/nicheThings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FurnitureKind } from '../furnitureFitting';
 import type { MaterialLibrary } from '../materials/library';
@@ -85,6 +86,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   }
   switch (kind) {
     // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
+    case 'Niche candle': case 'Oil lamp': case 'Carved head': case 'Jug': return nicheThing(library, kind);
     case 'Stone beast': return livery ? stoneBeast(library, livery, width) : undefined;
     case 'Stair runner': return stair ? stairRunner(library, { ...stair, ...(livery && { livery }) }) : undefined;
     case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1, ...(livery && { livery }) });
