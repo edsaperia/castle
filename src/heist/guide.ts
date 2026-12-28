@@ -104,6 +104,8 @@ const HESITANT = [4, 10];
 const LONGEST = 110;
 /** Another way out is nearer by so much at least, in grid units, to be told of. */
 const NEARER = 0.5;
+/** Nobody tells left from right of two ways out so near to one line, in radians. */
+const IN_LINE = 0.05;
 /** Of a way out that is straight on and round a corner: `wayOut` begins its line with that. */
 const ONWARDS = ' straight on, round the corner';
 /** Within this, in grid units, of the door into a room, its way out is just inside. */
@@ -481,7 +483,9 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
     return tell(nearer.length > 1 ? 'farthest ' : nearer.length ? 'farther ' : '', where, false, nearer.every((one) => (one.to ? nameOf(one) : 'door') === what) ? what : 'way out');
   }
   // Two or three straight ahead, or as far off as each other, by hand; and else the nearest first, as one comes to them.
-  const isByHand = beside.length < 3 && (side === 'straight' || beside.some((one) => Math.abs(awayTo(one) - awayTo(exit)) < AS_FAR));
+  // Two in one line from here, behind one corner, are neither to the left of the other: both were "the left-hand door".
+  const isInLine = beside.some((one) => Math.abs(bearing(from, from.facing, aims.get(one)!) - bearing(from, from.facing, aims.get(exit)!)) < IN_LINE && Math.abs(bearing(from, from.facing, one) - bearing(from, from.facing, exit)) < IN_LINE);
+  const isByHand = !isInLine && beside.length < 3 && (side === 'straight' || beside.some((one) => Math.abs(awayTo(one) - awayTo(exit)) < AS_FAR));
   const place = (one: Exit) => (isByHand ? -bearing(from, from.facing, aims.get(one)!) : awayTo(one));
   const inOrder = [exit, ...beside].sort((a, b) => place(a) - place(b) || bearing(from, from.facing, b) - bearing(from, from.facing, a));
   const nth = inOrder.indexOf(exit);
@@ -643,11 +647,21 @@ export function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | unde
     // The nearest that there is a way from: a table or a bed can cut one off, that a player is right beside.
     for (const from of anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))) {
       const route = (guide.onward ?? ((at, by = graph) => routeTo(by, at, [end])))(from, graph);
-      if (route) return segmentsOf(graph, route);
+      if (route) return fromFloor(guide, segmentsOf(graph, route), spot);
     }
     return undefined;
   };
   return over(guide.graph) ?? (guide.graph.stoodOn?.length ? over(withStoodOn(guide.graph)) : undefined);
+}
+
+/**
+ * A way that begins on a stair begins on the floor they are on there. A graph's places on a stair have the floor that it is left
+ * on: a fox who had climbed in at a stair's window a floor over that was told "On to the next room", and no way down (#429).
+ */
+function fromFloor(guide: Guide, segments: Segment[], spot: Spot): Segment[] {
+  const [first, ...rest] = segments;
+  if (!first || first.room !== spot.room || first.by || !isStair(guide.names, first.room) || first.floor !== first.out || spot.floor === first.out) return segments;
+  return [{ ...first, floor: spot.floor }, ...rest];
 }
 
 /**
@@ -656,7 +670,7 @@ export function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | unde
  */
 export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, route: PlanRoute, act: string, spot: Spot, seconds: number): { state: Guiding; cues: Cue[] } {
   const cues: Cue[] = [];
-  const own = state?.beat === beat ? undefined : segmentsOf(guide.graph, route);
+  const own = state?.beat === beat ? undefined : fromFloor(guide, segmentsOf(guide.graph, route), spot);
   // Begun, or begun again after a minigame, from where they stand, which need not be where the way begins.
   const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? wayFrom(guide, spot, route.path.at(-1)!) ?? own.slice(Math.max(0, own.findIndex(({ room }) => room === spot.room))) : own;
   let now: Guiding = !begun ? state! : {

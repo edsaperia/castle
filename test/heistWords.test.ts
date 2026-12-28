@@ -21,16 +21,18 @@ let thingsTold = 0;
 let turnedAbout = 0;
 let onTheWay = 0;
 let onwards = 0;
-afterAll(() => expect(onwards).toBeGreaterThan(0));
+let begunOnStairs = 0;
+afterAll(() => expect(begunOnStairs, "begun on stairs").toBeGreaterThan(0));
+afterAll(() => expect(onwards, "onwards").toBeGreaterThan(0));
 let farther = 0;
-afterAll(() => expect(farther).toBeGreaterThan(0));
-afterAll(() => expect(onTheWay).toBeGreaterThan(0));
-afterAll(() => expect(turnedAbout).toBeGreaterThan(3));
-afterAll(() => expect(thingsTold).toBeGreaterThan(0));
+afterAll(() => expect(farther, "farther").toBeGreaterThan(0));
+afterAll(() => expect(onTheWay, "onTheWay").toBeGreaterThan(0));
+afterAll(() => expect(turnedAbout, "turnedAbout").toBeGreaterThan(3));
+afterAll(() => expect(thingsTold, "thingsTold").toBeGreaterThan(0));
 
 const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 
-describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) => {
+describe.each([5, 103, 104, 108])('the words of the ways of castle %i', (seed) => {
   let [dressed, graph, level, plan, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide];
   // A step in each hook.
   dressedInHooks(settle({}, seed), seed, true, (own) => { dressed = own; });
@@ -343,6 +345,23 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
     expect(back).toBeGreaterThan(3);
     expect(strayed).toBeGreaterThan(0);
+  });
+
+  it('send whoever begins on a stair, on another floor than the way leaves it on, up or down it first', () => {
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const next = segmentsOf(graph, route)[i + 1];
+      if (!segment.room.startsWith('stairTower') || segment.out === segment.floor || !next) continue;
+      // The way from the last of its places, which has the floor that it is left on, and they are where they got on to it.
+      const last = route.path.length - 1 - [...route.path].reverse().findIndex((id) => graph.room[id] === segment.room);
+      const rest = { ...route, path: route.path.slice(last) };
+      const [x, y] = [graph.x[route.path[last]], graph.y[route.path[last]]];
+      const { words } = guideOn(guide, undefined, 0, rest, 'look', { room: segment.room, floor: segment.floor, x, y, yaw: 0, height: (segment.floor - 1) * 2 }, 0.1).state;
+      const begins = segmentsOf(graph, rest)[0];
+      if (begins.room !== segment.room || begins.out !== segment.out) continue;
+      begunOnStairs++;
+      expect(words).not.toMatch(/to the next room/);
+      expect(words).toMatch(new RegExp(`^${segment.out > segment.floor ? 'Up' : 'Down'} .*to the ${floorName(segment.out)}`));
+    }
   });
 
   it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {
