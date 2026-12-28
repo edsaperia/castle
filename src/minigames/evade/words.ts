@@ -14,7 +14,8 @@ export interface Sight { readonly words: string; readonly x: number; readonly y:
 /** Where the way out is for somebody who looks along `yaw`, in the heist's own words. */
 export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number; yaw: number }): string {
   const side = turnBetween(yaw, yawTowards({ x, y: 0, z }, exit));
-  return Math.abs(side) < 0.6 ? 'ahead' : Math.abs(side) > 2.4 ? 'behind you' : side > 0 ? 'on your left' : 'on your right';
+  const to = side > 0 ? 'on your left' : 'on your right';
+  return Math.abs(side) < 0.3 ? 'straight ahead' : Math.abs(side) < 0.85 ? `ahead ${to}` : Math.abs(side) > 2.4 ? 'behind you' : to;
 }
 
 /** The task. `to` is what lies beyond the way out, by name, `by` what is beside it, and `where` the way out is for them now. */
@@ -50,7 +51,7 @@ export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who ===
 
 /** Of the castle's clock: that it is about to strike, for so long before; and that it does. */
 const BEFORE = 4;
-export const STRIKES = { soon: 'The clock is about to strike.', now: 'It’s striking. Nobody hears a thing.' } as const;
+export const STRIKES = { soon: 'The clock is about to strike. He won’t hear you run.', now: 'It’s striking. Run, but mind his light.' } as const;
 
 /** What the castle's clock does, if it has one: whether it is striking, and in how many seconds it will. */
 export interface Bells { readonly isStriking: boolean; readonly until?: number }

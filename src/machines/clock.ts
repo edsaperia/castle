@@ -31,11 +31,11 @@ export function strikes(run: MachineRun): (seconds: number) => void {
   };
 }
 
-/** Puts a clock on so that it strikes the next hour in so many seconds, or leaves it, if that is nearer already. */
+/** Puts a clock on so that it strikes the third quarter in so many seconds: six strokes, which hide a noise for some 5½ s. If it is nearer to it already, it is left. */
 export function hastenTo(run: MachineRun, seconds: number): void {
   if (run.stateOf('hands') !== 'going') return;
   const hour = run.movedOf('hands');
-  run.put('hands', Math.max(hour, Math.floor(hour) + 1 - seconds / HOUR));
+  run.put('hands', Math.max(hour, Math.floor(hour + 0.25) + 0.75 - seconds / HOUR));
 }
 
 /** Seconds until a clock begins to strike, or undefined while it stands still. */

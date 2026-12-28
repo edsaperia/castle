@@ -10,6 +10,7 @@ import { facing, yawTowards, type HowLit } from '../../guards/senses';
 import { howLitIn } from '../../guards/howLit';
 import { createGuardEars } from '../../guards/sounds';
 import { houseOf } from '../../houses';
+import { heistInPlay } from '../../heist/live';
 import { called, marksOf, nameRooms } from '../../heist/places';
 import { createFollowCamera } from '../../player/followCamera';
 import { CROUCH_DROP, EYE_HEIGHT } from '../../player/measures';
@@ -31,7 +32,7 @@ import { besideOf, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, task
 const STEPS = 2.6;
 /** The habit is said until then, after the rule about his light where that is told. */
 const HABIT = 12;
-const SAID_ANEW = 1;
+const SAID_ANEW = 0.5;
 /** A room is dark that has less light than this on the whole. That is looked at so often, in seconds, and said for so long, once in a castle. */
 const DARK = { under: 0.3, looked: 0.5, said: 4.5 } as const;
 const saidIn = new WeakSet<object>();
@@ -40,7 +41,8 @@ const saidIn = new WeakSet<object>();
 function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight[] {
   const { storeys, windows } = dressed;
   return [
-    ...(marksOf(dressed).get(room) ?? []).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
+    // The heist's signs too: where the way out has one, that is what tells it from the other doorways.
+    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
     ...windows.filter((window) => window.room === room).map(({ cell, side }) => {
       const { from, to } = storeys.cells.get(cell)!.sides[side];
       return { words: 'the window', x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
@@ -66,7 +68,7 @@ function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch)
 export interface Company { readonly who: CrewName; canCome(): boolean }
 
 /** The castle's clock strikes so many seconds after the scene begins: time to look about, and to see where one would run. */
-const STRIKES_IN = 11;
+const STRIKES_IN = 14;
 /** The clocks that have been put on for a scene. */
 const hastened = new WeakSet<object>();
 
@@ -79,7 +81,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   const machines = machinesInPlay(castle.dressed);
   const clock = machines.find(({ machine }) => machine.name === 'clock');
   const isStriking = () => isCovered(machines);
-  // Once in a castle, its clock strikes the hour while they are at it: a few seconds in which nobody hears them.
+  // Once in a castle, its clock strikes a quarter while they are at it: a few seconds in which nobody hears them.
   if (clock && !hastened.has(clock)) {
     hastened.add(clock);
     hastenTo(clock, STRIKES_IN);
@@ -95,7 +97,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const to = beyond(castle, watch);
   /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
-  let where = { words: 'ahead', at: -Infinity };
+  let where = { words: 'straight ahead', at: -Infinity };
   /** The look at the way out, from a little nearer as it goes on. */
   function glance(): View {
     const { glance: from, exit } = watch;

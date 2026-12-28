@@ -264,7 +264,8 @@ describe('past the guards', () => {
     expect(taskOf(watch, 'the kitchen', 'on your left')).toBe('Past the guard, unseen, and out by the doorway on your left, to the kitchen.');
     const { exit } = watch;
     const seen = (yaw: number) => wayOutOf(watch, { x: exit.x, z: exit.z + 4, yaw });
-    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['ahead', 'behind you', 'on your left', 'on your right']);
+    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['straight ahead', 'behind you', 'on your left', 'on your right']);
+    expect([seen(-0.5), seen(0.5)]).toEqual(['ahead on your left', 'ahead on your right']);
     const [post] = watch.guards[0].posts;
     expect(habitOf(watch, [{ words: 'the window', x: post.x, y: -post.z }])).toBe('He always stops by the window.');
     // Two of them, and nobody could tell which.
