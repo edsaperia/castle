@@ -14,6 +14,7 @@ import { piecesOf, withLeaves, withPieces } from './pieceLevel';
 import { castleSolids, geometryOf } from './solids';
 import { createGreatDoors, greatDoorsOf, type GreatDoors } from './greatDoors';
 import { withShutWays, type ShutWay } from './shutWays';
+import { withWetCellar } from './wetCellar';
 import { withCarriers } from './carriers';
 import { carriersIn } from './machines/lift';
 import { withGateWorks } from './machines/gateWorks';
@@ -202,8 +203,8 @@ export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerra
  * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
  * site has to know the land first; any other does not.
  *
- * A castle's own machine comes before its crossing (#350): a heist's castle that asks for both, and has fewer machines
- * than it asks for, is planned again without its crossings, and is so if that has more.
+ * A castle's own machine comes before the high bridge on Fox's way, and before its crossing (#350): a heist's castle that
+ * has fewer machines than it asks for is planned again without its bridge, and then without its crossings, and is so if that has more.
  */
 export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): Planned {
   const steps = planSteps(recipe, seed, isHeist);
@@ -216,7 +217,9 @@ export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): P
 /** `planFor` a step at a time, for what has its own time for each, such as a test's hooks. Between them it gives the castle as it was planned first, with all it asks for. */
 export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false): Generator<Planned, Planned> {
   const own = planOnly(recipe, seed, isHeist);
-  if (!isHeist || !((recipe.crossings ?? 0) > 0) || (recipe.machine ?? 'none') === 'none') return own;
+  // What is given up for a machine that the castle has no place for, one after the other.
+  const lesser: RecipeRequest[] = [...((recipe.highBridges ?? 0) > 0 ? [{ highBridges: 0 }] : []), ...((recipe.crossings ?? 0) > 0 ? [{ highBridges: 0, crossings: 0 }] : [])];
+  if (!isHeist || !lesser.length || (recipe.machine ?? 'none') === 'none') return own;
   yield own;
   const makers = makersOf(recipe.machine!);
   // Told from the plan where each of them can be, which spares dressing it; else from the castle dressed.
@@ -229,13 +232,16 @@ export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false)
     const dressed = dressCastle(plan);
     return { count: askedMachines(dressed).length, dressed };
   };
-  const mine = machinesOf(own.plan);
-  if (mine.count >= makers.length) return { ...own, dressed: mine.dressed };
-  yield own;
-  const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
-  yield own;
-  const plain = machinesOf(without.plan);
-  return plain.count > mine.count ? { ...without, dressed: plain.dressed } : { ...own, dressed: mine.dressed };
+  let best = { made: own, ...machinesOf(own.plan) };
+  for (const less of lesser) {
+    if (best.count >= makers.length) break;
+    yield own;
+    const made = planOnly({ ...recipe, ...less }, seed, isHeist);
+    yield own;
+    const other = machinesOf(made.plan);
+    if (other.count > best.count) best = { made, ...other };
+  }
+  return { ...best.made, dressed: best.dressed };
 }
 
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {
@@ -245,7 +251,7 @@ function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planne
     if (own !== landOf) [terrain, landOf] = [terrainFor(recipe, own), own];
     return { edge: siteEdge(terrain!, turnFor(terrain!)) };
   });
-  return { plan, terrain };
+  return { plan: isHeist ? withWetCellar(plan) : plan, terrain };
 }
 
 /** The castle's stone and all that is in it, and how the player meets it. */

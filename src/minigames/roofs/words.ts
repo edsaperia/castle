@@ -61,7 +61,7 @@ function stringing(kit: Kit, base: Says, isBridge: boolean): Says {
  */
 export const wayButton = ({ doing }: Pick<Kit, 'doing'>): string => (doing === 'leaps' || doing === 'glides' ? 'Wings' : 'Leap');
 /** Until his wings have carried him once. */
-const HOW = 'Leap, then hold: his wings carry him.';
+const HOW = 'Hold: he leaps, and his wings carry him.';
 export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
   if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
   if (stage === 'strings') return stringing(kit, base, isBridge);

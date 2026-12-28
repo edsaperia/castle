@@ -32,7 +32,7 @@ Bat has one rope, so a heist has one of these, the bridge first:
 3. **The plan** (`byRope`, `src/heist/fromAnswer.ts`) sends Fox by it if that is much the shorter way, after a beat of Bat's. Bat's beat has a link of the kind `rope` for Fox's. If nobody's way would go by it, Bat flies in as ever.
 4. **Fox's walk** (`withWindowRope`, `src/heist/games/balance.ts`) is the balance on that rope, from the moment that he comes up to the window.
 
-**How many heists have Bat's scene** (2026-12-28, with the crossings as they are in each castle): of seeds 1 to 28 five, four of them over a bridge; and of seeds 1 to 12, Foxhall 6 (three over a bridge), Bearbridge 4 (two), Owlscar 1 (none) and Goosemere none. Of 10 heists with a bridge let down, 9 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 0.8 s beside the flight's own search, and up to 3.2 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
+**How many heists have Bat's scene** (2026-12-28, with the crossings as they are in each castle): of seeds 1 to 28 five, four of them over a bridge; and of seeds 1 to 12, Owlscar 8 (six over a bridge; of its seeds 1 to 32, 21), Foxhall 6 (three), Bearbridge 4 (two) and Goosemere none. Of 18 heists with a bridge let down, 15 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 0.8 s beside the flight's own search, and up to 3.2 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
 
 **Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across; and Fox, with the long shot. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
 
@@ -46,7 +46,7 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 
 **Which place is meant** is seen before he sets out: the scene opens close by it and goes back along his own way through the air to behind his shoulder, in 3.4 s, or at once when anything is pressed (`lookBack.ts`). A high bridge that is let down has a lantern burning on each of its posts, as one marks a gap, and none that is up has (`src/props/drawbridge.ts`).
 
-**The button has two names on the way:** *Leap* while he is on his feet or at a wall, *Wings* while he is in the air, held or not, for a stranger could not learn the kit's six as walls went by. Until his wings have carried him once a line says how. Once he is 3 m under the place *Back up* takes him to the roof and shows the place again, and after 30 s *Go in* puts him there.
+**The button has two names on the way:** *Leap* while he is on his feet or at a wall, *Wings* while he is in the air, held or not, for a stranger could not learn the kit's six as walls went by. Held from the leap on, his wings open by themselves as he begins to fall, and until they have carried him once a line says so. Once he is 3 m under the place *Back up* takes him to the roof and shows the place again, and after 30 s *Go in* puts him there.
 
 **The throw can miss.** Held, he whirls the hook, and its reach swells to the far side and sinks back, over and over in 1.8 s; the dashes show how far, and the ring at the end is green while it would catch, for about half a second. Let go of too short, it drops into the gap and he draws it in and throws again: it costs time, and never the heist (`whirled`, `KIT.whirl`).
 

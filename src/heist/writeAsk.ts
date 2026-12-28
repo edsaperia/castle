@@ -483,6 +483,13 @@ function withLookout(ask: HeistAsk): HeistAsk {
   return seen ? { ...ask, places: ask.places!.map((one) => (one === seen ? { ...one, overlookedBy: 'fox' } : one)) } : ask;
 }
 
+/** The same ask, with Fox's ways after Bat's first scene to lead over a high bridge, which Bat is to pull a rope over (`withRopeWalk`, games/balance.ts). */
+export function withHighBridge(ask: HeistAsk): HeistAsk {
+  const first = ask.stops.findIndex(({ who, wayIn }) => who === 'bat' && !wayIn);
+  const later = new Set(first < 0 ? [] : ask.stops.slice(first + 1).flatMap(({ id, who, playedBy }) => (who === 'fox' && !playedBy ? [id] : [])));
+  return later.size ? { ...ask, ways: ask.ways.map((way) => (later.has(way.to) ? { ...way, hasBridge: true as const } : way)) } : ask;
+}
+
 /**
  * The recipe of a castle for the heist of a seed: the same castle that was asked for, but built round the heist. A castle
  * that is the same all round its middle has no path for one of the crew alone, so its symmetry holds for its outline only.
@@ -505,5 +512,6 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
   const seen = recipe.overlooks ? withLookout(dealt) : dealt;
-  return { ...made, criticalRoute: recipe.ownWays ? withOwnWays(seen, hasWater ? 'cloister' : undefined) : seen };
+  const own = recipe.ownWays ? withOwnWays(seen, hasWater ? 'cloister' : undefined) : seen;
+  return { ...made, criticalRoute: recipe.highBridges ? withHighBridge(own) : own };
 }

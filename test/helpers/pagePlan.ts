@@ -11,6 +11,7 @@ import { findOpeningClimb, OPENING_ROUND, startsOver } from '../../src/heist/ope
 import { clearOf, marksOf, nameRooms } from '../../src/heist/places';
 import type { Plan, Start } from '../../src/heist/plan';
 import { withScenes } from '../../src/heist/watches';
+import { wayInWindow } from '../../src/heist/wayInWindow';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
 
@@ -38,6 +39,6 @@ export function pagePlan(dressed: DressedCastle, level: Level, graph: NavGraph, 
   const names = nameRooms(dressed);
   const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight))!.plan, flight);
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
-  const linked = withLinks(told, guide, dressed.doors, clearOf(dressed), flight && !isByRope(flight) ? flight.glide.course.window : undefined);
+  const linked = withLinks(told, guide, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed));
   return withDarkLink(withScenes(withLift(linked, guide, dressed, level), dressed, level, names, graph), graph, dressed.lamps);
 }

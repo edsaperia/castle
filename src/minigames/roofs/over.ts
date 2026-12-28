@@ -2,6 +2,7 @@
 // is, so that his wings alone would bring him there; and the rope that he strings from it. The way between is his own.
 import type { DressedCastle } from '../../castle/dressCastle';
 import { ropeOf, type Ropeway } from '../../castle/ropeway';
+import { FLOOR } from '../../castle/measures';
 import { fits } from '../../play/body';
 import type { Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
@@ -201,6 +202,7 @@ export function* layOver({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
     const [long, flat] = [Math.hypot(ux, uy, uz), Math.hypot(ux, uz)];
     return [0, 1, -1].every((k) => !level.cast!(from.x + (uz / flat) * k * metres(0.6), from.y, from.z - (ux / flat) * k * metres(0.6), ux / long, uy / long, uz / long, long - short));
   };
+  const bridges = new Set(storeys.plan.rooms.filter(({ kind }) => kind === 'bridge').flatMap(({ floor, cells }) => cells.map((cell) => `${floor} ${cell}`)));
   const goal = { x: window.x, y: window.y + metres(0.6), z: window.z };
   const turns = OVER.turns.flatMap((far) => TURNS.flatMap((turn) => OVER.rises.map((rise): Vec => ({ x: goal.x + (out.x * Math.cos(turn) - out.z * Math.sin(turn)) * far, y: goal.y + far * rise, z: goal.z + (out.z * Math.cos(turn) + out.x * Math.sin(turn)) * far }))))
     .filter((place) => isOpen(place, goal, metres(0.3)))
@@ -215,6 +217,9 @@ export function* layOver({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
     if (far < OVER.least || far > OVER.most) continue;
     const y = level.surfaceBelow(x, z, OVER.from, OVER.lowest);
     if (y === undefined || y - window.y < far * OVER.sinks || !fits(level, { x, y, z })) continue;
+    // On a roof, a tower or a wall: on another high bridge he would begin among lamps that are not the ones he is told of.
+    const under = storeys.cellAt(x, -z);
+    if (under !== undefined && bridges.has(`${Math.floor(y / FLOOR + 0.2) + 1} ${under}`)) continue;
     // Room for his feet.
     if ([0, 1, 2, 3].some((k) => level.surfaceBelow(x + Math.cos((k * Math.PI) / 2) * metres(0.7), z + Math.sin((k * Math.PI) / 2) * metres(0.7), y + metres(0.8), y - metres(0.8)) === undefined)) continue;
     // Up from a leap, straight there; or else to a turn.

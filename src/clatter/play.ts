@@ -17,6 +17,8 @@ import { createNotice, NOTICES } from './notice';
 import { standing, type Lying } from './pieces';
 import { placeFallible, suitsOf } from './place';
 import type { Plan } from '../heist/plan';
+import type { Machine } from '../machines/machine';
+import type { Vec } from '../play/vec';
 import type { Storeys } from '../castle/storeys';
 import { heightOf } from '../guards/navigation';
 import { heardOf } from './sounds';
@@ -79,6 +81,8 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
   const acts: ((crash: Crash) => void)[] = [];
   /** How many scenes past the guards room has been made for: they are found one by one, some after these are placed. */
   let madeFor = 0;
+  /** And the bridge that is let down, round whose rope and levers room has been made. */
+  let ropeFor: string | undefined;
 
   function keepOff(places: readonly Kept[]) {
     clatter?.clear((at) => places.some(({ x, y, z }) => Math.abs(y - at.y) < 1 && Math.hypot(x - at.x, z - at.z) < NEEDS));
@@ -150,7 +154,7 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
         placing = undefined;
         things = now.value;
         clatter = createClatter(things, castle.level, plan.seed);
-        madeFor = 0;
+        [madeFor, ropeFor] = [0, undefined];
         show(true);
       }
       if (!clatter) return [];
@@ -158,6 +162,11 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       if (watches.length !== madeFor) {
         madeFor = watches.length;
         keepOff(watches.flatMap(keptClear));
+      }
+      // The rope over the bridge is in the plan only once its scenes are placed.
+      if (plan.rope && plan.rope.bridge !== ropeFor) {
+        ropeFor = plan.rope.bridge;
+        keepOff(byRope(plan.rope, castle.dressed.machines));
       }
       if (heist.attempt !== attempt) {
         attempt = heist.attempt;
@@ -194,6 +203,12 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       return events.flatMap((event) => heardOf(event, clatter!.things[event.of].placed.kind));
     },
   };
+}
+
+/** The places by the bridge that is let down where nothing stands: the two ends of Bat's rope, and its levers. */
+export function byRope({ bridge, strung: { stands } }: NonNullable<Plan['rope']>, machines: readonly Machine[]): Vec[] {
+  const levers = machines.find(({ name }) => name === bridge)?.parts.filter(({ kind }) => kind === 'lever') ?? [];
+  return [...(stands ? [stands.top, stands.foot] : []), ...levers.map(({ at }) => at)];
 }
 
 /** The cells where nothing that can fall stands: every cell of a place the heist asked for, such as a crossing, and of Dog's board. */

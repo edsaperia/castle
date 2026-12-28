@@ -1,6 +1,7 @@
 // What is said inside the walls: the task, the way as Fox tells it, what matters just now, and how it went.
 import type { MinigameResult } from '../frame';
 import type { Fork } from './inside';
+import type { Glimpse } from './glimpse';
 import type { WallsRun } from './walls';
 
 export const INTRO = 'In at the hole goes Mouse. She remembers the way.';
@@ -18,14 +19,19 @@ export function wayIn(forks: readonly Fork[], isBehind = false): string {
   return `${said[0].toUpperCase()}${said.slice(1)}.`;
 }
 
+/** The great prize is for last; what she is here for is hers in a moment; and all the rest is somebody else's. */
+const seenOf = ({ thing: { name, isGreat, isNext } }: Glimpse): string => `The ${name}. ${isNext ? 'There it is, Mouse. Nearly.' : isGreat ? 'Look at it. That is for last.' : 'Lovely. Not yet, Mouse.'}`;
+
 export function saysNow(run: WallsRun): string | undefined {
-  const { doing, happenings, time, options, isTold, shown, forks, isBehind, beside, isHeldOn, lost, from, to, maze: { way } } = run;
+  const { doing, happenings, time, options, isTold, shown, forks, isBehind, beside, isHeldOn, glimpse, isLooking, hasLooked, lost, from, to, maze: { way } } = run;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (doing === 'comes out') return happenings.some(({ kind }) => kind === 'heard') ? 'Out. It was only the wind.' : 'Out. And nobody the wiser.';
   if (doing === 'blocked') return 'Blocked. Pull back to turn round.';
   if (beside?.isBanging) return 'Bang! He heard her.';
   if (beside?.outside.isListening) return 'He has stopped. Not a whisker!';
   if (beside) return 'Boots! Keep still till he is past.';
+  if (glimpse && hasLooked && (isLooking || latest('seen'))) return seenOf(glimpse);
+  if (glimpse && !hasLooked) return 'Gold light, at a crack. Stop and look.';
   if (isHeldOn) return 'Let go, then point the way.';
   if (shown !== undefined) return 'The one with the light in it.';
   if (isTold) return wayIn(forks, isBehind);
