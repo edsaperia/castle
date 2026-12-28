@@ -53,6 +53,15 @@ for (const seed of [3, 5]) describe(`the wheel that stopped, in Houndsmoor, seed
     }
   });
 
+  it('is held by a button that was down before it began, and need not be let go first', () => {
+    const machine = startMachine(castle.dressed.machines[0]);
+    machine.standWith(laid().wheel, 'missing');
+    const game = startStopped(machine, laid().wheel, 1, 1);
+    for (let t = 0; t < 3; t += STEP) game.tick(STEP, { isHeld: true });
+    expect(game.isHeld).toBe(true);
+    expect(game.phase).not.toBe('winds');
+  });
+
   it('is slow the first time, and quicker each round', () => {
     expect(HEAVES[1][0]).toBeGreaterThan(3);
     for (const round of [2, 3, 4, 5] as const) expect(HEAVES[round][0]).toBeLessThan(HEAVES[(round - 1) as Round][0]);
