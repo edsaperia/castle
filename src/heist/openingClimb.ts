@@ -55,12 +55,14 @@ export function startsOver(starts: readonly Start[], { climb: { wall: { goal }, 
   return starts.map((one) => (one.who === 'fox' ? { ...one, by: goal === 'window' ? 'by a window' : 'over the wall', node, at, yaw, where: { room: graph.room[node]!, floor: graph.floor[node] } } : one));
 }
 
-/** The place of the graph nearest to somewhere to stand, if any is near. */
+/** The place of the graph nearest to somewhere to stand, if any is near: one that is in a room, before a join between two cells, which is in none and would leave a plan with no room to begin in. */
 export function placeNear(graph: NavGraph, { x, y, z }: { x: number; y: number; z: number }): number | undefined {
-  let [found, least]: [number | undefined, number] = [undefined, NEAR.across];
+  let [found, least]: [number | undefined, number] = [undefined, Infinity];
   for (let id = 0; id < graph.x.length; id++) {
     const far = Math.hypot(graph.x[id] - x, graph.y[id] + z);
-    if (far < least && Math.abs(graph.height[id] - y) < NEAR.up) [found, least] = [id, far];
+    if (far >= NEAR.across || Math.abs(graph.height[id] - y) >= NEAR.up) continue;
+    const counts = graph.room[id] ? far : far + NEAR.across;
+    if (counts < least) [found, least] = [id, counts];
   }
   return found;
 }

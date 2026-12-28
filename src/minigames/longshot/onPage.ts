@@ -10,7 +10,8 @@ import { createLongShotEars } from './sounds';
 import { createLongShotView, type LongShotView } from './view';
 import { resultWords, saysNow, TASK } from './words';
 
-export function play(range: Range): Playing & { run: LongRun } {
+/** `leaves`: a hit leaves the line as a rope of the castle's, which is drawn as one, so once it is taut it is not drawn here too. */
+export function play(range: Range, leaves = false): Playing & { run: LongRun } {
   const run = startLongShot(range);
   let view: LongShotView | undefined;
   const { feet } = range;
@@ -44,7 +45,7 @@ export function play(range: Range): Playing & { run: LongRun } {
     ends: { ...feet, yaw: run.yaw },
     others: [],
     heard: createLongShotEars(run),
-    draw(stage, seconds) { (view ??= createLongShotView(stage, range)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLongShotView(stage, range, leaves)).draw(run, seconds); },
     dispose() {
       view?.dispose();
       view = undefined;

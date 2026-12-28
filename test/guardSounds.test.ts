@@ -80,6 +80,15 @@ describe('what is heard of a guard', () => {
     expect(names(hear(0, [guard({ stride: 5, state: 'suspicious' })], HERE))).toEqual([]);
   });
 
+  it('is his boots as he turns about where he stands, a few steps for half a turn, and none as he only looks round', () => {
+    const hear = ears();
+    hear(0, [guard({ speed: 0 })], HERE);
+    const turning = Array.from({ length: 60 }, (_, k) => names(hear(0, [guard({ speed: 0, yaw: ((k + 1) * Math.PI) / 60 })], HERE))).flat();
+    expect(turning.length).toBe(3);
+    expect(turning.every(isBoot)).toBe(true);
+    expect(Array.from({ length: 60 }, (_, k) => names(hear(0, [guard({ speed: 0, yaw: Math.PI, head: Math.sin(k / 5) })], HERE))).flat()).toEqual([]);
+  });
+
   it('is a “hm?” as he all but notices somebody and it passes, and none where he does notice', () => {
     const heardAs = (sure: readonly number[], then?: GuardState) => {
       const hear = ears();
