@@ -190,6 +190,10 @@ Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 `floor.ts` has the lights and `wayThrough`, which looks for a way that stays dark, moment by moment: a floor without one, from any of three moments, is not used. `sweep.ts` is the run, `place.ts` finds the floor, and `test/helpers/sweepers.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/sweep.ts`).
 
+## The long shot (`src/minigames/longshot/`)
+
+One bolt from the battlements, through a spyglass, by the wind: [LONG_SHOT.md](LONG_SHOT.md).
+
 ## The glide (`src/minigames/glide/`)
 
 The bat comes down out of the sky, over the real castle and its land, and in at a high window that stands open with a light in it. It is seen from behind and a little above. Whoever plays, it is the bat that flies (`Playing.who`).
