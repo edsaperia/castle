@@ -12,7 +12,7 @@ import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
 import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, takenOn, warningBetween, type Countdown } from './countdown';
 import { createHeistHud } from './hud';
-import { setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
+import { heistInPlay, setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
 import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
@@ -20,9 +20,11 @@ import { RIDE_NAME, fallen, laden, RIDER, rideFrom, seekRide, type RideSought } 
 import { beginsAt, placeScenes } from './watches';
 import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
+import { takeDown } from '../castle/ownLeaves';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
-import { isDinnerUp } from './dinner';
+import { throwingLever } from './leverScene';
+import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { machinesInPlay } from '../machines/live';
 import { MOUSE_DOOR_TRY, throughMouseDoor } from './mouseDoor';
@@ -404,7 +406,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
     for (const { door } of doors) castle?.shut.add(door);
     levers.reset();
-    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors });
+    // Those of the castle's own are drawn as they move, and not twice.
+    takeDown(castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
+    showInPlay();
     standThings();
     toTheStart(isAgain);
   }
@@ -725,6 +729,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     hud.countdown(isShown ? { left: countdown.left, added: countdown.added, lost: countdown.lost, isFirst: countdown.scenes.length === 1 } : undefined);
   }
 
+  /** Tells the castle all of the heist's that it draws. There is one place for it, for what is left out is not drawn. */
+  function showInPlay() {
+    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors });
+  }
+
   /**
    * A link's door opens for whoever comes up to it from the side it is barred on: the bar lifted off, and the door
    * swung open over a moment, and open from then on. From the other side it stays shut.
@@ -759,6 +768,29 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     });
     if (isBegun) hud.hide();
     else own.isOver = true;
+    return isBegun;
+  }
+
+  /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
+  function throwLever(player: Player): boolean {
+    const found = castle && levers.come(machinesInPlay(castle.dressed), player);
+    if (!castle || !found) return false;
+    cue('right');
+    const { level } = castle;
+    // It is on their way, and no game of the beat's: that is still to come, or is over, as it was before.
+    const before = game;
+    const own = { beat: -1, isOver: false };
+    game = own;
+    const isBegun = minigames.begin(() => throwingLever(found, level, player), 1, plan!.seed, ({ seconds }) => {
+      game = before;
+      clock = { ...clock, elapsed: clock.elapsed + seconds };
+      guiding = undefined;
+    });
+    if (isBegun) hud.hide();
+    else {
+      game = before;
+      found.throws();
+    }
     return isBegun;
   }
 
@@ -839,7 +871,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // The scenes past the guards have shields by their ways out.
     if (castle) {
       marks = marksOf(castle.dressed, plan.signs);
-      setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
+      showInPlay();
     }
     standThings();
     // A scene that has had its time already is given that of a minigame placed in it since.
@@ -1165,7 +1197,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [seekingRide, graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     for (const { door } of doors) castle?.shut.delete(door);
     doors = [];
-    levers.open();
+    levers.reset();
+    takeDown(undefined);
     setHeistInPlay(undefined);
     standThings();
     hud.hide();
@@ -1215,7 +1248,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get left() { return countdown.left; },
     get given() { return countdown.added?.seconds ?? 0; },
     get names() { return names; },
-    get doors() { return doors; },
+    // As the castle draws them: what it was never told of is not there for a check either.
+    get doors() { return (castle && heistInPlay(castle.dressed)?.doors) ?? []; },
     get taken() { return held(); },
     get room() { return here; },
     get stage() { return guiding?.words; },
@@ -1479,7 +1513,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks });
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors);
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph, { seen: tried.seen(), wants: tried.wants });
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
@@ -1605,7 +1639,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         }
         if (playing === 'mouse' && goIn(player)) return;
         openDoors(player, seconds);
-        if (castle && levers.come(machinesInPlay(castle.dressed), player)) cue('right');
+        if (throwLever(player)) return;
         // Whoever is locked up is let out by going up to their keys, and then to their door.
         let isFree = false;
         const { dungeon } = castle;
@@ -1694,8 +1728,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return door.isMouses && playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [DOOR_LINES.near] : [];
       })[0];
       // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
-      const own = plan.beats[clock.beat];
-      const isToPull = clock.state === 'running' && !leaving && own?.dinner !== undefined && room === own.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
+      const cooks = cooksNow(plan, clock);
+      const isToPull = !leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
       const near = lineAtDoor ?? (isToPull ? LEVER_LINE : undefined);
       const words = guiding && (near ?? guiding.words);
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);

@@ -1,9 +1,10 @@
 // How the parts of a great spit are drawn (docs/MACHINES.md): `drawn.ts` has these in its list.
 import * as THREE from 'three';
+import { LEVER_LEANS, LEVER_PIN } from '../../machines/levers';
 import type { Part } from '../../machines/machine';
 import { chain } from '../../props/chain';
 import { rope } from '../../props/machineParts';
-import { bellArm, fan, fanEye, hungBell, lever, spitWithCheese, waiterShaft, waiterTray } from '../../props/spitWorks';
+import { bellArm, fan, fanEye, hungBell, laidForOne, lever, leverBracket, spitWithCheese, waiterShaft, waiterTray } from '../../props/spitWorks';
 import { metres } from '../../scale';
 import { SPIT } from '../../spitMeasures';
 import type { CastleMaterials } from '../castleMaterials';
@@ -28,6 +29,7 @@ function waiter({ reach = 0 }: Part, isAbove: boolean): DrawnPart {
   // Below it goes up to the ceiling.
   const top = isAbove ? metres(high) : reach - metres(0.3);
   mesh(waiterShaft({ wide, deep, high: top / metres(1), low }, out, isAbove), object);
+  if (isAbove) mesh(laidForOne({ wide, low, front: deep - out }), object);
   const [own, line] = [mesh(waiterTray(tray), object), mesh(rope(), object)];
   line.position.y = top;
   return { object, show(moved) {
@@ -74,8 +76,11 @@ export const SPIT_PARTS: Readonly<Record<string, DrawSpit | undefined>> = {
   },
   lever({ size }) {
     const object = new THREE.Group();
+    // On its bracket it leans out, and over towards whoever pulls it.
+    mesh(leverBracket(), object);
     const own = mesh(lever(size), object);
-    return { object, show(moved) { own.rotation.z = -0.75 + moved * 1.5; } };
+    own.position.z = LEVER_PIN;
+    return { object, show(moved) { own.rotation.x = LEVER_LEANS.from + moved * (LEVER_LEANS.to - LEVER_LEANS.from); } };
   },
   bell({ size, reach = metres(SPIT.waiter.out) }) {
     const object = new THREE.Group();
