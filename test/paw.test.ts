@@ -155,7 +155,7 @@ describe('what Fox says of the steady paw, before and after (#161)', () => {
     expect(INTRO).toBe('Fast asleep, with our keys on his hook. Off they come, for the door ahead.');
     expect(resultWords(result('well', 0, 1), true, 0)).toBe('The keys are ours: not a clink, and by a whisker.');
     expect(resultWords(result('slowly', 1, 0), true, 2)).toBe('The keys are ours. He will say he dreamed it.');
-    expect(resultWords(result('well', 0, 0), true, 0, true)).toBe('The crown is ours: not a clink.');
+    expect(resultWords(result('well', 0, 0), true, 0, 'crown')).toBe('The crown is ours: not a clink.');
     expect(resultWords(result('badly', 2, 0), false, 3)).toBe('He has rolled over on them. We’ll find another way.');
   });
 });

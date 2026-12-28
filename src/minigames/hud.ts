@@ -174,7 +174,12 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.toggle('minigame-bare', playing.button === '');
       page.classList.toggle('minigame-plays', onlyPlays(playing));
       page.classList.toggle('minigame-all-button', playing.isAllButton === true);
-      page.classList.toggle('minigame-ready', playing.isReady === true);
+      page.classList.toggle('minigame-ready', playing.isReady === true || playing.shows?.isHeld === true);
+      page.classList.toggle('minigame-shows', playing.shows !== undefined);
+      if (playing.shows) {
+        page.style.setProperty('--shows-right', playing.shows.right.toFixed(2));
+        page.style.setProperty('--shows-down', (-playing.shows.up).toFixed(2));
+      }
       page.classList.toggle('minigame-idle', playing.isIdle === true);
       page.classList.toggle('minigame-low', playing.saysLow === true);
       if (jump) put(jump, playing.button);

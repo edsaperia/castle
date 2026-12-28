@@ -2,6 +2,7 @@
 // sitter's every breath it goes with. Measured in grid units, with 0 on the floor by the wall behind the table, x to the right
 // of whoever stands behind the sitter, and z out from the wall.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
 import { metres } from '../scale';
 import { crown } from './crown';
@@ -32,6 +33,11 @@ export function crookedWire(points: readonly { readonly x: number; readonly y: n
   const curve = new THREE.CatmullRomCurve3(points.filter((_, i) => i % 3 === 0 || i === points.length - 1).map(({ x, y }) => new THREE.Vector3(x, y, 0)));
   return new THREE.TubeGeometry(curve, 220, thick / 2, 7);
 }
+/** What the keys' hook grows out of, on a sleeper's belt: a boss, and a strap from there round to his back. */
+export const beltHook = (root: { readonly x: number; readonly y: number }): THREE.BufferGeometry => mergeGeometries([
+  new THREE.CylinderGeometry(metres(0.05), metres(0.06), metres(0.05), 12).rotateX(Math.PI / 2),
+  new THREE.BoxGeometry(metres(0.36), metres(0.05), metres(0.012)).translate(metres(0.18), 0, 0).rotateY(0.75),
+])!.translate(root.x, root.y, -metres(0.01));
 export const armTo = (root: THREE.Vector3, post: THREE.Vector3): THREE.BufferGeometry => bar([post, new THREE.Vector3((post.x + root.x) / 2, Math.min(post.y, root.y) - metres(0.02), (post.z + root.z) / 2), root], metres(0.014), 12);
 
 /** The crown on its ring, whose middle is at 0: it hangs behind the wire that goes through that. */

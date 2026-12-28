@@ -27,7 +27,7 @@ export async function toWatch(page: Page): Promise<number> {
       await page.evaluate(() => {
         const { heist, minigames, placePlayer, castle } = (window as any).castleChecks;
         const { friend } = heist.plan.beats[heist.clock.beat] ?? {};
-        const door = friend && friend.by !== 'keys' && castle().dungeon.cells[friend.cell].door;
+        const door = friend && friend.by !== 'keys' && friend.by !== 'paw' && castle().dungeon.cells[friend.cell].door;
         const at = door ? { x: door.x - Math.sin(door.yaw) * 0.6, y: door.y, z: door.z - Math.cos(door.yaw) * 0.6 } : heist.endOf(heist.clock.beat);
         if (!minigames.isPlaying && at) placePlayer(at.x, at.y + 0.02, at.z, 0);
       });

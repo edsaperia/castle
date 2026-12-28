@@ -36,7 +36,10 @@ import { standForHeist, withLiftKept } from './liftLink';
 import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
-import type { Table } from '../minigames/paw/place';
+import { gaolersHook } from '../castle/gaolersHook';
+import { OUT } from '../minigames/paw/measures';
+import { pawing } from '../minigames/paw/onPage';
+import { placeAt, type Table } from '../minigames/paw/place';
 import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
@@ -80,7 +83,7 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, 
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
-import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
+import { atTheBars, comingOut, gamesIn, goesOnFrom, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, OFFER_RISK, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
 import type { OfferView, Told } from './hud';
@@ -230,6 +233,8 @@ export interface HeistPlay {
 export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; side: 'left' | 'right'; isPlaying: boolean; isTry: boolean }
 
 /** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
+/** The steady paw begins with the player so near to where Fox stands for it, or to the keys. */
+const PAW_FROM = 0.55;
 const OUT_REACH = 1;
 /** By no lever at all. */
 const NOWHERE = { x: 1e6, y: 0, z: 1e6 };
@@ -727,25 +732,33 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** Whether a cell is opened by a minigame; if that cannot be played where it is, the keys do. */
-  const isPlayed = ({ by }: Friend) => by !== 'keys' && !heist.isGameShut;
+  const isPlayed = ({ by }: Friend) => (by === 'lock' || by === 'snatch') && !heist.isGameShut;
+  /** Whether the keys are still to be had off the gaoler's hook, by the steady paw. */
+  const isHooked = ({ by }: Friend) => by === 'paw' && !heist.isGameShut && heist.castle?.dungeon?.keys.isTaken === false;
+  const hookOf = () => { const { plan, dungeon } = heist.castle!.dressed; return dungeon ? gaolersHook(plan, dungeon.places) : undefined; };
 
   /** Whether somebody is at the lock of the friend's cell now. */
   const isPicking = () => heist.game !== undefined && !heist.game.isOver && heist.plan?.beats[heist.game.beat]?.friend?.by === 'lock';
 
   /** Whether the player is where that begins: Mouse at the door, and Bat in the jail with the ring in the air before him. */
   function isToBegin(friend: Friend, player: Player): boolean {
+    if (friend.by === 'paw') {
+      const hook = hookOf();
+      return hook !== undefined && [placeAt(hook, OUT.feet), heist.castle!.dungeon!.keys].some(({ x, z }) => heist.here === hook.room && Math.hypot(player.x - x, player.z - z) < PAW_FROM);
+    }
     if (friend.by === 'lock') return isAtDoor(heist.castle!.dungeon!, friend, player);
     if (heist.here !== heist.castle!.dungeon!.room) return false;
     return canTakeOff(friend.ring!, heist.castle!.level, player) || isAtDoor(heist.castle!.dungeon!, friend, player);
   }
 
-  /** Mouse at the lock of whoever is locked up, or Bat on the wing for the keys: at its end the door stands open. */
+  /** Mouse at the lock of whoever is locked up, or Bat on the wing for the keys: at its end the door stands open. Or Fox behind the gaoler, who has the keys then. */
   function beginOpening({ who, cell, by, game: asked, ring }: Friend): void {
     const own: { beat: number; isOver: boolean } = { beat: heist.clock.beat, isOver: false };
     heist.game = own;
     const { dungeon } = heist.castle!;
-    const isBegun = minigames.begin(by === 'lock' ? 'fit' : () => snatching(ring!, dungeon!, our(who)), asked!.round, asked!.seed, ({ seconds, noises }) => {
+    const isBegun = minigames.begin(by === 'lock' ? 'fit' : by === 'paw' ? (from) => pawing(from, hookOf()!) : () => snatching(ring!, dungeon!, our(who)), asked!.round, asked!.seed, ({ seconds, noises }) => {
       own.isOver = true;
+      if (by === 'paw') dungeon!.keys.take();
       heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + seconds + noises * HEIST.hush };
       heist.countdown = runDown(heist.countdown, noises * HEIST.hush);
       heist.guiding = undefined;
@@ -1207,11 +1220,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // Mouse's own door is no game of a beat's: it is on the way of hers that opens it. Nor is the vault's, which the last scene goes in by.
     const vault = name === VAULT_TRY ? vaultOf(heist.plan) : undefined;
     const mouses = vault ?? (name === MOUSE_DOOR_TRY ? heist.plan!.doors?.find(({ isMouses }) => isMouses) : undefined);
-    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex(({ game: own, comesIn: first }) => own?.name === name || first?.name === name);
-    const { game, who, route, comesIn } = heist.plan!.beats[i] ?? {};
+    const i = vault ? comesToDoor(heist.plan!) : mouses ? mouses.by : heist.plan!.beats.findIndex((beat) => gamesIn(beat).includes(name) || beat.comesIn?.name === name);
+    const { game, who, route, comesIn, friend, where } = heist.plan!.beats[i] ?? {};
     // One that its beat begins with, from before the way.
     const isFirst = !mouses && comesIn?.name === name;
-    const own = mouses ?? (isFirst ? { room: heist.graph?.room[route?.path[0] ?? -1] } : game);
+    const own = mouses ?? (isFirst ? { room: heist.graph?.room[route?.path[0] ?? -1] } : friend && where ? { room: where.room } : game);
     if (!own || !who || !route || !heist.graph) {
       heist.gone = tried.another() ? 'no place' : 'nowhere';
       return;
@@ -1882,11 +1895,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (beat.friend && dungeon) {
           const hadKeys = dungeon.keys.isTaken;
           const isOpen = dungeon.cells[beat.friend.cell].door.share >= 1;
-          if (isPlayed(beat.friend) && !isOpen && isToBegin(beat.friend, player)) {
+          if ((isPlayed(beat.friend) || isHooked(beat.friend)) && !isOpen && isToBegin(beat.friend, player)) {
             beginOpening(beat.friend);
             if (!heist.game!.isOver) return;
           }
-          isFree = isPlayed(beat.friend) ? isOpen : letOut(dungeon, beat.friend, player, seconds);
+          isFree = isPlayed(beat.friend) ? isOpen : letOut(dungeon, beat.friend, player, seconds, isHooked(beat.friend));
           if (dungeon.keys.isTaken && !hadKeys) cue('right');
           if (isFree) {
             heist.freed = comingOut(dungeon, beat.friend, heist.castle.level);
@@ -1977,6 +1990,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Somebody is let out by the keys, and then at their door; Mouse goes to the door at once, for its lock.
       const [dungeon, { friend }] = [heist.castle?.dungeon, beat];
       if (friend && dungeon) {
+        const hook = isHooked(friend) ? hookOf() : undefined;
+        if (hook) return placeAt(hook, OUT.feet);
         const [{ x, z, yaw }, far] = dungeon.keys.isTaken || (isPlayed(friend) && friend.by === 'lock') ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
         return { x: x - Math.sin(yaw) * far, y: dungeon.cells[friend.cell].door.y, z: z - Math.cos(yaw) * far };
       }

@@ -78,7 +78,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction(() => { const c = (window as any).castleChecks; return !c.minigames.isPlaying && !c.scenes.isPlaying && !c.heist.isChanging && c.heist.cut === undefined; }, null, limit);
   await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
 
-  // In sight of their door, further from it than it opens, and not by the keys.
+  // In sight of their door, further from it than it opens, and not by the keys, nor where Fox stands to have them off the gaoler's hook.
   const places = await page.evaluate(() => {
     const c = (window as any).castleChecks;
     const [{ dungeon, level }, { friend }] = [c.castle(), c.heist.plan.beats.find((beat: any) => beat.friend)];
@@ -88,7 +88,7 @@ for (const [castle, seed, who, name] of CASTLES) {
     for (let far = 0.95; far < 2; far += 0.1) for (let turn = -0.8; turn <= 0.8; turn += 0.1) {
       const [px, pz] = [x - Math.sin(yaw + turn) * far, z - Math.cos(yaw + turn) * far];
       const isFree = !level.nearest(px, pz, y + 0.1, y + 0.9, 0.18) && level.surfaceBelow(px, pz, y + 0.3, y - 0.3) !== undefined
-        && !level.cast(px, y + 0.7, pz, Math.sin(yaw + turn), 0, Math.cos(yaw + turn), far - 0.1) && Math.hypot(px - dungeon.keys.x, pz - dungeon.keys.z) > 0.65;
+        && !level.cast(px, y + 0.7, pz, Math.sin(yaw + turn), 0, Math.cos(yaw + turn), far - 0.1) && [dungeon.keys, ...(friend.by === 'paw' ? [c.heist.endOf(c.heist.clock.beat)] : [])].every((spot) => Math.hypot(px - spot.x, pz - spot.z) > 0.65);
       if (isFree) seen = { x: px, y, z: pz, yaw: Math.atan2(px - x, pz - z) };
     }
     return { seen, keys: { ...ahead(dungeon.keys, 0.4), y }, door: ahead({ x, y, z, yaw }, 0.6) };
@@ -132,7 +132,15 @@ for (const [castle, seed, who, name] of CASTLES) {
     await put(places.door);
     await page.waitForTimeout(1500);
     assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
-    await put(places.keys);
+    if (by === 'paw') {
+      // Off the gaoler's hook, from behind him.
+      await put(await page.evaluate(() => { const { heist, castle } = (window as any).castleChecks; return { ...heist.endOf(heist.clock.beat), yaw: castle().dungeon.gaoler.yaw }; }));
+      await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.shows !== undefined, null, limit);
+      await page.waitForTimeout(1200);
+      await picture('1-paw');
+      assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), false);
+      await playOut(page);
+    } else await put(places.keys);
     await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
     await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`we have the keys. Now ${one.replace('our', 'the')}’s door`), name, limit);
     await put(places.door);
@@ -141,7 +149,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction(() => (window as any).castleChecks.scenes.time > 2.4, null, limit);
   await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one.replace('our', 'the')}`), name, limit);
   await picture('2-out');
-  step(`${castle}: ${({ lock: 'the lock', snatch: 'the snatch', keys: 'the keys' })[by]}, the door, and ${name} is out`);
+  step(`${castle}: ${({ lock: 'the lock', snatch: 'the snatch', keys: 'the keys', paw: 'the gaoler’s keys' })[by]}, the door, and ${name} is out`);
 
   // On a slow machine the plan may have gone by already, while the last picture was taken.
   await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);
