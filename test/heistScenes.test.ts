@@ -12,7 +12,7 @@ import { writeAsk } from '../src/heist/writeAsk';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
-import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
+import { findEscapes, HOLDS, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
 import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
@@ -125,6 +125,11 @@ describe('what is said', () => {
     expect(doneWords(PLAN, 0, names)).toBe('The book is ours.');
     expect(doneWords(PLAN, 1, names)).toMatch(/guard room, as planned\.$/);
   });
+  it('is every link that a scene has made, not only its last (Foxhall 3: the window went untold beside the lamps)', () => {
+    const link = (kind: 'window' | 'dark', words: string) => ({ kind, words, for: 'bat' as const, beat: 1, at: { x: 0, y: 0, z: 0 } });
+    const made = { ...PLAN, beats: PLAN.beats.map((one, i) => (i === 0 ? { ...one, item: undefined, links: [link('window', 'The mouse opens a window, so that our bat can come in.'), link('dark', 'The mouse shoots out the lamps, so that our dog can cross unseen.')] } : one)) };
+    expect(doneWords(made, 0, names)).toBe('The mouse opens a window, so that our bat can come in. The mouse shoots out the lamps, so that our dog can cross unseen.');
+  });
   it('at the end is never of more than was carried out', () => {
     expect([homeWords('prize', 4), homeWords('left', 1), homeWords('left', 0)]).toEqual(['And that is exactly how it went.', 'Enough for one night. Home.', 'Not a night for it. Home.']);
   });
@@ -176,6 +181,15 @@ describe('in a real castle', () => {
     expect(ends(fox)[0].y - ends(fox)[1].y).toBeGreaterThan(0.5);
     // Down the wall, and not through the ground: it stands on it after.
     expect(ends(fox)[1].y).toBeCloseTo(outside.level.surfaceBelow(ends(fox)[1].x, ends(fox)[1].z, ends(fox)[1].y + 0.3, -9)!, 1);
+    // By stones that are in the wall it is on, from the ground to about its paws, and in no window.
+    const { prop, body: up } = fox!.at(0);
+    const { out } = outside.wall!;
+    expect(prop!.count).toBeGreaterThan(3);
+    for (let i = 0; i < prop!.count!; i++) {
+      const wall = outside.level.cast!(up.x + out.x * 0.5, prop!.y + HOLDS.first + i * HOLDS.apart, up.z + out.z * 0.5, -out.x, 0, -out.z, 2)!.distance - 0.5;
+      expect(Math.abs(wall - ((up.x - prop!.x) * out.x + (up.z - prop!.z) * out.z)), `stone ${i}`).toBeLessThan(0.03);
+    }
+    expect(prop!.y + HOLDS.first + prop!.count! * HOLDS.apart).toBeGreaterThan(up.y);
     expect(far(ends(bat))).toBeGreaterThan(8);
     expect(ends(bat)[0].y).toBeGreaterThan(5);
     expect(far(ends(mouse))).toBeGreaterThan(3);

@@ -3,19 +3,21 @@
 // costs no more castles laid out again for want of their heist than large rooms did: 5 of these 14 seeds, on batch 31.
 import { describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { planInHooks } from './helpers/castleInHooks';
 
 const SEEDS = Array.from({ length: 14 }, (_, i) => i + 1);
 
 describe('Foxhall, whose rooms are grand', () => {
   const plans = new Map<number, FloorPlan>();
 
+  // A step in each hook: the first of them alone has taken five seconds on a slow machine.
+  const recipeOf = (seed: number) => settle(castleNamed('foxhall')!.recipe, seed);
+  for (const seed of SEEDS) planInHooks(recipeOf(seed), seed, true, ({ plan }) => { plans.set(seed, plan); });
   it.each(SEEDS)('is planned round the heist of seed %i', (seed) => {
-    const recipe = settle(castleNamed('foxhall')!.recipe, seed);
-    expect(recipe.roomSizes).toBe('grand');
-    plans.set(seed, planFor(recipe, seed, true).plan);
+    expect(recipeOf(seed).roomSizes).toBe('grand');
+    expect(plans.get(seed)?.critical).toBeDefined();
   });
 
   it('is laid out again, for want of its heist, for no more seeds than with large rooms: 5 of 14', () => {

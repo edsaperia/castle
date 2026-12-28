@@ -75,7 +75,7 @@ export const GAOLER_TAKES = { stirs: 2.4, snorts: 1.5, 'nods off': 2.6, slumps: 
 /** Awake, with nothing to hear, he is asleep again after so long. */
 const NODS_AFTER = 9;
 /** Content that it was a dream, after so long; and so long is nothing more counted as he stirs, once he has been robbed. */
-const [SETTLES, GRACE] = [2, 2];
+const [SETTLES, GRACE] = [2, 1.2];
 
 /** What the page tells of a noise, as a `heist-noise` event's detail: where it was, and how far it is heard, in grid units. */
 export interface Noise {
@@ -113,7 +113,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     },
     hears(loud) {
       if (state === 'up' || state === 'down') return;
-      if (state === 'awake') { if (loud > 0) since = Math.min(since, GAOLER_TAKES.snorts); return; }
+      if (state === 'awake') { if (loud > 0 && since < NODS_AFTER - SETTLES) since = Math.min(since, GAOLER_TAKES.snorts); return; }
       if (state === 'stirring' && since < grace) return;
       // The sounder he sleeps, the less of it he has; a crash beside him stirs anybody, but one who sleeps like a stone never wakes.
       const most = sleeps >= 1 ? STIRS_AT + 0.25 : 1;

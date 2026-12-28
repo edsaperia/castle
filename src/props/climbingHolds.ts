@@ -66,6 +66,9 @@ function block(width: number, height: number, deep: number): THREE.BufferGeometr
 
 export const stoneHold = (): THREE.BufferGeometry => hewn(block(0.42, 0.22, 0.24), STONE, createRng(11), metres(0.018));
 
+/** Stones up a wall by turns to left and right, the lowest first, for whoever comes down it (src/heist/scenes/escapes.ts); from the wall's foot. */
+export const holdsUp = (count: number, { first, apart }: { readonly first: number; readonly apart: number }, aside = metres(0.2)): THREE.BufferGeometry => joined(Array.from({ length: count }, (_, i) => stoneHold().rotateZ(((i % 3) - 1) * 0.05).translate((i % 2 ? 1 : -1) * aside, first + i * apart, 0)));
+
 /** A stone that will not bear much: darker, askew, and cracked round. */
 export function looseHold(): THREE.BufferGeometry {
   const rng = createRng(23);

@@ -90,9 +90,11 @@ describe('one who has just been robbed', () => {
     return all;
   };
 
-  it('stirs with time to stop in: nothing for two seconds more wakes him, and a run that goes on does', () => {
-    expect(states([0, 0.75, 1.5], 0.8, 6)).toEqual(['stirring', 'asleep']);
-    expect(states([0, 0.75, 1.5, 2.25, 3, 3.75, 4.5], 0.8, 6)).toContain('awake');
+  it('stirs with time to stop in: the ring straight after wakes nobody, and a run that goes on does, before they are at the door', () => {
+    expect(states([0, 0.75], 0.8, 6)).toEqual(['stirring', 'asleep']);
+    expect(states([0, 0.75, 1.5], 0.8, 2)).toEqual(['stirring', 'awake']);
+    // Slowed to a walk, he only stirs again.
+    expect(states([0, 0.75, 2.6], 0.75, 4)).not.toContain('awake');
   });
 
   it('is off again two seconds after it was a dream, and not nine', () => {
@@ -101,6 +103,8 @@ describe('one who has just been robbed', () => {
     expect(one.state).toBe('awake');
     one.settles();
     one.tick(1);
+    // Whatever else rings on their way out of the door.
+    one.hears(1);
     expect(one.state).toBe('awake');
     one.tick(1.1);
     expect(one.state).toBe('asleep');
