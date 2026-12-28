@@ -14,7 +14,8 @@ import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playOut } from '../helpers/playOut.ts';
-import { NAMES } from '../../src/heist/crewNames.ts';
+import type { CrewName } from '../../src/heist/ask.ts';
+import { labelOf } from '../../src/heist/crewNames.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -163,8 +164,8 @@ for (let i = 0; await stage() === 'briefing'; i++) {
   await page.touchscreen.tap(300, 140);
 }
 const told = await page.evaluate(() => (window as any).said) as { who: string; words: string }[];
-assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), plan.crew.map((who) => NAMES[who as keyof typeof NAMES]).sort());
-assert.equal(told.find(({ who }) => who)!.who, NAMES[plan.first as keyof typeof NAMES]);
+assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), plan.crew.map((who) => labelOf(who as CrewName)).sort());
+assert.equal(told.find(({ who }) => who)!.who, labelOf(plan.first as CrewName));
 step(`the briefing: ${told.length} lines, one for each of the crew, whoever is first first; a press goes on`);
 assert.ok(['waiting', 'down'].includes(await stage()));
 // By what the page noted in each picture: the way down is two or three pictures long on a slow machine, and is over before it is asked for.
@@ -230,7 +231,7 @@ if (first !== 'fox') {
   await picture('from-the-wall-1-the-fox');
   // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
   // and with little of the plan left the line was then never due.
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
     throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
   })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
@@ -272,12 +273,12 @@ await until('home');
 await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, limit);
 assert.equal(await page.isVisible('#heist-plan'), false);
 const waysOut = await page.evaluate(() => (window as any).ways) as string[];
-for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
+for (const name of ['I ', 'mouse', 'bat', 'dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
 await page.waitForSelector('.tavern-outcome', limit);
 assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the [A-Za-z ]+\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 // Fox says how it went, and then one of them has a word of their own (src/narrator/crew.ts).
-await page.waitForFunction(() => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
+await page.waitForFunction(() => /^“.+” says (old fox|the (mouse|bat|dog))\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out; a line for what each of the crew did, and one that nothing was knocked over.
 assert.match((await page.textContent('.tavern-haul'))!, /(Golden cheese|Jewelled bell|Golden hunting cup|Golden egg|Golden honey pot|Orrery)$/);

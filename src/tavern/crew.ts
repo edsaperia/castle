@@ -208,6 +208,9 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
           of: hang ? posed : NOBODYS, layers: hang ? [{ clips: [{ clip: 'hang', at: (time / hang.seconds) % 1, weight: 1 }], weight: 1, on: 'all' }] : [], offset: [0, 0, 0], tilt: { ahead: 0, left: 0 }, look: REST, aimUp: 0, bow: 0, inMouth: 0, tail: [REST, REST, REST], ears: REST, cape: REST, scarf: REST,
           face: faceOf(one.who, time, regards.addressed === one.who ? 'addressed' : mood),
         } } : posed);
+        // The bat's hood is down among friends.
+        one.mesh.skeleton.getBoneByName('hood')?.scale.setScalar(1e-4);
+        one.mesh.skeleton.getBoneByName('cowl')?.scale.setScalar(1);
         // Nobody brings a crossbow to the table.
         one.mesh.skeleton.getBoneByName('slung')?.scale.setScalar(1e-4);
         // The head is turned last, to what it looks at, from however its neck is.

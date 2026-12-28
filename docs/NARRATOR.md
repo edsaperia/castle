@@ -2,9 +2,17 @@
 
 The narrator is Fox, telling his own plan (Ed, 2026-12-27: "Actual spoken instructions would be easier than text", and "Northern friend is the voice of the fox"). One voice carries all the directions, whoever of the crew is played, and the lines of the plan at the table and between scenes. The words are the ones the page shows ([HEIST.md](HEIST.md), [TAVERN.md](TAVERN.md)).
 
-Two switches in the cog, kept on the device and both on at first: *Fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap, and none with its silent switch on.
+Two switches in the cog, kept on the device and both on at first: *Old fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap; after it, he is heard in silent mode too.
 
-**He tells the plan, and gives no orders** (Ed, 2026-12-27: "it was in the plan all along"). The present tense, *we* and *ours*, and each of the crew by name and never spoken to: *"This is our floor."*, *"There's a lock. That's what Mouse is for."* The words that teach the hands (the glide's, the drop's) are on the page and not said. New lines are written so too.
+**He tells the plan, and gives no orders** (Ed, 2026-12-27: "it was in the plan all along"). *We* and *ours*, and each of the crew spoken of and never spoken to: *"This is our floor."*, *"There's a lock. That's what our mouse is for."* The words that teach the hands (the glide's, the drop's) are on the page and not said. New lines are written so too.
+
+**The crew have no names** (Ed, 2026-12-28: "Narrator shouldn't say "mouse", "dog" etc; those aren't their names. Instead "the dog will open the way for us" "our mouse will pick the lock" "our bat friend will leave a rope for old fox""), on the screen as well as aloud. `src/heist/crewNames.ts` is the one place that says how they are spoken of:
+
+- **A line has them marked**, `{dachshund} breaks through a wall, so that {mouse} can come through.`, and `spokenOf(line, turn)` makes of it *"The dog …, so that our mouse …"*, the next turn *"Our dog …, so that the mouse …"*, and one turn in twelve *"Our dog friend …"*. The turn is the plan's seed and the beat, so that no two scenes on end speak of them alike. `everyForm(line)` has every way it can come out, for the recordings.
+- **Fox** is *I* and *me* (`doer`, `doneTo`), and now and then *old fox*. After one of them in the same line, *she* or *he*.
+- **With *will*:** what is still to come, which is the goal over the plan (*"Next, our mouse will pocket the ewer."*) and the briefing (`willDo`, `beforehand`). What is going on is told as it goes: *"Meanwhile, the bat…"*, *"The dog has been here."*
+- **A label** is *The mouse* or *Old fox* (`labelOf`). A caption is *says the mouse*.
+- `test/crewSpokenOf.test.ts` reads every text in `src/` and finds any of those names in it.
 
 ## When he speaks
 
@@ -17,20 +25,20 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 - **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his. Of a line between scenes he says the whole sentences before that phrase, and the rest is only shown, with time to read it: a direction with a hole in it misleads, and a story does not.
 - **The countdown:** *"Thirty seconds."* and *"Ten seconds. We're quick about it."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
 - **Sums are for the eye** (`aloud`): the offer is *"We leave now, or we go deeper, for the jewelled book, and the astrolabe."*, without the seconds.
-- **In a minigame** he says one line as it begins (its own first words, or `told` where the page has to teach the hands; past the guards, *"And past them, without a sound."*, or where their room is dark, *"It's dark in there. He'll hardly see past his nose."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got Mouse. So Dog comes up behind him, and bonk."*, once the captive's own cry is over.
+- **In a minigame** he says one line as it begins (its own first words, or `told` where the page has to teach the hands; past the guards, *"And past them, without a sound."*, or where their room is dark, *"It's dark in there. He'll hardly see past his nose."*; the climb over the wall was told of in the air, *"First, I'll scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got our mouse. So the dog comes up behind him, and bonk."*, once the captive's own cry is over.
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.
 
 ## The crew's own voices
 
-`src/narrator/crew.ts`: each of the crew has a few short lines of their own, whole recordings in their own voice (Ed, 2026-12-27: "Mouse voice is good", "Bat d and dog d voices"). They speak as they sit down at the table, one of them each time; as each is first played in a heist; when they have the thing; when something goes over with a crash; when a guard leads them off, and when they are freed (not when they wriggle loose by themselves); and home again, once Fox has said how it went. Lines that come often have two or three ways, in turn. They are at least 6 seconds apart and give way to a scene's line; the way waits for their end, but for a wrong turn.
+`src/narrator/crew.ts`: each of the crew has a few short lines of their own, whole recordings in their own voice (Ed, 2026-12-27: "Mouse voice is good", "Bat d"; and of Dog's, which was squeaky at first, 2026-12-28: "Gruff, and hardly Irish"). They speak as they sit down at the table, one of them each time; as each is first played in a heist; when they have the thing; when something goes over with a crash; when a guard leads them off, and when they are freed (not when they wriggle loose by themselves); and home again, once Fox has said how it went. Lines that come often have two or three ways, in turn. They are at least 6 seconds apart and give way to a scene's line; the way waits for their end, but for a wrong turn.
 
-A line of the heist that quotes one of them (*"“Psst! In here!” whispers Mouse."*) is theirs to say, and never Fox's.
+A line of the heist that quotes one of them (*"“Psst! In here!” whispers the mouse."*) is theirs to say, and never Fox's.
 
 ## How a line is made
 
-Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on the left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on the left* (`keysFor` in `pack.ts`).
+Each line is cut at its stops into **phrases** (`phrases.ts`): *the spiral stair on the left,* / *up one floor.* Each phrase is one recording, with the voice held up as before more or falling as at a sentence's end, and a line is its phrases with a breath between, longer after a full stop than a comma. A phrase too rare to have its own recording is made of others: *the door by the green shield* + *on the left* (`keysFor` in `pack.ts`). So is who does something, wherever the crew are spoken of in all three ways, with what they do: *then our mouse* + *will take a key,* (`inTwo` in `tools/narrator/choose.ts`).
 
 They are in two files, each a list and then MP3s one after another: `src/narrator/recordings.pack`, what every heist may need in its first minutes, with the crew’s own lines (some 370 phrases and 52 lines), and `seldom.pack`, what is said late, or in only some castles, or as one minigame begins (some 730). The first is fetched when the castle can be walked in, never before, and the second as soon as that has come; both are kept for playing offline with the rest of the site. Each is to stay under 6 MB. Which phrase goes where is worked out from the lines of many castles (`seldomOf` in `tools/narrator/choose.ts`). Each phrase is opened when it is first said, and the last 60 are kept open.
 
