@@ -57,7 +57,8 @@ function plannedIn(dressed: DressedCastle, level: Level): { plan: Plan; graph: N
 }
 const isHis = ({ game }: Beat) => game?.fed !== undefined;
 
-describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinner, Mousehold %i', (seed) => {
+// The first nine that have him, of seeds 1000, 1037 and so on, 37 apart.
+describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard who waits for his dinner, Mousehold %i', (seed) => {
   let [dressed, level, plan] = [] as unknown as [DressedCastle, Level, Plan];
   beforeAll(() => { dressed = made(seed); }, 60_000);
   beforeAll(() => { level = levelOf(dressed); }, 60_000);
@@ -215,7 +216,7 @@ describe('Mouse, up with the dinner', () => {
 });
 
 it('nobody waits for a dinner in a castle with no waiter', () => {
-  const dressed = made(17);
+  const dressed = made(1592);
   expect(hatchOf(dressed)).toBeUndefined();
   expect(plannedIn(dressed, levelOf(dressed)).plan.beats.some(({ game, dinner }) => game?.watch || dinner)).toBe(false);
 });

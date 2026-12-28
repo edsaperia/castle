@@ -86,14 +86,18 @@ export function offerTaken(out: OnWay, deeper: OnWay): 'out' | 'deeper' | undefi
   return undefined;
 }
 
+/** How a way out is told: by what it is, or for one who goes out as they came in, by that. Only Dog comes in by the passage under the wall. */
+export const outByWords = ({ by, who }: Pick<WayOut, 'by' | 'who'>): string =>
+  by === 'gate' ? 'by the gate' : by === 'over the wall' ? 'over the wall' : by === 'underneath' && who !== 'dachshund' ? 'under the wall' : 'the way we came';
+
 /** Of the room that the way out is in, where `side` is how it lies from the player: "the gate is on the left, and there we’re away". */
 export function outAct(outBy: string, side: string, isAtEnd: boolean): string {
-  const what = { 'by the gate': 'the gate is', 'over the wall': 'our way over the wall is' }[outBy] ?? 'the way we came is';
+  const what = { 'by the gate': 'the gate is', 'over the wall': 'our way over the wall is', 'under the wall': 'the passage under the wall is' }[outBy] ?? 'the way we came is';
   return isAtEnd ? 'and here we’re away' : `${what} ${side}, and there we’re away`;
 }
 
 /** Each of those there is, for whoever records them. */
-export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'the way we came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
+export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'under the wall', 'the way we came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
 
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
@@ -129,7 +133,7 @@ export function leavingBeats(plan: Plan, round: number, first: CrewName | undefi
     if (way.route.length < 1) return [];
     const room = guide.graph.room[end] || roomBefore(guide.graph, way.route.path);
     if (!room) return [];
-    const by = way.by === 'gate' ? 'the gate' : way.by === 'over the wall' ? 'the wall' : 'the way they came';
+    const by = way.by === 'gate' ? 'the gate' : way.by === 'over the wall' ? 'the wall' : outByWords(way) === 'under the wall' ? 'the passage under the wall' : 'the way they came';
     const words = `Out by ${by}.`;
     const stages = linesAlong(guide, way.route, `out by ${by}`).map(({ room: own, words: line }) => ({ room: own, words: line }));
     const beat: Beat = {
@@ -191,7 +195,7 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
 }
 
 /** Who lets the plan's friend out. */
-export const springerOf = ({ beats }: Pick<Plan, 'beats'>): CrewName | undefined => beats.find(({ friend }) => friend)?.who;
+export const springerOf = ({ beats, friend: own }: Pick<Plan, 'beats' | 'friend'>): CrewName | undefined => beats.find(({ friend }) => friend && friend.who === own)?.who;
 
 /** Which end a heist came to: the crown taken, left early at an offer, or blown and scrambled out of. */
 export type EndKind = 'crown' | 'left early' | 'blown';

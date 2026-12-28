@@ -64,7 +64,7 @@ export const TASKS = {
   stone: ({ recipe, seed, isHeist }: Wanted): PackedShape & { solids: Solids } => {
     const ready = planned?.key === JSON.stringify([recipe, seed, isHeist]) ? planned.planned : planFor(recipe, seed, isHeist);
     planned = undefined;
-    const dressed = dressCastle(ready.plan);
+    const dressed = ready.dressed ?? dressCastle(ready.plan);
     return { ...packShape(dressed), solids: mergeSolids(castleSolids(dressed, false)) };
   },
 
