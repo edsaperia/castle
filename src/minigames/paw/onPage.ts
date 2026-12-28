@@ -47,6 +47,8 @@ function play({ dressed }: OpenCastle, table: Table): Playing & { run: PawRun } 
     // For whoever has a locked door to come to (#94): off the hook, however many clinks it took.
     get leaves() { return run.result && run.isFree ? { room: table.room, crates: [], plates: [], fact: 'has keys' as const } : undefined; },
     get others() { return [sleeper()]; },
+    // He sleeps on at his table, which is still there too.
+    get stays() { return [sleeper()]; },
     heard: createPawEars(run, placeAt(table, OUT.hook, 0, HOOK_UP)),
     draw(stage, seconds) { (view ??= createPawView(stage, run, table, canSit)).draw(run, seconds); },
     dispose() {

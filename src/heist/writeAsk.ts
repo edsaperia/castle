@@ -6,6 +6,7 @@ import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, 
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
 import { ROUNDS } from './measures';
+import { withOwnWays } from './ways';
 
 /** How each of the crew gets in (#94): the fox climbs, the mouse hides in a chest, the bat flies and the dachshund digs. */
 const WAY_IN: Record<CrewName, { wayIn: WayIn; purpose: StopPurpose; height: Height }> = {
@@ -302,11 +303,10 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
       return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), ...(OWN_WAYS[who] && { kinds: OWN_WAYS[who] }), rank: to.rank };
     });
   });
-  const places = crossingsIn(stops, waysNow(), crossings, grand);
-  // It is at a stop that no crossing is at.
-  const mill = hasMill ? millFor(stops, places) : undefined;
+  // The castle's own machine has its stop before a crossing has any.
+  const mill = hasMill ? millFor(stops, grand) : undefined;
+  const places = crossingsIn(stops, waysNow(), crossings, [...grand, ...(mill ? [mill] : [])]);
   if (mill) {
-    places.push(mill);
     // With a mill the ground floor is full: another stop there may be given up, and a small mill has no space for its chest. No round has all that it has to take down there.
     for (const round of new Set(stops.flatMap((stop) => stop.round ?? []))) {
       const own = stops.filter((stop) => stop.round === round);
@@ -435,5 +435,6 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
   const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none', recipe.machine === 'treadwheel', recipe.grandFeature === 'great tower' && hasClock(recipe), (recipe.shortWalks ?? 0) > 0, recipe.grandFeature === 'stairwell' && recipe.machine === 'lift', recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'));
-  return { ...made, criticalRoute: recipe.overlooks ? withLookout(ask) : ask };
+  const seen = recipe.overlooks ? withLookout(ask) : ask;
+  return { ...made, criticalRoute: recipe.ownWays ? withOwnWays(seen) : seen };
 }

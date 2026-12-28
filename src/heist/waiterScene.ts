@@ -37,7 +37,7 @@ const GRACE = 0.25;
 export const WAITER_PAR = 17;
 
 export const WAITER_WORDS = {
-  near: 'Into the waiter, and up with the dinner.', up: 'Up with the dinner.', still: 'Quite still, till his paw is out.', now: 'Now we hold out the cheese.',
+  near: 'Into the dinner lift, and up with it.', up: 'Up with the dinner.', still: 'Quite still, till his paw is out.', now: 'Now we hold out the cheese.',
   soon: 'Too soon. Dinner doesn’t move.', off: 'Off, behind his back.', past: 'He never looked twice.', button: 'Cheese',
 } as const;
 
@@ -45,8 +45,10 @@ export const WAITER_WORDS = {
 const [HE_STANDS, SHE_SITS, SITS_LOW] = [1.5, 0.32, 0.29] as const;
 /** How far along she may come out, and out from the wall, the best first. */
 const [ALONG, OUT] = [[1.9, 1.6, 1.3], [1.05, 1.35, 0.8]] as const;
-/** Where it is seen from, along and out: beside the two of them, face to face. */
-const SEATS = [[2.3, 1.75], [2.1, 2.2], [1.9, 1.6], [1.8, 2.6], [1.5, 2]] as const;
+/** Where it is seen from, along and out, and how good each is: beside the two of them, face to face, or else from behind him, to one side. */
+const SEATS = [[2.3, 1.75, 3], [2.1, 2.2, 3], [2.6, 1.6, 3], [1.8, 2.6, 2.6], [1.5, 3, 2.2], [1.1, 3.4, 1.8], [1.6, 3.8, 1.8], [2.4, 3.2, 2.2]] as const;
+/** No nearer to them than this, in metres, if it can be: his head would be all there is. */
+const NOT_NEARER = 1.9;
 
 export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Level, 'cast' | 'surfaceBelow' | 'nearest'>, from: Pick<Player, 'x' | 'y' | 'z'>, seed: number): Playing & { readonly doing: Part } {
   const rng = createRng(seed * 7717 + 5);
@@ -62,15 +64,36 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
   let [time, since, told, starts, looksFor, moved] = [0, 0, 0, 0, 0, 0];
   let doing: Part = 'hops';
   let wasPressed = true;
-  let isEaten = false;
+  /** The cheese is his: he has it in his own paw, and then eats it. */
+  let isHis = false;
   let result: Playing['result'];
   let view: WaiterView | undefined;
-  const seats = new Map<boolean, Seen>();
+  let belowSeat: Seen | undefined;
+
+  /** Where there is most to be seen from, on either side; his right one before the other, for his right paw is what one has to watch. */
+  function seatAt(isUnder: boolean): { readonly seat: Seen; readonly on: 1 | -1 } {
+    const floor = isUnder ? below : at.y;
+    const look = place(0, isUnder ? 0.5 : 1.05, floor + metres(isUnder ? 1.15 : 0.92));
+    const all = ([1, -1] as const).flatMap((on) => SEATS.map(([along, out, good]) => {
+      // From before them, for the shaft and he are no stone of the castle's.
+      const [eye, clear] = [place(on * along, out, floor + metres(1.3)), place(on * 0.35, 1.3, look.y)];
+      const [dx, dy, dz] = [eye.x - clear.x, eye.y - clear.y, eye.z - clear.z];
+      const long = Math.hypot(dx, dy, dz);
+      const share = Math.min(1, Math.max(0, (level.cast?.(clear.x, clear.y, clear.z, dx / long, dy / long, dz / long, long + metres(0.25))?.distance ?? Infinity) - metres(0.25)) / long);
+      const spot = { x: clear.x + dx * share, y: clear.y + dy * share, z: clear.z + dz * share };
+      const far = Math.hypot(spot.x - look.x, spot.z - look.z) / metres(1);
+      return { ...spot, on, worth: good + (on > 0 ? 0.3 : 0) - 4 * Math.max(0, NOT_NEARER - far) - 0.5 * (1 - share) };
+    }));
+    const { x, y, z, on } = all.reduce((a, b) => (b.worth > a.worth ? b : a));
+    const [dx, dy, dz] = [look.x - x, look.y - y, look.z - z];
+    return { on, seat: { x, y, z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), distance: 10 } };
+  }
+  const seatAbove = seatAt(false);
 
   const isFree = (to: Spot) => level.surfaceBelow(to.x, to.z, at.y + 0.2, at.y - 0.2) !== undefined && !level.nearest(to.x, to.z, at.y + 0.15, at.y + 0.8, BODY_RADIUS);
-  /** She comes out to that side of it which has floor for her, the left if it can be; he turns to the other, where it is seen from: his right paw is what one has to watch. */
+  /** She comes out on the far side of it from where it is seen, if there is floor for her there; he turns the other way. */
   const [side, ends] = ((): [1 | -1, Spot] => {
-    for (const to of [-1, 1] as const) for (const along of ALONG) for (const out of OUT) {
+    for (const to of [seatAbove.on === 1 ? -1 : 1, seatAbove.on] as const) for (const along of ALONG) for (const out of OUT) {
       const spot = place(to * along, out, at.y, outward);
       if (isFree(spot) && isFree(place(to * 0.95, 1.1, at.y))) return [to, spot];
     }
@@ -90,7 +113,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     if (next === 'looks') looksFor = LOOKS[0] + (LOOKS[1] - LOOKS[0]) * rng();
     if (next === 'rings') run.ring('dinner bell');
     if (next === 'starts') starts++;
-    if (next === 'shuts') isEaten = true;
+    if (next === 'shuts') isHis = true;
   }
   /** The tray is moved by hand while it lasts, and what is on it is drawn by the scene. */
   function hold() {
@@ -123,14 +146,14 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
   function lid(): Lies {
     const [off, on] = [lidOff(), place(0, SPIT.waiter.out, tray())];
     // In the kitchen she has it on herself from before the tray.
-    const beside = isBelow() ? place(0, 1.15, tray() - metres(0.1)) : place(-side * 0.72, 2.05, at.y);
+    const beside = isBelow() ? place(0, 1.15, tray() - metres(0.1)) : place(seatAbove.on * 0.72, 2.05, at.y);
     const { x, y, z } = mix(on, beside, off, metres(isBelow() ? 0.1 : 0.4));
     // She has it up on her head as she looks out, and jolts it as she goes.
     const lifted = doing === 'peeks' ? ease(k()) : doing === 'out' ? 1 - ease(k()) : 0;
     return { x, y: y + metres(0.3) * lifted, z, yaw, tilts: 0.25 * lifted * side };
   }
   function cheese(): Lies | undefined {
-    if (isEaten) return undefined;
+    if (isHis) return undefined;
     const lies = place(0, 0.66, tray() + metres(0.1));
     const held = place(0, 0.98, tray() + metres(0.24));
     // Into his right paw, as he holds it out.
@@ -144,33 +167,12 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     const act = doing === 'lifts' || doing === 'shuts' ? { clip: 'hold up', at: Math.sin(Math.PI * k()) } : is('asks', 'takes') ? { clip: 'begs' }
       : doing === 'looks' ? { clip: 'wonder' } : doing === 'starts' && since < 0.7 ? { clip: 'alarm' } : is('peeks', 'out', 'creeps') ? { clip: 'habit begins' } : undefined;
     return {
-      ...his, yaw: yaw + side * 1.75 * turned, head: 0, hasNapkin: true, hasLantern: true, ...(act && { act }),
+      ...his, yaw: yaw + side * 1.75 * turned, head: 0, hasNapkin: true, hasCheese: isHis, hasLantern: true, ...(act && { act }),
       state: doing === 'starts' ? 'chasing' : 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0,
     };
   }
 
-  function sees(isUnder: boolean): Seen {
-    const known = seats.get(isUnder);
-    if (known) return known;
-    const floor = isUnder ? below : at.y;
-    const look = place(0, isUnder ? 0.5 : 1.05, floor + metres(isUnder ? 1.15 : 0.92));
-    const free = (isUnder ? [-side, side] : [-side]).flatMap((to) => SEATS.map(([along, out]) => {
-      const eye = place(to * along, out, floor + metres(1.3));
-      const [dx, dy, dz] = [eye.x - look.x, eye.y - look.y, eye.z - look.z];
-      const far = Math.hypot(dx, dy, dz);
-      // From before him, for the shaft and he are no stone of the castle's.
-      const clear = place(to * 0.6, 1.2, look.y);
-      const [ex, ey, ez] = [eye.x - clear.x, eye.y - clear.y, eye.z - clear.z];
-      const long = Math.hypot(ex, ey, ez);
-      const room = Math.min(1, ((level.cast?.(clear.x, clear.y, clear.z, ex / long, ey / long, ez / long, long + metres(0.2))?.distance ?? Infinity) - metres(0.15)) / long);
-      return { room, x: clear.x + ex * room, y: clear.y + ey * room, z: clear.z + ez * room, far };
-    }));
-    const best = free.find(({ room }) => room >= 1) ?? free.reduce((a, b) => (b.room > a.room ? b : a));
-    const [dx, dy, dz] = [look.x - best.x, look.y - best.y, look.z - best.z];
-    const seat: Seen = { x: best.x, y: best.y, z: best.z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), distance: 10 };
-    seats.set(isUnder, seat);
-    return seat;
-  }
+  const sees = (isUnder: boolean): Seen => (isUnder ? (belowSeat ??= seatAt(true).seat) : seatAbove.seat);
   /** Under the cover there is nothing of her to see. */
   const isHidden = () => is('rises', 'waits', 'rings', 'turns') || (doing === 'covers' && k() > 0.8) || (doing === 'lifts' && k() < 0.12) || (doing === 'starts' && since > 0.13) || (doing === 'shuts' && k() > 0.85) || (doing === 'peeks' && k() < 0.1);
 
@@ -204,7 +206,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     camera(): Seen { return { ...sees(isBelow()), ...(isHidden() && { distance: 0 }) }; },
     get says() {
       if (is('looks', 'asks', 'lifts')) return { task: WAITER_WORDS.still, ...(doing === 'asks' && { now: WAITER_WORDS.now }) };
-      return { task: isEaten ? WAITER_WORDS.off : WAITER_WORDS.up, ...(doing === 'starts' && { now: WAITER_WORDS.soon }) };
+      return { task: isHis ? WAITER_WORDS.off : WAITER_WORDS.up, ...(doing === 'starts' && { now: WAITER_WORDS.soon }) };
     },
     get button() { return is('looks', 'asks') ? WAITER_WORDS.button : ''; },
     get isReady() { return doing === 'asks'; },
@@ -219,7 +221,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     ends,
     get others() { return isBelow() ? [] : [guard()]; },
     // She is in the dark of a cupboard, and what matters is small.
-    get shines() { return { ...place(-side * 0.9, 1.7, (isBelow() ? below : at.y) + metres(1.7)), strength: 0.9 }; },
+    get shines() { return { ...place((isBelow() ? 1 : seatAbove.on) * 0.9, 1.7, (isBelow() ? below : at.y) + metres(1.7)), strength: 0.9 }; },
     heard(): HeardAt[] {
       const heard: HeardAt[] = [];
       for (const { number, kind } of happenings) {

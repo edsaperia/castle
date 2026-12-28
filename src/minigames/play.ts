@@ -2,6 +2,7 @@
 // the camera while it lasts, and gives them back at its end. The heist begins one with `begin`; the address begins one by
 // itself, `?minigame=climb&round=2`, which `minigames.html` writes, with a card at the end to play it again.
 import type { OpenCastle } from '../castle/createCastle';
+import type { GuardBody } from '../guards/guards';
 import { setGuardsInPlay } from '../guards/live';
 import { daylightOf } from '../guards/senses';
 import type { DrawnPage } from '../player/drawnPage';
@@ -46,6 +47,8 @@ export interface MinigamePlay {
   readonly facing: number | undefined;
   /** The camera's place, given the page's own: the minigame's while it plays, and for a moment after, on the way back. */
   view<Own extends View>(own: Own, seconds: number): Own;
+  /** A scene has the picture now: what comes after it is nowhere near where the last minigame was seen from. */
+  cutAway(): void;
   /** What is new to be heard in it, with which of the crew plays it: up to its end, that moment too. */
   heard(animal: string): readonly HeardAt[];
   /** Draws the minigame's own things. */
@@ -237,6 +240,11 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     return playing !== undefined;
   }
 
+  /** Has these guards of a minigame's own drawn, or none. */
+  function drawGuards(bodies: readonly GuardBody[]) {
+    setGuardsInPlay(castle && bodies.length ? { dressed: castle.dressed, bodies: () => bodies, lightOf: () => light } : undefined);
+  }
+
   /** The page has the player again. */
   function over() {
     shut(false);
@@ -307,13 +315,13 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       }, player));
       if (isLeft) return leave(walk, own);
-      const others = own.others;
-      setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
+      drawGuards(own.others);
       if (!own.result) {
         guarded(() => hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined, actionsOf(own)), undefined);
         return;
       }
       over();
+      drawGuards(own.stays ?? []);
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
@@ -344,6 +352,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const k = 1 - back * back * (3 - 2 * back);
       return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false, body: 1 };
     },
+    cutAway() { back = 0; },
     heard: (animal) => guarded(() => playing?.heard?.(animal), undefined) ?? [],
     draw(seconds, paws) {
       const [own, stage] = [playing, minigameStage.latest];
