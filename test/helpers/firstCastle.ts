@@ -20,7 +20,7 @@ export interface Sought<T> {
   what: string;
   /** What the test is given of the castle of a seed that has it; undefined for one that does not. */
   has: (seed: number) => T | undefined;
-  /** How many have it at least, by a wide margin, and among how many of the first seeds: 1 of 20. */
+  /** How many have it at least, by a wide margin, and among how many of the first: 1 of 20. */
   least?: number;
   among?: number;
 }
@@ -59,9 +59,28 @@ export function firstInHooks<T>({ what, has, least = 1, among = SEEDS }: Sought<
   }, 60_000);
 }
 
-/** The same among the castles built for their heist: a castle of the campaign's, or the page's own. */
-export const firstCastleInHooks = <T>({ id, wish, has, ...sought }: Omit<Sought<T>, 'has'> & { id?: string; wish?: RecipeRequest; has: (planned: Planned, seed: number) => T | undefined }, done: (found: T, seed: number, all: readonly T[]) => void) =>
-  firstInHooks({ ...sought, what: `${sought.what}, of the castles of ${id ?? 'the page'}`, has: (seed) => has(planFor(recipeOf(id, wish, seed), seed, true), seed) }, done);
+/** A castle of the campaign's, or the page's own, and what is asked of it besides. */
+export interface Asked { id?: string; wish?: RecipeRequest }
+
+/**
+ * The castles built for their heist, one after another. A castle that will not do for its heist is passed over for the next
+ * seed's, so that many seeds can end in one castle (Mousehold's 1 to 9 all do): the next is looked for beyond the last.
+ */
+function castlesOf({ id, wish }: Asked) {
+  let next = 1;
+  return (): Planned & { asked: number } => {
+    const asked = next++;
+    const planned = planFor(recipeOf(id, wish, asked), asked, true);
+    next = Math.max(next, planned.plan.seed + 1);
+    return { ...planned, asked };
+  };
+}
+
+/** The same among the castles built for their heist, no two of them one castle. */
+export function firstCastleInHooks<T>({ id, wish, has, ...sought }: Omit<Sought<T>, 'has'> & Asked & { has: (planned: Planned, seed: number) => T | undefined }, done: (found: T, seed: number, all: readonly T[]) => void) {
+  const nextOf = castlesOf({ id, wish });
+  firstInHooks({ ...sought, what: `${sought.what}, of the castles of ${id ?? 'the page'}`, has: () => { const planned = nextOf(); return has(planned, planned.asked); } }, done);
+}
 
 /** The plan of the first castle of the campaign that shows something, all in one hook with time for it. */
 export function firstCastle(id: string, wish: RecipeRequest, has: (plan: FloorPlan) => boolean): FloorPlan {
@@ -70,4 +89,40 @@ export function firstCastle(id: string, wish: RecipeRequest, has: (plan: FloorPl
     if (has(plan)) return plan;
   }
   throw new Error(`No castle of ${id} has it, of seeds 1 to ${SEEDS}.`);
+}
+
+/** One castle of several, with its seed. */
+export interface Made<T> { seed: number; made: T }
+
+/** The plans of the first castles built for their heist, no two of them one castle, a castle in each hook: planned once for all the tests of a file. */
+export function castlesInHooks(count: number, asked: Asked, done: (all: readonly Made<FloorPlan>[]) => void) {
+  const all: Made<FloorPlan>[] = [];
+  const nextOf = castlesOf(asked);
+  for (let i = 0; i < count; i++) beforeAll(() => { const { plan } = nextOf(); all.push({ seed: plan.seed, made: plan }); }, 60_000);
+  beforeAll(() => done(all));
+}
+
+/** What is made of each of several castles, one in each hook: such as each of them dressed. */
+export function eachInHooks<T, U>(count: number, from: () => readonly Made<T>[], make: (made: T) => U, done: (all: readonly Made<U>[]) => void) {
+  const all: Made<U>[] = [];
+  for (let i = 0; i < count; i++) beforeAll(() => { const { seed, made } = from()[i]; all.push({ seed, made: make(made) }); }, 60_000);
+  beforeAll(() => done(all));
+}
+
+/**
+ * That a rule holds in so many of these castles at least, for one that the search for a floor plan cannot always keep. It
+ * says how many there are, and fails with the whys of those that are not as they should be.
+ */
+export function inMost<T>(all: readonly Made<T>[], least: number, check: (made: T, seed: number) => void) {
+  const wrong = all.flatMap(({ seed, made }) => {
+    try {
+      check(made, seed);
+      return [];
+    } catch (error) {
+      return [`${seed}: ${(error as Error).message.split('\n')[0]}`];
+    }
+  });
+  const count = `${all.length - wrong.length} of ${all.length} are as they should be`;
+  if (wrong.length) console.info(`${count}: not ${wrong.join('; ')}`);
+  if (all.length - wrong.length < least) throw new Error(`Only ${count}, and ${least} were wanted. ${wrong.join('; ')}`);
 }
