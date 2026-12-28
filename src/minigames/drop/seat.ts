@@ -52,7 +52,7 @@ const seen = (level: Level, from: Vec, to: Vec): boolean => {
 
 /** A banner that hangs in the room, which nothing bumps into, but which hides what is behind it: the middle of its top, half its width as a way along it, and how far it hangs down. */
 export interface Hung { readonly x: number; readonly y: number; readonly z: number; readonly half: readonly [x: number, z: number]; readonly high: number }
-export const hungIn = ({ cloths }: Pick<DressedCastle, 'cloths'>, room: string): Hung[] => cloths.hung.filter((one) => one.room === room).map(({ at: [x, y, up], facing, width, height, cords }) => (
+export const hungIn = ({ cloths }: Pick<DressedCastle, 'cloths'>, room: string | null): Hung[] => cloths.hung.filter((one) => one.room === room).map(({ at: [x, y, up], facing, width, height, cords }) => (
   { x, y: up, z: -y, half: [-Math.sin(facing) * width * 0.5, -Math.cos(facing) * width * 0.5], high: cords + height }));
 /** Whether a banner is between two places. */
 export function isBehind({ x, y, z, half: [hx, hz], high }: Hung, from: Vec, to: Vec): boolean {

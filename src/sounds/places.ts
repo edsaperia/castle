@@ -38,8 +38,8 @@ export function nearest<S extends Source>(sources: readonly S[], listener: Liste
 }
 
 /** The spot nearest to the listener. */
-export function closest(spots: readonly Spot[], { x, y, z }: Spot): Spot | undefined {
-  let [best, least] = [undefined as Spot | undefined, Infinity];
+export function closest<S extends Spot>(spots: readonly S[], { x, y, z }: Spot): S | undefined {
+  let [best, least] = [undefined as S | undefined, Infinity];
   for (const one of spots) {
     const far = (one.x - x) ** 2 + (one.y - y) ** 2 + (one.z - z) ** 2;
     if (far < least) [best, least] = [one, far];

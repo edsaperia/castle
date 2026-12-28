@@ -12,6 +12,7 @@ import type { Round } from '../frame';
 import type { Spot } from '../minigame';
 import { FLYING, HALL } from './measures';
 import { flownAlong, passes } from './line';
+import { measuredFact, pieceOf, piecesOf } from '../roomFacts';
 
 export interface Place { readonly x: number; readonly z: number }
 /** Something of the hall's own that burns: where its flames are, the height he flies at to put it out, and how far round there its flames are. */
@@ -253,17 +254,18 @@ export function* layHall(dressed: Dressed, level: Level, round: Round, seed: num
   if (!candles || candles.length < HALL.fewest || candles.length > HALL.most) return undefined;
   const { storeys } = dressed;
   const floor = (room.floor - 1) * 2 - storeys.dropOf(room);
-  const air = yield* airIn(storeys, level, room, floor);
+  const air = yield* measuredFact(storeys, level, room.id, 'free air', () => airIn(storeys, level, room, floor));
   if (!air) return undefined;
   /** Where he flies by each: as near as he fits. */
   const by = candles.map((one) => air.nearest(one));
   if (by.some((at, i) => Math.hypot(at.x - candles[i].x, at.z - candles[i].z) > FLYING.reach * 0.92)) return undefined;
   const rng = createRng(seed * 47 + round);
   /** Clear floor, to stand on. */
-  const stands = (at: Place, radius: number) => {
+  const standing = piecesOf<boolean>(storeys, level, room.id, 'clear floor under the air');
+  const stands = (at: Place, radius: number) => pieceOf(standing, `${at.x} ${at.z} ${radius}`, () => {
     const y = level.surfaceBelow(at.x, at.z, floor + 0.2, floor - 0.2);
     return y !== undefined && !level.nearest(at.x, at.z, y + 0.06, y + metres(1.7), radius);
-  };
+  });
   for (let attempt = 0; attempt < 8; attempt++) {
     yield;
     let start: Place | undefined;

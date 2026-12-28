@@ -1,6 +1,7 @@
 // What is heard of a castle's machines, from what happens to them: a pendulum's tick in its room, and a bell all over the
-// castle; a treadwheel's creak, the steps of whoever walks in it and the clack of its catch; a chain, a bridge and a grille.
-// All but the bell are sounds that the castle has already, played lower or slower. Plain data, with no browser.
+// castle; a treadwheel's creak, the steps of whoever walks in it and the clack of its catch; a chain, a bridge and a grille;
+// a mill's creaks and clack. All but the bell are sounds that the castle has already, played lower or slower. What goes on
+// without a break, as millstones do, is a loop (`src/castle/toHear.ts`). Plain data, with no browser.
 import { TREADWHEEL_FLOOR } from './wheels';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
@@ -25,6 +26,9 @@ const STEP = metres(0.56) / metres(TREADWHEEL_FLOOR);
 const TOOTH = (2 * Math.PI) / 12;
 /** How often a chain clinks and a bridge groans on their way from end to end. */
 const [CLINKS, GROANS] = [14, 6] as const;
+
+/** A mill's wheel, whose axle groans; the shoe that knocks against its shaft three times a turn; and its hoist. */
+const MILL = { wheel: { near: metres(3), far: metres(30) }, shoe: { near: metres(2), far: metres(20) }, hoist: { near: metres(2), far: metres(18) } } as const;
 
 /** Tells how many of something a movement has gone past since it was last asked: none at first, nor after a leap. */
 function counter() {
@@ -56,6 +60,17 @@ function goingEars(run: MachineRun, part: Part): (() => HeardAt[]) | undefined {
   // One for the whole chain, where it goes over the wall.
   if (kind === 'pulley' && part.to && run.part(part.by?.[0] ?? id).kind === 'drum') { const clinks = counter(); return () => (clinks(run.movedOf(id), 1 / CLINKS) ? [{ name: 'armour clinks', loud: 0.8, pitch: 0.7, ...own, ...CHAIN }] : []); }
   if (kind === 'works' && what === 'drawbridge') { const groans = counter(); return () => (groans(run.movedOf(id), 1 / GROANS) ? [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...own, ...GATE }] : []); }
+  if (kind === 'water wheel') { const groans = counter(); return () => (groans(Math.abs(run.movedOf(id)), Math.PI / 2) ? [{ name: 'rope creaks', loud: 1, pitch: 0.45, ...own, ...MILL.wheel }] : []); }
+  if (what === 'millstones') { const knocks = counter(); return () => (knocks(Math.abs(run.movedOf(id)), (2 * Math.PI) / 3) ? [{ name: 'bow is ready', loud: 0.6, pitch: 0.6, ...own, ...MILL.shoe }] : []); }
+  if (what === 'sack hoist') {
+    // Its sack is at the top at each odd one, and down on the floor at each even.
+    const ends = counter();
+    return () => {
+      const moved = run.movedOf(id);
+      if (!ends(moved, 1)) return [];
+      return [Math.floor(moved) % 2 ? { name: 'rope creaks', loud: 1, pitch: 0.8, ...own, ...MILL.hoist } : { name: 'put down', loud: 1, pitch: 0.6, ...own, ...MILL.hoist }];
+    };
+  }
   return undefined;
 }
 

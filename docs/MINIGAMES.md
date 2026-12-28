@@ -13,6 +13,7 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 | `minigames.ts`, `names.ts` | The list, and the names for pages that need none of the code |
 | `play.ts`, `hud.ts`, `minigames.css` | On the castle's page: it takes the stick, the button, the body and the camera while it lasts, and gives them back. `begin(name, round, seed, done)` is how a heist starts one |
 | `stage.ts`, `src/castle/features/minigames.ts` | Where it draws |
+| `roomFacts.ts` | **A room measured once** (#267): what a minigame measures of a room that is the same in every round and for every seed, kept by room under a name for the castle and level it was measured in. A heist asks every minigame of every room on its ways, round after round; kept, the shot's walls, the trap floor's clear slabs, Dog's tiles (the barge's and the topple's, one floor for both), the tug's portcullis, the swoop's air and the bench's floor (the box, the brew and the clockwork) are measured once, with the same places to the number. In castles 100 to 103 those nine games search for 12.2 s and not 21.5 s. The bank shot, the sweep and the steady paw are not kept: kept, the bank shot was slower |
 
 - **The controls** are one stick and one button, except where a minigame is played on the picture itself (`isByTouch`, the lock): then every finger there goes to it, as `touches`, and there is no stick, no button and no caught mouse. On a phone the left thumb points, and **a tap anywhere on the right half** is the button: its round is only there to say what it does now. On a computer: W A S D or the arrow keys, and Space or a click.
 - **It always ends.** A mistake costs time, noise or loot, and never stops the heist.
@@ -154,7 +155,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
-- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock.
+- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock. The same for staying up all through one.
 - **A near touch:** the ring itself turns amber.
 - **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
 
@@ -189,6 +190,31 @@ Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/2
 | 5 | 5 | 90% | 2.6 to 3.4 s | 2 |
 
 `floor.ts` has the lights and `wayThrough`, which looks for a way that stays dark, moment by moment: a floor without one, from any of three moments, is not used. `sweep.ts` is the run, `place.ts` finds the floor, and `test/helpers/sweepers.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/sweep.ts`).
+
+## The beam and the ledge (`src/minigames/balance/`)
+
+The first rough stretch of **Fox's own way through a castle** ([issue #273](https://github.com/edsaperia/castle/issues/273): "fox sneaks and balances and climbs"): along a ledge outside, high up, from one window to another, and over a tall hall by a beam, from wall to wall. **Rough**: plain shapes, and sounds borrowed from the others.
+
+**The skill:** the steady paw's thumb, and *keep from touching*. Hold the button to go, upright, with a pole across the paws; every step rocks Fox, and a lean grows of itself. The stick, left and right, is all that keeps it from growing; pushed up as well, it goes faster and rocks more. Let go, and Fox is down on all fours, where nothing moves it but a lean goes only slowly (in 1.6 s or so), so it is no cure for one. **That is for the gusts:** they are seen coming for 1.1 s, by streaks in the air and by the pole, which reddens as the sleeper's hook does, and push whoever is up. **Or lean into it and stay up,** which is bolder and worth as much.
+
+- **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
+- **Slipped,** Fox hangs by the front paws from its side, and is up again after 1.7 s where it was, a little steadier than before. Nobody falls.
+- **On a ledge** there is a wall to lean on, and the wind is always off it.
+- **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
+- A small lantern stands at the end of each.
+- It is over at four times its par.
+
+| Round | Calm between two gusts | A gust pushes | A lean grows | Steps rock it |
+|---|---|---|---|---|
+| 1 | 4.4 to 5.6 s | 4.2 | 2 | 1 |
+| 2 | 3.9 to 5.2 s | 4.6 | 2.7 | 1.5 |
+| 3 | 3.4 to 4.7 s | 5 | 3.4 | 2 |
+| 4 | 3 to 4.2 s | 5.4 | 4.1 | 2.5 |
+| 5 | 2.6 to 3.8 s | 5.8 | 4.8 | 3 |
+
+**What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it, nor a banner within 0.8 m. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 33 have a ledge and 17 a beam, and three (20, 114 and 119) have neither. By itself it is a ledge and then a beam, where there are both.
+
+**It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be ([WAYS.md](WAYS.md)): then the castle is built with them, and a heist's way goes by them.
 
 ## The glide (`src/minigames/glide/`)
 
@@ -299,7 +325,7 @@ Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/2
 - **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
 - **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
 - **Nothing hurts him.** Falling fast near the ground, his wings catch him.
-- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Back up*** is offered when he stands 6 m or more under where he began.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Rope across*** is offered where one could be pulled tight over a drop, for somebody else ([ROPES.md](ROPES.md), *Pulled tight across a drop*). ***Back up*** is offered when he stands 6 m or more under where he began.
 
 Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope he has out, the hook and the ring. The ropes he leaves are the castle's ([ROPES.md](ROPES.md)).
 
@@ -338,6 +364,8 @@ A walk whose way goes through a room that one or two guards walk their rounds in
 None of these has been ruled on by Ed. All of them are in `measures.ts`. The heist's first round asks for round 1, its second for 2 and its third for 3, and for others where the rooms have none.
 
 **Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), if there is only one such thing in the room, never a moment. A noise turns the head of every guard who hears it: `heist-noise` on the window, `detail: { at: { x, y, z }, carries }` in the drawing's coordinates and grid units, which is sent by whatever makes one. `?minigame=evade&round=1` opens it by itself.
+
+**Under the castle's clock** ([MACHINES.md](MACHINES.md), *The clock*): where the castle has one, it strikes a quarter 14 s after the first such scene begins, and for the 5½ s of that nobody hears them, though they run. They are seen as ever. It is said 4 s before, and while it strikes; and at the table, before they set out: *There is a clock in the tower. When it strikes, nobody hears a thing.* Two fresh players at Belfry Crag, two scenes each, with the hour struck at 11 s: both waited for it and ran behind his back, and called that the best moment (fun 3 and 4 of 5). Its 11 s of cover were too long, for they took in a wrong turn as well; the warning did not say why it mattered; and both ran to the wrong doorway. So it is a quarter now, later, in plainer words, and the way out is told by its shield where it has one, and as *ahead on your right* where it is so. Nobody has played that version yet.
 
 **Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has been played by two new players since, two scenes each: neither was caught, one was noticed once, clear 3.5 and fun 3.4. One lost the way out in a wide dark hall and tried three wrong doorways, so the task now names what stands beside it (*by the tapestry*) where there is only one such thing in the room. Four of the first six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
 
@@ -395,6 +423,10 @@ A false stone tips: Mouse hangs from its edge for 3.2 s and is heard, and the st
 | 5 | 13 by 7 | 22% | two numbers together | 20 to 42 | 90 s |
 
 **It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least four in five of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. 14 of castles 1 to 24 have one on Mouse's way.
+
+## Inside the walls (`src/minigames/walls/`)
+
+Mouse's own way through the castle, and rough (#273): in at one mousehole and out at another, along inside the castle's hollow walls, by turns that Fox tells her once. In full: [WALLS.md](WALLS.md).
 
 ## The puzzle box (`src/minigames/box/`)
 
@@ -467,7 +499,7 @@ In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Cau
 
 `test/helpers/climbers.ts` has players that are scripts, each as quick, steady and careful as its kind: *master*, *practised*, *careful*, *poor*, *masher* (presses as fast as it can) and *random*. `test/helpers/shooters.ts` has the same for the shot, `test/helpers/droppers.ts` for the drop, and `test/helpers/gliders.ts` for the glide: *master*, *practised*, *middling*, *poor*, *wild*, and *idle*, which does nothing.
 
-`node test/browser/playtest.ts serve` keeps a minigame open with time held still between moves, so that somebody given only its pictures and words can play it.
+`node test/browser/playtest.ts serve` keeps a minigame open with time held still between moves, so that somebody given only its pictures and words can play it. `/new?heist&watch&castle=belfry-crag&seed=2` begins at the first scene past the guards of a castle's heist.
 
 **The lock's playtests.** Three fresh players, given only pictures and words, with time standing still while they thought. All opened both their locks (rounds 1 and 2, 1 and 3, 2 and 5), knew at once what to do, and never put a piece in a wrong place for want of understanding; fun 3.5 of 5 each, and each wanted another. All nine wrong drags were dropped too high, for they took the piece to stay under the finger, which they could not see move. None was told that pieces turn: they guessed it, and gave rounds 2 and 3 only 2.5 for how clear they were. So turning is told of before anything else in every round that has it; a piece goes home where the lock glows and from further off in all rounds; a near miss is told from a wrong place; no piece needs three taps; a second tap in the same place turns the same piece; pieces stay on their own side; and the lock's help comes sooner. They thought the pars of rounds 2 to 5 short for a first try with a real thumb (a minute or more for round 2, several for round 5): nobody has timed that.
 

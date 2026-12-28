@@ -80,7 +80,7 @@ import { toHear } from './castle/toHear';
 import { CLOCK_BELLS } from './machines/clock';
 import { createMachineEars } from './machines/ears';
 import { moveCarriers } from './castle/machines/lift';
-import { machinesInPlay } from './machines/live';
+import { machinesInPlay, setMachinesPace } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
@@ -239,6 +239,7 @@ const scenes = createScenes({
     startWalk({ ...placePlayer(x, y, z, yaw), standing: true });
   },
   prop: (kind, at) => escapeProps.show(kind, at),
+  strikes: () => { if (castle) machinesInPlay(castle.dressed).find(({ machine }) => machine.name === 'clock')?.ring(CLOCK_BELLS.hour); },
   guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [body], lightOf: () => 1 }); },
   stops() {
     heistMusic.stopDead();
@@ -552,8 +553,8 @@ async function build(seed: number) {
     atRest.open(isHeist || new URLSearchParams(location.search).has('minigame') ? undefined : castle);
     underfoot = underfootIn(castle);
     [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
-    sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
     const machines = machinesInPlay(castle.dressed);
+    sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky), machines));
     // Its clock tells the hour that its sky does.
     for (const run of machines) if (run.machine.name === 'clock') run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
     machineEars = machines.length ? createMachineEars(machines) : undefined;
@@ -813,6 +814,7 @@ function walkAndDraw(now: number) {
   const shown = Math.min(1, Math.max(0, now - before) / 1000);
   const seconds = isHeld ? 0 : shown;
   before = now;
+  setMachinesPace(isHeld ? 0 : minigames.isPlaying ? minigames.pace : 1);
   sayTheirOwn();
   if (opening.advance(shown, seconds)) {
     // The heist's plan is made while the crew talk.
@@ -1074,6 +1076,8 @@ Object.assign(window, {
     guards: guardsPlay,
     /** Has the gaoler do as a check says, by whatever has a guard's body. */
     playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
+    /** The castle's machines as they go, for a check to stop one. */
+    machines: () => (castle ? machinesInPlay(castle.dressed) : []),
     clatter,
     heist: heistPlay,
     opening,
