@@ -54,7 +54,7 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     const ropes: Ropes = createRopes();
     const scene = longShotScene({ ...castle, ropes }, roof, 3, 5);
     expect([scene.part, scene.who]).toEqual(['together', 'mouse']);
-    // Nothing done: the lock's help puts the pieces in and Dog winds by himself.
+    // Nothing done: the lock's help puts the pieces in and Dog winds by herself.
     let ticks = 0;
     while (scene.part === 'together' && ticks++ < 200 / TICK) scene.tick(TICK, { ...NOTHING_ASKED, wide: 2 });
     expect([scene.part, scene.who, scene.isByTouch]).toEqual(['shot', 'fox', false]);

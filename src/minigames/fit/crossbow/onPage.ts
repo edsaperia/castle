@@ -30,7 +30,7 @@ export const LEAST_CLEAR = metres(0.8);
 
 /**
  * After the last piece: so long for it to settle; then the eye goes to the bottle, looks through it, and comes back; Dog
- * winds it at so much a second while it is held, and by himself if nobody has after so long; Fox slides the umbrella in;
+ * winds it at so much a second while it is held, and by herself if nobody has after so long; Fox slides the umbrella in;
  * and the eye goes back behind Mouse. In seconds.
  */
 export const AFTER = { settles: 0.5, toGlass: 0.5, looks: 1, fromGlass: 0.5, winds: 0.7, windsAlone: 6, bolt: 1.2, back: 1.6 } as const;
@@ -175,7 +175,7 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
       if (run.homes < run.puzzle.pieces.length) return;
       since += seconds;
       if (phase() !== 'winds') return;
-      // Wind up: while it is held, or by Dog himself once nobody has for long enough.
+      // Wind up: while it is held, or by Dog herself once nobody has for long enough.
       windsSince += seconds;
       if (isWinding(asked) || windsSince > AFTER.windsAlone) wound = Math.min(1, wound + AFTER.winds * seconds);
       if (wound >= 1) woundAt = since;
