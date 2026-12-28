@@ -3,6 +3,7 @@
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
 import { createRng } from '../../rng';
 import { dinnerDoes } from '../dinnerWords';
+import { waterDoes } from '../fountainWords';
 import { doorDoes } from '../links';
 import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
@@ -58,6 +59,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => doorDoes(other)),
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...(Object.keys(NAMES) as CrewName[]).map((other) => dinnerDoes(who, other)),
+      // The water turned off under the guard who looks after a fountain (fountain.ts).
+      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).map((other) => waterDoes(other)) : []),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -91,6 +94,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   const does = link ? doorDoes(link.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
+    : beat.water ? waterDoes(beat.water.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(NAMES[beat.friend.who])
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)

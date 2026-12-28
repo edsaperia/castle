@@ -90,8 +90,8 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
         const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
         if (!found) continue;
         // What the beat does for another's is kept.
-        const { dinner, links } = beats[i];
-        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
+        const { dinner, water, links } = beats[i];
+        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(water && { water }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
         had.add(round);
         return true;
       } catch (error) {

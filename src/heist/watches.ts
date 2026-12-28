@@ -17,6 +17,7 @@ import { placeGames, placeRough, type RoughAsked } from './games';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
 import { placeDinner } from './dinner';
+import { placeFountain } from './fountain';
 import { kindOf } from './beats';
 import { linesAlong, turningsOf } from './guide';
 import { called, marksOf, type NamedRoom } from './places';
@@ -52,8 +53,9 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
   // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
   const bare = withClockwork(withLedges(plan, dressed, level, graph), dressed, level, names);
-  // The castle's own story first: the guard who waits for his dinner.
-  const waiting = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
+  // The castle's own story first: the guard who waits for his dinner, or the one who looks after the fountain.
+  const hungry = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
+  const waiting = yield* placeFountain(hungry, dressed, level, names, graph);
   const watched = yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);

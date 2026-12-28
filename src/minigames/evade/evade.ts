@@ -10,7 +10,7 @@ import { placePlayer, tick as walkOn, type Player } from '../../player/movement'
 import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { EVADE, tuningOf } from './measures';
-import { middleOf, type Watch } from './place';
+import { isTurned, middleOf, type Watch } from './place';
 import { lookOf, poseAt, type Spot } from './round';
 import { byTheScarf, type Capture, type OnCaught } from './caught';
 import { isClearIn } from './sight';
@@ -72,7 +72,7 @@ export interface EvadeRun {
 /** `isUnderNoise` is whether something louder hides what they do, such as the castle's bells: then nobody hears them walk or run. */
 export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, howLit: HowLit = ALL_LIT, isUnderNoise: () => boolean = () => false): EvadeRun {
   // Whoever hears nothing for his own noise does not feel somebody beside him either, short of being run into.
-  const tuning = { ...tuningOf(watch.round), ...(watch.dinner === 'fed' && { catchReach: metres(0.3) }) };
+  const tuning = { ...tuningOf(watch.round), ...(isTurned(watch) && { catchReach: metres(0.3) }) };
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
   const par = parOf(watch);
@@ -152,7 +152,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
       const sight = sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
-      const hearing = sight > 0 || watch.dinner === 'fed' || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const hearing = sight > 0 || isTurned(watch) || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
       const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
       minds[i] = mind;
@@ -193,8 +193,9 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       }
     }
     const isLevel = Math.abs(player.y - exit.y) < metres(1.2);
+    const { prize } = watch;
     const [dx, dz] = [player.x - exit.x, player.z - exit.z];
-    if (isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
+    if (prize ? isLevel && Math.hypot(player.x - prize.x, player.z - prize.z) <= prize.reach : isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
     else if (!isLevel || watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash)) end(true);
   }
 

@@ -17,7 +17,9 @@ import { lengthOf, lookOf, poseAt, type GuardRound, type Spot } from './round';
 import { isClearIn } from './sight';
 
 /** A way through a room: the room, and the middles of the doorways in and out of it, in plan. */
-export interface Through { readonly room: string; readonly from: Point; readonly to: Point }
+export interface Through { readonly room: string; readonly from: Point; readonly to: Point; /** For a way that goes no further than something to be taken there: `to` is where one stands for it. */ readonly prize?: Prize }
+/** Something to be taken, by name, that a guard is by: the scene is over once it is within reach. */
+export interface Prize extends Spot { readonly words: string; readonly reach: number }
 
 export interface Watch {
   readonly round: Round;
@@ -48,6 +50,18 @@ export interface Watch {
   readonly walk: number;
   /** One who is there for his dinner: he waits for it, or has it, and then hears nobody walk or run for his own noise. */
   readonly dinner?: 'hungry' | 'fed';
+  /** One who looks after a fountain: it runs, or it is dry, and then he has no ear for anything else. */
+  readonly fountain?: 'running' | 'dry';
+  /** What it is for, where that is not the way out. */
+  readonly prize?: Prize;
+}
+/** Whether he has his mind on something, and his back to whoever comes by. */
+export const isTurned = ({ dinner, fountain }: Pick<Watch, 'dinner' | 'fountain'>): boolean => dinner === 'fed' || fountain === 'dry';
+
+/** The level way from one place to another, of length 1. */
+function towards(a: Spot, b: Spot): { x: number; z: number } {
+  const far = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: (b.x - a.x) / far, z: (b.z - a.z) / far };
 }
 
 /** How far apart the places looked at are, and the furthest two that are next to each other. */
@@ -66,10 +80,14 @@ const NEAR_IN = metres(4);
 /** So many rounds are tried in a room, and out of so many that will do the best is taken. */
 const TRIES = 60;
 const ENOUGH = 3;
+/** By something to be taken more are looked at, for the walk to it is short and few rounds watch it well. */
+const ENOUGH_BY_PRIZE = 8;
 /** Somebody is noticed once a guard is so sure of them, on a walk reckoned a step at a time: rather more than it takes. */
 const NOTICED = tuningOf(1).suspicious * 1.4;
 /** Of the moments to walk straight through at, at least this share are noticed: else there is little to get past. */
 const WATCHED = 0.35;
+/** By something to be taken it is rather more, for the walk to it is short: at 0.35 he was seen to notice one walk in eight, and at 0.4 three or more. */
+const WATCHED_BY_PRIZE = 0.38;
 /** Of a round, some guard is in sight from the start for this share at least, to be learnt. */
 const SHOWN = 0.5;
 /** Nobody waits longer than this for a way past, on the whole. */
@@ -213,9 +231,10 @@ function together(rounds: readonly GuardRound[]): GuardRound[] | undefined {
  * milliseconds for a page that has pictures to draw meanwhile. With `asked`, for one guard whose round is one of those, who
  * has something to do there; else his round is any that crosses the way.
  */
-export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to }: Through, howLit: HowLit = ALL_LIT, asked?: readonly GuardRound[]): Generator<void, Watch | undefined> {
+export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to, prize }: Through, howLit: HowLit = ALL_LIT, asked?: readonly GuardRound[]): Generator<void, Watch | undefined> {
   const room = storeys.plan.rooms.find((one) => one.id === id);
-  if (!level.cast || !room || !KINDS.has(room.kind)) return undefined;
+  // One that is asked for by its guard's own round is in whatever room he is in.
+  if (!level.cast || !room || !asked && !KINDS.has(room.kind)) return undefined;
   const rng = createRng((seed * 6113 + round * 7919) ^ 0x6a4d);
   const own = WATCHING[round];
   const ground = yield* groundOf(storeys, level, room, [from, to]);
@@ -224,7 +243,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
   if (spots.length < 12) return undefined;
   const [entry, exit] = [nearest(from), nearest(to)];
   for (const [i, [x, y]] of [[entry, from], [exit, to]] as const) if (Math.hypot(spots[i].x - x, spots[i].z + y) > metres(0.8)) return undefined;
-  const out = outOf(storeys, room, to);
+  const out = prize ? towards(spots[exit], prize) : outOf(storeys, room, to);
   yield;
   const [fromIn, toOut] = [awayFrom(ground, entry), awayFrom(ground, exit)];
   const straight = fromIn[exit];
@@ -235,7 +254,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
   const isClear = isClearIn(level);
   const found: { watch: Watch; worth: number }[] = [];
   for (const one of asked ?? []) {
-    if (found.length >= ENOUGH) break;
+    if (found.length >= (prize ? ENOUGH_BY_PRIZE : ENOUGH)) break;
     yield;
     const [p, q] = one.posts;
     if (![p, q].every((post) => fits(level, post)) || !isWalkable(level, p, q)) continue;
@@ -364,6 +383,8 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     for (let m = 0; m < moments; m++) {
       let [when, sure] = [m, 0];
       for (let k = 1; k < direct.length; k++) {
+        // It is over once what they came for is within reach.
+        if (prize && Math.hypot(spots[direct[k - 1]].x - prize.x, spots[direct[k - 1]].z - prize.z) <= prize.reach) break;
         const far = Math.hypot(spots[direct[k]].x - spots[direct[k - 1]].x, spots[direct[k]].z - spots[direct[k - 1]].z);
         const takes = far / WALK_SPEED;
         when += takes / beat;
@@ -371,7 +392,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       }
       isCaught[m] = sure > NOTICED;
     }
-    if (isCaught.filter(Boolean).length < WATCHED * moments) return undefined;
+    if (isCaught.filter(Boolean).length < (prize ? WATCHED_BY_PRIZE : WATCHED) * moments) return undefined;
 
     const hides = spots.flatMap((_, i) => (i !== start && isHidden(i) && left[i][0] < Infinity ? [i] : []));
     // It opens at a moment from which whoever walks straight on is seen, now or a little later: there is always something to
@@ -405,15 +426,16 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       way.push({ ...spots[at], at: time * beat });
     }
     // And on through the doorway.
-    way.push({ x: spots[exit].x + out.x * THROUGH, y: spots[exit].y, z: spots[exit].z + out.z * THROUGH, at: way.at(-1)!.at + THROUGH / (WALK_SPEED * EVADE.strolls) });
+    if (!prize) way.push({ x: spots[exit].x + out.x * THROUGH, y: spots[exit].y, z: spots[exit].z + out.z * THROUGH, at: way.at(-1)!.at + THROUGH / (WALK_SPEED * EVADE.strolls) });
     // One is the better for places to wait on the way, and for a way that is not all waiting.
     const onTheWay = hides.filter((i) => inside[i] && fromIn[i] > metres(2)).length;
     return {
       watch: {
         ...asked, period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
-        places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk,
+        places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk, ...(prize && { prize }),
       },
-      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4,
+      // By something to be taken, the one that watches the way to it most.
+      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4 + (prize ? (8 * isCaught.filter(Boolean).length) / moments : 0),
     };
   }
 }

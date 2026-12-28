@@ -140,8 +140,10 @@ function sharedPlaceFor(is: RoomFeature, stops: HeistStop[], by?: CrewName): Cri
   // Where they are at two, the higher that the feature may be at: nobody who came in high up goes down to the ground for it.
   const heightOf = (first: HeistStop, second: HeistStop) => (first.where.height === second.where.height ? first.where.height : heights[0]);
   const canBeAt = ({ who, where }: HeistStop, height: Height) => by !== undefined || where.height === height || height !== 'ground' || WAY_IN[who].height === 'ground';
+  // Whoever begins a round begins it where the last one ended, and would be in the room already.
+  const comesIn = (first: HeistStop, second: HeistStop) => second.round === first.round || stops.indexOf(second) > stops.indexOf(first) + 1;
   const already = stops.find((one) => one.purpose === purpose);
-  const pairs = free.flatMap((first, i) => free.slice(i + 1).filter((second) => second.who !== first.who && !first.playedBy && (!by || first.who === by && second.round! > 1) && heights.includes(by ? heights[0] : heightOf(first, second)) && [first, second].every((stop) => canBeAt(stop, heightOf(first, second)))
+  const pairs = free.flatMap((first, i) => free.slice(i + 1).filter((second) => second.who !== first.who && !first.playedBy && (!by || first.who === by && second.round! > 1 && comesIn(first, second)) && heights.includes(by ? heights[0] : heightOf(first, second)) && [first, second].every((stop) => canBeAt(stop, heightOf(first, second)))
     && (!already || first === already || second === already)
     && (!first.thing || second.round === first.round || stops.some((other) => other !== first && other.round === first.round && other.thing))).map((second) => ({ first, second })));
   const [best] = pairs.sort((x, y) => Number(x.first.where.height !== x.second.where.height) - Number(y.first.where.height !== y.second.where.height) || WORKERS.indexOf(x.first.who) - WORKERS.indexOf(y.first.who) || COMERS.indexOf(x.second.who) - COMERS.indexOf(y.second.who));

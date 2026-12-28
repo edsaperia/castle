@@ -2,7 +2,7 @@
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
-import { pipesIn, turnBack } from '../castle/machines/pipeWall';
+import { isFountainOff, pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
@@ -973,11 +973,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     game = own;
     asleep = [];
     const who = playing;
-    // With his dinner before him, he has his back to them.
-    const watch = asked.fed && castle && isDinnerUp(machinesInPlay(castle.dressed)) ? asked.fed : asked.watch;
+    // With his dinner before him, or his fountain dry, he has his back to them.
+    const watch = asked.fed && castle && (asked.fed.fountain ? isFountainOff(castle.dressed) : isDinnerUp(machinesInPlay(castle.dressed))) ? asked.fed : asked.watch;
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
-    const isBegun = minigames.begin(watch ? (own) => evading(own, watch, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
+    let lastSeen: () => readonly GuardBody[] = () => [];
+    const isBegun = minigames.begin(watch ? (castle) => { const scene = evading(castle, watch, who && { who, canCome: () => rescue !== undefined }); lastSeen = () => scene.others; return scene; } : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
+      // Past one who is by what they came for, he is there still as they take it.
+      if (watch?.prize && !isTaken) asleep = lastSeen();
       // However it went, the way on is open.
       standing.get(own.beat)?.open();
       if (isMissed) missed.add(own.beat);

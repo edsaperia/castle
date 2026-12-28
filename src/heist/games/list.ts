@@ -3,6 +3,7 @@ import { balance } from './balance';
 import { bank } from './bank';
 import { barge } from './barge';
 import { cogs } from './cogs';
+import { pipes } from './pipes';
 import type { HeistGame } from './game';
 import { box } from './box';
 import { paw } from './paw';
@@ -37,6 +38,7 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   box,
   paw,
   cogs,
+  pipes,
   brew,
   sweep,
   balance,
