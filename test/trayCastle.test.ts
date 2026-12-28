@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Course } from '../src/minigames/tray/course';
+import { at, type Course } from '../src/minigames/tray/course';
+import { filmAlong, shotAt } from '../src/minigames/tray/film';
+import { metres } from '../src/scale';
 import { anyCourse, courseOn } from '../src/minigames/tray/place';
 import type { LaidTray } from '../src/minigames/tray/onPage';
 import { startTray } from '../src/minigames/tray/run';
@@ -52,6 +54,31 @@ for (const seed of [1, 2, 3, 9]) {
       if (rest) expect((rest.laid as LaidTray).course.points[0]).toEqual(on);
       expect(rideFrom(game, { ...on, x: on.x + 9 }, 'elsewhere')).toBeUndefined();
       expect(rideFrom(game, on, game.room)).toBe(game);
+    });
+    it('are filmed from where she is in sight, and mostly the next of her way too', () => {
+      const { level } = castle;
+      for (const { name, course } of courses) {
+        const { found: film, took, longest } = played(filmAlong(level, course));
+        let [hers, next, way, count] = [0, 0, 0, 0];
+        for (let s = 0; s <= course.length; s += metres(0.4)) {
+          const eye = shotAt(film, s);
+          const sees = (far: number, up: number) => {
+            const { x, y, z } = at(course, Math.min(course.length, s + far), 0);
+            const [dx, dy, dz] = [x - eye.x, y + up - eye.y, z - eye.z];
+            const long = Math.hypot(dx, dy, dz);
+            return !level.cast!(eye.x, eye.y, eye.z, dx / long, dy / long, dz / long, long - metres(0.08));
+          };
+          count++;
+          hers += Number(sees(0, metres(0.75)) && sees(0, metres(1.05)));
+          next += Number(sees(metres(0.9), metres(0.4)));
+          way += Number(sees(metres(1.6), metres(0.4)));
+        }
+        if (process.env.STATS) console.log(`${name}: ${course.length.toFixed(1)} long, her ${(hers / count * 100).toFixed(0)}%, the next metre ${(next / count * 100).toFixed(0)}%, the way ${(way / count * 100).toFixed(0)}%, ${took.toFixed(0)} ms (${longest.toFixed(0)})`);
+        expect(hers / count, `${name}: her`).toBeGreaterThan(0.97);
+        // Round a newel post, what is a metre and a half on is out of sight from anywhere that sees her.
+        expect(next / count, `${name}: the next metre`).toBeGreaterThan(0.85);
+        expect(way / count, `${name}: the way`).toBeGreaterThan(0.6);
+      }
     });
     it('are clear of the stone all the way, and can be ridden down', () => {
       for (const { name, course } of courses) {

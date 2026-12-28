@@ -11,6 +11,7 @@ import { startCellRun, type CellRun, type StickWays } from './cellRun';
 import { roomInPicture, type PushGrille } from './place';
 import { PROUD } from './run';
 import { createCellView } from './view';
+import { ease } from '../../sums';
 
 /** Where the board is, as the drawing has it. */
 export interface CellFloor extends StickWays {
@@ -57,10 +58,6 @@ const SIGHT_HIGH = metres(1.5);
 const BESIDE = 8;
 const LID_SHARE = 0.6;
 
-const ease = (k: number) => {
-  const t = Math.min(1, Math.max(0, k));
-  return t * t * (3 - 2 * t);
-};
 
 /** Where the board is drawn, and the cameras over it. */
 export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work: DogsWork): CellFloor {

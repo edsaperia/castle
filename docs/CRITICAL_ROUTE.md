@@ -36,6 +36,7 @@ The ground floor takes no more than about four stops. If no castle is found with
 
 - **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. A way in over the wall, by a window or from above has its `entry`: the cell they come to, and the open one beyond its edge. From above there is nearly always a large window there, unless a roof stands close against it. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
   Whoever doesn't come by the gate keeps out of its hall, but where every other way is longer than was asked.
+- **Kinds of ways:** a way can be asked to go by a beam, a pipe or a roof, and the answer says where it does ([WAYS.md](WAYS.md)).
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
 - **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.
 - **`places`**: each that was asked for, given only if everybody who was to come there does: its rooms, the door that each comes in by and leaves by, and what it `offers`. Left out where none was asked for.
@@ -59,11 +60,15 @@ A **crossing** is a room where one of the crew has a stop and another of them co
 
 - **In a grand feature** (`sharedPlaceFor`, `writeAsk.ts`). With `crossings`, a castle's grand feature is a stop of two of the crew, one after the other, where their turns allow it. What there is to take there is left for the second, who can be whoever was sprung. A great hall is then the crossing, for it has the squares. A bell tower has turrets at its corners and a cloister's walk is one square wide, so there a room of squares is asked for as well, and in Goosemere that room comes first: Dog's push needs it.
 
+- **Looked down into.** With the recipe's `overlooks` (0 or 1, `&overlooks=1`; it does nothing without `crossings`), Fox is to see the room where Dog has a stop from above. The place says so (`overlookedBy`), and it is only a wish. The room is then two storeys high where there is space, the room of a stop of Fox's on the floor above is laid beside its upper half (`TO_LOOK_DOWN`, `layOut.ts`), and a gallery hangs in the hall with a door from it (`addWalkways`), whatever the recipe's `walkways`. The plan has it as `overlooked`: who, from which room, and in which beat, which can be before Dog's or after.
+
 A mirrored castle, or one symmetric about its middle, has none.
 
 In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlscar in 59 and Foxhall in 59, with no stop lost. The heists' walks, counted over the different castles that the seeds gave, are 492 m before and after in Goosemere, 412 and 434 in Bearbridge, 387 and 394 in Owlscar, 537 and 540 in Foxhall.
 
 In 20 castles of each with its grand feature, two of the crew stop in the feature in 10 of Belfry Crag's, 8 of Houndsmoor's and 5 of Goosemere's, and Goosemere has a room for a crossing besides in all 20. The walks are 361 m before and 337 after, 446 and 445, 664 and 618. Belfry Crag is small and pays for it: it loses three beats in its 20 castles, and in two of them a round has nothing to take.
+
+Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 7 in Owlscar and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
 
 ## Known limits
 
@@ -81,7 +86,9 @@ Each of the campaign's castles is to have one thing to be remembered by, with th
 | `great hall` | Houndsmoor | the great hall, with the salt cellar to take | 15 to 21 cells, two storeys high, or three where a floor is left over it; a `greatHall` like any, so vaulted, furnished and lit as one | 20; two of the crew go through it in 6 |
 | `great tower` | Belfry Crag | the bell tower | three cells by three with a turret at each corner, open from the stop's floor to `towerRise` storeys over the castle's top floor, under a timber ceiling | 20, one of them with a small room in the tower's place; two of the crew in 2 |
 | `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
+| `stairwell` | Owlscar, 3 to 5 storeys; Foxhall, 5 to 7 | nobody: it is on a way | an open stairwell, three cells by three, on the path of one of the crew (`climbOfCrew` in `src/topology/createTopology.ts`) | 20 of each; walked by the beat itself in 19 and 18 |
 
+- **Which way, for a stairwell** (`stairwellFor`): one that goes up from a low floor to a high one, or down from a high one to the ground, and is not the first beat of a later round, for that begins where the last round ended. Its lower stop is then as low as its height allows and its upper one as high, and there is no stop between. If nobody has such a way, another order of turns is taken. The answer names its landings, floor by floor, and is given only if the way goes by all of them.
 - **Which stop:** the one that is for it already, or else the deepest at a height that suits it. It always has something to take, which is nowhere else in that heist (`GRAND`): the salt cellar in the hall; the astrolabe in the tower and the jewelled book in the cloister, or the next on the list where another room has that. It lies on a desk, or a reading table, or in the cloister a console table (`src/castle/chambers.ts`, *bell tower* and *cloister*).
 - **A hall and a tower** are laid out with the floor's other rooms, in their own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place; where none has, it is a stop's usual room. The topology hands on what the room is to be (`Place.stop.is`).
 - **The tower's storeys over the top floor** are not in the plan's floors, as the crown room's second one is not: the room says so (`rises`), and the dressing builds them. Three bells hang in it (`src/castle/features/bells.ts`), and nothing else: no banner, chandelier, painting or shield over its first storey, and torches on its walls instead (Ed's coordinator, 2026-12-27: "the bells are what one looks up for"). Their ropes are `src/props/bellRope.ts`.

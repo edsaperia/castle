@@ -3,7 +3,7 @@
 // does not have. Nothing here draws or moves anything.
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
-import type { PlaceKind, WayIn } from '../recipe/criticalRoute';
+import type { PlaceKind, WayIn, WayKind } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
 import type { DogsWork } from './dogsWork';
@@ -51,7 +51,12 @@ export interface PlanRoute {
   length: number;
   /** The rooms passed through on the way, in order, without the first and the last. */
   through: string[];
+  /** How it is gone along, stretch by stretch (docs/WAYS.md), where any of it is not walked: from which of the path's places to which. Left out, all of it is walked. */
+  stretches?: Stretch[];
 }
+
+/** A stretch of a way: walked, or by one of the castle's passages. Each begins at the place where the one before it ends. */
+export interface Stretch { kind: WayKind; from: number; to: number; passage?: string }
 
 /** What a beat makes so for a later one, as the plan on the table and the narrator tell it (docs/HEIST.md, *Links*). */
 export interface PlanLink {
@@ -143,6 +148,8 @@ export interface PlanPlaceShared {
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
   by: { who: CrewMember; beat: number; endsThere: boolean }[];
   offers: PlaceGiven['offers'];
+  /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
+  overlooked?: { who: CrewMember; room: string; beat: number };
 }
 
 export interface Plan {

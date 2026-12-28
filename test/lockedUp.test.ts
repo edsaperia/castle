@@ -10,7 +10,8 @@ import { crewAfter, type Plan } from '../src/heist/plan';
 import { crewDeeds, endOf } from '../src/heist/rounds';
 import { routeTo } from '../src/heist/route';
 import { progressOf } from '../src/heist/scenes/progress';
-import { backupWords, caughtWords, doneWords } from '../src/heist/scenes/words';
+import { createSlips } from '../src/heist/slips';
+import { caughtWords, doneWords } from '../src/heist/scenes/words';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const lockedIn = (asked: LockedAsk): LockedUp | undefined => {
@@ -114,10 +115,21 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
 });
 
 it('the words of it speak of the crew, as a plan does, and Fox of himself', () => {
-  expect([caughtWords('bat'), backupWords('mouse'), backupWords('fox')]).toEqual(['They have Bat.', 'Luckily, Mouse has a backup plan.', 'Luckily, I have a backup plan.']);
+  expect([caughtWords('bat'), caughtWords('fox')]).toEqual(['They have Bat.', 'They have me.']);
   const act = (who: CrewName, by: 'keys' | 'lock' | 'snatch', door?: string) => kindOf('spring').act({} as NamedRoom, undefined, { who, cell: 0, by, node: 0 }, door);
   expect(act('bat', 'lock', 'on your left')).toBe('Mouse picks the lock on Bat’s door, on your left');
   expect(act('fox', 'lock')).toBe('Mouse picks the lock on my door');
   expect(act('dachshund', 'snatch')).toBe('Bat flies for the keys, and lets Dog out');
   expect(act('fox', 'snatch')).toBe('Bat flies for the keys, and lets me out');
+});
+
+it('what is kept of the slips by a beat’s number still belongs to that beat once one is put in before it', () => {
+  const slips = createSlips();
+  for (const [beat, x] of [[0, 1], [1, 2], [2, 3]]) slips.walk(beat, { x, z: 0 });
+  slips.note(0);
+  slips.note(2);
+  slips.putIn(1);
+  expect([0, 1, 2, 3].map((beat) => slips.walked(beat).map(({ x }) => x))).toEqual([[1], [], [2], [3]]);
+  expect([0, 1, 2, 3].map((beat) => slips.nthOf(beat))).toEqual([1, undefined, undefined, 2]);
+  expect(slips.now()).toBe(3);
 });

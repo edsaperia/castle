@@ -15,8 +15,8 @@ export interface Round { readonly about: Spot; readonly round: number; readonly 
 /** A shot: where the camera is at a share of its time, from 0 to 1. */
 export type Shot = (share: number) => View;
 
-const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+export const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** From 0 to 1, still at both ends. */
 export const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * k * (k * (k * 6 - 15) + 10); };
 
@@ -24,7 +24,7 @@ export const ease = (t: number) => { const k = Math.min(1, Math.max(0, t)); retu
 const outward = (round: number, high: number) => [-Math.sin(round) * Math.cos(high), Math.sin(high), -Math.cos(round) * Math.cos(high)] as const;
 
 /** Free air wanted round a camera, 18 cm: more than the corners of its nearest picture plane. */
-const AIR = metres(0.18);
+export const AIR = metres(0.18);
 
 /**
  * How far out the camera can stand, up to `far`: nothing between it and whoever is looked at, and nothing within its own

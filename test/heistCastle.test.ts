@@ -147,11 +147,13 @@ describe('a castle for a heist', () => {
     });
   });
 
-  it('is another than the seed’s own, which stays as it was', () => {
+  // Each makes a castle or two, so each has its own time.
+  it('is another than the seed’s own', () => expect(planFor(DEMO_RECIPE, 3, true).plan.critical).toBeDefined());
+
+  it('leaves the seed’s own as it was', () => {
     const own = planFor(DEMO_RECIPE, 3).plan;
-    expect(own).toEqual(createFloorPlan(DEMO_RECIPE, 3));
     expect([own.critical, own.recipe.criticalRoute]).toEqual([undefined, null]);
-    expect(planFor(DEMO_RECIPE, 3, true).plan.critical).toBeDefined();
+    expect(own).toEqual(createFloorPlan(DEMO_RECIPE, 3));
   });
 
   it('is the same again for the seed it says it has', () => {

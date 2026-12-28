@@ -4,6 +4,7 @@ import type { FloorPlan, Route } from '../../floorplan/floorPlan';
 import { walksOf } from '../askedRooms';
 import { entrancesOf, inFrame } from '../entrances';
 import type { Storeys } from '../storeys';
+import { millStandsOn } from './millPlace';
 
 /** Where a wheel stands: its cell in the gate hall, its middle in the front gate's frame, and to which side of the gate. */
 export interface WheelSpot { readonly room: string; readonly floor: number; readonly cell: string; readonly along: number; readonly out: number; readonly side: 1 | -1 }
@@ -48,5 +49,5 @@ export function isUnderChains(storeys: Storeys, room: string, cell: string): boo
 /** What the castle's machines stand on, which nothing else is to: told to the dressing before anything is furnished. */
 export const machinesStandOn = (storeys: Storeys): readonly Route[] => {
   const spot = hasWheel(storeys) ? wheelSpotOf(storeys) : undefined;
-  return spot ? [[{ floor: spot.floor, cell: spot.cell }]] : [];
+  return [...(spot ? [[{ floor: spot.floor, cell: spot.cell }]] : []), ...millStandsOn(storeys)];
 };

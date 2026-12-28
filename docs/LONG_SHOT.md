@@ -20,6 +20,18 @@ Ed, 2026-12-27, on #276: "Yes. All of those ideas are great." A great crossbow w
 
 `src/tavern/smuggled.ts` stands the five about a tavern beforehand, in its own light, where a sharp player may see them and nobody says a word. They are first in the harbour, which is told before Goosemere: skis in a harbour tavern are the joke and the clue. Each tavern that has them has its own places for them, clear of what its picture shows there (`SMUGGLED`). The inn, the lodge and the hotel are to have them too, never in the same places, and in the lodge the skis are among other skis.
 
+## Putting it together
+
+This is the moment in which the player sees what the skis were for. Mouse puts it together on the lock's own rules (`src/minigames/fit/fit.ts`, [MINIGAMES.md](MINIGAMES.md), *The lock*): *pick up, turn, put in*, with nothing of the lock's rules changed. Then Dog winds it (*wind up*), and Fox puts the umbrella in. `src/minigames/fit/crossbow/` has the rest:
+
+| File | |
+|---|---|
+| `puzzle.ts` | One hand-made puzzle of four pieces: **the left ski** and **the right ski**, each under its own strap across the front of the belly; **the coil of line** on the hook at the pegs; and **the bottle** in the cradle on the neck. Its places are not drawn: the lute's own straps, buckles, hook and cradle show them (`luteFittings` in `src/props/longShot.ts`). Each piece fits only its own place, and one anywhere else spoils it, as a lock's piece may. They lie on the tray as they were carried: each ski upright (one tap), the bottle with its neck away (two), the coil any way. It is played as the lock's round 2 whatever the heist's round, so its par is 36 s. A square is 0.12 m on the roof. |
+| `view.ts` | Seen from straight over the lute, which is half the picture's height: a cloth whose far corner lifts in the wind, a lantern's warm light from beyond the foot of the picture, and Mouse's paws with whatever is held. A ski that goes in **springs out to its own side**; with both skis in and the line on its hook, the line runs **from tip to tip** as a string; as Dog winds, the skis **bend into a bow** and the string comes back to the nut; and the umbrella slides in along the neck. Nothing changes by magic: the crossbow is the very pieces, where they went. |
+| `onPage.ts` | The eye from behind Mouse's shoulder to over the lute. When the four are in: **one looks through the bottle** for a second, the view ringed by its glass; **Dog winds** at the pegs while it is held (the button, a finger, or Space), 1.4 s held, or by himself after 6 s; **Fox puts the umbrella in**; and the eye goes back. Dog's ears, and then Fox's, come into the foot of the picture. |
+
+`?minigame=fit&crossbow` plays it by itself, on clear floor in a room (1.8 m round its middle, or 1.2 m, or 0.8 m in a castle of small rooms), until a heist asks for it on a roof, where the slates will be under the cloth.
+
 ## Still to come
 
-Putting it together is Mouse's game of *pick up, turn, put in*. The shot and the ride with the bolt are Fox's builder's. The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips.
+The roof at Bearbridge, with the shot and the ride, with Fox's builder. Dog winds it with a turn of the pegs (*wind up, let go*). The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips. The inn, the lodge and the hotel have the five too, in other places.

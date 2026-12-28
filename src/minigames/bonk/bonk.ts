@@ -3,7 +3,7 @@
 // snoring. Nobody is hurt. Seen, or too slow, and he is off with them. Plain data, with no drawing.
 import { CALM, think, type Mind } from '../../guards/brain';
 import type { GuardBody } from '../../guards/guards';
-import { crouchedTuning, facing, hearingOf, sightOf, turnBetween, yawTowards } from '../../guards/senses';
+import { ALL_LIT, coneOf, crouchedTuning, facing, hearingOf, lightBefore, sightOf, turnBetween, yawTowards, type Cone, type HowLit } from '../../guards/senses';
 import type { Level } from '../../player/level';
 import { STEEPEST_LOOK, WALK_SPEED } from '../../player/measures';
 import { placePlayer, tick as walkOn, type Player } from '../../player/movement';
@@ -24,6 +24,8 @@ export interface Holds { readonly leading: Hold; readonly standing: Hold }
 const HOLDS: Holds = { leading: { right: 0.2, ahead: 0.3, up: 0.3 }, standing: { right: 0.2, ahead: 0.3, up: 0.4 } };
 /** He takes so long to lift them from the one to the other, and they to fall to the floor. */
 const LIFTS = 0.25;
+/** How light it is before him is looked at once in so many steps. */
+const LOOKS_EVERY = 4;
 const DROPS = 0.35;
 
 export interface BonkRun {
@@ -45,8 +47,8 @@ export interface BonkRun {
   readonly isStartled: boolean;
   /** Why the last swing met nothing. */
   readonly missed: 'too far' | 'not from behind' | undefined;
-  /** How far he sees whoever comes behind, as they are now. */
-  readonly sees: number;
+  /** How large his cone is for whoever comes behind, as they are now, by how light it is where he looks. */
+  readonly cone: Cone;
   readonly happenings: readonly Happening<BonkKind>[];
   readonly par: number;
   /** Whether the friend is free. Undefined until it is over. */
@@ -57,7 +59,7 @@ export interface BonkRun {
 
 export const parOf = (lead: Lead): number => Math.round(BONK.looksFor + Math.min(lasts(lead) * 0.7, 28));
 
-export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS): BonkRun {
+export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS, howLit: HowLit = ALL_LIT): BonkRun {
   const { round, way } = lead;
   const tuning = leadingTuning(round);
   const low = crouchedTuning(tuning);
@@ -93,6 +95,13 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS): BonkR
     const at = along(way, gone);
     return { ...at, gone, isStopped, turned, look: at.yaw + Math.PI * turned };
   }
+  /** How light it is where he looks. */
+  let [light, looked] = [1, 0];
+  const look = () => {
+    const { x, y, z, look: yaw } = him();
+    light = lightBefore({ x, y, z, yaw }, howLit, isClear, tuning);
+  };
+  look();
   const peopled = withPeople(level, () => (downSince === undefined ? [him()] : []));
 
   function canBonk(): boolean {
@@ -114,6 +123,7 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS): BonkR
 
   function once(asked: Asked) {
     time += STEP;
+    if (++looked % LOOKS_EVERY === 0) look();
     if (looking > 0) {
       looking -= STEP;
       his += STEP;
@@ -168,7 +178,7 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS): BonkR
     const speed = Math.hypot(player.vx, player.vz);
     const pace = speed < metres(0.15) ? 'still' : player.crouching ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
     const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
-    const sight = sightOf(looker, player, 1, isClear, player.crouching ? low : tuning);
+    const sight = sightOf(looker, player, light, isClear, player.crouching ? low : tuning);
     const hearing = sight > 0 ? 0 : hearingOf(guard, player, pace, isClear, tuning);
     const before = mind;
     mind = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning).mind;
@@ -194,7 +204,7 @@ export function startBonk(lead: Lead, level: Level, holds: Holds = HOLDS): BonkR
     get isStartled() { return startledAt !== undefined; },
     get missed() { return missed; },
     get canBonk() { return canBonk(); },
-    get sees() { return (player.crouching ? low : tuning).sightRange; },
+    get cone() { return coneOf(light, player.crouching ? low : tuning); },
     get isFreed() { return isFreed; },
     get result() { return result; },
     get guard() {

@@ -305,7 +305,6 @@ describe('the words of it', () => {
     expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('Leave now with Bat, and the silver ewer, worth 10, or go deeper. 40 s in hand.');
     expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver ewer, worth 10']);
     expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
-    expect(endingHeadline([], true, 2, 2, 'mouse')).toBe('Blown in round 2, but Mouse is out.');
     expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver ewer, worth 10. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {

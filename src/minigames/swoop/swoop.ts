@@ -6,6 +6,7 @@ import type { Hall, Place } from './hall';
 import type { Spot } from '../minigame';
 import { createLine, passes, type Flown, type Line } from './line';
 import { FLYING, HALL, HELP, MEASURES, PLANNED, SHAVES, WORTH } from './measures';
+import { clamp, ease } from '../../sums';
 
 /** `on the line` is a candle that the line being drawn has come by; `flickers` one that he rolled past; `out of breath` a line as long as it can be. */
 export type SwoopKind = 'on the line' | 'out of breath' | 'some left' | 'sets off' | 'out' | 'flickers' | 'rolls' | 'opens' | 'loop' | 'all out' | 'lands' | 'shown';
@@ -55,8 +56,6 @@ const GRAB = 0.5;
 /** Shown the way after so long, and flown for them after so much longer. */
 const [SHOWN, FLOWN] = [45, 100];
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
 
 /** What the plan gives for a hall. */
 export const parFor = ({ candles, length }: Pick<Hall, 'candles' | 'length'>): number => Math.round(PLANNED.looks + candles.length * PLANNED.each + length / FLYING.speed);

@@ -26,6 +26,8 @@ export interface HeistGame {
    * error in it ends it and not the heist, and its noises cost nothing.
    */
   readonly isRough?: boolean;
+  /** It shuts the way its beat goes on by until it is done, from the heist's start: so nobody may go that way in a beat before. */
+  readonly isInTheWay?: boolean;
   /** The minigame's own rounds that each round of the heist may ask for, the wished one first. */
   readonly harder: readonly (readonly Round[])[];
   /**
