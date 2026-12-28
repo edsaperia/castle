@@ -96,7 +96,7 @@ describe.each([1, 2, 5, 14, 20])('Mouse’s train on the clock of Belfry Crag, s
     expect(run.stateOf('hands')).toBe('going');
 
     const laid = laidOf();
-    expect(cogs.stand!(laid)).toBeUndefined();
+    expect(cogs.stand!(laid, { dressed })).toBeUndefined();
     pass(6);
     expect(['pendulum', 'first wheel', part.id, 'shaft', 'hands'].map(run.stateOf)).toEqual(['going', 'going', 'broken', 'still', 'still']);
     // Stopped, it has no quarter to be put on to.
@@ -127,7 +127,7 @@ describe.each([1, 2, 5, 14, 20])('Mouse’s train on the clock of Belfry Crag, s
   });
 
   it('is whole again for a heist that begins anew without it', () => {
-    cogs.stand!(laidOf());
+    cogs.stand!(laidOf(), { dressed });
     expect(trainOf(part).isMissing).toBe(true);
     putTogether(part);
     expect(trainOf(part)).toMatchObject({ isMissing: false, placed: trainOf(part).works.answer });

@@ -12,9 +12,13 @@ export const GRIPS = { rights: 1.6, share: 0.03 } as const;
 /** A gust is seen coming for so long, and blows for so long. */
 export const GUST = { warns: 1.1, blows: 0.8 } as const;
 /** Slipped, Fox hangs from it by the paws and is up again after so long, and is a little steadier after each. */
-export const SLIP = { takes: 1.7, steadier: 0.88, down: metres(0.95), off: metres(0.2) } as const;
+export const SLIP = { takes: 2.6, steadier: 0.88, down: metres(1.08), off: metres(0.14) } as const;
 /** Down only this long before the gust is by a whisker. */
 export const WHISKER = { within: 0.4, gives: 1, pace: 0.3, lasts: 0.5 } as const;
+/** Against the wall along a ledge, at such a lean, one comes off it again with such a push, and has to catch that. */
+export const WALL = { at: 0.45, off: 1.7 } as const;
+/** The first gust is seen coming after so long; and on a short way, one that takes less than `long` to go, the calms are shorter, down to such a share. */
+export const SOON = { first: [1, 1.9], long: 14, least: 0.5 } as const;
 /** From one stretch to the next: Fox is down for so long, and what the stick was pushed for before is not heeded; and there is no gust for so long. */
 export const CROSSES = 1.1;
 export const CALM_FIRST = 3;
@@ -24,7 +28,11 @@ export const LINGERS = 1.1;
 export const CAMERA = { behind: metres(2.5), up: metres(1.75), pitch: -0.36, aside: metres(0.9), overBeam: metres(0.7) } as const;
 /** A beam is so wide and thick, and a ledge so deep. */
 export const BEAM = { wide: metres(0.26), thick: metres(0.3) } as const;
-export const LEDGE = { deep: metres(0.5), thick: metres(0.16), off: metres(0.36), clear: metres(0.14) } as const;
+/** A rope swings from side to side, once in so long, and comes to rest at such a rate; a gust and Fox's steps set it going, and it takes the feet from under whoever is up. It gives by so much in its middle, and goes so far aside. */
+export const ROPE = { beats: 1.9, rests: 0.75, blown: 9, stepped: 1.1, tips: 3.2, gives: metres(0.22), aside: metres(0.2), swings: 0.35 } as const;
+/** On a rope Fox begins past its hook. */
+export const ON_ROPE = metres(0.5);
+export { LEDGE } from '../../castle/ledges';
 
 export interface BalanceRound {
   /** Seconds between two gusts, from the end of one to the warning of the next. */

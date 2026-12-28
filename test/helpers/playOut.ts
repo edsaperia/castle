@@ -10,6 +10,8 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   if (isRough) return leave(page);
   // Mouse at the lock of somebody's cell: left alone, it fills itself in the end.
   if (await page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.friend?.by === 'lock' && minigames.playing.run.hitAt === undefined && minigames.playing.run.watch === undefined; })) return;
+  // Dog in the great wheel has only to walk.
+  if (await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.name === 'wheel'; })) return walkTheWheel(page);
   const isWatched = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined);
   await (isWatched ? playEvadeOut(page) : playShotOut(page));
 }
@@ -20,4 +22,10 @@ async function leave(page: any): Promise<void> {
   // It goes as it is pressed, so it is pressed where it is and not looked for again.
   const { x, y, width, height } = await page.locator(button).boundingBox();
   await page.mouse.click(x + width / 2, y + height / 2);
+}
+
+async function walkTheWheel(page: any): Promise<void> {
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
+  await page.keyboard.up('Space');
 }

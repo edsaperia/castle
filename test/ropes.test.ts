@@ -32,6 +32,10 @@ describe('a rope left in the castle', () => {
     expect(lieOf(hung)).toBe('hangs');
     expect(lieOf({ ends: [end(0, 4.3, 0), end(5, 4, 0)] })).toBe('level');
     expect(lieOf({ ends: [end(0, 7, 0), end(5, 4, 0)] })).toBe('slopes');
+    // Longer than Bat's longest, 16 m, nobody walks it, however gently it falls: it is for riding down. Grid units here:
+    // 8 across is 16 m and walked; 8.5 is 17 m and ridden, though it falls only 0.1 over it.
+    expect(lieOf({ ends: [end(0, 4.1, 0), end(8, 4, 0)] })).toBe('level');
+    expect(lieOf({ ends: [end(0, 4.1, 0), end(8.5, 4, 0)] })).toBe('slopes');
   });
 
   it('is got on where one stands at an end of it, the nearest first, and only where it hangs', () => {

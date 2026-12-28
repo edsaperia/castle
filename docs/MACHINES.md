@@ -84,7 +84,18 @@ A wheel 3 m across with one of the house's guards walking in it, in the open in 
 - **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind. When it stops he gets out to look ([GUARDS.md](GUARDS.md), *The guard in the wheel*).
 - **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
 - **What is solid** (`gateWorks.ts`): the wheel on its trestles, and the bridge's deck. Each grille shuts its way while it is not up, and nobody is let on to the bridge's place while it is not down. The moat can be waded, so what keeps the castle shut is the grilles.
-- **Not yet:** nothing in the game shuts the gate.
+
+### The gate found shut
+
+In a heist whose Dog is locked up in a castle with this wheel, which is Houndsmoor, the bridge is down in the first round, and whoever leaves then can leave by it. As they go deeper it has been wound up for the night: the grilles are down, and nobody is in the wheel (`comes`, in `src/minigames/standing.ts`). Her first work once she is out is to walk the bridge down, for their way out.
+
+- **The ask** (`src/heist/writeAsk.ts`): the beat that she has as she is sprung is a stop in the gate hall.
+- **The minigame** (`src/minigames/wheel/`, `wheel` in the heist's list): she gets in and walks, by the button or the stick. The castle's own machine does the rest, in 11 s or so. When she stands it stands, and stays where it is. Nothing is drawn for it, and nothing can go wrong but the time.
+- **How it is shut** (`setGate`): the run stands as if nobody had been in the wheel all along (`standWith`), so everything that has ends is at its near one. `gateWorks.ts` keeps it solid, as it always does.
+- **What it leaves:** the way out, and a link on the plan for whoever has the last beat (`opens`, in what a game gives the heist).
+- **Whoever leaves before she has walked it** has it opened for them: its guard is back in it.
+- **By itself:** `?minigame=wheel`, in any castle with the wheel.
+- **Its ways go round it:** where two of the castle's ways would take both cells it can stand in, those through one of them go round (`walkRound`, `src/castle/askedRooms.ts`). So Houndsmoor's seeds 1 to 20 all have it.
 
 ## A floor that carries
 
@@ -93,6 +104,7 @@ A lift, a sack hoist and a waiter have one floor between them, which takes whoev
 - **`createRide(seconds)`** (`src/machines/ride.ts`) says when it goes, as plain data. Step on, and after 1.1 s it goes to its other end. Wait 0.8 s at a door of it, and it comes. There is nothing to press. It stops over somebody's head, and wherever its drive is out of order.
 - **`withCarriers(level, carriers)`** (`src/castle/carriers.ts`) puts such floors in a level: the boards, their underside, rails on the closed sides, a door at each end that is open only while the floor is there, and a gate at the head while it is not. The player's movement knows nothing of them: a paw is lifted by what rises under it, as on a step.
 - **A machine that has one** gives a `Carrier` (where, how far up, half its side, its doors) in `carriersIn`, and moves its parts with it in `moveCarriers` (both in `src/castle/machines/lift.ts`), which the page calls before the player's own step.
+- **The camera** (`src/castle/rideShot.ts`) stands beside the way while such a floor takes the player along it: in one place, about half way up, that sees them for most of it, turning after them. It goes out there and back in 1.3 s. Where no place sees enough, it stays behind them, as it does in first person and while aiming.
 
 ## The lift (`lift`)
 
@@ -123,7 +135,7 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 - **Of seeds 1 to 40** all have the spit, and 24 have the waiter. In the others the hall is not over the kitchen, or a doorway is beside each wall that they share.
 - **The hearth** is the kitchen's own piece of furniture in a larger design, *Great spit* (`src/props/kitchen.ts`), so that it is lit, solid and known to the heist as *the big hearth*. It goes up to the ceiling, which is of timber there and not a vault.
 - **Its sizes** are in `src/spitMeasures.ts`: one side of a cell is 3.4 m, and its piers leave 2.6 m.
-- **To find it shut:** `isShut` gives the flue the fault `shut`; `mend('flue')` opens it, and dinner is up in the hall some 10 seconds later. Nothing in the game shuts or opens it yet.
+- **In a heist it is found shut** (`src/machines/levers.ts`, as any machine with a `lever`): what drives the lever, here the flue, is shut, and the waiter is below. Whoever is played opens it by coming within 1.4 m of the lever, and dinner is up in the hall some 10 seconds later. Another go shuts it again; without a heist it goes. In some heists somebody in the hall waits for it ([HEIST.md](HEIST.md), *A dinner sent up*).
 - **What is heard** (`ears.ts`): a tooth's click for each quarter turn of the spit, the waiter's rope as it goes, its tray set down at each end, and the bell.
 - **Not yet:** no smoke comes out of a chimney, the fire burns on while the flue is shut, and nobody can ride the waiter.
 
@@ -132,6 +144,8 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/carriers.test.ts`: a floor that carries: ridden up and down, called, its rails, doors and gate, and that it stops over a head.
 
 `test/lift.test.ts`, in four Owlscars: the lift ridden up, off by the deck and down again by whoever walks as the player does; that it meets no stone; what is heard of it; and that the star clock goes, hangs on a clear wall, and hides a noise made near it.
+
+`test/gateShut.test.ts`: the gate found shut, in two of Houndsmoor's heists. `test/browser/gateShut.ts` plays one of them up to it on the built page.
 
 `test/greatSpit.test.ts`: that its teeth meet and its wheels are between the piers; what stops when the flue is shut or a cog is gone; the waiter's way up and down, with one stroke of the bell for each; and in six castles, that nothing else is where it stands.
 

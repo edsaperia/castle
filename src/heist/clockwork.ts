@@ -25,6 +25,6 @@ export function withClockwork(plan: Plan, dressed: DressedCastle, level: Level, 
   const { works } = trainOf(part);
   const laid: LaidCogs = { place, works, part };
   const beats = [...plan.beats];
-  beats[i] = withGame(beats[i], heistGameNamed('cogs')!, place.room, works.round, works.seed, { par: COGS[works.round].par, task: taskOf(works), laid }, names.get(place.room), true);
+  beats[i] = withGame(beats[i], heistGameNamed('cogs')!, place.room, works.round, works.seed, { par: COGS[works.round].par, task: taskOf(works), laid }, names.get(place.room), true, beats);
   return { ...plan, beats };
 }

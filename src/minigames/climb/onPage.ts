@@ -81,7 +81,7 @@ const SEEDS = 2;
 
 /** The climb to the castle's open window, if it has one over a wall that can be climbed: clear of what hangs and grows there, or else among its ivy. */
 export function climbToWindow({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, round: Round, seed: number): Climb | undefined {
-  const window = dressed.windows.find(({ isOpen }) => isOpen);
+  const window = dressed.windows.find(({ isOpen }) => isOpen === 'climb');
   if (!window || !dressed.climbTo) return undefined;
   const { from, to } = dressed.storeys.cells.get(window.cell)!.sides[window.side];
   const at = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as const;

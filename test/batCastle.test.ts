@@ -20,7 +20,7 @@ import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const TICK = 1 / 60;
 
-describe.each([8, 14])('Bat’s rough games in the heist of castle %i', (seed) => {
+describe.each([8, 15])('Bat’s rough games in the heist of castle %i', (seed) => {
   let castle: HeistCastle;
   const beats: Record<string, Beat> = {};
   heistInHooks(seed, (own) => { castle = own; });

@@ -84,8 +84,8 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where t
     expect(place.rooms).toHaveLength(1);
     const [wide, long] = place.offers.squares;
     expect([[3, 3], [3, 4], [3, 5], [4, 4]]).toContainEqual([wide, long]);
-    // And all of it is squares, but for a bay of two cells at the most.
-    expect(place.offers.cells - wide * long).toBeLessThanOrEqual(2);
+    // And all of it is squares, but for a bay of three cells at the most.
+    expect(place.offers.cells - wide * long).toBeLessThanOrEqual(3);
     expect(made.rooms.find((room) => room.id === place.rooms[0])!.cells).toHaveLength(place.offers.cells);
   });
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Beat, Plan } from '../src/heist/plan';
 import { isAnother, onSheet, progressOf } from '../src/heist/scenes/progress';
 import { bendAt, createTelling, planAt, RUBS_FOR, timelineOf } from '../src/heist/scenes/timeline';
-import { backupWords, everyLineWrong } from '../src/heist/scenes/wentWrong';
+import { backupWords, everyLineWrong, insteadWords, justSoWords } from '../src/heist/scenes/wentWrong';
 import { doneWords, everyLastLine } from '../src/heist/scenes/words';
 import { createSlips } from '../src/heist/slips';
 
@@ -28,6 +28,13 @@ describe('the slips of a heist', () => {
     expect(slips.walked(0).length).toBeLessThanOrEqual(5);
     expect(slips.walked(1)).toEqual([{ x: 9, z: 9 }]);
     expect(slips.walked(2)).toEqual([]);
+  });
+});
+
+describe('what is said at the end', () => {
+  it('has several tellings, by the castle’s seed, and owns to a slip', () => {
+    expect([0, 1, 2, 3].map(insteadWords)).toEqual(['So. Instead…', 'Right. A clean sheet.', 'So here’s what we do instead.', 'So. Instead…']);
+    expect([justSoWords(0), justSoWords(1), justSoWords(1, true)]).toEqual(['And that is exactly how it went.', 'Just as I said it would.', 'And that is exactly how it went. Nearly.']);
   });
 });
 

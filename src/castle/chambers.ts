@@ -150,6 +150,7 @@ export class RoomFloor {
     this.posts = [...posts.values()];
     this.bodies.push(...leaves);
     this.bodies.push(...spitBodiesIn(storeys, room.id));
+    this.kept.push(...spitBodiesIn(storeys, room.id, true));
     for (const works of [millWorksIn(storeys, room.id), handWorksIn(storeys, room.id)]) if (works) this.bodies.push({ at: works.at, run: works.inwards, long: works.along, wide: works.aside });
     for (const { kind, room: own, at: [x, y], facing } of lamps) {
       if (own !== room.id) continue;
