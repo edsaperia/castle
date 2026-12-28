@@ -7,7 +7,7 @@ import { covers, isRoomFor, quartersOf, waysToFill, type Place, type Placed, typ
 import { FIT, HELP, HOLLOW, NEARLY, OPENS, PACE, PAWS, PICTURE, THUMB, TRAY } from './measures';
 import { clamp as within, ease as smooth } from '../../sums';
 
-export type FitKind = 'taken' | 'turned' | 'over its place' | 'home' | 'put down' | 'slips' | 'nearly' | 'helped' | 'full' | 'bolt' | 'clunk' | 'door';
+export type FitKind = 'taken' | 'turned' | 'over its place' | 'home' | 'put down' | 'slips' | 'nearly' | 'turned wrong' | 'helped' | 'full' | 'bolt' | 'clunk' | 'door';
 export interface FitHappening extends Happening<FitKind> { readonly piece?: number }
 
 export interface Spot2 { x: number; y: number }
@@ -191,9 +191,9 @@ export function startFit(puzzle: Puzzle): FitRun {
     pieces.forEach(({ slot, turn }, i) => { if (slot && i !== but) for (const key of covers(shapeAt(i, turn), slot.x, slot.y)) all.set(key, i); });
     return all;
   }
-  /** The nearest place in the hollow that has room for a piece whose middle is there, if it is near enough. */
-  function placeFor(i: number, at: Spot2, near = own.near): { x: number; y: number } | undefined {
-    const shape = shapeAt(i, pieces[i].turn);
+  /** The nearest place in the hollow that has room for a piece whose middle is there, if it is near enough: lying as it does, or as `turned`. */
+  function placeFor(i: number, at: Spot2, near = own.near, turned = pieces[i].turn): { x: number; y: number } | undefined {
+    const shape = shapeAt(i, turned);
     const [x, y] = [(at.x - corner.x) / square - shape.wide / 2, (at.y - corner.y) / square - shape.high / 2];
     const others = taken(i);
     let best: { x: number; y: number; far: number } | undefined;
@@ -296,7 +296,10 @@ export function startFit(puzzle: Puzzle): FitRun {
         const [right, up] = [goal.x - to.x, goal.y - to.y];
         nearly = Math.abs(up) >= Math.abs(right) ? (up > 0 ? 'higher' : 'lower') : right > 0 ? 'to the right' : 'to the left';
       }
-      tell(near ? 'nearly' : 'slips', hold.piece);
+      // Where it would go another way round, that is what is wrong with it (#382: both fresh players took "It doesn't go
+      // there" for the wrong place).
+      const isTurnedWrong = !near && own.turns && [1, 2, 3].some((more) => placeFor(hold.piece, to, NEARLY, (piece.turn + more) % 4) !== undefined);
+      tell(near ? 'nearly' : isTurnedWrong ? 'turned wrong' : 'slips', hold.piece);
     } else {
       piece.rest = onTray(hold.piece, to);
       tell('put down', hold.piece);

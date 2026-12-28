@@ -32,13 +32,14 @@ import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
 import { metres } from '../scale';
+import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
 import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
 import type { WorkRooms } from './workRooms';
 import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
-  | 'Altarpiece' | 'Slippers'
+  | 'Altarpiece' | 'Slippers' | 'Honey pots'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
@@ -75,14 +76,17 @@ export interface Model {
   painting?: PaintingChoice;
   /** For a table: how many it is laid for who are to come in to breakfast. */
   breakfasts?: number;
+  /** A table under a dust sheet; or a honey pot that is empty. */
+  isPutUp?: true;
+  isEmpty?: true;
 }
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
 const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery, breakfasts }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery, breakfasts, isPutUp, isEmpty }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -134,7 +138,9 @@ const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
 /** What is left by a door is no further from it than this. */
 const BY_DOOR = 3;
-const BEFORE_SLIPPERS = 0.7;
+const BEFORE_ROW = 0.7;
+/** No place to put anything down. */
+const ON_THE_WAY: ReadonlySet<string> = new Set(['straightStair', 'stairwell', 'stairTower', 'bridge']);
 /** What is stored below the ground is of so many sorts. */
 const SORTS_BELOW = 4;
 /** A few candles on a table: less than a candelabrum. */
@@ -785,6 +791,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
   if (plan.recipe.household === 'on the lake') leaveBehind(GEESE.tall.length);
+  if (plan.recipe.asleep === 'until spring') putUpForWinter();
 
   /**
    * What those have left who are out for their swim (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: a table
@@ -792,26 +799,59 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
    * just inside a door to a court or out of the castle.
    */
   function leaveBehind(count: number): void {
-    const ways = (plan.critical?.ways ?? []).flatMap((way) => (way.given ? [new Set(way.rooms)] : []));
-    const passed = (room: string) => ways.filter((way) => way.has(room)).length;
     const [table] = pieces.filter(({ model }) => models[model].kind === 'Trestle table')
       .sort((a, b) => passed(b.room) - passed(a.room) || models[b.model].length - models[a.model].length);
     if (table) {
       models.push({ ...models[table.model], breakfasts: count });
       table.model = models.length - 1;
     }
-    const wide = rowOfSlippers(count);
     const isOut = (cell: string) => plan.rooms.some((room) => room.floor === 1 && room.openToSky && room.cells.includes(cell));
     const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
-    const [best] = plan.rooms.filter((room) => room.floor === 1 && !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room).flatMap((wall) => {
-      const { floor, length, middle: [x, y] } = wall;
-      // With nothing standing on them, nor before them.
-      const before = blockAt([x, y], wall.facing, { width: wide, from: 0, to: BEFORE_SLIPPERS });
-      if (floor !== 1 || length < wide || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
+    standRow({ kind: 'Slippers', width: rowOfSlippers(count), length: metres(SLIPPERS.longest), version: count }, (room, [x, y]) => {
       const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
-      return far < BY_DOOR ? [{ room, wall, far, passed: passed(room.id) }] : [];
-    })).sort((a, b) => b.passed - a.passed || a.far - b.far);
-    if (best) add({ kind: 'Slippers', width: wide, length: metres(SLIPPERS.longest), version: count }, best.room, [...best.wall.middle, baseOf(1)], best.wall.facing);
+      return room.floor === 1 && far < BY_DOOR ? far : undefined;
+    });
+  }
+
+  /** By how many of a heist's ways a room is gone through. */
+  function passed(room: string): number {
+    return (plan.critical?.ways ?? []).filter((way) => way.given && way.rooms.includes(room)).length;
+  }
+
+  /** Stands a row of small things on the floor along a plain wall, with nothing on them nor before them: where most of the crew's ways go by, and then where `worth` is least. Where that is undefined, never. */
+  function standRow(row: Model, worth: (room: Room, at: readonly [number, number]) => number | undefined): boolean {
+    const [best] = plan.rooms.filter((room) => !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room).flatMap((wall) => {
+      if (wall.floor !== room.floor || wall.length < row.width) return [];
+      const before = blockAt(wall.middle, wall.facing, { width: row.width, from: 0, to: BEFORE_ROW });
+      const by = worth(room, wall.middle);
+      if (by === undefined || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
+      return [{ room, wall, by, passed: passed(room.id) }];
+    })).sort((a, b) => b.passed - a.passed || a.by - b.by);
+    if (best) add(row, best.room, [...best.wall.middle, baseOf(best.room.floor)], best.wall.facing);
+    return best !== undefined;
+  }
+
+  /**
+   * A house that is asleep until spring (docs/ASLEEP.md, *Until spring*): dust sheets over every table, and its honey in rows
+   * along the walls that the crew goes by, first of all in a larder or a store room.
+   */
+  function putUpForWinter(): void {
+    const covered = new Map<number, number>();
+    for (const piece of pieces) {
+      const model = models[piece.model];
+      if (model.kind !== 'Trestle table') continue;
+      if (!covered.has(piece.model)) covered.set(piece.model, models.push({ ...model, isPutUp: true }) - 1);
+      piece.model = covered.get(piece.model)!;
+    }
+    const isLarder = (room: Room) => ['store room', 'kitchen'].includes(purposes.get(room.id) ?? room.purpose ?? '');
+    const isPassed = ({ id, kind }: Room) => passed(id) > 0 && !ON_THE_WAY.has(kind);
+    const used = new Set<string>();
+    // One in the larder, and as many again where the crew goes by; a shorter row where there is no wall for a long one.
+    for (const isIn of [isLarder, isPassed, isPassed]) {
+      const isThere = (room: Room) => isIn(room) && !used.has(room.id) && room.purpose !== 'strongroom';
+      const stands = POTS_IN_ROW.some((count) => standRow({ kind: 'Honey pots', width: rowOfPots(count), length: metres(POT.high), version: count }, (room) => (isThere(room) ? 0 : undefined)));
+      if (stands) used.add(pieces.at(-1)!.room);
+    }
   }
 
   // In a sunken hall all that is in its ground storey goes down with its floor.

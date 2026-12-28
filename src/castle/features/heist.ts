@@ -98,8 +98,8 @@ export const heist = feature({
       move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
-        // It goes as paws lift the thing, and not before.
-        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) < 0.02) })), isSeen, seconds);
+        // It goes with the thing into the paws that lift it, and out as they put it away.
+        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;

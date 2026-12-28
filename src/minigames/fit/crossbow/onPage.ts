@@ -49,6 +49,8 @@ export const MOUSE = { back: metres(1.9), left: 0, pace: metres(1.4), most: metr
 
 export const INTRO = 'And our mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
+/** Once it is whole, what is left: no longer the pieces (#382: the second fresh player found that still said as it was wound). */
+export const TASK_WHOLE = 'Wound at the pegs, and the bolt put in.';
 
 export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' | 'done';
 
@@ -59,11 +61,13 @@ export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   if (after === 'bolt' || after === 'back' || after === 'done') return 'And old fox puts in the bolt.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
-  // What became of the last piece let go is said until another is taken, and no longer.
-  const isTaking = happenings.at(-1)?.kind === 'taken';
+  // What became of the last piece let go is said until another is taken, and no longer: not while it is carried over its
+  // place either (#382: "Nearly" was still said as the piece went in).
+  const isTaking = happenings.filter(({ kind }) => kind !== 'over its place').at(-1)?.kind === 'taken';
   const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
   if (latest('helped')) return 'The mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
+  if (latest('turned wrong')) return 'Turn it first.';
   if (latest('slips')) return 'It doesn’t go there.';
   if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
   if (time - (happenings.at(-1)?.at ?? 0) > TELLS_WRONG && run.isSpoilt) return 'Something’s in the wrong place. Take it out again.';
@@ -194,13 +198,16 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number, c
     get says() {
       const now = waited < comesIn ? undefined : crossbowSaysNow(run, phase());
       const left = run.puzzle.pieces.length - run.homes;
-      return { task: TASK, left: left === 0 ? 'whole' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
+      return { task: phase() === 'pieces' ? TASK : TASK_WHOLE, left: left === 0 ? 'whole' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
     intro: INTRO,
     get button() { return phase() === 'winds' ? 'Wind' : 'Take'; },
     get isReady() { return phase() === 'winds'; },
-    meter: undefined,
-    meterName: '',
+    // How far it is wound, while it is wound and as the bolt goes in: a thing done, never red (#382: nothing showed how
+    // long to hold).
+    get meter() { const now = phase(); return now === 'winds' || now === 'bolt' ? wound : undefined; },
+    meterIs: 'done' as const,
+    meterName: 'Wound',
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',

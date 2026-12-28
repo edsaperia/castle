@@ -11,7 +11,7 @@ import { called, whereIs, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** They are in the beat's own room: where it is going is not told any more. */ isThere?: boolean; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
 export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
@@ -119,13 +119,15 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const { where } = plan.beats[endsWith(plan, clock.beat)];
         const place = names()?.get(where.room);
         const beat = plan.beats[clock.beat];
-        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : place ? `To ${whereIs(place, where.floor)}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : our(beat.friend.who)} out` : ''}` : '';
+        const toLetOut = beat.friend ? `let ${beat.friend.who === 'fox' ? 'me' : our(beat.friend.who)} out` : '';
+        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : told?.isThere ? (toLetOut && `To ${toLetOut}`) : place ? `To ${whereIs(place, where.floor)}${toLetOut && `, to ${toLetOut}`}` : '';
+        const under = [...(plan.crew.length > 1 ? [labelOf(beat.who)] : []), ...(goal ? [goal] : [])].join(' · ');
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line([...(plan.crew.length > 1 ? [labelOf(beat.who)] : []), ...(goal ? [goal] : [])].join(' · '), 'heist-clock'),
+          ...(under ? [line(under, 'heist-clock')] : []),
         ]);
       }
       const results = () => {
