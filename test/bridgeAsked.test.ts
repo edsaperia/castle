@@ -1,6 +1,6 @@
 // The high bridge that a heist asks for on Fox's way, after Bat's first scene (docs/WAYS.md): in the ask, on the paths, and in a castle.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
+import { castleNamed, CASTLES } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
@@ -17,9 +17,8 @@ const topologyOf = (name: string, seed: number, highBridges: number) => {
 const LARGE = ['goosemere', 'bearbridge', 'owlscar', 'foxhall'];
 
 describe('a high bridge asked for by a heist', () => {
-  it('is wished for on Fox’s ways that come after a scene of Bat’s, in the four large castles and no others', () => {
+  it('is wished for on Fox’s ways that come after a scene of Bat’s, and asked for in Owlscar and no other castle', () => {
     for (const name of LARGE) {
-      expect(castleNamed(name)!.recipe.highBridges).toBe(1);
       for (let seed = 1; seed <= 12; seed++) {
         const { stops, ways } = recipeOf(name, seed, 1).criticalRoute!;
         const bat = stops.findIndex(({ who, wayIn }) => who === 'bat' && !wayIn);
@@ -29,7 +28,7 @@ describe('a high bridge asked for by a heist', () => {
         }
       }
     }
-    expect(castleNamed('mousehold')!.recipe.highBridges).toBeUndefined();
+    expect(CASTLES.filter(({ recipe }) => recipe.highBridges).map(({ id }) => id)).toEqual(['owlscar']);
   });
 
   it('changes nothing else of the ask or of the paths', () => {
