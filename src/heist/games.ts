@@ -21,7 +21,7 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
 }
 
 /** The rooms that a beat goes through, and the one it ends in, but where somebody is let out of a cell. */
-const roomsOf = ({ route, friend, where }: Beat) => [...route.through, ...(friend ? [] : [where.room])];
+export const roomsOf = ({ route, friend, where }: Pick<Beat, 'route' | 'friend' | 'where'>) => [...route.through, ...(friend ? [] : [where.room])];
 /** Whether a beat before this one goes through the doorway that it goes on from a room by, either way: shut, it would stop them. */
 export function isUsedBefore(beats: readonly Beat[], i: number, room: string): boolean {
   const wayOf = ({ route, where }: Beat) => [...route.through, where.room];
@@ -30,7 +30,7 @@ export function isUsedBefore(beats: readonly Beat[], i: number, room: string): b
   if (on === undefined) return false;
   return beats.slice(0, i).some((beat) => { const way = wayOf(beat); return way.some((one, k) => (one === room && way[k + 1] === on) || (one === on && way[k + 1] === room)); });
 }
-const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
+export const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
 
 /** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
@@ -108,7 +108,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   return { ...plan, beats };
 }
 
-function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
+export function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
   const where = place ? called(place) : 'a room on the way';
   // Whoever has the last beat is the first who needs the way out.
   const last = beats.length - 1;

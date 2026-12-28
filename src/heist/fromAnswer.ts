@@ -15,13 +15,15 @@ import { findPathToAny, pathLength, reachable, type NavGraph } from '../guards/n
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
+import { hatchOf } from './dinner';
+import { middlesOf } from './between';
 import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import type { Friend } from './friend';
 import { HEIST } from './measures';
 import { doorOf } from './links';
 import type { Beat, Plan, PlanPlaceShared, PlanRoute, Start, WayOut } from './plan';
-import { marksOf, nameRooms, type NamedRoom } from './places';
+import { marksOf, nameRooms, ONLY_WAYS, type NamedRoom } from './places';
 import { signsFor } from './signs';
 import { gatePlace, placesIn, routeBy, routeTo } from './route';
 import { KINDS_OF } from './ways';
@@ -113,6 +115,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
   for (const one of critical.stops) if (!one.given) (askedOf(one).wayIn ? unkept : dropped).push(`${askedOf(one).who}'s ${askedOf(one).wayIn ?? askedOf(one).purpose}: ${one.why}`);
 
   const { frees } = dressed.storeys.plan.recipe;
+  const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
+  const askedRoom = ({ id }: HeistStop) => critical.stops.flatMap((one) => (one.given && one.asked.id === id ? [one.room] : []))[0];
   const walkers = new Map<CrewName, Walker>(starts.map(({ who, node }) => [who, { at: node, stepBack: 0, hour: HEIST.firstHour }]));
   const beats: Beat[] = [];
   /** The beat of each stop that has one. */
@@ -120,6 +124,9 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
   const waysOut: WayOut[] = [];
   /** Whoever has just played, as their beat left them. */
   let before: Walker | undefined;
+  /** With its walks to be short: the hall where a guard will wait for his dinner once somebody has been in the kitchen (dinner.ts), which is as good as new then. */
+  const hatch = isShort ? hatchOf(dressed) : undefined;
+  const waitedIn = hatch && { hall: hatch.part.room, from: hatch.machine.parts.find(({ kind }) => kind === 'lever')?.room };
   /** Every place that somebody's way has gone through so far. */
   const walked = new Set<number>();
   let hour = HEIST.firstHour;
@@ -155,8 +162,15 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
       const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
-      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
-      const beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
+      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, waitedIn && beats.some(({ where, round: own }) => own === round && where.room === waitedIn.from) ? new Set([...walked].filter((id) => graph.room[id] !== waitedIn.hall)) : walked) : undefined;
+      let beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
+      const half = beat && isShort ? halfway(stop, who, beat.beat, from === undefined ? { ...walker, hour } : { at: from, stepBack: 0, hour }) : undefined;
+      if (half) {
+        beats.push(half.first.beat);
+        for (const id of half.first.beat.route.path) walked.add(id);
+        hour = half.first.walker.hour;
+        beat = half.then;
+      }
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
         continue;
@@ -169,6 +183,26 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       hour = beat.walker.hour;
     }
     for (const { who, by, where } of starts) waysOut.push(wayOut(who, by, where.room, round));
+  }
+
+  /**
+   * With its walks to be short, a long one as two beats: as far as a room about in its middle that is known by something in
+   * it, and on from there, so that each can have something happen on it (between.ts). Undefined where there is no such room.
+   */
+  function halfway(stop: HeistStop, who: CrewName, { route, friend }: Beat, walker: Walker): { first: NonNullable<ReturnType<typeof beatIn>>; then: NonNullable<ReturnType<typeof beatIn>> } | undefined {
+    if (route.length < HEIST.longWalk || route.stretches) return undefined;
+    const others = new Set([waitedIn?.hall, ...played.flatMap((one) => (one.given ? [one.room] : []))]);
+    const rooms = middlesOf({ route, friend, where: { room: '', floor: 0 } }, graph).filter(({ room, leaves }) => { const own = names.get(room); return own?.landmark && !ONLY_WAYS.has(own.kind) && !others.has(room) && leaves < route.length * HEIST.half; });
+    for (const { room } of rooms) {
+      const first = beatIn(making, walker, names.get(room)!, 'walk', who, (ends) => routeTo(graph, walker.at, ends, crownPlaces), stop.round);
+      if (!first) continue;
+      const place = names.get(stop.purpose === 'crown room' ? crownRoom! : askedRoom(stop))!;
+      const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
+      const then = tryBeat(stop, who, place, first.walker, hasThing, stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, first.walker) : undefined, true);
+      // Not where it would go back the way it came, nor much further in all.
+      if (then && then.beat.kind !== 'walk' && first.beat.route.length + then.beat.route.length < route.length * 1.15) return { first, then };
+    }
+    return undefined;
   }
 
   /** What a hall has no place for, or only one that nobody can reach, is on another table of the great kitchen under it, and the scene is there. */
