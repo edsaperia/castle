@@ -62,7 +62,8 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
   let [time, since, told, starts, looksFor, moved] = [0, 0, 0, 0, 0, 0];
   let doing: Part = 'hops';
   let wasPressed = true;
-  let isEaten = false;
+  /** The cheese is his: he has it in his own paw, and then eats it. */
+  let isHis = false;
   let result: Playing['result'];
   let view: WaiterView | undefined;
   const seats = new Map<boolean, Seen>();
@@ -90,7 +91,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     if (next === 'looks') looksFor = LOOKS[0] + (LOOKS[1] - LOOKS[0]) * rng();
     if (next === 'rings') run.ring('dinner bell');
     if (next === 'starts') starts++;
-    if (next === 'shuts') isEaten = true;
+    if (next === 'shuts') isHis = true;
   }
   /** The tray is moved by hand while it lasts, and what is on it is drawn by the scene. */
   function hold() {
@@ -130,7 +131,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     return { x, y: y + metres(0.3) * lifted, z, yaw, tilts: 0.25 * lifted * side };
   }
   function cheese(): Lies | undefined {
-    if (isEaten) return undefined;
+    if (isHis) return undefined;
     const lies = place(0, 0.66, tray() + metres(0.1));
     const held = place(0, 0.98, tray() + metres(0.24));
     // Into his right paw, as he holds it out.
@@ -144,7 +145,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     const act = doing === 'lifts' || doing === 'shuts' ? { clip: 'hold up', at: Math.sin(Math.PI * k()) } : is('asks', 'takes') ? { clip: 'begs' }
       : doing === 'looks' ? { clip: 'wonder' } : doing === 'starts' && since < 0.7 ? { clip: 'alarm' } : is('peeks', 'out', 'creeps') ? { clip: 'habit begins' } : undefined;
     return {
-      ...his, yaw: yaw + side * 1.75 * turned, head: 0, hasNapkin: true, hasLantern: true, ...(act && { act }),
+      ...his, yaw: yaw + side * 1.75 * turned, head: 0, hasNapkin: true, hasCheese: isHis, hasLantern: true, ...(act && { act }),
       state: doing === 'starts' ? 'chasing' : 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0,
     };
   }
@@ -204,7 +205,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     camera(): Seen { return { ...sees(isBelow()), ...(isHidden() && { distance: 0 }) }; },
     get says() {
       if (is('looks', 'asks', 'lifts')) return { task: WAITER_WORDS.still, ...(doing === 'asks' && { now: WAITER_WORDS.now }) };
-      return { task: isEaten ? WAITER_WORDS.off : WAITER_WORDS.up, ...(doing === 'starts' && { now: WAITER_WORDS.soon }) };
+      return { task: isHis ? WAITER_WORDS.off : WAITER_WORDS.up, ...(doing === 'starts' && { now: WAITER_WORDS.soon }) };
     },
     get button() { return is('looks', 'asks') ? WAITER_WORDS.button : ''; },
     get isReady() { return doing === 'asks'; },

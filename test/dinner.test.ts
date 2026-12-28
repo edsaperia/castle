@@ -107,7 +107,7 @@ describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinn
     const { watch, fed } = plan.beats.find(isHis)!.game!;
     nameHouse(dressed.plan.seed, 'crumb');
     const castle = { dressed, level, plan: dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0];
-    expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, act }) => [hasNapkin, act?.clip]))).toEqual([[[true, undefined]], [[true, 'habit begins']]]);
+    expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, hasCheese, act }) => [hasNapkin, hasCheese, act?.clip]))).toEqual([[[true, undefined, undefined]], [[true, true, 'habit begins']]]);
   });
 
   it('has no table laid across the hatch, but only what stands on its ledge', () => {
@@ -142,7 +142,12 @@ describe('Mouse, up with the dinner', () => {
     expect([own.scene.isReady, own.scene.button, own.scene.others[0].act?.clip]).toEqual([true, WAITER_WORDS.button, 'begs']);
     press(own);
     expect(own.scene.doing).toBe('takes');
+    expect(own.scene.others[0].hasCheese).toBe(false);
+    // From then on it is his, to the last crumb.
+    goTo(own, 'shuts');
+    expect(own.scene.others[0].hasCheese).toBe(true);
     goTo(own, 'over');
+    expect(own.scene.others[0].hasCheese).toBe(true);
     expect([own.scene.result!.mistakes, own.scene.result!.seconds < WAITER_PAR + 1]).toEqual([0, true]);
     // He has turned from where she came out.
     const [{ yaw, x, z }] = own.scene.others;
