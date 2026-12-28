@@ -101,6 +101,16 @@ export function handKeys({ keys, clock, playing, spots }: LinksNow, player: Play
   }
 }
 
+/**
+ * Who is to be met in a beat, for a key to be handed to them, and at which place of the graph: where the way there ends,
+ * which is where their own next one begins. They may have been left somewhere else, by a scene further back.
+ */
+export function metIn({ beats }: Pick<Plan, 'beats'>, keys: LinksNow['keys'], beat: number): { who: CrewName; place: number } | undefined {
+  const own = beats[beat];
+  const to = keys.flatMap(({ key: { hands } }) => hands).find((hand) => hand.beat === beat && hand.who !== own?.who);
+  return to && { who: to.who, place: own.route.path.at(-1)! };
+}
+
 /** What is done with a link's key, given in place of the way's own line while it is near: "We take the key.", "So the key goes to Dog.", "We unlock the door." */
 export function keyLine({ keys, plan, doors, playing, clock, spots }: LinksNow, player: Player, room: string | undefined): string | undefined {
   const isNear = (at: { x: number; z: number } | undefined) => at !== undefined && Math.hypot(at.x - player.x, at.z - player.z) <= KEY_TOLD;

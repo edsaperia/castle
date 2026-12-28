@@ -27,7 +27,7 @@ import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
 import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { DOOR_LINES, LINK_KEY, WINDOW_LINES, withDarkLink, withLinks } from './links';
-import { barredNow, beenHere, darken, DOOR_REACH, handKeys, keyLine, openDoors, openWindows, swingDoors, type LinksNow } from './linksInPlay';
+import { barredNow, beenHere, metIn, darken, DOOR_REACH, handKeys, keyLine, openDoors, openWindows, swingDoors, type LinksNow } from './linksInPlay';
 import { createLevers } from '../machines/levers';
 import { LEVERS, WINCH } from '../castle/drawnBridges';
 import { throwingLever } from './leverScene';
@@ -286,6 +286,7 @@ export interface HeistNow {
   ropeLeft: Plan['rope'];
   guiding: Guiding | undefined;
   arrived: { words: string; left: number } | undefined;
+  metFor: number | undefined;
   starts: Start[];
   spots: Map<CrewName, Spot>;
   playing: CrewName | undefined;
@@ -419,6 +420,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.guiding = undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   heist.arrived = undefined;
+  /** The beat for which whoever is met in it has been brought to where that is. */
+  heist.metFor = undefined;
   /** For a castle built round its heist: where each of the crew starts, where each is now, and whose beat it is. */
   heist.starts = [];
   heist.spots = new Map<CrewName, Spot>();
@@ -802,6 +805,18 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const place = standsBeside(heist.graph, next.route, at);
     heist.cameFrom = { who, at: own };
     heist.spots.set(who, { x: heist.graph.x[place], y: Number.isNaN(heist.graph.height[place]) ? at.y : heist.graph.height[place], z: -heist.graph.y[place], yaw: own.yaw });
+  }
+
+  /** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
+  function comeToBeMet() {
+    if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
+    heist.metFor = heist.clock.beat;
+    const met = metIn(heist.plan, heist.keys, heist.clock.beat);
+    const own = met && heist.spots.get(met.who);
+    if (!own || heist.prisoners.has(met.who)) return;
+    const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
+    if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
+    heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
   }
 
   /** The end of the heist, after a beat: each who is still inside is seen to get away. */
@@ -1998,6 +2013,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (!heist.game!.isOver) return;
         }
         if (heist.playing === 'mouse' && goIn(player)) return;
+        comeToBeMet();
         handKeys(linksNow(), player);
         openWindows(linksNow(), player, seconds);
         openDoors(linksNow(), player, seconds);
