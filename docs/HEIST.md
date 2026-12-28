@@ -83,8 +83,8 @@ Ed, 2026-12-27, on #94, after playing it: "Transitions between characters are to
 
 At the end of a heist each of the crew is seen to get away, in their own way, with the best of what they carry (`escapes.ts`, found in the castle as it is while the heist is played, 2 ms in a picture):
 
-- **The fox** down the outside wall it climbed in by, a drop, and off. In a castle with no wall for the opening climb it has no shot.
-- **The mouse** up to its eyes in a chest on a cart, which goes down the road from the gate by itself.
+- **The fox** down the outside wall it climbed in by, a drop, and off. In a castle with no wall for the opening climb it has no shot. It goes by stones in the wall, the climb's own (`holdsUp`), up as far as the wall is bare.
+- **The mouse** up to its eyes in a chest on a cart, which goes down the road from the gate by itself. It is still there in the last picture that a change copies: what an escape has is put away only after that (`clears`, `scenes.ts`).
 - **The bat** from the highest roof with open air before it, over the camera and away, by `fly` and `glide`.
 - **The dachshund** up the steps of the castle's own secret passage and out at its mouth, with what it has held before it; in a castle with none, or whose passage has fallen in, up out of the ground outside the walls (`out of the hole`), what it has thrown out before it.
 

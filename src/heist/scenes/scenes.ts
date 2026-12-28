@@ -104,7 +104,7 @@ export interface ScenesPage {
   /** The player is one of the crew, there, for the length of a shot. */
   become(who: CrewName, at: { x: number; y: number; z: number; yaw: number }): void;
   /** A cart or a hole in the ground, at a place, or neither. */
-  prop(kind: Escape['prop'], at?: { x: number; y: number; z: number; yaw: number; pitch: number }): void;
+  prop(kind: Escape['prop'], at?: { x: number; y: number; z: number; yaw: number; pitch: number; count?: number }): void;
   /** The great bell is struck, if the castle's clock has one. */
   strikes(): void;
   /** A guard of the castle's own, as he is now, or none. */
@@ -299,9 +299,22 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
-    for (const { load } of shots) if (load) load.carried = undefined;
-    page.prop(undefined);
+    const done = shots;
+    clear();
+    clears = () => {
+      carry(undefined);
+      for (const { load } of done) if (load) load.carried = undefined;
+      page.prop(undefined);
+    };
     escape = undefined;
+    // While a cut is taken, the picture before it has still to be drawn, to be copied: a cart went from under the mouse in it.
+    if (!isTaking) clear();
+  }
+  let clears: (() => void) | undefined;
+  let isTaking = false;
+  function clear() {
+    clears?.();
+    clears = undefined;
   }
 
   function goOn() {
@@ -543,10 +556,11 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (next === 'escape') {
       const { shot } = shots[timeline!.pieces[index].which];
       putAway();
-      carry(undefined);
       [doing, facing, arms] = [{}, undefined, undefined];
       const { body: at } = shot.at(0);
-      page.become(shot.who, at);
+      // Nor is the next of them in this one's place before that.
+      const comes = () => page.become(shot.who, at);
+      if (isTaking) { const before = clears; clears = () => { before?.(); comes(); }; } else comes();
       escape = shot;
     }
     if (next === 'plan') {
@@ -608,6 +622,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       else reach(timeline.pieces[0].part);
     },
     advance(seconds, walk) {
+      clear();
       if (!change || !timeline) return;
       if (isHeldAtEnd) return;
       if (isToAnswer && answered && inking < INKING) {
@@ -682,7 +697,9 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       cut = undefined;
       const now = timeline.at(time);
       index = now?.index ?? timeline.pieces.length - 1;
+      isTaking = true;
       reach(now?.part ?? timeline.pieces[index].part);
+      isTaking = false;
       return asked;
     },
     view(own) {
