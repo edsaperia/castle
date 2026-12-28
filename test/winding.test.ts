@@ -54,7 +54,8 @@ describe('a spiral stair', () => {
   });
 
   // Up and down apart, for each has every stair of the castle walked.
-  it.each([['up', 0, 1], ['down', 1, 0]] as const)('leads whoever knows their way %s from one door to the next, by nothing but pushing forward: in at a landing, round, and out at the other', (_, from, to) => {
+  it.each((['up', 'down'] as const).flatMap((way) => [0, 0.8, -0.8].map((askew) => [way, askew] as const)))('leads whoever knows their way %s from one door to the next, by nothing but pushing forward: in at a landing %d aslant, round, and out at the other', (way, askew) => {
+    const [from, to] = way === 'up' ? [0, 1] : [1, 0];
     const { storeys } = castle.dressed;
     let tried = 0;
     for (const room of storeys.plan.rooms.filter(({ kind }) => kind === 'stairTower')) for (const { bottom, top } of storeys.plan.stairs.filter((one) => one.kind === 'spiral' && one.room === room.id)) {
@@ -62,10 +63,10 @@ describe('a spiral stair', () => {
       if (doors.some(({ door }) => !door)) continue;
       const [cx, cy] = storeys.cells.get(bottom.cell)!.centre;
       const [a, b] = [doors[from], doors[to]];
-      // Just inside the door, facing the middle.
+      // Just inside the door, facing the middle, or as far to a side of it as a stranger did.
       const far = Math.hypot(a.door.x - cx, a.door.y - cy);
       const [x, z] = [cx + ((a.door.x - cx) * 0.9) / far, -(cy + ((a.door.y - cy) * 0.9) / far)];
-      const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy));
+      const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy) + askew);
       const walk = createWalk(castle.level, start);
       let nearest = Infinity;
       const offAt = { y: b.y, door: [b.door.x, -b.door.y] as const };

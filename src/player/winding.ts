@@ -16,6 +16,8 @@ export const WINDING = {
   onLanding: 0.7,
   /** But where the way is known, within this: one comes in at a landing's door across the way of the steps. */
   known: 1.9,
+  /** And to the steps from nearly any way: coming in aslant, a way down may be 140° round behind. */
+  knownSteps: 2.9,
   /** Pushed less than this it does nothing; and it turns no faster than so many radians a second. */
   least: 0.3,
   fastest: 2.6,
@@ -100,7 +102,7 @@ export function windingOf(level: Level, player: Player, { forward, right }: Wish
   const off = (way: 1 | -1) => Math.abs(turnBetween(player.yaw, tangent(way)));
   const known = offAt && (offAt.y > player.y ? 1 : -1);
   const way = isOnLanding && known ? known : off(1) < off(-1) ? 1 : -1;
-  if (off(way) > (!isOnLanding ? WINDING.along : known ? WINDING.known : WINDING.onLanding)) return 0;
+  if (off(way) > (!isOnLanding ? WINDING.along : known ? WINDING.knownSteps : WINDING.onLanding)) return 0;
   const next = angle + way * WINDING.ahead;
   // On a landing, only where the steps go on that way: at the foot and at the head one walks on.
   if (isOnLanding) {
