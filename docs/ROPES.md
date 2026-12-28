@@ -3,7 +3,7 @@
 A rope that somebody leaves in a castle is one thing, whoever left it and whoever comes to it ([#269](https://github.com/edsaperia/castle/issues/269)). It stays as it was left until the castle begins anew.
 
 - **The data** (`src/ropes/ropes.ts`): `castle.ropes` holds them all. A rope has two ends, the higher first, and each is held by a hook or by nothing. `leave` puts one there, `take` takes it up again, and `version` counts the changes. A heist that begins again clears them.
-- **What it is good for** follows from how it lies (`lieOf`): one that **hangs** is a way up and down; tight and **level**, it is for walking along; tight and it **slopes**, for sliding down.
+- **What it is good for** follows from how it lies (`lieOf`): one that **hangs** is a way up and down; tight and **level**, it is for walking along; tight and it **slopes**, for sliding down. One longer than 16 m across, Bat's longest, is never level, however gently it falls: nobody walks or balances along it, and it is for riding down, as the long shot's is (#276).
 - **Getting on it:** one that goes up a wall says where one `stands` at its top and at its foot. `ropeAt` finds the rope that can be got on from a place.
 - **Climbing it** (`src/ropes/climbing.ts`), for any of the crew: up the wall, over the edge and on to the top, or back down. `onRope` begins, and `goOnRope` is one tick of it. Mouse and Bat are quicker than Fox, and Dog is slow (`UP`). It asks nothing of the castle's stone, because whoever left the rope went that way.
 - **Drawn** by the castle's `ropes` feature, wherever they are.
@@ -12,7 +12,7 @@ A rope that somebody leaves in a castle is one thing, whoever left it and whoeve
 
 Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
-- **Where one can go** (`src/ropes/stringing.ts`): `ropeAcross(level, stand, near, way)` looks along a level way from an edge for the first thing 4.5 to 16 m off whose top it can lie on. The air along it must be clear for a body to go through, most of it must be over a drop of 3 m or more, and there must be a floor to stand on at the far end. It comes back `level` or `slopes`.
+- **Where one can go** (`src/ropes/stringing.ts`): `ropeAcross(level, stand, near, way, reach)` looks along a level way from an edge for the first thing 4.5 to 16 m off whose top it can lie on. The air along it must be clear for a body to go through, most of it must be over a drop of 3 m or more, and there must be a floor to stand on at the far end. It comes back `level` or `slopes`. `reach` asks for another: the long shot's is 35 m to 70 m, goes down from us all the way, is clear under it for whoever hangs from it, and is tied 1.9 m up a post at its far end, where it is checked to.
 - **For whoever goes along it:** `alongRope(level, rope, from)` gives the line from the end nearest them to the other, how far down it is under the middle, and the floor they come to. Those are the same four that a stretch of Fox's balance is made of (`from`, `to`, `drop`, `lands`).
 - **Bat strings one** in his kit, with *Rope across* where there is a place for it. The stick turns him, and a dashed line shows where it would lie. Hold and let go to throw. Then hold to pull it tight, and let go once it is: too soon and it goes slack, too long and the hook comes off.
 

@@ -5,11 +5,11 @@ import { BODY_HEIGHT, STEP_HEIGHT } from '../player/measures';
 import { fits } from '../play/body';
 import { add, length, sub, vec, type Vec } from '../play/vec';
 import { metres } from '../scale';
-import { lieOf, type CastleRope, type RopeEnd } from './ropes';
+import { LONGEST_WALKED, lieOf, type CastleRope, type RopeEnd } from './ropes';
 
 export const ACROSS = {
   /** From one end to the other. */
-  least: metres(4.5), most: metres(16),
+  least: metres(4.5), most: LONGEST_WALKED,
   /** The far end may be so far over the near one, and so far under it, for each metre across. */
   up: 0.18, down: 0.7,
   /** It is this far down from most of it, or it is no way over anything. */
