@@ -78,8 +78,9 @@ import type { OfferView } from './hud';
 import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
-import { gaolerOf } from '../guards/live';
-import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
+import type { Gaoler } from '../guards/gaoler';
+import { asleepIn, gaolerOf } from '../guards/live';
+import { createLightSleeper, SLEEPER, SLEEPER_SAYS, type LightSleeper } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
@@ -463,7 +464,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.hasSeenCrown = false;
   heist.cameFrom = undefined;
   /** Whoever is asleep at the dungeon's table, where he can be woken; and whether they have been told so. */
-  const sleeper = createLightSleeper();
+  /** Of each who can be woken, what they have heard and seen. */
+  const sleepers = new Map<Gaoler, LightSleeper>();
   heist.isWarned = false;
   const scramble = createScramble();
   heist.tolls = false;
@@ -537,7 +539,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     missed.clear();
     slips.clear();
     [heist.hasSeenCrown, heist.cameFrom, heist.isWarned] = [false, undefined, false];
-    sleeper.reset();
+    sleepers.clear();
     scramble.stop();
     heist.tolls = false;
     forgetCapture();
@@ -644,24 +646,28 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     speak(heist.playing, LATER);
   }
 
-  /** By the gaoler's table: whoever runs there rouses him, and whoever he sees then is had up, for so many seconds. */
-  function pastTheGaoler(player: Player, room: string | undefined, seconds: number) {
-    const dungeon = heist.castle?.dungeon;
-    const gaoler = heist.castle && gaolerOf(heist.castle.dressed);
-    if (!dungeon || !gaoler?.canWake || !heist.playing || !heist.castle) return;
-    if (!heist.isWarned && room === dungeon.room) {
+  /** By the gaoler's table, and by whoever else is asleep in the castle (docs/ASLEEP.md): whoever runs there rouses them, and whoever they see then is had up, for so many seconds. */
+  function pastSleepers(player: Player, room: string | undefined, seconds: number) {
+    if (!heist.playing || !heist.castle) return;
+    const { dressed, dungeon } = heist.castle;
+    const gaoler = dungeon && gaolerOf(dressed);
+    for (const { room: theirs, own } of [...(gaoler ? [{ room: dungeon.room, own: gaoler }] : []), ...asleepIn(dressed)]) if (own.canWake) pastOne(own, theirs, player, room, seconds);
+  }
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number) {
+    if (!heist.isWarned && room === theirs) {
       heist.isWarned = true;
-      speak(heist.playing, SLEEPER_SAYS.near);
+      speak(heist.playing!, SLEEPER_SAYS.near);
     }
-    const { x, y, z } = gaoler.body;
+    const { x, y, z } = asleep.body;
     const isClear = () => {
       const [dx, dy, dz] = [player.x - x, player.y + (player.crouching ? 0.3 : 0.55) - (y + 0.65), player.z - z];
       const far = Math.hypot(dx, dy, dz);
       return heist.castle!.level.cast?.(x, y + 0.65, z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
     };
-    const tells = sleeper.tick(seconds, gaoler, player, isClear);
+    if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
+    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear);
     if (!tells) return;
-    speak(heist.playing, SLEEPER_SAYS[tells], true);
+    speak(heist.playing!, SLEEPER_SAYS[tells], true);
     if (tells !== 'sees') return;
     heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
     // Once the plan is blown there is no countdown to take it off.
@@ -1781,7 +1787,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (heist.clock.state === 'running') {
         passTheCrown(player);
-        pastTheGaoler(player, room, seconds);
+        pastSleepers(player, room, seconds);
       }
       const isRidden = heist.game?.beat === heist.clock.beat && heist.plan.beats[heist.clock.beat]?.game?.name === RIDE_NAME;
       if (heist.leaving?.isBlown && heist.clock.state === 'running' && scrambleOn(seconds, player, isRidden)) return;
