@@ -83,5 +83,5 @@ export function* anyRamPlace(dressed: Pick<DressedCastle, 'storeys' | 'doors'>, 
   return undefined;
 }
 
-/** What shuts it, for a seed: by turns, where there can be a door. */
-export const shutBy = ({ door }: RamPlace, seed: number): Shut => (door && createRng(seed * 7 + 5)() < 0.5 ? 'door' : 'stones');
+/** What shuts it, for a seed: the castle's own door, if it has one that opens the right way; or else by turns, where there can be one. */
+export const shutBy = ({ door }: RamPlace, seed: number): Shut => (door && (door.leaves || createRng(seed * 7 + 5)() < 0.5) ? 'door' : 'stones');
