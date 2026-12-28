@@ -101,10 +101,18 @@ export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly
     const [middle, way] = graph.kind[a] === 'cell' ? [a, b] : [b, a];
     if (graph.kind[middle] === 'cell' && heightOf(middle) === heightOf(way)) (byCell.get(middle) ?? byCell.set(middle, []).get(middle)!).push(way);
   }
+  /** The cells whose middle nobody gets to: one goes from each of their ways to the others. */
+  const past = new Set<number>();
+  const goPast = (middle: number) => {
+    if (past.has(middle)) return;
+    past.add(middle);
+    const ways = byCell.get(middle)!;
+    ways.forEach((one, i) => { for (const other of ways.slice(i + 1)) add(one, other, middle); });
+  };
   for (const [middle, ways] of byCell) {
     if (isClear(middle)) for (const way of ways) add(way, middle, middle);
-    // With something on the very middle of it, one goes from each of its ways to the others.
-    else ways.forEach((one, i) => { for (const other of ways.slice(i + 1)) add(one, other, middle); });
+    // With something on the very middle of it.
+    else goPast(middle);
   }
   /** Those that have been found to be shut. */
   const shut = new Set<string>();
@@ -142,6 +150,8 @@ export function joinRound(graph: NavGraph, level: Solid, cut: readonly (readonly
       const corners = around(level, spot(middle), height, spot(one), spot(other));
       if (!corners) {
         shut.add(pair(one, other));
+        // Or round it: a bed is hollow, and its inside is as free as a floor.
+        goPast(middle);
         isWhole = false;
         break;
       }
