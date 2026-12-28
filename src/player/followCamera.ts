@@ -90,6 +90,8 @@ export const FOLLOW = {
   /** Past guards it is thinned further, for seeing them counts for more. */
   thinnestBefore: 0.3,
   thinBy: 0.4,
+  /** For one who stands still it is not thinned for that, but past guards: strangers saw it see-through "very often indoors". The share still to go there and back after a second. */
+  thinsAsOneGoes: Math.exp(-5),
   /** That begins only as the camera comes in from this far, and is whole by `thinnedAt`: further off it hides no more of
    * what is ahead than on the usual line (2.86 m), where it stands below that as it always has. */
   thinFrom: metres(1.9),
@@ -301,6 +303,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
   let isWinding = false;
   /** How far in to the aim it has come, 0 to 1. */
   let aim = 0;
+  /** How far they are walking, 0 standing still to 1. */
+  let going = 0;
   /** And how far out to peek past the player. */
   let peek = 0;
   /** The place it goes to, how good each was when last tried, and where it is on its way over. */
@@ -473,6 +477,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       const eye: View = swing === 0 ? own : { ...own, yaw: own.yaw + swing };
       peek = (isPeeking ? 1 : 0) - ((isPeeking ? 1 : 0) - peek) * FOLLOW.peeking ** seconds;
       aim = (isAiming ? 1 : 0) - ((isAiming ? 1 : 0) - aim) * FOLLOW.aiming ** seconds;
+      const pace = lastEye && seconds > 0 ? Math.min(1, Math.hypot(eye.x - lastEye.x, eye.z - lastEye.z) / seconds / (FOLLOW.walking / 2)) : 0;
+      going = pace - (pace - going) * FOLLOW.thinsAsOneGoes ** seconds;
       const { yaw, pitch } = eye;
       const pivot = [eye.x, eye.y - EYE_HEIGHT + FOLLOW.pivot, eye.z] as const;
       const isInWell = spiral !== undefined && Math.abs(swings) > 0.2 && freeShare(level, pivot, lineTo(FOLLOW.well, yaw, pitch)) * lengthOf(FOLLOW.well) > (chosen === WELL ? FOLLOW.wellWhole : FOLLOW.wellRoom);
@@ -580,7 +586,7 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       const closer = Math.min(1, Math.max(0, (FOLLOW.thinFrom - distance) / (FOLLOW.thinFrom - FOLLOW.thinnedAt)));
       // Going down a stair, or looking past a corner, something of the animal is always there, or there is nobody in the picture.
       const leastBody = Math.max(chosen === WELL ? Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.wellWhole - FOLLOW.tight))) : 0, FOLLOW.downhill.body * Math.min(1, downhill / 0.2), chosen && wanted.length ? FOLLOW.keepBody : 0) * Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.roomy - FOLLOW.tight)));
-      const clear = 1 - (1 - (kept.length ? FOLLOW.thinnestBefore : FOLLOW.thinnest)) * inside * inside * (3 - 2 * inside) * closer * closer * (3 - 2 * closer);
+      const clear = 1 - (1 - (kept.length ? FOLLOW.thinnestBefore : FOLLOW.thinnest)) * (kept.length ? 1 : going) * inside * inside * (3 - 2 * inside) * closer * closer * (3 - 2 * closer);
       return {
         x, y, z, yaw: yaw - (swing ?? 0) * eyeShare, pitch: looking + (pitch - looking) * eyeShare, distance, isFirstPerson: eyeShare > 0.5,
         body: (1 - eyeShare) * Math.max(near * near * (3 - 2 * near) * clear, leastBody), place: chosen,
