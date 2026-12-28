@@ -7,6 +7,13 @@ export const spring: BeatKind = {
   kind: 'spring',
   // Only asked for by whoever makes a plan with somebody to be sprung, for the room alone does not say whom.
   fits: ({ short }) => (short === 'dungeon' ? {} : undefined),
-  act: (_, __, friend, door) => (!friend ? 'look for the barred cells' : friend.by === 'lock' ? `Mouse picks the lock on ${friend.who === 'fox' ? 'my' : `${NAMES[friend.who]}’s`} door${door ? `, ${door}` : ''}` : friend.by === 'snatch' && !door ? `Bat flies for the keys, and lets ${friend.who === 'fox' ? 'me' : NAMES[friend.who]} out` : door ? `you have the keys. Now ${NAMES[friend.who]}’s door, ${door}` : `find the keys, and let ${NAMES[friend.who]} out`),
+  act(_, __, friend, door) {
+    if (!friend) return 'look for the barred cells';
+    // Fox tells it, and says "me" of Fox.
+    const [them, their] = friend.who === 'fox' ? ['me', 'my'] : [NAMES[friend.who], `${NAMES[friend.who]}’s`];
+    if (friend.by === 'lock') return `Mouse picks the lock on ${their} door${door ? `, ${door}` : ''}`;
+    if (door) return `you have the keys. Now ${their} door, ${door}`;
+    return friend.by === 'snatch' ? `Bat flies for the keys, and lets ${them} out` : `find the keys, and let ${them} out`;
+  },
   isDone: (_, { isFree }) => isFree ?? false,
 };
