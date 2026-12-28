@@ -21,7 +21,7 @@ import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister', 'mill'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -457,6 +457,8 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
     // Of a castle's grand feature: somebody watches the stars from the tower, and somebody writes in the cloister, a desk to each.
     case 'bell tower': return [['Desk', 'Reading table'], ...(as.hasClock ? ['Clock frame'] as const : []), 'Ropes', 'Chest', 'Globe'];
     case 'cloister': return [['Desk', 'Reading table', 'Console table'], 'Desk', 'Desk'];
+    // The miller's chest, which is flat enough to lay something on, and what is ground there.
+    case 'mill': return [['Chest', 'Console table'], 'Sacks', 'Sacks', 'Barrels', 'Sacks', 'Crates', 'Ropes', 'Sacks'];
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
     case 'bath room': return ['Bath', 'Folding screen', 'Washstand', 'Console table', 'Chest', ...(isLarge ? ['Day bed', 'Vanity'] as const : [])];
@@ -483,7 +485,7 @@ const VAST = 8;
 
 /** Furniture stops when it stands on this share of the floor, or on more of it where there is work to do. */
 const FULL = 0.34;
-const FULLER: Partial<Record<Purpose, number>> = { 'store room': 0.5, kitchen: 0.42, stable: 0.55, library: 0.42 };
+const FULLER: Partial<Record<Purpose, number>> = { 'store room': 0.5, mill: 0.5, kitchen: 0.42, stable: 0.55, library: 0.42 };
 /** Of a lectern, which `furnishings.ts` makes in one size. */
 const LECTERN = { width: 0.31, depth: 0.25, height: 0.65, front: 0.2 };
 const ROUND = 0.03;
@@ -543,7 +545,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
       const [{ width, depth, height }] = sizesOf(kind, 'Great spit');
       return !!placed.push({ kind, design: 'Great spit', width, depth, height, ...greatHearth });
     }
-    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : taste.designOf(kind, room, index);
+    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : taste.designOf(kind, room, index);
     for (const size of sizesOf(kind, design)) {
       const { width, depth, height } = size;
       if (height > tallest) continue;

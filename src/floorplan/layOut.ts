@@ -699,8 +699,9 @@ export class LayoutMaker {
     let best: { river: number[]; whole: number[]; cost: number } | null = null;
     for (const cell of cells) {
       const [a, b] = [lattice.a(cell), lattice.b(cell)];
-      const out = -Math.sign(a);
-      if (Math.abs(a) !== CHANNEL_REACH + 1 || !own.has(lattice.at(a - out, b)) || ![b - 1, b + 1].some((beside) => own.has(lattice.at(a, beside)))) continue;
+      // On the gate's side: on the ground there is no way over the river.
+      const out = 1;
+      if (a !== -CHANNEL_REACH - 1 || !own.has(lattice.at(a - out, b)) || ![b - 1, b + 1].some((beside) => own.has(lattice.at(a, beside)))) continue;
       const river = [1, 2].flatMap((far) => [-1, 0, 1].map((aside) => lattice.at(a + out * far, b + aside)));
       const whole = [cell, lattice.at(a + out, b)];
       if (!building.canStayOpen(river) || !whole.every((one) => building.canStaySquare(one))) continue;

@@ -147,13 +147,16 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     drop(stop.id, `The ground floor had no space for the ${stop.purpose} with all the rest.`);
     return full;
   }, 0);
+  // A mill has to be on the one bank that the gate is on, with everybody's first stairs: what else is on the ground there is given up before it.
+  const atMill = new Set((asked.places ?? []).filter(({ is }) => is === 'mill').flatMap(({ by }) => by.flatMap((use) => ('at' in use ? [use.at] : []))));
+  const isInMillsWay = ({ id }: CriticalStop) => atMill.size > 0 && !atMill.has(id) && floors.get(id) === 1;
   const effort = { left: searches };
   let spare: FloorPlan | undefined;
   // First with all the places that were asked for. Without those that were only a wish it is all just as it is for an ask that has none of them.
   let places = asked.places ?? [];
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
-    const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
+    const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must') || Number(isInMillsWay(y)) - Number(isInMillsWay(x)));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
     const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places: places.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };

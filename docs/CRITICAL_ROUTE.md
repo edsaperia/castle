@@ -73,6 +73,14 @@ Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge
 
 With Dog first and the room for a puzzle, counted over the 65 different castles that 20 seeds of each gave: a crossing in 17 of 17 in Goosemere, 16 of 18 in Bearbridge, 15 of 18 in Owlscar and 7 of 12 in Foxhall. Of those 55, 50 have 15 squares or more.
 
+## The mill
+
+A castle by a river whose recipe has `machine: 'mill'` (Bearbridge) is asked for a room for it: the place `mill`, at a stop of Dog's on the ground floor (`millFor` in `src/heist/writeAsk.ts`). There is nothing to take in it. If hers was the only stop of its round with something, another of that round has it, with the room it is in.
+
+`FEATURES.mill` in `layOut.ts` lays it on the bank: up to three cells by three, and four at the least. One of its walls is on the water, with a room's floor two cells deep behind it, for the stones and the hoist, and a cell to one side for the hand wheel. Before that wall three cells along the bank and two out stay open to the sky on every floor (`openRiverBefore`), whatever was to be built over them, and no octagon beside cuts the wall. Symmetry gives way there.
+
+Of seeds 1 to 40, 37 have it, all with the hoist and the hand wheel. In the other three Dog's stop is a late one, and there is no space for all that was asked.
+
 ## Known limits
 
 - A castle that is symmetric about its middle gives only the gate, the crown, courts and bare ways, since none of its paths is anybody's own. A mirrored one has paths for half as many of the crew. A stop's mirror image is an ordinary room.

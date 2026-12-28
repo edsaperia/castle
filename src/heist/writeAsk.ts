@@ -82,21 +82,23 @@ function placeFor(is: RoomFeature, stops: HeistStop[], passedOver = 0): Critical
   return { id: 'feature', is, by: [{ who: stop.who, at: stop.id }], where: { height: stop.where.height }, ...(least ? { least } : {}), rank: 'must' };
 }
 
+/** What may lie on a mill's chest, the likeliest first. */
+const AT_MILL: readonly ThingKind[] = ['Silver ewer', 'Salt cellar', 'Golden king', 'Astrolabe', 'Scent bottle'];
+
 /**
- * The mill of a castle by a river: a stop of Dog's, who stops it, on the ground floor. It is one that is no other place's.
- * There is nothing to take there: what only that stop had of its round's is another's of the same round, with the room it is in.
+ * The mill of a castle by a river: a stop of Dog's, who stops it, on the ground floor, which is no other place's. If hers
+ * had something to take, or its round has no more than one thing besides, there is something on the chest there.
  */
 function millFor(stops: HeistStop[], taken: readonly CriticalPlace[]): CriticalPlace | undefined {
-  const isFree = ({ id, wayIn, playedBy, purpose }: HeistStop) => !wayIn && !playedBy && !['dungeon', 'crown room'].includes(purpose)
-    && !taken.some(({ by }) => by.some((use) => ('at' in use ? [use.at] : [use.from, use.to]).includes(id)));
-  const others = (stop: HeistStop) => stops.filter((other) => other !== stop && other.round === stop.round);
-  const heirTo = (stop: HeistStop) => others(stop).find((other) => isFree(other) && (ONLY_ON[stop.purpose]?.includes(other.where.height) ?? true));
-  const able = stops.filter((stop) => stop.who === 'dachshund' && isFree(stop) && (!stop.thing || others(stop).some(({ thing }) => thing) || heirTo(stop)));
+  const isTaken = (id: string) => taken.some(({ by }) => by.some((use) => ('at' in use ? use.at === id : use.from === id || use.to === id)));
+  const able = stops.filter(({ id, who, wayIn, playedBy, purpose }) => who === 'dachshund' && !wayIn && !playedBy && !['dungeon', 'crown room'].includes(purpose) && !isTaken(id));
   const stop = able.find(({ where }) => where.height === 'ground') ?? able[0];
   if (!stop) return undefined;
-  if (stop.thing && !others(stop).some(({ thing }) => thing)) Object.assign(heirTo(stop)!, { purpose: stop.purpose, isOnly: true, thing: stop.thing });
+  const others = stops.filter((other) => other !== stop);
+  const hasThing = stop.thing !== undefined || others.filter(({ round, thing }) => round === stop.round && thing).length < 2;
   delete stop.thing;
-  Object.assign(stop, { purpose: 'mill', isOnly: true, where: { ...stop.where, height: 'ground' } });
+  const thing = AT_MILL.find((one) => others.every((other) => other.thing !== one));
+  Object.assign(stop, { purpose: 'mill', isOnly: true, where: { ...stop.where, height: 'ground' }, ...(hasThing && thing ? { thing } : {}) });
   return { id: 'mill', is: 'mill', by: [{ who: stop.who, at: stop.id }], where: { height: 'ground' }, rank: 'must' };
 }
 
@@ -248,7 +250,18 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
   if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
   const grand: CriticalPlace[] = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops)] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0)];
   const mill = hasMill ? millFor(stops, grand) : undefined;
-  if (mill) grand.push(mill);
+  if (mill) {
+    grand.push(mill);
+    // With a mill the ground floor is full: another stop there may be given up, and a small mill has no space for its chest. No round has all that it has to take down there.
+    for (const round of new Set(stops.flatMap((stop) => stop.round ?? []))) {
+      const own = stops.filter((stop) => stop.round === round);
+      if (own.some(({ thing, where }) => thing && where.height !== 'ground')) continue;
+      const other = own.find(({ thing, where, purpose }) => !thing && where.height !== 'ground' && !['dungeon', 'crown room'].includes(purpose));
+      const canBe = (purpose: StopPurpose, height: Height) => THINGS[purpose] && (ONLY_ON[purpose]?.includes(height) ?? true) && stops.every((stop) => stop.purpose !== purpose);
+      const purpose = other && (THINGS[other.purpose] ? other.purpose : ROUNDS.flatMap(({ rooms }) => rooms).find((one) => canBe(one, other.where.height)));
+      if (other && purpose) Object.assign(other, { purpose, isOnly: true, thing: THINGS[purpose] });
+    }
+  }
   const ways = crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => {
