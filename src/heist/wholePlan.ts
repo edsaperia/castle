@@ -23,21 +23,36 @@ const last = <T>(search: Generator<unknown, T>): T => { for (;;) { const { done,
 
 export interface WholePlan { plan: Plan; names: Map<string, NamedRoom>; dropped: string[]; unkept: string[] }
 
-/** The whole plan of a castle, or undefined if nothing can be planned in it. */
-export function wholePlan(dressed: DressedCastle, level: Level, graph: NavGraph): WholePlan | undefined {
+/**
+ * The whole plan of a castle, a step at a time: it stops after each, so that whoever makes it can let other work go on
+ * between them, as the checks do in a hook for each (test/helpers/plannedHeists.ts). Undefined if nothing can be planned.
+ */
+export function* wholePlanSteps(dressed: DressedCastle, level: Level, graph: NavGraph): Generator<void, WholePlan | undefined> {
   const own = startsOf(dressed, graph);
   const climb = last(findOpeningClimb({ dressed, level }, graph, own.find(({ who }) => who === 'fox'), OPENING_ROUND, dressed.plan.seed));
+  yield;
   const over = climb ? startsOver(own, climb, graph) : own;
   const flight = last(findBatsWayIn({ dressed, level }, graph, over, dressed.plan.seed));
+  yield;
   const answered = planFromAnswer(dressed, graph, level, startsIn(over, flight, graph), flight ? 'bat' : undefined, isByRope(flight) && flight.passage !== undefined);
   if (!answered) return undefined;
+  yield;
   const { plan: walked, dropped, unkept } = answered;
   const told = withWayIn(walked, flight);
   const names = nameRooms(dressed);
   // Linked as the game links it (links.ts), before its scenes and minigames are placed.
   const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed, level), wayInWindow(flight, dressed), { dressed, level });
+  yield;
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
-  const lifted = withAllFour(withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight), guide, level), dressed, graph), guide, dressed, level, clearOf(dressed, level));
-  const plan = withoutEmpty(withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
+  const kept = withSomething(withLiftKept(linked, guide, { dressed, level }, flight), guide, level);
+  yield;
+  const lifted = withAllFour(withSet(kept, dressed, graph), guide, dressed, level, clearOf(dressed, level));
+  yield;
+  const scened = withScenes(lifted, dressed, level, names, graph);
+  yield;
+  const plan = withoutEmpty(withDarkLink(scened, graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
   return { plan, names, dropped, unkept };
 }
+
+/** The whole plan of a castle at once, or undefined if nothing can be planned in it. */
+export const wholePlan = (dressed: DressedCastle, level: Level, graph: NavGraph): WholePlan | undefined => last(wholePlanSteps(dressed, level, graph));
