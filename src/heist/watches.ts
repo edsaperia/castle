@@ -60,7 +60,9 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);
   yield;
-  return yield* placeRough(settled, bare, dressed, level, names, { ...rough, graph });
+  // The pipes are one of the rough ones, and stay where the story has them.
+  const own: Plan = { ...bare, beats: bare.beats.map((beat, i) => (settled.beats[i].game?.name === 'pipes' ? { ...beat, game: settled.beats[i].game } : beat)) };
+  return yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
 }
 
 /** The same all at once, for a page that has nothing else to do. */

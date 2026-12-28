@@ -38,6 +38,7 @@ const ROUNDS: readonly Round[] = [1, 1, 2];
 /** Whoever wonders has them this far out of the corner of his eye, in radians, or stone between. */
 const ASIDE = 0.35;
 
+const LEVEL = metres(0.1);
 /** So many rounds are tried, at most. */
 const TRIED = 90;
 
@@ -62,8 +63,8 @@ export function* fountainRounds(fountain: Part, level: Level, floor: number, rou
     const [x, z] = [near.x + Math.cos(way) * far, near.z + Math.sin(way) * far];
     const y = level.surfaceBelow(x, z, near.y + metres(0.3), near.y - metres(0.3));
     const other = { x, y: y ?? near.y, z };
-    // One level all along: his line is a straight one, and not through his own fountain.
-    if (y === undefined || Math.abs(y - near.y) > 0.02 || !fits(level, other) || offLine(fountain.at, near, other) < fountain.size / 2) return [];
+    // All but level: a garden's paths lie a little over its grass. And not through his own fountain.
+    if (y === undefined || Math.abs(y - near.y) > LEVEL || !fits(level, other) || offLine(fountain.at, near, other) < fountain.size / 2) return [];
     return [0, Math.PI / 2, -Math.PI / 2].map((side) => ({ far: Math.hypot(x - by.x, z - by.z), way: { posts: [{ ...near, stands: most }, { ...other, yaw: yawTowards(near, other) + side, stands: least }], pace } as GuardRound }));
     })));
   }

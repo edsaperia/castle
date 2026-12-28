@@ -63,6 +63,8 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(by).toBeGreaterThanOrEqual(0);
     expect(at).toBeGreaterThan(by);
     expect(plan.beats[by].who).toBe('mouse');
+    // One of the rough ones, and no other in its round.
+    expect(plan.beats.filter(({ game, round }) => game?.isRough && round === plan.beats[by].round)).toEqual([plan.beats[by]]);
     expect(plan.beats[by].water).toEqual({ for: his().who });
     expect(his().item).toBeDefined();
     expect(goalOf(plan, by, castle.names).does).toMatch(/^turns the water off, so that .* can slip past the guard$/);

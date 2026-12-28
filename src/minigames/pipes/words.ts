@@ -14,7 +14,7 @@ export function saysNow({ happenings, time, since, cursor }: PipesRun): string |
   const isLatest = (kind: string) => last?.kind === kind && time - last.at < SAID_FOR;
   if (isLatest('helped')) return 'That one goes so.';
   if (isLatest('nothing there')) return 'No pipe there.';
-  if (!happenings.some(({ kind }) => kind === 'turned')) return cursor === undefined ? 'Tap a pipe to turn it. Blue glass has water in it.' : 'Arrows choose a pipe, Space turns it.';
+  if (!happenings.some(({ kind }) => kind === 'turned')) return cursor === undefined ? 'Tap a pipe to turn it. Blue is water.' : 'Arrows choose a pipe, Space turns it.';
   if (happenings.filter(({ kind }) => kind === 'turned').length < 4 && isLatest('runs out')) return 'It stops where the next pipe is turned away.';
   return undefined;
 }

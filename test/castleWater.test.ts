@@ -29,7 +29,7 @@ const partOf = ({ parts }: Machine, id: string) => parts.find((part) => part.id 
 
 describe('the waterworks of Goosemere', () => {
   let castle: DressedCastle;
-  inHooks('goosemere', 1, (made) => { castle = made; });
+  inHooks('goosemere', 5, (made) => { castle = made; });
 
   it('come down from a tank to the fountain in the cloister\'s garden, each from the last', () => {
     const [machine] = castle.machines;

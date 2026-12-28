@@ -386,6 +386,8 @@ None of these has been ruled on by Ed. All of them are in `measures.ts`. The hei
 
 **Words:** the task says which way out and what lies beyond. A line may tell a habit (*He always stops by the lectern.*), if there is only one such thing in the room, never a moment. A noise turns the head of every guard who hears it: `heist-noise` on the window, `detail: { at: { x, y, z }, carries }` in the drawing's coordinates and grid units, which is sent by whatever makes one. `?minigame=evade&round=1` opens it by itself.
 
+**By something to be taken:** the scene can end at a thing in the room and not at a doorway (`prize`): it is over once that is within reach, the opening look is at it, and the task names it (*Past the guard, unseen, to the jewelled book*). The guard stands there still as it is taken. Goosemere's guard at the fountain has it so ([HEIST.md](HEIST.md), *The fountain stopped*).
+
 **Under the castle's clock** ([MACHINES.md](MACHINES.md), *The clock*): where the castle has one, it strikes a quarter 14 s after the first such scene begins, and for the 5½ s of that nobody hears them, though they run. They are seen as ever. It is said 4 s before, and while it strikes; and at the table, before they set out: *There is a clock in the tower. When it strikes, nobody hears a thing.* Two fresh players at Belfry Crag, two scenes each, with the hour struck at 11 s: both waited for it and ran behind his back, and called that the best moment (fun 3 and 4 of 5). Its 11 s of cover were too long, for they took in a wrong turn as well; the warning did not say why it mattered; and both ran to the wrong doorway. So it is a quarter now, later, in plainer words, and the way out is told by its shield where it has one, and as *ahead on your right* where it is so. Nobody has played that version yet. In a heist the clock strikes only if Mouse has mended it in the first round (*The clockwork*, below).
 
 **Its playtests.** Six fresh players, given only pictures and words, two scenes each. All understood the guard and his light. The first three got lost looking for the way out, found the end came short of the doorway, sat crouched in his light unseen, took *the painting* for another one, and once watched a guard who had noticed them stand still for 19 s: clear 2.8 of 5 on average, fun 3.3. Each of those was changed. The next three knew the way out from the first look: clear 3.8, fun 3.4. They were noticed once between them in six scenes, and found some scenes over before they began, so since then the rounds begin at a moment when walking straight on is noticed, and his **?** comes sooner; that has been played by two new players since, two scenes each: neither was caught, one was noticed once, clear 3.5 and fun 3.4. One lost the way out in a wide dark hall and tried three wrong doorways, so the task now names what stands beside it (*by the tapestry*) where there is only one such thing in the room. Four of the first six said that the camera tips steeply down near walls and pillars, just when they want to see the guard.
@@ -476,6 +478,28 @@ Mouse's fourth, and rough (#222): gear trains. A clock lies open on a bench: a b
 | 5 | 6 | 2 | yes | 90 s |
 
 `works.ts` makes each from a train that works, checks that no fewer cogs would do, and turns every wheel so that its teeth are in the other's gaps. After one and a quarter times the par, one cog after another finds its own peg.
+
+## The pipes (`src/minigames/pipes/`)
+
+Mouse's, on the wall of a cloister ([MACHINES.md](MACHINES.md), *The water*), and rough: nothing about it has been ruled on by Ed. **Tap a pipe and it turns a quarter,** with the clock; the water runs at once as far as the ends meet. As it is found it runs to the fountain in the garden. She has it out at the copper goose beside it instead. What it is for: [HEIST.md](HEIST.md), *The fountain stopped*.
+
+- **The clockwork's question, with water for cogs:** what is joined to what, and does it get to the end? Both ask it by `reachFrom` (`src/minigames/reach.ts`). A cog is taken up and put on a peg; a pipe is on its wall already.
+- **It is the castle's own:** the pieces turn on the castle's wall (`src/castle/machines/pipeWall.ts`), and its fountain sinks and its goose runs by the machine. This draws only the frame that the keys move, and the water that spurts where it stops. A round glass in the middle of each piece is blue while there is water in it.
+- **`course.ts`** lays two ways from the top of the panel to its foot, one to the fountain and one to the goose. Where both go over a square, one piece does for both.
+- **On a phone** a square is a sixth of the picture's height. On a keyboard: the arrows, and Space.
+- **At its end** the picture goes to the fountain as it stops. It leaves the fact `fountain dry`.
+- After one and a quarter times the par, and seven quiet seconds, one piece after another turns itself right.
+- **By itself:** `?minigame=pipes&castle=goosemere&seed=7&heist&tavern=no`. In a heist: `?heist&try=pipes&castle=goosemere&seed=7`.
+
+| Round | Taps it takes | Pieces on neither way | Par |
+|---|---|---|---|
+| 1 | 5 to 8 | 0 | 20 s |
+| 2 | 8 to 11 | 1 | 30 s |
+| 3 | 11 to 15 | 3 | 40 s |
+| 4 | 14 to 19 | 5 | 55 s |
+| 5 | 17 to 26 | 9 | 70 s |
+
+A castle's pipes are one of the second round, whatever round of the heist it is.
 
 ## The recipe (`src/minigames/brew/`)
 
