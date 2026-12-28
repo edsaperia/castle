@@ -221,6 +221,33 @@ function findRound(level: Level, x: number, y: number, z: number, wantX: number,
 }
 
 /**
+ * On past what holds a body up that goes along a wall at a slant: the shaft where a doorway's wall ends, or its moulding (#414: "only
+ * straight back frees one"). A bare wall lets it slide on, so here it goes back a little from the wall and along, by the least
+ * turn that is clear for a body's length or two. Never for one who walks square at the wall, who is held as by any wall.
+ */
+function pastTheEnd(level: Level, { x, y, z }: Player, wantX: number, wantZ: number): readonly [number, number] | undefined {
+  const [bottom, top] = [y + STEP_HEIGHT + HAIR, y + BODY_HEIGHT];
+  const isFree = (px: number, pz: number) => level.nearest(px, pz, bottom, top, BODY_RADIUS - ROUND.brush) === undefined;
+  const touched = level.nearest(x, z, bottom, top, BODY_RADIUS + ROUND.near);
+  if (!touched || touched.distance < HAIR || (wantX * touched.dx + wantZ * touched.dz) / touched.distance > PAST.square) return undefined;
+  for (const by of PAST.turns) {
+    const open = [1, -1].map((side) => turned(wantX, wantZ, by * side)).filter(([dx, dz]) => {
+      // From there it must be able to go on as it wants: beside whoever walks square at a wall there is only more of it.
+      for (let gone = ROUND.step; gone <= PAST.clear + HAIR; gone += ROUND.step) {
+        if (!isFree(x + dx * gone, z + dz * gone) || !isFree(x + dx * PAST.clear + wantX * gone, z + dz * PAST.clear + wantZ * gone)) return false;
+      }
+      return level.surfaceBelow(x + dx * PAST.clear, z + dz * PAST.clear, bottom, y - STEP_HEIGHT) !== undefined;
+    });
+    // As free to both sides, it walks square at what holds it.
+    if (open.length === 1) return open[0];
+    if (open.length === 2) return undefined;
+  }
+  return undefined;
+}
+/** So far round it may be turned, the least first; what has to be clear that way; walking this straight at what it touches is square at it; and held outright is getting on by less than this share of its pace. */
+const PAST = { turns: [40, 55, 70, 85, 100, 115].map((by) => (by * Math.PI) / 180), clear: 0.48, square: 0.97, held: 0.12 } as const;
+
+/**
  * Out of the corner behind a door that stands open (#220). Whoever walks at the doorway from the side the leaf opens to
  * would go into the corner between it and the wall, and be held there by the doorway's moulding, a metre from the way
  * round. So there, where the way it wants meets the leaf, the body is walked out along it to its free end and across, to
@@ -337,6 +364,11 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
       const way = wayRound(level, moved ?? player, wayX, wayZ);
       const round = way && attempt(way[0] * way[2] * speed * TICK, way[1] * way[2] * speed * TICK, vy);
       if (round) return round;
+      if (moved && Math.hypot(moved.x - player.x, moved.z - player.z) < speed * TICK * PAST.held) {
+        const past = pastTheEnd(level, moved, wayX, wayZ);
+        const on = past && attempt(past[0] * speed * TICK, past[1] * speed * TICK, vy);
+        if (on) return on;
+      }
     }
   }
   return moved ?? attempt(0, 0, vy) ?? { ...player, vx, vz, vy: 0, standing: true, crouching };

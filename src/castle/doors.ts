@@ -130,6 +130,8 @@ const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, Lantern: 0.08, 
  * How far out from the wall its hinges may be, beyond the moulding: more where a shaft's base is in the way, or for a leaf to lie
  * back in front of a whole shaft. */
 const STAND_OFFS = [0, 0.04, 0.1];
+/** A way is looked for from another no further off than this. */
+const IN_SIGHT = 9;
 /** How far a leaf may be swung past straight in: as far as there is room for. */
 const LEANS = [90, 65, 50, 40, 30, 20, 12, 6, 0].map((degrees) => (degrees * Math.PI) / 180);
 
@@ -350,8 +352,27 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     });
   }
 
+  /**
+   * From how many of a room's other ways the middle of this one would be hidden by a leaf that stands open there, where it is in
+   * plain sight without it: a player walked past a door twice for its own open leaf (#414).
+   */
+  function hiddenFrom(leaves: readonly Footprint[], floor: number, room: Filling, edge: readonly [Point, Point]): number {
+    if (!isRoom(room)) return 0;
+    const to = middleOf(edge);
+    const isIn = (cell: string) => storeys.at(floor, cell) === room;
+    return [...plan.openings.filter((one) => one.kind !== 'open' && one.floor === floor && one.between.filter(isIn).length === 1).map((one) => one.edge), ...plan.gates.filter((one) => one.floor === floor && isIn(one.cell)).map((one) => one.edge)].filter((other) => {
+      const from = middleOf(other);
+      const far = distance(from, to);
+      if (far < 0.5 || far > IN_SIGHT) return false;
+      const at = (t: number): Point => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+      if (!leaves.some((leaf) => overlaps(leaf, strip(at(0.15 / far), at(1 - 0.05 / far), 0.01)))) return false;
+      for (let d = 0.4; d < far - 0.4; d += 0.25) if (!isIn(storeys.cellAt(...at(d / far))!)) return false;
+      return true;
+    }).length;
+  }
+
   /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
-  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number] } = {}): boolean {
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed, mostHidden = Infinity }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number]; mostHidden?: number } = {}): boolean {
     const room = storeys.at(floor, id);
     const found = across ?? sideOf(floor, id, edge);
     if (!found) return false;
@@ -398,6 +419,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
       for (const hands of choices) {
         const leaves = hands.map((hand) => stand(hand, lean, off));
         if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
+        if (mostHidden < Infinity && hiddenFrom(leaves.map(({ leaf }) => leaf), floor, room, edge) > mostHidden) continue;
         for (const { hand, middle, front, leaf, open } of leaves) {
           // The right one of two has it, as it has the wicket.
           const hasMouses = style.kind === 'door' && (style.leaves === 1 || hand === 'right') && !partOf(style, way, hand).hasWicket && fitMouseDoor(fit) && (isOfMice || (style.leaves === 1 && !style.isGrand && hand === 'left' && chance(`mouse door ${name}`) < MOUSE_DOORS));
@@ -482,7 +504,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const isSmall = [a, b].some((room) => isPlain(room) && room.cells.length <= 2);
     const styles: DoorStyle[] = isIron ? [isWide ? IRON_DOUBLE : IRON_SINGLE] : !isWide ? [grand ? GRAND_SINGLE : SINGLE]
       : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
-    if (order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
+    // So that the way itself is seen from the others there, if it can be: swung to the other side, or into the other room.
+    if ([0, Infinity].some((mostHidden) => order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name, { mostHidden }))))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
   }
   // Tall gates across courts, well apart, wherever there is room for them to stand open.
   const crossed: Narrows[] = [];
