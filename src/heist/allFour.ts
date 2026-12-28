@@ -1,5 +1,5 @@
 // The last scene of Foxhall (#407, docs/STRONGROOM.md): the family's vault, whose door takes all four of the crew. The
-// castle is asked for one stop there, and for Bat's way to it; here that becomes four scenes, one after another at the one
+// plan is told with one stop there, Bat's; here that becomes four scenes, one after another at the one
 // door, so that nobody but Bat has to walk there: Bat brings a key, Mouse picks the lock, Dog hauls the door open, and Fox
 // goes in and lifts the crown from over a sleeping cousin. A castle with no floor for one of them has the others.
 import type { DressedCastle } from '../castle/dressCastle';
