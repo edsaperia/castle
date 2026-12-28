@@ -235,7 +235,7 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 **Where a heist's way goes round a barred door by a ledge, it is played on the castle's own** ([WAYS.md](WAYS.md), *Fox's ledge*): `alongLedge` makes the course from it. Elsewhere the beam, its two dark openings and the ledge are put there for it, and gone after.
 ## The long shot (`src/minigames/longshot/`)
 
-One bolt from the battlements, through a spyglass, by the wind: [LONG_SHOT.md](LONG_SHOT.md).
+One bolt from the battlements, through a spyglass, by the wind, and at Bearbridge down the rope it leaves: [LONG_SHOT.md](LONG_SHOT.md).
 
 ## The glide (`src/minigames/glide/`)
 
@@ -346,7 +346,7 @@ Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/2
 - **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
 - **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
 - **Nothing hurts him.** Falling fast near the ground, his wings catch him.
-- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Rope across*** is offered where one could be pulled tight over a drop, for somebody else ([ROPES.md](ROPES.md), *Pulled tight across a drop*). ***Back up*** is offered when he stands 6 m or more under where he began.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Rope across*** is offered where one could be pulled tight over a drop, for somebody else ([ROPES.md](ROPES.md), *Pulled tight across a drop*). At the top of one that slopes, his own or another's, *Rope down* slides him down it, hanging by his paws, to its far end ([ROPES.md](ROPES.md), *Sliding down*). ***Back up*** is offered when he stands 6 m or more under where he began.
 
 Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope he has out, the hook and the ring. The ropes he leaves are the castle's ([ROPES.md](ROPES.md)).
 

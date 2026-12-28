@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { looseWall } from '../../castle/looseWall';
+import { hungAt, takeDown } from '../../castle/ownLeaves';
 import { MARKS, markTexture } from '../../guards/view';
 import { puffShape } from '../../props/bargeThings';
 import { doorLeaf } from '../../props/doors';
@@ -33,7 +34,7 @@ const PUFF_LASTS = 0.7;
 /** Everything has come to rest so long after, in seconds. */
 const LATER = 60;
 
-export function createRamView({ group, carried, library, litAt }: MinigameStage, place: RamPlace, shut: Shut): RamView {
+export function createRamView({ group, castle, carried, library, litAt }: MinigameStage, place: RamPlace, shut: Shut): RamView {
   const lit = <Own extends THREE.Material>(one: Own): Own => (litAt ? litAt(one, place.room, inFrom(place, metres(0.6))) : lightByCarried(one, carried));
   const meshes: THREE.Object3D[] = [];
   const own: THREE.Material[] = [];
@@ -55,11 +56,11 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
     add(wall.mesh).position.set(at.x, at.y, at.z);
     wall.mesh.rotation.y = facing;
   }
-  // The door is hinged at one side of the way, its front to her, and swings from her.
-  const hinge = new THREE.Group();
-  const side = place.hinge ?? 1;
-  const leaf = shut === 'door' && library ? doorLeaf(library, arch, { leaves: 1, hand: side === 1 ? 'left' : 'right' }) : undefined;
-  if (leaf) {
+  // The door, a leaf or a pair, hung shut; the castle's own is drawn here for as long as this is, and not where it stood.
+  const taken = `ram ${place.room} ${place.beyond}`;
+  const hung = shut === 'door' && library && place.door ? hungAt(place.door).flatMap(({ way, hand, leaves, isGrand, shut: from, open: to }) => {
+    const leaf = doorLeaf(library, way, { leaves, hand, isGrand });
+    if (!leaf) return [];
     const irons = new Map<THREE.Material, THREE.Material>();
     leaf.traverse((one) => {
       if (!(one instanceof THREE.Mesh)) return;
@@ -69,12 +70,13 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
       one.frustumCulled = false;
     });
     own.push(...irons.values());
-    const post = inFrom(place, 0, (-side * wide) / 2);
-    hinge.position.set(post.x, post.y, post.z);
+    const hinge = new THREE.Group();
     hinge.add(leaf);
     group.add(hinge);
     meshes.push(hinge);
-  }
+    return [{ hinge, from, to }];
+  }) : [];
+  if (hung.length && castle) takeDown(taken, castle, place.door!.leaves?.map(({ piece }) => piece));
 
   const lamp = new THREE.PointLight(0xffdcae, LAMP.strength, 0, 2);
   const over = inFrom(place, LAMP.far);
@@ -114,10 +116,14 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
         return gone && isOpen ? 1 : 0;
       });
     }
-    if (leaf) {
-      const last = throughAt === undefined ? undefined : Math.min(1, (time - throughAt) / DOOR.swings);
-      const ajar = since.slice(0, needs.length - 1).reduce((sum, k) => sum + (DOOR.gives / (needs.length - 1)) * Math.min(1, k * 6), 0);
-      hinge.rotation.y = facing + side * (last !== undefined ? ajar + (DOOR.opens - ajar) * (1 - (1 - last) ** 3) : isOpen ? DOOR.opens : ajar);
+    const last = throughAt === undefined ? undefined : Math.min(1, (time - throughAt) / DOOR.swings);
+    const ajar = since.slice(0, needs.length - 1).reduce((sum, k) => sum + (DOOR.gives / (needs.length - 1)) * Math.min(1, k * 6), 0);
+    for (const { hinge, from, to } of hung) {
+      const whole = to.turn - from.turn;
+      const less = Math.min(1, ajar / Math.abs(whole));
+      const k = last !== undefined ? less + (1 - less) * (1 - (1 - last) ** 3) : isOpen ? 1 : less;
+      hinge.position.set(from.x + (to.x - from.x) * k, at.y, -(from.y + (to.y - from.y) * k));
+      hinge.rotation.y = from.turn + whole * k;
     }
   }
 
@@ -166,6 +172,7 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
       group.updateMatrixWorld(true);
     },
     dispose() {
+      if (hung.length && castle) takeDown(taken, undefined);
       group.remove(lamp, ...stars, ...meshes);
       star.map!.dispose();
       star.dispose();

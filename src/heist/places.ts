@@ -231,6 +231,9 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   }));
 }
 
+/** Rooms that are only ways between others are passed, never gone to. */
+export const ONLY_WAYS: ReadonlySet<NamedRoom['kind']> = new Set(['corridor', 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'wallWalk', 'bridge', 'gateHall']);
+
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */
 export const called = ({ name, isOnly, short, isOnlyShort }: NamedRoom, isPassed = false): string =>
   (isPassed ? `${isOnlyShort ? 'the' : oneOf(short)} ${short}` : `${isOnly ? 'the' : oneOf(name)} ${name}`);

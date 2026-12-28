@@ -21,7 +21,7 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
 }
 
 /** The rooms that a beat goes through, and the one it ends in, but where somebody is let out of a cell. */
-const roomsOf = ({ route, friend, where }: Beat) => [...route.through, ...(friend ? [] : [where.room])];
+export const roomsOf = ({ route, friend, where }: Pick<Beat, 'route' | 'friend' | 'where'>) => [...route.through, ...(friend ? [] : [where.room])];
 /** Whether a beat before this one goes through the doorway that it goes on from a room by, either way: shut, it would stop them. */
 export function isUsedBefore(beats: readonly Beat[], i: number, room: string): boolean {
   const wayOf = ({ route, where }: Beat) => [...route.through, where.room];
@@ -30,7 +30,7 @@ export function isUsedBefore(beats: readonly Beat[], i: number, room: string): b
   if (on === undefined) return false;
   return beats.slice(0, i).some((beat) => { const way = wayOf(beat); return way.some((one, k) => (one === room && way[k + 1] === on) || (one === on && way[k + 1] === room)); });
 }
-const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
+export const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
 
 /** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
@@ -48,7 +48,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
         for (const { beat, i, room } of places) {
           if (game.who && game.who !== beat.who) continue;
           const seed = plan.seed * 31 + i;
-          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
+          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat, beats });
           if (!found) continue;
           beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
           taken.add(room);
@@ -87,7 +87,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
       const seed = plan.seed * 31 + i;
       try {
-        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
+        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat, beats });
         if (!found) continue;
         // What the beat does for another's is kept.
         const { dinner, links } = beats[i];

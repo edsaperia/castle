@@ -18,6 +18,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
+import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
 const heistPlan = (id: string, seed: number) => planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan;
@@ -238,34 +239,32 @@ describe('the heist of a castle with a great kitchen', () => {
     expect(plan.critical!.places![0]).toMatchObject({ given: true, rooms: [kitchen.id], asked: { is: 'great kitchen' } });
   });
 
-  it('names the walls that the two have, with no door in either, and keeps windows off the one for the hearth and its flue', () => {
-    let [flues, asked] = [0, 0];
-    for (const seed of [1, 3, 6]) {
-      const { plan, kitchen, hall } = both(seed);
-      const [place] = plan.critical!.places!;
-      const { room, walls } = (place as { under: { room: string; walls: { cell: string; beyond: string; isOutside: boolean }[] } }).under;
-      expect(room).toBe(hall.id);
-      expect(walls.length, `seed ${seed}`).toBeGreaterThan(0);
-      for (const { cell, beyond, isOutside } of walls) {
-        asked++;
-        for (const one of [kitchen, hall]) expect([one.cells.includes(cell), one.cells.includes(beyond)]).toEqual([true, false]);
-        for (const floor of [1, 2, 3]) expect(plan.openings.some((one) => one.floor === floor && one.between.includes(cell) && one.between.includes(beyond))).toBe(false);
-        if (isOutside) for (const floor of [2, 3]) expect(plan.rooms.some((one) => !one.openToSky && floor >= one.floor && floor < one.floor + one.floorsHigh && one.cells.includes(beyond))).toBe(false);
-      }
-      const { wall } = hearthWall(plan)!;
-      if (!wall) continue;
-      flues++;
-      const { windows, storeys } = dressCastle(plan);
-      expect(windows.filter(({ room: own, cell, side }) => [kitchen.id, hall.id].includes(own) && cell === wall.cell && storeys.cells.get(cell)!.sides[side].beyond === wall.beyond), `seed ${seed}`).toEqual([]);
+  it.each([1, 3, 6])('names the walls that the two have, with no door in either, and keeps windows off the one for the hearth and its flue: seed %i', (seed) => {
+    let asked = 0;
+    const { plan, kitchen, hall } = both(seed);
+    const [place] = plan.critical!.places!;
+    const { room, walls } = (place as { under: { room: string; walls: { cell: string; beyond: string; isOutside: boolean }[] } }).under;
+    expect(room).toBe(hall.id);
+    expect(walls.length, `seed ${seed}`).toBeGreaterThan(0);
+    for (const { cell, beyond, isOutside } of walls) {
+      asked++;
+      for (const one of [kitchen, hall]) expect([one.cells.includes(cell), one.cells.includes(beyond)]).toEqual([true, false]);
+      for (const floor of [1, 2, 3]) expect(plan.openings.some((one) => one.floor === floor && one.between.includes(cell) && one.between.includes(beyond))).toBe(false);
+      if (isOutside) for (const floor of [2, 3]) expect(plan.rooms.some((one) => !one.openToSky && floor >= one.floor && floor < one.floor + one.floorsHigh && one.cells.includes(beyond))).toBe(false);
     }
-    expect(flues).toBe(3);
-    expect(asked).toBeGreaterThan(5);
+    const { wall } = hearthWall(plan)!;
+    expect(wall, 'a wall for the flue').toBeDefined();
+    if (!wall) return;
+    const { windows, storeys } = dressCastle(plan);
+    expect(windows.filter(({ room: own, cell, side }) => [kitchen.id, hall.id].includes(own) && cell === wall.cell && storeys.cells.get(cell)!.sides[side].beyond === wall.beyond), `seed ${seed}`).toEqual([]);
+    expect(asked).toBeGreaterThan(0);
   });
 
   // In the first the hall's table can't be reached (with the dumb waiter in the hall it can), and in the others a way goes along every row of it and it has none.
-  describe.each([[1, 'none'], [7, 'spit'], [8, 'spit']] as const)('whose hall has no place for the salt cellar: seed %i, machine %s', (seed, machine) => {
+  // The last is Mousehold as it is now.
+  describe.each([[1, 'none', MOUSEHOLD_BEFORE], [7, 'spit', MOUSEHOLD_BEFORE], [8, 'spit', MOUSEHOLD_BEFORE], [1259, 'spit', castleNamed('mousehold')!.recipe]] as const)('whose hall has no place for the salt cellar: seed %i, machine %s', (seed, machine, recipe) => {
     let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
-    beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('mousehold')!.recipe, machine }, seed), seed, true).plan); });
+    beforeAll(() => { dressed = dressCastle(planFor(settle({ ...recipe, machine }, seed), seed, true).plan); });
     beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
     beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
     beforeAll(() => { told = planFromAnswer(dressed, graph, level)!; });

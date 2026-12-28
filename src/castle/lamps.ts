@@ -5,7 +5,7 @@ import { isBeforeSpit } from './machines/spitPlace';
 import { isUnderChains } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { direction, distance, leftOf } from '../architecture/plan';
-import { liftPlaceOf } from './machines/liftPlace';
+import { isAtLiftHead, liftPlaceOf } from './machines/liftPlace';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
@@ -119,7 +119,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
   /** The plain walls of a cell on a floor, long enough to fix something to. */
   const plainWalls = (floor: number, cell: PlanCell) => (floor === 1 && storeys.sunken.get(cell.id)?.steps ? [] : cell.sides).flatMap((side, i) => {
     const stand = storeys.standing(floor, cell.id, side);
-    return stand.kind === 'wall' && !stand.opening && side.length > 0.99 && !hasWindow(floor, cell.id, i) ? [side] : [];
+    return stand.kind === 'wall' && !stand.opening && side.length > 0.99 && !hasWindow(floor, cell.id, i) && !isAtLiftHead(plan, floor, cell.id) ? [side] : [];
   });
   const inwardOf = ({ from, to }: Side): Point => leftOf(direction(from, to));
   const onWall = (kind: LampKind, room: string | null, side: Side, height: number): Lamp => {
