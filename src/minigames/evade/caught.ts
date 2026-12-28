@@ -29,7 +29,7 @@ export type OnCaught = (from: Spot, at: Player) => Capture;
 const DASH = 0.35;
 /** He holds them up this high, and this far in front of him. */
 const LIFT = metres(0.45);
-const HOLDS = metres(0.75);
+export const HOLDS = metres(0.75);
 
 const holding = (costs: number, holds: number, isTaken?: boolean): OnCaught => (from, at) => {
   const yaw = yawTowards(from, at);

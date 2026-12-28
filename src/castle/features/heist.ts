@@ -20,7 +20,7 @@ import { feature } from '../feature';
 const MOST = 8;
 const MOST_SIGNS = 256;
 /** How much of its own colour a sign gives, where no light falls on it. */
-const SHINES = 0.35;
+const SHINES = 0.55;
 const NONE: readonly Sign[] = [];
 
 export const heist = feature({
@@ -57,7 +57,7 @@ export const heist = feature({
     // Its paint shines a little of itself, so that its colour is read from across a dark room.
     painted.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${SHINES.toFixed(2)};`); };
     // And so does its steel, by which a black one is seen at all.
-    const rim = new THREE.MeshLambertMaterial({ color: 0xa4a8ae, emissive: 0xa4a8ae, emissiveIntensity: SHINES / 2 });
+    const rim = new THREE.MeshLambertMaterial({ color: 0xa4a8ae, emissive: 0xa4a8ae, emissiveIntensity: 0.35 });
     const shields = [new THREE.InstancedMesh(face, painted, MOST_SIGNS), new THREE.InstancedMesh(steel, rim, MOST_SIGNS)];
     for (const mesh of shields) {
       mesh.frustumCulled = false;
@@ -93,6 +93,11 @@ export const heist = feature({
     };
     const place = new THREE.Matrix4();
     const grown = new THREE.Vector3();
+    const leans = new THREE.Euler();
+    // What the great prize lets be heard on its way out, as a ring that spreads over the floor (src/heist/jingle.ts).
+    const spread = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    [spread.visible, spread.frustumCulled] = [false, false];
+    object.add(spread);
     return {
       object,
       showFor(seen) { rooms = seen.rooms; },
@@ -101,7 +106,17 @@ export const heist = feature({
         const play = heistInPlay(dressed);
         // The crown's would be all there is to see while it is lifted off its hook.
         // It goes with the thing into the paws that lift it, and out as they put it away.
-        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isHung: kind === 'Crown' && dressed.crown[3] === 'hung' && !carried, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
+        glow.show((play?.things ?? []).filter(({ kind }) => !isGreatPrize(kind) || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isHung: kind === 'Crown' && dressed.crown[3] === 'hung' && !carried, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
+        const spreads = play?.things.find(({ carried }) => carried?.spreads)?.carried?.spreads;
+        spread.visible = spreads !== undefined;
+        if (spreads) {
+          spread.position.set(spreads.x, spreads.y + 0.02, spreads.z);
+          spread.scale.setScalar(Math.max(0.05, spreads.reach * (1 - (1 - spreads.share) ** 2)));
+          spread.material.opacity = 0.75 * (1 - spreads.share);
+          // Nothing the castle has moves of itself.
+          spread.updateMatrix();
+          spread.matrixWorld.multiplyMatrices(object.matrixWorld, spread.matrix);
+        }
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
@@ -121,15 +136,22 @@ export const heist = feature({
           const mesh = meshOf(kind);
           if (mesh.count >= MOST) continue;
           // Taken, but still to be seen in the paws that take it.
-          const { x, y, z, turn: turned = turn, size = 1 }: { x: number; y: number; z: number; turn?: number; size?: number } = carried ?? at;
-          mesh.setMatrixAt(mesh.count++, place.makeRotationY(turned).scale(grown.setScalar(size)).setPosition(x, y, z));
+          const { x, y, z, turn: turned = turn, size = 1, tips = 0 }: { x: number; y: number; z: number; turn?: number; size?: number; tips?: number } = carried ?? at;
+          mesh.setMatrixAt(mesh.count++, (tips ? place.makeRotationFromEuler(leans.set(0, turned, tips, 'YXZ')) : place.makeRotationY(turned)).scale(grown.setScalar(size)).setPosition(x, y, z));
         }
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
         // The great prize is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
         // the prototypes' in the list, so this holds over their putting it back each picture.
-        if (play?.things.some(({ kind, isTaken }) => isGreatPrize(kind) && isTaken) && playStage.prizeOnStand) playStage.prizeOnStand.visible = false;
+        if (play?.things.some(({ kind, isTaken }) => isGreatPrize(kind) && isTaken) && playStage.prizeOnStand) {
+          playStage.prizeOnStand.visible = false;
+          // The bell's hook goes with it: its wire was across the face of whoever has just had it, as they are seen to.
+          const hook = dressed.crown[3] === 'from a bar' && (playStage.prizeOnStand as THREE.Object3D).parent;
+          if (hook) hook.visible = false;
+        }
       },
       dispose() {
+        spread.geometry.dispose();
+        spread.material.dispose();
         for (const mesh of meshes.values()) {
           mesh.geometry.dispose();
           mesh.dispose();

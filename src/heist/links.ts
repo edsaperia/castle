@@ -21,7 +21,7 @@ import { CREW_NAMES } from './ask';
 import { BREAK, breakWords, everyBreakLine, findBreak, gameOf, parOf, type Break } from './dogBreaks';
 import { kindOf } from './beats';
 import { everyShiftLine, mayHaveDogsWork } from './dogsPlace';
-import { linesAlong, type Guide } from './guide';
+import { everySide, linesAlong, type Guide } from './guide';
 import { HEIST, ROUNDS } from './measures';
 import { called, type NamedRoom } from './places';
 import type { Beat, LinkDark, LinkDoor, LinkKey, LinkWindow, Plan, PlanLink, PlanRoute } from './plan';
@@ -159,13 +159,13 @@ export const doorLine = (beyond: NamedRoom | undefined): string => (beyond ? `We
  */
 /** And by the window to open, in its room, told as the door's is. */
 export const WINDOW_LINES = { near: 'We open the window.' } as const;
-export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes to me.' : `So the key goes to ${our(to)}.`), open: 'We unlock the door.' } as const;
+export const KEY_LINES = { near: 'We take the key.', /** Before it is seen, in its room. */ hangs: (side: string) => `The key hangs on the wall, ${side}.`, give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes to me.' : `So the key goes to ${our(to)}.`), open: 'We unlock the door.' } as const;
 
 /** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
 export function everyLinkLine(): string[] {
   const crew = CREW_NAMES;
   const each = (does: (other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).flatMap((other) => everyForm(`${doing(by, does(other))}.`)));
-  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
+  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everySide().map(KEY_LINES.hangs), ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */

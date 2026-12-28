@@ -10,6 +10,7 @@ import { castleNamed } from '../../campaign/castles';
 import { SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { feature } from '../feature';
+import { gaolersHook } from '../gaolersHook';
 
 /** How lit he is by the lamp on his wall, besides his candle. */
 const LAMP = 0.75;
@@ -25,7 +26,8 @@ export const gaoler = feature({
     if (!dungeon || !source) return {};
     const object = new THREE.Group();
     object.name = 'Gaoler';
-    const own = createGaoler({ at: dungeon.gaoler, soundness });
+    // With a hook on his belt he has no halberd: it stood across the end of the wire.
+    const own = createGaoler({ at: dungeon.gaoler, soundness, isUnarmed: dressed.dungeon !== null && gaolersHook(dressed.plan, dressed.dungeon.places) !== undefined });
     setSleepingGaoler(dressed, own);
     let guard: HouseGuard | undefined;
     let [isSeen, last] = [false, 0];

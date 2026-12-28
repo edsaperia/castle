@@ -22,6 +22,16 @@ export function nameHouse(seed: number, house: HouseChoice = 'none'): void {
 }
 export const houseOf = (seed: number): HouseName | undefined => named.get(seed);
 
+/**
+ * The house of a seed's castle is the house of those after it that its plan may move on to, so many, up to the next that
+ * is named: a thread that plans and dresses a castle is told only the seed that was asked for.
+ */
+export function carryHouse(seed: number, onward: number): void {
+  const house = named.get(seed);
+  if (!house) return;
+  for (let next = seed + 1; next <= seed + onward && !named.has(next); next++) named.set(next, house);
+}
+
 /** All that has been named, for another thread. */
 export const namedHouses = (): readonly (readonly [seed: number, house: HouseName])[] => [...named];
 export function takeHouses(houses: ReturnType<typeof namedHouses>): void {

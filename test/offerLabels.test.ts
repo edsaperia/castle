@@ -1,4 +1,5 @@
 // Where *Leave* and *Go deeper* are put on the plan (src/heist/scenes/offerLabels.ts).
+import { canAnswer, READY, wayMeant } from '../src/heist/scenes/offerButtons';
 import { describe, expect, it } from 'vitest';
 import { goesThrough, placeLabels, type Box } from '../src/heist/scenes/offerLabels';
 
@@ -38,4 +39,15 @@ describe('the words of an offer', () => {
     expect(goesThrough([[100, 150], [250, 150]], pawn)).toBe(true);
     expect(goesThrough([[100, 100], [250, 100]], pawn)).toBe(false);
   });
+});
+
+it('can be answered once both buttons have stood there, though the paw is still at the plan; but not by whoever only hurries it', () => {
+  const at = (shownFor: number, heldFor = 0, isHurried = false) => canAnswer({ shownFor, heldFor, isHurried });
+  expect([at(0), at(READY.seen + 0.01), at(0, 0.01)]).toEqual([false, true, true]);
+  expect([at(5, 0.01, true), at(5, READY.hurried + 0.01, true)]).toEqual([false, true]);
+});
+
+it('is meant by a press on a button that can be read, and by none on one that is hardly there', () => {
+  const on = (opacity: number) => ({ closest: () => ({ style: { opacity: String(opacity) }, dataset: { answer: 'deeper' } }) }) as unknown as Element;
+  expect([wayMeant(on(0.1)), wayMeant(on(0.5)), wayMeant({ closest: () => null } as unknown as Element), wayMeant(null)]).toEqual([undefined, 'deeper', undefined, undefined]);
 });

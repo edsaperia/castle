@@ -9,6 +9,7 @@ import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { onwardFrom } from './goingOn';
 import { cue, guideOn, type Guiding } from './guide';
+import { isShutStill } from './shutInPlay';
 import type { HeistHud } from './hud';
 import { createLeverLooks, leverBefore, LEVER_SAID, leverSays } from './leverWords';
 import { lineAtClock, lineAtLift } from './liftLink';
@@ -32,8 +33,6 @@ export interface SaidTools {
 }
 
 export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
-  /** Where the star clock is, as it was first told on the landing: it stays so, however she turns. */
-  let saidAtClock: string | undefined;
   const leverLooks = createLeverLooks();
   /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
   let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
@@ -70,13 +69,13 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
-      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds);
       if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
       else {
         setting = told.state;
         waiting = { of: beat.route, state: setting };
       }
-      if (heist.guiding?.room && heist.guiding.from.as === 'in') heist.cameIn = { room: heist.guiding.room, from: heist.guiding.from };
+      if (heist.guiding?.room && heist.guiding.from.door) heist.cameIn = { room: heist.guiding.room, door: heist.guiding.from.door };
       // A beat's place reached ends a walk at once: its own cue is the beat's.
       if (heist.clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);
     }
@@ -90,11 +89,12 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     const cooks = cooksNow(heist.plan, heist.clock);
     const isToPull = !heist.leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(heist.castle.dressed));
     const atLift = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtLift(heist.plan.beats[heist.clock.beat], heist.castle.dressed, room, player) : undefined;
-    const clockNow = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtClock(heist.plan.beats[heist.clock.beat], room, player) : undefined;
-    const atClock = (saidAtClock = clockNow && (saidAtClock ?? clockNow));
+    const atClock = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtClock(heist.plan.beats[heist.clock.beat], room, player, heist.guiding?.room === room ? heist.guiding?.from : undefined) : undefined;
     // The key's own is kept, for the page.
     heist.keyLineNow = atLinks.get(KEYS);
     // Something shut that was just pushed at: what it wants, said for a little while (castle/shutPush.ts).
+    // And no longer once it opens: "Locked. It wants a key." stood there with the door open (#429).
+    if (heist.shutSaid?.way && !isShutStill(heist, heist.shutSaid.way)) heist.shutSaid = undefined;
     if (heist.shutSaid) heist.shutSaid = heist.shutSaid.left > seconds ? { ...heist.shutSaid, left: heist.shutSaid.left - seconds } : undefined;
     // And a lever that they stop before, which is none of this scene's: what it is for.
     const lever = heist.clock.state === 'running' && !heist.leaving ? leverLooks.look(leverBefore(heist.castle.dressed, player), seconds) : undefined;

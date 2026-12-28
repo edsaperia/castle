@@ -13,7 +13,7 @@ import { nicheKind, type NicheKind } from '../src/nicheFitting';
 import { BODY_RADIUS } from '../src/player/measures';
 import { planInHooks } from './helpers/castleInHooks';
 
-describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
+describe.each([[2, 'swank'], [5, 'nod']] as const)('the spiral stairs of Foxhall %i, the house of %s\'s', (seed, house) => {
   let dressed: DressedCastle;
   /** What each wall of each turn has, by `room floor side`: a window, an opening or a niche. */
   let has: Map<string, 'window' | 'opening' | 'niche'>;
@@ -21,7 +21,7 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
   // The house by the seed that it was planned with in the end; and dressed in a hook of its own, in that house's livery.
   let planned: Planned;
   planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (own) => { planned = own; });
-  beforeAll(() => { nameHouse(planned.plan.seed, 'swank'); dressed = dressCastle(planned.plan); });
+  beforeAll(() => { nameHouse(planned.plan.seed, house); dressed = dressCastle(planned.plan); });
   beforeAll(() => {
     const stairs = new Set(dressed.plan.rooms.filter(({ kind }) => kind === 'stairTower').map(({ id }) => id));
     has = new Map([
@@ -71,7 +71,7 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
     const { models, pieces } = dressed.furnishings;
     const runners = pieces.filter(({ model }) => models[model].kind === 'Stair runner');
     expect(runners.length).toBe(turns().length);
-    for (const { model } of runners) expect(models[model].livery).toBe('swank');
+    for (const { model } of runners) expect(models[model].livery).toBe(house);
   });
 
   it('has clear windows to see out of, and openings too narrow for anybody', () => {
@@ -130,49 +130,55 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
     }
   });
 
+  it('has no beast in stone in any niche', () => {
+    const { models, pieces } = dressed.furnishings;
+    expect(pieces.filter(({ model }) => (models[model].kind as string) === 'Stone beast')).toEqual([]);
+  });
+
   it('has a lamp in every room that an opening looks into', () => {
     const lit = new Set(dressed.lamps.map(({ room }) => room));
     for (const { beyond } of dressed.peeps) expect(lit.has(beyond.room), beyond.room).toBe(true);
   });
 });
 
-const NICHE_KINDS = new Set<string>(['Niche candle', 'Oil lamp', 'Carved head', 'Jug', 'Stone beast', 'Shield']);
+const NICHE_KINDS = new Set<string>(['Niche candle', 'Oil lamp', 'Carved head', 'Jug', 'Shield']);
 
 describe('what is in the next niche up a stair', () => {
-  // The weights are candle 3, oil lamp 2, beast 1.5, head 1, jug 1, shield 1: 9.5 in all.
+  // The weights are candle 3, oil lamp 2, head 1, jug 1, shield 1: 8 in all.
   it('takes them by their weights, in order', () => {
-    expect(nicheKind(0, [], true)).toBe('Niche candle');
-    expect(nicheKind(2.9 / 9.5, [], true)).toBe('Niche candle');
-    expect(nicheKind(3.1 / 9.5, [], true)).toBe('Oil lamp');
-    expect(nicheKind(6.6 / 9.5, [], true)).toBe('Carved head');
-    expect(nicheKind(0.999, [], true)).toBe('Shield');
+    expect(nicheKind(0, [])).toBe('Niche candle');
+    expect(nicheKind(2.9 / 8, [])).toBe('Niche candle');
+    expect(nicheKind(3.1 / 8, [])).toBe('Oil lamp');
+    expect(nicheKind(5.5 / 8, [])).toBe('Carved head');
+    expect(nicheKind(6.5 / 8, [])).toBe('Jug');
+    expect(nicheKind(0.999, [])).toBe('Shield');
   });
   it('never takes what is in the niche below', () => {
-    // Without the candle there is 6.5: the first half of it is the lamp's 2 and the beast's 1.5.
-    expect(nicheKind(0, ['Niche candle'], true)).toBe('Oil lamp');
-    expect(nicheKind(3.4 / 6.5, ['Niche candle'], true)).toBe('Stone beast');
+    // Without the candle there is 5: the lamp's 2, then the head from 2 to 3.
+    expect(nicheKind(0, ['Niche candle'])).toBe('Oil lamp');
+    expect(nicheKind(2.4 / 5, ['Niche candle'])).toBe('Carved head');
   });
-  it('never takes the shield if one of the three below has it, nor the beast in a castle that is nobody\'s', () => {
-    const below: NicheKind[] = ['Shield', 'Jug', 'Oil lamp'];
-    // Without the shield and the lamp there is 6.5, and the last of it is the jug's.
-    expect(nicheKind(0.999, below, true)).toBe('Jug');
-    expect(nicheKind(0.999, ['Shield', 'Jug', 'Oil lamp', 'Carved head'], true)).toBe('Shield');
-    // Without the beast there is 8: candle 3, lamp 2, then the head from 5 to 6.
-    expect(nicheKind(5.5 / 8, [], false)).toBe('Carved head');
+  it('never takes the shield if one of the three below has it', () => {
+    // Without the shield and the lamp there is 5, and the last of it is the jug's.
+    expect(nicheKind(0.999, ['Shield', 'Jug', 'Oil lamp'])).toBe('Jug');
+    expect(nicheKind(0.999, ['Shield', 'Jug', 'Oil lamp', 'Carved head'])).toBe('Shield');
   });
   it('takes a light where the two below have none, or where the turn must have one, whatever the stair has', () => {
     // Only the candle's 3 and the lamp's 2 are left: the last of it is the lamp's.
-    expect(nicheKind(0.999, ['Jug', 'Carved head'], true)).toBe('Oil lamp');
-    expect(nicheKind(0.999, [], true, true, true)).toBe('Oil lamp');
-    expect(nicheKind(0.999, ['Niche candle', 'Oil lamp', 'Niche candle', 'Jug'], true, true, true)).toBe('Oil lamp');
+    expect(nicheKind(0.999, ['Jug', 'Carved head'])).toBe('Oil lamp');
+    expect(nicheKind(0.999, [], true, true)).toBe('Oil lamp');
+    expect(nicheKind(0.999, ['Niche candle', 'Oil lamp', 'Niche candle', 'Jug'], true, true)).toBe('Oil lamp');
     // With the candle just below, the lamp is all there is.
-    expect(nicheKind(0, ['Jug', 'Niche candle'], true, true, true)).toBe('Oil lamp');
+    expect(nicheKind(0, ['Jug', 'Niche candle'], true, true)).toBe('Oil lamp');
   });
   it('takes no light once three niches of the stair have one', () => {
-    // Three lights are below and the head is just below: the beast's 1.5, the jug's 1 and the shield's 1 are left, 3.5 in all.
+    // Three lights are below and the head is just below: the jug's 1 and the shield's 1 are left, 2 in all.
     const below: NicheKind[] = ['Niche candle', 'Jug', 'Oil lamp', 'Carved head', 'Niche candle', 'Carved head'];
-    expect(nicheKind(0, below, true)).toBe('Stone beast');
-    expect(nicheKind(1.6 / 3.5, below, true)).toBe('Jug');
-    expect(nicheKind(0.999, below, true)).toBe('Shield');
+    expect(nicheKind(0, below)).toBe('Jug');
+    expect(nicheKind(0.999, below)).toBe('Shield');
+  });
+  it('takes no shield where it would hang too high', () => {
+    // Without the shield there is 7, and the last of it is the jug's.
+    expect(nicheKind(0.999, [], false)).toBe('Jug');
   });
 });

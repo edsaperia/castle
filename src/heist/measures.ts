@@ -52,11 +52,16 @@ export const ROUNDS: readonly Round[] = [
   { beats: [2, 3], height: 'high', rooms: ['study', 'bath room', 'best bedchamber'], allowance: 0.6 },
 ];
 
+/** The longest that a picture at the tavern's table or in the flight may take, in milliseconds: 20 a second (#267). */
+export const SPARE_PICTURE = 50;
+/** Where the rest of the page takes longer than that already, the most that the plan has of a picture, in milliseconds. */
+export const SPARE_MOST = 250;
+
 /**
  * How long each picture gives to making the plan, in milliseconds: 4, or where pictures come slowly an eighth of the time
  * from one to the next, up to 60, which a slow phone does not notice and has its plan by several times sooner. While
- * nothing can be played (`isSpare`: at the tavern's table and in the flight) half of it, and at least 16: the tavern's
- * pictures come a little slower, and the plan is made several times sooner (#267). The narrator's words are not cut by
- * it, for each line is given to the speaker whole.
+ * nothing can be played (`isSpare`: at the tavern's table, in the flight, and anywhere until the plan is made), all of the
+ * picture but what the rest of the page took of the last (`rest`), so that it still comes 20 a second, but never less
+ * than 8; and where the rest takes longer than that already, as long as the rest, up to 250 (#267). The narrator's words are not cut by it, for each line is given to the speaker whole.
  */
-export const planningShare = (sinceLast: number, isSpare = false) => (isSpare ? Math.max(16, Math.min(60, sinceLast / 2)) : Math.max(4, Math.min(60, sinceLast / 8)));
+export const planningShare = (sinceLast: number, isSpare = false, rest = sinceLast) => (isSpare ? (rest < SPARE_PICTURE ? Math.max(8, SPARE_PICTURE - rest) : Math.min(SPARE_MOST, rest)) : Math.max(4, Math.min(60, sinceLast / 8)));

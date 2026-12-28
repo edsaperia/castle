@@ -15,7 +15,7 @@ describe('the line for the eye of one on the move', () => {
     ['Left, then right: the arch, into a corridor.', 'Left, then right.'],
     ['That’s not the plan. Back through the same arch, into a corridor with the long rug.', 'That’s not the plan. Back through the same arch.'],
     ['The spiral stair on the left: down two floors, to the ground floor.', 'The spiral stair on the left, down two floors.'],
-    ['Down a spiral stair: one floor, to the first floor. The steps begin on the left, and wind down to the right.', 'Down one floor.'],
+    ['Down a spiral stair: one floor, to the first floor. The steps begin on the left, and wind down to the right.', 'Down one floor. The steps begin on the left.'],
     ['On down, round to the right: one floor, to the first floor.', 'Down one floor.'],
     ['One more floor, to the ground floor.', 'One more floor.'],
     ['The next landing is ours, on the second floor, by the door on the right as we come to it.', 'The next landing is ours.'],
@@ -24,13 +24,13 @@ describe('the line for the eye of one on the move', () => {
     // The lines as they hold still (guide.ts).
     ['The only other door, into a study.', 'The only other door.'],
     ['The door by a tapestry, into the best bedchamber. Then just inside, on the left, into a room with a couch.', 'The door by a tapestry.'],
-    ['The second door on the left as we come in, round the corner, into a study.', 'The second door on the left as we come in, round the corner.'],
+    ['The second door on the left, round the corner, into a study.', 'The second door on the left, round the corner.'],
     ['The arch by the red shield, round the corner, out into a court.', 'The arch by the red shield, round the corner.'],
     ['This is our floor, the second floor. The only door, into a games room.', 'This is our floor. The only door.'],
-    ['The spiral stair on the left as we come in: down one floor, to the ground floor.', 'The spiral stair on the left as we come in, down one floor.'],
+    ['The spiral stair on the left: down one floor, to the ground floor.', 'The spiral stair on the left, down one floor.'],
     ['Not the one we tried: the other door, into a study.', 'Not the one we tried: the other door.'],
-    ['We balance along the beam on the left as we come in, into the guard room.', 'We balance along the beam on the left as we come in.'],
-    ['Up a spiral stair: one floor, to the first floor. The steps begin on the left as we come in, and wind up to the left.', 'Up one floor.'],
+    ['We balance along the beam on the left, into the guard room.', 'We balance along the beam on the left.'],
+    ['Up a spiral stair: one floor, to the first floor. The steps begin on the left, and wind up to the left.', 'Up one floor. The steps begin on the left.'],
   ])('%s', (whole, short) => expect(forTheEye(whole)).toBe(short));
 
   it('keeps the shield that tells one arch from another, and what is behind them', () => {
