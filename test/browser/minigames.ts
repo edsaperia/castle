@@ -260,7 +260,8 @@ assert.ok(count(pushed.told, 'plate') >= 2);
 assert.ok(count(pushed.heard, 'stone lands') >= 2);
 step(`a push played out holds every plate, and is heard: ${said(pushed.heard)}`);
 // The lock, by real touches: a drag puts a piece in, on a phone held sideways and on one whose own page is upright, and the
-// page's stick and view hear nothing of it.
+// page's stick and view hear nothing of it. The first page draws nothing meanwhile, so that there is one castle at a time.
+await page.goto('about:blank');
 for (const [wide, high] of [[844, 390], [390, 844]]) {
   const own = await (await phone(wide, high)).newPage();
   own.on('pageerror', (error: Error) => errors.push(error.message));
