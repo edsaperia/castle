@@ -224,6 +224,11 @@ function offAt(): OffAt | undefined {
   const segment = clock.state === 'running' || clock.state === 'waiting' ? guiding?.segments[guiding.at] : undefined;
   return segment?.door && !guiding!.isWrong ? { y: (segment.out - 1) * FLOOR, door: [segment.door.x, -segment.door.y] } : undefined;
 }
+/** The doorway that the heist's way goes through next, and is told of. */
+function ourDoor(): { x: number; y: number; z: number } | undefined {
+  const off = offAt();
+  return off && { x: off.door[0], y: off.y, z: off.door[1] };
+}
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
 let rideShot: RideShot | undefined;
@@ -1011,7 +1016,7 @@ function walkAndDraw(now: number) {
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
     view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
-    clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown);
+    clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);

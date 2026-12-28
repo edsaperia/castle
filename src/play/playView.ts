@@ -8,7 +8,7 @@ import { crown as crownShape } from '../props/crown';
 import { boltShape, crossbowShape, hookShape, ropeShape, thingShape } from '../props/playThings';
 import { metres } from '../scale';
 import type { Abilities } from './abilities';
-import { THING_SIZES, type Thing, type ThingKind } from './carry';
+import { isAtHome, isGreatPrize, THING_SIZES, type Thing, type ThingKind } from './carry';
 import { chestOf } from './grapple';
 import { MOST_BOLTS, RELOAD } from './measures';
 import { playStage, type PlayStage } from './stage';
@@ -128,7 +128,8 @@ export function createPlayView({ group, carried, library }: PlayStage): PlayView
       const held = abilities.things.held;
       const byKind = new Map<ThingKind, Thing[]>();
       for (const thing of abilities.things.all) {
-        if (thing.kind === 'Crown') continue;
+        // The great prize: on its stand the castle draws its own, and the crown has more to it than a shape.
+        if (thing.kind === 'Crown' || (isGreatPrize(thing.kind) && isAtHome(thing))) continue;
         // Far off, they are too small to see.
         if (thing !== held && Math.hypot(thing.at.x - seen.x, thing.at.y - seen.y, thing.at.z - seen.z) > THINGS_SEEN) continue;
         byKind.set(thing.kind, [...(byKind.get(thing.kind) ?? []), thing]);
@@ -152,11 +153,12 @@ export function createPlayView({ group, carried, library }: PlayStage): PlayView
         mesh.instanceMatrix.needsUpdate = true;
       }
 
-      // The crown: on its stand the castle draws its own. Off it, it is held, worn, or wherever it was put.
-      const own = abilities.things.all.find(({ kind }) => kind === 'Crown');
-      const isHome = !own || (own.state === 'resting' && own.home !== undefined && own.at.x === own.home.x && own.at.y === own.home.y && own.at.z === own.home.z);
-      crown.visible = !isHome;
-      if (playStage.crownOnStand) playStage.crownOnStand.visible = isHome;
+      // The crown, off its stand: it is held, worn, or wherever it was put.
+      const prize = abilities.things.all.find(({ kind }) => isGreatPrize(kind));
+      const isHome = !prize || isAtHome(prize);
+      if (playStage.prizeOnStand) playStage.prizeOnStand.visible = isHome;
+      const own = prize?.kind === 'Crown' ? prize : undefined;
+      crown.visible = own !== undefined && !isHome;
       if (own && !isHome) {
         crown.scale.setScalar(1);
         if (own === held) {
@@ -201,7 +203,7 @@ export function createPlayView({ group, carried, library }: PlayStage): PlayView
         mesh.dispose();
       }
       group.remove(bolts, rope, hook, bow, crown);
-      if (playStage.crownOnStand) playStage.crownOnStand.visible = true;
+      if (playStage.prizeOnStand) playStage.prizeOnStand.visible = true;
       crown.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
       bolts.dispose();
       for (const one of [bolts, rope, hook, bow]) one.geometry.dispose();

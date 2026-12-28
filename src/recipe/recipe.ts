@@ -59,6 +59,9 @@ export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 
 
 export type LootChoice = 'chance' | 'everyRound';
 
+/** Whose loot a castle has (src/heist/loot.ts): a castle of the campaign's own, by its id, or things drawn from all of them. */
+export const HOARDS = ['mixed', 'mousehold', 'belfry-crag', 'houndsmoor', 'goosemere', 'bearbridge', 'owlscar', 'foxhall'] as const;
+export type Hoard = (typeof HOARDS)[number];
 /** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
 export const STRONGROOM_OPENERS = ['clock'] as const;
 export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
@@ -141,6 +144,8 @@ export interface CastleRecipe {
   shortWalks: number;
   /** `everyRound`: a heist always has something to take in each round. `chance`: its first may have nothing. Without a heist it makes no difference. */
   loot: LootChoice;
+  /** Whose loot is in it, and so what its great prize is, on the stand in the top room. The castle is the same whichever it is. */
+  hoard: Hoard;
   /** The rest of the castle is the same without. Without a heist whose climber comes in by a window it makes no difference. */
   climbingTower: ClimbingTowerChoice;
   /** What the castle is to be remembered by (#213). A heist has a stop in it, and its room is laid out for that. Without a heist it makes no difference. */
@@ -204,6 +209,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   wetCellar: 0,
   shortWalks: 0,
   loot: 'chance',
+  hoard: 'mixed',
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
@@ -271,6 +277,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
+  hoard: { name: 'hoard', values: HOARDS },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
   household: { name: 'household', values: HOUSEHOLDS },
