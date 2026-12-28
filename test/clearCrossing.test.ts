@@ -15,7 +15,7 @@ import { firstCastle } from './helpers/firstCastle';
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 
 describe('the ask of a crossing where Dog has a stop', () => {
-  const asks = SEEDS.map((seed) => writeAsk(seed, 4, 3, 'everyRound', null, 1));
+  const asks = SEEDS.map((seed) => writeAsk(seed, { crew: 4, rounds: 3, loot: 'everyRound', crossings: 1 }));
   const dogs = asks.flatMap((ask) => ask.places!.filter(({ by }) => by[0].who === 'dachshund').map((place) => ({ ask, place })));
 
   it('wants squares off the ways, and a clear floor', () => {

@@ -13,7 +13,7 @@ import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 import { firstCastle } from './helpers/firstCastle';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
-const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
+const asked = (seed: number, crossings: number) => writeAsk(seed, { crew: 4, rounds: 3, loot: 'chance', crossings });
 const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, grandFeature: 'none', crossings }, seed);
 
 describe('a heist that asks for the crew to cross', () => {
@@ -33,7 +33,7 @@ describe('a heist that asks for the crew to cross', () => {
 
   it('leaves something to take in every round that was to have it, and never in a room that both stop in before the second of them', () => {
     for (const seed of SEEDS) {
-      const { stops, places } = writeAsk(seed, 4, 3, 'everyRound', null, 1);
+      const { stops, places } = writeAsk(seed, { crew: 4, rounds: 3, loot: 'everyRound', crossings: 1 });
       const [first, second] = places![0].by;
       if ('at' in first && 'at' in second) expect(stops.find(({ id }) => id === first.at)!.thing, `seed ${seed}`).toBeUndefined();
       for (const round of [1, 2, 3]) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
@@ -61,7 +61,7 @@ describe('a heist that asks for the crew to cross', () => {
 describe('a crossing where somebody is sprung', () => {
   it('has no way through it that nobody walks: whoever is sprung goes on from the jail', () => {
     const wrong = SEEDS.flatMap((seed) => (['mouse', 'bat', 'dachshund'] as const).flatMap((frees) => {
-      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 1);
+      const { stops, places = [] } = writeAsk(seed, { crew: 3, rounds: 2, loot: 'everyRound', frees, crossings: 1 });
       const theirs = new Set(stops.filter(({ playedBy }) => playedBy).map(({ id }) => id));
       return places.flatMap(({ by }) => by).filter((use) => theirs.has('at' in use ? use.at : use.to)).map(() => `${seed} ${frees}`);
     }));
@@ -74,7 +74,7 @@ const crossingOf = ({ critical }: FloorPlan) => critical!.places?.find(({ asked:
 
 describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where the crew cross, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
+  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', machine: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
