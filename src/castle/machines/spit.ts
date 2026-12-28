@@ -3,6 +3,7 @@
 // The wheels are all on the hearth's own wall, so that one can follow it by eye. As plain data: a floor plan says where.
 import type { Vec } from '../../clatter/clatter';
 import type { Machine, Part } from '../../machines/machine';
+import { letSwing } from '../../machines/hungBells';
 import type { MachineRun } from '../../machines/run';
 import { meshedTurn, teethOf } from '../../props/machineParts';
 import { metres } from '../../scale';
@@ -31,8 +32,6 @@ export interface SpitPlace {
 
 /** Radians a second for the fan, seconds for the waiter to go up, and to wait at each end. */
 const PACE = { fan: 1.4, up: 7, rests: 5 } as const;
-/** The bell swings for so many seconds, by so much at first, in radians, and so fast. */
-const SWING = { for: 3, by: 0.55, pace: 11 } as const;
 /** The design of hearth that the machine is on (`furnitureFitting.ts`). */
 export const GREAT = 'Great spit';
 /** Seconds until each answers to the one before it. */
@@ -101,8 +100,7 @@ export function ringsForDinner(run: MachineRun): (seconds: number) => void {
       told = number;
       if (kind === 'there' && part === 'waiter in the hall') run.ring('dinner bell');
     }
-    const ago = run.rungAgo('dinner bell');
-    run.put('dinner bell', ago < SWING.for ? SWING.by * Math.exp((-ago * 4) / SWING.for) * Math.sin(ago * SWING.pace) : 0);
+    letSwing(run, 'dinner bell');
   };
 }
 

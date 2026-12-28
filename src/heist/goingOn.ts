@@ -54,6 +54,8 @@ export function begunFrom(graph: NavGraph, beat: Beat, from: number, times = 1):
 /** What has been walked already is walked again for so much of it, 8 m, to find one's feet; and less than this is not worth sparing, 14 m. */
 const LEAD_IN = metres(8);
 const WORTH_IT = metres(14);
+/** How many places of the way short of its room a minigame that is being tried begins. */
+const SHORT_OF = 2;
 /** Nobody is put down so near to where they are going, 12 m, though all of it has been walked. */
 const LEAST = metres(12);
 
@@ -68,6 +70,13 @@ export function beginsWhereNew(graph: NavGraph, path: readonly number[], walked:
   let at = known;
   while (at > 0 && (pathLength(graph, path.slice(at, known + 1)) < LEAD_IN || left(at) < LEAST || graph.kind[path[at]] !== 'cell' || !graph.room[path[at]] || Number.isNaN(graph.height[path[at]]))) at--;
   return at > 0 && pathLength(graph, path.slice(0, at + 1)) >= WORTH_IT ? path[at] : undefined;
+}
+
+/** Where a heist opened at a minigame begins: two places short of its room, which `into` is the first of, or where the way begins. Never on a stair, whose height the graph does not know. */
+export function shortOf(graph: Pick<NavGraph, 'height'>, path: readonly number[], into: number): number {
+  let at = Math.max(0, into - SHORT_OF);
+  while (at > 0 && Number.isNaN(graph.height[path[at]])) at--;
+  return at;
 }
 
 /** Whether beat `i` is the first of a round after the first, by somebody who does not come in by a way of their own. */

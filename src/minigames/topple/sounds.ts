@@ -1,5 +1,7 @@
 // What is heard of Dog's topple (docs/SOUNDS.md), from what happens in it, with sounds there are already: each fall louder
 // than the last and a step higher, with what comes off it. Plain data.
+import { woundUpSound } from '../windUp';
+import { againSounds } from '../again';
 import { createRng } from '../../rng';
 import type { HeardAt } from '../../sounds/ears';
 import type { ToppleKind, ToppleRun } from './run';
@@ -18,7 +20,7 @@ export function createToppleEars(run: ToppleRun): (animal: string) => HeardAt[] 
     const SOUNDS: Readonly<Partial<Record<ToppleKind, () => void>>> = {
       walk: () => add('step on stone', 0.8),
       turn: () => add('paws scrabble', 0.7, 0.8),
-      'wound up': () => add('clean spring', 0.8, 0.9 + 0.2 * run.force),
+      'wound up': () => woundUpSound(add, run.force),
       goes: () => add('leap', 1.1, 0.7),
       strikes() {
         add('sack lands', 1.4, 0.6);
@@ -54,8 +56,7 @@ export function createToppleEars(run: ToppleRun): (animal: string) => HeardAt[] 
         add('lid rings', 0.6, 0.8, 1.1);
         add('clean spring', 1.1, 2, 0.5);
       },
-      again: () => add('breath out', 0.7),
-      undo: () => add('put down', 0.8, 0.9),
+      ...againSounds(add, 0.8),
     };
     for (const { kind, number } of run.happenings) if (number > told) SOUNDS[kind]?.();
     told = run.happenings.at(-1)?.number ?? told;

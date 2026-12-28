@@ -71,7 +71,8 @@ export interface EvadeRun {
 
 /** `isUnderNoise` is whether something louder hides what they do, such as the castle's bells: then nobody hears them walk or run. */
 export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, howLit: HowLit = ALL_LIT, isUnderNoise: () => boolean = () => false): EvadeRun {
-  const tuning = tuningOf(watch.round);
+  // Whoever hears nothing for his own noise does not feel somebody beside him either, short of being run into.
+  const tuning = { ...tuningOf(watch.round), ...(watch.dinner === 'fed' && { catchReach: metres(0.3) }) };
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
   const par = parOf(watch);
@@ -151,7 +152,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
       const sight = sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
-      const hearing = sight > 0 || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const hearing = sight > 0 || watch.dinner === 'fed' || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
       const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
       minds[i] = mind;

@@ -1,7 +1,7 @@
 // Where a treadwheel stands in the gate hall, and what is kept clear for it and its chains (docs/MACHINES.md). It is known
 // before the hall is furnished and lit, from the plan alone.
 import type { FloorPlan, Route } from '../../floorplan/floorPlan';
-import { walksOf } from '../askedRooms';
+import { walkRound, walksOf } from '../askedRooms';
 import { entrancesOf, inFrame } from '../entrances';
 import type { Storeys } from '../storeys';
 import { millStandsOn } from './millPlace';
@@ -21,13 +21,15 @@ export function wheelSpotOf(storeys: Storeys): WheelSpot | undefined {
   let found: WheelSpot | undefined;
   if (hall && hall.floorsHigh > 1 && entrance.kind === 'gatehouse') {
     const walked = new Set(walksOf(plan).flatMap((route) => route.map(({ floor, cell }) => `${floor} ${cell}`)));
-    const free = hall.cells.flatMap((cell): WheelSpot[] => {
+    const beside = hall.cells.flatMap((cell): WheelSpot[] => {
       const [along, out] = inFrame(entrance, ...storeys.cells.get(cell)!.centre);
-      if (Math.abs(Math.abs(along) - CELL.aside) > 0.1 || -out < CELL.in[0] || -out > CELL.in[1] || walked.has(`${hall.floor} ${cell}`)) return [];
+      if (Math.abs(Math.abs(along) - CELL.aside) > 0.1 || -out < CELL.in[0] || -out > CELL.in[1]) return [];
       return [{ room: hall.id, floor: hall.floor, cell, along, out, side: along > 0 ? 1 : -1 }];
     });
     // Seen from outside, on the left as one comes in, if both are free.
-    found = free.sort((a, b) => b.side - a.side)[0];
+    beside.sort((a, b) => b.side - a.side);
+    // Where somebody walks through both, they are to go round one, if they can.
+    found = beside.find(({ cell }) => !walked.has(`${hall.floor} ${cell}`)) ?? beside.find((spot) => walkRound(plan, spot));
   }
   known.set(plan, found);
   return found;

@@ -77,9 +77,9 @@ export const SPIT_PARTS: Readonly<Record<string, DrawSpit | undefined>> = {
     const own = mesh(lever(size), object);
     return { object, show(moved) { own.rotation.z = -0.75 + moved * 1.5; } };
   },
-  bell({ size }) {
+  bell({ size, reach = metres(SPIT.waiter.out) }) {
     const object = new THREE.Group();
-    mesh(bellArm(metres(SPIT.waiter.out)), object);
+    mesh(bellArm(reach), object);
     const own = mesh(hungBell(size), object);
     return { object, show(moved) { own.rotation.z = moved; } };
   },
