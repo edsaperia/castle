@@ -1,8 +1,9 @@
 // A high bridge that is let down at night, the rope that Bat leaves over it, and Fox's walk (docs/WAYS.md, *Bat's rope*).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
-import { bridgeWorks, fromBehind, isTimber, LEVERS, overIt, POST, postsOf, ropeOver, WINCH, type DrawnBridge } from '../src/castle/drawnBridges';
+import { bridgeWorks, fromBehind, isTimber, LEVERS, leverSpots, overIt, POST, postsOf, ropeOver, WINCH, type DrawnBridge } from '../src/castle/drawnBridges';
 import { doorFootprint } from '../src/castle/doors';
+import { propsOf } from '../src/castle/features';
 import { overlaps, strip } from '../src/castle/footprint';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withGateWorks } from '../src/castle/machines/gateWorks';
@@ -62,6 +63,14 @@ describe('a high bridge with a timber middle', () => {
     for (const bridge of dressed.drawnBridges) for (const [x, y] of postsOf(bridge)) for (const piece of dressed.doors.pieces) {
       const leaf = Math.round(piece.at[2] / 2) + 1 === bridge.floor ? doorFootprint(piece) : undefined;
       if (leaf) expect(overlaps(leaf, strip([x - 0.15, y], [x + 0.15, y], 0.15))).toBe(false);
+    }
+  });
+
+  it('has nothing standing where one hangs on a lever, on either side', () => {
+    for (const { room, own } of dressed.drawnBridges.flatMap(leverSpots)) for (const { props } of propsOf(dressed)) for (const { room: at, at: [x, y, z], block, isLoose } of props.pieces) {
+      const floor = dressed.plan.rooms.find(({ id }) => id === room)!.floor;
+      if (at !== room || Math.abs(z - (floor - 1) * 2) > 0.5 || (!block && !isLoose)) continue;
+      expect(overlaps(own, strip([x - 0.1, y], [x + 0.1, y], 0.1)), `${room}: ${x}, ${y}`).toBe(false);
     }
   });
 
@@ -132,14 +141,14 @@ describe('a high bridge with a timber middle', () => {
 });
 
 describe('Bat’s rope over it, and Fox’s walk', () => {
-  it('is left by a scene of Bat’s, for a later one of Fox’s that nobody has gone over it before, with a way round', () => {
+  it('is left by a scene of Bat’s, for a later one of Fox’s, with nobody over it between the two, and with a way round', () => {
     const { rope } = plan;
     expect(rope).toBeDefined();
     const bridge = dressed.drawnBridges.find(({ name }) => name === rope!.bridge)!;
     const over = nodesOver(bridge);
     expect([plan.beats[rope!.by].who, plan.beats[rope!.for].who]).toEqual(['bat', 'fox']);
     expect(rope!.by).toBeLessThan(rope!.for);
-    expect(plan.beats.findIndex(({ route }) => route.path.some((id) => over.has(id)))).toBe(rope!.for);
+    expect(plan.beats.findIndex(({ route }, i) => i >= rope!.by && route.path.some((id) => over.has(id)))).toBe(rope!.for);
     const { path } = plan.beats[rope!.for].route;
     expect(routeTo(graph, path[0], [path.at(-1)!], over, true)).toBeDefined();
     expect(plan.beats[rope!.by].links?.map(({ kind, for: who, beat }) => [kind, who, beat])).toEqual([['rope', 'fox', rope!.for]]);
@@ -171,18 +180,28 @@ describe('Bat’s rope over it, and Fox’s walk', () => {
     expect(one.ends.map(({ at }) => at.x)).toEqual([...other.ends].reverse().map(({ at }) => expect.closeTo(at.x, 9)));
   });
 
-  it('stays up in a plan where Bat has no scene before, or somebody else comes over it first', () => {
+  /** The plan with the way of one of its scenes the one that Fox has over the bridge. */
+  const withFoxsWay = (at: number): Plan => ({ ...told, beats: told.beats.map((beat, i) => (i === at ? { ...beat, route: told.beats[plan.rope!.for].route } : beat)) });
+
+  it('is up until the scene that Bat strings it in: whoever comes before that walks over it', () => {
+    const { rope } = plan;
+    expect(rope!.by).toBeGreaterThan(0);
+    expect(withRopeWalk(withFoxsWay(0), dressed, graph).rope).toEqual(rope);
+  });
+
+  it('stays up in a plan where Bat has no scene before, or somebody else comes over it between the two', () => {
     const { rope } = plan;
     const others = { ...told, beats: told.beats.map((beat) => (beat.who === 'bat' ? { ...beat, who: 'mouse' as const } : beat)) };
     expect(withRopeWalk(others, dressed, graph)).toBe(others);
-    const first = { ...told, beats: told.beats.map((beat, i) => (i === 0 ? { ...beat, route: told.beats[rope!.for].route } : beat)) };
-    expect(withRopeWalk(first, dressed, graph).rope?.for).not.toBe(rope!.for);
+    const between = withRopeWalk(withFoxsWay(rope!.by), dressed, graph);
+    expect(between.rope?.by).not.toBe(rope!.by);
   });
+
   it('keeps the rope that Bat comes in to string, whatever else the plan would put in before Fox', () => {
     const { rope } = plan;
     const way = { bridge: rope!.bridge, over: {}, seed: 1, node: undefined } as unknown as BatRope;
     expect(withRopeKept(told, { ...told }, way, dressed, graph)).not.toBe(told);
-    const early = { ...told, beats: told.beats.map((beat, i) => (i === 0 ? { ...beat, route: told.beats[rope!.for].route } : beat)) };
+    const early = withFoxsWay(rope!.by);
     expect(withRopeKept(told, early, way, dressed, graph)).toBe(told);
     // With no rope of his over a bridge it is as it is told.
     expect(withRopeKept(told, early, undefined, dressed, graph)).toBe(early);

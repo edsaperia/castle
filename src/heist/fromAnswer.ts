@@ -3,6 +3,7 @@
 // says so.
 import { propsOf } from '../castle/features';
 import { overlaps, type Footprint } from '../castle/footprint';
+import { isTimber } from '../castle/drawnBridges';
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Level } from '../player/level';
 import type { CriticalAnswer, Passage, PassageTaken } from '../floorplan/floorPlan';
@@ -272,8 +273,13 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     return best && best.length < route.length - Math.max(ROPE_SAVES.least, route.length * ROPE_SAVES.share) ? best : route;
   }
 
+  /** Whether a way goes over a bridge that Bat may have been to: that is walked then by his rope, and no ledge is on it besides. */
+  function comesToBridge({ path }: PlanRoute): boolean {
+    return dressed.plan.recipe.highBridges > 0 && beats.some(({ who }) => who === 'bat') && path.some((id) => graph.kind[id] === 'cell' && isTimber(dressed.drawnBridges, graph.floor[id], graph.cell[id] ?? undefined));
+  }
+
   function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Held, isGathered = false): ReturnType<typeof beatIn> {
-    const by = (walked: Parameters<typeof beatIn>[5]) => { const find: typeof walked = (ends) => roundDoor(who, byRope(who, walked(ends), ends, place.kind === 'topRoom')); return (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
+    const by = (walked: Parameters<typeof beatIn>[5]) => { const find: typeof walked = (ends) => { const route = walked(ends); return route && who === 'fox' && comesToBridge(route) ? route : roundDoor(who, byRope(who, route, ends, place.kind === 'topRoom')); }; return (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
       ?? beatIn(making, walker, place, 'walk', who, find, stop.round); };
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
     // The way given from their way in is no use to one who came in elsewhere: the dressing chooses the window climbed to.
