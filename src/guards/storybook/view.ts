@@ -9,6 +9,7 @@ import { createModelFigure } from '../../crew/storybook/modelFigure';
 import type { Model } from '../../crew/storybook/readModel';
 import { hangingBar } from '../../props/hangingBar';
 import { napkin } from '../../props/napkin';
+import { nightcap } from '../../props/nightcap';
 import { cheeseWedge, IN_A_PAW } from '../../props/spitWorks';
 import type { HouseName } from '../../houses';
 import type { Surface } from '../../materials/surface';
@@ -84,6 +85,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   let out = 0;
   /** Round his neck, on the bone of his chest: made the first time he has one. */
   let bib: THREE.Mesh | undefined;
+  let cap: THREE.Mesh | undefined;
   /** And his cheese, for how long he has been at it. */
   let cheese: THREE.Mesh | undefined;
   let nibbled = 0;
@@ -99,12 +101,12 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   }
 
   /** What he has put down stays where it is, whatever he does; between that and his hand it goes over quickly. */
-  function carry(seconds: number, yaw: number) {
+  function carry(seconds: number, { x, y, z, yaw, laidFrom }: GuardBody) {
     for (const thing of things) {
       const { name, bone } = thing;
       bone.position.fromArray(rest[name]);
       bone.scale.setScalar(1);
-      const put = acting.put(name);
+      const put = laidFrom ? model.clips['lays down'].puts[name]?.slice(2) : acting.put(name);
       const key = put?.join() ?? '';
       if (key !== thing.key) {
         thing.from.copy(thing.now);
@@ -113,8 +115,13 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       thing.way = Math.min(1, thing.way + seconds / HANDS_OVER);
       placeOf(bone.parent!, toHand);
       // On the floor, however he turns where he stands.
-      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one).premultiply(turned.makeRotationY(thing.yaw - yaw));
-      else wanted.multiplyMatrices(toHand, held.compose(bone.position, bone.quaternion, one));
+      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one).premultiply(turned.makeRotationY((laidFrom?.yaw ?? thing.yaw) - yaw));
+      if (put && laidFrom) {
+        // From his feet, in metres and as he faces now, to where he stood then.
+        const [dx, dz] = [(laidFrom.x - x) / metres(1), (laidFrom.z - z) / metres(1)];
+        wanted.premultiply(turned.makeTranslation(dx * Math.cos(yaw) - dz * Math.sin(yaw), (laidFrom.y - y) / metres(1), dx * Math.sin(yaw) + dz * Math.cos(yaw)));
+      }
+      if (!put) wanted.multiplyMatrices(toHand, held.compose(bone.position, bone.quaternion, one));
       if (thing.way < 1) {
         const k = thing.way * thing.way * (3 - 2 * thing.way);
         thing.from.decompose(p, q, s);
@@ -135,7 +142,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (!isSeen) return;
       figure.place(body.x, body.y, body.z, body.yaw);
       figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
-      carry(seconds, body.yaw);
+      carry(seconds, body);
       if (body.tailAside && bones.tail0) bones.tail0.quaternion.premultiply(q.setFromAxisAngle(UPRIGHT, body.tailAside));
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
       if (body.isUnarmed) bones.halberd.scale.setScalar(GONE);
@@ -148,6 +155,8 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
         bones.chest.add(bib);
       }
       if (bib) bib.visible = body.hasNapkin === true;
+      if (body.hasNightcap && !cap) bones.head.add((cap = new THREE.Mesh(nightcap(), material)));
+      if (cap) cap.visible = body.hasNightcap === true;
       // Out of a pocket.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
       bones.treat.scale.setScalar(body.hasCheese ? GONE : Math.max(GONE, out * (2 - out)));
@@ -174,6 +183,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
     dispose() {
       figure.dispose();
       bib?.geometry.dispose();
+      cap?.geometry.dispose();
       cheese?.geometry.dispose();
       material.dispose();
     },

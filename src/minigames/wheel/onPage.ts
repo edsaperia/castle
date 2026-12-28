@@ -213,7 +213,8 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
 const keeps = new WeakMap<object, LaidWheel>();
 
 /** The gate as she finds it, wound up as the round begins that she has it in, with nobody in the wheel; until then it is as by day. The castle draws it, and lets nobody through. */
-export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>): Standing {
+/** `found` puts it as it is come upon, if it is not wound right up. */
+export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>, found?: (run: MachineRun) => void): Standing {
   const own = { ...laid };
   keeps.set(dressed, own);
   let [isShut, isDone] = [false, false];
@@ -233,6 +234,8 @@ export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>)
       if (isShut || isDone || keeps.get(dressed) !== own) return;
       isShut = true;
       setGate(dressed, laid, true);
+      const run = runOf(dressed, laid);
+      if (run) found?.(run);
     },
     open,
     show: () => ({ idle() {}, dispose: open }),

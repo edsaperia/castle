@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
+import { castleSolids, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, pathLength, type NavGraph } from '../src/guards/navigation';
@@ -20,6 +20,7 @@ import type { Level } from '../src/player/level';
 import { firstCastleInHooks } from './helpers/firstCastle';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Player } from '../src/player/movement';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 /** The heist of a castle as it is walked, with her sacks laid in it. */
 function heistOf({ plan: floors, dressed: made }: Planned) {
@@ -95,7 +96,7 @@ describe('a scene of Dog’s that has its game already', () => {
 
 describe('a place that somebody only passes, in Owlscar 12', () => {
   let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('owlscar')!.recipe, highBridges: 0 }, 12), 12, true).plan); }, 60_000);
+  dressedInHooks(settle({ ...castleNamed('owlscar')!.recipe, highBridges: 0 }, 12), 12, true, (own) => { dressed = own; });
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => { bare = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);

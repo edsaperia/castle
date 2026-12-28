@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -14,6 +14,7 @@ import { timelineOf } from '../src/heist/scenes/timeline';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 it('comes between the castle from above and whoever is going there, and not when they are late or fly in', () => {
   const parts = (more: object) => timelineOf({ hasThing: false, isLate: false, hasBells: true, ...more }).pieces.map(({ part }) => part);
@@ -26,9 +27,7 @@ it('comes between the castle from above and whoever is going there, and not when
 
 describe.each([1, 2, 3])('down the bell tower of Belfry Crag %i', (seed) => {
   let [dressed, level, tower, shot] = [] as unknown as [DressedCastle, Level, Tower, Shot];
-  beforeAll(() => {
-    dressed = dressCastle(planFor(heistRecipe(settle(castleNamed('belfry-crag')!.recipe, seed), seed), seed, true).plan);
-  });
+  dressedInHooks(heistRecipe(settle(castleNamed('belfry-crag')!.recipe, seed), seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
   beforeAll(() => {
     const graph = buildNavGraph(dressed.storeys);
