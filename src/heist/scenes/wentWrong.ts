@@ -8,8 +8,10 @@ export const WHY_NOT = '…and that’s why we didn’t try that.';
 /** And then at the table, with a new sheet: one of these, by the castle's seed. */
 const INSTEAD: readonly string[] = ['So. Instead…', 'Right. A clean sheet.', 'So here’s what we do instead.'];
 export const insteadWords = (seed: number): string => INSTEAD[seed % INSTEAD.length];
-/** On the button that has another castle for it. */
-export const INSTEAD_OF_THAT = 'What did we do instead?';
+/** Beside them, for whoever wonders what became of what they had. */
+export const NOTHING_LOST = 'Nothing is lost. Nobody has gone anywhere yet.';
+/** The button that has another castle for it. */
+export const INSTEAD_OF_THAT = { label: 'What did we do instead?', note: 'Play another castle' } as const;
 /** Over the plan that they went with, and got to the end of; and where something in it had slipped. */
 const JUST_SO: readonly string[] = ['And that is exactly how it went.', 'Just as I said it would.'];
 const NEARLY_SO = 'And that is exactly how it went. Nearly.';

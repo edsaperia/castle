@@ -82,7 +82,7 @@ describe('how it went', () => {
   });
 
   it('adds nothing up for a plan that was blown, for it was thought of and not tried', () => {
-    const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one fell apart round about the chapel.'], isBlown: true };
+    const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one ran out of time round about the chapel.'], isBlown: true };
     expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'Right. A clean sheet.', beats: [], deeds: story.deeds });
   });
 
