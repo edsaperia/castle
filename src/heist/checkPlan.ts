@@ -56,7 +56,8 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     if (!BEAT_KINDS.some(({ kind }) => kind === beat.kind)) say('no such kind of beat');
     const room = rooms.get(beat.where.room);
     if (!room) return say('no such room');
-    if (room.floor !== beat.where.floor) say(`the room is on floor ${room.floor}, not ${beat.where.floor}`);
+    // A room that rises through several floors is on each of them: a stairwell's head is where its clock is.
+    if (beat.where.floor < room.floor || beat.where.floor > room.floor + Math.max(1, room.floorsHigh) - 1) say(`the room is on floors ${room.floor} to ${room.floor + Math.max(1, room.floorsHigh) - 1}, not ${beat.where.floor}`);
 
     // The way: from where the last beat ended, joined all along, into the room.
     const { path } = beat.route;

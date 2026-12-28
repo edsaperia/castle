@@ -98,9 +98,19 @@ function told(beat: Beat, names: ReadonlyMap<string, NamedRoom>, seed: number): 
 }
 
 /** Whoever is locked up here, among the things, as they come to them. Two strangers had walked for three minutes and more before they learnt from a whisper through the bars that anybody was. */
+/**
+ * Why we cannot do without whoever is locked up, in a few words: what they are for in the crew (#161: the first fresh players
+ * took the mouse for somebody only to be freed).
+ */
+export const NEEDED: Readonly<Record<Exclude<CrewName, 'fox'>, string>> = {
+  mouse: 'and we need her: she does the locks',
+  bat: 'and we need him: he flies where nobody walks',
+  dachshund: 'and we need her: she breaks through walls',
+};
+
 function friendIn(who: CrewName, i: number): string {
   if (who === 'fox') return `${i ? COUNTED[i] : 'First,'} there’s me. They have me in the dungeon.`;
-  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${our(who)} in the dungeon.`;
+  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${our(who)} in the dungeon, ${NEEDED[who]}.`;
 }
 
 /** A set, counted and placed: "six candlesticks made from solid gold, spread throughout the sixth floor". */

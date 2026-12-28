@@ -153,6 +153,9 @@ function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys }, level
   }
   return undefined;
 }
+/** What the briefing is, trying again after a blown plan: one line, and the whole of it only if it is asked for. */
+export const AGAIN = 'Again, then. We start where the climb ends, and go on from there.';
+
 /** A shot of the film: over which of its lines, and where a little light is, before the face of one who is locked up. */
 interface FilmShot { readonly line: number; readonly at: LootShot; readonly face?: { readonly x: number; readonly y: number; readonly z: number }; /** What it is of, and how much of that nothing hides, at the least. */ readonly thing?: { readonly kind?: ThingKind; share(): number } }
 
@@ -213,6 +216,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   const isFilmReady = () => film !== undefined && !film.left.length && film.drawn >= film.shots.length;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
+  /** Whether the next try follows one that was blown: then it begins inside, and its briefing is one line (`goInside`). */
+  let isTryingAgain = false;
 
   function go(next: Stage) {
     [stage, since, isParting] = [next, 0, false];
@@ -315,7 +320,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     }
   }
 
-  const sitDown = () => { menu = createMenu(whole!, settings, (thing) => tavern!.spot(thing), start); };
+  const sitDown = () => {
+    menu = createMenu(whole!, settings, (thing) => tavern!.spot(thing), () => start(!isTryingAgain), () => start(true));
+    menu.offerWhole(isTryingAgain);
+  };
 
   /** The heist is over: what they brought is on the table, or nothing is, and how it went is beside them. */
   function comeHome() {
@@ -326,6 +334,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (isUntried) tavern!.stillThere();
     else tavern!.back(loot, loot.length > 0 || campaign?.isWon());
     const another = () => {
+      isTryingAgain ||= isUntried;
       page.tell(undefined);
       outcome?.remove();
       outcome = undefined;
@@ -353,10 +362,32 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   /** The same heist from its start, on the wall. */
   function again() {
+    const wasBlown = page.heist.story?.isBlown ?? false;
     opened++;
     close();
+    // Told again after it was blown, it begins inside, as another plan after a blown one does.
+    if (wasBlown && game && castle) {
+      page.heist.reset();
+      goInside(game);
+      return;
+    }
     leave();
     page.heist.reset();
+  }
+
+  /**
+   * After a try that was blown, the next begins inside, at the top of the climb, as if it had been done (#161: two minutes
+   * of a briefing and a climb already seen, before each try, and a player would have stopped).
+   */
+  function goInside(climb: Climb) {
+    isTryingAgain = false;
+    waiting?.dispose();
+    waiting = undefined;
+    close();
+    const { arrival } = climb.top;
+    page.place({ ...arrival, pitch: 0, vx: 0, vy: 0, vz: 0, standing: true });
+    go('over');
+    isParting = !page.arrive();
   }
 
   /** Takes the table away and gives its memory back. */
@@ -394,16 +425,19 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     } else go('over');
   }
 
-  function start() {
+  /** `isWhole`: the whole briefing, or, trying again, only `AGAIN`. */
+  function start(isWhole = true) {
     if (stage !== 'table' || !whole) return;
     go('briefing');
     whole.classList.add('is-briefing');
-    const told: Line[] = [];
+    menu?.offerWhole(false);
+    const told: Line[] = isWhole ? [] : [{ words: AGAIN, goesOn: FILM.reads }];
     /** What is still to be told: of what there is to take, and of the rest. */
     let left: { loot: Line[]; rest: Line[] } | undefined;
     let waits: number | undefined;
     const goesOn = (words: string) => Math.min(FILM.most, Math.max(FILM.least, words.split(' ').length * FILM.aWord));
     const next = (): Line | 'wait' | undefined => {
+      if (!isWhole) return undefined;
       // What sort of job it is can be told as soon as the castle is planned, and the rest once the heist is.
       if (!floors) return 'wait';
       if (!told.length) { const words = theJob(seed, floors, campaign?.castle.jobs); return { words, goesOn: goesOn(words) }; }
@@ -656,6 +690,10 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         page.draw(warmed === 0 || !flight ? above() : flight.at((flight.seconds * warmed) / 4));
         warmed++;
         return true;
+      }
+      if (stage === 'waiting' && isTryingAgain && game) {
+        goInside(game);
+        return false;
       }
       if (stage === 'waiting') {
         isOut = false;
