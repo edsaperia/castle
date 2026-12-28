@@ -314,7 +314,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
       shade(outside);
       const near = new Set([run.from, run.to]);
       // Looking out, she has other stretches before her across the room, in walls that are drawn over whatever is there.
-      for (let i = 0; i < (run.beside ? 0 : DRAWN); i++) for (const node of [...near]) for (const one of nodes[node].links) near.add(one);
+      for (let i = 0; i < (run.beside || run.isLooking ? 0 : DRAWN); i++) for (const node of [...near]) for (const one of nodes[node].links) near.add(one);
       for (const { a, b, meshes } of ways) for (const mesh of meshes) mesh.visible = near.has(a) && near.has(b);
       const { at: [x, y], heading: [hx, hy], options, shown, time } = run;
       // It drifts, all together, and never far.
