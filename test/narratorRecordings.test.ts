@@ -39,9 +39,8 @@ import { joinPacks, readPack, recordingsFor } from '../src/narrator/pack';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 
-const files = ['recordings', 'seldom'].map((name) => readFileSync(`src/narrator/${name}.pack`));
+const files = ['recordings', 'later', 'seldom'].map((name) => readFileSync(`src/narrator/${name}.pack`));
 const packs = files.map((file) => readPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
-const [first] = packs;
 const pack = packs.reduce(joinPacks);
 /** Whose door it is, in the dungeon: Fox tells it, and says "my". */
 const THEIRS = CREW_NAMES.map((who) => (who === 'fox' ? 'my' : `${the(who)}’s`));
@@ -60,9 +59,10 @@ describe('Fox’s recordings', () => {
       expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual([who]);
     }
   });
-  it('are two files, each small enough for a phone’s first visit, with nothing in both', () => {
+  it('are three files, each small enough for a phone’s first visit, with nothing in two of them', () => {
     for (const { byteLength } of files) expect(byteLength / 1e6).toBeLessThan(6);
-    expect(packs[1].keys.filter((key) => first.has(key))).toEqual([]);
+    const keys = packs.flatMap((one) => one.keys);
+    expect(new Set(keys).size).toBe(keys.length);
   });
   it('tell any way, to anything a room can be known by [to be recorded]', () => {
     const sides = ['straight ahead', 'on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'behind us', 'at the far end'];

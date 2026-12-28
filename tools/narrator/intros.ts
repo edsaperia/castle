@@ -1,5 +1,8 @@
 // The one line that Fox says as each minigame begins, found in the minigames' own files, so that a new one is asked for.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { INTRO as FOR_THE_CROSSBOW } from '../../src/minigames/fit/crossbow/onPage';
+import { INTROS as FOR_THE_RAM } from '../../src/minigames/ram/words';
+import { whyOf } from '../../src/minigames/shot/words';
 
 const FOLDER = 'src/minigames';
 
@@ -7,9 +10,15 @@ const linesOf = (path: string, those: RegExp) => readFileSync(path, 'utf8').spli
   // The sentences, and not the words that choose between them.
   .flatMap((line) => [...line.matchAll(/'([A-Z][^']*[.!?])'/g)].map(([, words]) => words));
 
-export const everyIntro = (): string[] => readdirSync(FOLDER).flatMap((name) => {
+/** Those that are put together as the minigame begins, or are not in its folder's own two files. */
+const MADE = [
+  ...[[], ['lantern'], ['rope'], ['bell'], ['lantern', 'rope'], ['lantern', 'bell'], ['rope', 'bell'], ['lantern', 'rope', 'bell']].map((kinds) => whyOf({ marks: kinds.map((kind) => ({ kind })) as unknown as Parameters<typeof whyOf>[0]['marks'] })),
+  ...Object.values(FOR_THE_RAM).flat(), FOR_THE_CROSSBOW,
+];
+
+export const everyIntro = (): string[] => [...MADE, ...readdirSync(FOLDER).flatMap((name) => {
   const files = ['onPage.ts', 'words.ts'].map((file) => `${FOLDER}/${name}/${file}`).filter((path) => existsSync(path));
   // What is told aloud takes the place of the first words on the page.
   const told = files.flatMap((path) => linesOf(path, /\btold: |\bTOLD = /));
   return told.length ? told : files.flatMap((path) => linesOf(path, /\bintro: |\bINTRO\w* = /));
-});
+})];

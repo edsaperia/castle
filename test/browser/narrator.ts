@@ -42,7 +42,7 @@ try {
   await until('checks && checks.heist.plan && checks.heist.toSay', 240_000);
   await until('checks.narrator.voice.has("The door straight ahead.")');
   await until('checks.narrator.voice.has("The crown. That one is for last.")');
-  assert.deepEqual(fetched.map(({ url, wasWalkable }) => [url.match(/recordings|seldom/)?.[0], wasWalkable]), [['recordings', true], ['seldom', true]]);
+  assert.deepEqual(fetched.map(({ url, wasWalkable }) => [url.match(/recordings|later|seldom/)?.[0], wasWalkable]), [['recordings', true], ['later', true], ['seldom', true]]);
   step('his recordings are fetched once, when the castle can be walked in: what every heist needs, and then the rest');
   await page.waitForTimeout(1500);
   assert.equal(await checks('checks.narrator.voice.last'), undefined);
@@ -108,8 +108,8 @@ try {
   // Round the castle and on to the wall: told of in the air, and then no more while the climb lasts.
   await until('checks.opening.stage === "wall" && !checks.narrator.isTelling', 180_000);
   await page.waitForTimeout(3000);
-  assert.equal(await checks('checks.narrator.voice.last'), 'First, I scale the wall.');
-  step('in the air, “First, I scale the wall.”, and on it he leaves the paws their quiet');
+  assert.equal(await checks('checks.narrator.voice.last'), 'First, I’ll scale the wall.');
+  step('in the air, “First, I’ll scale the wall.”, and on it he leaves the paws their quiet');
 
   await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no&slack=900');
   await until('checks && checks.heist.toSay && checks.narrator.voice.has("The door straight ahead.")', 240_000);
