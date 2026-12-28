@@ -1,0 +1,162 @@
+// The lift up Owlscar's stairwell (docs/MACHINES.md, *The lift*), in castles as its heist has them.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
+import { withCarriers, type Carrier } from '../src/castle/carriers';
+import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { carriersIn, moveCarriers } from '../src/castle/machines/lift';
+import { MAKERS } from '../src/castle/machines/makers';
+import { liftPlaceOf } from '../src/castle/machines/liftPlace';
+import { settle } from '../src/castle/wish';
+import { machineRefusals } from '../src/machines/machine';
+import { setMachinesInPlay } from '../src/machines/live';
+import { CLOCK_BELLS, clockAmong, hastenTo, untilItStrikes } from '../src/machines/clock';
+import { COVER, carriesUnder } from '../src/machines/cover';
+import { createMachineEars } from '../src/machines/ears';
+import { teethOf } from '../src/props/machineParts';
+import { startMachine, type MachineRun } from '../src/machines/run';
+import type { Level } from '../src/player/level';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
+
+const TICK = 1 / 60;
+const owlscar = (seed: number, more = {}) => planFor(settle({ ...castleNamed('owlscar')!.recipe, ...more }, seed), seed, true);
+
+describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
+  let [planned, dressed, level, run, carrier] = [] as unknown as [Planned, DressedCastle, Level, MachineRun, Carrier];
+  beforeAll(() => { planned = owlscar(seed); });
+  beforeAll(() => { dressed = dressCastle(planned.plan); });
+  beforeAll(() => {
+    [carrier] = carriersIn(dressed);
+    level = withCarriers(createMeshLevel(castleSolids(dressed)), [carrier]);
+    run = startMachine(dressed.machines.find(({ name }) => name === 'lift')!);
+    setMachinesInPlay(dressed, [run]);
+  });
+  const middleOf = (cell: string) => { const [x, y] = dressed.storeys.cells.get(cell)!.centre; return { x, z: -y }; };
+  const placeOf = () => liftPlaceOf(dressed.storeys.plan)!;
+
+  /** Walks to a place, or stands, for at most so long; the lift goes on with them. */
+  function go(player: Player, to: { x: number; z: number } | undefined, seconds: number, see: (now: Player) => void = () => undefined): Player {
+    for (let t = 0; t < seconds; t += TICK) {
+      if (to && Math.hypot(to.x - player.x, to.z - player.z) < 0.08) break;
+      moveCarriers(dressed, player, TICK);
+      player = tick(level, to ? { ...player, yaw: Math.atan2(player.x - to.x, player.z - to.z) } : player, to ? { right: 0, forward: 1, fast: false } : STAND_STILL);
+      see(player);
+    }
+    return player;
+  }
+
+  /** Somebody before its door at its foot, once it has come to them. */
+  function waitedFor(): Player {
+    const { foot, shaft, well } = placeOf();
+    const [from, to] = [middleOf(shaft), middleOf(foot)];
+    const player = go(placePlayer(from.x + (to.x - from.x) * 0.55, (well.from - 1) * 2 + 0.02, from.z + (to.z - from.z) * 0.55), undefined, 25);
+    expect(run.movedOf('lift')).toBe(0);
+    return player;
+  }
+
+  it('is a machine as it should be, whose cage, wheel and weight go together', () => {
+    expect(machineRefusals(run.machine)).toEqual([]);
+    expect(run.machine.parts.map(({ id }) => id)).toEqual(['weight', 'far wheel', 'wheel', 'lift']);
+    // Its wheels turn under the vault, which is 1.9 over the topmost floor, and over the cage's ring, which is 1.2 over its floor.
+    const high = (placeOf().well.to - 1) * 2;
+    for (const id of ['far wheel', 'wheel']) {
+      const { at, size } = run.part(id);
+      expect([at.y + size < high + 1.9, at.y - size > high + 1.25]).toEqual([true, true]);
+    }
+    expect(dressed.lamps.filter(({ room, kind }) => room === run.part('lift').room && kind === 'Chandelier')).toEqual([]);
+  });
+
+  it('is walked on to at its foot, goes up through all its storeys, and is walked off by the deck to the topmost landing; and the same down again', () => {
+    const { well, foot, deck, shaft } = placeOf();
+    const [low, high] = [(well.from - 1) * 2, (well.to - 1) * 2];
+    const landing = middleOf(well.landings.at(-1)!);
+    let player = go(placePlayer(middleOf(foot).x, low + 0.02, middleOf(foot).z), middleOf(shaft), 6);
+    expect(Math.hypot(player.x - middleOf(shaft).x, player.z - middleOf(shaft).z)).toBeLessThan(0.1);
+    player = go(player, undefined, 25, ({ standing }) => expect(standing).toBe(true));
+    expect(player.y).toBeCloseTo(high, 2);
+    expect([run.movedOf('lift'), run.movedOf('weight')]).toEqual([1, 1]);
+    player = go(go(player, middleOf(deck), 6), landing, 6);
+    expect(Math.hypot(player.x - landing.x, player.z - landing.z)).toBeLessThan(0.1);
+    expect(player.y).toBeCloseTo(high, 2);
+
+    player = go(go(player, middleOf(deck), 6), middleOf(shaft), 6);
+    player = go(player, undefined, 25, ({ standing }) => expect(standing).toBe(true));
+    expect(player.y).toBeCloseTo(low + 0.05, 2);
+    player = go(player, middleOf(foot), 6);
+    expect(Math.hypot(player.x - middleOf(foot).x, player.z - middleOf(foot).z)).toBeLessThan(0.1);
+  });
+
+  it.each([0.3, 0.5, 2])('takes whoever stands on it with it on a page that draws one picture in %s s', (picture) => {
+    const { shaft, well } = placeOf();
+    let player = go(waitedFor(), middleOf(shaft), 6);
+    for (let pictures = 0; pictures < 120 && run.movedOf('lift') < 1; pictures++) {
+      moveCarriers(dressed, player, picture);
+      for (let own = 0; own < picture; own += TICK) player = tick(level, player, STAND_STILL);
+      expect(player.y).toBeCloseTo(run.part('lift').at.y + run.movedOf('lift') * run.part('lift').reach!, 3);
+    }
+    expect(player.y).toBeCloseTo((well.to - 1) * 2, 2);
+  });
+
+  it('is heard as it goes: its rope, and once as it comes to its end', () => {
+    const { shaft } = placeOf();
+    let player = go(waitedFor(), middleOf(shaft), 6);
+    const hears = createMachineEars([run]);
+    const heard: string[] = [];
+    player = go(player, undefined, 25, () => { heard.push(...hears().map(({ name }) => name)); });
+    expect([heard.filter((name) => name === 'rope creaks').length, heard.filter((name) => name === 'put down').length, heard.at(-1)]).toEqual([7, 1, 'put down']);
+  });
+
+  it('has the star clock at its head: on a wall with nothing else on it, going, and its bells hide a noise made near them', () => {
+    const { well } = placeOf();
+    const clock = dressed.machines.find(({ name }) => name === 'star clock')!;
+    expect(machineRefusals(clock)).toEqual([]);
+    const own = startMachine(clock);
+    const tend = MAKERS.find(({ name }) => name === 'star clock')!.tends!(own);
+    // Not the one that all the castle hears, which the scenes past the guards and the toll go by.
+    expect(clockAmong([run, own])).toBeUndefined();
+    expect(['pendulum', 'hands', 'second wheel'].map((id) => own.stateOf(id))).toEqual(['going', 'going', 'going']);
+    // Each wheel turns the other way from the last, as fast as their teeth ask.
+    const [great, second, crown] = ['great wheel', 'second wheel', 'crown wheel'].map((id) => own.part(id));
+    expect(great.rate * teethOf(great.size) + second.rate * teethOf(second.size)).toBeCloseTo(0, 9);
+    expect(second.rate * teethOf(second.size) + crown.rate * teethOf(crown.size)).toBeCloseTo(0, 9);
+    expect(Math.hypot(second.at.x - great.at.x, second.at.z - great.at.z)).toBeCloseTo(great.size + second.size, 6);
+
+    const { at, size } = own.part('hands');
+    const [low, high] = [(well.to - 1) * 2, well.to * 2];
+    expect([at.y - size > low, at.y + size < high]).toEqual([true, true]);
+    for (const { at: [x, y, z] } of [...dressed.lamps, ...dressed.furnishings.pieces, ...dressed.doors.pieces]) if (z > low && z < high) expect(Math.hypot(x - at.x, -y - at.z)).toBeGreaterThan(0.6);
+
+    hastenTo(own, 3);
+    expect(untilItStrikes(own)).toBeCloseTo(3, 1);
+    const { at: bell } = own.part(CLOCK_BELLS.quarters[0]);
+    const [near, far] = [4, 6].map((away) => ({ ...bell, x: bell.x + away }));
+    expect(carriesUnder([own], near)).toBe(1);
+    for (let t = 0; t < 3.5; t += 0.1) { own.tick(0.1); tend(0.1); }
+    expect(own.rungAgo(CLOCK_BELLS.quarters[0])).toBeLessThan(1);
+    expect(own.movedOf(CLOCK_BELLS.quarters[0])).not.toBe(0);
+    // 8 m from it, and 12.
+    expect([carriesUnder([own], near), carriesUnder([own], far)]).toEqual([COVER.carries, 1]);
+  });
+
+  it('meets no stone on its way, and nor does its weight', () => {
+    const solid = createMeshLevel(castleSolids(dressed));
+    const { at, half, rises, along: [ax, az] } = carrier;
+    const weight = run.part('weight');
+    // All round its edge, for stone is known by its faces: a point well inside a pier would be near none.
+    // The deck's sill comes all but up to it, on the side that one gets out by.
+    const edge = Array.from({ length: 25 }, (_, k) => (k / 12 - 1) * half).flatMap((t) => [[half, t], [-half, t], [t, half], [t, -half]]);
+    for (let up = 0.1; up < rises - 0.2; up += 0.25) {
+      const met = edge.filter(([u, v]) => solid.nearest(at.x + u * ax - v * az, at.z + u * az + v * ax, at.y + up, at.y + up + 0.2, u === half ? 0.005 : 0.03));
+      expect(met, `${up.toFixed(2)} up`).toEqual([]);
+      expect(solid.nearest(weight.at.x, weight.at.z, at.y + up, at.y + up + 0.2, weight.size), `the weight, ${up.toFixed(2)} up`).toBeUndefined();
+    }
+  });
+});
+
+it('is in no castle that does not ask for it, whose stairwell has its chandelier', () => {
+  const dressed = dressCastle(owlscar(1, { machine: 'none' }).plan);
+  expect([dressed.machines, carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
+  const well = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'stairwell')!;
+  expect(dressed.lamps.filter(({ room, kind }) => room === well.id && kind === 'Chandelier')).toHaveLength(1);
+});

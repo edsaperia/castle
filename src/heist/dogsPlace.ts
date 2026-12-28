@@ -1,7 +1,8 @@
 // Dog's work laid in a heist's plan (#94): in a castle and seed found for it (dogArches.ts), Dog's beat gets the push on the
 // castle's own cells as its minigame, and the later beat it is for needs what it makes so, with the longer way round as
 // what that costs without it. Any other castle goes without, at no cost.
-import type { Storeys } from '../castle/storeys';
+import { isRoom, type Storeys } from '../castle/storeys';
+import type { LaidCells } from '../minigames/push/cellsOnPage';
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
 import { dogArchesFor } from './dogArches';
@@ -26,8 +27,10 @@ export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, name
   const round = Math.min(5, Math.max(1, dog.round ?? 1)) as Round;
   const place = names.get(work.room);
   const forWho = NAMES[work.forWho];
+  // The rooms the board is in, from which its things may be seen.
+  const rooms = [...new Set(work.board.cells.flatMap(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) ? [room.id] : []; }))];
   beats[work.dogBeat] = {
-    ...dog, game: { name: 'push', round, seed: plan.seed * 41 + work.dogBeat, room: work.room, work },
+    ...dog, game: { name: 'push', round, seed: plan.seed * 41 + work.dogBeat, room: work.room, work, laid: { work, round, forWho, rooms } satisfies LaidCells },
     leaves: [...dog.leaves, ...facts],
     words: `${dog.words} In ${place ? called(place) : 'a room on the way'}: the sacks out of ${forWho}’s way${work.grille ? ', and the crate on the plate that lifts the grille' : ''}.`,
   };

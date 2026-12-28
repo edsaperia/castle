@@ -50,6 +50,8 @@ export interface EvadeRun {
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
   readonly guards: readonly GuardBody[];
+  /** Whoever is unsure has only heard something, and has seen nobody since. */
+  readonly isOnlyHeard: boolean;
   /** Where they go back to when caught. */
   readonly hide: Spot;
   readonly timesCaught: number;
@@ -69,7 +71,8 @@ export interface EvadeRun {
 
 /** `isUnderNoise` is whether something louder hides what they do, such as the castle's bells: then nobody hears them walk or run. */
 export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, howLit: HowLit = ALL_LIT, isUnderNoise: () => boolean = () => false): EvadeRun {
-  const tuning = tuningOf(watch.round);
+  // Whoever hears nothing for his own noise does not feel somebody beside him either, short of being run into.
+  const tuning = { ...tuningOf(watch.round), ...(watch.dinner === 'fed' && { catchReach: metres(0.3) }) };
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
   const par = parOf(watch);
@@ -87,6 +90,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   let looking: number = EVADE.looksFor;
   let result: MinigameResult | undefined;
   let wentRound = false;
+  let isOnlyHeard = false;
   const happenings: Happening<EvadeKind>[] = [];
   const happens = (kind: EvadeKind) => { happenings.push({ kind, number: ++number, at: time }); };
 
@@ -148,12 +152,14 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
       const sight = sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
-      const hearing = sight > 0 || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const hearing = sight > 0 || watch.dinner === 'fed' || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
       const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
       minds[i] = mind;
+      if (sight > 0 && mind.state !== 'patrolling') isOnlyHeard = false;
       if (before.state === 'patrolling' && mind.state === 'suspicious') {
         noises++;
+        isOnlyHeard = sight === 0;
         happens('unsure');
       } else if (before.state !== 'patrolling' && mind.state === 'patrolling') happens('calm');
       if (mind.state !== 'chasing' || held) return;
@@ -212,6 +218,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         };
       });
     },
+    get isOnlyHeard() { return isOnlyHeard; },
     get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
     get timesCaught() { return timesCaught; },
@@ -232,6 +239,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         if (Math.hypot(guard.x - at.x, guard.y - at.y, guard.z - at.z) > (isInTheOpen ? carries : carries / 2)) return;
         if (minds[i].state === 'patrolling') {
           noises++;
+          isOnlyHeard = true;
           happens('unsure');
         }
         minds[i] = { state: 'searching', awareness: Math.max(minds[i].awareness, tuning.suspicious), timer: tuning.searchFor, lastKnown: at };

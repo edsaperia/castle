@@ -10,6 +10,7 @@ import { drop } from './drop/onPage';
 import { evade } from './evade/onPage';
 import { fit } from './fit/onPage';
 import { glide } from './glide/onPage';
+import { longshot } from './longshot/onPage';
 import { paw } from './paw/onPage';
 import { push } from './push/onPage';
 import { swoop } from './swoop/onPage';
@@ -23,6 +24,7 @@ import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
 import { tray } from './tray/onPage';
 import { tug } from './tug/onPage';
+import { sluice } from './sluice/onPage';
 import { sweep } from './sweep/onPage';
 import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
@@ -36,6 +38,7 @@ export const MINIGAMES: readonly Minigame[] = [
   barge,
   topple,
   tug,
+  sluice,
   tray,
   evade,
   bonk,
@@ -54,6 +57,7 @@ export const MINIGAMES: readonly Minigame[] = [
   sweep,
   balance,
   walls,
+  longshot,
 ];
 
 export const minigameNamed = (name: string | null): Minigame | undefined => MINIGAMES.find((one) => one.name === name);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Part } from '../../machines/machine';
 import { addCopper, gooseHead, ROUND_EDGE } from '../../props/copperWork';
 import { basinWater } from '../../props/garden';
-import { millstones, pitWheel, sackHoist, uprightShaft, type Turning } from '../../props/millWorks';
+import { handWheel, MILL, millstones, pitWheel, sackHoist, uprightShaft, type Turning } from '../../props/millWorks';
 import { Parts } from '../../props/parts';
 import { lit, pipePanel, sluice, tank, uprightPipe, waterWheel } from '../../props/waterWorks';
 import { BANK, LARGE_RIVER } from '../../terrain/channel';
@@ -53,6 +53,7 @@ const shown = ({ object, turn }: Turning): DrawnPart => ({ object, show: turn })
 export const MILL_PARTS: Readonly<Record<string, DrawWet | undefined>> = {
   'pit wheel': ({ size }, { library }) => shown(pitWheel(library, size)),
   'mill shaft': ({ size }, { library }) => shown(uprightShaft(library, size)),
+  'hand wheel': ({ size }, { library }) => shown(handWheel(library, size, MILL.hand.high)),
   millstones: ({ size }, { library }) => shown(millstones(library, size)),
   'sack hoist': ({ size }, { library }) => shown(sackHoist(library, size)),
 };

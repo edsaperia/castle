@@ -1,0 +1,108 @@
+// The guard who waits for his dinner in Mousehold's hall (src/heist/dinner.ts, #263): he is to be got past while he is hungry,
+// and once somebody has set the great spit going he has his back to whoever slips by.
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
+import { castleSolids, planFor } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { piecesOf, withPieces } from '../src/castle/pieceLevel';
+import { settle } from '../src/castle/wish';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { hatchOf, isDinnerUp } from '../src/heist/dinner';
+import { dinnerDoes } from '../src/heist/dinnerWords';
+import { planFromAnswer } from '../src/heist/fromAnswer';
+import { nameRooms } from '../src/heist/places';
+import type { Beat, Plan } from '../src/heist/plan';
+import { goalOf } from '../src/heist/scenes/goals';
+import { withScenes } from '../src/heist/watches';
+import { startMachine } from '../src/machines/run';
+import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
+import { saysNow } from '../src/minigames/evade/words';
+import { createMeshLevel } from '../src/player/meshLevel';
+import type { Level } from '../src/player/level';
+import { playEvade } from './helpers/playEvade';
+
+/** Walks straight for the way out with no thought of him, as soon as the opening look is over. */
+function walkStraight(run: EvadeRun): EvadeRun {
+  const { straight, exit, out } = run.watch;
+  const way = [...straight, { ...exit, x: exit.x + out.x, z: exit.z + out.z }];
+  for (let at = 0; !run.result && run.timesCaught === 0 && run.time < 90;) {
+    const { x, z, yaw } = run.player;
+    while (at < way.length - 1 && Math.hypot(way[at].x - x, way[at].z - z) < 0.2) at++;
+    const [dx, dz] = [way[at].x - x, way[at].z - z];
+    const far = Math.hypot(dx, dz) || 1;
+    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+    run.tick(1 / 60, run.isLooking ? { right: 0, up: 0, press: false, isHeld: false } : { right: (dx * cos - dz * sin) / far, up: (-dx * sin - dz * cos) / far, press: false, isHeld: false });
+  }
+  return run;
+}
+
+const made = (seed: number, watches?: number) => {
+  const recipe = castleNamed('mousehold')!.recipe;
+  return dressCastle(planFor(settle(watches === undefined ? recipe : { ...recipe, watches }, seed), seed, true).plan);
+};
+const levelOf = (dressed: DressedCastle): Level => withPieces(createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]), piecesOf(dressed));
+function plannedIn(dressed: DressedCastle, level: Level): { plan: Plan; graph: NavGraph } {
+  const graph = buildNavGraph(dressed.storeys);
+  while (!clearJoins(graph, level)(1000));
+  return { graph, plan: withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph) };
+}
+const isHis = ({ game }: Beat) => game?.fed !== undefined;
+
+describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mousehold %i', (seed) => {
+  let [dressed, level, plan] = [] as unknown as [DressedCastle, Level, Plan];
+  beforeAll(() => { dressed = made(seed); }, 60_000);
+  beforeAll(() => { level = levelOf(dressed); }, 60_000);
+  beforeAll(() => { ({ plan } = plannedIn(dressed, level)); }, 60_000);
+
+  it('is in the hall once, after the first round, with somebody in the kitchen before him in the same one', () => {
+    const at = plan.beats.findIndex(isHis);
+    const by = plan.beats.findIndex(({ dinner }) => dinner !== undefined);
+    expect(plan.beats.filter(isHis)).toHaveLength(1);
+    expect(plan.beats.filter(({ game }) => game?.watch)).toHaveLength(1);
+    const { game, round, who } = plan.beats[at];
+    expect(game!.room).toBe(hatchOf(dressed)!.part.room);
+    expect(by).toBeGreaterThanOrEqual(0);
+    expect(by).toBeLessThan(at);
+    expect([round! > 1, plan.beats[by].round, plan.beats[by].dinner]).toEqual([true, round, { for: who }]);
+    const does = dinnerDoes(plan.beats[by].who, who);
+    expect(goalOf(plan, by, nameRooms(dressed)).does).toBe(does);
+    // Told on the plan as a link where one does it for another.
+    expect(plan.beats[by].links?.filter(({ kind }) => kind === 'dinner').map(({ beat }) => beat) ?? []).toEqual(plan.beats[by].who === who ? [] : [at]);
+  });
+
+  it('can be got past while he is hungry, and sees whoever walks straight through', () => {
+    const { watch } = plan.beats.find(isHis)!.game!;
+    const crept = playEvade(startEvade(watch!, level));
+    expect([crept.result !== undefined, crept.wentRound, crept.timesCaught]).toEqual([true, false, 0]);
+    expect(walkStraight(startEvade(watch!, level)).happenings.map(({ kind }) => kind)).toContain('unsure');
+  });
+
+  it('has his back to whoever walks straight through once he has it, and never turns round', () => {
+    const { fed } = plan.beats.find(isHis)!.game!;
+    const said = [plan.beats.find(isHis)!.game!.watch!, fed!].map((one) => { const run = startEvade(one, level); while (run.isLooking) run.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false }); return saysNow(run); });
+    expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. Slip by behind him.']);
+    const run = walkStraight(startEvade(fed!, level));
+    expect([run.result !== undefined, run.wentRound, run.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);
+  });
+});
+
+it('nobody waits for a dinner in a castle with no waiter', () => {
+  const dressed = made(17);
+  expect(hatchOf(dressed)).toBeUndefined();
+  expect(plannedIn(dressed, levelOf(dressed)).plan.beats.some(({ game, dinner }) => game?.watch || dinner)).toBe(false);
+});
+
+it('dinner is up once the machine that brings it goes, and not while its flue is shut', () => {
+  const run = startMachine(made(7).machines[0]);
+  expect(isDinnerUp([run])).toBe(true);
+  run.fail('flue', 'shut');
+  run.tick(8);
+  expect([isDinnerUp([run]), isDinnerUp([])]).toEqual([false, false]);
+});
+
+it('says who does it for whom', () => {
+  expect([dinnerDoes('mouse', 'fox'), dinnerDoes('fox', 'fox'), dinnerDoes('fox', 'bat')]).toEqual([
+    'gets the dinner going, so that I can slip by behind it', 'gets the dinner going, to slip by behind it', 'gets the dinner going, so that Bat can slip by behind it',
+  ]);
+});

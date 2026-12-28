@@ -7,6 +7,7 @@ import type { Level } from '../../player/level';
 import { TREADWHEEL } from '../../props/treadwheel';
 import { FRAME, MILL } from '../../props/millWorks';
 import { metres } from '../../scale';
+import { SPIT } from '../../spitMeasures';
 import { DECK } from '../entranceStone';
 import { entrancesOf } from '../entrances';
 import { wayThrough } from '../measures';
@@ -57,6 +58,11 @@ export function machineSolids(machines: readonly Machine[]): THREE.BufferGeometr
     const put = (geometry: THREE.BufferGeometry) => [geometry.rotateY(yaw).translate(at.x, at.y, at.z)];
     if (kind === 'works' && what === 'drawbridge') return put(new THREE.BoxGeometry(1.56, DECK_THICK, size).translate(0, DECK - DECK_THICK / 2, -size / 2));
     if (kind === 'works' && what === 'millstones') return put(new THREE.BoxGeometry(FRAME.deep * 2 + 0.14, MILL.stones.high, FRAME.aside * 2 + 0.14).translate(0, MILL.stones.high / 2, 0));
+    if (kind === 'works' && (what === 'dumb waiter' || what === 'hall waiter')) {
+      const { wide, deep, out, high } = SPIT.waiter;
+      return put(new THREE.BoxGeometry(metres(wide), metres(high), metres(deep)).translate(0, metres(high / 2), metres(deep / 2 - out)));
+    }
+    if (what === 'hand wheel') return put(new THREE.BoxGeometry(0.44, MILL.hand.high + size, size * 2).translate(0.05, (size - MILL.hand.high) / 2, 0));
     if (kind !== 'treadwheel') return [];
     const [from, to] = [-TREADWHEEL.wide / 2 - 0.05, TREADWHEEL.trestles[1] + 0.12].map(metres);
     const high = metres(TREADWHEEL.floor + TREADWHEEL.lip + TREADWHEEL.rim);

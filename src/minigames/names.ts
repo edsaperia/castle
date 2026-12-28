@@ -10,6 +10,7 @@ export const NAMED = [
   { name: 'barge', label: 'The barge', words: 'Dog winds up, lets go, and slides over a polished floor through whatever is in the way, until the barricade is down.' },
   { name: 'topple', label: 'The topple', words: 'Dog turns armour, bookcases and columns to fall one on another, and then rams the first of them.' },
   { name: 'tug', label: 'The tug', words: 'Dog and a guard on the chain of a portcullis: dig in while he pulls, heave while he rests, and know when to let go.' },
+  { name: 'sluice', label: 'The sluice', words: 'Dog and a river on the two ends of a chain: haul the mill’s sluice off its catch, and let it drop.' },
   { name: 'tray', label: 'The tray', words: 'Dog, a shield, the loot, and every stair between her and the way out.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
@@ -28,6 +29,7 @@ export const NAMED = [
   { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
   { name: 'balance', label: 'The beam and the ledge', words: 'Fox’s own way: along a ledge between two windows, and over a hall by a beam, between the gusts.' },
   { name: 'walls', label: 'Inside the walls', words: 'Mouse, in at a mousehole and out at another, along inside the castle’s own walls: remember the turns.' },
+  { name: 'longshot', label: 'The long shot', words: 'Fox on a roof with skis, a lute, a bottle, a washing line and an umbrella: one bolt, a long way.' },
 ] as const;
 
 /** What a page's address asks for: `?minigame=climb&round=2&turn=1`. `turn` gives another wall and other holds in the same castle. */

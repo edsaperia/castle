@@ -160,8 +160,9 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   that would make the best board is asked for on #94.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
-  solid (`dogsThings.ts`, as shut ways) and drawn by the `heist` feature, with the grille down; once Dog is done they stay
-  where Dog left them, and the grille is up.
+  solid and drawn, with the grille down, as Dog's other games stand (`src/minigames/standing.ts`): Dog's beat lays the
+  board as its place (`LaidCells`), the push stands it (`standCells`) and begins on it (`beginLaid`), and the `minigames`
+  feature draws it while it is not played. Once Dog is done the things stay where Dog left them.
 - **Played** (`cellRun.ts`, `cellsOnPage.ts`, `createCellView` in `view.ts`): the stick points the dog at the next cell
   nearest its way on the picture, a cell for a short push; the button takes hold of a sack beside it, which then follows
   wherever the dog walks, and lets go. A wall, or a way too narrow for a thing, is said in words.
@@ -215,8 +216,11 @@ both once, at the start.
 - `test/pushCells.test.ts`, `test/pushCellRun.test.ts`: the rules on cells on boards drawn by hand (pushed straight,
   dragged round a corner, never the other way, the dog's way on at the end); the run by the stick and the button, a position
   that can't be done and its prints, Undo as far back as one likes, and its own solution.
-- `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, its arches are there and its heist
-  has Dog's work, laid in the plan, with a board that its best way plays to the end; it says when the table is stale.
+- `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, whether its arches are there and
+  its heist still has Dog's work, laid in the plan, with a board that its best way plays to the end. Every change to a
+  castle changes some of them, and one that has lost its work only goes without the push, so it says which keep it and
+  fails only when fewer than two do; then `npm run dog-arches` makes the table again. Finding the arches as the heist is
+  planned would build each castle twice, some seconds more for every castle, so they are found beforehand.
 - `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:10` for another castle in the table): Bearbridge at
   seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
   the cells and Mouse through after; with `push`, only as far as the push.

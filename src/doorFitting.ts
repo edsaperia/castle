@@ -32,6 +32,9 @@ export const DOOR = {
 /** The small door in a big one. It has at least `beside` of the big leaf left all round it, and a step to climb over. */
 export const WICKET = { width: metres(0.72), height: metres(1.7), step: metres(0.12), beside: metres(0.14) } as const;
 
+/** Mouse's own door, at the foot of an ordinary one (Ed, 2026-12-27: "a regular door with a mouse sized tiny door"). It has no step to speak of. */
+export const MOUSE_DOOR = { width: metres(0.46), height: metres(0.62), step: metres(0.05), beside: metres(0.12) } as const;
+
 /** Upright bars about this far apart, from middle to middle, and rails across them. */
 export const IRON_GATE = { apart: metres(0.13), bar: metres(0.03), frame: metres(0.05) } as const;
 
@@ -63,6 +66,12 @@ export function fitWicket(way: ArchedWay, { leaves, width }: LeavesFit): WicketF
   const from = leaves === 2 ? spare - WICKET.beside : spare / 2;
   const isHighEnough = heightIn(way, DOOR.gap + from) - DOOR.gap >= WICKET.step + WICKET.height + WICKET.beside;
   return isHighEnough ? { width: WICKET.width, height: WICKET.height, step: WICKET.step, from } : undefined;
+}
+
+/** A mouse door in a leaf: in the middle, if the leaf is wide enough. */
+export function fitMouseDoor({ width }: LeavesFit): WicketFit | undefined {
+  const spare = width - MOUSE_DOOR.width;
+  return spare < MOUSE_DOOR.beside * 2 ? undefined : { width: MOUSE_DOOR.width, height: MOUSE_DOOR.height, step: MOUSE_DOOR.step, from: spare / 2 };
 }
 
 export interface IronGateFit { leaves: 1 | 2; width: number; /** Upright bars between the frame's two sides, in each leaf. */ bars: number }

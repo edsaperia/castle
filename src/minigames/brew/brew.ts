@@ -1,6 +1,7 @@
 // The rules of the recipe, tick by tick: bottles are put in the rack in an order and poured, and the smoke says how near
 // that was: gold for a bottle in its right place, blue for one that belongs in another. Plain data, with no drawing and
 // no browser.
+import { isHelpDue } from '../again';
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Round, type Touch } from '../frame';
 import { BOTTLE, DONE, FINGER, HELP, HOME, KEYS, POT, POURS, RACK, BREW, ROW } from './measures';
@@ -188,7 +189,7 @@ export function startBrew(round: Round, seed: number, onBench: (place: { x: numb
   }
 
   function help() {
-    if (held || time < par * HELP.after || time - quietSince < HELP.quiet) return;
+    if (held || !isHelpDue(time, par, quietSince, HELP)) return;
     const place = answer.findIndex((_, k) => !given.has(k));
     // With every one of them given, it is poured as well.
     if (place < 0) {

@@ -1,5 +1,6 @@
 // The puzzle box as the page plays it: the run on a box in a real room, an eye that goes from behind Mouse's shoulder to
 // over the lid and back, and words.
+import { againAndUndo, againOrUndo } from '../again';
 import { onBench } from '../bench';
 import { ease, evenly } from '../crane';
 import type { Round } from '../frame';
@@ -51,13 +52,8 @@ export function opening(place: BoxPlace, lid: Lid, round: Round, seed: number): 
       return { task: TASK, ...(run.slides > 0 && { left: run.slides === 1 ? 'one slide' : `${run.slides} slides` }), ...(now && { now }) };
     },
     intro: INTRO,
-    get actions() {
-      return run.since === undefined ? [{ name: 'again', label: 'Again', key: 'KeyR', isOff: !run.canUndo }, { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo }] : [];
-    },
-    act(name) {
-      if (name === 'undo') run.undo();
-      if (name === 'again') run.startAgain();
-    },
+    get actions() { return run.since === undefined ? againAndUndo(run, !run.canUndo) : []; },
+    act: (name) => againOrUndo(name, run),
     button: 'Take',
     meter: undefined,
     meterName: '',
