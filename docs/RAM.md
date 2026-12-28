@@ -32,6 +32,7 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 
 - **Somebody who comes after** is not in the plan yet. `src/heist/dogBreaks.ts` finds the doorway for it: one that another of the crew goes through in a later scene and nobody before, near enough for Dog to be sent there first. Of heists 1 to 20, 7 have one (1, 6, 7, 10, 12, 14 and 20); in the rest she is more than 90 m from any. It has her scene's words too. `links.ts` is to choose between her and the others who can open a door.
 - A wall with **no doorway** behind it: a passage of the kind `forced` ([WAYS.md](WAYS.md)). It needs a maker that finds two rooms side by side with a long way round, and a hole in the stone there. The stones, the game and the open way after it are then these.
+- **Nobody before her** may have gone through that doorway, or they would find it shut (`isUsedBefore` in `src/heist/games.ts`): the room that each sets out from counts as well. It did not until a stranger’s Mouse was stopped by a wall in Owlscar 8 that Dog was to break a round later.
 - The heist does not yet say to whoever comes after that this way is Dog's doing.
 - Guards walk their rounds as if it were open, as they do for all that stands for a game.
 - In *Only walk* no doorway is shut for it: it would shut a way.

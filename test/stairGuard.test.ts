@@ -4,41 +4,32 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { heightOf, withCarriers } from '../src/castle/carriers';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, standLift } from '../src/castle/machines/lift';
 import { standBeside } from '../src/castle/rideShot';
 import { settle } from '../src/castle/wish';
-import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { planFromAnswer } from '../src/heist/fromAnswer';
-import { LIFT_GOES, withLift } from '../src/heist/liftLink';
-import { withLinks } from '../src/heist/links';
-import { marksOf, nameRooms } from '../src/heist/places';
+import type { NavGraph } from '../src/guards/navigation';
+import { LIFT_GOES } from '../src/heist/liftLink';
 import type { Beat, Plan } from '../src/heist/plan';
 import { asLiftSets, guardOnStairs, meetsGuard } from '../src/heist/stairGuard';
-import { withScenes } from '../src/heist/watches';
 import { startEvade } from '../src/minigames/evade/evade';
 import { lengthOf } from '../src/minigames/evade/round';
 import { taskOf } from '../src/minigames/evade/words';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import type { Level } from '../src/player/level';
-import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer } from '../src/player/movement';
+import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 import { playEvade } from './helpers/playEvade';
 
-describe.each([['owlscar', 4, 2], ['owlscar', 14, 2], ['owlscar', 16, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
+describe.each([['owlscar', 7, 2], ['owlscar', 10, 2], ['owlscar', 14, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
-  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
-  beforeAll(() => {
-    graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
-    plan = planFromAnswer(dressed, graph, level)!.plan;
-  }, 60_000);
-  beforeAll(() => {
-    const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
-    plan = withScenes(withLift(withLinks(plan, guide, dressed.doors), guide, dressed, level), dressed, level, guide.names, graph);
-  }, 60_000);
+  beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
+  let ways: WaysIn;
+  beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
+  // The very plan that a player has, for with another way in Mouse would be sent elsewhere.
+  beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);
   const passing = (): Beat[] => plan.beats.filter(({ onStairs }) => onStairs);
   const watch = () => passing()[0].onStairs!.watch;
 
