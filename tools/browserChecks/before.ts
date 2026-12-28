@@ -1,4 +1,6 @@
-// Put before a browser check by `run.ts` (node --import): when it fails, a picture of every page that is open is kept, with
+// Put before a browser check by `run.ts` (node --import). The castle is drawn less sharply, for a machine with no graphics
+// card draws it three times as fast so, and what a check looks at is what happens and where things lie on the page, which
+// is all as it was: only the pictures are coarse (SHARP=1 has them sharp). And when it fails, a picture of every page that is open is kept, with
 // its address, what it said in its console, and where its heist was. The check itself knows nothing of it.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -9,6 +11,8 @@ const folder = process.env.KEEP_IN!;
 const pages = new Map<any, string[]>();
 const limit = <T>(what: Promise<T>) => Promise.race([what, new Promise<undefined>((done) => { setTimeout(done, 15_000); })]).catch(() => undefined);
 let kept = 0;
+/** Of what the page would have. */
+const SHARPNESS = 0.4;
 
 async function keep() {
   await Promise.all([...pages].map(async ([page, said]) => {
@@ -29,6 +33,10 @@ chromium.launch = async (...asked: unknown[]) => {
   const [newContext, close] = [browser.newContext.bind(browser), browser.close.bind(browser)];
   browser.newContext = async (...own: unknown[]) => {
     const context = await newContext(...own);
+    if (!process.env.SHARP) await context.addInitScript((share: number) => {
+      const own = window.devicePixelRatio;
+      Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => own * share });
+    }, SHARPNESS);
     context.on('page', (page: any) => {
       const said: string[] = [];
       pages.set(page, said);

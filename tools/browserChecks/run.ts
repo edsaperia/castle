@@ -3,7 +3,7 @@
 //   npm run browser -- --part=2/10        the second of ten parts, as GitHub does
 //   npm run browser -- --only=tried       those whose line has that in it
 //   npm run browser -- --summary          what the parts found, from their results in browser-checks/
-// Each one's words go to browser-checks/, with a picture of every page that was open when it failed (`lastPicture.ts`).
+// Each one's words go to browser-checks/, with a picture of every page that was open when it failed (`before.ts`).
 import { spawn } from 'node:child_process';
 import { appendFileSync, createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +25,7 @@ function once(check: Check, which: 'first' | 'again'): Promise<Result['tries'][n
   const began = Date.now();
   return new Promise((done) => {
     const log = createWriteStream(join(folder, 'log.txt'));
-    const own = spawn(process.execPath, ['--import', './tools/browserChecks/lastPicture.ts', scriptOf(check), ...args], { env: { ...process.env, KEEP_IN: folder }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const own = spawn(process.execPath, ['--import', './tools/browserChecks/before.ts', scriptOf(check), ...args], { env: { ...process.env, KEEP_IN: folder }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     own.stdout.pipe(log, { end: false });
     own.stderr.pipe(log, { end: false });
     const stop = () => { try { process.kill(-own.pid!, 'SIGKILL'); } catch { /* It is over already. */ } };

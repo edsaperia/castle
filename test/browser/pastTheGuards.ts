@@ -51,6 +51,8 @@ step('it opens by itself, its words clear of the thumbs, with Crouch and without
 
 const touch = await page.context().newCDPSession(page);
 const point = (type: string, touchPoints: { x: number; y: number; id: number }[]) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+// Neither thumb does anything while they look at the way out.
+await until('!minigames.playing.run.isLooking');
 const [yaw, x, z] = await read<number[]>('(({ yaw, x, z }) => [yaw, x, z])(minigames.playing.run.player)');
 await point('touchStart', [{ x: 600, y: 200, id: 1 }]);
 await point('touchMove', [{ x: 680, y: 200, id: 1 }]);

@@ -117,6 +117,8 @@ assert.equal(await page.locator('#minigame-card').isVisible(), false);
 step('Again begins it afresh');
 
 // On a phone whose own page is upright, the page is drawn sideways, and the right thumb is towards its foot.
+// One castle at a time: the first page would go on drawing its own.
+await page.goto('about:blank');
 const upright = await (await phone(390, 844)).newPage();
 upright.on('pageerror', (error: Error) => errors.push(`upright: ${error.message}`));
 await upright.goto('http://localhost:4396/castle/?minigame=climb&round=1&seed=6&time=noon');

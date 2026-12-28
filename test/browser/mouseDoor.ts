@@ -25,11 +25,12 @@ const picture = async (name: string) => { if (pictures !== '-') await page.scree
 
 await page.goto(`http://localhost:4397/castle/?heist&try=mousedoor&seed=${seed}&time=day&weather=clear`);
 await until("checks?.heist.clock.state === 'running'");
-const { isMouses, by, who } = await checks<{ isMouses: boolean; by: number; who: string }>('({ ...checks.heist.doors[0].door, who: checks.heist.plan.beats[checks.heist.doors[0].door.for].who })');
-assert.equal(isMouses, true);
+// The plan may have more doors than hers.
+const own = await checks<number>('checks.heist.doors.findIndex(({ door }) => door.isMouses)');
+assert.ok(own >= 0, 'the castle is told of the door, to draw it');
+const { by, who } = await checks<{ by: number; who: string }>(`({ ...checks.heist.doors[${own}].door, who: checks.heist.plan.beats[checks.heist.doors[${own}].door.for].who })`);
 assert.equal(await checks('checks.heist.clock.beat'), by);
 assert.equal(await checks('checks.fox().animal'), 'mouse');
-assert.equal(await checks('checks.heist.doors.length'), 1, 'the castle is told of the door, to draw it');
 await picture('before');
 await page.keyboard.down('KeyW');
 await until('checks.minigames.isPlaying');
@@ -40,18 +41,18 @@ await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 0.2; }
 await until("checks.minigames.playing.seconds > 1.05");
 await picture('in');
 await until("checks.minigames.playing.button === 'Lift'");
-assert.equal(await checks('checks.heist.doors[0].share'), 0);
+assert.equal(await checks(`checks.heist.doors[${own}].share`), 0);
 const box = (await page.locator('#jump').boundingBox())!;
 const session = await page.context().newCDPSession(page);
 await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
-await until('checks.heist.doors[0].share > 0.15');
+await until(`checks.heist.doors[${own}].share > 0.15`);
 await picture('bar');
-await until('checks.heist.doors[0].share >= 0.9');
+await until(`checks.heist.doors[${own}].share >= 0.9`);
 await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await picture('open');
 await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
 await until(`checks.heist.clock.beat > ${by}`);
-assert.equal(await checks('checks.heist.doors[0].share'), 1);
+assert.equal(await checks(`checks.heist.doors[${own}].share`), 1);
 console.log('ok  the bar is lifted with a thumb, the big door opens and stays open, and the plan goes on');
 await until('!checks.heist.isCutting && !checks.minigames.isPlaying');
 await until(`checks.fox().animal === '${who}'`);

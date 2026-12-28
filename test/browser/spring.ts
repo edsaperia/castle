@@ -210,13 +210,14 @@ for (const [castle, seed, who, name] of CASTLES) {
     await toTheJail();
     await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
+    // Leaving, the plan has only the ways out.
+    const cell = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.cell);
     await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(heist.left + 1, heist.player); });
     await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, limit);
-    assert.deepEqual(await page.evaluate((one: string) => {
+    assert.deepEqual(await page.evaluate(([one, cell]: [string, number]) => {
       const c = (window as any).castleChecks;
-      const { friend } = c.heist.plan.beats.find((beat: any) => beat.friend);
-      return [c.minigames.isPlaying, c.castle().dungeon.cells[friend.cell].door.share, c.heist.others().find(({ who: own }: any) => own === one)?.doing?.play !== undefined];
-    }, who), [false, 0, true]);
+      return [c.minigames.isPlaying, c.castle().dungeon.cells[cell].door.share, c.heist.others().find(({ who: own }: any) => own === one)?.doing?.play !== undefined];
+    }, [who, cell] as [string, number]), [false, 0, true]);
     step(`${castle}: blown at the lock, Mouse has the stick again, and ${name} is still behind bars`);
   }
   assert.deepEqual(errors, []);
