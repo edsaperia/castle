@@ -844,6 +844,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
         let [nx, ny] = leftOf(direction(p, q));
         if (nx * (cx - mx) + ny * (cy - my) < 0) [nx, ny] = [-nx, -ny];
         const middle: Point = [mx + nx * HALF_WALL, my + ny * HALF_WALL];
+        // Under the beams of a room one storey high, or else not at all.
+        if (room.floorsHigh === 1 && way.top + OVER_DOORWAY.above + fit.height > OVER_DOORWAY.highest) continue;
         add({ kind: 'Shield', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display }, isOverDoorway: true }, room, [...middle, baseOf(floor) + way.top + OVER_DOORWAY.above], Math.atan2(ny, nx));
       }
     }
@@ -856,8 +858,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }
 
-/** The house's arms over a doorway: so far over its arch's top, and at most so high. */
-const OVER_DOORWAY = { above: 0.14, most: 0.36, piers: 0.3 } as const;
+/** The house's arms over a doorway: so far over its arch's top, at most so high, as far from the side's ends, and no higher, in a room one storey high, than under its beams. */
+const OVER_DOORWAY = { above: 0.1, most: 0.36, piers: 0.3, highest: 1.86 } as const;
 
 /** So many portraits make a room a portrait gallery (`src/heist/places.ts`). */
 const FEWER_THAN_GALLERY = 5;

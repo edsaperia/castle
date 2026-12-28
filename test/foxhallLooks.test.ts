@@ -70,19 +70,21 @@ describe.each([2, 5, 8])('Foxhall %i, its ways', (seed) => {
     }
   });
 
-  it("has the house's arms over each doorway of its ways, on both faces, just over the arch", () => {
+  it("has the house's arms over each doorway of its ways, on both faces, just over the arch, where there is room under the beams", () => {
     const { plan, storeys, furnishings: { models, pieces } } = dressed;
     const onWays = new Set(plan.critical!.ways.flatMap((way) => (way.given ? way.rooms : [])));
     const shields = pieces.filter(({ model }) => models[model].kind === 'Shield' && models[model].arms?.house === 0);
-    let faces = 0;
+    let [faces, skipped] = [0, 0];
     for (const { floor, kind, between, edge: [p, q] } of plan.openings) {
       const [one, other] = between.map((cell) => storeys.at(floor, cell));
       if (kind !== 'doorway' || !isIndoors(one) || !isIndoors(other) || !onWays.has(one.id) || !onWays.has(other.id)) continue;
       const [mx, my] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       const over = (floor - 1) * FLOOR + wayThrough('doorway', Math.hypot(q[0] - p[0], q[1] - p[1])).top;
       for (const room of [one, other]) {
+        // A wide doorway's arch leaves no room under the beams of a room one storey high.
+        if (room.floorsHigh === 1 && Math.hypot(q[0] - p[0], q[1] - p[1]) >= 1.5) { [skipped] = [skipped + 1]; continue; }
         faces++;
-        expect(shields.some(({ room: own, at: [x, y, z] }) => own === room.id && Math.hypot(x - mx, y - my) < 0.25 && z > over && z < over + 0.3), `${room.id} at ${mx.toFixed(2)} ${my.toFixed(2)}`).toBe(true);
+        expect(shields.some(({ room: own, at: [x, y, z] }) => own === room.id && Math.hypot(x - mx, y - my) < 0.25 && z > over && z < over + 0.2), `${room.id} at ${mx.toFixed(2)} ${my.toFixed(2)}`).toBe(true);
       }
     }
     expect(faces).toBeGreaterThan(4);
