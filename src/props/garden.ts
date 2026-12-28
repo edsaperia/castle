@@ -207,7 +207,7 @@ function mirrored(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** A square plinth in steps, `width` across its foot. Returns the height of its top. */
-function plinth(shapes: Shapes, width: number, height: number): number {
+export function plinth(shapes: Shapes, width: number, height: number): number {
   const [foot, cap] = [height * 0.16, height * 0.16];
   const die = height - foot * 1.6 - cap;
   shapes.stone(block(width, foot, 0), block(width * 0.88, foot * 0.6, foot), block(width * 0.76, die, foot * 1.6));
