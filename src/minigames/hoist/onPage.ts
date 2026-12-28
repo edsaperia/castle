@@ -13,6 +13,7 @@ import type { Minigame, Playing, Spot } from '../minigame';
 import { HAND_WHEEL, HAULS, millIn } from '../sluice/place';
 import { HOIST, PAR, startHoist, type HoistPhase } from './hoist';
 import { byRope, findHoistPlace, HIS, type HoistPlace } from './place';
+import { createChainView } from './view';
 import { INTRO, RUNS_OFF_VAULT, saysNow, taskOf, WENT_UP } from './words';
 
 /** A place found beforehand, on Dog's way. */
@@ -35,6 +36,7 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
   const laid = { ...lays, yaw: toRope };
   let stride = 0;
   let [told, after] = [0, 0];
+  let view: ReturnType<typeof createChainView> | undefined;
 
   /** What he is about, and where that has him. */
   function wants(): GuardBody {
@@ -95,8 +97,9 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
     },
     camera: () => ({ ...(looksDown() ? sluice.down! : isStuck() ? place.after ?? place.camera : place.camera) }),
     get says() {
-      const now = looksDown() ? RUNS_OFF_VAULT : saysNow(own);
-      return { task: isStuck() ? '' : taskOf(isBeforeVault), ...(now && { now }) };
+      const now = looksDown() ? RUNS_OFF_VAULT : saysNow(own, round);
+      // Not in his way as he goes up.
+      return { task: isStuck() || own.phase === 'rides' ? '' : taskOf(isBeforeVault), ...(now && { now }) };
     },
     intro: INTRO,
     told: INTRO,
@@ -131,8 +134,10 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
       }
       return heard;
     },
-    draw() {},
+    draw(stage, _seconds, paws) { (view ??= createChainView(stage, sluice)).draw(own.isHeld ? paws : undefined); },
     dispose() {
+      view?.dispose();
+      view = undefined;
       mill.pace = 1;
       if (own.result) return;
       // Left before he is up there, the mill goes on as it did.

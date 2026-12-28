@@ -9,13 +9,13 @@ import { HAND_WHEEL } from '../sluice/place';
 
 export const HOIST = 'sack hoist';
 /** Seconds it is meant to take. */
-export const PAR = 28;
+export const PAR = 26;
 /** What he does before he means it, in an order that is never the same: a look up at the hoist, one at the stones, and a tug with his things still in his paws. */
 export const TRIES = ['looks up', 'looks round', 'comes near'] as const;
 export type HoistPhase = 'works' | 'wonders' | 'comes' | (typeof TRIES)[number] | 'lays down' | 'takes hold' | 'hauls' | 'gives up' | 'it goes' | 'rides' | 'drops off' | 'let down' | 'stuck' | 'over';
 /** Seconds that each takes; those of 0 last as long as something else does. */
 export const TAKES: Readonly<Record<HoistPhase, number>> = {
-  works: 0, wonders: 1, comes: 1.4, 'looks up': 1.5, 'looks round': 1.5, 'comes near': 1.3, 'lays down': 0.9, 'takes hold': 0.6, hauls: 0, 'gives up': 1.1, 'it goes': 1.4, rides: 0, 'drops off': 1.8, 'let down': 1.2, stuck: 3.4, over: 0,
+  works: 0, wonders: 1, comes: 1.2, 'looks up': 1.2, 'looks round': 1.2, 'comes near': 1.1, 'lays down': 0.9, 'takes hold': 0.6, hauls: 0, 'gives up': 1.1, 'it goes': 1.4, rides: 0, 'drops off': 1.8, 'let down': 1.2, stuck: 2.8, over: 0,
 };
 /** How long he hangs on it, the first time and after: always longer than the river takes to come. */
 export const HAULS_FOR: Readonly<Record<Round, readonly [number, number]>> = { 1: [5.4, 4.2], 2: [4.2, 3.6], 3: [3.8, 3.3], 4: [3.5, 3.1], 5: [3.3, 3] };
