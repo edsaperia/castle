@@ -149,11 +149,13 @@ it('the words of it speak of the crew, as a plan does, and Fox of himself', () =
 it('what is kept of the slips by a beat’s number still belongs to that beat once one is put in before it', () => {
   const slips = createSlips();
   for (const [beat, x] of [[0, 1], [1, 2], [2, 3]]) slips.walk(beat, { x, z: 0 });
-  slips.note(0);
-  slips.note(2);
+  slips.note(0, 'missed');
+  slips.note(2, 'loud');
   slips.putIn(1);
   expect([0, 1, 2, 3].map((beat) => slips.walked(beat).map(({ x }) => x))).toEqual([[1], [], [2], [3]]);
   expect([0, 1, 2, 3].map((beat) => slips.nthOf(beat))).toEqual([1, undefined, undefined, 2]);
+  // And why, with it.
+  expect([0, 1, 2, 3].map((beat) => slips.whyOf(beat))).toEqual(['missed', undefined, undefined, 'loud']);
   expect(slips.now()).toBe(3);
 });
 
