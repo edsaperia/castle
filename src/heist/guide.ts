@@ -14,7 +14,7 @@ import { GONE_ALONG } from './ways';
 import { clamp } from '../sums';
 
 /** One room of a way: the floor it is entered and left on, and the door it is left by, in plan. */
-export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number }; /** The passage it is left by, if by no door, and where that comes out; and one that is gone along within it, and where that begins. */ by?: { passage: string; out: { x: number; y: number } }; within?: { passage: string; at: { x: number; y: number } } }
+export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number }; /** The passage it is left by, if by no door, and where that comes out; and one that is gone along within it, and where that begins. */ by?: { passage: string; out: { x: number; y: number } }; within?: { passage: string; at: { x: number; y: number } }; /** They went into it by mistake, and the way was found again from there. */ readonly isStray?: true }
 
 /** A way out of a room on a floor: the room beyond, where its door is, and what kind of opening. */
 export interface Exit { to: string; x: number; y: number; kind: 'doorway' | 'arcade' | 'open' }
@@ -689,9 +689,12 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
       const onward = before ? now.segments.slice(Math.max(0, now.segments.findIndex(({ room }) => room === before))) : now.segments;
       const back: Segment[] = [{ room: spot.room, floor: spot.floor, out: spot.floor }, ...(onward[0]?.room === before ? onward : [{ room: before!, floor: spot.floor, out: spot.floor }, ...onward])];
       const segments = wayFrom(guide, spot, route.path.at(-1)!) ?? (before ? back : now.segments);
-      const isBack = segments[1]?.room === before;
-      now = { ...entering, segments, at: 0, isWrong: isBack, tried: isBack ? spot.room : now.tried };
-      if (isBack) cues.push('wrong');
+      // Back in a room that the way has come through is no mistake, only a step back to look: told "That's not the plan" there,
+      // of the room they had just been sent through, a player took the right one for the wrong one, four times (#536).
+      const wasOnWay = now.segments.slice(0, now.at).some(({ room, isStray }) => room === spot.room && !isStray);
+      const isWrong = segments[1]?.room === before && !wasOnWay;
+      now = { ...entering, segments: isWrong ? [{ ...segments[0], isStray: true }, ...segments.slice(1)] : segments, at: 0, isWrong, tried: isWrong ? spot.room : now.tried };
+      if (isWrong) cues.push('wrong');
     } else now = entering;
   }
   // Off a stair's steps at the landing to leave by: from there on, by where they step off.

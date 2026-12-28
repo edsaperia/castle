@@ -312,6 +312,39 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
   });
 
+  it('do not say “not the plan” of the room one has just been sent through, only the way back; but do of a wrong one, each time', () => {
+    let [back, strayed] = [0, 0];
+    const inRoom = (id: string, floor: number) => graph.room.findIndex((room, k) => room === id && graph.floor[k] === floor && graph.kind[k] === 'cell');
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const next = segmentsOf(graph, route)[i + 1];
+      if (!next || segment.floor !== segment.out || next.floor !== next.out || segment.by || segment.within || next.by || /tair/.test(segment.room + next.room)) continue;
+      const rest = { ...route, path: route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room && graph.floor[id] === segment.floor)) };
+      // Well inside each room, a second apart: no doorway's threshold is in it.
+      const go = (state: Guiding | undefined, id: string) => { const k = inRoom(id, segment.floor); return guideOn(guide, state, 0, rest, 'look', { room: id, floor: segment.floor, x: graph.x[k], y: graph.y[k], yaw: 0, height: (segment.floor - 1) * 2 }, 1); };
+      if (inRoom(next.room, segment.floor) < 0) continue;
+      let now = go(go(undefined, segment.room).state, next.room);
+      expect(now.state.at).toBeGreaterThan(0);
+      now = go(now.state, segment.room);
+      if (now.state.room !== segment.room || now.state.segments[1]?.room !== next.room) continue;
+      expect(now.state.words, `${segment.room} from ${next.room}`).not.toContain('not the plan');
+      expect(now.state.mood).toBe('go');
+      expect(now.cues).not.toContain('wrong');
+      back++;
+      const later = new Set(segmentsOf(graph, rest).map(({ room }) => room));
+      for (const { to } of exitsOf(guide.storeys, segment.room, segment.floor, graph)) {
+        if (later.has(to) || /tair/.test(to) || inRoom(to, segment.floor) < 0) continue;
+        let wrong = go(go(undefined, segment.room).state, to);
+        if (wrong.state.room !== to || wrong.state.segments[1]?.room !== segment.room) continue;
+        strayed++;
+        expect(wrong.state.words).toMatch(/^That’s not the plan\./);
+        wrong = go(go(wrong.state, segment.room).state, to);
+        if (wrong.state.room === to && wrong.state.segments[1]?.room === segment.room) expect(wrong.state.words, 'a second time').toMatch(/^That’s not the plan\./);
+      }
+    }
+    expect(back).toBeGreaterThan(3);
+    expect(strayed).toBeGreaterThan(0);
+  });
+
   it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {
     const { route } = plan.beats.find(({ route: own }) => segmentsOf(graph, own).some(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room)))!;
     const segment = segmentsOf(graph, route).find(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room))!;
