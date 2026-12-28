@@ -262,12 +262,12 @@ export function findPath(graph: NavGraph, from: number, to: number): number[] | 
   return search(graph, from, (id) => id === to, (id) => Math.hypot(graph.x[id] - graph.x[to], graph.y[id] - graph.y[to]));
 }
 
-/** The shortest walk from a place to the nearest of some others. */
-export function findPathToAny(graph: NavGraph, from: number, to: ReadonlySet<number>): number[] | undefined {
-  return search(graph, from, (id) => to.has(id), () => 0);
+/** The shortest walk from a place to the nearest of some others. With `weigh`, each step counts for so many times its length, by the place that it is to. */
+export function findPathToAny(graph: NavGraph, from: number, to: ReadonlySet<number>, weigh?: (id: number) => number): number[] | undefined {
+  return search(graph, from, (id) => to.has(id), () => 0, weigh);
 }
 
-function search(graph: NavGraph, from: number, isGoal: (id: number) => boolean, guess: (id: number) => number): number[] | undefined {
+function search(graph: NavGraph, from: number, isGoal: (id: number) => boolean, guess: (id: number) => number, weigh: (id: number) => number = () => 1): number[] | undefined {
   const cost = new Map([[from, 0]]);
   const cameFrom = new Map<number, number>();
   // A binary heap of [estimate, place].
@@ -310,7 +310,7 @@ function search(graph: NavGraph, from: number, isGoal: (id: number) => boolean, 
     done.add(at);
     for (const next of graph.next[at]) {
       if (next === graph.walled) continue;
-      const through = cost.get(at)! + stepLength(graph, at, next);
+      const through = cost.get(at)! + stepLength(graph, at, next) * weigh(next);
       if (through < (cost.get(next) ?? Infinity)) {
         cost.set(next, through);
         cameFrom.set(next, at);

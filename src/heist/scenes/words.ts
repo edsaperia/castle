@@ -34,8 +34,9 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
   if (friend) return sprungWords(friend.who);
   // A machine left as it stood sets nothing going.
   if (isMissed && plan.beats[beat].kind === 'mend') return ANOTHER_WAY;
-  const link = just.flatMap(({ links = [] }) => links).at(-1);
-  if (link) return link.words;
+  // Every one of them: a scene that makes two links tells both (Foxhall 3: the window went untold beside the lamps).
+  const links = just.flatMap(({ links = [] }) => links);
+  if (links.length) return links.map(({ words }) => words).join(' ');
   if (backup) return backup;
   if (item) return oursWords(item.kind);
   if (isMissed) return ANOTHER_WAY;

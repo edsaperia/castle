@@ -125,6 +125,11 @@ describe('what is said', () => {
     expect(doneWords(PLAN, 0, names)).toBe('The book is ours.');
     expect(doneWords(PLAN, 1, names)).toMatch(/guard room, as planned\.$/);
   });
+  it('is every link that a scene has made, not only its last (Foxhall 3: the window went untold beside the lamps)', () => {
+    const link = (kind: 'window' | 'dark', words: string) => ({ kind, words, for: 'bat' as const, beat: 1, at: { x: 0, y: 0, z: 0 } });
+    const made = { ...PLAN, beats: PLAN.beats.map((one, i) => (i === 0 ? { ...one, item: undefined, links: [link('window', 'The mouse opens a window, so that our bat can come in.'), link('dark', 'The mouse shoots out the lamps, so that our dog can cross unseen.')] } : one)) };
+    expect(doneWords(made, 0, names)).toBe('The mouse opens a window, so that our bat can come in. The mouse shoots out the lamps, so that our dog can cross unseen.');
+  });
   it('at the end is never of more than was carried out', () => {
     expect([homeWords('prize', 4), homeWords('left', 1), homeWords('left', 0)]).toEqual(['And that is exactly how it went.', 'Enough for one night. Home.', 'Not a night for it. Home.']);
   });

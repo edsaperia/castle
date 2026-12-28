@@ -37,7 +37,7 @@ export function playEvade(run: EvadeRun, late = 0): EvadeRun {
 
 interface Page { evaluate<A>(act: (asked: A) => void, asked: A): Promise<void> }
 
-/** The same in the castle's page, for the browser checks, looking the way they go. With `straight`, they walk on with no thought of the guards, and stand still as soon as one notices them. */
+/** The same in the castle's page, for the browser checks, looking the way they go. With `straight`, they walk on with no thought of the guards, up to one who is near, and stand still as soon as one notices them. */
 export const playEvadeOut = (page: Page, straight = false): Promise<void> => page.evaluate((straight) => {
   const { playing } = (window as any).castleChecks.minigames;
   const { run } = playing;
@@ -56,6 +56,9 @@ export const playEvadeOut = (page: Page, straight = false): Promise<void> => pag
       if (run.timesCaught !== caught) [gone, caught] = [way.findIndex((one: { x: number; z: number }) => Math.hypot(one.x - x, one.z - z) < 1), run.timesCaught];
       while (gone < way.length - 1 && Math.hypot(way[gone].x - x, way[gone].z - z) < 0.2) gone++;
       to = way[gone];
+      // And right up to a guard who is near: past his back they can come through unseen, by when they set out and which way the doors hang.
+      const near = run.guards.find((one: { x: number; y: number; z: number }) => Math.hypot(one.x - x, one.z - z) < 2 && Math.abs(one.y - run.player.y) < 0.6);
+      if (near) to = near;
     } else {
       const next = way.findIndex(({ at }: { at: number }) => at > time);
       if (next === 0) to = way[0];

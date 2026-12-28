@@ -98,7 +98,9 @@ import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler, Noise } from '../guards/gaoler';
-import { asleepIn, gaolerOf } from '../guards/live';
+import { asleepIn, gaolerOf, setDozing } from '../guards/live';
+import { houseOf } from '../houses';
+import { dozersFor } from './dozing';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
@@ -529,6 +531,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.isSunTold = false;
   heist.batFor = 0;
   const scramble = createScramble();
+  let hasDozers = false;
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;
@@ -620,6 +623,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.castle?.snuffed.clear();
     // The rest of the house too: some were woken, and one who sleeps soundly slept lightly by the end.
     if (heist.castle) for (const { own } of asleepIn(heist.castle.dressed)) own.reset();
+    if (heist.castle) setDozing(heist.castle.dressed, undefined);
+    hasDozers = false;
     if (heist.castle) {
       openAgain(heist.castle.dressed);
       const train = trainIn(heist.castle.dressed.machines);
@@ -724,6 +729,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     speak(heist.playing, laterWords(prize.kind));
   }
 
+  /** From the last round's first scene on, a guard or two has nodded off where the way goes back through old rooms (dozing.ts): never in the room that somebody is played in. */
+  function nodOff(room: string | undefined) {
+    const { plan, castle, graph, clock } = heist;
+    if (hasDozers || !plan || !castle || !graph || heist.placing || (plan.beats[clock.beat]?.round ?? 1) < Math.max(2, ...plan.beats.map(({ round = 1 }) => round))) return;
+    hasDozers = true;
+    const taken = new Set([...asleepIn(castle.dressed).map((one) => one.room), ...(castle.dungeon ? [castle.dungeon.room] : []), ...(room ? [room] : []), ...[...heist.spots.values()].flatMap((at) => roomOf(at as Player) ?? [])]);
+    setDozing(castle.dressed, dozersFor(plan, graph, castle.level, taken, houseOf(castle.dressed.plan.seed)));
+  }
   /** By the gaoler's table, and by whoever else is asleep in the castle (docs/ASLEEP.md): whoever runs there rouses them, and whoever they see then is had up, for so many seconds. */
   function pastSleepers(player: Player, room: string | undefined, seconds: number) {
     if (!heist.playing || !heist.castle) return;
@@ -2095,6 +2108,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
         // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
         for (const kind of LINK_KINDS) kind.ticked?.(linksNow());
+        nodOff(room);
         // Not in the picture a beat ends in: the next scene's time is added once the player is in it, where they see it added.
         if (heist.clock.beat === beatBefore) count(seconds);
       }
