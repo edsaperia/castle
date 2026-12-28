@@ -4,6 +4,7 @@ import { metres } from '../../scale';
 import type { Minigame, Playing } from '../minigame';
 import { startLongShot, type LongRun } from './longshot';
 import { findRange, type Range } from './place';
+import { beginLaid } from './laid';
 import { longShotSceneIn } from './scene';
 import { createLongShotEars } from './sounds';
 import { createLongShotView, type LongShotView } from './view';
@@ -66,5 +67,6 @@ export const longshot: Minigame = {
       if (done) return value && play(value);
     }
   },
-  beginLaid: (_, laid) => play(laid as Range),
+  // Looked up as it begins, for `laid.ts` plays this file's own `play`.
+  beginLaid: (castle, laid) => beginLaid(castle, laid),
 };

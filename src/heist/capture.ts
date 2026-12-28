@@ -42,7 +42,7 @@ export interface CaptureView {
   /** His way there, as places of the graph, and how much of it is behind him, 0 to 1. */
   readonly way: readonly number[];
   readonly along: number;
-  readonly phase: 'led off' | 'freed on the way' | 'got loose';
+  readonly phase: 'led off' | 'freed on the way' | 'got loose' | 'locked up' | 'sprung';
   readonly rescuer: CrewName;
   /** What they have on them. */
   readonly carrying: readonly ThingKind[];

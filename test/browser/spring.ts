@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { playOut } from '../helpers/playOut.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -57,6 +58,8 @@ for (const [castle, seed, who, name] of CASTLES) {
       for (let again = 0; ; again++) {
         assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
         await settle();
+        // One that was placed only after they were taken out of the plan, as on a slow machine, is left as a player leaves it.
+        if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run.glide === undefined; })) await playOut(page);
         if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
         await page.evaluate((one: number) => { const c = (window as any).castleChecks; for (const own of c.heist.plan.beats) delete own.game; const to = c.heist.endOf(one); c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0); }, beat);
         await page.waitForTimeout(1200);
@@ -184,6 +187,23 @@ for (const [castle, seed, who, name] of CASTLES) {
   assert.deepEqual(await page.evaluate((one: string) => { const c = (window as any).castleChecks; const { dungeon } = c.castle(); return [dungeon.keys.isTaken, dungeon.things.isGone, ...dungeon.cells.map(({ door }: any) => door.share), c.heist.story, c.heist.others().some(({ who: own }: any) => own === one)]; }, who),
     [false, false, ...Array.from({ length: await page.evaluate(() => (window as any).castleChecks.castle().dungeon.cells.length) }, () => 0), undefined, true]);
   step(`${castle}: started again, ${name} is behind bars, and the keys are on their board`);
+
+  // Another castle, with fewer cells than this one has: nobody is looked for in a cell that it has not got.
+  assert.deepEqual(await page.evaluate(() => {
+    const { heist, castle } = (window as any).castleChecks;
+    const own = castle();
+    const before = heist.others().length;
+    try {
+      heist.open(Object.create(own, { dungeon: { value: { ...own.dungeon, cells: [] } } }));
+      return [heist.others().length < before, heist.atBars, undefined];
+    } catch (error) {
+      return [false, undefined, String(error)];
+    } finally {
+      heist.open(own);
+    }
+  }), [true, undefined, undefined]);
+  await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.beats.length, null, limit);
+  step(`${castle}: and a castle with fewer cells can be opened after it`);
 
   // Out of time with Mouse at the lock: the lock is over, the door is shut, and whoever is in there is at the bars.
   if (by === 'lock') {

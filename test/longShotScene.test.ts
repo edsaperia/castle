@@ -66,11 +66,23 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     const range = rangeOn(roof, 3, 5);
     const shooter = longShooter('master', range, 1);
     ticks = 0;
+    let shotFor = 0;
     while (!scene.result && ticks++ < 120 / TICK) {
       // The shooter reads the shot's own run, and is played through the scene.
       scene.tick(TICK, scene.run ? shooter(scene.run) : NOTHING_ASKED);
+      if (scene.part === 'ride' && !shotFor) shotFor = scene.seconds;
     }
     expect(scene.result).toBeDefined();
+    // Then down the rope it is, Fox first and the two who were on the roof after him, till all three stand at its foot;
+    // and the ride costs nothing on the clock, which stopped with the shot.
+    expect(scene.part).toBe('ride');
+    expect(scene.ride!.isDone).toBe(true);
+    expect(scene.ride!.ride.riders.map(({ who }) => who)).toEqual(['fox', 'mouse', 'dachshund']);
+    const { foot } = ropeLeft(roof).stands!;
+    expect(scene.ends).toMatchObject({ x: foot.x, y: foot.y, z: foot.z });
+    expect(scene.friends!.map(({ at }) => at).every(({ x, y, z }) => x === foot.x && y === foot.y && z === foot.z)).toBe(true);
+    expect(shotFor).toBeGreaterThan(0);
+    expect(scene.seconds).toBe(shotFor);
     expect(ropes.all.length).toBe(1);
     const [left] = ropes.all;
     expect(left.ends).toEqual(ropeLeft(roof).ends);
@@ -91,6 +103,9 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     while (!scene.result && ticks++ < 60 / TICK) scene.tick(TICK, NOTHING_ASKED);
     expect(scene.run!.flown?.isHit).toBe(false);
     expect(ropes.all.length).toBe(0);
+    // Nobody rides down anything: Fox is still on the roof.
+    expect(scene.part).toBe('shot');
+    expect(Math.hypot(scene.ends.x - roof.shoots.x, scene.ends.z - roof.shoots.z)).toBeLessThan(metres(0.6));
     expect(scene.result).toBeDefined();
   });
 

@@ -71,7 +71,7 @@ export function settingAt(dressed: Pick<DressedCastle, 'storeys'>, level: Level,
   const next = spots.map((_, i) => [...(i > 0 ? [{ to: i - 1, far: far(i - 1) }] : []), ...(i + 1 < spots.length ? [{ to: i + 1, far: far(i) }] : [])]);
   const [p, q] = [spots.at(-2)!, spots.at(-1)!];
   const long = Math.hypot(q.x - p.x, q.z - p.z);
-  return { ground: { spots, next, inside: spots.map(() => true) }, entry: 0, exit: spots.length - 1, out: { x: (q.x - p.x) / long, z: (q.z - p.z) / long }, isOnStair: true };
+  return { ground: { spots, next, inside: spots.map(() => true), toChest: new Map(), toEyes: new Map() }, entry: 0, exit: spots.length - 1, out: { x: (q.x - p.x) / long, z: (q.z - p.z) / long }, isOnStair: true };
 }
 
 /** The rounds he may have there: out from the landing's middle, or a little to a side, through its door, to look along what is beyond it, and back to look down the steps, or over the open middle. */

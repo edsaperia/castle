@@ -1,27 +1,31 @@
 // One of the crew caught in a heist, and another who comes for them, on `vite preview` of the build, at the size of a phone
 // held sideways:
-//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address]
+//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address] [bonked, late, nobody or blown: only that; else all four]
 // Whoever is seen past the guards is held up, and said to be nabbed; the picture cuts to one of the others, some way behind
 // the guard who leads them off; bonked, he sleeps, and the heist goes on with the same beat as the one who was caught, from
-// there. Too late, they go on all the same, some seconds the worse. They cry out as they are taken, Fox then says what to do
-// about it, and whoever is freed says thank you. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// there. Too late, or with nobody near, they are taken to a cell, which is told on the plan with the guard's pawn, and are
+// sprung from it. They cry out as they are taken, Fox then says what to do about it, and whoever is freed on the way says
+// thank you. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { backupWords, everyLineWrong } from '../../src/heist/scenes/wentWrong.ts';
+import { openCell } from '../helpers/openCell.ts';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
-import { everyLineWrong } from '../../src/heist/scenes/wentWrong.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
-const [seed = '104', more = ''] = process.argv.slice(3);
+const [seed = '104', more = '', only] = process.argv.slice(3);
 const outDir = mkdtempSync(join(tmpdir(), 'castle-capture-'));
 const NAMES: Record<string, string> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' };
 /** What each of them says as they are caught, and once they are free (src/narrator/crew.ts). */
 const CRIES: Record<string, string> = { fox: 'Evening', mouse: 'Mind the bottles', bat: 'Unhand me', dachshund: 'Put me down' };
 const THANKS: Record<string, string> = { fox: 'But thank you', mouse: 'You came back for me', bat: 'I had a plan', dachshund: 'About time' };
+/** What Fox says of the first slip, or of the second (src/heist/scenes/wentWrong.ts). */
+const BACKUPS = [1, 2].flatMap((nth) => [0, 1, 2].map((seed) => backupWords(seed, nth)));
 const step = (text: string) => console.log(`ok  ${text}`);
 
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -36,17 +40,29 @@ const read = <T>(words: string) => page.evaluate((words: string) => new Function
 const until = (words: string, timeout = 60_000) => page.waitForFunction((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words, { timeout });
 const animal = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
 
-for (const isBonked of [true, false]) {
+for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
+  if (only && only !== how) continue;
+  const isBonked = how === 'bonked';
   await page.goto(`http://localhost:4393/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear&slack=6000${more}`);
   await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, { timeout: 120_000 });
+  // Only the scene past the guards: the other minigames on the way have checks of their own.
+  await until('heist.plan?.beats.some(({ game }) => game?.watch)', 120_000);
+  await page.evaluate(() => { for (const beat of (window as any).castleChecks.heist.plan.beats) if (!beat.game?.watch) delete beat.game; });
   const own = await toWatch(page);
   const who = await animal();
   await page.evaluate(() => {
     const told: string[] = (window as any).phases = [];
     addEventListener('heist-capture', (event) => told.push((event as CustomEvent).detail.phase));
+    // No more of a scene in one picture than a phone has, however slow the pictures are here: else its lines go by unsaid.
+    const { scenes } = (window as any).castleChecks;
+    const goes = scenes.advance;
+    scenes.advance = (seconds: number, walk: unknown) => goes(Math.min(seconds, 0.12), walk);
+    const lines: string[] = (window as any).lines = [];
+    addEventListener('heist-says', (event) => { const { words } = (event as CustomEvent).detail; if (words) lines.push(words); });
     const said: string[] = (window as any).said = [];
     setInterval(() => { const { last } = (window as any).castleChecks.narrator.voice; if (last && last !== said.at(-1)) said.push(last); }, 50);
   });
+  if (how === 'nobody' || how === 'blown') await page.evaluate(() => { (window as any).castleChecks.heist.isNobodyNear = true; });
   await page.touchscreen.tap(422, 200);
   await page.waitForFunction(() => (window as any).castleChecks.narrator.voice.canBeHeard, null, { timeout: 60_000 });
   await beginWatch(page);
@@ -69,13 +85,15 @@ for (const isBonked of [true, false]) {
   await page.waitForFunction(() => /nabbed/.test(document.querySelector('#minigame-now')!.textContent!), null, { timeout: 120_000 });
   const said = await page.textContent('#minigame-now');
   if (isBonked) await picture('nabbed');
-  await until('minigames.playing?.friends');
+  const isAlone = how === 'nobody' || how === 'blown';
+  if (!isAlone) await until('minigames.playing?.friends');
+  else await until('heist.capture?.phase === "locked up"');
   const rescuer = await read<string>('heist.capture.rescuer');
   assert.equal(await read('heist.capture.who'), who);
-  assert.equal(await animal(), rescuer);
+  if (!isAlone) assert.equal(await animal(), rescuer);
   assert.notEqual(rescuer, who);
   const [from, left] = await read<[number, number]>('[heist.capture.along, heist.countdown.left]');
-  await until('!heist.isCutting');
+  if (!isAlone) await until('!heist.isCutting');
   step(`${who} is caught in beat ${own + 1}, "${said}", and the picture cuts to the ${rescuer}: "${await page.textContent('.minigame-task').catch(() => '')}"`);
   if (isBonked) await picture('he-is-led-off');
   if (isBonked) await page.evaluate(() => {
@@ -96,40 +114,95 @@ for (const isBonked of [true, false]) {
     await page.waitForTimeout(700);
     await picture('bonk');
   }
-  await until(`heist.capture.phase === "${isBonked ? 'freed on the way' : 'got loose'}"`, 180_000);
+  if (!isBonked) {
+    await until('heist.capture.phase === "locked up"', 180_000);
+    await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'plan', null, { timeout: 60_000 });
+    for (let i = 1; await page.evaluate(() => (window as any).castleChecks.scenes.part === 'plan'); i++) { await page.waitForTimeout(700); await picture(`plan-${i}`); }
+    await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, { timeout: 60_000 });
+    const told: string[] = await page.evaluate(() => (window as any).lines);
+    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.includes(line)), [...told].join(' / '));
+    await until('!heist.isCutting');
+    assert.equal(await animal(), rescuer);
+    assert.equal(await read('heist.plan.beats[heist.clock.beat].isBackup'), true);
+    assert.equal(await read('heist.clock.beat'), own);
+    await page.waitForTimeout(800);
+    await picture('sets-out');
+    const by = await read<string>('heist.plan.beats[heist.clock.beat].friend.by');
+    const walk = await read<number>('heist.plan.beats[heist.clock.beat].route.length * 2');
+    step(`${how}: "${[...told].join(' ')}" The ${rescuer} is ${Math.round(walk)} m from the cell, with ${Math.round(await read<number>('heist.left')) - 6000} s: "${await read('heist.stage')}"`);
+    if (how === 'blown') {
+      // Out of time meanwhile: in the uproar whoever is locked up gets loose, and their door stands open.
+      await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(heist.left + 1, heist.player); });
+      await until('heist.isLeaving');
+      assert.equal(await read('heist.capture.phase'), 'got loose');
+      assert.equal(await page.evaluate((who: string) => {
+        const { heist, castle } = (window as any).castleChecks;
+        const { friend } = heist.plan.beats.find(({ isBackup }: { isBackup?: true }) => isBackup);
+        return friend.who === who && castle().dungeon.cells[friend.cell].door.share;
+      }, who), 1);
+      await page.waitForTimeout(3000);
+      step(`blown: ${who} gets loose, and the ${rescuer} runs for it: "${await page.textContent('#heist .heist-line')}"`);
+      continue;
+    }
+    // Where each way of opening it begins: by the keys, and then at the door.
+    for (let i = 0; i < 40 && await read('heist.capture.phase === "locked up"'); i++) {
+      if (await read('minigames.isPlaying')) {
+        await page.waitForTimeout(1500);
+        await picture(by);
+        await openCell(page);
+      } else if (!await read('heist.isCutting')) {
+        await page.evaluate((by: string) => {
+          const { heist, placePlayer, castle } = (window as any).castleChecks;
+          const { friend } = heist.plan.beats[heist.clock.beat];
+          // The door may have opened since the last look.
+          if (!friend) return;
+          const { x, y, z, yaw } = castle().dungeon.cells[friend.cell].door;
+          const at = by === 'keys' ? heist.endOf(heist.clock.beat) : { x: x - Math.sin(yaw) * 0.6, y, z: z - Math.cos(yaw) * 0.6 };
+          placePlayer(at.x, at.y + 0.02, at.z, yaw + Math.PI);
+        }, by);
+      }
+      await page.waitForTimeout(700);
+    }
+    await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'closing', null, { timeout: 60_000 });
+    await page.waitForTimeout(2500);
+    await picture('out');
+  }
+  await until(`heist.capture.phase === "${isBonked ? 'freed on the way' : 'sprung'}"`, 180_000);
   await until('!heist.isCutting && !minigames.isPlaying');
   assert.equal(await animal(), who);
-  assert.equal(await read('heist.clock.beat'), own);
-  assert.deepEqual(await page.evaluate(() => (window as any).phases), ['led off', isBonked ? 'freed on the way' : 'got loose']);
-  const [along, now, taken, stage] = await read<[number, number, number, string]>('[heist.capture.along, heist.countdown.left, minigames.playing?.run?.time ?? 0, heist.stage]');
+  // After one that the plan did not have, the beat that was broken off.
+  const now = own + (isBonked ? 0 : 1);
+  assert.equal(await read('heist.clock.beat'), now);
+  assert.deepEqual(await page.evaluate(() => (window as any).phases), ['led off', ...(isBonked ? ['freed on the way'] : ['locked up', 'sprung'])]);
+  const [along, has, taken, stage] = await read<[number, number, number, string]>('[heist.capture.along, heist.countdown.left, minigames.playing?.run?.time ?? 0, heist.stage]');
   assert.ok(along >= from);
   // With what it is given as they are freed, for the walk back to where they were caught, too: that walk is still to come, at
   // 1.4 m/s, and once it has been walked they are the worse for it.
-  const back = await read<number>(`heist.plan.beats[${own}].route.length * 2`) / 1.4;
-  assert.ok(now - back < left, `${left} s left at the cut, ${now} s now, and ${back} s to walk`);
+  const back = await read<number>(`heist.plan.beats[${now}].route.length * 2`) / 1.4;
+  assert.ok(has - back < left, `${left} s left at the cut, ${has} s now, and ${back} s to walk`);
   await page.waitForTimeout(1500);
   if (isBonked) await picture('free');
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
   const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. So ${NAMES[rescuer]} comes up behind him, and bonk.`), their(THANKS[who])];
   // The picture cuts by way of the plan, bent (#286), and it is said that there is a backup, and then the cut's own words: nothing else comes between.
-  assert.ok(cry >= 0 && task > cry, `the cry, and then the task: ${JSON.stringify(heard)}`);
-  assert.deepEqual(heard.slice(cry + 1, task).filter((line) => !everyLineWrong().includes(line)), [`Meanwhile, ${NAMES[rescuer]}…`]);
-  assert.equal(thanks > task, isBonked, JSON.stringify(heard));
+  assert.ok(cry >= 0 && (isAlone ? task < 0 : task > cry), `the cry, and then the task: ${JSON.stringify(heard)}`);
+  if (!isAlone) assert.deepEqual(heard.slice(cry + 1, task).filter((line) => !everyLineWrong().includes(line)), [`Meanwhile, ${NAMES[rescuer]}…`]);
+  assert.equal(thanks > cry, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out.
   const mute = await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }) as string[];
   assert.deepEqual(mute, []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);
-  step(`${isBonked ? 'bonked' : 'too late'}: ${who} goes on from ${Math.round(along * 100)}% of the guard's way, ${Math.round(left - now)} s off the countdown since the cut (${Math.round(taken)} s of it played): "${await read('heist.stage') ?? stage}"`);
+  step(`${how}: ${who} goes on from ${Math.round(along * 100)}% of the guard's way, ${Math.round(left - has)} s off the countdown since the cut (${Math.round(taken)} s of it played): "${await read('heist.stage') ?? stage}"`);
   // Their beat can be ended from there, and the next one begins.
   await page.evaluate(() => {
     const { heist, placePlayer } = (window as any).castleChecks;
     const at = heist.endOf(heist.clock.beat);
     placePlayer(at.x, at.y + 0.02, at.z, 0);
   });
-  await until(`heist.clock.beat > ${own} || heist.clock.state === "done"`);
+  await until(`heist.clock.beat > ${now} || heist.clock.state === "done"`);
   step('and does what they came for');
 }
 

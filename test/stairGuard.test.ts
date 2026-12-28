@@ -26,7 +26,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer } from '../src/player/movement';
 import { playEvade } from './helpers/playEvade';
 
-describe.each([['owlscar', 1, 2], ['owlscar', 9, 2], ['owlscar', 13, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
+describe.each([['owlscar', 4, 2], ['owlscar', 14, 2], ['owlscar', 16, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);

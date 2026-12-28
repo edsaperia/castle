@@ -6,6 +6,7 @@ import { fits } from '../play/body';
 import { add, length, sub, vec, type Vec } from '../play/vec';
 import { metres } from '../scale';
 import { LONGEST_WALKED, lieOf, type CastleRope, type RopeEnd } from './ropes';
+import { SLIDE } from './sliding';
 
 export const ACROSS = {
   /** From one end to the other. */
@@ -34,7 +35,7 @@ export function isBare(level: Level, from: Vec, to: Vec, isHung = false): boolea
   const steps = Math.ceil(long / metres(0.4));
   for (let i = 0; i <= steps; i++) {
     const { x, y, z } = add(from, way, (ACROSS.ends + ((long - ACROSS.ends * 2) * i) / steps) / long);
-    const [low, high] = isHung ? [y - BODY_HEIGHT, y + metres(0.3)] : [y - metres(0.3), y + BODY_HEIGHT];
+    const [low, high] = isHung ? [y - BODY_HEIGHT - SLIDE.gives, y + metres(0.3)] : [y - metres(0.3), y + BODY_HEIGHT];
     if (level.nearest(x, z, low, high, ACROSS.clear)) return false;
   }
   return true;

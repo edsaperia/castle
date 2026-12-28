@@ -11,9 +11,9 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, takenOn, warningBetween, type Countdown } from './countdown';
+import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, takenOn, warningBetween, type Countdown, sceneStart } from './countdown';
 import { createHeistHud } from './hud';
-import { heistInPlay, setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
+import { heistInPlay, setHeistInPlay, type DoorInPlay, type KeyInPlay, type ThingToTake } from './live';
 import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
@@ -23,7 +23,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
-import { DOOR_LINES, withLinks } from './links';
+import { DOOR_LINES, KEY_LINES, LINK_KEY, withDarkLink, withLinks } from './links';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
 import { carriersIn, SPEED } from '../castle/machines/lift';
@@ -39,6 +39,7 @@ import { snatching } from '../minigames/snatch/onPage';
 import { bonking } from '../minigames/bonk/onPage';
 import { setGuardsInPlay } from '../guards/live';
 import type { GuardBody } from '../guards/guards';
+import { leastFor, onwardSeconds, seekLockedUp, springSeconds, withBackup, type LockedUp } from './lockedUp';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
 import type { BatFlight } from './batFlight';
 import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from './batRope';
@@ -50,7 +51,7 @@ import { minigameNamed } from '../minigames/minigames';
 import { setStanding, type Standing } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
-import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
+import { called, clearOf, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
 import { bearing, guideOn, sideWords, type Cue, type Guiding, yawAlong } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
@@ -117,6 +118,13 @@ export interface HeistPlay {
   readonly taken: readonly ThingKind[];
   /** The links' doors (links.ts), and how far each is open, for the checks. */
   readonly doors: readonly DoorInPlay[];
+  /** The links' keys (links.ts), and how many hands each has reached, for the checks. */
+  readonly keys: readonly KeyInPlay[];
+  /** The rooms the links have left dark so far (links.ts), for the checks. */
+  readonly dark: ReadonlySet<string>;
+  /** The line about a link's key given in place of the way's in the last picture, and who is played, for the checks. */
+  readonly keyLine: string | undefined;
+  readonly playing: CrewName | undefined;
   /** The room the player is in, if any. */
   readonly room: string | undefined;
   /** The line the player is given now. */
@@ -129,7 +137,7 @@ export interface HeistPlay {
   readonly isCrownOnStand: boolean | undefined;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
-  /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken. */
+  /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken; and for a beat in which a link's key comes to somebody, where it is to be had next. */
   endOf(beat: number): { x: number; y: number; z: number } | undefined;
   /** A cut to another of the crew, waiting for the page to copy its picture, or playing: what kind, and to whom. */
   readonly cut: Cut | undefined;
@@ -158,6 +166,8 @@ export interface HeistPlay {
   takeLine(): { words: string; who: CrewName } | undefined;
   /** One of the crew in a guard's hands, or lately out of them, in this scene: `heist-capture` on the window tells of each change of its phase. */
   readonly capture: CaptureView | undefined;
+  /** For the browser checks: nobody is ever near enough to come up behind a guard, so that whoever is caught goes to a cell. */
+  isNobodyNear: boolean;
   /** Guards who have been bonked, and sleep where they fell. */
   readonly asleep: readonly GuardBody[];
   /** Where the guard on the stairs stands whom the beat goes by, if there is one. */
@@ -188,6 +198,8 @@ export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; 
 const OUT_REACH = 1;
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
 const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
+/** How near a link's key, or one of the crew, the player comes to take it or hand it on; and how near to be told to. */
+const [KEY_REACH, KEY_TOLD] = [LINK_KEY.reach, 4];
 /** Mouse goes in at her own door from so near: 1.7 m. */
 const MOUSE_REACH = 0.85;
 /** And before the dumb waiter, whose shaft keeps her 0.4 from its middle. */
@@ -248,7 +260,7 @@ const SEEKING_SHARE = 9;
  * coordinates if there is one; with nobody named, the one they chose for themselves. `minigames` plays the beats that are
  * minigames.
  */
-export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isHeld' | 'playing'>, page: HTMLElement = document.body, tried: Tried = triedOn(globalThis.location?.search ?? '')): HeistPlay {
+export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before: Element | null, again: () => void, playAs: (who?: CrewName, spot?: Spot) => void, hardness: HardnessChoice, minigames: Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isHeld' | 'isPlaying' | 'playing'>, page: HTMLElement = document.body, tried: Tried = triedOn(globalThis.location?.search ?? '')): HeistPlay {
   const label = document.createElement('label');
   label.className = 'tick';
   label.innerHTML = '<input id="heist-switch" type="checkbox" /> Heist';
@@ -316,6 +328,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let things: ThingToTake[] = [];
   /** The links' doors, and how far each is open. */
   let doors: DoorInPlay[] = [];
+  /** The links' keys, and how many hands each has reached. */
+  let keys: KeyInPlay[] = [];
+  /** The rooms the links have left dark so far: their lamps shot out. */
+  const dark = new Set<string>();
+  /** The line about a link's key given in place of the way's, in the last picture, if any. */
+  let keyLineNow: string | undefined;
   /** What a lever opens is found shut, until whoever is played comes up to it. */
   const levers = createLevers();
   /** The beats in which Mouse has gone up with the dinner. */
@@ -347,17 +365,22 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const scramble = createScramble();
   let tolls = false;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
-  let seekingRescue: ReturnType<typeof seekRescue> | undefined;
+  let seekingRescue: Generator<void, void> | undefined;
   let rescue: Rescue | undefined;
+  let isNobodyNear = false;
+  /** And if nobody can, or whoever comes is too late, how they are locked up and sprung. */
+  let locked: LockedUp | undefined;
   /** Somebody has been caught in it: how that goes, where the one who has come for them waited, and the guard who has them. */
   let asleep: readonly GuardBody[] = [];
   /** The beat in which the guard on the stairs has been met, and how long he has gone his rounds; whether he is set out, and whether a lift takes the player up past him. */
   let [metOnStairs, stairTime, isOnStairs, isLifted]: [number | undefined, number, boolean, boolean] = [undefined, 0, false, false];
-  let taken: { rescue: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
+  let taken: { caught: CrewName; rescuer: CrewName; /** His way with them. */ route: PlanRoute; rescue?: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
+  /** How much further the beat that was broken off is from the jail than from where they were caught. */
+  let onward = 0;
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   let cut: Cut | undefined;
   /** The scene done, by its beat, and whether the next of the crew is played already. */
-  let changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean }; /** The middle of a scene: somebody was caught, and the plan has another line for that. */ bend?: { nth: number; rescue: Rescue } } | undefined;
+  let changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** Somebody has been caught, and is being locked up: then who, from where, and where whoever springs them begins. */ locks?: { own: LockedUp; from: { x: number; z: number }; begins: Spot; /** Which slip of the heist it is. */ nth: number }; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean }; /** The middle of a scene: somebody was caught, and the plan has another line for that. */ bend?: { nth: number; rescue: Rescue } } | undefined;
   /** An offer has just been taken, to go deeper. */
   let hasOffered = false;
   /** How many changes there have been since the start. */
@@ -389,6 +412,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     reset();
   });
 
+  /** Nobody is locked up, or has lately been. A castle's cells go by number, and the next castle may have fewer. */
+  function emptyCells() {
+    [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
+    whispered.clear();
+    isGameShut = false;
+  }
+
   function reset(isAgain = true) {
     attempt++;
     if ((game && !game.isOver) || flown === 'flying') minigames.stop();
@@ -417,16 +447,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (plan) standForHeist(plan, castle.dressed);
     }
     castle?.ropes.clear();
-    [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
+    emptyCells();
     [metOnStairs, stairTime] = [undefined, 0];
-    whispered.clear();
-    isGameShut = false;
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     // The links' doors: shut and barred again, and solid (the castle's shut ways) until they are wholly open.
     for (const { door } of doors) castle?.shut.delete(door);
     doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
     for (const { door } of doors) castle?.shut.add(door);
+    keys = (plan?.keys ?? []).map((key) => ({ key, handed: 0 }));
+    dark.clear();
     levers.reset();
     ridden.clear();
     castle?.greatDoors.again();
@@ -737,7 +767,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       game = undefined;
     }
     // Whoever a guard has gets loose in the uproar.
-    if (taken?.phase === 'led off') setPhase(taken, 'got loose');
+    if (taken?.phase === 'locked up') {
+      prisoners.delete(taken.caught);
+      for (const { friend } of plan.beats) if (friend?.who === taken.caught) castle?.dungeon?.cells[friend.cell].door.open(1);
+    }
+    if (taken?.phase === 'led off' || taken?.phase === 'locked up') setPhase(taken, 'got loose');
     // Of those who are getting out already, too, only this one runs for it.
     if (leaving) {
       leaving.isBlown = true;
@@ -758,7 +792,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Tells the castle all of the heist's that it draws. There is one place for it, for what is left out is not drawn. */
   function showInPlay() {
-    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors });
+    if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors, keys });
   }
 
   /**
@@ -770,7 +804,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const { at: [x, y, z], out } = one.door;
       if (one.share > 0) continue;
       const [dx, dy] = [player.x - x, -player.z - y];
-      const isOnItsSide = dx * out[0] + dy * out[1] > 0;
+      // A locked one opens from either side, but only for whoever has its key, and in their own scene.
+      const key = one.door.lock === 'key' ? keyOf(one) : undefined;
+      const isOnItsSide = key ? key.handed === key.key.hands.length && key.key.hands.at(-1)!.who === playing : one.door.lock !== 'key' && dx * out[0] + dy * out[1] > 0;
       if (isOnItsSide && Math.hypot(dx, dy) <= DOOR_REACH && Math.abs(player.y - z) < 1.2) {
         one.share = Math.min(1, seconds / DOOR_OPENS);
         // A slow picture may open it wholly at once.
@@ -826,6 +862,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return isBegun;
   }
 
+  /** The links' doors that are still barred, by their places on the graph. */
+  function barredNow(): Map<number, DoorInPlay> {
+    const own = graph;
+    return new Map(!own ? [] : doors.filter(({ share }) => share === 0).flatMap((one) => {
+      const [x, y, z] = one.door.at;
+      const id = own.kind.findIndex((kind, k) => kind === 'way' && own.floor[k] === Math.round(z / 2) + 1 && Math.hypot(own.x[k] - x, own.y[k] - y) < 0.01);
+      return id < 0 ? [] : [[id, one] as const];
+    }));
+  }
+
   /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
   function throwLever(player: Player): boolean {
     const found = castle && levers.come(machinesInPlay(castle.dressed), player, cooksNow(plan!, clock) !== undefined);
@@ -847,6 +893,61 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       found.throws();
     }
     return isBegun;
+  }
+
+  /**
+   * Once the beat with a link's shot is done, its room's lamps are out, and stay out till the castle begins anew: put out
+   * where the castle keeps which of its candles are (snuffed.ts), as Bat's swoop puts them, so that the flames, the light on
+   * the stone and the guards' eyes all know.
+   */
+  function darken() {
+    if (!plan || !castle) return;
+    for (const { room, by } of plan.darks ?? []) {
+      if (clock.beat <= by || dark.has(room)) continue;
+      dark.add(room);
+      castle.snuffed.putRoom(room);
+    }
+  }
+
+  /** The key of a locked door. */
+  const keyOf = (one: DoorInPlay) => keys.find(({ key }) => plan?.doors?.[key.door] === one.door);
+
+  /**
+   * A link's key is taken by walking up to its nail, and handed on as two of its hands meet: in the scene it comes to the
+   * next of them, whichever of the two is played walks up to the other, where they were left.
+   */
+  function handKeys(player: Player) {
+    const near = (at: { x: number; y: number; z: number } | undefined, high = at?.y ?? 0) => at !== undefined && Math.hypot(at.x - player.x, at.z - player.z) <= KEY_REACH && Math.abs(high - player.y) < 1.2;
+    for (const one of keys) {
+      const { hands, at } = one.key;
+      const next = hands[one.handed];
+      if (!next || clock.beat < next.beat) continue;
+      if (one.handed === 0 ? playing === next.who && near(at, at.y - LINK_KEY.high) : (playing === hands[one.handed - 1].who && near(spots.get(next.who))) || (playing === next.who && near(spots.get(hands[one.handed - 1].who)))) {
+        one.handed++;
+        cue('right');
+      }
+    }
+  }
+
+  /** What is done with a link's key, given in place of the way's own line while it is near: "We take the key.", "So the key goes to Dog.", "We unlock the door." */
+  function keyLine(player: Player, room: string | undefined): string | undefined {
+    const isNear = (at: { x: number; z: number } | undefined) => at !== undefined && Math.hypot(at.x - player.x, at.z - player.z) <= KEY_TOLD;
+    for (const one of keys) {
+      const { hands } = one.key;
+      const next = hands[one.handed];
+      if (!next) {
+        const door = plan?.doors?.[one.key.door];
+        const isShut = doors.some((own) => own.door === door && own.share === 0);
+        if (door && isShut && playing === hands.at(-1)!.who && clock.beat === door.for && isNear({ x: door.at[0], z: -door.at[1] })) return KEY_LINES.open;
+        continue;
+      }
+      if (clock.beat !== next.beat && !(one.handed === 0 && clock.beat >= next.beat)) continue;
+      // In its room: not through its wall from the next.
+      if (one.handed === 0 && playing === next.who && room === one.key.room) return KEY_LINES.near;
+      if (one.handed > 0 && playing === next.who && isNear(spots.get(hands[one.handed - 1].who))) return KEY_LINES.near;
+      if (one.handed > 0 && playing === hands[one.handed - 1].who && isNear(spots.get(next.who))) return KEY_LINES.give(next.who);
+    }
+    return undefined;
   }
 
   /** A door once begun swings on open in every picture, through a change too, for the scene often ends as it is opened. */
@@ -916,13 +1017,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     while (!now.done && performance.now() < until) now = placing.next();
     if (!now.done) return;
     placing = undefined;
-    made = now.value;
+    // With its shots placed, a room whose lamps one shoots out for another to cross (links.ts).
+    made = graph && castle ? withDarkLink(now.value, graph, castle.dressed.lamps) : now.value;
     const { beats } = paced(made, HARDNESS[hardness.now].times);
     const isBegun = (i: number) => clock.state !== 'waiting' && i <= clock.beat;
+    const darks = made.darks?.filter(({ by }) => !isBegun(by));
     const [scene] = countdown.scenes.slice(-1);
     const given = scene === undefined ? 0 : sceneSeconds(plan, scene);
     // Leaving, the beats still to come are the ways out, which have no minigames.
-    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }) };
+    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }), ...(darks?.length ? { darks } : {}) };
     // The scenes past the guards have shields by their ways out.
     if (castle) {
       marks = marksOf(castle.dressed, plan.signs);
@@ -1032,7 +1135,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // With his dinner before him, he has his back to them.
     const watch = asked.fed && castle && isDinnerUp(machinesInPlay(castle.dressed)) ? asked.fed : asked.watch;
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
-    const isBegun = minigames.begin(watch ? (own) => evading(own, watch, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
+    const isBegun = minigames.begin(watch ? (own) => evading(own, watch, who && { who, canCome: () => rescue !== undefined || locked !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
       // However it went, the way on is open.
       standing.get(own.beat)?.open();
@@ -1048,7 +1151,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // The directions begin again from wherever in the room the player stands now.
       guiding = undefined;
       if (isTaken && rescue) ledAway(rescue);
-      else [seekingRescue, rescue] = [undefined, undefined];
+      else if (isTaken && locked) lockUp(locked);
+      else [seekingRescue, rescue, locked] = [undefined, undefined, undefined];
     }, asked.room, asked);
     if (asked.isRough) tried.count(asked.name);
     if (isBegun) hud.hide();
@@ -1057,18 +1161,24 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Begins to work out who would come for `who`, if a guard caught them in the scene that begins now. */
   function lookForRescue(who: CrewName, round: Rescue['lead']['round'], seed: number) {
-    [seekingRescue, rescue, taken, asleep] = [undefined, undefined, undefined, []];
+    [seekingRescue, rescue, locked, taken, asleep] = [undefined, undefined, undefined, undefined, []];
     const each = whereEach();
     const from = each.get(who);
     if (!graph || !castle || from === undefined) return;
     // Whoever is still in the sky can't come, nor whoever is behind bars.
     for (const one of [who, ...away, ...prisoners.keys(), ...(flight && flown === 'not yet' ? ['bat' as const] : [])]) each.delete(one);
-    seekingRescue = seekRescue(graph, castle.level, { caught: who, from, to: placesToTake(graph, castle.dungeon?.room, gatePlace(graph, castle.plan.gate), seed), others: each, round, seed });
+    const [own, { dressed, level }, broken] = [graph, castle, plan!.beats[clock.beat]];
+    seekingRescue = (function* () {
+      rescue = isNobodyNear ? undefined : yield* seekRescue(own, level, { caught: who, from, to: placesToTake(own, castle!.dungeon?.room, gatePlace(own, castle!.plan.gate), seed), others: each, round, seed });
+      // Too late, whoever came is the nearest to the cell as well.
+      const others = rescue ? new Map([[rescue.rescuer, each.get(rescue.rescuer)!]]) : each;
+      locked = yield* seekLockedUp({ graph: own, dressed, level, names: names!, marks, caught: who, from, others, round, seed, full: new Set(prisoners.values()), barred: new Set(barredNow().keys()), broken, times: HARDNESS[hardness.now].times });
+    })();
   }
 
   function forgetCapture() {
     if (taken) setGuardsInPlay(undefined);
-    [seekingRescue, rescue, taken, asleep] = [undefined, undefined, undefined, []];
+    [seekingRescue, rescue, locked, taken, asleep] = [undefined, undefined, undefined, undefined, []];
   }
 
   function setPhase(own: NonNullable<typeof taken>, phase: CaptureView['phase']) {
@@ -1078,9 +1188,72 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   function captureView(): CaptureView | undefined {
     if (!taken || !graph) return undefined;
-    const { rescue: { caught, rescuer, route }, phase, at } = taken;
+    const { caught, rescuer, route, phase, at } = taken;
     const own = (plan?.beats ?? []).flatMap((beat) => (beat.who === caught && beat.item && things.some((one) => one.isTaken && one.at === beat.item!.at) ? [beat.item.kind] : []));
     return { who: caught, rescuer, room: graph.room[route.path.at(-1)!], way: route.path, along: shareOf(graph, route, at()), phase, carrying: own };
+  }
+
+  /** He holds them up still in the picture that is cut away from. */
+  function holdStill() {
+    const guards: readonly GuardBody[] = [...(minigames.playing?.others ?? [])];
+    setGuardsInPlay({ dressed: castle!.dressed, bodies: () => guards, lightOf: () => SLEEPS_IN });
+  }
+
+  /**
+   * Whoever a guard has goes down to a cell, and the plan has its second way (lockedUp.ts): the picture goes over the plan
+   * to whoever springs them, shortly before the jail, and the beat that was broken off goes on from there.
+   */
+  function lockUp(own: LockedUp) {
+    if (!castle?.dungeon || !graph || !plan || !seen) return;
+    const { dungeon } = castle;
+    const { caught, springer, route, cell, beat } = own;
+    const [i, from] = [clock.beat, route.path[0]];
+    const isLedOff = taken !== undefined;
+    const home = taken ? taken.home : spots.get(springer);
+    const broken = plan.beats[i];
+    const barred = barredNow();
+    const on = wayOnFrom(broken, beat.friend!.node, new Set(barred.keys())) ?? broken.route;
+    onward = Math.max(0, on.length - (wayOnFrom(broken, from)?.length ?? on.length));
+    plan = withBackup(plan, i, beat, on);
+    // The guard has been through with them: a barred door that there is no way round is left open. The rest are for later beats now.
+    for (const id of [...beat.route.path, ...on.path]) {
+      const one = barred.get(id);
+      if (!one) continue;
+      one.share = 1;
+      castle.shut.delete(one.door);
+    }
+    doors.forEach((one, k) => {
+      const isShut = castle!.shut.delete(one.door);
+      one.door = plan!.doors![k];
+      if (isShut) castle!.shut.add(one.door);
+    });
+    keys.forEach((one, k) => { one.key = plan!.keys![k]; });
+    // Whatever is kept of the beats by their number.
+    const moved = (one: number) => (one >= i ? one + 1 : one);
+    slips.putIn(i);
+    const rides = [...ridden].map(moved);
+    ridden.clear();
+    for (const one of rides) ridden.add(one);
+    standing = new Map([...standing].map(([one, own]) => [moved(one), own]));
+    // Both scenes have their time already, whoever played the one before: the one broken off had it as it began, and this one has only half of its own.
+    countdown = { ...countdown, scenes: [...countdown.scenes, sceneStart(plan, i), i + 1] };
+    give(Math.max(springSeconds(beat), leastFor(beat) - Math.floor(countdown.left)));
+    [game, guiding, arrived] = [undefined, undefined, undefined];
+    // The keys that shut them in are on their hook again, whoever had them before.
+    dungeon.cells[cell].door.open(0);
+    dungeon.keys.hang();
+    prisoners.set(caught, cell);
+    seenBy.delete(caught);
+    whispered.delete(caught);
+    const { door } = dungeon.cells[cell];
+    taken = { caught, rescuer: springer, route, phase: 'led off', home, at: () => door, isComing: false };
+    if (!isLedOff) {
+      holdStill();
+      setPhase(taken, 'led off');
+    }
+    setPhase(taken, 'locked up');
+    const [first, second = first] = beat.route.path;
+    changing = { beat: i - 1, player: { ...seen, standing: true }, isOn: false, isSeen: true, locks: { own, from: { x: graph.x[from], z: -graph.y[from] }, begins: spotAt(first, second, true), nth: slips.now() } };
   }
 
   /** One of the crew is caught, and led off: the plan has another line for that, whose it is that comes for them, some way behind. */
@@ -1088,12 +1261,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!castle || !graph || !plan) return;
     const [first, second] = own.lead.way;
     const start = { ...first, yaw: Math.atan2(first.x - second.x, first.z - second.z) };
-    taken = { rescue: own, phase: 'led off', home: spots.get(own.rescuer), at: () => first, isComing: true };
+    taken = { caught: own.caught, rescuer: own.rescuer, route: own.route, rescue: own, phase: 'led off', home: spots.get(own.rescuer), at: () => first, isComing: true };
     spots.set(own.rescuer, start);
-    // He holds them up still in the picture that is cut away from.
-    const { dressed } = castle;
-    const guards: readonly GuardBody[] = [...(minigames.playing?.others ?? [])];
-    setGuardsInPlay({ dressed, bodies: () => guards, lightOf: () => SLEEPS_IN });
+    holdStill();
     if (seen) changing = { beat: clock.beat, player: seen, isOn: false, bend: { nth: slips.now(), rescue: own } };
     setPhase(taken, 'led off');
   }
@@ -1106,8 +1276,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Whoever comes is played now. Until the cut to them is over all of it is held still, as it will begin. */
   function comeUpBehind(own: NonNullable<typeof taken>) {
-    if (!castle || !graph || !plan) return;
-    const { caught, lead } = own.rescue;
+    const coming = own.rescue;
+    if (!castle || !graph || !plan || !coming) return;
+    const { caught, lead } = coming;
     own.isComing = false;
     const hung = spots.get(caught);
     if (hung) spots.set(caught, { ...hung, y: castle.level.surfaceBelow(hung.x, hung.z, hung.y, hung.y - 1) ?? hung.y });
@@ -1119,16 +1290,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const caughtAt = spots.get(caught);
     /** How much further the beat's way is from a spot than from where they were caught. */
     const further = (at: { x: number; y: number; z: number }) => Math.max(0, (wayOn(beat, at)?.length ?? 0) - (wayOn(beat, caughtAt ?? at)?.length ?? 0));
-    give(rescueSeconds(own.rescue));
+    give(rescueSeconds(coming));
     minigames.hold((open) => {
-      laid = bonking(open, lead, caught, own.rescue.rescuer);
+      laid = bonking(open, lead, caught, coming.rescuer, () => locked !== undefined);
       own.at = () => laid!.run.guard;
       return laid;
     }, ({ seconds: took }) => {
       scene.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + took };
       const { isFreed, friend, guard } = laid!.run;
-      if (isFreed) give(rescuedSeconds(own.rescue, took, further(friend)));
+      if (!isFreed && locked) return lockUp(locked);
+      if (isFreed) give(rescuedSeconds(coming, took, further(friend)));
       else countdown = loseTime(countdown, RESCUE.missed);
       backTo(own, { x: friend.x, y: castle!.level.surfaceBelow(friend.x, friend.z, friend.y + 0.2, friend.y - 0.6) ?? guard.y, z: friend.z });
       // He sleeps where he fell. Whoever got loose has left theirs behind.
@@ -1143,12 +1315,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The way on for a beat from a spot: to where it ends, with the last steps to its thing, as before. */
   function wayOn(beat: Beat, at: { x: number; y: number; z: number }): PlanRoute | undefined {
     const from = placeOf(at);
-    const way = graph && from !== undefined ? routeTo(graph, from, [beat.route.path.at(-1)!]) : undefined;
+    return from === undefined ? undefined : wayOnFrom(beat, from);
+  }
+  function wayOnFrom(beat: Beat, from: number, avoid?: ReadonlySet<number>): PlanRoute | undefined {
+    const way = graph ? routeTo(graph, from, [beat.route.path.at(-1)!], avoid) : undefined;
     return way && { ...way, length: way.length + beat.route.length - pathLength(graph!, beat.route.path) };
   }
 
   /** Free again, they go on with their own beat from there, and the picture cuts back to them. */
-  function backTo({ rescue: { caught } }: NonNullable<typeof taken>, at: { x: number; y: number; z: number }) {
+  function backTo({ caught }: NonNullable<typeof taken>, at: { x: number; y: number; z: number }) {
     if (!plan || !graph) return;
     const beat = plan.beats[clock.beat];
     const route = wayOn(beat, at) ?? beat.route;
@@ -1161,8 +1336,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Whoever came goes back to where they waited, once the player is gone from there: their own next scene begins where the plan has them. */
   function goHome(player?: Player) {
-    if (!taken || taken.phase === 'led off' || cut || playing === taken.rescue.rescuer) return;
-    const { rescue: { rescuer }, home } = taken;
+    if (!taken || taken.phase === 'led off' || taken.phase === 'locked up' || cut || playing === taken.rescuer) return;
+    const { rescuer, home } = taken;
     const at = spots.get(rescuer);
     if (home && at && player && Math.hypot(at.x - player.x, at.z - player.z) < OUT_OF_THE_WAY && Math.abs(at.y - player.y) < 1) return;
     if (home) spots.set(rescuer, home);
@@ -1299,12 +1474,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [game, flown, flight, seekingFlight] = [undefined, 'not yet', undefined, undefined];
     if (playing) playAs();
     forgetCapture();
+    emptyCells();
     [seeking, openingClimb] = [undefined, undefined];
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     gone = 'not yet';
     [seekingRide, graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     for (const { door } of doors) castle?.shut.delete(door);
-    doors = [];
+    [doors, keys] = [[], []];
+    dark.clear();
     levers.reset();
     ridden.clear();
     takeDown('heist', undefined);
@@ -1359,6 +1536,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get names() { return names; },
     // As the castle draws them: what it was never told of is not there for a check either.
     get doors() { return (castle && heistInPlay(castle.dressed)?.doors) ?? []; },
+    get keys() { return keys; },
+    get dark() { return dark; },
+    get keyLine() { return keyLineNow; },
+    get playing() { return playing; },
     get taken() { return held(); },
     get room() { return here; },
     get stage() { return guiding?.words; },
@@ -1401,13 +1582,22 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { item } = plan.beats[beat];
         const how = leaving ? 'left' : 'crown';
         // The plan as it was before they turned back, with what they never got to.
-        const beats = [...plan.beats, ...(made?.beats.slice(plan.beats.filter(({ kind }) => kind !== 'out').length) ?? [])];
+        const beats = [...plan.beats, ...(made?.beats.slice(plan.beats.filter(({ kind, isBackup }) => kind !== 'out' && !isBackup).length) ?? [])];
         return {
           from: playing, side: 'right', isLate: false, kind: choice !== 'moment' ? choice : 'iris',
           thing: leaving ? undefined : item && things.find((one) => one.at === item.at),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayWords(who) })),
           progress: progressOf({ ...plan, beats }, plan.beats.length, graph, standsAt, extent, {}),
           words: [how === 'crown' ? CROWNED : endingHeadline(held(), false, leaving?.round ?? 1, leaving?.rounds ?? 1, sprung()), homeWords(how, held().length + (sprung() ? 1 : 0), plan.seed, slips.count > 0)],
+        };
+      }
+      if (changing.locks) {
+        const { own: { caught, springer, cell }, from, begins, nth } = changing.locks;
+        const { door } = castle!.dungeon!.cells[cell];
+        return {
+          from: playing, to: springer, side: 'right', isLate: countdown.left < HURRIED, before: changes, kind: choice !== 'moment' ? choice : 'wipe', isSeen: true, tellsTheWay: true,
+          progress: progressOf(plan, beat + 1, graph, (who) => (who === springer ? begins : standsAt(who)), extent, undefined, { isSeen: true, caught: { who: caught, at: from, to: door, isNew: true } }),
+          words: [caughtWords(caught), backupWords(plan.seed, nth) ?? goalOf(plan, beat + 1, names).words],
         };
       }
       if (!changing.isOffer && !changing.isFlown && beat >= 0) gather(beat + 1, player);
@@ -1450,7 +1640,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     goOn() {
       // Seen to come out, they are where that has left them.
       if (freed) spots.set(freed.who, freed.to);
-      if (freed && castle?.dungeon) castle.dungeon.things.isGone = true;
+      if (freed && castle?.dungeon && freed.who === plan?.friend) castle.dungeon.things.isGone = true;
       if (!changing || changing.isOn || !plan || !seen) return;
       changing.isOn = true;
       if (changing.bend) {
@@ -1463,6 +1653,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (changing.isOffer || changing.isFlown) return;
+      if (changing.locks) {
+        const { own: { caught, springer, cell }, begins } = changing.locks;
+        setGuardsInPlay(undefined);
+        spots.set(caught, atTheBars(castle!.dungeon!, cell, castle!.level));
+        spots.set(springer, begins);
+        playing = springer;
+        playAs(springer, begins);
+        met.add(springer);
+        return;
+      }
       const { who } = plan.beats[changing.beat + 1];
       const at = spots.get(who);
       if (at) spots.set(who, { ...at, yaw: wayFrom(who, changing.beat + 1) });
@@ -1491,6 +1691,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get asleep() { return asleep; },
     get onLanding() { return !leaving ? plan?.beats[clock.beat]?.onStairs?.watch.guards[0].posts[0] : undefined; },
     get capture() { return captureView(); },
+    get isNobodyNear() { return isNobodyNear; },
+    set isNobodyNear(next) { isNobodyNear = next; },
     get offer() { return offer?.words; },
     opens() { if (changing) changing.isOpening = true; },
     answer(way) {
@@ -1620,7 +1822,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors);
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors, clearOf(castle.dressed));
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (made) made = withLift(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed, castle.level);
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph, { seen: tried.seen(), wants: tried.wants });
@@ -1666,7 +1868,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           const until = performance.now() + share;
           let sought = seekingRescue.next();
           while (!sought.done && performance.now() < until) sought = seekingRescue.next();
-          if (sought.done) [seekingRescue, rescue] = [undefined, sought.value];
+          if (sought.done) seekingRescue = undefined;
         }
         // While the picture cuts to whoever comes, it waits.
         // The scramble begins with the picture after the one it is blown in.
@@ -1688,7 +1890,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isToFly() && !cut && before === undefined && clock.state === 'waiting') return flyIn(false);
       // A cut waits for the page to copy the picture, then plays: the clock and the guide wait for it too.
       if (cut) {
-        const isBack = cut.to === taken?.rescue.caught && playing !== undefined;
+        const isBack = cut.to === taken?.caught && playing !== undefined;
         if (!cut.isTry && !isBack && clock.state !== 'done') toSay = meanwhile(cut.to);
         hud.show(plan, clock, held(), clock.state === 'running' && !cut.isTry ? { words: isBack ? (cut.to === 'fox' ? 'Back to me…' : `Back to ${NAMES[cut.to]}…`) : `Meanwhile, ${NAMES[cut.to]}…`, mood: 'go', arrived: arrived?.words } : guiding && { words: guiding.words, mood: guiding.mood }, clock.state === 'waiting' && !cut.isTry ? `Meanwhile, ${NAMES[cut.to]}…` : before, ending());
         return;
@@ -1755,6 +1957,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (!game!.isOver) return;
         }
         if (playing === 'mouse' && goIn(player)) return;
+        handKeys(player);
         openDoors(player, seconds);
         if (throwLever(player)) return;
         if (goUp(player)) return;
@@ -1773,13 +1976,22 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (isFree) {
             freed = comingOut(dungeon, beat.friend, castle.level);
             prisoners.delete(beat.friend.who);
+            if (beat.isBackup && taken) {
+              give(onwardSeconds(onward));
+              setPhase(taken, 'sprung');
+            }
           }
         }
         // A thing is taken by walking up to it.
         const thing = beat.item && things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
         // The countdown, not the running total, blows the plan.
-        clock = tick(plan, clock, seconds, !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: doors.some(({ door, share, isHeld }) => door.by === clock.beat && share > 0 && !isHeld), isGameOver: game?.beat === clock.beat && game.isOver, isFree }), Infinity);
+        // A beat in which a link's key comes to somebody is done only once it has.
+        const handed = keys.find(({ key }) => key.hands.some(({ beat: own }) => own === clock.beat))?.handed;
+        const isDone = !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: doors.some(({ door, share, isHeld }) => door.by === clock.beat && share > 0 && !isHeld), handed, isGameOver: game?.beat === clock.beat && game.isOver, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
+        clock = tick(plan, clock, seconds, isDone, Infinity);
+        // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
+        darken();
         // Not in the picture a beat ends in: the next scene's time is added once the player is in it, where they see it added.
         if (clock.beat === beatBefore) count(seconds);
       }
@@ -1842,7 +2054,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
       // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
       const lineAtDoor = clock.state !== 'running' || leaving?.isBlown ? undefined : doors.flatMap(({ door, share }) => {
-        if (door.by !== clock.beat || share > 0) return [];
+        if (door.by !== clock.beat || share > 0 || door.lock === 'key') return [];
         return door.isMouses && playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [DOOR_LINES.near] : [];
       })[0];
       // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
@@ -1850,7 +2062,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const isToPull = !leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
       const atLift = !leaving && clock.state === 'running' && plan.beats[clock.beat] ? lineAtLift(plan.beats[clock.beat], castle.dressed, room, player) : undefined;
       const atClock = !leaving && clock.state === 'running' && plan.beats[clock.beat] ? lineAtClock(plan.beats[clock.beat], room, player) : undefined;
-      const near = lineAtDoor ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+      // And near a link's key, what is done with it.
+      const keyWords = clock.state === 'running' && !leaving ? keyLine(player, room) : undefined;
+      keyLineNow = keyWords;
+      const near = keyWords ?? lineAtDoor ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
       const words = guiding && (near ?? guiding.words);
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
       if (shown) toSay = guided(shown, near ?? shown.words, player.y);
@@ -1874,6 +2089,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // A door to unbar is reached on its barred side, close enough to lift the bar.
       const door = beat.kind === 'unbar' ? doors.find(({ door: own }) => own.by === i)?.door : undefined;
       if (door) return { x: door.at[0] + door.out[0] * DOOR_REACH * 0.6, y, z: -(door.at[1] + door.out[1] * DOOR_REACH * 0.6) };
+      // Where a link's key is to be had next in this beat: under its nail, or where the one who has it, or the one it goes
+      // to, was left. Once it has come to them, the beat's own end.
+      const one = beat.hand !== undefined ? keys.find(({ key: own }) => own.hands.some(({ beat: at }) => at === i)) : undefined;
+      if (one && one.handed < beat.hand!) {
+        const { hands, at, facing } = one.key;
+        if (one.handed === 0) return { x: at.x + facing[0] * 0.5, y: at.y - LINK_KEY.high, z: at.z - facing[1] * 0.5 };
+        const [holder, next] = [hands[one.handed - 1].who, hands[one.handed].who];
+        const spot = spots.get(beat.who === next ? holder : next);
+        if (spot) return { x: spot.x, y: spot.y, z: spot.z };
+      }
       return stand ? { x: stand.x, y, z: -stand.y } : { x: graph.x[end], y, z: -graph.y[end] };
     },
   };
