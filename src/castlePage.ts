@@ -1,6 +1,6 @@
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
-import { NAMES } from './heist/crewNames';
+import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
 import { setStrongroomInPlay } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
@@ -1054,7 +1054,7 @@ function walkAndDraw(now: number) {
       cutCopied = cutView.capture(canvas);
       endSceneCut();
       heistPlay.beginCut();
-      cutView.play(cut.kind, NAMES[cut.to], cut.side);
+      cutView.play(cut.kind, labelOf(cut.to), cut.side);
     } else if (sceneCut) {
       cutCopied = cutView.capture(canvas);
       cutView.play(sceneCut.kind, sceneCut.name, sceneCut.side);

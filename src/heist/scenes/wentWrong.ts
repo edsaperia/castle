@@ -21,11 +21,11 @@ export const justSoWords = (seed = 0, hasSlipped = false): string => (hasSlipped
 
 /** Of the first slip in a heist, and of the second: by the castle's seed, so that a castle tells it the same way twice. */
 const BACKUPS: readonly (readonly string[])[] = [
-  ['Luckily, Fox has a backup plan.', 'Luckily, there was another line under that one.', 'Which is why Fox always draws two plans.', 'I did wonder about that.'],
-  ['Luckily, there is a backup to the backup.', 'No matter. Fox had thought of that.', 'And that is what the pencil is for.', 'That wasn’t in the plan. This is.'],
+  ['Luckily, old fox has a backup plan.', 'Luckily, there was another line under that one.', 'Which is why old fox always draws two plans.', 'I did wonder about that.'],
+  ['Luckily, there is a backup to the backup.', 'No matter. Old fox had thought of that.', 'And that is what the pencil is for.', 'That wasn’t in the plan. This is.'],
 ];
 /** The third is said with a sigh; after that there is nothing left to say, and it is only drawn. */
-const SIGHS: readonly string[] = ['Yes, well. Luckily, Fox has a backup plan.', 'Luckily… oh, never mind. Like this.'];
+const SIGHS: readonly string[] = ['Yes, well. Luckily, old fox has a backup plan.', 'Luckily… oh, never mind. Like this.'];
 
 /** What is said of the `nth` slip of a heist, from 1; nothing after the third. */
 export function backupWords(seed: number, nth: number): string | undefined {
@@ -46,7 +46,7 @@ export function slipWords(why: 'missed' | 'seen' | 'loud' | 'passed', game?: str
 }
 const [SEEN, HEARD, WRONG, WITHOUT] = ['A guard saw us.', 'Somebody heard us.', 'That went wrong.', 'We went on without it.'];
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
-/** The slip and its backup, as one line: "The shot went wrong. Luckily, Fox has a backup plan." */
+/** The slip and its backup, as one line: "The shot went wrong. Luckily, old fox has a backup plan." */
 export const slippedWords = (why: Parameters<typeof slipWords>[0], game: string | undefined, backup: string): string => `${slipWords(why, game)} ${backup}`;
 
 /** Every line there is here, for whoever records them. */

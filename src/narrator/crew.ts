@@ -1,8 +1,8 @@
 // What each of the crew says for themselves, in their own voice: a few short lines. A line of the heist that quotes one of
-// them ("“Psst! In here!” whispers Mouse.") is theirs to say, and not Fox's. Each is one recording, whole.
+// them ("“Psst! In here!” whispers the mouse.") is theirs to say, and not Fox's. Each is one recording, whole.
 import type { CrewName } from '../heist/ask';
 import { CREW_NAMES } from '../heist/ask';
-import { NAMES } from '../heist/crewNames';
+import { the } from '../heist/crewNames';
 import { THANKS, WHISPERS } from '../heist/friend';
 
 /**
@@ -46,7 +46,7 @@ const OWN: Readonly<Record<CrewName, Readonly<Record<Moment, readonly string[]>>
   },
   dachshund: {
     table: ['I’ve dug us a way in. You’re welcome.'],
-    first: ['Right! Mind out! Dog coming through!'],
+    first: ['Right! Mind out! Coming through!'],
     taken: ['Got it! Ha!', 'That’s mine, that is.', 'Finders keepers!'],
     'oh no': ['It started it!', 'That was like that.'],
     caught: ['Oi! Put me down!'],
@@ -61,13 +61,13 @@ export interface Own { readonly who: CrewName; readonly line: string }
 /** What one of them says at a moment, the `turn`th time, as the heist writes it down: a quotation. */
 export function ownLine(who: CrewName, moment: Moment, turn = 0): string {
   const lines = OWN[who][moment];
-  return `“${lines[turn % lines.length]}” says ${NAMES[who]}.`;
+  return `“${lines[turn % lines.length]}” says ${the(who)}.`;
 }
 
 /** Whose words a line is made of, if it quotes somebody: Fox says "I" of himself. */
 export function quoted(line: string): Own | undefined {
-  const [, said, name] = line.match(/^“(.+)” (?:says|whispers) (\w+)\.$/) ?? line.match(/^“(.+)” (I) (?:say|whisper)\.$/) ?? [];
-  const who = CREW_NAMES.find((one) => NAMES[one] === (name === 'I' ? NAMES.fox : name));
+  const [, said, name] = line.match(/^“(.+)” (?:says|whispers) ([\w ]+)\.$/) ?? line.match(/^“(.+)” (I) (?:say|whisper)\.$/) ?? [];
+  const who = CREW_NAMES.find((one) => the(one) === (name === 'I' ? the('fox') : name));
   return said && who ? { who, line: said.replace(/,$/, '.') } : undefined;
 }
 

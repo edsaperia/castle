@@ -113,7 +113,7 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
     game: { name: 'cogs', round: works.round, seed: works.seed, room: shaft.id, laid, isRough: true, from: { ...bench.stand, within: NEAR, isAnyWay: true } },
     needs: [], leaves: [LIFT_GOES], slower: {}, words: 'Up to the star clock at the head of the stairs, and set it going, for it drives the lift.',
     stages: linesAlong(guide, route, kindOf('mend').act(guide.names.get(shaft.id)!, undefined)).map(({ room, words }) => ({ room, words })), named: { rooms: route.through, landmark: 'the star clock' },
-    links: [{ words: liftWords('mouse', rider.who), for: rider.who, kind: 'lift', beat: rides + 1, at: { x, y, z } }],
+    links: [{ words: liftWords('mouse', rider.who, plan.seed + rides), for: rider.who, kind: 'lift', beat: rides + 1, at: { x, y, z } }],
   };
 
   const later = (i: number) => (i >= at ? i + 1 : i);

@@ -53,7 +53,7 @@ describe('what is said of a slip', () => {
     expect(everyLastLine()).toEqual(expect.arrayContaining(everyLineWrong()));
   });
   it('says first what went wrong, so that the backup is for something (#366)', () => {
-    expect(slippedWords('missed', 'The shot', 'Luckily, Fox has a backup plan.')).toBe('The shot went wrong. Luckily, Fox has a backup plan.');
+    expect(slippedWords('missed', 'The shot', 'Luckily, old fox has a backup plan.')).toBe('The shot went wrong. Luckily, old fox has a backup plan.');
     expect(slipWords('passed', 'The steady paw')).toBe('We never did the steady paw.');
     expect([slipWords('seen', 'Past the guards'), slipWords('loud', 'The shot')]).toEqual(['A guard saw us.', 'Somebody heard us.']);
     // A minigame not called "The …" is not named.
@@ -65,7 +65,7 @@ describe('what is said of a slip', () => {
     const said = (more: object) => doneWords({ beats: [beat(more)] } as unknown as Plan, 0, new Map(), true, 'Luckily.');
     expect(said({ item: { kind: 'Crown' } })).toBe('Luckily.');
     expect(said({})).toBe('Luckily.');
-    expect(said({ friend: { who: 'mouse' } })).toBe('Mouse is with us.');
+    expect(said({ friend: { who: 'mouse' } })).toBe('Our mouse is with us.');
     expect(said({ links: [{ words: 'The door is open.' }] })).toBe('The door is open.');
   });
 });

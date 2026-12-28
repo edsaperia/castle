@@ -37,8 +37,8 @@ function beatOf({ room, beat, beats }: AskedPlace): number {
   return beats.indexOf(beat);
 }
 
-export const TOGETHER_TASK = 'On a roof over the river, Mouse puts the crossbow together, and Dog winds it.';
-export const SHOT_TASK = 'From the roof, Fox shoots the umbrella across the river with the line behind it: our way home.';
+export const TOGETHER_TASK = 'On a roof over the river, our mouse puts the crossbow together, and the dog winds it.';
+export const SHOT_TASK = 'From the roof, old fox shoots the umbrella across the river with the line behind it: our way home.';
 
 /** Mouse's: put together. The lock's round 2 whatever is asked (fit/crossbow/puzzle.ts): `asked.round` is the shot's. */
 export const longShotTogether: Pick<HeistGame, 'place'> = {

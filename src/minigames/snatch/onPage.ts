@@ -104,6 +104,6 @@ export const snatch: Minigame = {
     const { dungeon } = castle;
     // By itself, in whichever cell there is air for it.
     const own = dungeon?.cells.map((_, i) => snatchIn(castle, (i + seed) % dungeon.cells.length, round, seed)).find((one) => one);
-    return own && snatching(own, dungeon!, 'Dog', 'dachshund');
+    return own && snatching(own, dungeon!, 'our dog', 'dachshund');
   },
 };

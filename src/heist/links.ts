@@ -16,7 +16,8 @@ import { metres } from '../scale';
 import { mouseDoorAside, ownLeavesAt } from '../castle/ownLeaves';
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Level } from '../player/level';
-import { NAMES } from './crewNames';
+import { doer, doing, doneTo, everyForm, our, spokenOf } from './crewNames';
+import { CREW_NAMES } from './ask';
 import { BREAK, breakWords, everyBreakLine, findBreak, gameOf, parOf, type Break } from './dogBreaks';
 import { kindOf } from './beats';
 import { everyShiftLine, mayHaveDogsWork } from './dogsPlace';
@@ -113,44 +114,34 @@ export function doorOf(graph: NavGraph, { way, from, to, opening }: Omit<Crossin
   return { at: [x, y, graph.height[way]], out, half: width / 2, high: top, thick: LINK_DOOR.thick, room: to, other: from, by, for: need };
 }
 
-/** Who is named, in the words that are said aloud: Fox tells it, so Fox is "I" (Ed, 2026-12-27). */
-const named = (who: Beat['who']) => (who === 'fox' ? 'I' : NAMES[who]);
-
-/** Who is named as the one something is done to or for: Fox, telling it, is "me". */
-const namedAfter = (who: Beat['who']) => (who === 'fox' ? 'me' : NAMES[who]);
-
-/** What the one who unbars it does, for a goal: "unbars a door, so that Dog can come through". The plan shows where. */
-export const doorDoes = (forWho: Beat['who']): string => `unbars a door, so that ${named(forWho)} can come through`;
-/** What the one who takes a key does: "takes a key, so that Dog can open a door". */
-export const keyDoes = (forWho: Beat['who']): string => `takes a key, so that ${named(forWho)} can open a door`;
-/** What the one who brings it does: "brings Dog the key", "brings me the key". */
-export const passDoes = (forWho: Beat['who']): string => `brings ${namedAfter(forWho)} the key`;
-/** What the one who shoots out a room's lamps does: "shoots out the lamps, so that Bat can cross unseen". */
-export const darkDoes = (forWho: Beat['who']): string => `shoots out the lamps, so that ${named(forWho)} can cross unseen`;
-/**
- * What the one who opens a window from inside does: "opens a window, so that Bat can come in". One telling for now: more,
- * so that it is not the same in every heist, come through the voices' one place for how Fox names the crew (#226), and
- * `told` on the window chooses among them.
- */
-const WINDOW_TELLINGS: readonly ((forWho: Beat['who']) => string)[] = [(forWho) => `opens a window, so that ${named(forWho)} can come in`];
+// What each of these does is told with the crew marked in it, for `spokenOf` to say how each is spoken of (crewNames.ts).
+/** What the one who unbars it does, for a goal: "unbars a door, so that our dog can come through". The plan shows where. */
+export const doorDoes = (forWho: Beat['who']): string => `unbars a door, so that ${doer(forWho)} can come through`;
+/** What the one who takes a key does: "takes a key, so that our dog can open a door". */
+export const keyDoes = (forWho: Beat['who']): string => `takes a key, so that ${doer(forWho)} can open a door`;
+/** What the one who brings it does: "brings our dog the key", "brings me the key". */
+export const passDoes = (forWho: Beat['who']): string => `brings ${doneTo(forWho)} the key`;
+/** What the one who shoots out a room's lamps does: "shoots out the lamps, so that our bat can cross unseen". */
+export const darkDoes = (forWho: Beat['who']): string => `shoots out the lamps, so that ${doer(forWho)} can cross unseen`;
+/** What the one who opens a window from inside does: "opens a window, so that our bat can come in". `told` on the window chooses, so that it is not the same in every heist. */
+const WINDOW_TELLINGS: readonly ((forWho: Beat['who']) => string)[] = [
+  (forWho) => `opens a window, so that ${doer(forWho)} can come in`, (forWho) => `lets ${doneTo(forWho)} in at a window`, (forWho) => `opens a window for ${doneTo(forWho)}`,
+];
 export const windowDoes = (forWho: Beat['who'], told = 0): string => WINDOW_TELLINGS[told % WINDOW_TELLINGS.length](forWho);
 
-/** What one of the crew does, as a sentence: "Mouse unbars a door, so that I can come through."; for Fox, "I unbar ...". */
-function sentence(by: Beat['who'], does: string): string {
-  const [verb, ...rest] = does.split(' ');
-  return by === 'fox' ? `I ${[verb.replace(/s$/, ''), ...rest].join(' ')}.` : `${NAMES[by]} ${does}.`;
-}
+/** What one of the crew does, as a sentence, spoken of as at this turn: "The mouse unbars a door, so that I can come through."; for Fox, "I unbar ...". */
+const sentence = (by: Beat['who'], does: string, turn: number): string => spokenOf(`${doing(by, does)}.`, turn);
 
-/** The link in one short sentence: "I unbar a door, so that Dog can come through.", "Mouse unbars a door, so that I can come through." */
-export const doorWords = (by: Beat['who'], forWho: Beat['who']): string => sentence(by, doorDoes(forWho));
-/** "Mouse takes a key, so that Dog can open a door." */
-export const keyWords = (by: Beat['who'], forWho: Beat['who']): string => sentence(by, keyDoes(forWho));
-/** "Bat brings Dog the key.", "I bring Dog the key." */
-export const passWords = (by: Beat['who'], forWho: Beat['who']): string => sentence(by, passDoes(forWho));
-/** "I shoot out the lamps, so that Bat can cross unseen." */
-export const darkWords = (by: Beat['who'], forWho: Beat['who']): string => sentence(by, darkDoes(forWho));
-/** "Dog opens a window, so that Bat can come in.", "I open a window, so that Bat can come in." */
-export const windowWords = (by: Beat['who'], forWho: Beat['who'], seed = 0): string => sentence(by, windowDoes(forWho, seed));
+/** The link in one short sentence: "I unbar a door, so that the dog can come through.", "Our mouse unbars a door, so that I can come through." */
+export const doorWords = (by: Beat['who'], forWho: Beat['who'], turn = 0): string => sentence(by, doorDoes(forWho), turn);
+/** "The mouse takes a key, so that our dog can open a door." */
+export const keyWords = (by: Beat['who'], forWho: Beat['who'], turn = 0): string => sentence(by, keyDoes(forWho), turn);
+/** "The bat brings our dog the key.", "I bring the dog the key." */
+export const passWords = (by: Beat['who'], forWho: Beat['who'], turn = 0): string => sentence(by, passDoes(forWho), turn);
+/** "I shoot out the lamps, so that the bat can cross unseen." */
+export const darkWords = (by: Beat['who'], forWho: Beat['who'], turn = 0): string => sentence(by, darkDoes(forWho), turn);
+/** "The dog opens a window, so that our bat can come in.", "I open a window, so that the bat can come in." */
+export const windowWords = (by: Beat['who'], forWho: Beat['who'], told = 0, turn = 0): string => sentence(by, windowDoes(forWho, told), turn);
 
 /** What is said near the door, in place of the way's own line. Once it is open, the change says the link's own words (scenes/words.ts). */
 export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the tiny door in the big one.' } as const;
@@ -161,17 +152,17 @@ export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the tiny 
 export const doorLine = (beyond: NamedRoom | undefined): string => (beyond ? `We unbar the door to ${called(beyond).replace(/ (on|under) the .*$/, '')}.` : DOOR_LINES.near);
 /**
  * And near a key, near whoever it goes to with it, and near its door with it: told, as Fox tells the plan, and ordering
- * nobody (#335): "We take the key.", "So the key goes to Dog.", "We unlock the door."
+ * nobody (#335): "We take the key.", "So the key goes to our dog.", "We unlock the door."
  */
 /** And by the window to open, in its room, told as the door's is. */
 export const WINDOW_LINES = { near: 'We open the window.' } as const;
-export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes to me.' : `So the key goes to ${NAMES[to]}.`), open: 'We unlock the door.' } as const;
+export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => (to === 'fox' ? 'So the key comes to me.' : `So the key goes to ${our(to)}.`), open: 'We unlock the door.' } as const;
 
 /** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
 export function everyLinkLine(): string[] {
-  const crew = Object.keys(NAMES) as Beat['who'][];
-  const each = (words: (by: Beat['who'], other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).map((other) => words(by, other)));
-  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), ...WINDOW_TELLINGS.flatMap((_, told) => each((by, other) => windowWords(by, other, told))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
+  const crew = CREW_NAMES;
+  const each = (does: (other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).flatMap((other) => everyForm(`${doing(by, does(other))}.`)));
+  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...WINDOW_TELLINGS.flatMap((_, told) => each((other) => windowDoes(other, told))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
@@ -316,7 +307,7 @@ export function withBroken(linked: Plan, { graph, storeys }: Pick<Guide, 'graph'
   const door: LinkDoor = { ...doorOf(graph, { way, from, to, opening }, by, need), half: wide / 2, high: laid.place.arch.top, lock: 'ram' };
   const fact = doorFact(door);
   const forWho = linked.beats[need].who;
-  const link: PlanLink = { words: breakWords(forWho, laid.shut), for: forWho, kind: 'door', beat: need, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
+  const link: PlanLink = { words: breakWords(forWho, laid.shut, linked.seed + need), for: forWho, kind: 'door', beat: need, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
     if (i === by) return { ...beat, links: [...(beat.links ?? []), link], leaves: [...beat.leaves, fact] };
     if (i === need) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: BREAK.slower } };
@@ -348,7 +339,7 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors, castle?: RamCa
   }
   if (isTooFar(linked, plan, guide)) return plan;
   const fact = doorFact(door);
-  const link: PlanLink = { words: doorWords(linked.beats[door.by].who, linked.beats[door.for].who), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
+  const link: PlanLink = { words: doorWords(linked.beats[door.by].who, linked.beats[door.for].who, plan.seed + door.for), for: linked.beats[door.for].who, kind: 'door', beat: door.for, at: { x: door.at[0], y: door.at[2], z: -door.at[1] } };
   const beats = linked.beats.map((beat, i): Beat => {
     if (i === door!.by) return { ...beat, links: [...(beat.links ?? []), link], leaves: [...beat.leaves, fact] };
     if (i === door!.for) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: LINK_DOOR.slower } };
@@ -621,8 +612,8 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
           if (!courier && !on) return undefined;
           const route = on ? joined(graph, sent.route.path, on.path) : sent.route;
           if (route.length > LINK_KEY.longest) return undefined;
-          added.push(linkBeat(guide, 'key', taker, on ? meetsIn : where.room, route, other, on ? `take the key to ${NAMES[other.who]}` : 'take the key',
-            on ? `On to ${keyRoom} for the key, and with it to ${NAMES[other.who]}.` : `On to ${keyRoom}: take the key by its door.`));
+          added.push(linkBeat(guide, 'key', taker, on ? meetsIn : where.room, route, other, on ? `take the key to ${our(other.who)}` : 'take the key',
+            on ? `On to ${keyRoom} for the key, and with it to ${our(other.who)}.` : `On to ${keyRoom}: take the key by its door.`));
           added[0].hand = on ? 2 : 1;
         }
         // Brought on by a beat of its own: Bat's, or the taker's after a beat that took it on the way.
@@ -636,8 +627,8 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
           if ((bringer !== taker && !first) || !then) return undefined;
           const route = first ? joined(graph, first.path, then.path) : then;
           if (route.path.length < 2 || route.length > LINK_KEY.longest) return undefined;
-          const pass = linkBeat(guide, 'pass', bringer, meetsIn, route, other, `bring ${NAMES[other.who]} the key`,
-            bringer === taker ? `On to ${NAMES[other.who]} with the key.` : `On to ${NAMES[taker]} for the key, and with it to ${NAMES[other.who]}.`);
+          const pass = linkBeat(guide, 'pass', bringer, meetsIn, route, other, `bring ${our(other.who)} the key`,
+            bringer === taker ? `On to ${our(other.who)} with the key.` : `On to ${our(taker)} for the key, and with it to ${our(other.who)}.`);
           pass.hand = courier ? 3 : 2;
           added.push(pass);
         }
@@ -669,8 +660,8 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
       const key: LinkKey = { ...where.key, room: where.room, hands, door: (linked.doors ?? []).length };
       const fact = `key ${doorFact(door)}`;
       const at = { x: door.at[0], y: door.at[2], z: -door.at[1] };
-      const takeLink: PlanLink = { words: keyWords(taker, other.who), for: other.who, kind: 'key', beat: needAt, at };
-      const passLink: PlanLink | undefined = bringer ? { words: passWords(bringer, other.who), for: other.who, kind: 'key', beat: needAt, at } : undefined;
+      const takeLink: PlanLink = { words: keyWords(taker, other.who, plan.seed + needAt), for: other.who, kind: 'key', beat: needAt, at };
+      const passLink: PlanLink | undefined = bringer ? { words: passWords(bringer, other.who, plan.seed + needAt + 1), for: other.who, kind: 'key', beat: needAt, at } : undefined;
       const beats = linked.beats.map((beat, i): Beat => {
         if (i === hands[0].beat && i !== needAt - 1) return { ...beat, links: [...(beat.links ?? []), takeLink] };
         if (i === needAt - 1) return { ...beat, links: [...(beat.links ?? []), ...(i === hands[0].beat ? [takeLink] : []), ...(passLink ? [passLink] : [])], leaves: [...beat.leaves, fact] };
@@ -776,12 +767,12 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   if (!best) return plan;
   const place = names.get(window.room);
   const there = place ? called(place) : 'the next room';
-  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, flier, 'open the window', `On to ${there}: open the window for ${NAMES[flier.who]}.`);
+  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, flier, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
   const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };
   const fact = windowFact(own);
-  const link: PlanLink = { words: windowWords(best.who, flier.who, own.told), for: flier.who, kind: 'window', beat: need + 1, at: own.at };
+  const link: PlanLink = { words: windowWords(best.who, flier.who, own.told, plan.seed + need), for: flier.who, kind: 'window', beat: need + 1, at: own.at };
   const beats = linked.beats.map((beat, i): Beat => {
     if (i === need) return { ...beat, links: [...(beat.links ?? []), link], leaves: [...beat.leaves, fact] };
     if (i === need + 1) return { ...beat, needs: [...beat.needs, fact], slower: { ...beat.slower, [fact]: LINK_WINDOW.slower } };
@@ -811,7 +802,7 @@ export function withDarkLink(plan: Plan, graph: NavGraph, lamps: readonly Pick<L
     const mean = (of: (id: number) => number) => cells.reduce((sum, id) => sum + of(id), 0) / Math.max(1, cells.length);
     const at = { x: mean((id) => graph.x[id]), y: mean((id) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id])), z: -mean((id) => graph.y[id]) };
     const fact = `dark ${room}`;
-    const link: PlanLink = { words: darkWords(beat.who, plan.beats[need].who), for: plan.beats[need].who, kind: 'dark', beat: need, at };
+    const link: PlanLink = { words: darkWords(beat.who, plan.beats[need].who, plan.seed + need), for: plan.beats[need].who, kind: 'dark', beat: need, at };
     const dark: LinkDark = { room, by, for: need };
     const beats = plan.beats.map((own, i): Beat => {
       if (i === by) return { ...own, links: [...(own.links ?? []), link], leaves: [...own.leaves, fact] };

@@ -47,7 +47,7 @@ const SAID_FOR = 1.8;
 export const TIPPED = { behind: 0, aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
 export const MOUSE = { back: metres(1.9), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
-export const INTRO = 'And Mouse puts it together.';
+export const INTRO = 'And our mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
 
 export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' | 'done';
@@ -55,14 +55,14 @@ export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' |
 export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   const { happenings, time, homes, puzzle: { pieces } } = run;
   if (after === 'settles' || after === 'glass') return 'Bow, string, and a spyglass.';
-  if (after === 'winds') return 'And Dog winds it. Hold a finger down anywhere.';
-  if (after === 'bolt' || after === 'back' || after === 'done') return 'And Fox puts in the bolt.';
+  if (after === 'winds') return 'And the dog winds it. Hold a finger down anywhere.';
+  if (after === 'bolt' || after === 'back' || after === 'done') return 'And old fox puts in the bolt.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
   // What became of the last piece let go is said until another is taken, and no longer.
   const isTaking = happenings.at(-1)?.kind === 'taken';
   const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (latest('helped')) return 'Mouse sees where that one goes.';
+  if (latest('helped')) return 'The mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
   if (latest('slips')) return 'It doesn’t go there.';
   if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
@@ -204,7 +204,7 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number, c
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
-    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one Mouse saw at last', 'Mouse saw at last'] } as Playing['counts'],
+    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one the mouse saw at last', 'the mouse saw at last'] } as Playing['counts'],
     get result() { return phase() === 'done' ? run.result : undefined; },
     get verdict() { return phase() === 'done' && run.result ? crossbowResultWords(run.result, run.puzzle.pieces.length) : undefined; },
     ends: stand,

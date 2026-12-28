@@ -111,9 +111,9 @@ describe.each([0, 1, 2])('somebody caught in a castle, the one %i after the firs
     const [taken, back] = runs;
     expect(taken.run.result).toMatchObject({ isTaken: true, lost: 0, mistakes: 1 });
     expect(taken.run.time - taken.run.happenings.at(-1)!.at).toBeCloseTo(EVADE.takenFor, 1);
-    expect([...taken.said]).toContain('Oh dear. Mouse has been nabbed.');
+    expect([...taken.said]).toContain('Oh dear. Our mouse has been nabbed.');
     expect([nabbed('fox'), nabbed(undefined)]).toEqual(['Oh dear. I have been nabbed.', 'Oh dear. One of us has been nabbed.']);
-    expect([...back.said]).not.toContain('Oh dear. Mouse has been nabbed.');
+    expect([...back.said]).not.toContain('Oh dear. Our mouse has been nabbed.');
     expect(back.run.result?.isTaken).toBeUndefined();
     expect(back.run.happenings.map(({ kind }) => kind)).toContain('put back');
   });

@@ -19,7 +19,7 @@ import { TASK } from '../minigames/pipes/words';
 import { fits } from '../play/body';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
-import { NAMES } from './crewNames';
+import { doing, spokenOf } from './crewNames';
 import { waterDoes } from './fountainWords';
 import { sightFrom } from '../minigames/tug/place';
 import { withGame } from './games';
@@ -144,7 +144,7 @@ export function* placeFountain(plan: Plan, dressed: DressedCastle, level: Level,
     const dry = watch && dryWatch(watch, fountain, level, WATCHING[own].reach);
     if (!watch || !dry) continue;
     const words = waterDoes(beat.who);
-    beats[by] = { ...beats[by], water: { for: beat.who }, ...(beat.who !== 'mouse' && { links: [...(beats[by].links ?? []), { words: `${NAMES.mouse} ${words}.`, for: beat.who, kind: 'water', beat: i, at: { ...fountain.at } }] }) };
+    beats[by] = { ...beats[by], water: { for: beat.who }, ...(beat.who !== 'mouse' && { links: [...(beats[by].links ?? []), { words: spokenOf(`${doing('mouse', words)}.`, plan.seed + i), for: beat.who, kind: 'water', beat: i, at: { ...fountain.at } }] }) };
     const cloister = names.get(room);
     beats[i] = {
       ...beat, game: { name: 'evade', round: own, seed, room, watch: { ...watch, fountain: 'running' }, fed: dry }, target: beat.target + Math.max(0, parOf(watch) - watch.walk),
