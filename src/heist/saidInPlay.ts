@@ -76,6 +76,8 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     // What is said near a link, in place of the way's line: the first kind of them that has a line (linksInPlay.ts).
     const atLinks = new Map(LINK_KINDS.map((kind) => [kind, kind.near?.(heist, linksNow(), player, room)]));
     const atLink = [...atLinks.values()].find((one) => one !== undefined);
+    const first = LINK_KINDS.map((kind) => kind.first?.(heist, linksNow(), player, room)).find((one) => one !== undefined);
+    const after = (words: string) => (first ? `${first} ${words}` : words);
     // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
     const cooks = cooksNow(heist.plan, heist.clock);
     const isToPull = !heist.leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(heist.castle.dressed));
@@ -85,9 +87,9 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     // The key's own is kept, for the page.
     heist.keyLineNow = atLinks.get(KEYS);
     const near = atLink ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
-    const words = heist.guiding && (near ?? read(heist.guiding, seconds));
+    const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
-    if (shown) heist.toSay = guided(shown, near ?? shown.words, player.y);
+    if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
     hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, floors: heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat].where.floor - (heist.guiding.level ?? Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
   }
 

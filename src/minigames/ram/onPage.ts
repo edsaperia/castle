@@ -65,7 +65,10 @@ export function ramming(place: RamPlace, run: RamRun, shut: Shut, standing?: Sta
       return { task: taskOf(run, shut), ...(now && { now }) };
     },
     intro: introOf(run, shut),
-    get button() { return run.wound === undefined ? 'Wind up' : 'Let go'; },
+    // At the foot of the picture, for the spots are where a line is otherwise.
+    saysLow: true,
+    get button() { return run.isDown ? run.seesStars ? 'Dizzy' : 'Ouch' : run.wound === undefined ? 'Wind up' : 'Let go'; },
+    get isIdle() { return run.isDown; },
     get isReady() { return run.wound !== undefined && run.need !== undefined && run.force === run.need && run.force <= HARDEST; },
     meter: undefined,
     meterName: '',
