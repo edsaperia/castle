@@ -21,8 +21,8 @@ import { flatGround } from './helpers/castleChecks';
 
 const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while (!next.done) next = made.next(); return next.value; };
 
-// Seeds whose Bat glides in: in 2 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog.
-describe.each([2, 8, 12])('the window in castle %i of the page’s own wishes', (seed) => {
+// Seeds whose Bat glides in: in 46 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog. In 2 he comes to a high bridge instead.
+describe.each([46, 8, 12])('the window in castle %i of the page’s own wishes', (seed) => {
   let [made, dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph, Start[], BatFlight, Plan, Plan];
   beforeAll(() => { made = planFor(settle({}, seed), seed, true).plan; });
   beforeAll(() => { dressed = dressCastle(made); });
