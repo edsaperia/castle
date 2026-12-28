@@ -125,9 +125,8 @@ describe('the models of the furnishings', () => {
     const { models: made, pictures } = packed;
     made.forEach(({ pieces, flames }, i) => {
       const { kind, width, length } = some[i];
-      // A spiral stair's runner is as large as its stair, which it is made from; the house's animal in a niche is carved
-      // later, from its guards' file (test/nicheHeads.test.ts).
-      if (kind === 'Stair runner' || kind === 'Stone beast') return;
+      // A spiral stair's runner is as large as its stair, which it is made from.
+      if (kind === 'Stair runner') return;
       const box = new THREE.Box3();
       for (const { geometry } of pieces) box.union(new THREE.Box3().setFromArray(geometry.attributes.find(({ name }) => name === 'position')!.numbers));
       const size = box.getSize(new THREE.Vector3());
