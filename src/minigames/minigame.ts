@@ -88,6 +88,10 @@ export interface Playing {
   readonly ends: Spot;
   /** Pressed now, its button would do what it is for: it lights up. */
   readonly isReady?: boolean;
+  /** Pressed now, its button would do nothing: it is faint. */
+  readonly isIdle?: boolean;
+  /** What is said just now is at the foot of the picture, for one whose marks are where it would be. */
+  readonly saysLow?: true;
   /** What the one who plays has in their right paw for it. */
   readonly club?: ClubKind;
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */

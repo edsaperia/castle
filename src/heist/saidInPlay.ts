@@ -77,7 +77,7 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       if (door.by !== heist.clock.beat || share > 0 || (door.lock !== undefined && door.lock !== 'bar')) return [];
       return door.isMouses && heist.playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [doorLine(heist.names?.get(door.other))] : [];
     })[0] ?? (heist.clock.state === 'running' && !heist.leaving?.isBlown && heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share === 0 && room === window.room) ? WINDOW_LINES.near : undefined);
-    // Whoever comes after her sees whose work the way is.
+    // Whoever comes after her sees whose work the way is, and still which way to go.
     const broken = heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(linksNow(), player, room) : undefined;
     // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
     const cooks = cooksNow(heist.plan, heist.clock);
@@ -87,10 +87,11 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     // And near a link's key, what is done with it.
     const keyWords = heist.clock.state === 'running' && !heist.leaving ? keyLine(linksNow(), player, room) : undefined;
     heist.keyLineNow = keyWords;
-    const near = keyWords ?? lineAtDoor ?? broken ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
-    const words = heist.guiding && (near ?? read(heist.guiding, seconds));
+    const near = keyWords ?? lineAtDoor ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+    const after = (words: string) => (broken && near === undefined ? `${broken} ${words}` : words);
+    const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
-    if (shown) heist.toSay = guided(shown, near ?? shown.words, player.y);
+    if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
     hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, floors: heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
   }
 
