@@ -14,7 +14,7 @@ const MOST = 16;
 /** Seconds for it to go once a thing is taken. */
 const GOES = 0.7;
 /** How far the halo reaches from a thing's middle, in grid units: so much for any, and so many times its own size besides. The crown's is the largest. */
-const REACH = { any: 0.13, own: 1.35, crown: 1.7 } as const;
+const REACH = { any: 0.1, own: 1.1, crown: 1.7 } as const;
 
 /** The crown's light on its stand goes no further than that does (`STAND` in crown.ts). */
 const ON_STAND = 0.2;
@@ -69,7 +69,7 @@ export function createLootGlow(): LootGlow {
           seen = viewMatrix * vec4(place.xyz + vec3(position.x * own.w, 0.012, -position.y * own.w), 1.0);
         } else {
           seen = middle;
-          seen.xy += position.xy * max(wide, 0.02 * far);
+          seen.xy += position.xy * max(wide, 0.022 * far);
           // A little nearer than the thing, so that neither the table nor the wall behind it cuts the halo.
           seen.xyz *= 1.0 - min(0.12, 0.3 * wide) / max(length(seen.xyz), 0.3);
         }

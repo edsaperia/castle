@@ -11,7 +11,7 @@ const thing = (kind: ThingKind, x: number, isTaken = false) => ({ kind, at: { x,
 
 describe('the glow of what there is to take', () => {
   it('reaches well past each thing, and the crown’s the furthest', () => {
-    for (const kind of KINDS) expect(reachOf(kind), kind).toBeGreaterThan(Math.max(THING_SIZES[kind].height / 2, THING_SIZES[kind].radius) + 0.1);
+    for (const kind of KINDS) expect(reachOf(kind), kind).toBeGreaterThan(Math.max(THING_SIZES[kind].height / 2, THING_SIZES[kind].radius) + 0.09);
     expect(KINDS.reduce((a, b) => (reachOf(b) > reachOf(a) ? b : a))).toBe('Crown');
   });
 

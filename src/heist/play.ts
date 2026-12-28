@@ -37,7 +37,7 @@ import { createLevers } from '../machines/levers';
 import { LEVERS, WINCH } from '../castle/drawnBridges';
 import { throwingLever } from './leverScene';
 import { goingUp, WAITER_TRY } from './waiterScene';
-import { cooksNow, hatchOf, isDinnerUp } from './dinner';
+import { cooksNow, hatchOf, isDinnerUp, keepDown } from './dinner';
 import { machinesInPlay } from '../machines/live';
 import { MOUSE_DOOR_TRY } from './mouseDoor';
 import { canTakeOff } from '../minigames/snatch/lay';
@@ -83,7 +83,7 @@ import { isAnother, onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
 import { CROWNED, NAMES } from './crewNames';
 import { towerOf } from './scenes/bellTower';
-import { awayWords, caughtWords, doneWords, homeWords, LATER, OVER_THE_WALL } from './scenes/words';
+import { awayWords, caughtWords, doneWords, homeWords, LATER, oursWords, OVER_THE_WALL } from './scenes/words';
 import type { Blueprint } from '../castle/blueprint';
 
 export interface HeistPlay {
@@ -830,6 +830,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const hatch = hatchOf(heist.castle.dressed);
     const run = hatch && machinesInPlay(heist.castle.dressed).find(({ machine }) => machine === hatch.machine);
     if (!hatch || !run) { ridden.add(heist.clock.beat); return false; }
+    // It has gone up to show that it goes, and come down again: from then on it waits for her.
+    keepDown(run, hatch);
     if (Math.hypot(hatch.part.at.x - player.x, hatch.part.at.z - player.z) > WAITER_REACH) return false;
     ridden.add(heist.clock.beat);
     const { level } = heist.castle;
@@ -1306,7 +1308,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { item } = heist.plan.beats[beat];
         return {
           from: heist.playing, to: heist.playing, side: 'right', isLate: false, kind: 'straight', isTake: true, thing: item && heist.things.find((one) => one.at === item.at),
-          progress: progressOf(heist.plan, beat + 1, heist.graph, standsAt, extent, undefined, { isSeen: true }), words: [doneWords(heist.plan, beat, heist.names), ''],
+          progress: progressOf(heist.plan, beat + 1, heist.graph, standsAt, extent, undefined, { isSeen: true }), words: [item && beat === heist.clock.beat ? oursWords(item.kind) : doneWords(heist.plan, beat, heist.names), ''],
         };
       }
       if (end && heist.leaving?.isBlown) {
@@ -1730,6 +1732,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           thing.isTaken = true;
           // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
           if (beat.dinner?.rides) {
+            // There still, until paws are on it.
+            thing.carried = { ...thing.at, turn: thing.turn ?? 0, size: 1 };
             heist.changing = { beat: heist.clock.beat, player, isOn: false, isTake: true };
             return;
           }
