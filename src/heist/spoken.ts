@@ -78,7 +78,7 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
+ * deeper for the book and the astrolabe. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {

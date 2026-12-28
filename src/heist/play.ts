@@ -14,6 +14,7 @@ import { isRoom } from '../castle/storeys';
 import { buildNavGraph, clearJoins, findPath, type NavGraph } from '../guards/navigation';
 import { toldOf, wantsOf } from '../castle/shutPush';
 import { isOnRoute, SHUT_SAID } from './shutInPlay';
+import { metres } from '../scale';
 import { SHUT_WORDS } from './shutWords';
 import { type Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
@@ -41,7 +42,7 @@ import { gaolersHook } from '../castle/gaolersHook';
 import { OUT } from '../minigames/paw/measures';
 import { pawing } from '../minigames/paw/onPage';
 import { isPrizes, placeAt, type Table } from '../minigames/paw/place';
-import { setTakenWords, withSet } from './sets';
+import { setSays, setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
 import { keysHeld, LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
@@ -258,8 +259,9 @@ const [IN_THE_WAY, SOON] = [0.35, 12];
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
 const LOOKING = { 'not yet': 'Looking for a place to try it.', 'no place': 'This castle has no place for it. Another is on its way.', nowhere: 'No place for it was found. Try another castle.' } as const;
 
-/** How long a line of theirs is on the screen, in seconds, as the page has it. */
-const LINE_SHOWN = 3;
+/** A line of theirs is on the screen for so many seconds, or so many for each of its words if it is a long one: to be read as one walks. */
+const [LINE_SHOWN, A_WORD] = [3, 0.42];
+export const secondsToRead = (words: string): number => Math.max(LINE_SHOWN, words.split(' ').length * A_WORD);
 
 /** How long a beat's place is said done, in seconds. */
 const ARRIVED = 2;
@@ -647,6 +649,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever was locked up here, once they are out. */
   const sprung = (): CrewName | undefined => (heist.plan?.friend && heist.castle?.dungeon && !heist.prisoners.has(heist.plan.friend) ? heist.plan.friend : undefined);
 
+  /** Whether whoever is locked up waits for the keys that Fox is still to have off the gaoler's hook. */
+  const isWithHook = (who: CrewName): boolean => !heist.castle!.dungeon!.keys.isTaken && heist.plan?.beats.some(({ friend }) => friend?.who === who && isHooked(friend)) === true;
+
   /** Those behind bars who see the player come: they wave, and the first time, whisper. */
   function lookOut(player: Player, seconds: number) {
     heist.waved += seconds;
@@ -663,6 +668,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (isHidden) { heist.seenBy.delete(who); continue; }
       if (!heist.seenBy.has(who)) heist.waved = 0;
       heist.seenBy.add(who);
+      // While Fox has the gaoler's keys to steal, nobody whispers over his chair: it is once they are had that it says where to go.
+      if (isWithHook(who)) continue;
       if (!whispered.has(who)) speak(who, WHISPERS[who]);
       whispered.add(who);
     }
@@ -686,7 +693,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
+    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
       if (curtains) {
         const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
         if (light > 0) {
@@ -923,6 +930,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       cue('right');
       const had = pieces.filter(({ isTaken }) => isTaken).length;
       heist.arrived = { words: setTakenWords(had, set), left: ARRIVED * 1.5, pieces: { had, all: pieces.length } };
+      if (had === 1) speak('fox', setSays(set));
     }
   }
 
@@ -1691,12 +1699,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     pushedAt(way, from) {
       if (!heist.plan || !heist.graph) return;
       const beat = !heist.leaving && heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat] : undefined;
-      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID };
+      // The door that somebody is sprung from is on the way, though the route ends before it; with the keys had it is about to open.
+      const cell = beat?.friend && heist.castle?.dungeon?.cells[beat.friend.cell].door;
+      const isTheirs = cell !== undefined && Math.hypot(way.at[0] - cell.x, way.at[1] + cell.z) < metres(0.8);
+      if (isTheirs && heist.castle!.dungeon!.keys.isTaken) return;
+      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID };
     },
     takeLine() {
       if (heist.lineLeft > 0) return undefined;
       const said = heist.lines.shift();
-      if (said) heist.lineLeft = LINE_SHOWN;
+      if (said) heist.lineLeft = secondsToRead(said.words);
       return said;
     },
     open(next) {

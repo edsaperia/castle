@@ -40,6 +40,18 @@ describe('the steady paw', () => {
     expect(held.roused).toBeGreaterThan(0);
   });
 
+  it('gives whoever lifts the ring for the first time, in the first castle, a whole stillness for it', () => {
+    const late = (round: 1 | 2) => {
+      const run = startPaw(round, 7);
+      const step = (isHeld: boolean) => run.tick(TICK, isHeld ? HOLD : NOTHING_ASKED);
+      while (run.nears === 0) step(false);
+      step(true);
+      return run.nears;
+    };
+    expect(late(1)).toBe(0);
+    expect(late(2)).toBeGreaterThan(0);
+  });
+
   it('slides back to a dip when it is let go on a slope', () => {
     const run = startPaw(2, 5);
     // Up the first bend, along the middle of the way, and let go half way up it.

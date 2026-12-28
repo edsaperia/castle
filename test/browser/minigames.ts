@@ -220,7 +220,7 @@ await picture('minigames-8-a-hit');
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
 await picture('minigames-9-shot-out');
 assert.equal(await run('run.hitAt.every((at) => at !== undefined)'), true);
-assert.match((await page.textContent('#minigame-card'))!, /Every one|Done/);
+assert.match((await page.textContent('#minigame-card'))!, /Out goes the light|Every one|Done/);
 step(`the lanterns are put out: "${(await page.textContent('#minigame-card'))!.slice(0, 60)}…"`);
 
 const shot = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;

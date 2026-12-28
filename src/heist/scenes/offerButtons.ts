@@ -2,8 +2,9 @@
 // drawn on, each with what it is for, and the time in hand between them. Real buttons, so that a thumb, a pointer and the
 // keys all do.
 import type { Answer } from '../offering';
+import { MORE_TIME } from '../rounds';
 
-/** What leaving keeps, what going on is called (*Go deeper*, or *Try the vault*), what it is for and puts at stake, and the time in hand. */
+/** What leaving keeps, what going on is called (*Go deeper*, or *Try the vault*), what it is for and puts at stake, and what of the clock goes on with them. */
 export interface Asks { readonly title: string; readonly held: string; readonly next: string; readonly time: string; readonly risk: string }
 
 /** Where a press hurried the drawing, the buttons have to be there for so long, or the next such press would choose; and where nobody did, both of them so long as they stay, though the paw is still at the plan. In seconds. */
@@ -53,7 +54,7 @@ export function createOfferButtons(box: HTMLElement, answer: (way: Answer) => vo
         said = asks;
         own[0].replaceChildren(line('Leave', 'offer-title'), line(asks.held, 'offer-what'));
         own[1].replaceChildren(line(asks.title, 'offer-title'), line(asks.next, 'offer-what'), line(asks.risk, 'offer-risk'));
-        time.replaceChildren(line(asks.time, 'offer-left'), line('The clock waits for you', 'offer-stands'));
+        time.replaceChildren(line(asks.time, 'offer-left'), line(MORE_TIME, 'offer-more'), line('The clock waits for you', 'offer-stands'));
       }
       row.hidden = false;
       document.body.classList.add('offer-asked');

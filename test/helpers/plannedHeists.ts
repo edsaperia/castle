@@ -10,12 +10,15 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navig
 import { checkPlan } from '../../src/heist/checkPlan';
 import { placeFirstOfFreed } from '../../src/heist/between';
 import { heistGameNamed } from '../../src/heist/games/list';
-import { wholePlan } from '../../src/heist/wholePlan';
+import { wholePlanSteps, type WholePlan } from '../../src/heist/wholePlan';
 import { nameRooms } from '../../src/heist/places';
 import type { Beat, Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import { planInHooks } from './castleInHooks';
+
+/** How many steps the whole plan is made in, and one more (`wholePlanSteps`). */
+const PLAN_STEPS = 9;
 
 /** The campaign's heists that its counts are over: each castle on seeds 3, 5 and 9. */
 export const CAMPAIGN_SEEDS = [3, 5, 9] as const;
@@ -29,7 +32,16 @@ export function checkPlannedHeists(heists: readonly (readonly [id: string, seed:
     beforeAll(() => { dressed = planned.dressed ?? dressCastle(planned.plan); });
     beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
     beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
-    beforeAll(() => { plan = wholePlan(dressed, level, graph)!.plan; });
+    // Its plan a step at a time, a hook for each, for the whole of it can take more than a hook's ten seconds (Foxhall 3).
+    let steps: Generator<void, WholePlan | undefined> | undefined;
+    const step = () => {
+      if (plan) return;
+      steps ??= wholePlanSteps(dressed, level, graph);
+      const next = steps.next();
+      if (next.done) plan = next.value!.plan;
+    };
+    for (let i = 0; i < PLAN_STEPS; i++) beforeAll(step);
+    beforeAll(() => { if (!plan) throw new Error(`the plan of ${id} ${seed} takes more than ${PLAN_STEPS} steps`); });
 
     // Where the one before ended, or where the crew gathered at a round's start, or further on where somebody has walked
     // in a later round, or beside the last of them where walks are short, or where their way in begins.

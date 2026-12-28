@@ -62,7 +62,7 @@ import { setUpPrototypes } from './play/prototypes';
 import { createPrototypeMode } from './prototypes/mode';
 import { createHardness } from './heist/hardness';
 import { createHeistMode, markHeist } from './heist/mode';
-import { createHeistPlay } from './heist/play';
+import { createHeistPlay, secondsToRead } from './heist/play';
 import { createOpening, overTheWall } from './tavern/opening';
 import { planTableOf } from './tavern/files';
 import { tableAt } from './tavern/tables';
@@ -1031,7 +1031,7 @@ function walkAndDraw(now: number) {
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     if (castle && !isInMinigame && !scenes.isPlaying) sounds.hear(holeEyesInPlay(castle.dressed)?.advance(seconds, walk.player, fox.animal.name) ?? []);
     const line = heistPlay.takeLine();
-    if (line) scenes.tell(line.words, line.who, 3);
+    if (line) scenes.tell(line.words, line.who, secondsToRead(line.words));
     lookForEscapes();
     // Started again, or switched off, in the middle of a change.
     if (scenes.isPlaying && !heistPlay.isChanging) scenes.stop();

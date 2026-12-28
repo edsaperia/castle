@@ -61,6 +61,8 @@ const [THUMB, PLAIN] = [24, 14];
 const APART = 0.082;
 /** How far they stand back from where an offer's ways begin, in metres of the table: a pawn is 0.1 m high, and is seen aslant. */
 const MAKES_WAY = 0.06;
+/** With the two answers under it the sheet lies so much higher in the picture, or *Go deeper* is over a pawn that stands at the castle's foot. */
+const RAISED = 0.03;
 /** Where a key lies by a pawn, in metres of the table: before its foot, a little to the side. */
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
@@ -370,7 +372,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const beside = middle[0] - (sheet.wide / 2 - COLUMN - TICKS) / scale;
     const [farLeft, farRight, nearLeft, nearRight] = [[beside, middle[1] + dv], [middle[0] + du, middle[1] + dv], [beside, middle[1] - dv], [middle[0] + du, middle[1] - dv]].map(([u, v]) => at([u, v])!.at);
     // The sheet is narrower at its far side, and the narrator's words are over its foot.
-    return placeLabels(all, { left: Math.max(farLeft[0], nearLeft[0]), right: Math.min(farRight[0], nearRight[0]), top: farLeft[1], foot: Math.min(nearLeft[1], high * SAID) }, boxOf([[left, low], [left, top], [right, low], [right, top]]), pawns.map((place) => {
+    return placeLabels(all, { left: Math.max(farLeft[0], nearLeft[0]), right: Math.min(farRight[0], nearRight[0]), top: farLeft[1], foot: Math.min(nearLeft[1], high * (asks ? SAID - 0.045 : SAID)) }, boxOf([[left, low], [left, top], [right, low], [right, top]]), pawns.map((place) => {
       const { at: [x, y], unit } = at(place)!;
       const metre = unit / scale;
       return { left: x - 0.045 * metre, right: x + 0.045 * metre, top: y - 0.1 * metre, foot: y + 0.025 * metre };
@@ -652,7 +654,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       /** In the middle of a scene: how near, and over what. */
       const near = seenNear();
       const camera: TableCamera = {
-        at: [near.at[0] + (to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), near.at[1] + (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - 0.036 * (1 - goes)],
+        at: [near.at[0] + (to[0] - middle[0]) * scale * goes + Math.sin(time * 0.5) * 0.003 * (1 - k), near.at[1] + (to[1] - middle[1]) * scale * goes + Math.sin(time * 0.37) * 0.002 * (1 - k) - (0.036 + (asks ? RAISED : 0)) * (1 - goes)],
         pitch: mix(PITCH.slant, PITCH.above, tips),
         tall: Math.exp(mix(Math.log(whole * near.share), Math.log(NEAR * scale), k)),
       };

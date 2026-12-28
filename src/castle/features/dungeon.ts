@@ -87,7 +87,7 @@ export const dungeon = feature({
     const hook = gaolersHook(dressed.plan, places);
     const hanger = hook && new THREE.Group();
     if (hook && hanger) {
-      const brass = new THREE.MeshStandardMaterial({ color: 0xffd277, roughness: 0.45, metalness: 0.6 });
+      const brass = new THREE.MeshStandardMaterial({ color: 0xa8864e, roughness: 0.45, metalness: 0.6 });
       const { points } = bentWire(hook.round, hook.seed);
       const { x, y, z } = placeAt(hook, OUT.hook, 0, HOOK_UP);
       hanger.position.set(x, y, z);

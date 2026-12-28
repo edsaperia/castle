@@ -4,7 +4,7 @@
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
 import { covers, isRoomFor, quartersOf, waysToFill, type Place, type Placed, type Puzzle } from './cut';
-import { FIT, HELP, HOLLOW, NEARLY, OPENS, PACE, PAWS, PICTURE, THUMB, TRAY } from './measures';
+import { FIT, HELP, HOLLOW, LANDS, NEARLY, OPENS, PACE, PAWS, PICTURE, THUMB, TRAY } from './measures';
 import { clamp as within, ease as smooth } from '../../sums';
 
 export type FitKind = 'taken' | 'turned' | 'over its place' | 'home' | 'put down' | 'slips' | 'nearly' | 'turned wrong' | 'helped' | 'full' | 'bolt' | 'clunk' | 'door';
@@ -44,6 +44,8 @@ export interface FitRun {
   readonly paws: Spot2 & { readonly isByKeys: boolean };
   /** Where the piece in the paws would go, in the rounds that show it, and where it goes if it is let go now. */
   readonly glow: { readonly piece: number; readonly at: Place } | undefined;
+  /** Where it drops into if it is let go now, from further off than it is drawn in: lit, in every round. */
+  readonly lands: { readonly piece: number; readonly at: Place } | undefined;
   readonly over: { readonly piece: number; readonly at: Place } | undefined;
   readonly time: number;
   /** Seconds it took, until it was full. */
@@ -268,6 +270,8 @@ export function startFit(puzzle: Puzzle): FitRun {
   }
   /** Where a held piece would go, let go there. */
   const landing = (i: number, to: Spot2) => whereItGlows(i, to) ?? placeFor(i, to);
+  /** The same from further off, where the place is lit for whoever holds it. One that is held where it was taken is seen where it is. */
+  const dropsTo = (i: number, to: Spot2) => landing(i, to) ?? (puzzle.isHeldWhereTaken ? undefined : placeFor(i, to, LANDS));
   function letGo(id: number, isLost = false) {
     const hold = holds.get(id);
     if (!hold) return;
@@ -283,7 +287,7 @@ export function startFit(puzzle: Puzzle): FitRun {
       return;
     }
     const to = wanted(hold);
-    const slot = landing(hold.piece, to);
+    const slot = dropsTo(hold.piece, to);
     if (slot) return home(hold.piece, slot, 'home');
     piece.pace = PACE.back;
     const isOverLock = Math.abs(to.x) < edge + TRAY.from && to.y > corner.y - square;
@@ -413,6 +417,13 @@ export function startFit(puzzle: Puzzle): FitRun {
     par: own.par,
     get back() { return back; },
     get over() { return overNow(); },
+    get lands() {
+      for (const hold of holds.values()) {
+        const at = hold.isLifted ? dropsTo(hold.piece, wanted(hold)) : undefined;
+        if (at) return { piece: hold.piece, at: { ...at, turn: pieces[hold.piece].turn } };
+      }
+      return undefined;
+    },
     get glow() {
       const hold = own.glows ? [...holds.values()].find(({ isLifted }) => isLifted) : undefined;
       return hold && goesTo(hold.piece);

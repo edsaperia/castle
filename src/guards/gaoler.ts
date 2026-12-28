@@ -50,6 +50,8 @@ export const HOW_ASLEEP = {
   lying: { asleep: 'asleep', stirs: 'asleep', wakes: 'get up', nods: 'fall', sways: 0.12 },
   /** In a bed, on their front and the wrong way round. Woken they sit up in it, their legs under the covers. */
   inBed: { asleep: 'asleep', stirs: 'asleep', wakes: 'snorts', nods: 'asleep', sways: 0.1, sinks: 0.42 },
+  /** The same, in a very small bed. */
+  onBack: { asleep: 'asleep', stirs: 'asleep', wakes: 'get up', nods: 'fall', sways: 0.12 },
   /** The bats, upside down from a bar. */
   hanging: { asleep: 'asleep hanging', stirs: 'asleep hanging', wakes: 'habit', nods: 'asleep hanging', sways: 0.35 },
   /** A goose on a cushion, her head back under her wing. She has no movements of these names: they are for her voice (docs/SOUNDS.md), and she is drawn by herself. */

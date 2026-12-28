@@ -172,7 +172,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
-- **It shows itself** (`showing.ts`): until Fox takes hold, a ghost of the ring is lifted, goes over the first bend and is let down in the next dip, in two seconds, again and again, and the page's stick leans and its button lights as they are to be used (`shows` of a `Playing`, for any minigame). Two new players who came to the crown without the keys before it did not know what moved the ring.
+- **It shows itself** (`showing.ts`): until Fox takes hold, a ghost of the ring is lifted, goes over the first bend and is let down in the next dip, in two seconds, again and again, and the page's stick leans and its button lights as they are to be used (`shows` of a `Playing`, for any minigame). Two new players who came to the crown without the keys before it did not know what moved the ring. **In the first castle** the first lift is given a whole stillness, however late in the breath it is begun, and until then he says only how it is lifted. Two new players who began with the gaoler's keys there knew what their thumbs were for after 2 and 4 seconds, had them with one clink and with none, and gave it 4 for clear and 4 for fun each. What they had against it is mended (the whisper over the first words, a breath spoken of before the first lift, *not our way* said of the right door), but not that the wire looks less like a hook than like a line in the air.
 - **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock. The same for staying up all through one by leaning into it.
 - **A near touch:** the ring itself turns amber.
 - **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
@@ -425,7 +425,7 @@ Mouse, close up at a lock on a real door of the castle. "Mouse is about lockpick
 
 **The skill:** seeing which piece goes where. Drag a piece with a finger; it is held a little over the finger, so that it is never hidden (but in a puzzle whose pieces are drawn larger than a finger, the long shot's, which holds each where it was taken, and takes it anywhere it is drawn: [LONG_SHOT.md](LONG_SHOT.md)); near a place with room for it, it is drawn in and clicks home. **A tap turns it a quarter**, from round 2 on; so does a tap anywhere with the other thumb while one is held. In round 1 a piece goes home from as far as a square and a half, for what glows is a promise. A piece that has no room slides back to where it lay, and one that is in can be taken out again. What is said of it is said until another is taken: *Nearly. A little higher.* where it would go near by, *Turn it first.* where it would go there another way round (`turned wrong`, from round 2), and *It doesn't fit there.* where it would go nowhere near (#382: two fresh players at the long shot took a piece turned wrong for one in the wrong place). Two thumbs can hold a piece each. **Any way of filling the hollow counts.** With the mouse: drag, click, and the right button turns. With keys: W A S D move the paws, Space takes and lets go, R turns.
 
-A piece that will stay where it is, let go there, has a bright rim. One let go near a place is told which way it was: *Nearly. A little lower.* With a piece where it leaves no way to fill the rest, that is said after 5 s of nothing done.
+**From 1.3 squares off the place that it would drop into is lit** in the hollow, in every round (`lands`, `LANDS`), and let go it goes there; from 0.8 on it is drawn in as well. Two new players of two at the vault's door had let go of it too low, for it floats over the thumb (#541). In the long shot's puzzle, whose pieces are held where they were taken, there is none of this. A piece that will stay where it is, let go there, has a bright rim. One let go near a place is told which way it was: *Nearly. A little lower.* With a piece where it leaves no way to fill the rest, that is said after 5 s of nothing done.
 
 Nothing is lost but time. After one and a quarter times the par a piece finds its own place, and another after each further quarter of the par, until it is full; what is in the way is put out.
 
@@ -574,6 +574,10 @@ In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Cau
 ## The great wheel (`src/minigames/wheel/`)
 
 Dog walks a drawbridge down in the treadwheel by the gate: [MACHINES.md](MACHINES.md), *The gate found shut*.
+
+## The wheel that stopped (`src/minigames/stopped/`)
+
+A guard winds that drawbridge up, Dog has hold of his wheel from behind, and he goes to see why: [MACHINES.md](MACHINES.md), *The wheel that stopped*.
 
 ## Tuning by playing
 

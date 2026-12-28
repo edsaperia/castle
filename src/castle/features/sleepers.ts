@@ -5,7 +5,7 @@ import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, inRed, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf, type HouseName } from '../../houses';
-import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
+import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, MOUSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { BAR_LOWER, BAR_OUT } from '../../props/crookedHook';
 import { hangingBar } from '../../props/hangingBar';
@@ -14,6 +14,7 @@ import { byHook, COUSINS_TABLE, crownHookIn, type CrownHook } from '../crownHook
 import { bellHookIn } from '../bellHook';
 import { leavesOf } from '../doors';
 import { feature } from '../feature';
+import type { RoomLamp } from '../daylight';
 import { frameOf } from '../halfWall';
 import { FLOOR, HALF_WALL } from '../measures';
 import { OUT } from '../../minigames/paw/measures';
@@ -22,6 +23,7 @@ import { createSittingGoose } from '../sittingGoose';
 import { airSeenFrom, lineOfSun, sunBetween } from '../sleepersInTheSun';
 import { stayedBehind } from '../stayedBehind';
 import { POT } from '../../potsFitting';
+import { NIGHT_LIGHT } from '../../nightLightFitting';
 import { curtainsOver, potBy, sleepersIn, SLEEPS, type Sleepers } from '../sleepers';
 
 declare module '../feature' {
@@ -34,9 +36,12 @@ const DIM = 0.3;
 const BY_CANDLE = 0.75;
 /** The cousin's brush is out beside his chair: behind it, seen from its end, it is only a large pale shape before the crown's hook. */
 const BRUSH_ASIDE = -1.1;
+/** And the light of a night light, and how lit whoever sleeps by it is. */
+const BY_NIGHT = { strength: 0.6, reach: 2.2 };
+const NIGHT_LIT = 0.6;
+const SUPPER_CANDLE = { strength: 0.8, reach: 3 };
 /** And in the light of the top room; and so high is the ceiling there, for the chains. */
 const [IN_LIGHT, TOP] = [0.85, FLOOR * 2 - metres(0.4)] as const;
-const SUPPER_CANDLE = { strength: 0.8, reach: 3 } as const;
 
 /** The day between two curtains that swing, one across and one high: as bright as it is in the middle, and fading over the cloths and to its ends. */
 function dayBetween(colour: number): THREE.BufferGeometry {
@@ -74,7 +79,7 @@ export const sleepers = feature({
     if (hook && prizeVaultOf(plan)) return cousinAt(hook);
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
-    const how = plan.recipe.household === 'asleep until spring' ? 'inBed' : plan.recipe.household === 'asleep by day' ? SLEEPS[plan.recipe.house as HouseName] : undefined;
+    const how = plan.recipe.household === 'asleep until spring' ? 'inBed' : plan.recipe.household === 'asleep by day' ? SLEEPS[plan.recipe.house as HouseName] : plan.recipe.household === 'asleep by night' ? 'onBack' : undefined;
     if (!how) return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
     const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
@@ -86,18 +91,27 @@ export const sleepers = feature({
     const drawn = windows.filter(({ room }) => rooms.has(room));
     for (const window of drawn) window.isCurtained = true;
     const curtains = curtainsOver(drawn, storeys);
+    const beside = curtains.models.length;
+    // A mouse has a light to sleep by.
+    if (how === 'onBack') {
+      const spots = asleep.map((one) => potBy(one, furnishings));
+      return {
+        models: [...curtains.models, { kind: 'Night light', width: metres(NIGHT_LIGHT.wide), length: metres(NIGHT_LIGHT.flame), version: 0 }],
+        pieces: [...curtains.pieces, ...asleep.map(({ room, facing }, i) => ({ model: beside, room, at: spots[i], facing, block: { width: metres(NIGHT_LIGHT.wide), from: -metres(NIGHT_LIGHT.wide / 2), to: metres(NIGHT_LIGHT.wide / 2), height: metres(NIGHT_LIGHT.stool) } }))],
+        asleep: asleep.map((one, i) => ({ ...one, nightLight: [spots[i][0], spots[i][1], spots[i][2] + metres(NIGHT_LIGHT.flame)] as const })),
+      };
+    }
     if (how !== 'inBed') return { ...curtains, asleep: byBell ? [...asleep, byBell] : asleep };
     // And what each of them had last, by the bed.
-    const pot = curtains.models.length;
     return {
       models: [...curtains.models, { kind: 'Honey pots', width: metres(POT.wide), length: metres(POT.high), version: 1, isEmpty: true }],
-      pieces: [...curtains.pieces, ...asleep.map((one) => ({ model: pot, room: one.room, at: potBy(one, furnishings), facing: one.facing, block: null }))],
+      pieces: [...curtains.pieces, ...asleep.map((one) => ({ model: beside, room: one.room, at: potBy(one, furnishings), facing: one.facing, block: null }))],
       asleep,
     };
   },
   props: (own) => own,
-  // The candle on a guest's supper table, which is all the light by the crown.
-  lights: ({ asleep }) => asleep.flatMap(({ room, at: [x, y, z], isGuest }) => (isGuest ? [{ room, light: [x, y, z + metres(1.15)] as const, ...SUPPER_CANDLE }] : [])),
+  // The candle on a guest's supper table, which is all the light by the crown; and a night light.
+  lights: ({ asleep }) => asleep.flatMap(({ room, at: [x, y, z], isGuest, nightLight }): RoomLamp[] => (nightLight ? [{ room, light: nightLight, ...BY_NIGHT }] : isGuest ? [{ room, light: [x, y, z + metres(1.15)] as const, ...SUPPER_CANDLE }] : [])),
 
   view: () => ({ castle: { dressed }, sky }) => {
     const house = houseOf(dressed.plan.seed);
@@ -109,7 +123,7 @@ export const sleepers = feature({
     const [blaze, dayMaterial] = [dayBetween(sky.direct.source === 'sun' ? 0xffedc4 : 0x5f7394), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })];
     const all = asleep.map(({ room, at: [x, y, z], facing, how, isGuest = false, isInLight = false, under = FLOOR }) => {
       const at = { x, y: z, z: -y, yaw: facing + Math.PI / 2 };
-      const own = createGaoler({ at, soundness: isGuest ? 1 : SLEEPER.soundness, how: HOW_ASLEEP[how], isUnarmed: isGuest });
+      const own = createGaoler({ at, soundness: isGuest || how === 'onBack' ? 1 : SLEEPER.soundness, how: HOW_ASLEEP[how], isUnarmed: isGuest });
       let bar: THREE.Mesh | undefined;
       if (how === 'hanging') {
         bar = hangingBar(under * METRES_PER_UNIT);
@@ -150,7 +164,7 @@ export const sleepers = feature({
         }
         return { from, to, floor, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, isGuest, isInLight, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
+      return { room, at, bar, own, how, isGuest, isInLight, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(how === 'onBack' && { says: MOUSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -198,7 +212,7 @@ export const sleepers = feature({
             }
             day = Math.max(day, swings > 0 ? share : 0);
           }
-          one.guard?.show(one.isGuest ? { ...one.own.body, tailAside: BRUSH_ASIDE } : one.own.body, seconds, one.isInLight ? IN_LIGHT : one.how === 'seated' ? BY_CANDLE : DIM + 0.6 * day, seen.has(one.room));
+          one.guard?.show(one.isGuest ? { ...one.own.body, tailAside: BRUSH_ASIDE } : one.how === 'onBack' ? { ...one.own.body, hasNightcap: true } : one.own.body, seconds, one.isInLight ? IN_LIGHT : one.how === 'seated' ? BY_CANDLE : one.how === 'onBack' ? NIGHT_LIT : DIM + 0.6 * day, seen.has(one.room));
         });
       },
       dispose() {

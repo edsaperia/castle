@@ -15,12 +15,15 @@ export const BELL_INTRO = 'He sleeps over it. Off comes the bell, and it doesnâ€
 export const taskOf = (takes: Table['takes']): string => (takes === 'crown' ? CROWN_TASK : takes === 'bell' ? BELL_TASK : TASK);
 export const introOf = (takes: Table['takes']): string => (takes === 'crown' ? CROWN_INTRO : takes === 'bell' ? BELL_INTRO : INTRO);
 const SAID_FOR = 1.6;
+const LIFT = 'Hold to lift the ring, and steer it along.';
 export function saysNow(run: PawRun, takes?: Table['takes']): string | undefined {
   const { happenings, time } = run;
   const isPrize = isPrizes({ takes });
   // The crown: he stirs as it comes off, and only then is it theirs.
   if (run.isFree) return !isPrize ? 'Got them.' : sinceFree(run)! < STIRS ? 'He stirs. Not a whiskerâ€¦' : takes === 'bell' ? 'The bell.' : 'The crown.';
   if (run.stirring !== undefined) return 'He stirs. Keep still.';
+  // Until the ring has been up once, only how that is done: "he breathes, let it" was said over the ring that shows it (a stranger, #541).
+  if (takes !== 'crown' && run.dip === 0 && !happenings.some(({ kind }) => kind === 'lifted')) return LIFT;
   const latest = happenings.filter(({ kind }) => ['whisker', 'clinked', 'new dip'].includes(kind)).at(-1);
   if (latest && time - latest.at < SAID_FOR) {
     if (latest.kind === 'whisker') return 'By a whisker! A second back.';
@@ -33,7 +36,7 @@ export function saysNow(run: PawRun, takes?: Table['takes']): string | undefined
   // Until it has been done twice, what the hook's colour says is said in words too.
   if (run.dip >= 2) return undefined;
   if (run.heave > 0 || run.nears > 0) return isPrize ? 'He breathes. Let it hang.' : 'He breathes, and the hook heaves. Let it.';
-  return isPrize ? 'He is still: hold, and steer the ring along the wire.' : 'He is still: hold to lift the ring, and steer it along.';
+  return isPrize ? 'He is still: hold, and steer the ring along the wire.' : LIFT;
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number, takes?: Table['takes']): string {
