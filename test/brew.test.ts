@@ -196,6 +196,6 @@ describe('the bench', () => {
   });
 
   it('says how many are wanted', () => {
-    expect([taskOf(1), taskOf(5)]).toEqual(['Find the right three bottles, in order.', 'Find the right four bottles, in order.']);
+    expect([taskOf(1), taskOf(5)]).toEqual(['Brew a guard’s sleeping draught: the right three bottles, in order.', 'Brew a guard’s sleeping draught: the right four bottles, in order.']);
   });
 });

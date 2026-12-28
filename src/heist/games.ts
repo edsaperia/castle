@@ -108,7 +108,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   return { ...plan, beats };
 }
 
-function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
+export function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
   const where = place ? called(place) : 'a room on the way';
   // Whoever has the last beat is the first who needs the way out.
   const last = beats.length - 1;

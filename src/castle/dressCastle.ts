@@ -124,7 +124,9 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
 }
 
 /** The window that a heist's climber would come in by once this plan is dressed, if it has one that will do. */
-export const climbWindowOf = (plan: FloorPlan): ClimbWindow | undefined => new Dresser(plan).climbTo;
+export const climbWindowOf = (plan: FloorPlan): ClimbWindow | undefined => climbOf(plan).climbTo;
+/** The same, and if there is none, whether that is for a bridge's piers alone. */
+export const climbOf = (plan: FloorPlan): Pick<Dresser, 'climbTo' | 'isClimbBehindPiers'> => new Dresser(plan);
 
 /** How many walls a room needs without windows, by what a heist's plan asked for it to be. */
 const KEPT_WALLS: Partial<Record<RoomPurpose, number>> = { 'portrait gallery': 6, library: 5, 'guard room': 4, stables: 3, study: 4, kitchen: 3, 'best bedchamber': 3 };
@@ -146,6 +148,8 @@ class Dresser {
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
   private readonly plan: FloorPlan;
   readonly climbTo: ClimbWindow | undefined;
+  /** It has no window to climb to, and would have one but for the piers of a bridge. */
+  readonly isClimbBehindPiers: boolean;
   private readonly ledges: readonly CastleLedge[];
   private readonly ropeway: Ropeway | undefined;
   /** Where its clock tells the hour outside, if it has one. */
@@ -190,6 +194,7 @@ class Dresser {
         && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
     };
     this.climbTo = chooseClimbWindow(this.storeys, this.roofs, isFree);
+    this.isClimbBehindPiers = !this.climbTo && chooseClimbWindow(this.storeys, this.roofs, isFree, false) !== undefined;
     this.ledges = chooseLedges(this.storeys, CLIMBED_TO.sill, this.climbTo, (room, cell, i) => isFree(room, this.storeys.cells.get(cell)!, i));
     this.ropeway = chooseRopeway(this.storeys, CLIMBED_TO.sill, this.climbTo, this.ledges, (room, cell, i) => isFree(room, this.storeys.cells.get(cell)!, i));
     if (this.ropeway) for (const own of new Set([whole, this.storeys.plan])) addRopeway(own, this.ropeway);

@@ -3,6 +3,7 @@
 import { startBalance, type BalanceRun } from '../../src/minigames/balance/balance';
 import type { Course } from '../../src/minigames/balance/place';
 import type { Asked } from '../../src/minigames/frame';
+import { SLIP } from '../../src/minigames/balance/measures';
 import { createRng } from '../../src/rng';
 
 export type Balancer = (run: BalanceRun) => Asked;
@@ -51,7 +52,7 @@ export function balancer(name: keyof typeof SKILLS, seed: number): Balancer {
       wait = skill.up;
     } else wait -= TICK;
     const right = Math.max(-1, Math.min(1, -((lean + (skill.stands ? run.gust.way * (blows > 0 ? 0.25 : until < 0.35 ? 0.35 : 0) : 0)) * skill.against + grows * skill.eases * 0.3) + shake));
-    return { right, up: skill.hurries, press: false, isHeld: !isDown && wait <= 0 && run.hangs === undefined };
+    return { right, up: skill.hurries, press: false, isHeld: run.hangs !== undefined ? run.canClimb && run.hangs > SLIP.takes + skill.late : !isDown && wait <= 0 };
   };
 }
 

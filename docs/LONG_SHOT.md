@@ -44,14 +44,14 @@ This is the moment in which the player sees what the skis were for. Mouse puts i
 
 ## One scene (`src/minigames/longshot/scene.ts`)
 
-`?minigame=longshot&site=river` plays all of it where the castle has a river through it, as Bearbridge: **put together, shot, and the rope across**, with no plan between them. Mouse puts it together on the roof `roof.ts` found; when it is whole and wound, the picture cuts to Fox at that roof's edge, the crossbow at his shoulder, and he shoots (below) at a lantern post that stands on the far end of the rope `ropeAcross` found, over the river. The glass he looks through is the bottle on the lute.
+`?minigame=longshot&site=river` plays all of it where the castle has a river through it, as Bearbridge: **put together, shot, and the rope across**, with no plan between them. Mouse puts it together on the roof `roof.ts` found; when it is whole and wound, the picture cuts to Fox at that roof's edge, the crossbow at his shoulder, and he shoots (below) at the board of a lantern post on the far side. The glass he looks through is the bottle on the lute, and all round it the picture is dark.
 
-- **A hit:** the umbrella opens on the post and holds, and the line it carried is **left as a rope of the castle's** (`castle.ropes`, [ROPES.md](ROPES.md)): from our edge to where it holds, by the rope `ropeAcross` found, but for its far end, which is on the post at the board's height. Whoever crosses it later does so by the ropes' rules; the shot is the first use of it.
+- **The rope** is found first: from a roof's edge by `ropeAcross` with the long shot's own reach, **35 m to 70 m**, over the river and on beyond it, **down from us all the way**, for it is ridden; clear under it for whoever hangs from it; and checked to where it is really tied, 1.9 m up the post, at the board's middle. All of Bearbridges 1 to 20 have one, of 35 m to 57 m. Where a castle has none so long, it takes the longest it has, and the shot blows harder across and has a smaller board by the same share (`harderFor`): 35 m over its length.
+- **A hit:** the umbrella opens on the post and holds, and that very rope is **left as one of the castle's** (`castle.ropes`, [ROPES.md](ROPES.md)). Nobody walks it: longer than 16 m, a rope is for riding down. The shot is the first use of it.
 - **A miss** leaves none: the umbrella goes on past the post.
 - How it went is both parts' results as one: their seconds and par added, and how well as the mean of the two.
 - Elsewhere, `?minigame=longshot` is the shot alone, from the battlements at a post beyond the castle, as before. Not in a heist until two fresh players have had it.
-
-**Rough:** across a river through the castle the post is 7 m to 15 m off, not the battlements' 42 m to 78 m, and at that range the wind takes the bolt far less aside. The rounds' boards have not been sized for it.
+- The search takes 2 s to 4 s, before it begins.
 
 ## Still to come
 

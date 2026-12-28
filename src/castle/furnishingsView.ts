@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
 import { contactShadows, type Contact } from '../props/contactShadow';
 import { lightByCorner } from './castleLight';
+import { goingLeaf } from './seeThrough';
 import type { CastleMaterials } from './castleMaterials';
 import { createCopies, createFlames, flameMaterial, GLOW, type Copies, type CornerLight, type Flame, type Piece } from './copies';
 import type { DressedCastle } from './dressCastle';
@@ -20,6 +21,11 @@ const MOST_IN_FULL = 2;
 const AFAR = 8;
 
 interface OpenModel { always: Piece[]; small: Piece[]; far: Piece[]; contact?: Contact; flames: { at: THREE.Vector3; height: number }[] }
+
+/** What stands open, and goes where it is between the camera and the player. */
+const LEAVES: ReadonlySet<string> = new Set(['Door leaf', 'Iron gate leaf']);
+/** Another material that shows the same, with nothing done to its shader yet. */
+const plainOf = ({ map, normalMap, side, vertexColors }: THREE.MeshLambertMaterial) => new THREE.MeshLambertMaterial({ map, normalMap, side, vertexColors });
 
 /** Every model made so far, for all castles. */
 export interface ModelStore {
@@ -62,6 +68,8 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
       }
       made.models.forEach(({ pieces, flames, contact }, i) => {
         const open: OpenModel = { contact, always: [], small: [], far: [], flames: flames.map(({ at, height }) => ({ at: new THREE.Vector3(...at), height })) };
+        // A door's leaf goes where it is between the camera and the player, in materials of its own.
+        const isLeaf = LEAVES.has(wanted[i].kind);
         for (const { material: called, geometry: packed, isSmall, isFar } of pieces) {
           const name = called && own(called);
           const geometry = openGeometry(packed);
@@ -70,7 +78,12 @@ export function createModelStore({ library, light }: CastleMaterials): ModelStor
             // One of the library's: the props carry shares of a repeat, unlike the castle's own stone.
             materials.set(name, lightByCorner(new THREE.MeshLambertMaterial({ map: library.get(name as MaterialName).map }), light));
           }
-          const material = name === null ? small : materials.get(name)!;
+          let material = name === null ? small : materials.get(name)!;
+          if (isLeaf) {
+            const key = `${name}, of a leaf`;
+            if (!materials.has(key)) materials.set(key, goingLeaf(lightByCorner(plainOf(material as THREE.MeshLambertMaterial), light)));
+            material = materials.get(key)!;
+          }
           if (name !== null && isTinted) (material as THREE.MeshLambertMaterial).vertexColors = true;
           (isFar ? open.far : isSmall ? open.small : open.always).push({ geometry, material });
         }
@@ -90,15 +103,16 @@ export interface FurnishingsView {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const NONE_AWAY: ReadonlySet<number> = new Set();
 
 const isSame = <T>(some: readonly T[], others: readonly T[]) => some.length === others.length && some.every((one, i) => one === others[i]);
 
-export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore, snuffed?: Snuffed): FurnishingsView {
+export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore, snuffed?: Snuffed, takenDown: () => ReadonlySet<number> = () => NONE_AWAY): FurnishingsView {
   const object = new THREE.Group();
   object.name = 'Furnishings';
   // What can be knocked over is drawn by whoever does the falling.
   const placed = pieces.flatMap(({ at: [x, y, z], facing, room, model, isLoose }, i) => (isLoose ? [] : [{
-    room, model, place: new THREE.Vector3(x, z, -y),
+    i, room, model, place: new THREE.Vector3(x, z, -y),
     matrix: new THREE.Matrix4().makeRotationAxis(UP, facing + Math.PI / 2).setPosition(x, z, -y),
     light: [((roomNumbers.get(room) ?? 0) & 255) / 255, ((roomNumbers.get(room) ?? 0) >> 8) / 255, light[i * 4 + 2] / 255, light[i * 4 + 3] / 255] satisfies CornerLight,
   }]));
@@ -140,7 +154,8 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
   return {
     object,
     showFor(rooms, { x, y, z }, sees = () => true) {
-      const all = [...rooms].flatMap((room) => byRoom.get(room) ?? []);
+      const away = takenDown();
+      const all = [...rooms].flatMap((room) => byRoom.get(room) ?? []).filter(({ i }) => !away.has(i));
       const seen = all.filter((piece) => sees(piece.room, balls.get(piece)!));
       const isSeen = new Set(seen);
       const eye = new THREE.Vector3(x, y, z);
