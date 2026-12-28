@@ -1,7 +1,8 @@
-// The rules of the pipes, tick by tick: a tap turns a piece a quarter, and water runs at once as far as it is let. Once it
+// The rules of the pipes, tick by tick: a tap turns a piece a quarter, a drag takes it round either way, and water runs at once as far as it is let. Once it
 // is out at the goose it is done. Plain data, with no drawing and no browser.
 import { isHelpDue } from '../again';
-import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
+import { judge, type Asked, type Touch, type Happening, type MinigameResult } from '../frame';
+import { moved, quarterOf, squareOn, takeHold, type Finger, type OnSquares } from './turning';
 import { flowOf, placeOf, squareAt, tapsBetween, turnsOf, type Course, type Flow, type Turns } from './course';
 import { COURSES, ENDS, HELP, KEYS, PANEL, RUNS } from './measures';
 
@@ -29,8 +30,8 @@ export interface PipesRun {
   tick(seconds: number, asked: Asked): void;
 }
 
-/** `squareUnder` is the square under a place on the picture. */
-export function startPipes(course: Course, squareUnder: (place: { x: number; y: number }) => number | undefined): PipesRun {
+/** `onSquares` is where on the panel a place on the picture is. */
+export function startPipes(course: Course, onSquares: (place: { x: number; y: number }) => OnSquares): PipesRun {
   const { pieces, found, answer, round } = course;
   const { par } = COURSES[round];
   const tapsLeast = tapsBetween(course, found, answer);
@@ -44,14 +45,17 @@ export function startPipes(course: Course, squareUnder: (place: { x: number; y: 
   let isOutTold = true;
   let result: MinigameResult | undefined;
   const happenings: PipesHappening[] = [];
+  /** The fingers that have hold of a pipe, by their own numbers. */
+  const fingers = new Map<number, Finger>();
   const tell = (kind: PipesKind, square?: number) => { happenings.push({ kind, number: happenings.length + 1, at: time, ...(square !== undefined && { square }) }); };
 
-  function turn(square: number, isHelp = false) {
+  /** To the next quarter, or to another. */
+  function turn(square: number, isHelp = false, to = turns[square] + 1) {
     if (!pieces[square]) {
       if (!isHelp) tell('nothing there', square);
       return;
     }
-    turns[square]++;
+    turns[square] = to;
     quietSince = time;
     tell(isHelp ? 'helped' : 'turned', square);
     const before = flow.squares;
@@ -60,6 +64,29 @@ export function startPipes(course: Course, squareUnder: (place: { x: number; y: 
     const same = before.findIndex((one, k) => one === square || flow.squares[k] !== one);
     filled = Math.min(filled, same < 0 ? before.length : same);
     isOutTold = false;
+  }
+
+  function byFinger(kind: Touch['kind'], id: number, at: OnSquares) {
+    if (kind === 'down') {
+      cursor = undefined;
+      const square = squareOn(at);
+      if (square === undefined) return;
+      if (pieces[square]) fingers.set(id, takeHold(square, turns[square], at));
+      else turn(square);
+      return;
+    }
+    const before = fingers.get(id);
+    if (!before) return;
+    const finger = kind === 'lost' ? before : moved(before, at);
+    fingers.set(id, finger);
+    const { square, isDrag } = finger;
+    if (isDrag && quarterOf(finger) !== turns[square]) {
+      turn(square, false, quarterOf(finger));
+      taps++;
+    }
+    if (kind === 'move') return;
+    fingers.delete(id);
+    if (kind === 'up' && !isDrag) { taps++; turn(square); }
   }
 
   function byKeys(seconds: number, { right, up, press }: Asked) {
@@ -101,18 +128,14 @@ export function startPipes(course: Course, squareUnder: (place: { x: number; y: 
       if (result) return;
       time += seconds;
       if (outAt === undefined) {
-        for (const { kind, x, y } of asked.touches ?? []) {
-          if (kind !== 'down') continue;
-          cursor = undefined;
-          const square = squareUnder({ x, y });
-          if (square === undefined) continue;
-          taps++;
-          turn(square);
-        }
+        for (const { kind, id, x, y } of asked.touches ?? []) byFinger(kind, id, onSquares({ x, y }));
         byKeys(seconds, asked);
         help();
       }
-      shown.forEach((at, k) => { shown[k] = Math.min(turns[k], at + RUNS.turns * seconds); });
+      if (outAt !== undefined) fingers.clear();
+      shown.forEach((at, k) => { shown[k] = at < turns[k] ? Math.min(turns[k], at + RUNS.turns * seconds) : Math.max(turns[k], at - RUNS.turns * seconds); });
+      // One that is being taken round is where the finger has it.
+      for (const { square, from, round, isDrag } of fingers.values()) if (isDrag) shown[square] = from + round;
       const was = Math.floor(filled);
       filled = Math.min(flow.squares.length, filled + RUNS.water * seconds);
       if (Math.floor(filled) > was) tell('further', flow.squares[Math.floor(filled) - 1]);

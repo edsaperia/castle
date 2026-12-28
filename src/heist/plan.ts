@@ -240,6 +240,15 @@ export interface Plan {
   darks?: LinkDark[];
   /** The windows that links keep shut until they are opened from inside (links.ts). */
   windows?: LinkWindow[];
+  /** One prize in several pieces over the rooms of a floor or two, in the last round of a larger castle (sets.ts). */
+  set?: PlanSet;
+}
+
+/** A set (Ed: "Six solid gold candlesticks spread throughout the sixth floor"): pieces of one kind, each on furniture in a room that somebody's way in the round goes through. Whoever passes one takes it. */
+export interface PlanSet {
+  kind: ThingKind;
+  round: number;
+  pieces: { at: { x: number; y: number; z: number }; turn: number; room: string; floor: number }[];
 }
 
 /**

@@ -28,8 +28,9 @@ import { takeDown } from '../castle/ownLeaves';
 import { standForHeist, withLift } from './liftLink';
 import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
+import { setTakenWords, withSet } from './sets';
 import { withDarkLink, withLinks } from './links';
-import { LINK_KINDS, metIn, type LinksNow, type LinkScene } from './linksInPlay';
+import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
 import { createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
 import { createSaid } from './saidInPlay';
@@ -122,6 +123,8 @@ export interface HeistPlay {
   readonly names: ReadonlyMap<string, NamedRoom> | undefined;
   /** What has been taken so far. */
   readonly taken: readonly ThingKind[];
+  /** Every thing to take, where it is and whether it has been, a set's pieces among them, for the checks. */
+  readonly things: readonly ThingToTake[];
   /** The links' doors (links.ts), and how far each is open, for the checks. */
   readonly doors: readonly DoorInPlay[];
   /** The links' keys (links.ts), and how many hands each has reached, for the checks. */
@@ -532,6 +535,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     emptyCells();
     if (heist.castle?.dungeon) for (const { friend } of heist.plan?.beats ?? []) if (friend) heist.prisoners.set(friend.who, friend.cell);
     heist.things = (heist.plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
+    // And a set's pieces, each on its piece of furniture (sets.ts).
+    const set = heist.plan?.set;
+    if (set) heist.things.push(...set.pieces.map(({ at, turn }) => ({ kind: set.kind, at, turn, isTaken: false })));
     // The links: their doors shut and barred again, their keys on their nails, their windows shut and their rooms lit.
     for (const kind of LINK_KINDS) kind.begin?.(heist, linksNow());
     levers.reset();
@@ -735,18 +741,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.spots.set(who, { x: heist.graph.x[place], y: Number.isNaN(heist.graph.height[place]) ? at.y : heist.graph.height[place], z: -heist.graph.y[place], yaw: own.yaw });
   }
 
-  /** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
-  function comeToBeMet() {
-    if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
-    heist.metFor = heist.clock.beat;
-    const met = metIn(heist.plan, heist.keys, heist.clock.beat);
-    const own = met && heist.spots.get(met.who);
-    if (!own || heist.prisoners.has(met.who)) return;
-    const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
-    if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
-    heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
-  }
-
   /**
    * The countdown, in a picture of play: a scene just begun adds its time, then the time passes. At zero the plan is blown,
    * and the scramble out begins; leaving already, the leaving becomes the scramble. Once blown, it stops.
@@ -817,6 +811,22 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       notBegun?.();
     }
     return isBegun;
+  }
+
+  /**
+   * A set's pieces are taken by whoever passes one, in any scene, as a thing is by walking up to it; and it is said how many
+   * of how many are had: "Two of six." (sets.ts).
+   */
+  function takeSet(player: Player) {
+    const set = heist.plan?.set;
+    if (!set) return;
+    const pieces = heist.things.filter(({ kind, at }) => kind === set.kind && set.pieces.some((piece) => piece.at === at));
+    for (const piece of pieces) {
+      if (piece.isTaken || Math.hypot(piece.at.x - player.x, piece.at.z - player.z) > HEIST.reach || Math.abs(piece.at.y - player.y) >= 1.2) continue;
+      piece.isTaken = true;
+      cue('right');
+      heist.arrived = { words: setTakenWords(pieces.filter(({ isTaken }) => isTaken).length, pieces.length), left: ARRIVED };
+    }
   }
 
   /** Whether Mouse is in the kitchen with all that she came for, and the dinner going: up with it she goes, before the beat is over. */
@@ -1281,6 +1291,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get keyLine() { return heist.keyLineNow; },
     get playing() { return heist.playing; },
     get taken() { return held(); },
+    get things() { return heist.things; },
     get room() { return heist.here; },
     get stage() { return heist.guiding?.words; },
     get toSay() { return heist.toSay; },
@@ -1591,6 +1602,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed), heist.flight && !isByRope(heist.flight) ? heist.flight.glide.course.window : undefined, heist.castle), heist.flight, heist.castle.dressed, heist.graph);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (heist.made) heist.made = withRopeKept(heist.made, withLift(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
+          // A set over a floor in the last round of a larger castle (sets.ts).
+          if (heist.made) heist.made = withSet(heist.made, heist.castle.dressed, heist.graph);
           heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
@@ -1717,7 +1730,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           beginGame(beat.game);
           if (!heist.game!.isOver) return;
         }
-        comeToBeMet();
+        for (const kind of LINK_KINDS) kind.toBegin?.(heist);
         // At the links: a scene begun at one is all of the picture; else what is done to them by coming up to them.
         for (const scene of LINK_KINDS.flatMap((kind) => kind.scenes?.(heist, player) ?? [])) if (playAt(scene)) return;
         for (const kind of LINK_KINDS) kind.play?.(linksNow(), player, seconds);
@@ -1747,6 +1760,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A thing is taken by walking up to it.
         const thing = beat.item && heist.things.find(({ at }) => at === beat.item!.at);
         if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
+        takeSet(player);
         // The countdown, not the running total, blows the plan.
         // A beat in which a link's key comes to somebody is done only once it has.
         const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);
