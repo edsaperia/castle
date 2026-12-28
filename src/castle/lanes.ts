@@ -1,5 +1,6 @@
 // The floor of a room that is kept clear to walk on, whatever stands in the room, as plain data (docs/FURNITURE.md): before
 // each of its doorways, straight on from each doorway to every other, and through each neck of the room.
+import { crawlsOf } from './crawled';
 import { direction, leftOf } from '../architecture/plan';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
@@ -25,9 +26,12 @@ export interface Lanes {
   between: Footprint[];
 }
 
+/** What is kept clear before a mousehole that is used: 1.3 m out of the wall's middle, and 40 cm to each side. */
+const BEFORE_HOLE = 0.65;
+const HALF_HOLE = 0.2;
 const middleOf = (from: Point, to: Point): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 
-export function lanesOf(storeys: Storeys, room: Pick<Room, 'floor' | 'cells'>): Lanes {
+export function lanesOf(storeys: Storeys, room: Pick<Room, 'floor' | 'cells'> & Partial<Pick<Room, 'id'>>): Lanes {
   const { floor } = room;
   const cells = storeys.levelCells(room);
   const own = new Set(cells);
@@ -45,6 +49,9 @@ export function lanesOf(storeys: Storeys, room: Pick<Room, 'floor' | 'cells'>): 
       if (!isGrille) ways.push({ cell: id, at });
     }
   }
+
+  // And before a mousehole that somebody is to go in or come out by.
+  for (const { at: [x, y], out: [dx, dy], floor: on, room: id } of crawlsOf(storeys).ends) if (on === floor && room.id === id) doorways.push(strip([x, y], [x + dx * BEFORE_HOLE, y + dy * BEFORE_HOLE], HALF_HOLE));
 
   /** Where one goes on from each cell to another of the room. */
   const next = new Map<string, { cell: string; at: Point }[]>(cells.map((id) => [id, []]));
