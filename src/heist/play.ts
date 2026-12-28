@@ -97,8 +97,8 @@ export interface HeistPlay {
   readonly isOn: boolean;
   /** A castle that can be walked in now. */
   open(castle: OpenCastle): void;
-  /** Lets time pass, with the player where they are. While `before` is given, it is what is said, and the clock waits: they are still on their way in. */
-  advance(seconds: number, player: Player, before?: string): void;
+  /** Lets time pass, with the player where they are. While `before` is given, it is what is said, and the clock waits: they are still on their way in. `looksAside` is how far to the left of the way they face the picture looks. */
+  advance(seconds: number, player: Player, before?: string, looksAside?: number): void;
   /** Where one of the crew starts, inside, or has been left since. */
   spotOf(who: CrewName): Spot | undefined;
   /** The climb that the heist opens with, once it has been looked for: undefined for a castle with none. */
@@ -302,6 +302,8 @@ export interface HeistNow {
   spots: Map<CrewName, Spot>;
   playing: CrewName | undefined;
   seen: Player | undefined;
+  /** How far aside of the way they face the picture looks, to the left: *left* and *right* are the picture's. */
+  looksAside: number;
   toSay: ToSay | undefined;
   here: string | undefined;
   game: { beat: number; isOver: boolean; /** Where those wait meanwhile who stood where it is played. */ aside?: ReadonlyMap<CrewName, Spot>; /** The guard on the stairs, who is met besides the beat's own. */ isMeeting?: boolean } | undefined;
@@ -1613,8 +1615,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       [heist.playing, heist.met] = [who, new Set([who])];
       return false;
     },
-    advance(seconds, player, before) {
+    advance(seconds, player, before, looksAside = 0) {
       heist.seen = player;
+      heist.looksAside = looksAside;
       heist.tolls = false;
       heist.lineLeft = Math.max(0, heist.lineLeft - seconds);
       heist.toSay = before ? { words: before, step: before } : undefined;
@@ -1677,7 +1680,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (heist.changing.isOpening && beat && heist.clock.state === 'running') {
           const floor = Math.floor(player.y / 2 + 0.2) + 1;
           const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
-          heist.guiding = guideOn({ graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks }, heist.guiding, heist.clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds).state;
+          heist.guiding = guideOn({ graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks }, heist.guiding, heist.clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y }, seconds).state;
           heist.toSay = guided(heist.guiding, heist.guiding.words, player.y);
           hud.show(heist.plan, heist.clock, { words: heist.guiding.words, mood: heist.guiding.mood });
           return showCountdown();
@@ -1725,7 +1728,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.offer) {
         const room = heist.here = roomOf(player);
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
-        const spot = { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y };
+        const spot = { room, floor, x: player.x, y: -player.z, yaw: player.yaw + heist.looksAside, height: player.y };
         const guide = { graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks };
         const isAtEnd = ({ path }: PlanRoute) => Math.hypot(heist.graph!.x[path.at(-1)!] - player.x, heist.graph!.y[path.at(-1)!] + player.z) <= OUT_REACH;
         const end = heist.offer.out.path.at(-1)!;

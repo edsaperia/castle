@@ -149,7 +149,7 @@ export const FOLLOW = {
    * picture, which is 51° wide to each side. It looks straight again once the usual line has `enough`. Tried so
    * often, in seconds, and only once it has been short for `after`, or for `walking` while the player walks on: a pillar passed at a walk swings nothing, nor does anything while another of its places has the room. In the open, only where it would be at the eye.
    */
-  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6, 0.75], tryEvery: 0.08, after: 0.3, walking: 0.9 },
+  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, tryEvery: 0.08, after: 0.3, walking: 0.9 },
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second. */
   swings: { eases: Math.exp(-5), fastest: 2.2 },
   /** There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the animal, who hides nothing but the wall, is drawn whole from so near. */
@@ -178,6 +178,10 @@ export interface Kept { readonly x: number; readonly y: number; readonly z: numb
 export interface FollowCamera {
   /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not; or peeking past the player at what is close before them; and with what is to be kept in view, if anything is. */
   follow(eye: View, seconds: number, isAiming?: boolean, isPeeking?: boolean, kept?: readonly Kept[]): FollowView;
+  /** How far aside of the way the player faces it looks for want of room, to the left; 0 on a spiral stair, where the steps lead. */
+  readonly looksAside: number;
+  /** The same, for the player to be turned by as they push the stick: the way it looks is theirs from then on, and the picture stays as it is. */
+  takeAside(): number;
 }
 
 /** Steps along the line, as a share of the clearance; the edge is then found more closely by halves. */
@@ -259,7 +263,8 @@ export function hiddenByFigure(camera: readonly [number, number, number], eye: V
   return hidden / 9;
 }
 
-export function createFollowCamera(whole: Level): FollowCamera {
+/** With `isStraight` it never looks aside for want of room: for a minigame that turns the player itself. */
+export function createFollowCamera(whole: Level, isStraight = false): FollowCamera {
   // Through the door leaves that stand open, which are drawn thin before it: nothing hides behind one but the view.
   const level = whole.pastLeaves ?? whole;
   /** How far out the camera is, as a share of the whole line, and whether it is at the eye. */
@@ -286,6 +291,7 @@ export function createFollowCamera(whole: Level): FollowCamera {
   let lastFaced: number | undefined;
   /** How far out it was at the last picture. */
   let wasOut = 0;
+  let isWinding = false;
   /** How far in to the aim it has come, 0 to 1. */
   let aim = 0;
   /** And how far out to peek past the player. */
@@ -331,7 +337,9 @@ export function createFollowCamera(whole: Level): FollowCamera {
     // The side it is on already first, so that it does not go to and fro.
     const side = Math.sign(aside || rather) || turnedTo;
     if (aside !== rather && roomAt(aside) >= FOLLOW.aside.short) return aside;
-    for (const by of FOLLOW.aside.by) for (const way of [side, -side]) if (roomAt(by * way) >= FOLLOW.aside.room) return by * way;
+    for (const by of FOLLOW.aside.by) if (roomAt(by * side) >= FOLLOW.aside.room) return by * side;
+    // Against a turn hardly at all: a swipe of 60 degrees moved the picture by 17.
+    for (const by of FOLLOW.aside.by) if ((by <= FOLLOW.aside.against || rather !== 0) && roomAt(-by * side) >= FOLLOW.aside.room) return -by * side;
     return rather;
   }
 
@@ -424,6 +432,14 @@ export function createFollowCamera(whole: Level): FollowCamera {
   }
 
   return {
+    get looksAside() { return isWinding ? 0 : swing ?? 0; },
+    takeAside() {
+      const by = isWinding ? 0 : swing ?? 0;
+      if (by === 0) return 0;
+      [swing, aside, cramped] = [0, 0, 0];
+      if (lastFaced !== undefined) lastFaced += by;
+      return by;
+    },
     follow(own, seconds, isAiming = false, isPeeking = false, kept = []) {
       const spiral = level.cast && spiralUnder(whole, { x: own.x, y: own.y - EYE_HEIGHT, z: own.z });
       const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0) : 0;
@@ -431,7 +447,8 @@ export function createFollowCamera(whole: Level): FollowCamera {
       const turnedBy = lastFaced === undefined ? 0 : Math.atan2(Math.sin(own.yaw - lastFaced), Math.cos(own.yaw - lastFaced));
       if (Math.abs(turnedBy) > 1e-3) turnedTo = Math.sign(turnedBy);
       lastFaced = own.yaw;
-      if (isAiming || !level.cast || kept.length) aside = rather;
+      isWinding = spiral !== undefined;
+      if (isAiming || !level.cast || kept.length || (isStraight && !spiral)) aside = rather;
       else if (sinceAside >= FOLLOW.aside.tryEvery || swing === undefined) [aside, sinceAside] = [asideOf(own, rather, FOLLOW.aside.short, spiral !== undefined), 0];
       const swings = aside;
       const round = swing === undefined ? swings : swing + Math.sign(swings - swing) * Math.min(Math.abs(swings - swing) * (1 - FOLLOW.swings.eases ** seconds), FOLLOW.swings.fastest * seconds);

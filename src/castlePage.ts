@@ -881,6 +881,8 @@ function walkAndDraw(now: number) {
     const { left, up } = controls.takeLook();
     // While the picture cuts to another of the crew, the controls are let go: nobody walks into a wall in the dark.
     const isCutting = heistPlay.isCutting;
+    // A swipe goes on from what is seen, where the camera looks aside.
+    if (!isCutting && left !== 0 && settings.view === 'third' && !minigames.isPlaying && !scenes.isPlaying) walk.look(follow?.takeAside() ?? 0, 0);
     if (!isCutting) walk.look(left, up);
     const asked = { ...controls.wish(), jump: controls.takeJump() };
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
@@ -897,6 +899,8 @@ function walkAndDraw(now: number) {
       // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
       windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
       if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds, offAt()), 0);
+      // Where the camera looks aside for want of room, a push goes the way the picture looks.
+      if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
       abilities.advance(walk, seconds, wish);
     }
     // Caught by a guard: back to the start.
@@ -904,7 +908,7 @@ function walkAndDraw(now: number) {
     const hadTaken = heistPlay.taken.length;
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     atRest.look();
-    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
+    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0);
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
