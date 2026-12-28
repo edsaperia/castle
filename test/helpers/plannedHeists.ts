@@ -8,6 +8,7 @@ import { settle } from '../../src/castle/wish';
 import { castleNamed } from '../../src/campaign/castles';
 import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navigation';
 import { checkPlan } from '../../src/heist/checkPlan';
+import { heistGameNamed } from '../../src/heist/games/list';
 import { wholePlan } from '../../src/heist/wholePlan';
 import type { Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
@@ -32,6 +33,15 @@ export function checkPlannedHeists(heists: readonly (readonly [id: string, seed:
     // in a later round, or beside the last of them where walks are short, or where their way in begins.
     it('has every beat start where that one of the crew last was, unless the plan says why not', () => {
       expect(checkPlan(plan, dressed, graph, level).filter((problem) => /does not start/.test(problem))).toEqual([]);
+    });
+
+    // A stranger freed Bat in Belfry Crag and only ever walked as him, for the guard to creep past had his place (#161).
+    it('has whoever is let out do something that only they can', () => {
+      for (const [freed, { friend }] of plan.beats.entries()) {
+        const theirs = plan.beats.filter(({ who, kind }, i) => i > freed && who === friend?.who && kind !== 'out');
+        if (theirs.length === 0 || dressed.storeys.plan.recipe.watches === 0) continue;
+        expect(theirs.map(({ game }) => heistGameNamed(game?.name)?.who), theirs.map(({ words }) => words).join(' | ')).toContain(friend!.who);
+      }
     });
 
     it('passes every check of the plan', () => {

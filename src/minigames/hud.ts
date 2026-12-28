@@ -232,7 +232,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       aim.classList.remove('shown');
       // Every one that `show` has put there: one left behind would hide the stick from whoever walks on.
       page.classList.remove(...[...page.classList].filter((name) => name === 'minigame' || name.startsWith('minigame-')));
-      if (jump) put(jump, jumpWords);
+      if (jump) put(jump, jump.dataset?.walks ?? jumpWords);
     },
   };
 }
