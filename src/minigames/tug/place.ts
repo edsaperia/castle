@@ -17,8 +17,11 @@ import { LANE, STANDS } from './measures';
 
 export interface TugPlace extends Doorway { readonly camera: View }
 
-/** The camera is so far to the side at most, and no nearer than that; so high; and so far along from the middle of them. */
-const SEEN = { most: metres(6.4), least: metres(2.4), highs: [metres(1.35), metres(1.95)], along: [0, 0.8, -0.8, 1.6, -1.6].map(metres) } as const;
+/**
+ * The camera is so far to the side at most, and no nearer than that; so high; and so far along from the middle of them, on
+ * towards behind her, for the gate to be seen go up and not edge on. The two of them are so far apart in the picture, in radians, or it is worth less.
+ */
+const SEEN = { most: metres(6.4), least: metres(2.4), highs: [metres(1.35), metres(1.95)], along: [0, 0.8, 1.6, 2.4, 3.2, -0.8].map(metres), parted: 0.26 } as const;
 
 /** The place for it in a room, for the way that goes on through it: measured once for each room and way, for every round asks for it. */
 export const findTugPlace = (storeys: Storeys, level: Level, room: Room, way: OnTheWay = {}): Generator<void, TugPlace | undefined> =>
@@ -69,7 +72,7 @@ export const sightFrom = (level: Level, from: Vec) => (mark: Vec): boolean => {
  * From one side or the other, wherever both of them from one end of it to the other, are in sight and in the
  * picture, and as large as they can be; and the grille in sight too, if there is anywhere it is.
  */
-function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>, head: number): View | undefined {
+function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out' | 'arch'>, head: number): View | undefined {
   const { him, apart, shifts } = STANDS;
   const middle = him + apart / 2;
   const point = (far: number, up: number): Vec => { const { x, y, z } = inFrom(place, far); return { x, y: y + metres(up), z }; };
@@ -77,7 +80,8 @@ function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>, head: numbe
   const track = Array.from({ length: 6 }, (_, i) => -shifts + (i / 5) * 2 * shifts);
   const marks = [...track.flatMap((by) => [point(him + by, 1.3), point(him + apart + by, 0.75), point(him + apart + by, 0.3)]), point(middle, 0.8)];
   const framed = [{ ...point(metres(0.1), 0), y: place.at.y + head }, point(metres(0.1), 0), point(him + apart + shifts + metres(0.45), 1.35), point(him + apart + shifts + metres(0.45), 0)];
-  const door = [point(metres(0.2), 0.6), point(metres(0.2), 1.1)];
+  // All of the gate's width, for a pillar can stand before the half of it.
+  const door = [-0.36, 0, 0.36].flatMap((aside) => [0.6, 1.1].map((up) => { const { x, y, z } = inFrom(place, metres(0.2), aside * place.arch.width); return { x, y: y + metres(up), z }; }));
   let best: { view: View; worth: number } | undefined;
   for (const side of [1, -1]) for (const along of SEEN.along) for (const high of SEEN.highs) for (let far = SEEN.most; far >= SEEN.least; far -= metres(0.4)) {
     const eye = inFrom(place, middle + along, far * side);
@@ -85,8 +89,12 @@ function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>, head: numbe
     const view = viewFrom(level, from, point(middle, 0.85), framed);
     if (!view) continue;
     const isInSight = sightFrom(level, from);
-    // How large they are, square on rather than along the chain, and twice as good with the grille in sight.
-    const worth = (view.zoom / far) * (1 - Math.abs(along) / metres(4)) * (door.every(isInSight) ? 2 : 1);
+    // How large they are, how much of the gate's face is seen, and each of them clear of the other; and up to three times as good with the grille in sight.
+    const wayTo = (mark: Vec) => Math.atan2(mark.x - eye.x, mark.z - eye.z);
+    const between = wayTo(point(him, 0)) - wayTo(point(him + apart, 0));
+    const parted = Math.min(1, (Math.abs(Math.atan2(Math.sin(between), Math.cos(between))) * view.zoom) / SEEN.parted);
+    const face = (middle + along) / Math.hypot(middle + along, far);
+    const worth = (view.zoom / Math.hypot(along, far)) * (0.2 + face) * parted * (1 + (2 * door.filter(isInSight).length) / door.length);
     if (best && worth <= best.worth) continue;
     if (marks.every(isInSight)) best = { worth, view };
   }

@@ -996,7 +996,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const at = heist.spots.get(who);
     const path = heist.plan?.beats[beat]?.route.path;
     if (!at || !path || !heist.graph) return at?.yaw ?? 0;
-    const step = path.find((id) => Math.hypot(heist.graph!.x[id] - at.x, heist.graph!.y[id] + at.z) > 0.6) ?? path.at(-1)!;
+    // From whichever of its places they stand nearest: one who has stepped aside does not turn back to where it begins.
+    const far = (id: number) => Math.hypot(heist.graph!.x[id] - at.x, heist.graph!.y[id] + at.z);
+    const near = path.slice(0, 4).reduce((best, id, k) => (far(id) < far(path[best]) - 0.05 ? k : best), 0);
+    const step = path.slice(near + 1).find((id) => far(id) > 0.6) ?? path.at(-1)!;
     return Math.atan2(at.x - heist.graph.x[step], at.z + heist.graph.y[step]);
   }
 
@@ -1113,6 +1116,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     let lastSeen: () => readonly GuardBody[] = () => [];
     const isBegun = minigames.begin(watch ? (castle) => { const scene = evading(castle, watch, who && { who, canCome: () => heist.rescue !== undefined || heist.locked !== undefined }); lastSeen = () => scene.others; return scene; } : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
+      // Whoever stepped aside for it stays there: back where they were, they might stand in the one who has played.
+      for (const [who, at] of own.aside ?? []) heist.spots.set(who, at);
       // Past one who is by what they came for, he is there still as they take it.
       if (watch?.prize && !isTaken) heist.asleep = lastSeen();
       // However it went, the way on is open; but what the beat's own is played with is still to be played.
@@ -1181,7 +1186,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const into = route.path.findIndex((id) => heist.graph!.room[id] === own.room);
     const at = shortOf(heist.graph, route.path, into);
     heist.clock = { state: 'running', beat: i, elapsed: 0, took: heist.plan!.beats.slice(0, i).map(({ target }) => target) };
-    if (comesIn && !isFirst) heist.flown = 'done';
+    if ((comesIn && !isFirst) || heist.plan!.beats.slice(0, i).some((beat) => beat.comesIn)) heist.flown = 'done';
     heist.playing = who;
     heist.met = new Set(heist.spots.keys());
     heist.spots.set(who, spotAt(route.path[at], route.path[Math.min(route.path.length - 1, at + 1)], true));

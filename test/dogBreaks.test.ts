@@ -51,6 +51,10 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
     expect(door).toMatchObject({ by: at, for: at + 1, room: own.where.room, other: own.game!.room });
     expect(own).toMatchObject({ who: 'dachshund', leaves: [doorFact(door)], game: { name: 'ram' } });
     expect(after.needs).toContain(doorFact(door));
+    // They come to it soon in the whole plan, too: a link put in after hers may send them elsewhere first.
+    const { path } = after.route;
+    const k = path.findIndex((id) => graph.kind[id] === 'way' && Math.hypot(graph.x[id] - door.at[0], graph.y[id] - door.at[1]) < 0.01);
+    expect(pathLength(graph, path.slice(0, k + 1))).toBeLessThanOrEqual(BREAK.soon);
     expect(own.links![0].words).toMatch(/^Dog .* so that (I|Mouse|Bat) can come through\.$/);
     // Nobody with fewer scenes than hers could have been left out, of Mouse at least.
     const does = (who: string) => plan.beats.filter((beat) => beat.who === who && beat.kind !== 'out').length;
