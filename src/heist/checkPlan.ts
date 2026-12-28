@@ -7,6 +7,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
 import { BEAT_KINDS } from './beats';
 import { isGathered } from './goingOn';
+import { LINK_KINDS } from './links';
 import type { Plan } from './plan';
 import { nameRooms } from './places';
 import { gatePlace, stretchesOf, withPassages } from './route';
@@ -62,7 +63,10 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     // on, where somebody has walked already.
     const own = isGathered(plan, i) ? plan.beats[i - 1].route.path.at(-1) : ats.get(beat.who);
     const isFurther = (beat.round ?? 1) > 1 && plan.beats[i - 1].who !== beat.who && plan.beats.slice(0, i).some((other) => other.route.path.includes(path[0]));
-    if (path[0] !== own && !isFurther) say(`its way does not start where ${beat.who}’s beat before ended`);
+    // With their walks to be short they keep together: whoever is next goes on from where the last one is, or was before a link's scene.
+    const last = dressed.storeys.plan.recipe.shortWalks ? plan.beats.slice(0, i).reverse().find(({ kind }) => !LINK_KINDS.has(kind)) : undefined;
+    const isBeside = last?.round === beat.round && last?.route.path.at(-1) === path[0];
+    if (path[0] !== own && !isFurther && !isBeside) say(`its way does not start where ${beat.who}’s beat before ended`);
     const stretches = stretchesOf(beat.route);
     const { next } = withPassages(graph, stretches.flatMap(({ passage }) => (passage ? [passage] : [])));
     if (stretches[0].from !== 0 || stretches.at(-1)!.to !== path.length - 1 || stretches.some((one, k) => k > 0 && one.from !== stretches[k - 1].to)) say('its stretches do not make up its way');

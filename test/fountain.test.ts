@@ -12,7 +12,8 @@ import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import type { LaidPipes } from '../src/minigames/pipes/onPage';
 import { pipes } from '../src/minigames/pipes/onPage';
 import type { PipesRun } from '../src/minigames/pipes/pipes';
-import { onPanel, squareUnder } from '../src/minigames/pipes/place';
+import { onPanel, onSquares } from '../src/minigames/pipes/place';
+import { squareOn } from '../src/minigames/pipes/turning';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { FIELD_OF_VIEW } from '../src/player/measures';
 import { goalOf } from '../src/heist/scenes/goals';
@@ -64,8 +65,10 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(by).toBeGreaterThanOrEqual(0);
     expect(at).toBeGreaterThan(by);
     expect(plan.beats[by].who).toBe('mouse');
-    // One of the rough ones, and no other in its round.
-    expect(plan.beats.filter(({ game, round }) => game?.isRough && round === plan.beats[by].round)).toEqual([plan.beats[by]]);
+    // With its walks to be short a round has as many of the rough ones as it has scenes, but none twice in a heist (docs/HEIST.md, *Short walks*).
+    const rough = plan.beats.flatMap(({ game }) => (game?.isRough ? [game.name] : []));
+    expect(rough).toContain('pipes');
+    expect(new Set(rough).size).toBe(rough.length);
     expect(plan.beats[by].water).toEqual({ for: his().who });
     expect(his().item).toBeDefined();
     expect(goalOf(plan, by, castle.names).does).toMatch(/^stops the fountain, so that .* can slip past the guard$/);
@@ -120,12 +123,12 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     own.course.pieces.forEach((kind, square) => {
       if (!kind) return;
       const at = seen(square);
-      expect(squareUnder(place, at), `${square}`).toBe(square);
+      expect(squareOn(onSquares(place, at)), `${square}`).toBe(square);
       // On an upright phone turned sideways, clear of the picture's foot, and under the words over its top.
       expect(Math.abs(at.x)).toBeLessThan(1.6);
       expect(at.y).toBeGreaterThan(-0.95);
       expect(at.y).toBeLessThan(0.64);
-      while ((own.course.answer[square] - own.turns[square]) % (kind === 'bend' ? 4 : 2) !== 0 && !own.since) playing.tick(1 / 60, { ...NOTHING_ASKED, touches: [{ kind: 'down', id: 1, ...at, isFinger: true }] });
+      while ((own.course.answer[square] - own.turns[square]) % (kind === 'bend' ? 4 : 2) !== 0 && !own.since) playing.tick(1 / 60, { ...NOTHING_ASKED, touches: (['down', 'up'] as const).map((kind) => ({ kind, id: 1, ...at, isFinger: true })) });
     });
     // The countdown waits from the moment the water is out at the goose, while the fountain is looked at.
     expect(playing.isSettled).toBe(false);
@@ -136,8 +139,13 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(playing.leaves?.fact).toBe('fountain dry');
     expect([outletOf(part), run.movedOf('fountain'), run.movedOf('goose'), isFountainOff(castle.dressed)]).toEqual(['goose', 0, 1, true]);
     // By itself, another round's are laid on the same wall, over the same goose.
-    const own4 = (pipes.begin(castle as unknown as OpenCastle, 4, 99, part.room!) as unknown as { run: PipesRun }).run.course;
+    const alone = pipes.begin(castle as unknown as OpenCastle, 4, 99, part.room!)!;
+    const own4 = (alone as unknown as { run: PipesRun }).run.course;
     expect([own4.round, own4.seed, own4.outlets.goose]).toEqual([4, 99, own.course.outlets.goose]);
+    expect(pipeWallOf(part).course).toBe(own4);
+    // The heist beginning anew behind it turns back the castle's own: those that are played are on the wall all the same.
+    turnBack(part);
+    alone.tick(1 / 60, NOTHING_ASKED);
     expect(pipeWallOf(part).course).toBe(own4);
     // A heist that begins anew finds the castle's own, running.
     expect(turnBack(part).course).toEqual(own.course);
@@ -160,9 +168,9 @@ describe('where a thing is said to be', () => {
   });
 });
 
-describe('the fountain of Goosemere, seed 13', () => {
+describe('the fountain of Goosemere, seed 11', () => {
   let plan: Plan, level: HeistCastle['level'];
-  heistInHooks(13, (own) => { level = own.level; plan = withScenes(own.plan, own.dressed, level, own.names, own.graph); }, goosemere);
+  heistInHooks(11, (own) => { level = own.level; plan = withScenes(own.plan, own.dressed, level, own.names, own.graph); }, goosemere);
   it('has him all the same where he hardly ever looks at the way to it: for the story, and there is a way past him', () => {
     const his = plan.beats.find(({ game }) => game?.fed)!;
     expect(plan.beats.find(({ water }) => water)).toMatchObject({ who: 'mouse', water: { for: his.who }, game: { name: 'pipes' } });

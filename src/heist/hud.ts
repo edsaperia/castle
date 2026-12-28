@@ -6,7 +6,7 @@ import type { Clock } from './clock';
 import { breakGoal } from './dogBreaks';
 import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
-import type { Plan } from './plan';
+import { endsWith, stopsOf, type Plan } from './plan';
 import { called, type NamedRoom } from './places';
 import './heist.css';
 
@@ -116,7 +116,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (clock.state === 'running') {
         const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
         // Where the beat is going, so that every line is a step towards something named.
-        const place = names()?.get(plan.beats[clock.beat].where.room);
+        const place = names()?.get(plan.beats[endsWith(plan, clock.beat)].where.room);
         const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
         const beat = plan.beats[clock.beat];
         const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : place ? `To ${called(place)}${climb}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : NAMES[beat.friend.who]} out` : ''}` : '';
@@ -130,12 +130,11 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       }
       const results = () => {
         const list = document.createElement('ol');
-        plan.beats.forEach((beat, i) => {
+        stopsOf(plan, clock.took).forEach(({ beat, target, took }) => {
           const item = document.createElement('li');
           const place = names()?.get(beat.where.room);
-          const took = clock.took[i];
           const where = place ? called(place) : beat.where.room;
-          item.textContent = `${where[0].toUpperCase()}${where.slice(1)}: ${took === undefined ? '—' : time(took)} of ${time(beat.target)}`;
+          item.textContent = `${where[0].toUpperCase()}${where.slice(1)}: ${took === undefined ? '—' : time(took)} of ${time(target)}`;
           list.append(item);
         });
         return list;

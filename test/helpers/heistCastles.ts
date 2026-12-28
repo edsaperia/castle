@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { beforeAll } from 'vitest';
-import { castleSolids, planFor } from '../../src/castle/createCastle';
+import { castleSolids, planFor, type Planned } from '../../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../../src/castle/dressCastle';
 import { settle } from '../../src/castle/wish';
+import type { FloorPlan } from '../../src/floorplan/floorPlan';
 import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navigation';
 import { planFromAnswer } from '../../src/heist/fromAnswer';
 import { nameRooms, type NamedRoom } from '../../src/heist/places';
@@ -12,6 +13,17 @@ import { createMeshLevel } from '../../src/player/meshLevel';
 import { piecesOf, withLeaves, withPieces } from '../../src/castle/pieceLevel';
 
 export interface HeistCastle { dressed: DressedCastle; level: Level; graph: NavGraph; names: Map<string, NamedRoom>; plan: Plan }
+
+/** A heist as it is told from its castle, with no stone round it: for what is known of its rooms and beats, and not of its walks. */
+export interface ToldCastle { made: FloorPlan; dressed: DressedCastle; graph: NavGraph; plan: Plan }
+
+/** It, if the plan has what is looked for. A place that the castle gave is left out of the plan where a beat goes round it (`fromAnswer.ts`). */
+export function toldIn({ plan: made, dressed: own }: Planned, isIn: (plan: Plan) => boolean): ToldCastle | undefined {
+  const dressed = own ?? dressCastle(made);
+  const graph = buildNavGraph(dressed.storeys);
+  const { plan } = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Level)!;
+  return isIn(plan) ? { made, dressed, graph, plan } : undefined;
+}
 
 /** The page's own castle of a seed, built round its heist, on flat ground, with the plan it is told: made in hooks, a step in each. */
 export function heistInHooks(seed: number, done: (castle: HeistCastle) => void, wish: Parameters<typeof settle>[0] = {}) {
