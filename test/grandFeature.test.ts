@@ -18,9 +18,9 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
-import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { planInHooks } from './helpers/castleInHooks';
+import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
 const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);

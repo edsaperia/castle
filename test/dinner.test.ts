@@ -22,9 +22,12 @@ import { createLevers } from '../src/machines/levers';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import { evading } from '../src/minigames/evade/onPage';
+import { isClearIn } from '../src/minigames/evade/sight';
 import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { metres } from '../src/scale';
+import { turnBetween, yawTowards } from '../src/guards/senses';
 import { BODY_RADIUS } from '../src/player/measures';
 import { playEvade } from './helpers/playEvade';
 
@@ -98,17 +101,42 @@ describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard
   it('has floor beside the hatch, where Mouse climbs out behind him, clear of where he stands', () => {
     const hatch = hatchOf(dressed)!;
     const scene = goingUp(hatch, startMachine(hatch.machine), level, { x: 0, y: 0, z: 0 }, 1);
+    // And in the hall there is room for the camera: never his head and nothing else.
+    for (let t = 0; t < 20 && scene.doing !== 'looks'; t += 1 / 30) scene.tick(1 / 30, NOTHING_ASKED);
+    const [eye, he] = [scene.camera(0), scene.others[0]];
+    expect(Math.hypot(eye.x - he.x, eye.z - he.z)).toBeGreaterThan(metres(1.6));
     const { x, y, z } = scene.ends;
     expect(level.nearest(x, z, y + 0.15, y + 0.8, BODY_RADIUS)).toBeUndefined();
     expect(level.surfaceBelow(x, z, y + 0.2, y - 0.2)).toBeCloseTo(hatch.part.at.y, 1);
     expect(Math.hypot(x - hatch.part.at.x, z - hatch.part.at.z)).toBeGreaterThan(0.55);
   });
 
+  it('is come upon with a view of him, or of the way, and never of a wall', () => {
+    const run = startEvade(plan.beats.find(isHis)!.game!.fed!, level);
+    const { x, y, z, yaw } = run.player;
+    const [dx, dz] = [-Math.sin(yaw), -Math.cos(yaw)];
+    const he = run.guards[0];
+    const isSeen = Math.abs(turnBetween(yaw, yawTowards(run.player, he))) < 0.01;
+    const free = level.cast!(x, y + 0.7, z, dx, 0, dz, 20)?.distance ?? 20;
+    // As far as he is, but for his own width; or else some 2 m of it at the least.
+    expect(free).toBeGreaterThan(isSeen ? Math.hypot(he.x - x, he.z - z) - 0.3 : metres(2));
+  });
+
+  it('is looked at where he eats as it opens, and not where he used to walk', () => {
+    const fed = plan.beats.find(isHis)!.game!.fed!;
+    const { glance, guards: [{ posts: [he] }] } = fed;
+    const clear = isClearIn(level);
+    const isInSight = clear(glance, { x: he.x, y: he.y + metres(1.2), z: he.z });
+    // In a castle with nowhere to see both from, the way out alone, and nobody is said to be there.
+    expect(glance.from === undefined || isInSight && Math.abs(turnBetween(glance.from, yawTowards(glance, he))) < 0.01).toBe(true);
+    expect(clear(glance, { x: fed.exit.x, y: fed.exit.y + metres(1.3), z: fed.exit.z })).toBe(true);
+  });
+
   it('has a napkin on both ways, and eats only once he has it', () => {
     const { watch, fed } = plan.beats.find(isHis)!.game!;
     nameHouse(dressed.plan.seed, 'crumb');
     const castle = { dressed, level, plan: dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0];
-    expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, act }) => [hasNapkin, act?.clip]))).toEqual([[[true, undefined]], [[true, 'habit begins']]]);
+    expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, hasCheese, act }) => [hasNapkin, hasCheese, act?.clip]))).toEqual([[[true, undefined, undefined]], [[true, true, 'habit begins']]]);
   });
 
   it('has no table laid across the hatch, but only what stands on its ledge', () => {
@@ -143,7 +171,12 @@ describe('Mouse, up with the dinner', () => {
     expect([own.scene.isReady, own.scene.button, own.scene.others[0].act?.clip]).toEqual([true, WAITER_WORDS.button, 'begs']);
     press(own);
     expect(own.scene.doing).toBe('takes');
+    expect(own.scene.others[0].hasCheese).toBe(false);
+    // From then on it is his, to the last crumb.
+    goTo(own, 'shuts');
+    expect(own.scene.others[0].hasCheese).toBe(true);
     goTo(own, 'over');
+    expect(own.scene.others[0].hasCheese).toBe(true);
     expect([own.scene.result!.mistakes, own.scene.result!.seconds < WAITER_PAR + 1]).toEqual([0, true]);
     // He has turned from where she came out.
     const [{ yaw, x, z }] = own.scene.others;

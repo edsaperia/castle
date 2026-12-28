@@ -23,7 +23,8 @@ export const RIDE_NAME = 'tray';
 export interface RideSought { readonly beat: number; readonly search: Generator<void, Beat['game'] | undefined> }
 
 export function seekRide(plan: Plan, graph: NavGraph, level: Level, from: number): RideSought | undefined {
-  const beat = plan.beats.findIndex(({ kind, who }, i) => i >= from && kind === 'out' && who === RIDER);
+  // Not where her way out is down the long shot's rope.
+  const beat = plan.beats.findIndex(({ kind, who, game }, i) => i >= from && kind === 'out' && who === RIDER && game?.name !== 'longshot');
   return beat < 0 ? undefined : { beat, search: rideOn(plan.beats[beat], graph, level, plan.seed) };
 }
 

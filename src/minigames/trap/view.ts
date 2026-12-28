@@ -1,12 +1,12 @@
 // The drawing of the trap floor: what Mouse puts on the castle's own flagstones, which are chalk and pegs; the shade on
-// those that nobody has listened at; the ones that have tipped; the pouch and the lever. The stones themselves are the
+// those that nobody has listened at; the ones that have tipped; the pouch. The lever is the room's own, and is only put over. The stones themselves are the
 // castle's (`src/castle/slabs.ts`), and stay as they are. It reads the run, and changes nothing in it.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { setLid } from '../../castle/lid';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { heardAt } from './floor';
+import { heardAt, isAcross } from './floor';
 import { LOCKS, STONE } from './measures';
 import { stoneAt, type TrapPlace } from './place';
 import type { TrapRun } from './trap';
@@ -17,8 +17,8 @@ const [KNEE, KEPT, OVER] = [metres(0.45), metres(2.2), metres(8)];
 const THICK = metres(0.09);
 /** So high over the stones lies what is only seen on them. */
 const OVER_STONE = metres(0.012);
-/** What is laid over a stone, as light or shade: nothing over one that is known. */
-const SHADES = { unknown: 0x1c140c, locked: 0xffc23d, held: 0xffa21f, shown: 0xffe08a } as const;
+/** What is laid over a stone, as light or shade: nothing over one that is known. Those that the lever is in reach from are gold. */
+const SHADES = { unknown: 0x1c140c, goal: 0x9a5f12, locked: 0xffc23d, held: 0xffa21f, shown: 0xffe08a } as const;
 const [SHADE, PEG] = [0.58, 0xc23b2b];
 /** As those who have played the classic know them, but for chalk on pale stone. */
 const NUMBERS = ['#2f63b8', '#2f7d3c', '#c0352b', '#5b3590', '#8a4a1d', '#1f7f86', '#3a3a3a', '#777777'];
@@ -39,7 +39,7 @@ function numberPicture(number: number): THREE.CanvasTexture {
   return picture;
 }
 
-export function createTrapView({ group, carried, library }: MinigameStage, place: TrapPlace, run: TrapRun): TrapView {
+export function createTrapView({ group, carried, library }: MinigameStage, place: TrapPlace, run: TrapRun, throwLever: (share: number) => void): TrapView {
   const { ground, board } = place;
   const { floor } = run;
   const own = new THREE.Group();
@@ -78,11 +78,6 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
   lamp.position.set(middle.x, middle.y + 1.7 * (board.wide / 9), middle.z);
   const under = add(new THREE.Mesh(keep(new THREE.CircleGeometry(metres(60), 32).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: 0x16130f }))));
   under.position.set(middle.x, ground.origin.y - metres(0.3), middle.z);
-  // An iron arm with a red knob, in a block of stone.
-  const iron = keep(lightByCarried(new THREE.MeshLambertMaterial({ color: 0x4a4b50 }), carried));
-  const block = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.5), metres(0.36), metres(0.8)).translate(0, metres(0.18), 0)), plain));
-  const lever = add(new THREE.Group());
-  lever.add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.12), metres(1.15), metres(0.12)).translate(0, metres(0.57), 0)), iron), new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.17), 14, 10).translate(0, metres(1.2), 0)), red));
   const [matrix, spot, lie, size, colour, tilt] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Color(), new THREE.Quaternion()];
   let clock = 0;
 
@@ -115,7 +110,7 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
           tips.setMatrixAt(k, matrix.compose(spot.set(x, top, z), lie.copy(upright).multiply(tilt), size));
         }
         const isShown = stone === now.shown;
-        const seenAs = isLocked ? SHADES.locked : isShown ? SHADES.shown : now.waiting.includes(stone) || now.held?.stone === stone ? SHADES.held : isKnown || isDown ? undefined : SHADES.unknown;
+        const seenAs = isLocked ? SHADES.locked : isShown ? SHADES.shown : now.waiting.includes(stone) || now.held?.stone === stone ? SHADES.held : isKnown || isDown ? undefined : isAcross(floor, stone) ? SHADES.goal : SHADES.unknown;
         if (seenAs !== undefined) {
           shades.setMatrixAt(shaded, matrix.compose(spot.set(x, top, z), upright, size));
           shades.setColorAt(shaded++, colour.setHex(seenAs).multiplyScalar(isShown ? 0.85 + 0.15 * Math.sin(clock * 6) : 1));
@@ -147,12 +142,7 @@ export function createTrapView({ group, carried, library }: MinigameStage, place
       if (now.held) { const { x, y, z } = at(now.held.stone); ring.position.set(x, y + 0.01, z); ring.scale.setScalar(1.6 - 0.6 * now.held.share); }
       frame.visible = now.cursor !== undefined;
       if (now.cursor !== undefined) { const { x, y, z } = at(now.cursor); frame.position.set(x, y + 0.012, z); frame.rotation.y = turn; }
-      const pulled = now.since === undefined ? 0 : Math.min(1, Math.max(0, (now.since - LOCKS.lever) * 5));
-      const by = stoneAt(ground, board.wide - 0.1, floor.lever);
-      block.position.set(by.x, by.y, by.z);
-      block.quaternion.copy(upright);
-      lever.position.set(by.x, by.y + metres(0.1), by.z);
-      lever.quaternion.copy(upright).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.6 - 1.2 * pulled));
+      throwLever(now.since === undefined ? 0 : Math.min(1, Math.max(0, (now.since - LOCKS.lever) * 5)));
     },
     dispose() {
       setLid(undefined);

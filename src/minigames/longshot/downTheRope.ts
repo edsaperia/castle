@@ -30,8 +30,9 @@ const hangs = (on: Sliding) => on.phase === 'gets on' || on.phase === 'slides' |
 const bodyOf = (on: Sliding): Body => ({ ...on.feet, yaw: yawOf(on.down), standing: !hangs(on), vy: 0, doing: hangs(on) ? { hold: { on: 'rope', up: [0, 1, 0], isPulled: false }, feels: 'delighted' } : { feels: 'delighted' } });
 
 /** Whoever is named, down the rope that was left, the first of them the one played. Undefined for a rope that does not slope. */
-export function downTheRope(ropes: Pick<Ropes, 'bend'>, rope: CastleRope, who: readonly string[]): DownTheRope | undefined {
-  const riding = rideDown(rope, who);
+/** `asides`: where each stands once down, if not by turns from the foot (`standsAside`). */
+export function downTheRope(ropes: Pick<Ropes, 'bend'>, rope: CastleRope, who: readonly string[], asides?: readonly Vec[]): DownTheRope | undefined {
+  const riding = rideDown(rope, who, asides);
   if (!riding) return undefined;
   const ride: RideDown = riding;
   const { top, foot } = rope.stands!;
