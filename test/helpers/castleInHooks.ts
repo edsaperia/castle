@@ -1,5 +1,5 @@
 import { beforeAll } from 'vitest';
-import { bothLevels, buildLand, castleSolids, firstPlan, planFor, startBefore, type Castle, type Outdoors, type Planned } from '../../src/castle/createCastle';
+import { bothLevels, buildLand, castleSolids, firstPlan, planFor, planSteps, startBefore, type Castle, type Outdoors, type Planned } from '../../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../../src/castle/dressCastle';
 import type { FloorPlan } from '../../src/floorplan/floorPlan';
 import { createMeshLevel, openMeshLevel } from '../../src/player/meshLevel';
@@ -35,4 +35,21 @@ export function standInHooks(request: RecipeRequest, seed: number, done: (castle
   beforeAll(() => { dressed = dressCastle(plan!); });
   beforeAll(() => { level = createMeshLevel([flatGround(dressed!.storeys), ...castleSolids(dressed!)]); });
   beforeAll(() => { done({ plan: plan!, dressed: dressed!, level: level!, start: startBefore(plan!) }); });
+}
+
+/**
+ * What `planFor` plans, a step in each of four hooks: a heist's castle that asks for a machine and crossings may be planned
+ * twice and dressed each time, to keep its machine.
+ */
+export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (planned: Planned) => void) {
+  let steps: Generator<Planned, Planned> | undefined;
+  let planned: Planned | undefined;
+  const step = () => {
+    if (planned) return;
+    steps ??= planSteps(recipe, seed, isHeist);
+    const next = steps.next();
+    if (next.done) planned = next.value;
+  };
+  for (let i = 0; i < 4; i++) beforeAll(step);
+  beforeAll(() => { done(planned!); });
 }

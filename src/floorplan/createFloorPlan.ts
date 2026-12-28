@@ -151,13 +151,16 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     drop(stop.id, `The ground floor had no space for the ${stop.purpose} with all the rest.`);
     return full;
   }, 0);
+  // A mill has to be on the one bank that the gate is on, with everybody's first stairs: what else is on the ground there is given up before it.
+  const atMill = new Set((asked.places ?? []).filter(({ is }) => is === 'mill').flatMap(({ by }) => by.flatMap((use) => ('at' in use ? [use.at] : []))));
+  const isInMillsWay = ({ id }: CriticalStop) => atMill.size > 0 && !atMill.has(id) && floors.get(id) === 1;
   const effort = { left: searches };
   let spare: FloorPlan | undefined;
   // First with all the places that were asked for. Without those that were only a wish it is all just as it is for an ask that has none of them.
   let places = asked.places ?? [];
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
-    const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
+    const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must') || Number(isInMillsWay(y)) - Number(isInMillsWay(x)));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
     const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places: places.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };
@@ -191,11 +194,14 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
     const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
-    const plan = withPassages({ ...dungeoned, recipe });
-    const critical = answerCritical(plan, asked, topology, dropped);
+    const plan: FloorPlan = { ...dungeoned, recipe };
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
-    const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
-    return recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
+    const answerFor = (one: FloorPlan) => { const critical = answerCritical(one, asked, topology, dropped); return { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) }; };
+    const answered: FloorPlan = { ...plan, critical: answerFor(plan) };
+    const whole = recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
+    // The passages are found with the tower there, which cuts some of the cells anew, and then the ways are answered with them.
+    const { passages } = withPassages(whole);
+    return passages ? { ...whole, passages, critical: answerFor({ ...plan, passages }) } : whole;
   }
 }
 

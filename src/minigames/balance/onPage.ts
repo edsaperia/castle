@@ -136,5 +136,15 @@ export const balance: Minigame = {
       if (done) return value && play(castle, value);
     }
   },
-  beginLaid: (castle, laid) => play(castle, laid as Course),
+  beginLaid(castle, laid) {
+    const course = laid as Course;
+    // Bat's rope, as he left it; or as he would have, in a heist that is begun after his scene.
+    const stretches = course.stretches.map((one) => {
+      if (!one.strung) return one;
+      const [{ at }] = one.strung.ends;
+      const own = castle.ropes.all.find(({ ends }) => ends.some((end) => Math.hypot(end.at.x - at.x, end.at.y - at.y, end.at.z - at.z) < 0.05)) ?? castle.ropes.leave(one.strung);
+      return { ...one, rope: own.id };
+    });
+    return play(castle, { ...course, stretches });
+  },
 };

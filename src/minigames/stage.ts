@@ -8,6 +8,8 @@ import type { MaterialLibrary } from '../materials/library';
 
 export interface MinigameStage {
   readonly group: THREE.Group;
+  /** The castle it is in, for what takes down a door of its own to draw it itself (`src/castle/ownLeaves.ts`). */
+  readonly castle?: object;
   readonly carried: CarriedUniforms;
   /** Makes a leaf of one of the castle's doors that can be swung, lit as in a room. */
   leaf(door: DoorPart, room: string): LooseLeaf | undefined;

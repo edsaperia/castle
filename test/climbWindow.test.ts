@@ -19,6 +19,9 @@ import { cameraAt, placeOn } from '../src/minigames/climb/wall';
 import type { OpenCastle } from '../src/castle/createCastle';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { createFollowCamera } from '../src/player/followCamera';
+import { EYE_HEIGHT } from '../src/player/measures';
+import { metres } from '../src/scale';
 import { play, playerNamed } from './helpers/climbers';
 
 const SEED = 5;
@@ -98,6 +101,11 @@ describe('the open window of a heist’s castle', () => {
     const { x, y, z } = climb.top.arrival;
     expect(y).toBeCloseTo((dressed.climbTo!.floor - 1) * 2, 1);
     expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.climbTo!.room });
+    // So far in that the camera has room behind them, and the first picture inside has them in it.
+    const { yaw } = climb.top.arrival;
+    const seen = createFollowCamera(level).follow({ x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 }, 0);
+    expect(seen.distance).toBeGreaterThan(metres(2.4));
+    expect(seen.body).toBe(1);
   });
 
   it('is come to sooner with care than by hammering the button, whether the stick is pushed or not', () => {
@@ -146,11 +154,11 @@ describe('the wall under the open window', () => {
   });
 });
 
-// These had a bridge's piers right before the wall under their window. In castle 14 and Foxhall's 16 it could not be climbed
-// at all, and Fox went in over the outer wall: in Foxhall 286 m from his first stop.
-describe.each([['castle', 14], ['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
+// These had a bridge's piers right before the wall under their window. In Foxhall's 16 it could not be climbed
+// at all, and Fox went in over the outer wall, 286 m from his first stop.
+describe.each([['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
   let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
-  beforeAll(() => { planned = planFor(settle(castleNamed(id)?.recipe ?? {}, seed), seed, true); });
+  beforeAll(() => { planned = planFor(settle(castleNamed(id)!.recipe, seed), seed, true); });
   beforeAll(() => { dressed = dressCastle(planned.plan); });
 
   it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {

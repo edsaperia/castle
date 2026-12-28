@@ -21,7 +21,7 @@ import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister', 'mill'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -275,6 +275,16 @@ export class RoomFloor {
     return false;
   }
 
+  /** Whether the straight line between two points is within the room, all but the last of it, and as far from the posts between its cells as `clear`. */
+  isAllOf(from: Point, to: Point, clear: number): boolean {
+    const far = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    for (let on = 0; on < far - clear; on += STEP) {
+      const at: Point = [from[0] + ((to[0] - from[0]) * on) / far, from[1] + ((to[1] - from[1]) * on) / far];
+      if (!this.isInside(at) || this.posts.some((post) => Math.hypot(post.at[0] - at[0], post.at[1] - at[1]) < clear * 0.75)) return false;
+    }
+    return true;
+  }
+
   /** Marks every free place that can be walked to from one as seen by a new search. */
   private reach(from: number): void {
     const { free, seen, queue, across } = this;
@@ -457,6 +467,8 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
     // Of a castle's grand feature: somebody watches the stars from the tower, and somebody writes in the cloister, a desk to each.
     case 'bell tower': return [['Desk', 'Reading table'], ...(as.hasClock ? ['Clock frame'] as const : []), 'Ropes', 'Chest', 'Globe'];
     case 'cloister': return [['Desk', 'Reading table', 'Console table'], 'Desk', 'Desk'];
+    // The miller's chest, which is flat enough to lay something on, and what is ground there.
+    case 'mill': return [['Chest', 'Console table'], 'Sacks', 'Sacks', 'Barrels', 'Sacks', 'Crates', 'Ropes', 'Sacks'];
     case 'dressing room': return ['Wardrobe', 'Vanity', 'Dresser', 'Folding screen', 'Chest', 'Day bed', 'Wardrobe'];
     case 'study': return ['Desk', 'Bookshelf', 'Globe', 'Bookshelf', 'Chest', 'Console table', ...(isLarge ? ['Bookshelf'] as const : [])];
     case 'bath room': return ['Bath', 'Folding screen', 'Washstand', 'Console table', 'Chest', ...(isLarge ? ['Day bed', 'Vanity'] as const : [])];
@@ -483,7 +495,7 @@ const VAST = 8;
 
 /** Furniture stops when it stands on this share of the floor, or on more of it where there is work to do. */
 const FULL = 0.34;
-const FULLER: Partial<Record<Purpose, number>> = { 'store room': 0.5, kitchen: 0.42, stable: 0.55, library: 0.42 };
+const FULLER: Partial<Record<Purpose, number>> = { 'store room': 0.5, mill: 0.5, kitchen: 0.42, stable: 0.55, library: 0.42 };
 /** Of a lectern, which `furnishings.ts` makes in one size. */
 const LECTERN = { width: 0.31, depth: 0.25, height: 0.65, front: 0.2 };
 const ROUND = 0.03;
@@ -506,19 +518,31 @@ export interface RoomOrder {
   as?: { isAsked?: boolean; hasNoFourPoster?: boolean; /** The castle's clock is to stand in it. */ hasClock?: boolean };
   /** For the room of a grand feature: the door that one of the heist's crew comes in by, which its first piece stands across the floor from. */
   door?: Point;
+  /** For a jail that Bat springs somebody from: the middles of the doors with the most air before them. Its keys hang in sight of one, for him to have both on the wing (src/minigames/snatch/). */
+  cellDoors?: readonly Point[];
   /** For the kitchen of a great spit: where its hearth stands, which has been kept clear for it. */
   greatHearth?: { at: Point; facing: number; wall: string };
   /** The room's own choices. */
   chance(name: string): number;
 }
 
+/** So far from a wall there is nothing but air, for one who flies along it. */
+const OFF_WALL = 0.4;
+/** And the keys are no further than this from the door. */
+const SHORT_FLIGHT = 2.4;
+
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, greatHearth, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, greatHearth, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const farFrom = ([x, y]: Point) => ({ side: { from, to } }: OpenWall) => Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y);
   const far = door && farFrom(door);
   const forFirst = far ? [...walls].sort((a, b) => far(b) - far(a) || (a.name < b.name ? -1 : 1)) : ordered;
+  const nearDoors = (wall: OpenWall) => Math.min(...cellDoors!.map((one) => farFrom(one)(wall)));
+  const forKeys = cellDoors?.length ? walls.filter(({ side: { from, to } }) => {
+    const [out, middle] = [leftOf(direction(from, to)), [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]];
+    return cellDoors.some((door) => Math.hypot(door[0] - middle[0], door[1] - middle[1]) < SHORT_FLIGHT && floor.isAllOf([middle[0] + out[0] * OFF_WALL, middle[1] + out[1] * OFF_WALL], door, OFF_WALL));
+  }).sort((a, b) => nearDoors(a) - nearDoors(b) || (a.name < b.name ? -1 : 1)) : ordered;
   const facings = [...new Set(walls.map(({ side }) => leftOf(direction(side.from, side.to))).map(([x, y]) => +Math.atan2(y, x).toFixed(4)))];
   const most = 2 + Math.round(floor.area * 0.9);
 
@@ -543,7 +567,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
       const [{ width, depth, height }] = sizesOf(kind, 'Great spit');
       return !!placed.push({ kind, design: 'Great spit', width, depth, height, ...greatHearth });
     }
-    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : taste.designOf(kind, room, index);
+    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : kind === 'Chest' && purpose === 'mill' ? 'Carved' : taste.designOf(kind, room, index);
     for (const size of sizesOf(kind, design)) {
       const { width, depth, height } = size;
       if (height > tallest) continue;
@@ -552,7 +576,7 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: null });
         continue;
       }
-      for (const wall of index === 0 ? forFirst : ordered) {
+      for (const wall of index === 0 ? forFirst : kind === 'Key board' ? forKeys : ordered) {
         const found = floor.against(wall, size, index === 0);
         if (found) return !!placed.push({ kind, design, width, depth, height, ...found, wall: wall.name });
       }

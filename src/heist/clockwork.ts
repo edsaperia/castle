@@ -16,7 +16,8 @@ import type { Plan } from './plan';
 const LATEST = 1;
 
 export function withClockwork(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>): Plan {
-  const part = trainIn(dressed.machines);
+  // The tower's, that is: the small clock that drives a lift has a scene of its own (`liftLink.ts`).
+  const part = trainIn(dressed.machines.filter(({ name }) => name === 'clock'));
   // Where nobody goes past guards there is nothing for it to hide.
   if (!part || !(dressed.storeys.plan.recipe.watches > 0)) return plan;
   const i = plan.beats.findIndex(({ who, where, round, game }) => who === 'mouse' && round !== undefined && !game && where.room === part.room);

@@ -3,6 +3,7 @@
 // by wheel. Nothing to press: it is a few seconds' reward for having come.
 import type { Feeling } from '../crew/acts';
 import { knobOf, type AtLever } from '../machines/levers';
+import { bowSeat } from '../minigames/bowSeat';
 import { ease } from '../minigames/crane';
 import { judge, type Happening } from '../minigames/frame';
 import type { Body, Playing, Seen, Spot } from '../minigames/minigame';
@@ -12,7 +13,7 @@ import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
 
 /** Seconds: up to it, the jump, hanging still, kicking, over it goes, hanging there, down; and at the most to look on for. */
-export const THROWS = { up: 0.4, jump: 0.28, hangs: 0.5, kicks: 0.75, over: 0.3, there: 0.3, down: 0.25, looks: 4 } as const;
+export const THROWS = { up: 0.4, jump: 0.28, hangs: 0.5, kicks: 0.75, over: 0.3, there: 0.3, down: 0.25, looks: 5 } as const;
 type Doing = keyof typeof THROWS;
 const NEXT: Readonly<Partial<Record<Doing, Doing>>> = { up: 'jump', jump: 'hangs', hangs: 'kicks', kicks: 'over', over: 'there', there: 'down', down: 'looks' };
 /** On a rope, the paws of each of the crew are so far over their place. */
@@ -23,13 +24,15 @@ const STEPS_BACK = metres(0.35);
 const GIVES = 0.07;
 /** Once the last wheel goes, so long to see it. */
 const SEES = 0.9;
+/** And what is at the far end of it all, by itself, for so long. */
+const SHOWS = 1.7;
 /** Where it is seen from: well to one side, for their back is to the room and their paws before them; and out from its wall, in metres. */
 const SEATS = [[3, 2.7], [-3, 2.7], [2.5, 2.3], [-2.5, 2.3], [2, 3], [-2, 3], [1.2, 3.1], [-1.2, 3.1], [1.5, 2.3], [-1.5, 2.3]] as const;
 const EYE = metres(1.65);
 /** What is within this of the lever is seen with it. */
 const WITH = metres(3);
 
-export const LEVER_WORDS = { task: 'Up, and hang on.', stiff: 'It’s stiff.', over: 'There it goes.' } as const;
+export const LEVER_WORDS = { task: 'Up we go, and hang on.', stiff: 'It’s stiff.', over: 'There it goes.' } as const;
 
 export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>): Playing {
   const { at, yaw } = lever;
@@ -39,6 +42,11 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
   const [ox, oz] = [Math.sin(yaw), Math.cos(yaw)];
   /** What waits on it, which is looked at until it all goes. */
   const opened = run.machine.parts.filter(({ id }) => id !== lever.id);
+  /** The last of it in the room, where that is not on this wall: what the lever is for, such as the dinner's lift. */
+  const last = opened.filter(({ room }) => room === lever.room).at(-1);
+  const end = last && Math.hypot(last.at.x - at.x, last.at.z - at.z) > WITH ? last : undefined;
+  const isShown = () => doing === 'looks' && end !== undefined && run.stateOf(end.id) === 'going';
+  let endSeat: Seen | undefined;
   const happenings: Happening<Doing>[] = [];
   let [time, since, told, saw] = [0, 0, 0, 0];
   let doing: Doing = 'up';
@@ -88,7 +96,7 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
       }
       if (doing !== 'looks') return;
       saw = opened.every(({ id }) => run.stateOf(id) !== 'still') ? saw + seconds : 0;
-      if (saw >= SEES || since >= THROWS.looks) result = judge({ seconds: time, par: 6, noises: 0, mistakes: 0, clean: 1 });
+      if (saw >= (end ? SHOWS : SEES) || since >= THROWS.looks) result = judge({ seconds: time, par: 7, noises: 0, mistakes: 0, clean: 1 });
     },
     get body(): Body {
       const isUp = doing === 'hangs' || doing === 'kicks' || doing === 'over' || doing === 'there';
@@ -98,6 +106,15 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
       return { ...own, standing: doing === 'looks', vy: doing === 'jump' ? 1 : doing === 'down' ? -1 : 0, doing: { feels, ...(isUp && { play: doing === 'kicks' ? 'rope' : 'rope still' }) } };
     },
     camera(): Seen {
+      if (isShown()) {
+        if (!endSeat) {
+          const front = { x: end!.at.x + Math.sin(end!.yaw) * metres(0.7), y: floor, z: end!.at.z + Math.cos(end!.yaw) * metres(0.7) };
+          const eye = bowSeat(level, front, { x: at.x + ox * metres(3), y: floor, z: at.z + oz * metres(3) });
+          const [dx, dy, dz] = [end!.at.x - eye.x, floor + metres(1.25) - eye.y, end!.at.z - eye.z];
+          endSeat = { x: eye.x, y: eye.y, z: eye.z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), distance: 10 };
+        }
+        return endSeat;
+      }
       if (!seat) {
         // Between them and what they set going on the same wall.
         const mates = opened.filter((part) => part.room === lever.room && part.kind === 'cog' && Math.hypot(part.at.x - at.x, part.at.z - at.z) < WITH);
@@ -122,7 +139,7 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
     meter: undefined,
     meterName: '',
     get seconds() { return time; },
-    par: 6,
+    par: 7,
     another: '',
     counts: { clean: ['lever thrown', 'levers thrown'], mistakes: ['', ''] },
     get result() { return result; },
@@ -130,7 +147,7 @@ export function throwingLever({ run, lever, throws }: AtLever, level: Pick<Level
     ends,
     others: [],
     // The fire is behind them, and they would be a black shape before it. From where they are seen, so that no shadow of it shows.
-    get shines() { const { x, y, z } = seat ?? at; return { x, y: y + metres(0.3), z, strength: 1.1 }; },
+    get shines() { const { x, y, z } = (isShown() ? endSeat : undefined) ?? seat ?? at; return { x, y: y + metres(0.3), z, strength: 1.1 }; },
     heard(): HeardAt[] {
       const heard: HeardAt[] = [];
       for (const { number, kind } of happenings) {

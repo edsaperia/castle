@@ -18,6 +18,25 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
 **Fox goes along it** by balancing ([MINIGAMES.md](MINIGAMES.md), *The beam and the ledge*): `alongStrung` in `src/minigames/balance/place.ts` makes its stretch from the rope, and `bend` says where somebody is on it, for it to be drawn giving under them.
 
-**Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
+## In a heist
 
-**Not there yet:** a heist whose plan leaves a rope and later has somebody climb it; somebody the player walks as climbing one outside the kit; walking along a level one in a heist; and sliding down a sloping one.
+*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&try=over&seed=3`, and Fox's half `?heist&try=balance&seed=3`.
+
+1. **The castle has a place for it** (`chooseRopeway`, `src/castle/ropeway.ts`), chosen as it is dressed, as Fox's ledges are: from a window of one room to a window of another on the same floor, 5 to 15 m apart, with air under it all the way. It is the one that saves Fox most of a walk, and at least 12 m and an eighth of it. The castle opens both windows and keeps banners, buttresses, furniture and door leaves away from them, and has it as a passage of the kind `balanced`, called *our rope* ([WAYS.md](WAYS.md)).
+2. **Bat's way in** (`src/heist/batRope.ts`) is then *Over and across* (`src/minigames/roofs/over.ts`, `overPage.ts`) in place of his flight. He begins on a roof 14 to 46 m from one of the windows, and goes there by his kit, any way he likes; a ring shows where. It is laid only where leap and wings alone have been flown there beforehand (`pilot.ts`). On the sill he throws to the other window and pulls the rope tight, seen from a place where both windows are in the picture. If he is too low there is *Back up*, and after 45 s *Go in*.
+3. **The plan** (`byRope`, `src/heist/fromAnswer.ts`) sends Fox by it if that is much the shorter way, after a beat of Bat's. Bat's beat has a link of the kind `rope` for Fox's. If nobody's way would go by it, Bat flies in as ever.
+4. **Fox's walk** (`withRopeWalks`, `src/heist/games/balance.ts`) is the balance on that rope, from the moment that he comes up to the window.
+
+**How many castles:** of heists 1 to 28, 4 have both halves (3, 5, 20 and 22); and of the campaign’s, some of Bearbridge’s and Foxhall’s. In three more of the 28 the castle’s stone is in the rope's way, which only the finished castle knows.
+
+**Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across; and Fox, with the long shot. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
+
+## Sliding down
+
+Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line that Ed asked for as a getaway for some heists, so make it as a rope's own … for any of the four and from any sloping rope".
+
+- **Down one that slopes** (`src/ropes/sliding.ts`), for any of the crew: from where one stands at its top, hanging from it by the paws 0.9 m in from the end, the whole body under it; down it as the slope pulls and the air holds back, some 50 km/h at most down a slope of one in three; slowing with the paws as late as will bring one to the end at 2.5 m a second; and off onto where one stands at its foot. `startSliding` begins (none for a rope that does not slope), and `slide` is one tick of it. It gives under the paws, 0.4 m at its middle (`pawsAt`), and `bend` tells the drawing so. A rope ridden down is checked clear for that much more under it (`ropeAcross`).
+- **One after another:** `rideDown(rope, who)` sets each off once the one before is 6 m down it, and never less than 1.4 s after: each goes the same way as the one before, later, so nobody comes onto anybody. Down, each but the last steps aside from the foot (`standsAside`), by turns to its left and right, a little further on for each, and the last stays at the foot.
+- **Who slides one now:** Bat, in his kit, down one he has pulled tight that slopes (*Rope down* at its top); and Fox, Mouse and Dog down the long shot's after a hit, in its scene and as a heist's way out ([LONG_SHOT.md](LONG_SHOT.md), *In a heist*).
+
+**Not there yet:** the rope on the plan is drawn as one let down, and not from window to window; a heist whose plan leaves a hanging rope and later has somebody climb it; and somebody the player walks as climbing one outside the kit.

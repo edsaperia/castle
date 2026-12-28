@@ -36,6 +36,8 @@ export const JOINS = metres(4);
 const STEP = 1 / 60;
 /** Nose and tail are so far aside of their middle, and his light on one of them for so long, in seconds, is a near thing too. */
 const [ASIDE, GRAZED] = [metres(0.35), 0.4];
+/** So far to either side of where they look, whoever plays has him in the picture. */
+const IN_PICTURE = 0.8;
 /** It is told no oftener than this. */
 const NOT_AGAIN = 12;
 /** How light it is before the guards is looked at once in so many steps. */
@@ -82,7 +84,15 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   const isClear = isClearIn(level);
   const par = parOf(watch);
   const { start, exit } = watch;
-  let player = placePlayer(start.x, start.y, start.z, yawTowards(start, middleOf(watch.guards)));
+  /** Which way they face as it begins: to the guards. But one who has his dinner stands elsewhere than on his round, maybe behind a wall: then as far along the way as can be seen. */
+  function facesFrom(from: Spot): number {
+    const eye = (at: Spot) => ({ x: at.x, y: at.y + tuning.eyeHeight, z: at.z });
+    const middle = middleOf(watch.guards);
+    if (watch.dinner !== 'fed' || isClear(eye(from), eye(middle))) return yawTowards(from, middle);
+    const ahead = [...watch.straight, exit].filter((at) => Math.hypot(at.x - from.x, at.z - from.z) > metres(1) && isClear(eye(from), eye(at))).at(-1);
+    return yawTowards(from, ahead ?? exit);
+  }
+  let player = placePlayer(start.x, start.y, start.z, facesFrom(start));
   let [time, cost, rounds, left] = [0, 0, watch.begins, 0];
   let minds: Mind[] = watch.guards.map(() => CALM);
   /** How far each has turned from his round to look at something. */
@@ -119,11 +129,11 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     return speed < metres(0.15) ? 'still' : crouching ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
   }
 
-  /** Whether his light falls on either side of them, as seen from him. */
+  /** Whether his light falls on either side of them, as seen from him, and they look his way: of a light on their back from somebody out of the picture, whoever plays knows nothing. */
   function isGrazed(looker: Spot & { yaw: number }, i: number, own: typeof tuning): boolean {
     const [dx, dz] = [player.x - looker.x, player.z - looker.z];
     const far = Math.hypot(dx, dz);
-    if (far < 1e-6 || far > own.sightRange) return false;
+    if (far < 1e-6 || far > own.sightRange || Math.abs(turnBetween(player.yaw, yawTowards(player, looker))) > IN_PICTURE) return false;
     return [-1, 1].some((side) => sightOf(looker, { ...player, x: player.x - (dz / far) * ASIDE * side, z: player.z + (dx / far) * ASIDE * side }, lights[i], isClear, own) > 0);
   }
 
@@ -273,7 +283,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       });
     },
     joins({ x, y, z }) {
-      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
+      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: facesFrom({ x, y, z }) };
     },
   };
 }
