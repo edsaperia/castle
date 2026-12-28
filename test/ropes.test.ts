@@ -109,6 +109,11 @@ describe('a rope pulled tight across a drop', () => {
     expect(alongRope(level, hung, hung.stands.foot)).toBeUndefined();
   });
 
+  it('is not strung to where nobody could stand after it', () => {
+    const wall = createMeshLevel([box(-20, -0.5, -20, 20, 0, 20), box(-3, 0, -1, 3, 8, 3), box(-3, 0, -6.3, 3, 8, -6)]);
+    expect(ropeAcross(wall, stand, near, way)).toBeUndefined();
+  });
+
   it('is not strung to what is too high or too low, through a wall, or a step over a floor', () => {
     expect(ropeAcross(between(12), stand, near, way)).toBeUndefined();
     expect(ropeAcross(between(2), stand, near, way)).toBeUndefined();
