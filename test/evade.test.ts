@@ -224,8 +224,8 @@ describe('past the guards', () => {
     expect(nearest).toBeLessThan(0.6);
   });
 
-  it('never sees anybody in a hiding place, however long they wait there', () => {
-    for (const hide of watch.hides.filter((_, i) => i % 5 === 0)) {
+  it.each([0, 1, 2, 3])('never sees anybody in a hiding place, however long they wait there: share %i of 4', (share) => {
+    for (const hide of watch.hides.filter((_, i) => i % 5 === 0 && (i / 5) % 4 === share)) {
       const run = startEvade({ ...watch, start: hide }, castle.level);
       // The edge of what he sees may come by, which is *by a whisker*. Whoever is seen there is held, and the time stands still.
       const seen = () => run.happenings.filter(({ kind }) => kind !== 'nearly');
