@@ -32,9 +32,9 @@ Their snoring is heard from as far as the gaoler's. `asleepIn(dressed)` in `src/
 ## Until spring
 Bearbridge, in winter at dusk: `asleep: 'until spring'` in a recipe. The same rooms, curtains, dark and waking as above, but for these:
 
-- **On their own beds** (`onBed`, `sleepers.ts`), the widest in the room: a bear lies the wrong way round on his front, so that his face is what is seen from the door. Three in nearly every castle, two in the others.
+- **On their own beds** (`onBed`, `sleepers.ts`), the widest in the room: a bear lies the wrong way round on his front, so that his face is what is seen from the door. Three in 37 of seeds 1 to 40, two in the others.
 - **It is not the day that wakes them.** Their curtains can be brushed past.
-- **Put up for the winter** (`putUpForWinter`, `src/castle/furnish.ts`): a dust sheet over every trestle table, with whatever was left standing making lumps in it (`src/props/tables.ts`), and no candles on them; honey pots in rows of seven, five or three (`src/props/honeyPots.ts`, sized in `src/potsFitting.ts`), in the larder and along walls that most of the crew's ways go by; and by each bed an empty pot with the spoon in it (`potBy`).
+- **Put up for the winter** (`putUpForWinter`, `src/castle/furnish.ts`): a dust sheet over every trestle table, with whatever was left standing making lumps in it (`src/props/tables.ts`), and no candles on them; honey pots in rows of seven, five or three (`src/props/honeyPots.ts`, sized in `src/potsFitting.ts`), in the larder and along walls that most of the crew's ways go by (all of seeds 1 to 40 have a row on somebody's way, though now and then a castle has none); and by each bed an empty pot with the spoon in it (`potBy`).
 - **In the briefing** the last line, how long there is, is told over a shot of one of them asleep (`shotOfSleeper`, `src/heist/scenes/lootShots.ts`), as Goosemere's is over its geese.
 - **As the plan is blown all of them wake** (`wakeAll`, `src/guards/live.ts`), in any castle that has sleepers, and Fox says nothing then of each. Whoever has the crew by the collar in such a castle has just got up: no helmet, no halberd, only his lantern.
 - **What Fox says** of one: `BEAR_SAYS` (`lightSleeper.ts`).

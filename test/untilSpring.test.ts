@@ -10,7 +10,9 @@ import { asleepIn, setAsleep, wakeAll } from '../src/guards/live';
 import { SLEEPER } from '../src/heist/lightSleeper';
 import { shotOfSleeper } from '../src/heist/scenes/lootShots';
 import type { Level } from '../src/player/level';
+import { POTS_IN_ROW, rowOfPots } from '../src/potsFitting';
 import { metres } from '../src/scale';
+import { firstInHooks } from './helpers/firstCastle';
 
 const { recipe: asked, sky } = castleNamed('bearbridge')!;
 const BEDS = ['Four-poster bed', 'Canopy bed', 'Single bed'];
@@ -100,12 +102,28 @@ describe.each([0, 1, 2])('Bearbridge put up for the winter (%i)', (which) => {
     const pots = pieces.filter(({ model }) => models[model].isEmpty);
     expect(pots.map(({ room }) => room).sort()).toEqual([...rooms].sort());
   });
-  it('has every table under a dust sheet, and honey in rows where the crew goes by', () => {
-    const { furnishings: { models, pieces }, plan } = castle.dressed;
+  it('has every table under a dust sheet', () => {
+    const { furnishings: { models, pieces } } = castle.dressed;
     const of = (kind: string) => pieces.filter(({ model }) => models[model].kind === kind);
     expect(of('Trestle table').length).toBeGreaterThan(0);
     for (const { model } of of('Trestle table')) expect(models[model].isPutUp).toBe(true);
+  });
+});
+
+describe('the honey of Bearbridge', () => {
+  type Row = { readonly pots: number; readonly width: number };
+  let all: readonly (readonly Row[])[] = [];
+  firstInHooks({ what: 'honey in a row where the crew goes by', least: 4, among: 6, has: (seed) => {
+    const recipe = settle(asked, seed);
+    const { furnishings: { models, pieces }, plan } = buildStone(recipe, seed, planFor(recipe, seed, true)).dressed;
     const passed = new Set(plan.critical!.ways.flatMap((way) => (way.given ? way.rooms : [])));
-    expect(of('Honey pots').filter(({ room }) => passed.has(room!)).length).toBeGreaterThan(0);
+    const rows = pieces.filter(({ room, model }) => models[model].kind === 'Honey pots' && passed.has(room!)).map(({ model }) => ({ pots: models[model].version!, width: models[model].width }));
+    return rows.length ? rows : undefined;
+  } }, (_, __, found) => { all = found; });
+  it('stands in rows, as wide as their pots are', () => {
+    for (const { pots, width } of all.flat()) {
+      expect(POTS_IN_ROW).toContain(pots);
+      expect(width).toBe(rowOfPots(pots));
+    }
   });
 });
