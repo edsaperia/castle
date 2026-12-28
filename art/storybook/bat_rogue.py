@@ -85,7 +85,7 @@ def leg(F, M, s, sg, step):
     PANTS, PANTS_D, PANTS_L = TROUSERS[step]
     t, k, q = f'thigh{s}', f'shin{s}', f'foot{s}'
     if sg > 0:
-        M.ball((0, .012, .705), (.132, .108, .082), 'hips', PANTS_D, n=10, rows=5, mat=CLOTH)
+        M.ball((0, .012, .705), (.134, .110, .084), 'hips', PANTS_D, n=8, rows=4, mat=CLOTH)
     path = [A(sg * x, y, z) for x, y, z in ((.058, .012, .745), (.078, .010, .672), (.102, .002, .570), (.114, -.008, .462), (.113, -.006, .365), (.106, .000, .296), (.101, .004, .262))]
     g = M.tube(path, [(.080, .096), (.108, .116), (.127, .130), (.134, .136), (.126, .128), (.088, .090), (.044, .046)],
                [{'hips': .85, t: .15}, {t: .65, 'hips': .35}, {t: .97, k: .03}, {t: .70, k: .30}, {t: .28, k: .72}, k, k], lambda r, c: (PANTS, PANTS_L, PANTS, PANTS_D, PANTS)[(c + r // 3) % 5], n=11, mat=CLOTH, soft=.25)

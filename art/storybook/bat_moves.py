@@ -215,8 +215,8 @@ def crouch(t):
 # ---------------------------------------------------------------- on his wings
 
 def aloft(t, pitch=70., rise=0.):
-    """Level on the air, his legs out behind him, one a little lower than the other."""
-    a = Bat(at=(0, m(.16), m(.17) + rise), hips=(pitch, 0, 0), spine=(-6, 0, 0), chest=(-8, 0, 0), neck=(-18, 0, 0))
+    """Level on the air, his legs out behind him, one a little lower than the other, and his middle 0.7 m over his place, as the games have it."""
+    a = Bat(at=(0, m(.16), m(-.13) + rise), hips=(pitch, 0, 0), spine=(-6, 0, 0), chest=(-8, 0, 0), neck=(-18, 0, 0))
     a.level_head((-2, 0, 0), .95)
     trail(a)
     return a
@@ -284,7 +284,7 @@ def jump(t):
 def fall(t):
     """He does not fall. He lies on the air with everything he has, tips a little to one side and then to the other, and is happy."""
     w, v, b = wave(t), wave(t, .18), wave(t, .1, 2)
-    a = Bat(at=(m(.030) * w, m(.10), m(.10) + .010 * b), hips=(48 + 2 * b, 8 * w, 0), spine=(-5, 2 * w, 0), chest=(-8 - 2 * b, 2 * w, 0), neck=(-14, 0, 0))
+    a = Bat(at=(m(.030) * w, m(.10), m(-.02) + .010 * b), hips=(48 + 2 * b, 8 * w, 0), spine=(-5, 2 * w, 0), chest=(-8 - 2 * b, 2 * w, 0), neck=(-14, 0, 0))
     a.level_head((-2, 5 * v, 8 * v), .95)
     trail(a, 0, .02 * v)
     for s, sg in (('L', 1), ('R', -1)):

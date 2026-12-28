@@ -102,7 +102,7 @@ const toMetres = (units: number) => units * METRES_PER_UNIT;
 const STILL = 0.08;
 const [WALK, RUN] = [1.4, 3.5];
 /** Metres over the feet that one leans about as it flies. */
-const MIDDLE = 1.0;
+const MIDDLE = 0.7;
 /** How long a blink takes, and the shortest and longest waits between blinks. */
 const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;
