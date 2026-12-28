@@ -14,6 +14,8 @@ export const WINDING = {
   /** Whoever faces within so many radians of the way of the steps goes with them; and so little, on a landing, for there one may want its door. */
   along: 1.25,
   onLanding: 0.7,
+  /** But where the way is known, within this: one comes in at a landing's door across the way of the steps. */
+  known: 1.9,
   /** Pushed less than this it does nothing; and it turns no faster than so many radians a second. */
   least: 0.3,
   fastest: 2.6,
@@ -32,29 +34,52 @@ export function spiralUnder({ pieces }: Pick<Level, 'pieces'>, { x, y, z }: { x:
   return pieces?.spirals?.find(({ at, foot, head }) => Math.hypot(x - at[0], z - at[1]) < WINDING.reach && y > foot - WINDING.landing && y < head + WINDING.landing);
 }
 
-/** By how much to turn a player who walks, to the left, for the steps to be before them after `seconds`; 0 anywhere but on a spiral stair. */
-export function windingOf(level: Level, player: Player, { forward, right }: Wish, seconds: number): number {
+/** Where somebody means to get off a spiral stair, where that is known: the height of the landing, and its door. */
+export interface OffAt { readonly y: number; readonly door: readonly [x: number, z: number] }
+
+/** The angle somebody is at on it, seen from above and against the clock, which is the way up. */
+const angleOn = ({ at: [cx, cz] }: Spiral, { x, z }: { x: number; z: number }) => Math.atan2(cz - z, x - cx);
+
+/** How its steps rise where somebody is on it, to the east and to the south, as rise over run: one floor each time round. */
+export function riseOn(spiral: Spiral, at: { x: number; z: number }): { x: number; z: number } {
+  const angle = angleOn(spiral, at);
+  const steepness = spiral.floor / (2 * Math.PI * WINDING.out);
+  return { x: -Math.sin(angle) * steepness, z: -Math.cos(angle) * steepness };
+}
+
+/**
+ * By how much to turn a player who walks, to the left, for the steps to be before them after `seconds`; 0 anywhere but on a
+ * spiral stair. With `offAt`, on to the steps that lead there, and at that landing towards its door.
+ */
+export function windingOf(level: Level, player: Player, { forward, right }: Wish, seconds: number, offAt?: OffAt): number {
   if (forward < WINDING.least || Math.abs(right) > forward || !player.standing) return 0;
   const spiral = spiralUnder(level, player);
   if (!spiral) return 0;
   const [cx, cz] = spiral.at;
-  // Round it, seen from above, against the clock: the way up.
-  const angle = Math.atan2(-(player.z - cz), player.x - cx);
-  const tangent = (way: 1 | -1) => { const [dx, dz] = [-Math.sin(angle) * way, -Math.cos(angle) * way]; return Math.atan2(-dx, -dz); };
-  const way = Math.abs(turnBetween(player.yaw, tangent(1))) < Math.abs(turnBetween(player.yaw, tangent(-1))) ? 1 : -1;
-  const off = Math.abs(turnBetween(player.yaw, tangent(way)));
+  const angle = angleOn(spiral, player);
   const over = ((player.y - spiral.foot) % spiral.floor + spiral.floor) % spiral.floor;
   const isOnLanding = over < WINDING.landing || over > spiral.floor - WINDING.landing;
-  if (off > (isOnLanding ? WINDING.onLanding : WINDING.along)) return 0;
+  const turnTo = (x: number, z: number) => {
+    const by = turnBetween(player.yaw, Math.atan2(player.x - x, player.z - z)) * (1 - WINDING.eases ** seconds) * Math.min(1, forward * 1.5);
+    return Math.sign(by) * Math.min(Math.abs(by), WINDING.fastest * seconds);
+  };
+  const toYaw = (x: number, z: number) => Math.abs(turnBetween(player.yaw, Math.atan2(player.x - x, player.z - z)));
+  if (offAt && isOnLanding && Math.abs(player.y - offAt.y) < WINDING.landing) {
+    const [x, z] = offAt.door;
+    // Not for one who has turned away from it, nor in the doorway itself.
+    return toYaw(x, z) < WINDING.known && Math.hypot(x - player.x, z - player.z) > metres(0.5) ? turnTo(x, z) : 0;
+  }
+  const tangent = (way: 1 | -1) => Math.atan2(Math.sin(angle) * way, Math.cos(angle) * way);
+  const off = (way: 1 | -1) => Math.abs(turnBetween(player.yaw, tangent(way)));
+  const known = offAt && (offAt.y > player.y ? 1 : -1);
+  const way = isOnLanding && known ? known : off(1) < off(-1) ? 1 : -1;
+  if (off(way) > (!isOnLanding ? WINDING.along : known ? WINDING.known : WINDING.onLanding)) return 0;
   const next = angle + way * WINDING.ahead;
-  const to = [cx + WINDING.out * Math.cos(next), cz - WINDING.out * Math.sin(next)] as const;
   // On a landing, only where the steps go on that way: at the foot and at the head one walks on.
   if (isOnLanding) {
     const on = angle + way * 1.1;
     const step = level.surfaceBelow(cx + WINDING.out * Math.cos(on), cz - WINDING.out * Math.sin(on), player.y + metres(0.9), player.y - metres(0.9));
     if (step === undefined || Math.sign(step - player.y) !== way || Math.abs(step - player.y) < metres(0.1)) return 0;
   }
-  const left = turnBetween(player.yaw, Math.atan2(player.x - to[0], player.z - to[1]));
-  const by = left * (1 - WINDING.eases ** seconds) * Math.min(1, forward * 1.5);
-  return Math.sign(by) * Math.min(Math.abs(by), WINDING.fastest * seconds);
+  return turnTo(cx + WINDING.out * Math.cos(next), cz - WINDING.out * Math.sin(next));
 }

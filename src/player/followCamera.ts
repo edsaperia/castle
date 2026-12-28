@@ -10,6 +10,7 @@ import { metres } from '../scale';
 import type { Level } from './level';
 import { EYE_HEIGHT, STEEPEST_LOOK } from './measures';
 import type { View } from './walk';
+import { riseOn, spiralUnder } from './winding';
 
 export const FOLLOW = {
   /** The point turned about, over the feet: about the shoulders. */
@@ -451,6 +452,9 @@ export function createFollowCamera(whole: Level): FollowCamera {
       eyeShare = isFirst ? want : want - (want - eyeShare) * FOLLOW.toEye ** seconds;
       if (Math.abs(eyeShare - want) < 1e-4) eyeShare = want;
       // Never steeply down unless the player looks down.
+      // A spiral stair's are known, from before the first of them, but for its foot, whence they only go up.
+      const spiral = spiralUnder(whole, { x: eye.x, y: eye.y - EYE_HEIGHT, z: eye.z });
+      if (spiral && level.cast) rises = eye.y - EYE_HEIGHT > spiral.foot + metres(0.3) ? riseOn(spiral, eye) : { x: 0, z: 0 };
       // Turned aside on the steps, to the wall or to the newel, they go down as steeply; only looking back up them do they not.
       const steepness = Math.hypot(rises.x, rises.z);
       const along = steepness > 0 ? (Math.sin(yaw) * rises.x + Math.cos(yaw) * rises.z) / steepness : 0;

@@ -28,7 +28,8 @@ import { setUpControls } from './player/controlsOnPage';
 import { createFollowCamera, type FollowCamera, type FollowView } from './player/followCamera';
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
-import { windingOf, WINDING } from './player/winding';
+import { FLOOR } from './castle/measures';
+import { windingOf, WINDING, type OffAt } from './player/winding';
 import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
@@ -207,6 +208,12 @@ const fox = createPlayerFigure(animalNamed(settings.playAs));
 setUpPlayAs(element('#play-as'), settings, set, fox);
 let motion: Motion | undefined;
 let follow: FollowCamera | undefined;
+/** Where the heist's way leaves the spiral stair that the player is on. */
+function offAt(): OffAt | undefined {
+  const { guiding, clock } = heistPlay;
+  const segment = clock.state === 'running' || clock.state === 'waiting' ? guiding?.segments[guiding.at] : undefined;
+  return segment?.door && !guiding!.isWrong ? { y: (segment.out - 1) * FLOOR, door: [segment.door.x, -segment.door.y] } : undefined;
+}
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
@@ -845,7 +852,7 @@ function walkAndDraw(now: number) {
     else if (!isClimbing) {
       // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
       windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
-      if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds), 0);
+      if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds, offAt()), 0);
       abilities.advance(walk, seconds, wish);
     }
     // Caught by a guard: back to the start.

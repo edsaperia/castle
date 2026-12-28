@@ -5,6 +5,7 @@ import type { Spiral } from '../src/player/level';
 import { createFollowCamera } from '../src/player/followCamera';
 import { placePlayer, STAND_STILL } from '../src/player/movement';
 import { createWalk } from '../src/player/walk';
+import { exitsOf } from '../src/heist/guide';
 import { windingOf } from '../src/player/winding';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
@@ -52,6 +53,34 @@ describe('a spiral stair', () => {
     expect(start.y - pushOn(start, 3.6, false).y).toBeLessThan(0.7);
   });
 
+  it('leads whoever knows their way from one door to the next, by nothing but pushing forward: in at a landing, round, and out at the other', () => {
+    const { storeys } = castle.dressed;
+    let tried = 0;
+    for (const room of storeys.plan.rooms.filter(({ kind }) => kind === 'stairTower')) for (const { bottom, top } of storeys.plan.stairs.filter((one) => one.kind === 'spiral' && one.room === room.id)) {
+      const doors = [bottom.floor, top.floor].map((floor) => ({ y: (floor - 1) * 2, door: exitsOf(storeys, room.id, floor)[0] }));
+      if (doors.some(({ door }) => !door)) continue;
+      const [cx, cy] = storeys.cells.get(bottom.cell)!.centre;
+      for (const [from, to] of [[0, 1], [1, 0]]) {
+        const [a, b] = [doors[from], doors[to]];
+        // Just inside the door, facing the middle.
+        const far = Math.hypot(a.door.x - cx, a.door.y - cy);
+        const [x, z] = [cx + ((a.door.x - cx) * 0.9) / far, -(cy + ((a.door.y - cy) * 0.9) / far)];
+        const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy));
+        const walk = createWalk(castle.level, start);
+        let nearest = Infinity;
+        const offAt = { y: b.y, door: [b.door.x, -b.door.y] as const };
+        for (let k = 0; k < 12 / TICK; k++) {
+          walk.look(windingOf(castle.level, walk.player, FORWARD, TICK, offAt), 0);
+          walk.advance(TICK, FORWARD);
+          if (Math.abs(walk.player.y - b.y) < 0.1) nearest = Math.min(nearest, Math.hypot(walk.player.x - b.door.x, walk.player.z + b.door.y));
+        }
+        tried++;
+        expect(nearest, `${room.id} from ${a.y} to ${b.y}`).toBeLessThan(0.35);
+      }
+    }
+    expect(tried).toBeGreaterThan(5);
+  });
+
   it('turns nobody who stands, steps back, goes sideways, faces the wall or is anywhere else', () => {
     const [stair] = spiralsOf(castle.dressed);
     const start = { ...startOn(stair, -1, 0.3)!, standing: true };
@@ -68,7 +97,7 @@ describe('a spiral stair', () => {
     const walk = createWalk(castle.level, start);
     let pitch = 0;
     const follow = (wish: typeof FORWARD) => { walk.look(windingOf(castle.level, walk.player, wish, TICK), 0); walk.advance(TICK, wish); ({ pitch } = camera.follow(walk.view(), TICK)); };
-    for (let k = 0; k < 120; k++) follow(FORWARD);
+    for (let k = 0; k < 80; k++) follow(FORWARD);
     expect(pitch).toBeLessThan(-0.35);
     for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.2]] as const) {
       walk.look(turn, 0);
