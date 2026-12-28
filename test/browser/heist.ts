@@ -710,19 +710,25 @@ const low = await page.evaluate(() => ({ face: document.querySelector('#heist-co
 assert.match(low.face!, /^0:0\d$/);
 assert.ok(low.size > big, `larger in the last ten seconds: ${low.size} px against ${big} px`);
 await picture('heist-countdown-low');
-await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(20, heist.player); });
+// To within half a second of 0:00, and the rest as the page's own time goes: the scramble is 3 s, and a single leap of
+// time would be all of it at once.
+await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(Math.max(0, heist.left - 0.5), heist.player); });
 await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, { timeout: 10_000 });
 await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.textContent ?? '')=== 'Blown! Run!', null, { timeout: 10_000 });
 assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
 step(`the countdown warns at half a minute and ten seconds left (${warnings.slice(-2).join(', ')}); it reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
-await placeAt(await heist<{ x: number; y: number; z: number }>('heist.endOf(heist.clock.beat)'));
-// Even at the way out a guard has them by the collar, and there the picture stops, until the table is under it.
+// Standing where they are, with nowhere to run to: in some four seconds a guard has them by the collar, and there the
+// picture stops, until the table is under it (#161: 22 s of it was taken for the game frozen).
+const blownAt = Date.now();
+await page.waitForFunction(() => (window as any).castleChecks.heist.isCutting, null, { timeout: 8_000 });
+const caughtIn = (Date.now() - blownAt) / 1000;
+assert.ok(caughtIn < 5, `caught in ${caughtIn} s`);
 const stopped = await change();
 assert.deepEqual(stopped.parts, ['caught', 'stopped']);
 const scrambled = await words();
 assert.match(scrambled, /^…and that’s why we didn’t try that\./);
-step(`blown, a guard has them at the last, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
+step(`blown, a guard has them by the collar ${caughtIn.toFixed(1)} s after the word, standing still, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
 
 // The timeline page shows the same plan for the same seed: each beat's whole sentence.
 const timeline = await context.newPage();
