@@ -259,7 +259,7 @@ await playPushOut(page);
 await page.waitForFunction(() => !document.querySelector<HTMLElement>('#minigame-card')!.hidden, null, limit);
 await picture('minigames-p2-pushed');
 assert.equal(await run('run.puzzle.board.plates.every((plate) => run.state.crates.includes(plate))'), true);
-assert.match((await page.textContent('#minigame-card'))!, /Done.*in the plan.*Again.*Round 2.*Another room/s);
+assert.match((await page.textContent('#minigame-card'))!, /The way is clear.*in the plan.*Again.*Round 2.*Another room/s);
 const pushed = await page.evaluate(() => (window as any).kept) as Record<'told' | 'heard', string[]>;
 assert.ok(count(pushed.told, 'push', 'pull') >= 3, `moved ${count(pushed.told, 'push', 'pull')} times`);
 assert.equal(count(pushed.heard, 'paws scrabble'), count(pushed.told, 'push', 'pull'));

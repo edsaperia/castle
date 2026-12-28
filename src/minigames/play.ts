@@ -278,7 +278,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     guarded(() => own.dispose(), undefined);
     [playing, told, isRough, isLeft] = [undefined, undefined, false, false];
     const { x, y, z, yaw } = walk.player;
-    done?.({ quality: 0, grade: 'badly', seconds: took, par: took, noises: 0, mistakes: 0, clean: 0 }, ends ?? { x, y, z, yaw });
+    done?.({ quality: 0, grade: 'badly', seconds: took, par: took, noises: 0, mistakes: 0, clean: 0, isLeft: true }, ends ?? { x, y, z, yaw });
   }
 
   /** As the address asks, by itself. */
