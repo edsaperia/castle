@@ -220,8 +220,8 @@ if (first !== 'fox') {
     at();
   });
   await picture('from-the-wall-1-the-fox');
-  // On to where the next one is pointed at, for a slow machine draws few pictures on the way.
-  await page.evaluate(() => (window as any).castleChecks.scenes.seek(4.6));
+  // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
+  // and with little of the plan left the line was then never due.
   const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
     throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
   })).jsonValue() as string[];

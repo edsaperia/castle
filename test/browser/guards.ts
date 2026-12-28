@@ -116,9 +116,13 @@ for (let tries = 0; tries < 6 && struck < 0; tries++) {
   await page.waitForFunction(() => (window as any).castleChecks.guards.bodies().every((body: Body) => body.state === 'patrolling'), null, { timeout: 30_000 });
   // From near by: a bolt shot level falls short of a guard some 5 units off, which is how far ahead some of the places are.
   i = await standBefore(3);
+  // The bolt leaves from where the last picture had them, so they are drawn there, and drawn again once they have aimed.
+  const drawn = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+  await drawn();
   const target = (await bodies())[i];
-  const [x, y, z] = await player();
-  await page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y, z, yaw), [x, y, z, Math.atan2(x - target.x, z - target.z)]);
+  const [x, , z] = await player();
+  await page.evaluate((yaw: number) => (window as any).castleChecks.face(yaw), Math.atan2(x - target.x, z - target.z));
+  await drawn();
   since = await logged();
   await page.keyboard.press('g');
   for (let k = 0; k < 20 && struck < 0; k++) {

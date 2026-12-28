@@ -749,6 +749,7 @@ await signed.waitForFunction(() => document.querySelector('#heist')?.textContent
 const asTheyStand = await firstLine();
 assert.match(asTheyStand, /^The door [^,.:]*on the right/);
 await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
+await signed.waitForFunction((before: string) => document.querySelector('#heist p')?.textContent !== before, asTheyStand, { timeout: 5_000 }).catch(() => undefined);
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
 step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
