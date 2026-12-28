@@ -13,6 +13,7 @@ import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { totalTarget, type Plan } from '../heist/plan';
+import type { Machine } from '../machines/machine';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Outcome } from './narration';
 
@@ -41,6 +42,10 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
   ];
 }
 
+/** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
+export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
+export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
+
 /** How each gets in. At the table Fox tells of himself by his name too, as one of the four (Ed, 2026-12-28: "sometimes he says I and sometimes he says fox, whichever makes sense in the moment"). */
 const WAYS: Readonly<Record<WayIn | 'by the gate', string>> = {
   'over the wall': 'goes over the wall', 'by a window': 'climbs, to an open window high up', 'in a chest': 'rides in at the gate, shut up in a chest',
@@ -54,6 +59,9 @@ const wayIn = (who: CrewName, by: WayIn | 'by the gate', waits = false): string 
 const THEIRS: Readonly<Record<CrewName, readonly WayIn[]>> = { fox: ['by a window', 'over the wall'], mouse: ['in a chest'], bat: ['from above'], dachshund: ['underneath'] };
 /** Each of those there is, for whoever records them. */
 export const everyWayIn = (): string[] => CREW_NAMES.flatMap((who) => ([...THEIRS[who], 'by the gate'] as const).flatMap((by) => [false, true].map((waits) => `${wayIn(who, by, waits)}.`)));
+
+/** Where Mouse is to go in by a door of her own size, and open the big one from inside (Ed, 2026-12-27). */
+export const HER_OWN_DOOR = 'And Mouse has a door of her own. The rest of us wait for the big one.';
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
 export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, inHand: number): Line[] {
@@ -69,7 +77,7 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, i
     return { who, words: `${wayIn(who, by)}. ${capital(stops.join('; then '))}.` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. ${capital(count(inHand, 'second'))} in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. ${capital(count(inHand, 'second'))} in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.` }];
 }
 
 /**

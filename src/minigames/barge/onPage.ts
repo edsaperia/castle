@@ -1,5 +1,6 @@
 // Dog's barge as the page plays it: the run on its floor, turned into her body, a camera high over the floor that every
 // crash shakes, and words.
+import { againAndUndo, againOrUndo } from '../again';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { Level } from '../../player/level';
@@ -94,16 +95,8 @@ export function barging(floor: BargeFloor, run: BargeRun, standing?: Hall<Standi
     },
     intro: 'There’s a way through here. There is once Dog has been.',
     get button() { return run.wound === undefined ? 'Wind up' : 'Let go'; },
-    get actions() {
-      return [
-        { name: 'again', label: 'Again', key: 'KeyR' },
-        { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
-      ];
-    },
-    act(name) {
-      if (name === 'again') run.beginAgain();
-      if (name === 'undo') run.undo();
-    },
+    get actions() { return againAndUndo(run); },
+    act: (name) => againOrUndo(name, run),
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

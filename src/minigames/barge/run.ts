@@ -1,9 +1,10 @@
 // Dog's barge played, tick by tick, as plain numbers, so that a script can play it (docs/BARGE.md). The stick points her,
 // the button held winds her up, and let go she goes: nothing turns her then, and nothing stops her but what she hits.
+import { createUndos, HELP_AFTER } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import type { Way } from '../push/puzzle';
 import { wayOf } from '../push/run';
-import { FORCES, HELP_AFTER, PROUD, REACH, RECOVERS, SPEED, STOPS, WINDS, type Force } from './measures';
+import { FORCES, PROUD, REACH, RECOVERS, SPEED, STOPS, WINDS, type Force } from './measures';
 import type { Laid } from './lay';
 import { charge, isIdle, solve, type BargeState, type Charge, type Leg, type Move } from './rules';
 
@@ -60,7 +61,7 @@ export function startBarge(laid: Laid, round: Round, par: number, gap = 0): Barg
   let charging: { charge: Charge; index: number; along: number; speed: number; broke: number; waits: number } | undefined;
   let [time, charges, mostAtOnce, crash, again] = [0, 0, 0, 0, 0];
   /** Before each charge, for undoing them, one after another. */
-  let before: BargeState[] = [];
+  const before = createUndos<BargeState>();
   let broken: Broken[] = [];
   let last: Leg | undefined;
   let burstAt: number | undefined;
@@ -87,7 +88,7 @@ export function startBarge(laid: Laid, round: Round, par: number, gap = 0): Barg
     const done = charge(rink, state, facing, forceNow());
     wound = undefined;
     if (!isIdle(done)) {
-      before.push(state);
+      before.keep(state);
       charges++;
     }
     crash = 0;
@@ -158,7 +159,7 @@ export function startBarge(laid: Laid, round: Round, par: number, gap = 0): Barg
     get help() { return help; },
     get happenings() { return happenings; },
     get result() { return result; },
-    get canUndo() { return before.length > 0 && burstAt === undefined && !charging; },
+    get canUndo() { return before.count > 0 && burstAt === undefined && !charging; },
 
     tick(seconds, asked) {
       time += seconds;
@@ -199,7 +200,8 @@ export function startBarge(laid: Laid, round: Round, par: number, gap = 0): Barg
 
     beginAgain() {
       if (burstAt !== undefined) return;
-      [state, facing, wound, charging, before, broken, ready] = [laid.start, 0, undefined, undefined, [], [], 0];
+      [state, facing, wound, charging, broken, ready] = [laid.start, 0, undefined, undefined, [], 0];
+      before.clear();
       [charges, crash] = [0, 0];
       again++;
       if (isHelped) helpNow();
@@ -207,8 +209,8 @@ export function startBarge(laid: Laid, round: Round, par: number, gap = 0): Barg
     },
 
     undo() {
-      if (before.length === 0 || burstAt !== undefined || charging) return;
-      state = before.pop()!;
+      if (before.count === 0 || burstAt !== undefined || charging) return;
+      state = before.back()!;
       wound = undefined;
       broken = broken.filter(({ square }) => !state.jars.includes(square));
       if (isHelped) helpNow();

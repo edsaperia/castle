@@ -336,7 +336,16 @@ export interface PlaceGiven {
     /** Rooms on a floor above that look down into it, by a gallery or an opening. */
     overlookedFrom: string[];
   };
+  /** For a great kitchen: the hall over it. */
+  under?: {
+    room: string;
+    /** The walls that both have, one over the other, without a door in either: each by the cell on this side and the one beyond. The first that has open air behind it at the hall's height is for the hearth and its flue, and no window is put in it. */
+    walls: { cell: string; beyond: string; isOutside: boolean }[];
+  };
 }
+
+/** The wall of a great kitchen, and of the hall over it, that its hearth is to stand against, if there is one with open air behind it. */
+export const hearthWall = ({ critical }: Pick<FloorPlan, 'critical'>) => (critical?.places ?? []).flatMap((one) => (one.given && one.under ? [{ rooms: [one.rooms[0], one.under.room], wall: one.under.walls.find(({ isOutside }) => isOutside) }] : []))[0];
 
 /** A room on a way with more than one way on: which to take, and which not. What is by one of them can say which it is. */
 export interface Fork { way: { from: string; to: string }; room: string; floor: number; take: WayOn; not: WayOn[] }

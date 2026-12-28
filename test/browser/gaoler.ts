@@ -55,14 +55,17 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
   });
   if (wakes) await page.waitForFunction(() => (window as any).told.includes('This one sleeps lightly. So nobody runs.'), null, { timeout: 20_000 });
   await page.keyboard.down('ShiftLeft');
+  const lost = async () => (await page.evaluate(() => (window as any).castleChecks.heist.countdown.lost?.seconds) as number | undefined) ?? Infinity;
   let least = Infinity;
   for (let i = 0; i < 16 && !await page.evaluate(() => (window as any).told.some((words: string) => words.startsWith('He has seen us'))); i++) {
     const key = i % 2 ? 'KeyS' : 'KeyW';
     await page.keyboard.down(key);
     await page.waitForTimeout(500);
     await page.keyboard.up(key);
-    least = Math.min(least, await page.evaluate(() => (window as any).castleChecks.heist.countdown.lost?.seconds ?? 0) || Infinity);
+    least = Math.min(least, await lost());
   }
+  // Once more: he may have seen us between the last look and the end of the running.
+  least = Math.min(least, await lost());
   const told = await page.evaluate(() => (window as any).told) as string[];
   if (wakes) {
     // Whoever is behind the bars may have whispered first; neither takes the other's words away.

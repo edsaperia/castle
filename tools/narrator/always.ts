@@ -4,8 +4,10 @@ import { everyGoal } from '../../src/heist/scenes/goals';
 import { everyLastLine } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
-import { everyWayIn } from '../../src/tavern/briefing';
+import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
+import { IN_THE_DARK } from '../../src/minigames/evade/words';
+import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyIntro } from './intros';
 import { LOOT } from '../../src/heist/loot';
@@ -22,7 +24,7 @@ export const SELDOM: readonly string[] = everyGoal(THINGS, EVERY_WORD.rooms.flat
 export const ALWAYS: readonly string[] = [
   ...VERBS, 'Then, here, last of all.',
   // The links between their scenes (#194).
-  ...['Mouse', 'Bat', 'Dog'].map((name) => `${name} unbars a door, so that ${name} can come through.`), 'I unbar a door, so that I can come through. Unbar the door.',
+  ...everyLinkLine(), HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
@@ -39,8 +41,10 @@ export const ALWAYS: readonly string[] = [
   // Springing a friend (`beats/`), and home with them.
   ...NAMES.flatMap((name) => [`The keys first, and then ${name}’s door.`, `We have the keys. Now ${name}’s door.`, `Mouse picks the lock on ${name}’s door, on the left.`, `Bat flies for the keys, and then ${name}’s door.`, `These are in ${name}’s way. And then Dog is in theirs.`, `Out after round 1 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The one with the barred cells.',
   // As a minigame begins.
-  beginning(undefined), ...everyTask(), ...everyIntro(),
+  beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
   ...Object.values(WARNINGS),
+  // Of a castle's machines, at the table.
+  CLOCK_LINE,
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   '60 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.', '30 seconds in hand to begin with, 20 seconds in hand to begin with, and so on.', 'The time ran out.', 'As planned.',
 ];

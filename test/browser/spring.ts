@@ -98,7 +98,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
   if (by === 'lock') {
     // Mouse needs no keys: at the door the lock begins. Left alone it fills itself in the end, which goes faster here.
-    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`pick the lock on ${one}’s door, `), name, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`Mouse picks the lock on ${one}’s door, `), name, limit);
     await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
     // The eye is where Mouse's head is, so nothing of Mouse is before the lock.

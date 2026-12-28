@@ -146,7 +146,7 @@ describe('a run at the puzzle box', () => {
     tick(run, 0.3);
     expect([run.at, run.slides]).toEqual([[0, 2, 4], 1]);
     slide(run, 1, 3);
-    run.startAgain();
+    run.beginAgain();
     tick(run, 0.3);
     expect([run.at, run.slides, run.canUndo]).toEqual([[0, 2, 2], 0, false]);
   });

@@ -20,9 +20,12 @@ const DOORWAY = 0.8;
 /** The board is the cells within so many arches of where the ways meet, and at most so many. */
 const AROUND = 2;
 const MOST_CELLS = 20;
+/** On a crossing, the board reaches so many steps, so that every square of a 4 by 4 room is on it. */
+const CROSSING_REACH = 6;
 /** The moves of things a board's puzzle should take, at least and at most; and how far the search backwards looks, in steps. */
 export const DOG_MOVES: readonly [number, number] = [5, 12];
 const SEARCH = 70;
+const WHOLE = 10_000;
 /** Places of the navigation graph so near a grille's middle are shut while it is down, in grid units. */
 const GRILLE_SHUTS = 0.4;
 /** Who Dog's work is best for: Mouse first, whose ways keep to Dog's floors, then Bat. */
@@ -101,11 +104,17 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph, isLoos
     for (const other of beats.filter(({ beat, index }) => index > dog.index && FOR.includes(beat.who))) {
       const shared = other.cells.filter(({ floor, cell }) => near.has(keyAt(floor, cell)));
       if (!shared.length) continue;
-      const floor = shared[0].floor;
+      // A crossing laid out for these two (#312): only its squares with nothing on them, and the plate on one off every way.
+      const crossing = plan.places?.find(({ is, by }) => is === 'crossing' && by[0]?.beat === dog.index && by.some(({ beat }) => beat === other.index));
+      // On the crossing's floor, if there is one, for that is where they meet as the castle was laid out.
+      const floor = crossing && shared.some((one) => one.floor === crossing.floor) ? crossing.floor : shared[0].floor;
       const onFloor = shared.filter((one) => one.floor === floor);
-      // The cells that the dog can walk to, through any way, round where they meet.
-      const cells = around(onFloor, AROUND + 1, 0).slice(0, MOST_CELLS);
-      const work = layWork(storeys, graph, beats, dog, other, floor, cells, onFloor, widthBetween, neighbours, wide);
+      const roomOf = (cell: string) => { const room = storeys.at(floor, cell); return isRoom(room) ? room.id : undefined; };
+      const isFree = (cell: string) => !crossing?.clear || roomOf(cell) !== crossing.room || crossing.clear.includes(cell);
+      // The cells that the dog can walk to, through any way, round where they meet: the crossing's first.
+      const cells = around(onFloor, crossing ? CROSSING_REACH : AROUND + 1, 0).filter(({ cell }) => isFree(cell))
+        .sort((a, b) => Number(roomOf(b.cell) === crossing?.room) - Number(roomOf(a.cell) === crossing?.room)).slice(0, MOST_CELLS);
+      const work = layWork(storeys, graph, beats, dog, other, floor, cells, onFloor, widthBetween, neighbours, wide, crossing && new Set(crossing.aside));
       if (work) found.push(work);
     }
   }
@@ -125,6 +134,8 @@ function layWork(
   dog: { beat: Beat; index: number; cells: Place[] }, other: { beat: Beat; index: number; cells: Place[] },
   floor: number, places: readonly Place[], shared: readonly Place[],
   widthBetween: (floor: number, a: string, b: string) => number, neighbours: (cell: string) => string[], wide: number,
+  /** On a crossing: the cells off every way, where the plate goes. */
+  aside?: ReadonlySet<string>,
 ): DogsWork | undefined {
   if (places.length < 6 || places.length > SIZE) return undefined;
   const index = new Map(places.map(({ cell }, i) => [cell, i]));
@@ -181,9 +192,10 @@ function layWork(
   // The plate: a cell off everybody's way; of those, the puzzle that takes most thought.
   const found: { board: CellBoard; start: CellState; moves: number; depth: Map<string, number> }[] = [];
   for (let plate = 0; plate < places.length; plate++) {
-    if (after.has(plate) || before.has(plate)) continue;
+    if (after.has(plate) || before.has(plate) || (aside && !aside.has(places[plate].cell))) continue;
     const board: CellBoard = { cells, walks, next, beyond, plates: [plate], clear: [...after], exit };
-    const depth = distancesToDone(board, 1, sacks, SEARCH);
+    // On a crossing's larger board, the whole of it: a start further than SEARCH steps from done is not missed.
+    const depth = distancesToDone(board, 1, sacks, aside ? WHOLE : SEARCH);
     for (const [key, steps] of depth) {
       if (steps < DOG_MOVES[0]) continue;
       const [dogCell, crateList, sackList] = key.split('|');

@@ -9,6 +9,8 @@ export interface Now {
   room: string | undefined;
   /** Whether the beat's thing is in the player's hands. */
   hasItem: boolean;
+  /** Whether a door the beat opens for a link is open (links.ts). */
+  opened?: boolean;
   /** Whether the beat's friend has been let out. */
   isFree?: boolean;
 }

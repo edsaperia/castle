@@ -13,6 +13,7 @@ import type { DressedCastle } from './dressCastle';
 import { away, strip } from './footprint';
 import { FLOOR, HALF_WALL, PIER, wayThrough } from './measures';
 import { LANTERN } from './lamps';
+import { isBeforeSpit } from './machines/spitPlace';
 import { isUnderChains } from './machines/wheelPlace';
 import type { Place } from './meshData';
 import { FINIAL_TOP, PINNACLE, SPIRE_PROFILE, spireShape, type SpireShape } from './roofs';
@@ -513,7 +514,7 @@ function hangOverhead({ plan, storeys, lamps, wideCeilings }: Hangable, chance: 
       const { cell, centre } = storeys.cells.get(id)!;
       const top = storeys.topFloorOf(room, id);
       if (top === room.floor || cell.shape === 'joining' || cell.shape === 'diamond' || id === plan.crown.cell || hung.length >= MOST_OVERHEAD) continue;
-      if (isUnderChains(storeys, room.id, id)) continue;
+      if (isUnderChains(storeys, room.id, id) || isBeforeSpit(storeys, room.id, id)) continue;
       if (own.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < 1.2)) continue;
       if (plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === id))) continue;
       if (hung.some(({ at }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) < BANNERS_APART)) continue;
