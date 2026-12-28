@@ -13,6 +13,7 @@ import { AHEAD, next, type Way } from './puzzle';
 import { GRILLE_RISES, grilleUp, type PushRun } from './run';
 import type { CellRun } from './cellRun';
 import type { CellFloor } from './cellsOnPage';
+import type { DogsThings } from '../../heist/dogsThings';
 
 export interface PushView {
   /** `lift` is how far the room's lid is off, from 0 to 1. */
@@ -373,6 +374,56 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
         (mesh.material as THREE.Material).dispose();
       }
       for (const mesh of [...plates, crates, sacks]) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      material.dispose();
+    },
+  };
+}
+
+/**
+ * Dog's things on the castle's own cells as they stand while the push is not played (src/minigames/standing.ts): crates,
+ * sacks, the plates and the grille, from when the heist's plan has them there until Dog moves them, and where Dog left them.
+ */
+export function createCellStandingView({ group, carried, library }: MinigameStage, thingsOf: () => DogsThings): { idle(): void; shown(isShown: boolean): void; dispose(): void } {
+  const material = lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true }), carried);
+  const first = thingsOf();
+  const meshes = [crateShape(CELL_THING), sackShape(CELL_THING), plateShape(CELL_THING, false), plateShape(CELL_THING, true)].map((shape, k) => {
+    const most = Math.max(1, k === 0 ? first.crates.length : k === 1 ? first.sacks.length : first.plates.length);
+    const mesh = new THREE.InstancedMesh(shape, material, most);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    return mesh;
+  });
+  const grille = (first.grille && library && portcullis(library, first.grille.way)) || new THREE.Group();
+  if (first.grille) {
+    grille.position.set(first.grille.at.x, first.grille.at.y, first.grille.at.z);
+    grille.rotation.y = first.grille.yaw;
+  }
+  const own = new THREE.Group();
+  own.add(grille, ...meshes);
+  group.add(own);
+  const turned = new THREE.Matrix4();
+  return {
+    idle() {
+      const things = thingsOf();
+      for (const mesh of meshes) mesh.count = 0;
+      const put = (mesh: THREE.InstancedMesh, { x, y, z }: { x: number; y: number; z: number }) => {
+        if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, turned.makeRotationY(things.yaw).setPosition(x, y + LIFT, z));
+      };
+      for (const at of things.crates) put(meshes[0], at);
+      for (const at of things.sacks) put(meshes[1], at);
+      for (const { at, held } of things.plates) put(meshes[held ? 3 : 2], at);
+      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+      if (things.grille) grille.position.y = things.grille.at.y + (things.grille.isUp ? things.grille.way.top : 0);
+      own.updateMatrixWorld(true);
+    },
+    shown(isShown) { own.visible = isShown; },
+    dispose() {
+      group.remove(own);
+      grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+      for (const mesh of meshes) {
         mesh.geometry.dispose();
         mesh.dispose();
       }

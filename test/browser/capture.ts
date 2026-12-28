@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
+import { everyLineWrong } from '../../src/heist/scenes/wentWrong.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
@@ -116,7 +117,9 @@ for (const isBonked of [true, false]) {
   assert.deepEqual(heard.slice(cry + 1, task), [`Meanwhile, ${NAMES[rescuer]}…`]);
   assert.equal(thanks > task, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out.
-  assert.deepEqual(await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }), []);
+  // For now, neither are the lines of a plan gone wrong (#286), which are shown and still to be recorded (#335, in batch 28): this goes as they come.
+  const mute = await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }) as string[];
+  assert.deepEqual(mute.filter((line) => !everyLineWrong().includes(line)), []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);

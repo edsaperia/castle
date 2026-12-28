@@ -15,7 +15,7 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 - **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
 - **The countdown:** *"Thirty seconds."* and *"Ten seconds. Quickly, now."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
 - **Sums are for the eye** (`aloud`): the offer is *"Leave now, or go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
-- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got Mouse. Up behind him, and bonk."*, once the captive's own cry is over.
+- **In a minigame** he says one line as it begins (its own first words; past the guards, *"Quietly, now."*, or where their room is dark, *"It's dark in there. He'll hardly see past his nose."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got Mouse. Up behind him, and bonk."*, once the captive's own cry is over.
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
 The music goes down by 9 decibels under the voice, and the world's sounds by 3.

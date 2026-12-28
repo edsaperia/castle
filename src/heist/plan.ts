@@ -63,8 +63,8 @@ export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
   for: CrewMember;
-  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. */
-  kind: 'door' | 'key' | 'dark' | 'rope';
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up is only said. */
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
@@ -88,6 +88,8 @@ export interface Beat {
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch;
+    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts). */
+    fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
     /** Where it begins, for one that begins somewhere in its room, as at a window: that place, on the floor there, how near one has to come, and the way one has to be turned, about. */
@@ -105,6 +107,8 @@ export interface Beat {
   leaves: Fact[];
   /** What it makes so for later ones. */
   links?: PlanLink[];
+  /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
+  dinner?: { for: CrewMember };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */
@@ -129,6 +133,8 @@ export interface LinkDoor {
   /** The room on the barred side, from which it is opened, and the other. */
   room: string;
   other: string;
+  /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
+  isMouses?: true;
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;

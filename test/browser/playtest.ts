@@ -10,6 +10,7 @@
 //   curl -s "localhost:4390/do?out=/tmp/a&act=again&for=0.5"    presses one of the minigame's own small buttons first
 //   curl -s "localhost:4390/new?heist&castle=goosemere&seed=12&dogs&out=/tmp/a"    a heist, played by script up to Dog's push on
 //     the castle's own cells, which is then the tester's (a few minutes before the first picture)
+//   curl -s "localhost:4390/new?minigame=evade&seed=40&dark&out=/tmp/a"    the same with the lamps of its room put out
 //   curl -s "localhost:4390/new?heist&castle=belfry-crag&seed=2&watch&out=/tmp/a"    the same, up to its first scene past the guards
 //   curl -s "localhost:4390/new?heist&seed=113&ledge&out=/tmp/a"    a heist whose castle has a ledge for Fox, begun at its window
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
@@ -49,6 +50,8 @@ async function begin(own: URLSearchParams): Promise<string> {
   sessions.set(out, { page, count: 0 });
   const isDogs = own.has('dogs');
   own.delete('dogs');
+  const isDark = own.has('dark');
+  own.delete('dark');
   const isWatch = own.has('watch');
   own.delete('watch');
   const isLedge = own.has('ledge');
@@ -74,6 +77,14 @@ async function begin(own: URLSearchParams): Promise<string> {
     }
   }
   await page.waitForFunction(() => (window as any).castleChecks?.minigames.playing && !document.body.classList.contains('making'), null, { timeout: 120_000 });
+  if (isDark) await page.evaluate(() => {
+    const { castle, minigames } = (window as any).castleChecks;
+    // Begun again in it, as a heist begins one in a room that is dark already.
+    const { round, run: { watch: { room } } } = minigames.playing;
+    castle().snuffed.putRoom(room);
+    minigames.stop();
+    if (!minigames.begin('evade', round, castle().plan.seed) || minigames.playing.run.watch.room !== room) throw new Error('It does not begin again in the dark');
+  });
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
     /** What is asked for, by the minigame's own clock: the stick, and the moments at which the button goes down and up. */

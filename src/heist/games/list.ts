@@ -14,10 +14,14 @@ import { swoop } from './swoop';
 import { topple } from './topple';
 import { trap } from './trap';
 import { tug } from './tug';
+import { sluice } from './sluice';
 import { sweep } from './sweep';
+import { wheel } from './wheel';
 import { walls } from './walls';
 
 export const HEIST_GAMES: readonly HeistGame[] = [
+  // First: where the castle has it on Dog's way, it is what that beat is for.
+  wheel,
   shot,
   trap,
   swoop,
@@ -27,6 +31,7 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   bank,
   topple,
   tug,
+  sluice,
   box,
   paw,
   cogs,

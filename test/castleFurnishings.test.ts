@@ -9,6 +9,7 @@ import { createModelMaker, type PackedModels } from '../src/castle/models';
 import { hasCandles, hasFire, type FurnitureKind } from '../src/furnitureFitting';
 import { createMaterialLibrary } from '../src/materials/library';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { BED } from '../src/castle/slabs';
 import { facesOf } from './helpers/castleChecks';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 
@@ -79,7 +80,10 @@ describe('the furnishings', () => {
           for (const across of [-0.5, 0, 0.5]) {
             const [px, py] = [x + Math.cos(facing) * along * length - Math.sin(facing) * across * width, y + Math.sin(facing) * along * length + Math.cos(facing) * across * width];
             expect(storeys.at(own.floor, storeys.cellAt(px, py)), `${kind} in ${room}`).toBe(own);
-            expect(level.surfaceBelow(px, -py, z + 0.05, z - 0.05)).toBeCloseTo(z, 3);
+            // Over a joint between slabs, the floor is their bed.
+            const down = z - (level.surfaceBelow(px, -py, z + 0.05, z - 0.05) ?? NaN);
+            expect(down).toBeGreaterThan(-0.0005);
+            expect(down).toBeLessThan(BED + 0.0005);
             expect(level.nearest(px, -py, z + 0.05, z + 0.4, 0.02), `${kind} in ${room} at ${px}, ${py}`).toBeUndefined();
           }
         }

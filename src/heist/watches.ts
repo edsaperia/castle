@@ -15,7 +15,11 @@ import type { Round } from '../minigames/frame';
 import { withLedges } from './games/balance';
 import { placeGames, placeRough, type RoughAsked } from './games';
 import { withDogsWork } from './dogsPlace';
-import { called, type NamedRoom } from './places';
+import { placeDinner } from './dinner';
+import { kindOf } from './beats';
+import { linesAlong, turningsOf } from './guide';
+import { called, marksOf, type NamedRoom } from './places';
+import { signsAt, type Sign } from './signs';
 import type { Beat, Plan } from './plan';
 
 /** The scene's own rounds that each round of the heist may ask for, the wished one first: the first they meet is an easy one. */
@@ -26,6 +30,9 @@ const MOST = 14;
 const NEAR = metres(2);
 /** Turned to it by no more than 50 degrees to either side: whoever has just come in by a window is not sent out by it again before they have looked round. */
 const TURNED = Math.cos((50 * Math.PI) / 180);
+
+/** The scene's way out and the way's own turning are the same doorway within this. */
+const BESIDE = metres(2);
 
 /** The ways a beat goes through rooms, from doorway to doorway. */
 export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Through[] {
@@ -44,7 +51,12 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
   // A way of their own is played wherever the castle has it, and the rest are placed round that.
   const bare = withLedges(plan, dressed, level, graph);
-  const settled = yield* placeWatches(yield* placeGames(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
+  // The castle's own story first: the guard who waits for his dinner.
+  const waiting = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
+  const watched = yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
+  yield;
+  const settled = yield* placeShields(watched, dressed, level, names, graph);
+  yield;
   return yield* placeRough(settled, bare, dressed, level, names, { ...rough, graph });
 }
 
@@ -55,6 +67,33 @@ export function withScenes(...asked: Parameters<typeof placeScenes>): Plan {
     const { done, value } = placing.next();
     if (done) return value;
   }
+}
+
+/**
+ * A shield by the way out of each scene past the guards, and one of another colour by a wrong way out, by the rule that all
+ * signs have (signs.ts): at a run nobody has the time to tell one doorway from another. The ways are then told by them too.
+ */
+export function* placeShields(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
+  const { signs: had = [] } = plan;
+  const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, had) };
+  const forks = plan.beats.flatMap(({ route, game }) => {
+    const { exit, room } = game?.watch ?? {};
+    return exit ? turningsOf(guide, route).filter((one) => one.room === room && Math.hypot(one.way.x - exit.x, one.way.y + exit.z) < BESIDE) : [];
+  });
+  let signs: readonly Sign[] = had;
+  for (const room of new Set(forks.map((one) => one.room))) {
+    yield;
+    signs = signsAt(dressed, guide, level, forks.filter((one) => one.room === room), plan.seed, signs);
+  }
+  if (signs.length === had.length) return plan;
+  const signed = { ...guide, marks: marksOf(dressed, signs) };
+  const beats = [...plan.beats];
+  for (const [i, beat] of beats.entries()) {
+    if (!beat.stages) continue;
+    yield;
+    beats[i] = { ...beat, stages: linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item, beat.friend)).map(({ room, words }) => ({ room, words })) };
+  }
+  return { ...plan, beats, signs: [...signs] };
 }
 
 export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
