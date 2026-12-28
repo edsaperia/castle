@@ -27,7 +27,7 @@ const WHOLE = 10_000;
 /** Places of the navigation graph so near a grille's middle are shut while it is down, in grid units. */
 const GRILLE_SHUTS = 0.4;
 /** Who Dog's work is best for: Mouse first, whose ways keep to Dog's floors, then Bat. */
-const FOR: readonly CrewMember[] = ['mouse', 'bat'];
+export const WORKS_FOR: readonly CrewMember[] = ['mouse', 'bat'];
 
 export interface DogsWork {
   /** Dog's beat, and the later beat it is for, by their places in the plan. */
@@ -95,9 +95,10 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsW
 
   const beats = plan.beats.map((beat, index) => ({ beat, index, cells: cellsOf(beat) }));
   const found: DogsWork[] = [];
-  for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund')) {
+  // Not a beat that has its game already: a way that she breaks open.
+  for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund' && !beat.game)) {
     const near = new Set(around(dog.cells, AROUND).map(({ floor, cell }) => keyAt(floor, cell)));
-    for (const other of beats.filter(({ beat, index }) => index > dog.index && FOR.includes(beat.who))) {
+    for (const other of beats.filter(({ beat, index }) => index > dog.index && WORKS_FOR.includes(beat.who))) {
       // A crossing laid out for these two (#312): only its squares with nothing on them, and the plate on one off every way.
       const crossing = plan.places?.find(({ is, by }) => is === 'crossing' && by[0]?.beat === dog.index && by.some(({ beat }) => beat === other.index));
       // They meet near Dog's way, and anywhere in their crossing, which may be wider than that: Dog may end at one end of it, and the other go through the far one.
@@ -135,7 +136,7 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsW
   const crossings = new Set((plan.places ?? []).filter(({ is }) => is === 'crossing').map(({ room }) => room));
   const atCrossing = (work: DogsWork) => work.board.cells.some(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) && crossings.has(room.id); });
   return found.filter(({ longer }) => longer > 0)
-    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || FOR.indexOf(a.forWho) - FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
+    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || WORKS_FOR.indexOf(a.forWho) - WORKS_FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
 }
 
 /** Lays the board, its things and its plate at one meeting, or says it will not do. */
