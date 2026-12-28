@@ -69,8 +69,15 @@ function without(plan: Plan, i: number, guide: Guide): Plan {
   return { ...plan, beats, ...renumbered(plan, moved), ...(waysOut && { waysOut }) };
 }
 
-/** The plan without them. The same plan, if it has none. */
+/** How many minigames are not on the way of their own scene. */
+const missed = ({ beats }: Plan, { graph }: Guide): number => beats.filter(({ game, route }) => game && !route.path.some((id) => graph.room[id] === game.room)).length;
+
+/** The plan without them. The same plan, if it has none. One stays that somebody's way to their minigame goes on from: from anywhere else it would be too far round (goingOn.ts). */
 export function withoutEmpty(plan: Plan, guide: Guide): Plan {
-  for (let i = plan.beats.length - 1; i >= 0; i--) if (canGo(plan, i)) plan = without(plan, i, guide);
+  for (let i = plan.beats.length - 1; i >= 0; i--) {
+    if (!canGo(plan, i)) continue;
+    const left = without(plan, i, guide);
+    if (missed(left, guide) <= missed(plan, guide)) plan = left;
+  }
   return plan;
 }
