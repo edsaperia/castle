@@ -146,7 +146,7 @@ await page.waitForTimeout(500); // The words at the table fade from under the na
 const plan = await page.evaluate(() => { const { plan } = (window as any).castleChecks.heist; return { crew: plan.crew, first: plan.beats[0].who }; }) as { crew: string[]; first: string };
 const told: { who: string; words: string }[] = [];
 for (let i = 0; await stage() === 'briefing'; i++) {
-  assert.ok(i < 12, 'the briefing never ends');
+  assert.ok(i < 16, 'the briefing never ends');
   const said = { who: (await page.locator('.tavern-who').allTextContents())[0] ?? '', words: (await page.textContent('.tavern-line'))! };
   const [line, skip] = await Promise.all(['.tavern-said', '.tavern-skip'].map((selector) => page.locator(selector).boundingBox()));
   assert.ok(line!.x >= 0 && line!.y + line!.height <= 390 && line!.x + line!.width <= skip!.x && skip!.height >= 44, `${JSON.stringify(line)} and ${JSON.stringify(skip)}`);

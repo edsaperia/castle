@@ -5,11 +5,10 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { nameRooms, type NamedRoom } from '../src/heist/places';
+import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { DEFAULT_RECIPE } from '../src/recipe/recipe';
-import { CLOCK_LINE, itsMachines, outcomeOf, theCastle, whoDoesWhat } from '../src/tavern/briefing';
+import { CLOCK_LINE, itsMachines, outcomeOf, theJob, whoDoesWhat, type Line } from '../src/tavern/briefing';
 
 const room = (id: string, name: string, isOnly = true) => ({ room: id, name, isOnly, short: name, isOnlyShort: isOnly }) as NamedRoom;
 const NAMES = new Map([room('a', 'library'), room('b', 'guard room', false), room('c', 'crown room')].map((one) => [one.room, one]));
@@ -21,16 +20,10 @@ const PLAN = {
 } as unknown as Plan;
 
 describe('the briefing', () => {
-  it('begins with the castle and the crown, from the floor plan alone', () => {
-    expect(theCastle({ recipe: { ...DEFAULT_RECIPE, siteKind: 'crag', floors: 5, curtainWall: 'concentric' } }).map(({ words }) => words)).toEqual([
-      'Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning it is to be on this table.',
-    ]);
-  });
-
-  it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
-    expect(whoDoesWhat(PLAN, NAMES)).toEqual([
+  it('tells each of the crew their way in and what they are for, whoever is first first, and the time there is', () => {
+    expect(whoDoesWhat(PLAN)).toEqual([
       { who: 'mouse', words: 'Mouse rides in at the gate, shut up in a chest.' },
-      { who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the crown room, for the crown.' },
+      { who: 'fox', words: 'Fox goes over the wall. For the book, then the crown.' },
       { who: 'bat', words: 'Bat flies in, high up, and waits. We may need him yet.' },
       { words: 'About three minutes for all of it. If the time runs out, the plan is blown.' },
     ]);
@@ -38,15 +31,15 @@ describe('the briefing', () => {
 
   it('says first who is locked up, and only what each of them goes for', () => {
     const beats = [beat('fox', 'a', 60, 'Book'), beat('fox', 'b', 60), { ...beat('fox', 'd', 60), friend: { who: 'mouse' } }] as Beat[];
-    const lines = whoDoesWhat({ ...PLAN, crew: ['fox'], beats }, new Map([...NAMES, ['d', room('d', 'dungeon')]]));
+    const lines = whoDoesWhat({ ...PLAN, crew: ['fox'], beats });
     expect(lines[0]).toEqual({ words: 'And they have Mouse in the dungeon. Mouse comes home too.' });
     // Not the guard room, where there is nothing to be had.
-    expect(lines[1]).toEqual({ who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the dungeon, for Mouse.' });
+    expect(lines[1]).toEqual({ who: 'fox', words: 'Fox goes over the wall. For the book, then Mouse.' });
   });
 
   it('gives whoever takes nothing the reason they go, and never a room without one', () => {
     const link = (who: Beat['who'], kind: string, does: object) => ({ ...beat(who, 'b', 60), kind, links: [does] }) as unknown as Beat;
-    const told = (own: Beat) => whoDoesWhat({ ...PLAN, crew: [own.who], beats: [beat(own.who, 'a', 50), own] }, NAMES)[0].words;
+    const told = (own: Beat) => whoDoesWhat({ ...PLAN, crew: [own.who], beats: [beat(own.who, 'a', 50), own] })[0].words;
     expect(told(link('bat', 'walk', { kind: 'key', for: 'mouse', words: '' }))).toBe('Bat flies in, high up. Bat takes a key, so that Mouse can open a door.');
     // Fox by one name in one line, and a door for him.
     expect(told(link('fox', 'unbar', { kind: 'door', for: 'mouse', words: '' }))).toBe('Fox goes over the wall. Fox unbars a door, so that Mouse can come through.');
@@ -55,8 +48,8 @@ describe('the briefing', () => {
 
   it('does not have whoever is locked up come in at the gate', () => {
     const beats = [{ ...beat('fox', 'b', 60), friend: { who: 'mouse' } }, beat('mouse', 'a', 60, 'Book')] as Beat[];
-    expect(whoDoesWhat({ ...PLAN, crew: ['fox'], beats }, NAMES).map(({ words }) => words)).toEqual([
-      'And they have Mouse in the dungeon. Mouse comes home too.', 'Fox goes over the wall. A guard room, for Mouse.', 'About two minutes for all of it. If the time runs out, the plan is blown.',
+    expect(whoDoesWhat({ ...PLAN, crew: ['fox'], beats }).map(({ words }) => words)).toEqual([
+      'And they have Mouse in the dungeon. Mouse comes home too.', 'Fox goes over the wall. For Mouse.', 'About two minutes for all of it. If the time runs out, the plan is blown.',
     ]);
   });
 
@@ -65,7 +58,7 @@ describe('the briefing', () => {
   });
 
   it('has a word on Mouse’s own door, where the plan has one', () => {
-    const told = (doors: unknown) => whoDoesWhat({ ...PLAN, doors } as Plan, NAMES).map(({ words }) => words);
+    const told = (doors: unknown) => whoDoesWhat({ ...PLAN, doors } as Plan).map(({ words }) => words);
     expect(told([{ isMouses: true }]).at(-2)).toBe('And Mouse has a door of her own. The rest of us wait for the big one.');
     expect(told([{}])).toEqual(told(undefined));
   });
@@ -82,7 +75,7 @@ describe('the briefing', () => {
     });
 
     it('is short enough to read, names no place that has no name, and gives everybody a line', () => {
-      const lines = [...theCastle(dressed.storeys.plan), ...whoDoesWhat(plan, nameRooms(dressed))];
+      const lines = [{ words: theJob(12, dressed.storeys.plan) }, ...whoDoesWhat(plan)] as Line[];
       expect(lines.length).toBe(2 + plan.crew.length);
       expect(new Set(lines.map(({ who }) => who)).size).toBe(1 + plan.crew.length);
       for (const { words } of lines) {

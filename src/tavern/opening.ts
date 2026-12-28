@@ -13,6 +13,8 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { HARDNESS, HARDNESSES, type HardnessChoice } from '../heist/hardness';
 import type { CrewName } from '../heist/ask';
 import type { HeistPlay } from '../heist/play';
+import { seenIn, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
+import { toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
 import type { Grip } from '../play/climb';
@@ -25,7 +27,7 @@ import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather 
 import { FLIES_FOR, flightTo, onPicture, overhead, thenLookDown, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { INSTEAD_OF_THAT } from '../heist/scenes/wentWrong';
-import { itsMachines, outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
+import { itsMachines, outcomeOf, theJob, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration, type Outcome } from './narration';
 import { sheetScale } from './planSheet';
@@ -44,8 +46,10 @@ export interface OpeningPage {
   another(): void;
   choose(): void;
   controls(): void;
-  /** Draws the castle from a place, to have it ready behind the table. */
-  draw(view: View): void;
+  /** Draws the castle from a place: to have it ready behind the table, or, with the seconds since the last picture, as film. */
+  draw(view: View, seconds?: number): void;
+  /** Whether its furniture is in it. */
+  isFurnished(): boolean;
   /** The table is there to be seen, after a heist. */
   home(): void;
   /** Has something stand in the castle's scene, lit as the player is. */
@@ -60,10 +64,11 @@ export interface OpeningPage {
   readonly music: OpeningMusic;
   /** The narrator, who says each line of the briefing, and how it went. */
   tell(line: string | undefined): void;
+  readonly isSpeaking: boolean;
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
   /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
-  readonly campaign?: { readonly name: string; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[] }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -104,6 +109,8 @@ const BLOWN_AT = 0.86;
 const LINES_FADE = [0.7, 3.2] as const;
 /** Over the last of a flight to the road, and once the fox is over the wall, the camera goes over to the page's own, in seconds. */
 const HAND_OVER = 1.2;
+/** Of the film of what there is to take: the least and the most that one of its lines stays, for its words, and the least for what is told at the table before it is ready; how long a shot's move is, for one whose line is long in the saying; and how long the crew wait for it, once they have nothing else to say, before it is told at the table instead. */
+const FILM = { least: 2.5, most: 3.1, aWord: 0.24, reads: 3, aWordRead: 0.34, move: 5, waits: 6 } as const;
 /** The share of a flight after which it comes in to the wall. */
 const LAST_OF_FLIGHT = 0.76;
 const BACK = 1.1;
@@ -170,6 +177,11 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   /** Where the climber is, and how long the last picture stood. */
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;
+  /** The film's shots of what there is to take, once the plan is known: a shot for each, and how many have been drawn once behind the table, for the first picture of a room takes the longest. */
+  let film: { readonly shots: readonly LootShot[]; drawn: number } | undefined;
+  /** The one that is shown, and since when. */
+  let shot: { readonly which: number; since: number } | undefined;
+  const isFilmReady = () => film !== undefined && film.drawn >= film.shots.length;
   /** Seconds into the stage, and pictures drawn behind the table to have the castle ready. */
   let [since, warmed] = [0, 0];
 
@@ -324,7 +336,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (briefing || outcome) page.tell(undefined);
     briefing?.remove();
     outcome?.remove();
-    [briefing, outcome, silence] = [undefined, undefined, undefined];
+    [briefing, outcome, silence, shot] = [undefined, undefined, undefined, undefined];
     tavern?.dispose();
     whole?.remove();
     skip?.remove();
@@ -357,27 +369,61 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (stage !== 'table' || !whole) return;
     go('briefing');
     whole.classList.add('is-briefing');
-    const line = (i: number): Line | 'wait' | undefined => {
-      // The castle and its crown can be told as soon as it is planned, and the rest once the heist is.
+    const told: Line[] = [];
+    /** What is still to be told: of what there is to take, and of the rest. */
+    let left: { loot: Line[]; rest: Line[] } | undefined;
+    let waits: number | undefined;
+    const goesOn = (words: string) => Math.min(FILM.most, Math.max(FILM.least, words.split(' ').length * FILM.aWord));
+    const next = (): Line | 'wait' | undefined => {
+      // What sort of job it is can be told as soon as the castle is planned, and the rest once the heist is.
       if (!floors) return 'wait';
-      const known = theCastle(floors);
-      if (i < known.length) return known[i];
+      if (!told.length) { const words = theJob(seed, floors, campaign?.castle.jobs); return { words, goesOn: goesOn(words) }; }
       const { plan, names } = page.heist;
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      return [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan, names).filter(isHere)][i - known.length];
+      left ??= { loot: toSee(plan, names).map(({ words }, film) => ({ words, film, goesOn: goesOn(words) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
+      if (!left.loot.length) return left.rest.shift();
+      // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
+      if (isFilmReady()) return left.loot.shift();
+      // Each long enough to be read, and then by itself, or the film would wait for a press that nobody knows of.
+      if (left.rest.length > 1) { const one = left.rest.shift()!; return { ...one, goesOn: Math.max(FILM.reads, one.words.split(' ').length * FILM.aWordRead) }; }
+      waits ??= performance.now();
+      return performance.now() - waits < FILM.waits * 1000 ? 'wait' : left.loot.shift();
+    };
+    const line = (i: number): Line | 'wait' | undefined => {
+      if (i < told.length) return told[i];
+      const one = next();
+      if (one && one !== 'wait') told.push(one);
+      return one;
     };
     briefing = narrate(whole, line, (said) => {
       page.tell(said?.words);
       tavern?.address(said?.who);
       tavern?.look(!said ? 'all' : said.who ?? 'plan');
+      shot = said?.film !== undefined && isFilmReady() ? { which: said.film, since: 0 } : undefined;
+      whole?.classList.toggle('is-filming', shot !== undefined);
     }, () => {
       briefing = undefined;
       whole?.classList.remove('is-briefing');
       menu?.wait(true);
       go('waiting');
-    });
+    }, () => page.isSpeaking);
+  }
+
+  /** The film's shots, one found or drawn in each picture. False once there is nothing to do, or while the castle is not ready for it. */
+  function makeFilm(): boolean {
+    const { plan, names } = page.heist;
+    if (!castle || !plan || !names || !page.isFurnished()) return false;
+    if (!film) {
+      const { level, dressed } = castle;
+      const things = toSee(plan, names);
+      film = { drawn: 0, shots: things.map(({ beat: { item, where } }, i) => shotOfThing(level, seenIn(dressed.storeys, item!.at, where.room), i, i > 0 && i === things.length - 1)) };
+      return true;
+    }
+    if (isFilmReady()) return false;
+    page.draw(film.shots[film.drawn++](0.5));
+    return true;
   }
 
   /** Looks for the wall and the way in to it, a little at a time. */
@@ -471,6 +517,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
     making(next) {
       [castle, search, foothold, game, flight, warmed] = [undefined, undefined, undefined, undefined, undefined, 0];
+      [film, shot] = [undefined, undefined];
+      whole?.classList.remove('is-filming');
       waiting?.dispose();
       waiting = undefined;
       menu?.tell('');
@@ -505,8 +553,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     failed(words) {
       if (briefing) page.tell(undefined);
       briefing?.remove();
-      briefing = undefined;
-      whole?.classList.remove('is-briefing');
+      [briefing, shot] = [undefined, undefined];
+      whole?.classList.remove('is-briefing', 'is-filming');
       tavern?.address(undefined);
       tavern?.look('all');
       menu?.tell(words);
@@ -547,7 +595,15 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
           over();
         }
       }
+      // In the castle, with only the line over it.
+      if (shot && film) {
+        shot.since += seconds;
+        const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        page.draw(film.shots[shot.which](isStill ? 0.5 : shot.since / FILM.move), seconds);
+        return true;
+      }
       tavern.draw(seconds);
+      if ((stage === 'table' || stage === 'briefing') && makeFilm()) return true;
       if (!castle || search || !blueprint) return true;
       // The castle is drawn a few times behind the table, from along the way, for its first pictures take the longest.
       if (warmed < 4) {
