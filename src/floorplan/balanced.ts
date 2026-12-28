@@ -110,7 +110,7 @@ export function ledgesAlong(plan: FloorPlan): Passage[] {
     const isStraight = Array.from({ length: Math.ceil(long / ALONG.step) + 1 }, (_, k) => Math.min(1, (k * ALONG.step) / long)).every((k) => {
       const [x, y] = [one.middle[0] + dx * k, one.middle[1] + dy * k];
       const [within, without] = [-0.12, 0.3].map((by) => cellAt(cuts, cells, x + one.out[0] * by, y + one.out[1] * by));
-      return within !== undefined && !isAir(floor, within) && isAir(floor, without);
+      return within !== undefined && !isAir(floor, within) && isAir(floor, without) && isAir(floor - 1, without);
     });
     if (!isStraight) continue;
     const up = (floor - 1) * FLOOR;
