@@ -66,12 +66,12 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual', isGaolerLight: true,
     jobs: ['Bearbridge. Everybody pays to cross it. Tonight it pays us.', 'This is Bearbridge. Big house, big paws, big pockets.', 'Bearbridge. They’re bears. We’re quiet.'],
-    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', machine: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
+    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', machine: 'mill', strongroom: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {
     id: 'owlscar', name: 'Owlscar', setting: 'across a gorge, in falling snow', hardness: 'hard', isGaolerLight: true,
-    jobs: ['Owlscar. Nobody’s ever done it. They’ve got owls on nights.', 'This is Owlscar. Snow, a gorge, and they see in the dark.', 'Owlscar. It’s colder than it looks, and it looks cold.'],
+    jobs: ['Owlscar. Nobody’s ever done it. An owl can hear snow land.', 'This is Owlscar. Snow, a gorge, and they see in the dark.', 'Owlscar. It’s colder than it looks, and it looks cold.'],
     recipe: { hoard: 'owlscar', highBridges: 1, crossings: 1, house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, shortWalks: 1, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', machine: 'lift', strongroom: 'clock', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
     sky: { season: 'winter', weather: 'snow', time: 'night' },
   },
