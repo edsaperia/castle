@@ -2,7 +2,7 @@
 // one way on. She was told the way once. Plain data, in plan coordinates; the turns come round here and not in the drawing.
 import type { Point } from '../../grid/grid';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
+import { isBehind, nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
 import { HELP, PACE, STICK, STOPS, TAKES } from './measures';
 
 export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | 'out';
@@ -27,6 +27,8 @@ export interface WallsRun {
   readonly options: readonly { readonly node: number; readonly turn: number; readonly name: Turn }[];
   /** The turns still to be made from here. */
   readonly turns: readonly Turn[];
+  /** The other hole is behind her: she has to turn about before any of those. */
+  readonly isBehind: boolean;
   /** Whether the way is to be read just now. */
   readonly isTold: boolean;
   /** The right way on, once it is shown to somebody who is long about it. */
@@ -88,6 +90,7 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     s = long() - s;
     // Just round a corner, she goes back round it: from where she came.
     [from, to, next, came, pace] = [to, from, undefined, undefined, 0];
+    if (doing === 'blocked') toldAt = Infinity;
     begin('turns');
     mayTurn = false;
   }
@@ -97,15 +100,19 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     if (!best || best.off > 0.95) return false;
     next = best.node;
     hasChosen = true;
+    toldAt = -Infinity;
     shown = undefined;
-    if (pathTo(maze, from, to).indexOf(best.node) < 0) wrong.add(to);
+    if (isBehind(maze, from, to) || pathTo(maze, from, to).indexOf(best.node) < 0) wrong.add(to);
     say('chosen', to);
     begin('goes');
     return true;
   }
 
   function goes(seconds: number, up: number) {
-    const target = up > STICK.counts ? PACE.goes : 0;
+    const beyondHere = following();
+    const bends = (before: number | undefined, corner: number, after: number | undefined) => before !== undefined && after !== undefined && nameOf(turnAt(nodes[before].at, nodes[corner].at, nodes[after].at)) !== 'straight on';
+    const isBending = (long() - s < PACE.near && bends(from, to, beyondHere)) || (s < PACE.near && bends(came, from, to));
+    const target = up > STICK.counts ? PACE.goes * (isBending ? PACE.bends : 1) : 0;
     pace += (target - pace) * (1 - Math.exp(-PACE.quickens * seconds));
     if (target === 0 && pace < 0.02) pace = 0;
     let left = pace * seconds;
@@ -143,6 +150,8 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     },
     get options() { return doing === 'chooses' ? optionsHere() : []; },
     get turns() { return turnsFrom(maze, from, to); },
+    get isBehind() { return isBehind(maze, from, to); },
+    // Back from rubble she faces another way, and it is told anew.
     get isTold() { return isKept || !hasChosen || time - toldAt < TOLD_FOR; },
     ask() {
       if (result || doing === 'goes in' || doing === 'comes out') return;
@@ -167,18 +176,18 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
       if (mayTurn && up < -STICK.counts && Math.abs(right) < -up) { turnAbout(); return; }
       if (doing === 'blocked') return;
       if (doing === 'chooses') {
-        if (shown === undefined && time > par * HELP.after && quiet > HELP.quiet) {
+        if (shown === undefined && !isBehind(maze, from, to) && time > par * HELP.after && quiet > HELP.quiet) {
           const path = pathTo(maze, from, to);
           shown = path[path.indexOf(to) + 1];
           say('shows', to);
         }
         // Held on from the way here, straight on is not yet a choice.
         if (pushed < STICK.rests) isRested = true;
-        if (pushed > STICK.counts && (isRested || Math.abs(right) > Math.abs(up)) && choose(right, up)) goes(seconds, 1);
+        if (pushed > STICK.counts && (isRested || Math.abs(right) > STICK.counts || since > STICK.held) && choose(right, up)) goes(seconds, 1);
         return;
       }
-      // Once she has chosen a side she goes round the corner, though the stick be still to that side.
-      goes(seconds, next !== undefined ? Math.max(up, pushed) : up);
+      // Pushed any way but back, she goes on: the stick may still be to the side that she chose.
+      goes(seconds, up > -STICK.counts ? pushed : 0);
     },
   };
 }

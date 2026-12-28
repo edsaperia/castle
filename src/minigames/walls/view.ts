@@ -50,7 +50,8 @@ class Shape {
   upright(a: Point, b: Point, low: number, high: number) {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (long < 1e-6 || high - low < 1e-6) return;
-    const start = a[0] * 0.7 + a[1] * 1.3;
+    // By where it is along its own line, so that one stretch goes on where the last ends.
+    const start = (a[0] * (b[0] - a[0]) + a[1] * (b[1] - a[1])) / long;
     const uvs = [[start, low], [start + long, low], [start + long, high], [start, high]] as const;
     this.face([[...a, low], [...b, low], [...b, high], [...a, high]], (i) => uvs[i]);
   }
@@ -115,7 +116,8 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   const stone = keep(library ? library.get('Rubble wall').clone() : new THREE.MeshStandardMaterial({ color: 0x9a8d78 }));
   stone.side = THREE.DoubleSide;
   lightByCarried(stone, carried);
-  const span = library?.span('Rubble wall') ?? 1;
+  // Half as large as on the castle's walls: it is seen from a hand's breadth away.
+  const span = (library?.span('Rubble wall') ?? 1) / 2;
   // Whatever of the castle is where this will be drawn is as if it were far away.
   const away = keep(new THREE.ShaderMaterial({
     vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -164,7 +166,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   const arrow = keep(new THREE.ShapeGeometry(new THREE.Shape([[0, 0.5], [0.5, -0.1], [0.24, -0.1], [0, 0.18], [-0.24, -0.1], [-0.5, -0.1]].map(([x, y]) => new THREE.Vector2(x, y)))));
   const marks = Array.from({ length: 5 }, () => add(new THREE.Mesh(arrow, keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, side: THREE.DoubleSide }))), OWN_ORDER + 2));
   // A flame's worth, that goes with her.
-  const lamp = new THREE.PointLight(0xffd3a0, 0.012, metres(6), 1.4);
+  const lamp = new THREE.PointLight(0xffcf98, 0.045, metres(7), 1.2);
   own.add(lamp);
 
   return {

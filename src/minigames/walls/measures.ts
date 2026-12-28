@@ -23,16 +23,16 @@ export const LONG = { least: metres(7), most: metres(14), each: metres(7) } as c
 /** Half as wide as the way is, how high it is, and how high her eyes are on all fours. */
 export const BORE = { half: metres(0.2), high: metres(0.8), eye: metres(0.36) } as const;
 /** Grid units a second along a wall, and how quickly she gets to that pace. */
-export const PACE = { goes: metres(2.1), quickens: 7, each: metres(0.42) } as const;
+export const PACE = { goes: metres(2.1), /** The share of it so near a bend that turns more than a little. */ bends: 0.5, near: metres(0.45), quickens: 7, each: metres(0.42) } as const;
 /** She stops so far before a corner where she has to choose, and before what blocks a way. */
 export const STOPS = { choice: metres(0.62), blocked: metres(0.55) } as const;
-/** How far the stick is pushed for it to count, and for how long it has to have been let go first. */
-export const STICK = { counts: 0.45, rests: 0.3 } as const;
+/** How far the stick is pushed for it to count, how near its middle it is let go, and how long it is held on at a corner to mean straight on. */
+export const STICK = { counts: 0.45, rests: 0.3, held: 1.6 } as const;
 /** Seconds that she takes to turn about, to go in at the hole, and to come out of the other. */
 export const TAKES = { turn: 0.45, in: 1.5, out: 1.7 } as const;
 /** After so much of the par, and so many seconds stood still, the right way shines. */
 export const HELP = { after: 1.2, quiet: 5 } as const;
-/** The par: a pace a little under hers, and so long for each choice. */
-export const PAR = { pace: metres(1.6), each: 2.5, both: 4 } as const;
+/** The par: a pace well under hers, for the bends, and so long for each choice. */
+export const PAR = { pace: metres(1.35), each: 2.5, both: 4 } as const;
 /** She stands so far before the hole, and gets up so far before the other. */
 export const STANDS = metres(0.85);

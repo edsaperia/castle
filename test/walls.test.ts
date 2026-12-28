@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, type Asked } from '../src/minigames/frame';
-import { nameOf, pathTo, turnAt, turnsFrom, type Maze } from '../src/minigames/walls/maze';
+import { isBehind, nameOf, pathTo, turnAt, turnsFrom, type Maze } from '../src/minigames/walls/maze';
 import { startWalls, type WallsRun } from '../src/minigames/walls/walls';
 import { sidesAt } from '../src/minigames/walls/view';
 import { wayIn } from '../src/minigames/walls/words';
@@ -41,9 +41,10 @@ describe('the turns of a way inside the walls', () => {
     // At the end of the wrong way she turns about, and it is then straight on past where she came from.
     expect(pathTo(maze, 8, 2)).toEqual([8, 2, 9, 3, 4, 5]);
     expect(turnsFrom(maze, 2, 8)).toEqual(['straight on', 'straight on']);
-    expect(wayIn(['right', 'straight on'])).toBe('Right, then straight on.');
-    expect(wayIn(['left'])).toBe('Left, and out.');
-    expect(wayIn([])).toBe('Straight on out.');
+    expect([isBehind(maze, 2, 8), isBehind(maze, 8, 2), isBehind(maze, 2, 1), isBehind(maze, 9, 3)]).toEqual([true, false, true, false]);
+    expect(wayIn(['right', 'straight on'])).toBe('At the forks: right, then straight on.');
+    expect(wayIn(['left'])).toBe('At the fork: left.');
+    expect(wayIn([])).toBe('No more forks. On, and out.');
   });
 });
 
@@ -64,14 +65,46 @@ describe('a run through the walls', () => {
     expect(run.result).toMatchObject({ mistakes: 0, noises: 0, clean: 2, grade: 'well' });
   });
 
-  it('does not take straight on for chosen while the stick is still held from the way there', () => {
+  it('takes a stick still held from the way there for straight on only once it has been held a while', () => {
     const run = startWalls(maze, false);
     on(run);
     push(run, 0.1);
     push(run, 0.1, { right: 1 });
     on(run);
-    push(run, 2, { up: 1 });
+    push(run, 1.5, { up: 1 });
     expect([run.doing, run.to]).toEqual(['chooses', 3]);
+    push(run, 0.2, { up: 1 });
+    expect(run.doing).toBe('goes');
+  });
+
+  it('takes a push up and to the side for that side, and goes on by it', () => {
+    const run = startWalls(maze, false);
+    on(run);
+    push(run, 0.05, { right: 0.7, up: 0.7 });
+    expect(run.doing).toBe('goes');
+    on(run, { right: 0.7, up: 0.7 });
+    expect([run.doing, run.to]).toEqual(['chooses', 3]);
+    expect(run.result ?? run.maze.nodes[run.from].at).toEqual([1.5, 1.5]);
+  });
+
+  it('says that the way is behind to somebody who goes back where they came from', () => {
+    const run = startWalls(maze, false);
+    on(run);
+    push(run, 0.1);
+    push(run, 0.1, { right: -1 });
+    on(run);
+    push(run, 0.6, { up: -1 });
+    // Anew, from the way she faces now.
+    expect([run.isTold, run.isBehind, run.turns]).toEqual([true, false, ['straight on', 'straight on']]);
+    on(run);
+    // Back to the first hole is to the right from there.
+    push(run, 0.1);
+    push(run, 0.1, { right: 1 });
+    expect([run.isTold, run.isBehind, run.from === 8 || run.to === 1]).toEqual([false, false, true]);
+    push(run, 0.6, { up: 1 });
+    expect(run.isBehind).toBe(true);
+    run.ask();
+    expect(wayIn(run.turns, run.isBehind)).toBe('You came this way. Pull back to turn round.');
   });
 
   it('is stopped by rubble on a wrong way, turns about once however long the stick is held back, and finds its way again', () => {

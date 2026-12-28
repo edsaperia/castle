@@ -63,12 +63,15 @@ export function pathTo({ nodes, way }: Pick<Maze, 'nodes' | 'way'>, from: number
     if (at === goal) break;
     for (const next of nodes[at].links) if (next !== from && !before.has(next)) { before.set(next, at); queue.push(next); }
   }
-  // Behind her: she has to turn about first.
+  // Behind her (`isBehind`): she has to turn about first.
   if (!before.has(goal)) return pathTo({ nodes, way }, to, from);
   const path = [goal];
   while (path[0] !== from) path.unshift(before.get(path[0])!);
   return path;
 }
+
+/** Whether the second door is behind whoever goes from one node to the next. */
+export const isBehind = (maze: Pick<Maze, 'nodes' | 'way'>, from: number, to: number): boolean => pathTo(maze, from, to)[0] !== from;
 
 const other = (wall: HollowWall, end: string) => (pointKey(wall.from) === end ? wall.to : wall.from);
 const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -117,6 +120,13 @@ function standBefore({ level }: Castle, { at, out, floor }: Mousehole, isIn: boo
   return undefined;
 }
 
+/** The way to face at a place, near the way one faces there, for the camera to have space behind and a room ahead. */
+function freeWay(level: Level, { x, y, z, yaw }: Spot): number {
+  const free = (way: number) => Math.min(metres(3.5), level.cast?.(x, y + metres(0.9), z, -Math.sin(way), 0, -Math.cos(way), metres(3.5))?.distance ?? Infinity);
+  const ways = Array.from({ length: 12 }, (_, i) => yaw + (i * Math.PI) / 6).map((way) => ({ way, worth: free(way + Math.PI) * 2 + free(way) + 0.2 * Math.cos(way - yaw) }));
+  return ways.reduce((a, b) => (b.worth > a.worth ? b : a)).way;
+}
+
 /**
  * The best way from a hole of one room to that of another, for a round: with as many choices as it asks for, or as near
  * under that as there is. `rooms` are those that it may begin in and come out in, the best first of each.
@@ -139,16 +149,18 @@ export function* findMaze(castle: Castle, from: readonly string[], to: readonly 
     const goals = holes.filter((one) => one.floor === hole.floor && one.room !== room && to.includes(one.room));
     for (const way of waysFrom(walls, hole, goals, most)) {
       if (way.long < LONG.least) continue;
-      const ends = standBefore(castle, way.hole, false);
-      if (!ends) continue;
+      const out = standBefore(castle, way.hole, false);
+      if (!out) continue;
+      const ends = { ...out, yaw: freeWay(castle.level, out) };
       const laid = layMaze(walls, hole, way, choices, deep, rng);
       if (laid.choices < 2) continue;
-      // Those further along are better, for it is a way on; but the choices matter first.
-      const worth = Math.min(laid.choices, choices) * 10 + to.indexOf(way.hole.room) / to.length * 6 - from.indexOf(room) / from.length + rng();
+      // Those further along are better, for it is a way on, and so are those told by several words; but the choices matter first.
+      const words = new Set(turnsFrom(laid, laid.way[0], laid.way[1])).size;
+      const worth = Math.min(laid.choices, choices) * 10 + words * 2.5 + to.indexOf(way.hole.room) / to.length * 6 - from.indexOf(room) / from.length + rng();
       if (best && worth <= best.worth) continue;
       best = { worth, maze: { floor: hole.floor, base: (hole.floor - 1) * FLOOR, nodes: laid.nodes, beside: laid.beside, way: laid.way, rooms: [room, way.hole.room], begins, ends, long: way.long, round, seed } };
     }
-    if (best && best.worth >= choices * 10) break;
+    if (best && best.worth >= choices * 10 + 5) break;
   }
   return best?.maze;
 }
@@ -189,7 +201,8 @@ function layMaze({ at }: WallsOfFloor, hole: Mousehole, way: { hole: Mousehole; 
   const kept = [...forks].sort((a, b) => a.by - b.by).slice(0, choices);
   for (const { node, corner, others } of kept) for (const { wall } of others) {
     let [last, end, on] = [node, pointKey(corner), wall];
-    for (let more = deep; ; more--) {
+    // Straight on, the rubble would be seen from the corner: there it lies round the next one.
+    for (let more = nameOf(turnAt(nodes[path[path.indexOf(node) - 1]].at, corner, other(wall, pointKey(corner)))) === 'straight on' ? Math.max(2, deep) : deep; ; more--) {
       const to = other(on, end);
       const key = pointKey(to);
       const next = more > 1 && !used.has(key) ? (at.get(key) ?? []).find((one) => one !== on && !walked.has(one) && !used.has(pointKey(other(one, key)))) : undefined;

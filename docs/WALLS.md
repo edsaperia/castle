@@ -12,12 +12,12 @@ A small arch with a worn rim at the foot of a wall, one in most rooms, clear of 
 
 ## The game (`src/minigames/walls/`)
 
-Fox tells Mouse the way: *Sharp left, right, then left.* She goes in, and from then on it is seen with her own eyes, 36 cm over the floor.
+Fox tells Mouse the way: *At the forks: sharp left, right, then left.* She goes in, and from then on it is seen with her own eyes, 36 cm over the floor.
 
-- **Push up** to go on. She goes round a corner by herself where there is one way on.
-- **Where there are more, she stops,** and an arrow stands in each. Push the way that it points.
-- **A wrong way ends in rubble,** one or two walls on. Pull back to turn round.
-- **"Which way?"** (R) tells what is left of it, from where she is now. It counts as a turn forgotten.
+- **Push** to go on. She goes round a bend by herself, at half her pace, and the view turns no faster than 2.4 radians a second.
+- **Where there are more, she stops,** and an arrow stands in each. Push the way that it points. A stick held on from the way there means straight on after 1.6 s.
+- **A wrong way ends in rubble,** one or two walls on, and never in sight from the corner. Pull back to turn round; the way is then told anew, for she faces another way.
+- **"Ask Fox again"** (R) tells what is left of it, from where she is and as she faces, or that the way is behind her. It counts as a slip.
 - After 1.2 times the par, one who stands for 5 s is shown the way.
 
 | Round | Choices, at most | A wrong way is blocked after | The way stays written up |
@@ -28,7 +28,7 @@ Fox tells Mouse the way: *Sharp left, right, then left.* She goes in, and from t
 | 4 | 5 | 2 | until the first choice |
 | 5 | 6 | 2 | until the first choice |
 
-The par is 4 s, 1.6 m a second and 2.5 s for each choice. The numbers are in `measures.ts`; none has been ruled on.
+The par is 4 s, 1.35 m a second and 2.5 s for each choice. The numbers are in `measures.ts`; none has been ruled on.
 
 **What it lays** (`maze.ts`): the shortest way from one room's hole to another's over the hollow walls, and at some of its corners the other walls there as wrong ways. Two that would be told by the same word never stay open together. So all is a tree, and the turns can be told from anywhere in it.
 
