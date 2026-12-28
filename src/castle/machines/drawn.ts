@@ -13,6 +13,7 @@ import { fitPortcullis } from '../../doorFitting';
 import type { FloorPlan } from '../../floorplan/floorPlan';
 import type { CastleMaterials } from '../castleMaterials';
 import { DECK } from '../entranceStone';
+import { SPIT_PARTS, SPIT_WORKS } from './drawnSpit';
 import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
 
@@ -25,9 +26,9 @@ export interface DrawnPart {
 export type DrawPart = (part: Part, materials: CastleMaterials, plan: FloorPlan) => DrawnPart | undefined;
 
 /** What cogs, weights and a clock's face are made of: their colours are in the corners. */
-const WORKED = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
+export const WORKED = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
 /** A place of another part's, as a part drawn about its own middle has it. */
-const seenFrom = ({ at, yaw }: Part, { x, y, z }: Vec) => new THREE.Vector3(x - at.x, y - at.y, z - at.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
+export const seenFrom = ({ at, yaw }: Part, { x, y, z }: Vec) => new THREE.Vector3(x - at.x, y - at.y, z - at.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
 
 const mesh = (geometry: THREE.BufferGeometry, to?: THREE.Object3D): THREE.Mesh => {
   const own = new THREE.Mesh(geometry, WORKED);
@@ -50,7 +51,7 @@ const SWING = 0.085;
 
 export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   ...WATER_PARTS,
-  cog: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
+  cog: (part, materials) => (MILL_PARTS[part.what ?? ''] ?? SPIT_PARTS[part.what ?? ''])?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
   shaft: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(shaft(part.size), upright(part)),
 
   /** For a rope, with that running up from it, `reach` high. Another is drawn with what turns it. */
@@ -66,7 +67,10 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   },
 
   /** With the chain that comes to it, or the chain alone; or for a rope, on an arm from the wall behind it, `reach` long. */
-  pulley(part, { library }) {
+  pulley(part, materials) {
+    const { library } = materials;
+    const belt = SPIT_PARTS[part.what ?? ''];
+    if (belt) return belt(part, materials);
     if (part.what === 'rope') {
       const own = turning(sheave(part.size));
       mesh(pulleyFork(part.size, part.reach ?? 0), own.object);
@@ -101,10 +105,14 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; minute.rotation.z = -moved * 2 * Math.PI; } };
   },
 
+  lever: (part, materials) => SPIT_PARTS.lever!(part, materials),
+  /** The bells of a tower are the tower's own (`bells.ts`). */
+  bell: (part, materials) => (part.what === 'hung' ? SPIT_PARTS.bell!(part, materials) : undefined),
+
   treadwheel: (_, { library }) => { const { object, turn } = treadwheel(library); return { object, show: turn }; },
   works(part, materials, plan) {
     const { library } = materials;
-    const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''];
+    const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''] ?? SPIT_WORKS[part.what ?? ''];
     if (wet) return wet(part, materials);
     if (part.what === 'drawbridge') {
       const { halfWidth, arch } = bridgeOf(plan);

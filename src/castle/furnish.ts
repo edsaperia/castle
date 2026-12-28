@@ -11,7 +11,7 @@ import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
 import { onlyPurposes, walksOf } from './askedRooms';
-import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
+import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type RoomOrder, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
@@ -20,6 +20,7 @@ import { overlaps, type Footprint } from './footprint';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
 import { hasClock } from './clockFace';
+import { spitWallsOf } from './machines/spitPlace';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
@@ -552,6 +553,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return door ? [(door.edge[0][0] + door.edge[1][0]) / 2, (door.edge[0][1] + door.edge[1][1]) / 2] : undefined;
   }
 
+  /** Where the hearth of a great spit stands in its kitchen. */
+  function greatHearthIn({ id }: Room): RoomOrder['greatHearth'] {
+    const walls = spitWallsOf(storeys);
+    if (walls?.kitchen.id !== id) return undefined;
+    const { cell, side, middle, inwards } = walls.hearth;
+    return { at: middle, facing: Math.atan2(inwards[1], inwards[0]), wall: `${cell} ${side}` };
+  }
+
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
   function furnishChamber(room: Room, asked?: Purpose): Purpose | undefined {
     // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
@@ -571,7 +580,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, chance: own });
+      placed = furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, greatHearth: greatHearthIn(room), chance: own });
       if (placed.length) break;
     }
     // One chain is enough for anybody.
