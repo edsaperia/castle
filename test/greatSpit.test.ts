@@ -7,6 +7,8 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { greatSpit, ringsForDinner, type SpitPlace } from '../src/castle/machines/spit';
 import { spitWallsOf } from '../src/castle/machines/spitPlace';
 import { settle } from '../src/castle/wish';
+import { carriesUnder, COVER } from '../src/machines/cover';
+import { createMachineEars } from '../src/machines/ears';
 import { machineRefusals, type Part } from '../src/machines/machine';
 import { outOfOrder, startMachine } from '../src/machines/run';
 import { teethOf } from '../src/props/machineParts';
@@ -117,6 +119,31 @@ describe('the great spit, going', () => {
     run.mend('flue');
     run.tick(6);
     expect(run.movedOf('dumb waiter')).toBeGreaterThan(stopped);
+  });
+});
+
+describe('the great spit, heard', () => {
+  it('clicks, creaks and is set down at each end, and its bell is heard near the hall and not all over the castle', () => {
+    const run = startMachine(machine);
+    const [tend, ears] = [ringsForDinner(run), createMachineEars([run])];
+    const heard = Array.from({ length: 480 }, () => { run.tick(0.05); tend(0.05); return ears(); }).flat();
+    const of = (name: string) => heard.filter((one) => one.name === name);
+    expect(of('bell rings')).toHaveLength(1);
+    expect(of('bell rings')[0].far).toBeLessThan(metres(40));
+    expect(of('put down').map(({ room }) => room)).toEqual(['hall', 'kitchen']);
+    expect(of('rope creaks').length).toBeGreaterThanOrEqual(6);
+    expect(of('bow is ready').length).toBeGreaterThan(20);
+  });
+
+  it('hides a noise near its bell for a moment, and none further off', () => {
+    const run = startMachine(machine);
+    const { at } = named(machine.parts, 'dinner bell');
+    const far = { ...at, x: at.x + metres(15) };
+    expect(carriesUnder([run], at)).toBe(1);
+    run.ring('dinner bell');
+    expect([carriesUnder([run], at), carriesUnder([run], far), carriesUnder([run])]).toEqual([COVER.carries, 1, 1]);
+    run.tick(3);
+    expect(carriesUnder([run], at)).toBe(1);
   });
 });
 

@@ -6,7 +6,7 @@ import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { CLOCK_BELLS, HOUR, strikes, strokesAt, untilItStrikes } from '../src/machines/clock';
+import { CLOCK_BELLS, hastenTo, HOUR, strikes, strokesAt, untilItStrikes } from '../src/machines/clock';
 import { COVER, underMachines } from '../src/machines/cover';
 import { createMachineEars } from '../src/machines/ears';
 import { machineRefusals, type Machine, type Part } from '../src/machines/machine';
@@ -67,6 +67,25 @@ describe('what a clock strikes', () => {
     run.fail('pendulum', 'broken');
     run.tick(1);
     expect(untilItStrikes(run)).toBeUndefined();
+  });
+
+  it('can be put on to strike the third quarter in a few seconds, and is never put back', () => {
+    const run = startMachine(small);
+    const tend = strikes(run);
+    run.put('hands', 17.2);
+    tend(0.1);
+    hastenTo(run, 11);
+    expect(untilItStrikes(run)).toBeCloseTo(11, 6);
+    hastenTo(run, 20);
+    expect(untilItStrikes(run)).toBeCloseTo(11, 6);
+    // Its six strokes, and nothing before them for the quarters it was put past.
+    let first: number | undefined;
+    for (let t = 0; t < 24; t += 0.1) { tend(0); run.tick(0.1); tend(0.1); if (run.happenings.some(({ kind }) => kind === 'rings')) first ??= t; }
+    expect(first).toBeCloseTo(11, 0);
+    expect(run.happenings.filter(({ kind }) => kind === 'rings').map(({ part: id }) => id)).toEqual(['small bell', 'middle bell', 'small bell', 'middle bell', 'small bell', 'middle bell']);
+    run.put('hands', 17.8);
+    hastenTo(run, 11);
+    expect(run.movedOf('hands')).toBeCloseTo(18.75 - 11 / HOUR, 9);
   });
 
   it('is heard as a bell, the larger the lower, and the pendulum at the end of each swing', () => {
