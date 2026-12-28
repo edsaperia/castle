@@ -215,6 +215,8 @@ const choose = async (way: 'out' | 'deeper') => {
 // Into the next room of the way: the step is ticked.
 const segments = await heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
 if (segments.length >= 3) {
+  // A minigame that the beat has in that room would begin instead, and whether its place has been found by now hangs on the machine.
+  await page.evaluate((room: string) => { const { heist } = (window as any).castleChecks; const beat = heist.plan.beats[heist.clock.beat]; if (beat.game?.room === room) delete beat.game; }, segments[1].room);
   // Looked for from before they step in: it is gone again after 2.5 s, which a slow page can take to begin looking.
   const isTicked = page.waitForFunction(() => {
     const [done, next] = ['#heist .heist-done', '#heist .heist-line'].map((selector) => document.querySelector(selector)?.textContent ?? '');
