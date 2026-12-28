@@ -33,6 +33,8 @@ export interface Maze {
   readonly long: number;
   readonly round: Round;
   readonly seed: number;
+  /** Whether Dog can wait outside, with his nose in at a crack (`noseBy`). */
+  readonly hasDog?: boolean;
 }
 
 export { nameOf, turnAt, type Turn };
