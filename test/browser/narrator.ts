@@ -38,7 +38,7 @@ const shot = async (name: string) => { if (pictures) await page.screenshot({ pat
 const words = () => page.locator('#heist .heist-line').first();
 
 try {
-  await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no');
+  await page.goto('http://localhost:4397/castle/?heist&seed=12&hoard=foxhall&time=noon&season=summer&weather=clear&tavern=no');
   await until('checks && checks.heist.plan && checks.heist.toSay', 240_000);
   await until('checks.narrator.voice.has("The door straight ahead.")');
   await until('checks.narrator.voice.has("The crown. That one is for last.")');
@@ -48,6 +48,9 @@ try {
   assert.equal(await checks('checks.narrator.voice.last'), undefined);
   step('nothing is said before a tap');
 
+  // Named at once, and not waited for: a line that he has no recording of is only shown.
+  const unsaid = await checks<string[]>('((toSay) => { const own = [toSay.brief, toSay.words].filter(Boolean); return own.some((line) => checks.narrator.voice.has(line)) ? [] : own; })(checks.heist.toSay)');
+  assert.deepEqual(unsaid, [], 'his first line has no recording yet');
   await page.touchscreen.tap(422, 200);
   await until('checks.narrator.voice.last');
   const first = await checks<string>('checks.narrator.voice.last');
@@ -86,7 +89,7 @@ try {
   await until('checks && checks.heist.plan && checks.narrator.voice.has("The door straight ahead.")', 240_000);
   // Sitting down, one of the four has a word, once a tap lets it out.
   await page.touchscreen.tap(422, 60);
-  await until('/^“.+” says (Fox|Mouse|Bat|Dog)\\.$/.test(checks.narrator.voice.last)', 30_000);
+  await until('/^“.+” says (old fox|the (mouse|bat|dog))\\.$/.test(checks.narrator.voice.last)', 30_000);
   step(`at the table: ${await checks<string>('checks.narrator.voice.last')}`);
   await page.tap('.tavern-go');
   const briefing: string[] = [];
@@ -105,8 +108,8 @@ try {
   // Round the castle and on to the wall: told of in the air, and then no more while the climb lasts.
   await until('checks.opening.stage === "wall" && !checks.narrator.isTelling', 180_000);
   await page.waitForTimeout(3000);
-  assert.equal(await checks('checks.narrator.voice.last'), 'First, I scale the wall.');
-  step('in the air, “First, I scale the wall.”, and on it he leaves the paws their quiet');
+  assert.equal(await checks('checks.narrator.voice.last'), 'First, I’ll scale the wall.');
+  step('in the air, “First, I’ll scale the wall.”, and on it he leaves the paws their quiet');
 
   await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no&slack=900');
   await until('checks && checks.heist.toSay && checks.narrator.voice.has("The door straight ahead.")', 240_000);
@@ -134,7 +137,7 @@ try {
   }
   const { plans, said } = await page.evaluate(() => ({ plans: (window as any).plans, said: (window as any).said })) as { plans: string[]; said: string[] };
   assert.ok(plans.length >= 2);
-  assert.ok(said.some((line) => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test(line)), `nobody but Fox: ${JSON.stringify(said)}`);
+  assert.ok(said.some((line) => /^“.+” says (old fox|the (mouse|bat|dog))\.$/.test(line)), `nobody but Fox: ${JSON.stringify(said)}`);
   // The offer is said without its sums.
   // New words come before their recordings (`npm run test:recorded`): those are shown, and not said.
   const toRecord = await page.evaluate((plans: string[]) => plans.filter((words) => !words.startsWith('We leave now') && !(window as any).castleChecks.narrator.voice.has(words)), plans) as string[];
@@ -146,11 +149,11 @@ try {
   // One of the crew cries out in their own voice, when a guard has them.
   await until('!(checks.narrator.isTelling && checks.narrator.voice.isSpeaking)');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('heist-capture', { detail: { who: 'mouse', phase: 'led off' } })));
-  await until('checks.narrator.voice.last === "“Mind the bottles! Mind the bottles!” says Mouse."', 20_000);
+  await until('checks.narrator.voice.last === "“Mind the bottles! Mind the bottles!” says the mouse."', 20_000);
   step('Mouse cries out in her own voice as a guard takes her');
   // A minigame: one line as it begins.
   assert.equal(await checks('checks.minigames.begin("shot", 1, 1)'), true);
-  await until('/Fox has brought the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);
+  await until('/Old fox has brought the crossbow\\.$/.test(checks.narrator.voice.last)', 60_000);
   step(`a minigame begins with “${await checks<string>('checks.narrator.voice.last')}”`);
   assert.deepEqual(errors, []);
   step('no errors');

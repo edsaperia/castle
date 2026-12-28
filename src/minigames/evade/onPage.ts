@@ -49,7 +49,7 @@ function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight
   const { storeys, windows } = dressed;
   return [
     // The heist's signs too: where the way out has one, that is what tells it from the other doorways.
-    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
+    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).filter(({ words }) => words).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
     ...windows.filter((window) => window.room === room).map(({ cell, side }) => {
       const { from, to } = storeys.cells.get(cell)!.sides[side];
       return { words: 'the window', x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
@@ -105,7 +105,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const howLit = howLitIn(castle);
   const run = startEvade(watch, level, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at), howLit, isStriking);
-  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
+  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)), true);
   /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
   function isBehind({ x, z }: { x: number; z: number }) {
     const { player } = run;
@@ -122,8 +122,10 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   let where = { words: 'straight ahead', at: -Infinity };
   /** The look at the way out, and at a guard, from a little nearer as it goes on. */
   function glance(): View {
-    const { glance: from, exit } = watch;
-    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    // On a stair it is the landing that is looked at, for there is only one way on from it.
+    const { glance: from, exit, guards: [{ posts: [landing] }] } = watch;
+    const looksAt = watch.isOnStair ? landing : exit;
+    const door = { x: looksAt.x, y: looksAt.y + metres(1.2), z: looksAt.z };
     const far = Math.hypot(door.x - from.x, door.z - from.z);
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
     // From him to the way out, where they are not in one picture.
@@ -229,7 +231,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         ...guardEars(seconds, run.guards, { x, y, z }).map((one) => heardBehind(one, run.player)),
       ];
     },
-    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking, watch.isOnStair)).draw(run, seconds); },
     dispose() {
       globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();

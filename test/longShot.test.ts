@@ -22,7 +22,7 @@ describe('the long shot', () => {
     expect(size(bottleShape()).y).toBeCloseTo(0.335, 3);
     expect(size(umbrellaShape()).y).toBeGreaterThan(0.85);
     expect(size(umbrellaShape()).y).toBeLessThan(1.0);
-    expect(LONG_SHOT_PIECES.map(({ carriedBy }) => carriedBy)).toEqual(['Dog', 'Fox', 'Mouse', 'Bat', 'whoever is left']);
+    expect(LONG_SHOT_PIECES.map(({ carriedBy }) => carriedBy)).toEqual(['our dog', 'old fox', 'our mouse', 'our bat', 'whoever is left']);
   });
 
   it('put together, is as wide as the two skis less their overlap, and its string draws back as it is wound', () => {

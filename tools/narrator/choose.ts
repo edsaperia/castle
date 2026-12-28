@@ -20,8 +20,10 @@ const ATOMS = [
   ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
   ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
   ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`the ${floor}.`, `to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
+  ...['the gate', 'the way we came', 'our way over the wall', 'the passage under the wall'].flatMap((way) => ['behind us', 'on the left', 'on the right', 'straight ahead'].map((side) => `${way} is ${side},`)),
+  ...['as we come in', 'from where we start', 'as we step off'].flatMap((from) => [`${from},`, `${from}.`]),
   'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
-  ...EVERY_WORD.takes.flatMap(({ kind, on }) => [`we take the ${thingName(kind)},`, `from ${on}.`]),
+  ...EVERY_WORD.takes.flatMap(({ kind, on }) => [`the ${thingName(kind)},`, `from ${on}.`]),
   ...EVERY_WORD.sights.map((sight) => `${sight}.`),
   ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
   ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
@@ -31,6 +33,43 @@ const ATOMS = [
     return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables'].includes(name) ? [] : [one])].flatMap((which) => [`${way} ${which} ${name}.`, `${which} ${name},`]), ...(landmark ? [`the one with ${landmark}.`] : [])];
   }),
 ];
+
+/** Whoever does something, before what they do: "then our mouse" and "will pick the lock". */
+const LED = /^((?:(?:then|here|and|so) )?(?:the|our) (?:mouse|bat|dog)(?: friend)?) (?!’|')(.+)$/;
+
+/**
+ * What is said of the crew in each of the ways they are spoken of (src/heist/crewNames.ts) is recorded in two, who and what,
+ * for whole it would be three recordings for each thing that any of them does. What is said in one way only stays whole.
+ */
+function inTwo(seen: Map<string, { phrase: Phrase; castles: number }>): void {
+  const led = [...seen].flatMap(([key, { phrase }]) => { const [, who, what] = phrase.words.match(LED) ?? []; return what ? [{ key, who, what, phrase }] : []; });
+  const ways = new Map<string, Set<string>>();
+  for (const { who, what } of led) ways.set(what, (ways.get(what) ?? new Set()).add(who.replace(/^(?:then|here|and|so) /, '')));
+  for (const { key, who, what, phrase } of led) {
+    if (ways.get(what)!.size < 3) continue;
+    const { castles } = seen.get(key)!;
+    seen.delete(key);
+    const [does, leads] = [{ ...phrase, words: what }, { words: who, fall: 'goes on', breath: 0 } as const];
+    seen.set(keyOf(does), { phrase: does, castles: Math.max(castles, seen.get(keyOf(does))?.castles ?? 0) });
+    seen.set(keyOf(leads), { phrase: leads, castles: ALL });
+  }
+}
+/** From where a side is told: "the second door on the right" and "as we step off". Whole, there would be one for each way out, side and beginning. */
+const FROM_WHERE = /^(.+) (as we come in|from where we start|as we step off)$/;
+/** And of a thing and what it stands on: "we take", "the silver frog" and "from the long table". */
+const TAKEN = /^we take the .+ from .+$/;
+function fromWhere(seen: Map<string, { phrase: Phrase; castles: number }>): void {
+  for (const [key, { phrase }] of [...seen]) if (TAKEN.test(phrase.words)) seen.delete(key);
+  for (const [key, { phrase, castles }] of [...seen]) {
+    const [, side] = phrase.words.match(FROM_WHERE) ?? [];
+    if (!side) continue;
+    seen.delete(key);
+    const own: Phrase = { words: side, fall: 'goes on', breath: 0 };
+    seen.set(keyOf(own), { phrase: own, castles: Math.max(castles, seen.get(keyOf(own))?.castles ?? 0) });
+  }
+}
+/** Kept, however few castles it was heard in. */
+const ALL = Infinity;
 
 /** `castles` has each castle's own lines; `always`, lines that are said whatever the castle; `seldom`, lines that have only to be possible. */
 export function choosePhrases(castles: readonly (readonly string[])[], always: readonly string[] = [], seldom: readonly string[] = []): string[] {
@@ -43,6 +82,8 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   add(always, castles.length);
   add(ATOMS, 0);
   add(seldom, 0);
+  inTwo(seen);
+  fromWhere(seen);
   const kept = new Set(seen.keys());
   const atoms = new Set(ATOMS);
   // The longest first: what is left to make it of is shorter.
@@ -59,16 +100,11 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   return [...kept].sort();
 }
 
-/** Said in fewer than this share of the castles, on their ways or at the table, a phrase can wait for the second file. */
-const SELDOM = 0.3;
-
-/** Which of the phrases go in the second file: what only one castle or one minigame says, and what is said late. `soon` are lines that any heist may have at once. */
+/** Which of the phrases go in the second file: what none of the castles gathered says on its ways or at its table. `soon` are lines that any heist may have at once. */
 export function seldomOf(phrases: readonly string[], castles: readonly (readonly string[])[], soon: readonly string[]): string[] {
   const has = { has: (key: string) => all.has(key) };
   const all = new Set(phrases);
   const used = (lines: readonly string[]) => new Set(lines.flatMap(phrasesOf).flatMap((phrase) => keysFor(phrase, has) ?? []));
-  const often = new Map<string, number>();
-  for (const lines of castles) for (const key of used(lines)) often.set(key, (often.get(key) ?? 0) + 1);
-  const first = used(soon);
-  return phrases.filter((key) => !first.has(key) && (often.get(key) ?? 0) < SELDOM * castles.length);
+  const first = used([...soon, ...castles.flat()]);
+  return phrases.filter((key) => !first.has(key));
 }

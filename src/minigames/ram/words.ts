@@ -10,9 +10,9 @@ export const TASKS: Readonly<Record<Shut, string>> = {
   stones: 'A doorway walled up with loose stones. Break through.',
   door: 'A door jammed in its frame. Shoulder it open.',
 };
-const INTROS: Readonly<Record<Shut, readonly [plain: string, hidden: string]>> = {
-  stones: ['Somebody walled this up in a hurry. Dog?', 'Somebody walled this up in a hurry. Knock first, Dog.'],
-  door: ['This one sticks. It won’t for long. Dog?', 'This one sticks. Knock first, Dog.'],
+export const INTROS: Readonly<Record<Shut, readonly [plain: string, hidden: string]>> = {
+  stones: ['Somebody walled this up in a hurry. Our dog doesn’t mind walls.', 'Somebody walled this up in a hurry. The dog will knock first.'],
+  door: ['This one sticks. It won’t for long. The dog will see to that.', 'This one sticks. The dog will knock first.'],
 };
 /** Said as it begins, which also says to knock where that is needed: a quick thumb is before the next line. */
 export const introOf = ({ need }: RamRun, shut: Shut): string => INTROS[shut][need === undefined ? 1 : 0];
@@ -21,11 +21,11 @@ export const taskOf = (run: RamRun, shut: Shut): string => (run.throughAt !== un
 export function saysNow({ happenings, time, need, needs, given, wound, throughAt, isDown, seesStars, force }: RamRun): string | undefined {
   if (throughAt !== undefined) return 'Good dog.';
   const just = (kind: RamKind) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
-  if (seesStars) return 'Too hard: it’s loud, and she sees stars. Only as many as it has.';
-  if (isDown) return 'Her paws slipped: she can’t hold it for ever.';
+  if (seesStars) return 'Too hard: it’s loud, and she sees stars. Only as many spots as it has.';
+  if (isDown || (wound === undefined && just('slips'))) return 'Her paws slipped: she can’t hold it for ever.';
   if (wound === undefined) {
     if (just('holds')) return 'Not hard enough. Fill as many spots as it has.';
-    if (just('gives')) return `It gives! ${['', 'One', 'Two', 'Three', 'Four'][needs.length - given]} more.`;
+    if (just('gives')) return `It gives! ${['', 'One more blow', 'Two more blows', 'Three more blows', 'Four more blows'][needs.length - given]}.`;
   }
   if (wound !== undefined && need !== undefined && force > need) return 'Too much!';
   if (need === undefined) return given === 0 || !happenings.some(({ kind }) => kind === 'knocks') ? 'Knock first: tap, and it tells how hard.' : 'Knock again: what’s left is different.';

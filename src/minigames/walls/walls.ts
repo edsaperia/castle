@@ -3,11 +3,12 @@
 import type { Point } from '../../grid/grid';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { isBehind, nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
-import { forksFrom, lostAt, type Boots, type Fork, type Lost } from './inside';
+import { forksFrom, lostAt, type Boots, type Fork, type Lost, type Nose } from './inside';
 import { createPasser, type Passer, type PasserTold } from './passer';
-import { HELP, PACE, STICK, STOPS, TAKES } from './measures';
+import type { Glimpse } from './glimpse';
+import { GLIMPSE, HEARS, HELP, PACE, STICK, STOPS, TAKES } from './measures';
 
-export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | PasserTold | 'out';
+export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | 'gold' | 'seen' | PasserTold | 'out';
 export interface WallsHappening extends Happening<WallsKind> { /** The node it was at. */ readonly node?: number }
 
 export interface WallsRun {
@@ -39,6 +40,12 @@ export interface WallsRun {
   /** Whoever goes by outside, and the one that she has to keep still for now. */
   readonly passers: readonly Passer[];
   readonly beside: Passer | undefined;
+  /** The thing to be seen by a crack here, from the time she comes near it; whether she stands still by it, and has had her look. */
+  readonly glimpse: Glimpse | undefined;
+  readonly isLooking: boolean;
+  readonly hasLooked: boolean;
+  /** Seconds since somebody outside last banged on the wall, if anybody has. */
+  readonly sinceBang: number;
   /** At a fork with the stick still held from the way there: it has to be let go. */
   readonly isHeldOn: boolean;
   /** How near a stick held on is to meaning straight on, from 0 to 1. */
@@ -59,10 +66,10 @@ const CUTS = 0.17;
 /** How long the way stays written up once it is asked for again. */
 const TOLD_FOR = 4;
 
-export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] = []): WallsRun {
+export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] = [], nose?: Nose): WallsRun {
   const { nodes, way } = maze;
   const par = parFor(maze);
-  const lost = lostAt(maze);
+  const lost = lostAt(maze, nose);
   const last = way[way.length - 1];
   const happenings: WallsHappening[] = [];
   let doing: WallsRun['doing'] = 'goes in';
@@ -77,6 +84,14 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
   let result: MinigameResult | undefined;
   const wrong = new Set<number>();
   const passers = boots.map(createPasser);
+  let [looks, hasLooked, isToldOfGold] = [0, false, false];
+  /** How far she is along the wall from the crack that the thing is seen by, on its stretch either way. */
+  const fromGlimpse = () => {
+    const { glimpse } = maze;
+    if (!glimpse || (doing !== 'goes' && doing !== 'turns')) return Infinity;
+    const [a, b] = glimpse.between;
+    return from === a && to === b ? Math.abs(s - glimpse.s) : from === b && to === a ? Math.abs(long() - s - glimpse.s) : Infinity;
+  };
   const say = (kind: WallsKind, node?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(node !== undefined && { node }) });
   const begin = (what: WallsRun['doing']) => { doing = what; since = 0; };
   const long = () => far(nodes[from].at, nodes[to].at);
@@ -131,10 +146,19 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
     }
   }
 
+  /** She has come to the crack with something to see by it, or stands and looks. */
+  function glimpses(seconds: number) {
+    const off = fromGlimpse();
+    if (off < GLIMPSE.told && !isToldOfGold) { isToldOfGold = true; say('gold'); }
+    looks = isLooking() ? looks + seconds : 0;
+    if (looks > GLIMPSE.looks && !hasLooked) { hasLooked = true; say('seen'); }
+  }
+  const isLooking = () => fromGlimpse() < GLIMPSE.near && pace < HEARS.pace && !passers.some(({ isNear }) => isNear);
+
   function goes(seconds: number, up: number) {
     const beyondHere = following();
     const bends = (before: number | undefined, corner: number, after: number | undefined) => before !== undefined && after !== undefined && nameOf(turnAt(nodes[before].at, nodes[corner].at, nodes[after].at)) !== 'straight on';
-    const isBending = (long() - s < PACE.near && bends(from, to, beyondHere)) || (s < PACE.near && bends(came, from, to));
+    const isBending = (long() - s < PACE.near && bends(from, to, beyondHere)) || (s < PACE.near && bends(came, from, to)) || (!hasLooked && fromGlimpse() < GLIMPSE.slows);
     const target = up > STICK.counts ? PACE.goes * (isBending ? PACE.bends : 1) : 0;
     pace += (target - pace) * (1 - Math.exp(-PACE.quickens * seconds));
     if (target === 0 && pace < 0.02) pace = 0;
@@ -177,6 +201,10 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
     get isBehind() { return isBehind(maze, from, to); },
     passers,
     get beside() { return passers.find(({ isNear }) => isNear); },
+    get glimpse() { return fromGlimpse() < GLIMPSE.told ? maze.glimpse : undefined; },
+    get isLooking() { return isLooking(); },
+    get hasLooked() { return hasLooked; },
+    get sinceBang() { const at = happenings.filter(({ kind }) => kind === 'heard').at(-1)?.at; return at === undefined ? Infinity : time - at; },
     get heldOn() { return doing === 'chooses' && !isRested && optionsHere().some(({ name }) => name === 'straight on') ? Math.min(1, since / STICK.held) : 0; },
     get isHeldOn() { return doing === 'chooses' && !isRested && !optionsHere().some(({ name }) => name === 'straight on'); },
     // Back from rubble she faces another way, and it is told anew.
@@ -194,6 +222,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
       since += seconds;
       const pushed = Math.hypot(right, up);
       passes(seconds);
+      glimpses(seconds);
       // He has banged on the wall: she cowers till he goes on.
       if (passers.some(({ isBanging }) => isBanging)) { pace = 0; return; }
       if (doing === 'goes in') { if (since >= TAKES.in) { say('in'); begin('goes'); } return; }

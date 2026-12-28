@@ -6,6 +6,7 @@ import type { Spot } from '../minigame';
 import type { Kit, KitAsked } from './kit';
 import { KIT } from './measures';
 import { OVER, type Over } from './over';
+import { isReaching } from './words';
 
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 /** Steeper than this he does not glide down to it. */
@@ -52,7 +53,7 @@ export function rover({ kit, over, stageOf, faces }: { kit: Kit; over: Over; sta
       const far = ({ x, z }: typeof a) => Math.hypot(x - kit.at.x, z - kit.at.z);
       const end = far(a) > far(b) ? a : b;
       const off = turnBy(kit.yaw, Math.atan2(kit.at.x - end.x, kit.at.z - end.z));
-      asked = { right: -Math.max(-1, Math.min(1, off * 4)), up: 0, isHeld: kit.across !== undefined && ticks % 60 < 40 };
+      asked = { right: -Math.max(-1, Math.min(1, off * 4)), up: 0, isHeld: kit.across !== undefined && kit.doing === 'aims across' && !isReaching(kit) };
     } else asked.isHeld = kit.across !== undefined && kit.across.tight < 0.9;
     return { ...asked, press: asked.isHeld };
   };

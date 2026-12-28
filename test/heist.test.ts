@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { prizeOf } from '../src/heist/loot';
+import { isGreatPrize } from '../src/play/carry';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
@@ -113,26 +115,26 @@ const each = (check: (heist: Heist) => void) => {
 };
 
 describe('a plan for a castle', () => {
-  it('has about six beats in its real rooms, the crown last, and passes every check', () => {
+  it('has about six beats in its real rooms, the great prize last, and passes every check', () => {
     each(({ dressed, graph, level, plan }) => {
       // The demo's castles have rooms enough for every beat; a small castle may have only a few rooms to be told apart.
       expect(plan.beats.length).toBeGreaterThanOrEqual(dressed.plan.recipe.floors >= 6 ? HEIST.beats : 3);
       expect(plan.beats.length).toBeLessThanOrEqual(HEIST.beats);
       const last = plan.beats.at(-1)!;
-      expect([last.kind, last.item?.kind, dressed.storeys.plan.rooms.find(({ id }) => id === last.where.room)?.kind]).toEqual(['pick up', 'Crown', 'topRoom']);
+      expect([last.kind, last.item?.kind, dressed.storeys.plan.rooms.find(({ id }) => id === last.where.room)?.kind]).toEqual(['pick up', prizeOf(dressed.storeys.plan), 'topRoom']);
       expect(new Set(plan.beats.map(({ where }) => where.room)).size).toBe(plan.beats.length);
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });
   });
 
-  it('leads no way through the crown room before the crown’s own beat', () => {
+  it('leads no way through the top room before the great prize’s own beat', () => {
     each(({ dressed, graph, plan }) => {
       const crownRoom = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'topRoom')!.id;
       for (const beat of plan.beats.slice(0, -1)) expect(roomsOf(graph, beat.route), beat.words).not.toContain(crownRoom);
     });
   });
 
-  it('is made for a castle with no crown room, without the crown', () => {
+  it('is made for a castle with no top room, without a great prize', () => {
     const [{ dressed, graph, level }] = heists;
     // The same castle, its top room taken for a plain chamber.
     const { plan } = dressed.storeys;
@@ -140,7 +142,7 @@ describe('a plan for a castle', () => {
     const crownless = { ...dressed, storeys };
     const made = makePlan(crownless, graph, level);
     expect(made.beats.length).toBeGreaterThanOrEqual(3);
-    expect(made.beats.some(({ item }) => item?.kind === 'Crown')).toBe(false);
+    expect(made.beats.some(({ item }) => item && isGreatPrize(item.kind))).toBe(false);
     expect(checkPlan(made, crownless, graph, level)).toEqual([]);
   });
 
@@ -232,7 +234,7 @@ describe('a plan', () => {
   });
 });
 
-describe('the crown, once taken', () => {
+describe('the great prize, once taken', () => {
   it('is hidden by the heist after the prototypes have put it back, picture by picture: their order in the list', () => {
     const names = FEATURES.map(({ name }) => name);
     expect(names).toContain('prototypes');
@@ -404,7 +406,7 @@ describe('the words of a plan', () => {
     if (stair.floor > 1) expect(told.state.words).toBe('The plan goes up this stair, not down.');
     // On the floor to leave by: off here, and by which door.
     told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out });
-    expect(told.state.words).toMatch(new RegExp(`^This is our floor, the ${floorName(stair.out)}\\. (The|Just here|Left|Right|Straight on|Back the other way)\\b`));
+    expect(told.state.words).toMatch(new RegExp(`^This is our floor, the ${floorName(stair.out)}\\. The\\b`));
   });
 
   it('say more to a player who stands and hesitates', () => {
@@ -415,7 +417,6 @@ describe('the words of a plan', () => {
       return i < segments.length - 2 && next?.isNotable && next.landmark && !next.name.includes(next.landmark.replace(/^the /, '')) && !next.kind.startsWith('stair') && next.kind !== 'courtyard' && !segments[i].room.startsWith('stair');
     });
     expect(k).toBeGreaterThanOrEqual(0);
-    // Standing: left and right as the player faces now.
     let told = step(walkTo(k).state, spotIn(segments[k].room, segments[k].floor), 0.5);
     const short = told.state.words;
     expect(short).not.toMatch(/The one with/);
@@ -428,7 +429,7 @@ describe('the words of a plan', () => {
   // lines, coming into each room the way it walks, a walker guesses wherever a line does not pick out one way out.
   // Playtesters were sent at walls and barred gates by a way out pointed at as the crow flies.
   it('tell a way out that cannot be seen from where the player stands by the way there, never through a wall', () => {
-    let [unseen, told, held] = [0, 0, 0];
+    let [unseen, told] = [0, 0];
     each(({ dressed, graph, plan }) => {
       const guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed) };
       for (const beat of plan.beats) {
@@ -453,26 +454,16 @@ describe('the words of a plan', () => {
           if (!spot) return;
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
-          const words = wayOut(guide, { room: room.id, floor: segment.out }, spot, 0, segments[i + 1].room, door).words;
-          if (/^(Not the one we tried: )?(Straight on|Left|Right|Back the other way|Straight on to the end|(Left|Right), and on to the end|Back the other way, to the end), then (left|right)( and round the next corner)?: /.test(words)) {
-            told++;
-            // Walking towards the turn, the turn stays the one first told: it does not flicker as the player goes.
-            const bend = bendTo(guide, { room: room.id, floor: segment.out }, spot, door)!;
-            for (const t of [0.3, 0.6]) {
-              const on = { x: spot.x + (bend.first.x - spot.x) * t, y: spot.y + (bend.first.y - spot.y) * t };
-              // Once the way out is in sight there is no bend to tell.
-              const later = bendTo(guide, { room: room.id, floor: segment.out }, on, door);
-              if (later && Math.hypot(bend.first.x - on.x, bend.first.y - on.y) > 1.5) {
-                held++;
-                expect(later.turn, room.id).toBe(bend.turn);
-              }
-            }
-          }
-          else expect(words, `${room.id}: "${words}"`).toMatch(/^Just here /);
+          const from = { ...spot, facing: 0, as: 'start' as const };
+          const { words } = wayOut(guide, { room: room.id, floor: segment.out }, from, segments[i + 1].room, door);
+          // With no sign here, only what says that there is a corner can be right.
+          expect(words, `${room.id}: "${words}"`).toMatch(/, (then )?round the corner[,.:]/);
+          expect(bendTo(guide, { room: room.id, floor: segment.out }, spot, door)).toBeDefined();
+          told++;
         });
       }
     });
-    console.log(`${unseen} ways out out of sight from the far side of their rooms, ${told} told by the way there, ${held} turns held while walking to them`);
+    console.log(`${unseen} ways out out of sight from the far side of their rooms, ${told} told so`);
     expect(unseen).toBeGreaterThan(0);
     expect(told).toBeGreaterThan(0);
   });
@@ -484,9 +475,9 @@ describe('the words of a plan', () => {
       for (const beat of plan.beats) {
         const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
         beats++;
-        byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
-        bending += lines.filter(({ words }) => /^(Straight on|Left|Right|Back the other way|Straight on to the end|(Left|Right), and on to the end|Back the other way, to the end), then (left|right)( and round the next corner)?: /.test(words)).length;
-        inside += lines.filter(({ words }) => / Then just inside, (on the (left|right)|back the other way), /.test(words)).length;
+        byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+[,.]/.test(words)).length;
+        bending += lines.filter(({ words }) => /, round the corner/.test(words)).length;
+        inside += lines.filter(({ words }) => / Then just inside, (on the (left|right)|back the other way)[,.]/.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;
       }

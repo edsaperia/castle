@@ -110,7 +110,7 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 | File | What it does |
 |---|---|
 | `src/guards/navigation.ts` | The graph of where guards can walk, from the floor plan alone: the middle of each cell, of each way between cells, and points up each stair, as the castle's route checks walk them. No join crosses a wall, a railing or a closed grille, for those are none of the plan's openings. `clearJoins` then takes away the joins that furniture, a fountain or the crown stands on, a few milliseconds a picture. Paths by A* |
-| `src/guards/wayRound.ts` | Places round what stands on the middle of a room. The joins are straight, so a table there cuts the graph though the player walks round it. Only where that would cut the jail off from the gate, the few cells on the way get one to three such places (`round`); every other castle keeps the graph it had |
+| `src/guards/wayRound.ts` | Places round what stands on the middle of a room. The joins are straight, so a table there cuts the graph though the player walks round it. Only where that would cut the jail off from the gate, the few cells on the way get one to three such places (`round`), or a join straight from one way to another past a middle that is shut in: a bed is hollow, and its inside is as free as a floor (Owlscar 68); every other castle keeps the graph it had |
 | `src/guards/patrols.ts` | How many guards, and each one's round |
 | `src/guards/howLit.ts` | How light it is at any place of a castle, by its lamps that burn and its windows |
 | `src/guards/senses.ts` | Sight and how large its cone is by the light, hearing, and where a bolt meets a guard's body |

@@ -339,12 +339,12 @@ describe('the push played', () => {
     for (let i = 0; i < 2; i++) go(run, RIGHT);
     run.tick(TICK, stick(RIGHT));
     expect(run.blocked).toBe('pull');
-    expect(saysNow(run)).toBe('No room behind Dog to pull it.');
+    expect(saysNow(run)).toBe('No room behind our dog to pull it.');
     run.tick(TICK, tap());
     run.tick(TICK, still);
     run.tick(TICK, stick(AWAY));
     expect(run.blocked).toBe('stone');
-    expect(saysNow(run)).toBe('Stone: Dog can’t go that way.');
+    expect(saysNow(run)).toBe('Stone: the dog can’t go that way.');
   });
 
   it('lifts a grille as the last crate lands: so the task says, so it goes, so it is heard, and so it is left', () => {

@@ -2,8 +2,8 @@
 import type { MinigameResult } from '../frame';
 import type { PipesRun } from './pipes';
 
-export const INTRO = 'And Mouse stops the fountain.';
-export const TASK = 'Turn the pipes: the water is to run to the goose over the bowl, not to the fountain.';
+export const INTRO = 'And our mouse stops the fountain.';
+export const TASK = 'Turn the pipes: the water is to run to the copper goose, not to the fountain.';
 const SAID_FOR = 2.4;
 
 export function saysNow({ happenings, time, since, cursor }: PipesRun): string | undefined {
@@ -13,13 +13,13 @@ export function saysNow({ happenings, time, since, cursor }: PipesRun): string |
   const isLatest = (kind: string) => last?.kind === kind && time - last.at < SAID_FOR;
   if (isLatest('helped')) return 'That one goes so.';
   if (isLatest('nothing there')) return 'No pipe there.';
-  if (!happenings.some(({ kind }) => kind === 'turned')) return cursor === undefined ? 'Tap a pipe to turn it. Blue is water.' : 'Arrows choose a pipe, Space turns it.';
+  if (!happenings.some(({ kind }) => kind === 'turned')) return cursor === undefined ? 'Tap a pipe, or drag it round. Blue is water.' : 'Arrows choose a pipe, Space turns it.';
   if (happenings.filter(({ kind }) => kind === 'turned').length < 4 && isLatest('runs out')) return 'It stops where the next pipe is turned away.';
   return undefined;
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, { taps }: PipesRun): string {
-  if (clean > 0) return `Turned, in ${taps} taps.`;
+  if (clean > 0) return `Turned, in ${taps} turns.`;
   if (mistakes > 0) return 'Turned, with a little help.';
   return grade === 'well' ? 'Turned, before anybody missed it.' : 'Turned, in the end.';
 }

@@ -14,7 +14,8 @@ import { playClimbOut } from '../helpers/playClimb.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import { playOut } from '../helpers/playOut.ts';
-import { NAMES } from '../../src/heist/crewNames.ts';
+import type { CrewName } from '../../src/heist/ask.ts';
+import { labelOf } from '../../src/heist/crewNames.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = !process.argv[2] || process.argv[2] === '-' ? undefined : process.argv[2];
@@ -140,23 +141,31 @@ const { hard, easy } = await page.evaluate(() => {
 // 1.35 of the plan's own times, where Hard was 0.8.
 assert.ok(Math.abs(easy / hard - 1.35 / 0.8) < 0.001, `${hard} s in all, then ${easy} s`);
 step('how hard, chosen when the plan is ready, changes the times that are played');
+// Every line as it comes: some go on by themselves, between the check's own looks.
+await page.evaluate(() => {
+  const w = window as any;
+  w.said = [];
+  new MutationObserver(() => {
+    const words = document.querySelector('.tavern-line')?.textContent;
+    if (words && w.said.at(-1)?.words !== words) w.said.push({ who: document.querySelector('.tavern-who')?.textContent ?? '', words });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+});
 await page.tap('.tavern-go');
 assert.equal(await stage(), 'briefing');
 await page.waitForTimeout(500); // The words at the table fade from under the narrator's.
 const plan = await page.evaluate(() => { const { plan } = (window as any).castleChecks.heist; return { crew: plan.crew, first: plan.beats[0].who }; }) as { crew: string[]; first: string };
-const told: { who: string; words: string }[] = [];
 for (let i = 0; await stage() === 'briefing'; i++) {
-  assert.ok(i < 12, 'the briefing never ends');
-  const said = { who: (await page.locator('.tavern-who').allTextContents())[0] ?? '', words: (await page.textContent('.tavern-line'))! };
+  assert.ok(i < 16, 'the briefing never ends');
+  await page.waitForSelector('.tavern-line', limit);
   const [line, skip] = await Promise.all(['.tavern-said', '.tavern-skip'].map((selector) => page.locator(selector).boundingBox()));
   assert.ok(line!.x >= 0 && line!.y + line!.height <= 390 && line!.x + line!.width <= skip!.x && skip!.height >= 44, `${JSON.stringify(line)} and ${JSON.stringify(skip)}`);
-  told.push(said);
   await page.waitForTimeout(pictures ? 2500 : 300);
   await picture(`briefing-${i + 1}`);
   await page.touchscreen.tap(300, 140);
 }
-assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), plan.crew.map((who) => NAMES[who as keyof typeof NAMES]).sort());
-assert.equal(told.find(({ who }) => who)!.who, NAMES[plan.first as keyof typeof NAMES]);
+const told = await page.evaluate(() => (window as any).said) as { who: string; words: string }[];
+assert.deepEqual(told.filter(({ who }) => who).map(({ who }) => who).sort(), plan.crew.map((who) => labelOf(who as CrewName)).sort());
+assert.equal(told.find(({ who }) => who)!.who, labelOf(plan.first as CrewName));
 step(`the briefing: ${told.length} lines, one for each of the crew, whoever is first first; a press goes on`);
 assert.ok(['waiting', 'down'].includes(await stage()));
 // By what the page noted in each picture: the way down is two or three pictures long on a slow machine, and is over before it is asked for.
@@ -222,7 +231,7 @@ if (first !== 'fox') {
   await picture('from-the-wall-1-the-fox');
   // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
   // and with little of the plan left the line was then never due.
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (?:the|our) (?:mouse|bat|dog)(?: friend)? will .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
     throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
   })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
@@ -264,15 +273,15 @@ await until('home');
 await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, limit);
 assert.equal(await page.isVisible('#heist-plan'), false);
 const waysOut = await page.evaluate(() => (window as any).ways) as string[];
-for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
+for (const name of ['I ', 'mouse', 'bat', 'dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
 await page.waitForSelector('.tavern-outcome', limit);
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the crown\. \d+:\d\d to spare\.$/);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the [A-Za-z ]+\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 // Fox says how it went, and then one of them has a word of their own (src/narrator/crew.ts).
-await page.waitForFunction(() => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
+await page.waitForFunction(() => /^“.+” says (old fox|the (mouse|bat|dog))\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
-// What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
-assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+ coins$/);
+// What was carried out; a line for what each of the crew did, and one that nothing was knocked over.
+assert.match((await page.textContent('.tavern-haul'))!, /(Golden cheese|Jewelled bell|Golden hunting cup|Golden egg|Golden honey pot|Orrery)$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);

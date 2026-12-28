@@ -60,6 +60,12 @@ export interface Playing {
   readonly isPointed?: true;
   /** It is walked, crouched too, and has a button besides. */
   readonly walksToo?: true;
+  /**
+   * A finger on the picture that swipes is looking round, and not holding the button, though it went down as a press: so
+   * that a swipe to look is never taken for a shot, and of two thumbs, one still on the button and the other swiping, the
+   * still one is the one that holds.
+   */
+  readonly swipeLooks?: boolean;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */
@@ -90,6 +96,10 @@ export interface Playing {
   readonly ends: Spot;
   /** Pressed now, its button would do what it is for: it lights up. */
   readonly isReady?: boolean;
+  /** Pressed now, its button would do nothing: it is faint. */
+  readonly isIdle?: boolean;
+  /** What is said just now is at the foot of the picture, for one whose marks are where it would be. */
+  readonly saysLow?: true;
   /** What the one who plays has in their right paw for it. */
   readonly club?: ClubKind;
   /** A way that is shut until it is over, or stopped: nobody walks through it, even while it waits to begin. */

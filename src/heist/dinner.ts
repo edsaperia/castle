@@ -17,7 +17,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { MachineRun } from '../machines/run';
 import type { Level } from '../player/level';
 import { SPIT } from '../spitMeasures';
-import { NAMES } from './crewNames';
+import { doing, spokenOf } from './crewNames';
 import type { Clock } from './clock';
 import { dinnerDoes, ridesDoes } from './dinnerWords';
 import { WAITER_PAR } from './waiterScene';
@@ -30,6 +30,8 @@ export function hatchOf({ machines }: Pick<DressedCastle, 'machines'>): Hatch | 
   return machines.flatMap((machine) => machine.parts.filter(({ what, room }) => what === 'hall waiter' && room !== null).map((part) => ({ machine, part })))[0];
 }
 
+/** So far up its way, as a share of it, the waiter is still below. */
+const NEARLY_DOWN = 0.03;
 /** Seconds he eats for: longer than anybody takes to go by. */
 const EATS = 1800;
 /** What standing still for his one look round takes them (evade's `halfTurn`), in seconds. */
@@ -111,6 +113,12 @@ export function fedWatch(watch: Watch, hatch: Hatch, level: Level): Watch {
   return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk + WAITS, dinner: 'fed', glance: lookAtHim(watch, at, level) };
 }
 
+/** Keeps the waiter below once it is there, for whoever is to get in: in both its storeys it is one tray. */
+export function keepDown(run: MachineRun, { machine, part }: Hatch): void {
+  const own = [part, ...machine.parts.filter(({ what }) => what === 'dumb waiter')];
+  if (own.every(({ id }) => run.movedOf(id) < NEARLY_DOWN)) for (const { id } of own) run.put(id, 0);
+}
+
 /** Whether what brings the dinner up is going: then whoever waits for it has it. */
 export const isDinnerUp = (runs: readonly MachineRun[]): boolean =>
   runs.some((run) => run.machine.parts.some(({ id, what }) => what === 'hall waiter' && run.stateOf(id) === 'going'));
@@ -152,7 +160,7 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
     const rides = cook.who === 'mouse' && beat.who !== 'mouse';
     const words = rides ? ridesDoes(beat.who) : dinnerDoes(cook.who, beat.who);
     return { ...plan, beats: plan.beats.map((one, k): Beat => {
-      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
+      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: spokenOf(`${doing(cook.who, words)}.`, plan.seed + i), for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
       if (k !== i) return one;
       return {
         ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch, level) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),

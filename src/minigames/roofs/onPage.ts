@@ -13,7 +13,7 @@ import { EYE, KIT } from './measures';
 import { createKitEars } from './sounds';
 import { findRoof } from './start';
 import { createKitView, type KitView } from './view';
-import { BUTTONS, INTRO, saysNow, taskNow } from './words';
+import { buttonOf, INTRO, saysNow, taskNow } from './words';
 
 /** The paws hold a rope so far over the feet, as the crew are drawn on one. */
 const HOLD = metres(1.78);
@@ -110,13 +110,13 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
       yaw += asked.turnLeft ?? 0;
       pitch = clamp(pitch + (asked.turnUp ?? 0), EYE.lowest, EYE.highest);
       comers.tick(seconds);
-      kit.tick(seconds, { right: asked.right, up: asked.up, isHeld: asked.isHeld, yaw });
+      kit.tick(seconds, { right: asked.right, up: asked.up, isHeld: asked.isHeld, yaw, ...(asked.turnLeft && { swiped: asked.turnLeft }), ...(asked.isLook && { isLook: true }) });
     },
     get body() { return doingNow(); },
     camera,
     get says() { const now = saysNow(kit); return { task: taskNow(kit), left: '', ...(now && { now }) }; },
     intro: INTRO,
-    get button() { return BUTTONS[kit.next]; },
+    get button() { return buttonOf(kit); },
     // Only there while they do something: one that did nothing would lie under the thumb that leaps.
     get actions() {
       return [

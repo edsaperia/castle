@@ -84,6 +84,8 @@ export interface Beat {
   where: PlanPlace;
   /** The hour of the night it is set at, as a decimal hour: 23.5 is half past eleven. */
   hour: number;
+  /** The first part of a long walk (docs/HEIST.md, *Short walks*): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
+  isHalfway?: true;
   /** For a beat that picks something up. */
   item?: PlanItem;
   /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
@@ -104,6 +106,8 @@ export interface Beat {
     isRough?: true;
     /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
     work?: DogsWork };
+  /** The guard on the landing of a stairwell that the way goes up by (stairGuard.ts), besides the minigame: met only by whoever comes up the steps to him. */
+  onStairs?: { readonly round: GameRound; readonly seed: number; readonly room: string; readonly watch: Watch };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;
@@ -152,9 +156,10 @@ export interface LinkDoor {
   for: number;
   /**
    * How it is kept shut: barred on one side (the default), locked, to be opened from either side by whoever has its key, or
-   * walled up or jammed, for Dog's ram, which draws it and has it solid by itself (`dogBreaks.ts`).
+   * walled up or jammed, for Dog's ram, which draws it and has it solid by itself (`dogBreaks.ts`), or the strongroom's
+   * great door, which the castle draws and has solid by itself, and which opens when what `by` sets going opens it (`src/castle/strongroom.ts`).
    */
-  lock?: 'bar' | 'key' | 'ram';
+  lock?: 'bar' | 'key' | 'ram' | 'strongroom';
 }
 
 /**
@@ -240,6 +245,15 @@ export interface Plan {
   darks?: LinkDark[];
   /** The windows that links keep shut until they are opened from inside (links.ts). */
   windows?: LinkWindow[];
+  /** One prize in several pieces over the rooms of a floor or two, in the last round of a larger castle (sets.ts). */
+  set?: PlanSet;
+}
+
+/** A set (Ed: "Six solid gold candlesticks spread throughout the sixth floor"): pieces of one kind, each on furniture in a room that somebody's way in the round goes through. Whoever passes one takes it. */
+export interface PlanSet {
+  kind: ThingKind;
+  round: number;
+  pieces: { at: { x: number; y: number; z: number }; turn: number; room: string; floor: number }[];
 }
 
 /**
@@ -258,6 +272,8 @@ export interface LinkWindow {
   inside: { x: number; y: number; z: number };
   by: number;
   for: number;
+  /** Which of the ways of telling it is told (`windowDoes`), so that the plan and the goal say the same. */
+  told?: number;
 }
 
 /** A room whose lamps one of the crew shoots out, so that another can cross it unseen (links.ts): dark once that beat is done. */
@@ -274,3 +290,22 @@ export const totalTarget = (plan: Plan): number => plan.beats.reduce((sum, { tar
 /** Who is of the crew once so many of the plan's beats are done: those who came in, and whoever has been sprung by then. The beat it was blown on was not done. */
 export const crewAfter = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>, done: number, blownOn?: number): CrewMember[] =>
   [...crew, ...beats.slice(0, done).flatMap(({ friend }, i) => (friend && i !== blownOn && !crew.includes(friend.who) ? [friend.who] : []))];
+
+/** Which beat a walk ends in that beat `i` is of: itself, or, for the first part of one, the next of whoever walks it. */
+export function endsWith({ beats }: Pick<Plan, 'beats'>, i: number): number {
+  if (!beats[i].isHalfway) return i;
+  const next = beats.findIndex((beat, k) => k > i && beat.who === beats[i].who && beat.round === beats[i].round);
+  return next < 0 ? i : endsWith({ beats }, next);
+}
+
+/** The plan's stops, each with the time it was meant to take and took, a walk in two parts as one; `took` is undefined for one that was not done. */
+export function stopsOf(plan: Pick<Plan, 'beats'>, took: readonly (number | undefined)[]): { beat: Beat; target: number; took: number | undefined }[] {
+  const stops = new Map<number, { beat: Beat; target: number; took: number | undefined }>();
+  plan.beats.forEach((beat, i) => {
+    const end = endsWith(plan, i);
+    const before = stops.get(end);
+    const [own, last] = [took[i], took[end]];
+    stops.set(end, { beat: plan.beats[end], target: (before?.target ?? 0) + beat.target, took: last === undefined || own === undefined ? undefined : (before?.took ?? 0) + own });
+  });
+  return [...stops].sort(([a], [b]) => a - b).map(([, stop]) => stop);
+}

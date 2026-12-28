@@ -35,7 +35,7 @@ function feelingOf({ happenings, time, mark }: DropRun): Feeling {
 }
 
 /** `friend` is who waits below: by name as `src/crew/` has it, and as the words do. */
-export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { readonly who: string; readonly called: string } = { who: 'dachshund', called: 'Dog' }): Playing & { run: DropRun } {
+export function dropping(drop: Drop, level: Pick<Level, 'cast'>, friend: { readonly who: string; readonly called: string } = { who: 'dachshund', called: 'our dog' }): Playing & { run: DropRun } {
   const run = startDrop(drop, level);
   const { seat } = drop;
   const ears = createDropEars(run);

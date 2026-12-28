@@ -11,7 +11,9 @@ import type { CrewName } from './ask';
 import { cue } from './guide';
 import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
 import { BEEN_HERE } from './dogBreaks';
+import type { LaidCells } from '../minigames/push/cellsOnPage';
 import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } from './links';
+import { HEIST } from './measures';
 import { liftingBar, throughMouseDoor } from './mouseDoor';
 import type { Beat, LinkDoor, Plan } from './plan';
 import type { HeistNow, Spot } from './play';
@@ -88,8 +90,8 @@ export function darken({ plan, castle, clock, dark }: LinksNow) {
 }
 
 /** The key of a locked door. */
-/** The plan's doors that the links themselves keep shut, in their order: all but what Dog is to ram, which stands there by itself and is solid until she is through (dogBreaks.ts). */
-export const shutByLinks = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor[] => (plan?.doors ?? []).filter(({ lock }) => lock !== 'ram');
+/** The plan's doors that the links themselves keep shut, in their order: all but what Dog is to ram, which stands there by itself and is solid until she is through (dogBreaks.ts), and the strongroom's, which is the castle's own (src/castle/strongroom.ts). */
+export const shutByLinks = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor[] => (plan?.doors ?? []).filter(({ lock }) => lock !== 'ram' && lock !== 'strongroom');
 
 const keyOf = ({ keys, plan }: LinksNow, one: DoorInPlay) => keys.find(({ key }) => plan?.doors?.[key.door] === one.door);
 
@@ -141,10 +143,20 @@ export function keyLine({ keys, plan, doors, playing, clock, spots }: LinksNow, 
   return undefined;
 }
 
-/** What whoever comes after Dog sees at the way that she broke open for them, near it and on their own side of it. */
+/** What whoever comes after Dog sees at the way that she broke open for them, near it and on their own side of it; or where she shifted what was in it. */
 export function beenHere({ plan, clock }: LinksNow, player: Player, room: string | undefined): string | undefined {
   const isNear = ([x, y]: readonly number[]) => Math.hypot(x - player.x, y + player.z) <= KEY_TOLD;
-  return plan?.doors?.some((door) => door.lock === 'ram' && door.for === clock.beat && room === door.other && isNear(door.at)) ? BEEN_HERE : undefined;
+  const isBroken = plan?.doors?.some((door) => door.lock === 'ram' && door.for === clock.beat && room === door.other && isNear(door.at));
+  // From the room that they come to her board by, too.
+  const own = plan?.beats[clock.beat];
+  const way = own ? [...own.route.through, own.where.room] : [];
+  const isShifted = () => room !== undefined && plan?.beats.slice(0, clock.beat).some(({ game, links }) => {
+    const link = game?.name === 'push' ? links?.find(({ beat, at }) => beat === clock.beat && isNear([at.x, -at.z])) : undefined;
+    if (!link) return false;
+    const { rooms } = game!.laid as LaidCells;
+    return rooms.includes(room) || way[way.findIndex((one) => rooms.includes(one)) - 1] === room;
+  });
+  return isBroken || isShifted() ? BEEN_HERE : undefined;
 }
 
 /** A door once begun swings on open in every picture, through a change too, for the scene often ends as it is opened. */
@@ -192,6 +204,8 @@ export interface LinkKind {
   leave?(heist: HeistNow): void;
   /** In every picture of a plan, a change between scenes too. */
   swing?(links: LinksNow, seconds: number): void;
+  /** In a picture of whoever is played, in their own scene, before anything is done at the links. */
+  toBegin?(heist: HeistNow): void;
   /** The scenes whoever is played may begin at one, first to last; the first that begins is all of the picture. */
   scenes?(heist: HeistNow, player: Player): LinkScene[];
   /** And then, in the same picture: what they do to one by coming up to it. */
@@ -208,6 +222,8 @@ export interface LinkKind {
   endOf?(heist: HeistNow, beat: Beat, i: number, y: number): { x: number; y: number; z: number } | undefined;
   /** What is said near one, given in place of the way's own line. */
   near?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
+  /** What is said near one before the way's own line, which goes on after it. */
+  first?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
 }
 
 /** A link's key, taken from its nail and handed on. */
@@ -216,6 +232,7 @@ export const KEYS: LinkKind = {
   clear(heist) { heist.keys = []; },
   backTo(heist, i) { for (const one of heist.keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length; },
   backedUp(heist) { heist.keys.forEach((one, k) => { one.key = heist.plan!.keys![k]; }); },
+  toBegin(heist) { comeToBeMet(heist); },
   play(links, player) { handKeys(links, player); },
   // A beat in which a link's key comes to somebody is done only once it has.
   handed(heist) { return heist.keys.find(({ key }) => key.hands.some(({ beat: own }) => own === heist.clock.beat))?.handed; },
@@ -235,6 +252,18 @@ export const KEYS: LinkKind = {
   // And near a link's key, what is done with it.
   near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving ? keyLine(links, player, room) : undefined; },
 };
+
+/** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
+function comeToBeMet(heist: HeistNow) {
+  if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
+  heist.metFor = heist.clock.beat;
+  const met = metIn(heist.plan, heist.keys, heist.clock.beat);
+  const own = met && heist.spots.get(met.who);
+  if (!own || heist.prisoners.has(met.who)) return;
+  const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
+  if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
+  heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
+}
 
 /** A link's door: barred, with a mouse door in it, or locked; shut, and solid, until it is wholly open. */
 export const DOORS: LinkKind = {
@@ -334,10 +363,10 @@ export const WINDOWS: LinkKind = {
   near(heist, _links, _player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown && heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share === 0 && room === window.room) ? WINDOW_LINES.near : undefined; },
 };
 
-/** The way that Dog breaks open for another of the crew (dogBreaks.ts): only what is said at it is a link's. */
-export const RAMMED: LinkKind = {
-  // Whoever comes after her sees whose work the way is.
-  near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
+/** The way that Dog breaks open for another of the crew (dogBreaks.ts), or shifts the sacks out of (dogsPlace.ts): only what is said at it is a link's. */
+export const CLEARED: LinkKind = {
+  // Whoever comes after her sees whose work the way is, and still which way to go.
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
 };
 
 /** A room's lamps shot out for another to cross dark. */
@@ -349,4 +378,4 @@ export const DARKS: LinkKind = {
 };
 
 /** The kinds of link, in the order that they are asked: a new kind is one more. */
-export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, RAMMED, DARKS];
+export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, CLEARED, DARKS];

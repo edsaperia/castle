@@ -8,12 +8,13 @@ import { bowSeat } from '../bowSeat';
 import { ease } from '../crane';
 import type { Body, Minigame, Playing, Seen, Spot } from '../minigame';
 import { findMaze, type Beside, type Maze } from './maze';
-import { bootsBeside, ducksAt, guardAt, placeOf } from './inside';
-import { BEAM, BORE, HEARS, TAKES, WALLS } from './measures';
+import type { Point } from '../../grid/grid';
+import { ducksAt, guardAt, placeOf, whoIsOutside, type Boots } from './inside';
+import { BANG, BEAM, BORE, GLIMPSE, HEARS, TAKES, WALLS } from './measures';
 import { createWallsEars } from './sounds';
 import { createWallsView, type WallsView } from './view';
 import { startWalls, type WallsRun } from './walls';
-import { INTRO, resultWords, saysNow, TASK } from './words';
+import { INTRO, resultWords, saysNow, TASK, wayIn } from './words';
 
 /** She is through the hole after this share of the time that going in takes. */
 const GONE = 0.85;
@@ -22,11 +23,13 @@ const EYE = { turns: 6, most: 2.4, down: -0.06, bobs: metres(0.012) } as const;
 const LOOK = { most: 1.3, back: 2.5 } as const;
 /** Keeping still she looks after whoever goes by, from so far behind the crack: so far round at most, so much up, and how quickly. */
 const AFTER_HIM = { back: metres(0.1), most: 0.6, up: 0.2, turns: 6 } as const;
+/** Whether a place on the wall is beside where somebody walks. */
+const isBesideHim = ({ from, to }: Boots, [x, y]: Point) => { const [dx, dy] = [to[0] - from[0], to[1] - from[1]]; const share = ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy); return share >= 0 && share <= 1; };
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & { run: WallsRun } {
-  const boots = bootsBeside(maze, level, WALLS[maze.round].passers);
-  const run = startWalls(maze, WALLS[maze.round].isKept, boots);
+  const { boots, nose } = whoIsOutside(maze, level, WALLS[maze.round].passers);
+  const run = startWalls(maze, WALLS[maze.round].isKept, boots, nose);
   const { nodes, way, base, begins, ends } = maze;
   const [inAt, outAt] = [nodes[way[0]].at, nodes[way[way.length - 1]].at];
   const outYaw = Math.atan2(-(ends.x - outAt[0]), -(ends.z + outAt[1]));
@@ -36,6 +39,8 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
   /** How far round she looks after him, and how much of a look it is. */
   let [after, looks] = [0, 0];
   let peep: { x: number; z: number; yaw: number } | undefined;
+  /** The same, by the crack that something gold is seen by: how much of a look it is. */
+  let gold = 0;
   let [goingIn, comingOut]: (Seen | undefined)[] = [];
   const isIn = () => run.doing !== 'goes in' && run.doing !== 'comes out';
 
@@ -100,16 +105,42 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
       yaw += Math.max(-most, Math.min(most, round));
       const him = run.beside;
       const eases = 1 - Math.exp(-AFTER_HIM.turns * seconds);
-      looks += ((him && run.pace < HEARS.pace ? 1 : 0) - looks) * eases;
+      const { sinceBang } = run;
+      // He may well be behind her by then, and there is nothing to look at: she keeps low till he goes on.
+      const hides = him?.isBanging ?? false;
+      looks += ((him && run.pace < HEARS.pace && !hides ? 1 : 0) - looks) * eases;
       const eye = { x, y: base + BORE.eye - BEAM.low * ease(ducksAt(maze, run.from, run.to, run.s)) + Math.sin(time * 15) * EYE.bobs * Math.min(1, pace), z: -y, yaw: yaw + left, pitch: EYE.down + up };
+      if (sinceBang < HEARS.listens + 0.4) {
+        // The wall jumps, and she with it, and she keeps low.
+        const jumps = BANG.throws * Math.exp(-BANG.dies * sinceBang) * Math.cos(sinceBang * BANG.shakes * 2 * Math.PI);
+        eye.y += jumps - BANG.low * ease(Math.min(1, sinceBang / 0.12)) * (1 - ease((sinceBang - HEARS.listens) / 0.4));
+        eye.pitch += jumps * 1.6;
+      }
       // Keeping still, she puts her eye to the nearest crack, and looks after him from there.
       if (him && looks < 0.5) {
-        const [crack] = [...(view?.cracksOn(him.boots) ?? [])].sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - y) - Math.hypot(b.at[0] - x, b.at[1] - y));
+        // One that he goes by: beside the rest of his wall there may be a cupboard.
+        const cracks = view?.cracksOn(him.boots) ?? [];
+        const his = cracks.filter(({ at }) => isBesideHim(him.boots, at));
+        const [crack] = [...(his.length ? his : cracks)].sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - y) - Math.hypot(b.at[0] - x, b.at[1] - y));
         if (crack) peep = { x: crack.at[0] + crack.into[0] * AFTER_HIM.back, z: -(crack.at[1] + crack.into[1] * AFTER_HIM.back), yaw: Math.atan2(crack.into[0], -crack.into[1]) };
       }
       if (him && peep) {
         const [hx, hy] = placeOf(him.boots, him.outside.share);
         after += (Math.max(-AFTER_HIM.most, Math.min(AFTER_HIM.most, turnBy(peep.yaw, Math.atan2(-(hx - peep.x), hy + peep.z)))) - after) * eases;
+      }
+      // Stood still by the light of something gold, she puts her eye to that, and sees nothing else.
+      const { glimpse } = maze;
+      gold += ((run.isLooking ? 1 : 0) - gold) * (1 - Math.exp(-(run.isLooking ? 3.5 : 7) * seconds));
+      if (glimpse && looks < 0.05 && gold > 0.001) {
+        const { at: [cx, cy], into: [ix, iy], thing: { at } } = glimpse;
+        const [px, pz] = [cx + ix * GLIMPSE.back, -(cy + iy * GLIMPSE.back)];
+        const [dx, dy, dz] = [at.x - px, at.y + metres(0.1) - eye.y, at.z - pz];
+        const far = Math.hypot(dx, dz);
+        const k = ease(gold);
+        return {
+          x: eye.x + (px - eye.x) * k, y: eye.y, z: eye.z + (pz - eye.z) * k, yaw: eye.yaw + turnBy(eye.yaw, Math.atan2(-dx, -dz)) * k, pitch: eye.pitch + (Math.atan2(dy, far) - eye.pitch) * k,
+          zoom: 1 + (Math.max(1, Math.min(GLIMPSE.most, far / GLIMPSE.as)) - 1) * k, distance: 0, ...sees(),
+        };
       }
       if (peep && looks > 0.001) {
         const k = ease(looks);
@@ -122,9 +153,11 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
       const { length } = run.turns;
       return { task: TASK, left: length === 0 ? 'no more forks' : length === 1 ? 'one fork to go' : `${length} forks to go`, ...(now && { now }) };
     },
-    intro: INTRO,
+    // Read with the way, which Fox says once.
+    intro: `In at the hole. ${wayIn(run.forks)}`,
+    told: INTRO,
     button: '',
-    get actions() { return WALLS[maze.round].isKept ? [] : [{ name: 'ask', label: 'Ask Fox again', key: 'KeyR', isOff: run.isTold || !isIn() }]; },
+    get actions() { return WALLS[maze.round].isKept ? [] : [{ name: 'ask', label: 'Ask again', key: 'KeyR', isOff: run.isTold || !isIn() }]; },
     act(name) { if (name === 'ask') run.ask(); },
     meter: undefined,
     meterName: '',
@@ -135,18 +168,26 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
     ends,
+    // Dog, up against the wall outside.
+    ...(nose && { friends: [{ who: 'dachshund', at: { x: nose.stands[0], y: base, z: -nose.stands[1], yaw: Math.atan2(-nose.into[0], nose.into[1]) }, doing: { play: 'crouch', feels: 'alert' } }] }),
     // Somebody goes by outside: from in here, a pair of boots.
     get others() { return outside(); },
     // A light on whoever she is keeping still for: his boots are black.
     get shines() {
       const him = run.beside;
+      if (maze.glimpse && gold > 0.1 && !him) {
+        const { thing: { at }, at: [cx, cy] } = maze.glimpse;
+        const far = Math.hypot(cx - at.x, cy + at.z);
+        // Before it, on her side, and over it.
+        return { x: at.x + ((cx - at.x) / far) * metres(0.7), y: at.y + metres(0.7), z: at.z + ((-cy - at.z) / far) * metres(0.7), strength: 0.5 * gold };
+      }
       if (!him || looks < 0.2) return undefined;
       const [x, y] = placeOf(him.boots, him.outside.share);
       const [ix, iy] = him.boots.into;
       return { x: x + ix * metres(0.35), y: base + metres(0.55), z: -(y + iy * metres(0.35)), strength: 0.22 };
     },
     heard: createWallsEars(run, () => { const him = run.beside ?? run.passers.find(({ hasSetOut, outside: { share } }) => hasSetOut && share < 1); return him && guardAt(him.boots, base, him.outside, true); }),
-    draw(stage, seconds) { (view ??= createWallsView(stage, maze, run.lost, boots)).draw(run, seconds, isIn(), outside()); },
+    draw(stage, seconds) { (view ??= createWallsView(stage, maze, run.lost, boots, nose)).draw(run, seconds, isIn(), outside()); },
     dispose() {
       view?.dispose();
       view = undefined;
@@ -171,7 +212,7 @@ export const walls: Minigame = {
   label: 'Inside the walls',
   begin(castle, round, seed, room) {
     const maze = wallsIn(castle, round, seed, room);
-    return maze && throughWalls(maze, castle.level);
+    return maze && throughWalls({ ...maze, hasDog: true }, castle.level);
   },
   beginLaid: (castle, laid) => throughWalls(laid as Maze, castle.level),
 };

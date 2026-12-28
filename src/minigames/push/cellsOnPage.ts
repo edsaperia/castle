@@ -46,7 +46,7 @@ export interface CellFloor extends StickWays {
   readonly grille?: PushGrille;
   /** On the board's side of the grille, facing it, to see it go up at the end. */
   readonly seen?: View;
-  /** The cells round the board that are not in its rooms, each its outline in the drawing's x and z: darkened from above. */
+  /** The cells round the board that are not on it, each its outline in the drawing's x and z: darkened from above. In its own rooms too, for a stranger took the floor there for the board's (#350). */
   readonly beside: readonly (readonly (readonly [number, number])[])[];
 }
 
@@ -105,7 +105,8 @@ export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
   const sightFrom = eyeIn(work.entry);
   const alsoFrom = [...rooms.values()].filter((i) => roomOf(cells[i].id) !== roomOf(cells[work.entry].id)).map(eyeIn);
   const near = Math.max(...cells.map(({ x, z }) => Math.hypot(x - middle.x, z - middle.z))) + BESIDE;
-  const beside = [...storeys.cells.values()].filter(({ id, centre: [x, y] }) => Math.hypot(x - middle.x, -y - middle.z) < near && !rooms.has(roomOf(id) ?? ''))
+  const onBoard = new Set(cells.map(({ id }) => id));
+  const beside = [...storeys.cells.values()].filter(({ id, centre: [x, y] }) => Math.hypot(x - middle.x, -y - middle.z) < near && !onBoard.has(id))
     .map(({ sides }) => sides.map(({ from: [x, y] }) => [x, -y] as const));
   const found = best?.view ?? { x: middle.x, y: middle.y + 40, z: middle.z + 20, yaw: 0, pitch: -DOWN, zoom: NARROW };
   const view: View = { ...found, sightFrom, alsoFrom };
@@ -155,6 +156,7 @@ const between = (from: View, to: View, k: number, floorY: number): View => {
   };
 };
 
+const first = (words: string) => words[0].toUpperCase() + words.slice(1);
 /** What is said: the task, and what matters now. */
 function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
   const sacks = run.board.clear.length > 0;
@@ -162,16 +164,17 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
   const task = [sacks && `Drag the sacks off ${forWho}’s way, edged in blue`, plate && `push the crate on to the plate, ringed in gold${floor.grille ? ', to lift the grille' : ''}`].filter(Boolean).join(', and ');
   const last = run.happenings.at(-1);
   const recent = last && run.time - last.at < 2.5 ? last.kind : undefined;
-  const now = run.took < run.time ? `Done. ${forWho} can come through.`
+  const now = run.took < run.time ? `Done. ${first(forWho)} can come through.`
     : run.isStuck ? 'Stuck now: Undo.'
     : recent === 'crate' ? 'Crates only go by pushing.'
     : recent === 'nothing to hold' ? 'Nothing here to take hold of.'
     : recent === 'wall' ? 'A wall that way.'
-    : recent === 'narrow' ? 'Too narrow for that: only Dog goes through there.'
+    : recent === 'narrow' ? 'Too narrow for that: only the dog goes through there.'
+    : recent === 'sack' ? 'Sacks don’t push: take hold, and drag it.'
     : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
     : recent === 'plate' && floor.grille ? 'On the plate: the grille is up.'
     : run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined;
-  return { task: `${task[0].toUpperCase()}${task.slice(1)}.`, ...(now && { now }) };
+  return { task: `${first(task)}.`, ...(now && { now }) };
 }
 
 /** What Dog's things are as they stand in the castle, for the push to take up and leave as it was played. */
@@ -240,7 +243,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       const { moving, holding } = run;
       const isDone = run.took < run.time;
       const last = run.happenings.at(-1);
-      const isLeaning = !moving && last?.kind === 'blocked' && run.time - last.at < 0.7;
+      const isLeaning = !moving && (last?.kind === 'blocked' || last?.kind === 'sack') && run.time - last.at < 0.7;
       return {
         ...spot(), standing: true, vy: 0,
         doing: isDone ? { feels: 'delighted' as const, play: 'proud' }
@@ -266,7 +269,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       return between(low, floor.camera, lift, floor.middle.y);
     },
     get says() { return wordsOf(run, floor, forWho); },
-    intro: `These are in ${forWho}’s way. And then Dog is in theirs.`,
+    intro: `These are in ${forWho}’s way. And then the dog is in theirs.`,
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
     get actions() { return againAndUndo(run); },
     act: (name) => againOrUndo(name, run),
@@ -279,7 +282,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
     get result() { return run.result; },
     get verdict() {
       const { result } = run;
-      return result && (result.grade === 'well' ? `Cleared, and quick. ${forWho} won’t even slow down.` : result.grade === 'slowly' ? `Cleared, in the end.` : `Cleared, but it took a while.`);
+      return result && (result.grade === 'well' ? `Cleared, and quick. ${first(forWho)} won’t even slow down.` : result.grade === 'slowly' ? `Cleared, in the end.` : `Cleared, but it took a while.`);
     },
     get ends() { return spot(); },
     get leaves() {

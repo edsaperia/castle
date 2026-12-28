@@ -5,7 +5,7 @@ import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
 import { cameraAt, rangeIn, type Mark, type Range } from '../src/minigames/shot/place';
 import { turnTo } from '../src/sums';
 import { startShot, type ShotRun } from '../src/minigames/shot/shot';
-import { resultWords, saysNow, taskOf, whyOf } from '../src/minigames/shot/words';
+import { leftOf, resultWords, saysNow, taskOf, whyOf } from '../src/minigames/shot/words';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -151,11 +151,21 @@ describe('the shot', () => {
     expect(offMiddle(run)).toBeLessThan(0.01);
   });
 
+  it('turns by half as much at the sight as over the shoulder, for a thumb to settle it, and no less', () => {
+    // Two alike, held to the sight; one swiped by 0.1 in one tick: 0.4 of a swipe, and half that at the sight, 0.02 rad.
+    const [swiped, still] = [startShot(ahead(7), hall), startShot(ahead(7), hall)];
+    for (const run of [swiped, still]) pass(run, 0.6, HOLD);
+    expect(swiped.sight).toBe(1);
+    swiped.tick(TICK, { ...HOLD, turnLeft: 0.1 });
+    still.tick(TICK, HOLD);
+    expect(turnTo(still.yaw, swiped.yaw)).toBeCloseTo(0.4 * 0.5 * 0.1, 6);
+  });
+
   it('lets go just after the ring was gold, and the bolt goes where it was gold; later, where it points', () => {
     const fired = (late: number) => {
       const run = startShot(ahead(7), hall);
       onIt(run, 60);
-      // A swipe throws it off, still held: at the sight 0.4 × 0.3 of 0.3, 0.036 rad, which is 25 cm at 7 m, past the
+      // A swipe throws it off, still held: at the sight 0.4 × 0.5 of 0.3, 0.06 rad, which is 42 cm at 7 m, past the
       // lantern's 22 cm.
       run.tick(TICK, { ...HOLD, turnLeft: 0.3 });
       pass(run, late, HOLD);
@@ -167,6 +177,36 @@ describe('the shot', () => {
     // Within a quarter of a second of gold, for a hand is no quicker: it hits. Half a second on, it is where it points.
     expect(fired(0.1)).toBe(true);
     expect(fired(0.5)).toBe(false);
+  });
+
+  it('looses nothing when the finger that held begins to swipe: it is looking round, and its letting go is none', () => {
+    const run = startShot({ ...ahead(7), yaw: -Math.PI / 2 - 0.6 }, hall);
+    // Held long enough for the eye to be at the sight, and then the finger swipes: the page says so, and it holds no more.
+    pass(run, 0.5, HOLD);
+    run.tick(TICK, { ...NOTHING_ASKED, isLook: true, turnLeft: 0.05 });
+    pass(run, 0.3, { ...NOTHING_ASKED, turnLeft: 0.02 });
+    expect([run.bolts, kinds(run).includes('loosed')]).toEqual([4, false]);
+    // The same let go without a swipe looses one.
+    pass(run, 0.5, HOLD);
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.bolts).toBe(3);
+  });
+
+  it('says it is out of time when it is, and not that the bolts are gone', () => {
+    const run = startShot(ahead(7), hall);
+    // Nobody shoots: it ends at three times its par, 21 s for one mark, with four bolts left.
+    pass(run, 21.2);
+    expect(run.bolts).toBe(4);
+    expect(saysNow(run)).toBe('Out of time.');
+  });
+
+  it('says how many bolts are left, and in the last third of its time how many seconds, for it ends when they are gone', () => {
+    // Par 7 s for one mark: it ends at 21 s, and from 14 s the seconds are said.
+    const run = startShot(ahead(7), hall);
+    pass(run, 10);
+    expect(leftOf(run)).toBe('4 bolts');
+    pass(run, 6);
+    expect(leftOf(run)).toBe('4 bolts · 5 s left');
   });
 
   it('is turned by a swipe as well as by the stick, and only so far', () => {
@@ -263,9 +303,9 @@ describe('the shot', () => {
 
   it('says why a thief shoots at them as it begins: too much light, what is in the sack, and the bell for the others', () => {
     const of = (kinds: Mark['kind'][]) => whyOf({ marks: kinds.map((kind) => ({ ...ahead(7).marks[0], kind })) });
-    expect(of(['lantern', 'lantern'])).toBe('Too much light in here. Fox has brought the crossbow.');
-    expect(of(['lantern', 'bell'])).toBe('Too much light in here, and one ring of that bell tells the others the way is clear. Fox has brought the crossbow.');
-    expect(of(['lantern', 'rope', 'bell'])).toBe('Too much light in here, what we need is in that sack, and one ring of that bell tells the others the way is clear. Fox has brought the crossbow.');
+    expect(of(['lantern', 'lantern'])).toBe('Too much light in here. Old fox has brought the crossbow.');
+    expect(of(['lantern', 'bell'])).toBe('Too much light in here, and one ring of that bell tells the others the way is clear. Old fox has brought the crossbow.');
+    expect(of(['lantern', 'rope', 'bell'])).toBe('Too much light in here, what we need is in that sack, and one ring of that bell tells the others the way is clear. Old fox has brought the crossbow.');
   });
 
   it('is told in a line', () => {

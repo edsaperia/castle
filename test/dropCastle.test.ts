@@ -112,9 +112,16 @@ describe('the drop in a castle built round its heist', () => {
     }
   });
 
-  it('is played well by the practised in the first round, and is over for everybody in any', () => {
+  it('is played well by the practised in the first round', () => {
     for (const drop of easy) expect(playOut(startDrop(drop, castle.level), dropper(DROPPERS.practised, 1)).result!.clean).toBe(drop.things.length);
-    for (const drop of [...easy, ...hard]) for (const by of [dropper(DROPPERS.poor, 2), idle()]) expect(playOut(startDrop(drop, castle.level), by, (HELP.laps + 1) * drop.things.length * (drop.oval.length / MEASURES[drop.round].speed) + 200).result).toBeDefined();
+  });
+
+  // A test for each, for all of them in one took over its five seconds on a slow machine.
+  describe.each([['whoever is poor at it', () => dropper(DROPPERS.poor, 2)], ['whoever does nothing', idle]] as const)('for %s', (_, by) => {
+    it.each([['easiest', () => easy], ['hardest', () => hard]] as const)('is over in the %s round', (_round, drops) => {
+      expect(drops().length).toBeGreaterThan(0);
+      for (const drop of drops()) expect(playOut(startDrop(drop, castle.level), by(), (HELP.laps + 1) * drop.things.length * (drop.oval.length / MEASURES[drop.round].speed) + 200).result).toBeDefined();
+    });
   });
 
   it('brings the keys to one of the others, where their own way goes before the plan needs it, with the rest for guards', () => {

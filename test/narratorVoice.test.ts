@@ -230,6 +230,22 @@ describe('the narrator', () => {
     expect(store.get('castle narrator')).toBe('{"voice":true,"words":false}');
     expect(page.dataset.narrated).toBe('none');
   });
+  it('says as much of a line of the story as is recorded, from its beginning, shows all of it, and leaves time to read the rest', () => {
+    const { said, narrator, voice, page } = make('{"words":false}');
+    voice.has = (line) => ['I did wonder. ', 'No matter. It is.'].some((one) => one.trim() === line);
+    const held: number[] = [];
+    voice.say = (line, when, how) => { said.push(`${when}: ${line}`); how?.begun?.(2); };
+    narrator.tell('I did wonder. Next, Bat springs me.', (seconds) => held.push(seconds));
+    narrator.tell('No matter. It is. Then Dog comes.');
+    expect(said).toEqual(['now: I did wonder.', 'now: No matter. It is.']);
+    expect(held[0]).toBeGreaterThan(3);
+    expect(page.dataset.narrated).toBe('small');
+    expect(voice.unsaid).toEqual(['I did wonder. Next, Bat springs me.', 'No matter. It is. Then Dog comes.']);
+    // Never from its middle, nor one of the crew's own words in part.
+    narrator.tell('Unknown. I did wonder.');
+    narrator.tell('“I did wonder.” says Bat.');
+    expect(said.slice(2)).toEqual(['now: Unknown. I did wonder.', 'now: “I did wonder.” says Bat.']);
+  });
   it('shows words that are switched off whenever they cannot be heard, and does not use a line up in silence', () => {
     const { said, narrator, voice, page } = make('{"words":false}');
     voice.canBeHeard = false;
@@ -353,13 +369,13 @@ describe('the narrator', () => {
 
 describe('a line that quotes one of the crew', () => {
   it('is theirs to say, with what is between the marks', () => {
-    expect(quoted('“You came! I knew you would,” says Mouse.')).toEqual({ who: 'mouse', line: 'You came! I knew you would.' });
+    expect(quoted('“You came! I knew you would,” says the mouse.')).toEqual({ who: 'mouse', line: 'You came! I knew you would.' });
     expect(quoted('“Psst. Over here,” I whisper.')).toEqual({ who: 'fox', line: 'Psst. Over here.' });
-    expect(quoted('Mouse leaves by the road, as luggage.')).toBeUndefined();
+    expect(quoted('The mouse leaves by the road, as luggage.')).toBeUndefined();
     expect(quoted(ownLine('mouse', 'caught')!)).toEqual({ who: 'mouse', line: 'Mind the bottles! Mind the bottles!' });
   });
   it('is said from the one recording of it, and by nobody else', () => {
-    const line = '“Psst! In here!” whispers Mouse.';
+    const line = '“Psst! In here!” whispers the mouse.';
     expect(recordingsFor(line, packOf(ownKey(quoted(line)!)))?.map(({ key }) => key)).toEqual(['mouse: Psst! In here!']);
     expect(recordingsFor(line, packOf('psst.', 'in here.', 'whispers mouse.'))).toBeUndefined();
   });
