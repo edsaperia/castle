@@ -17,9 +17,9 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
 
 let [dressed, guide, level, told, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan, Plan];
-// Bearbridge 4, where a walk came to nothing, and Mouse, who is next, would go on without it by a
+// Bearbridge 13, where a walk came to nothing, and whoever is next would go on without it by a
 // shorter way than past the guards. A step in each hook.
-beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, 4), 4, true).plan); }, 60_000);
+beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, 13), 13, true).plan); }, 60_000);
 beforeAll(() => {
   const graph = buildNavGraph(dressed.storeys);
   level = createMeshLevel(castleSolids(dressed));

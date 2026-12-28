@@ -6,7 +6,7 @@ import { isRoom } from '../src/castle/storeys';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { dogsWorkIn, DOG_MOVES } from '../src/heist/dogsWork';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/cellsOnPage';
+import { BESIDE, cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/cellsOnPage';
 import type { CellRun } from '../src/minigames/push/cellRun';
 import { roomInPicture } from '../src/minigames/push/place';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -31,12 +31,12 @@ function pushOnCrossing({ plan: made, dressed: own }: Planned) {
   return { crossing, work, inCrossing, isAside: work.board.plates.every((plate) => crossing.aside.includes(work.board.cells[plate].id)) };
 }
 
-// Dog's push on a crossing laid out for it (#227, #312), in the first of Bearbridge's castles that have one. Without the
+// Dog's push on a crossing laid out for it (#227, #312), in the first of Owlscar's castles that have one. Without the
 // rule that they meet anywhere in a wide one (#350), where Dog's way ends at one end and the other's goes through the far
 // one, the first forty have it only once.
 describe('Dog’s push on a crossing', () => {
   let found: readonly NonNullable<ReturnType<typeof pushOnCrossing>>[];
-  firstCastleInHooks({ what: 'Dog’s push on their crossing, with the plate off every way', id: 'bearbridge', wish: { crossings: 1 }, least: 2, among: 40, has: (planned) => { const own = pushOnCrossing(planned); return own?.isAside ? own : undefined; } }, (_, __, all) => { found = all; });
+  firstCastleInHooks({ what: 'Dog’s push on their crossing, with the plate off every way', id: 'owlscar', wish: { crossings: 1 }, least: 2, among: 40, has: (planned) => { const own = pushOnCrossing(planned); return own?.isAside ? own : undefined; } }, (_, __, all) => { found = all; });
 
   it('lays its board on the crossing’s squares with nothing on them', () => {
     for (const { crossing, work, inCrossing } of found) {
@@ -74,7 +74,7 @@ function pushOf({ plan: made, dressed: own }: Planned) {
 // Taking the crossing first, as was done, no castle has it.
 describe('Dog’s push nearer than her crossing', () => {
   let found: readonly { far: number; crossingFar: number }[];
-  firstCastleInHooks({ what: 'Dog’s push off her crossing, nearer the start of its scene', id: 'bearbridge', wish: { crossings: 1 }, least: 1, among: 20, has: (planned) => {
+  firstCastleInHooks({ what: 'Dog’s push off her crossing, nearer the start of its scene', id: 'goosemere', wish: { crossings: 1 }, least: 1, among: 20, has: (planned) => {
     const own = pushOf(planned);
     const crossing = own?.told.plan.places?.find(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund');
     if (!own || !crossing) return undefined;
@@ -111,7 +111,11 @@ describe('the floor round Dog’s board', () => {
       const on = new Set(work.board.cells.map(({ id }) => id));
       const rooms = new Set(work.board.cells.flatMap(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) ? [room.id] : []; }));
       const isInRooms = (id: string) => { const room = storeys.at(work.floor, id); return isRoom(room) && rooms.has(room.id); };
-      const off = [...storeys.cells.values()].filter(({ id }) => !on.has(id) && isInRooms(id));
+      // As far as the picture is dark: a wall-walk goes on beyond that.
+      const { cells } = work.board;
+      const [mx, mz] = [cells.reduce((sum, { x }) => sum + x, 0) / cells.length, cells.reduce((sum, { z }) => sum + z, 0) / cells.length];
+      const off = [...storeys.cells.values()].filter(({ id, centre: [x, y] }) => !on.has(id) && isInRooms(id) && Math.hypot(x - mx, -y - mz) < BESIDE);
+      expect(off.length).toBeGreaterThan(0);
       const corners = new Set(beside.map((rim) => rim.map(([x, z]) => `${x.toFixed(3)} ${z.toFixed(3)}`).join()));
       for (const { sides } of off) expect(corners.has(sides.map(({ from: [x, y] }) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join())).toBe(true);
     }
