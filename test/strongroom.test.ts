@@ -5,9 +5,10 @@ import { castleNamed } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
-import { openStrongroom, type Strongroom } from '../src/castle/strongroom';
+import { openStrongroom, strongroomIn, type Strongroom } from '../src/castle/strongroom';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { withStrongroom } from '../src/floorplan/strongroom';
 import { CLOCK_BELLS } from '../src/machines/clock';
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
@@ -16,11 +17,10 @@ import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movem
 import { STRONGROOM_OPENERS } from '../src/recipe/recipe';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
-const planOf = (id: string, seed: number, strongroom: 'none' | 'clock'): FloorPlan => planFor(settle({ ...castleNamed(id)!.recipe, strongroom }, seed), seed, true).plan;
+const planOf = (id: string, seed: number, strongroom: 'clock'): FloorPlan => planFor(settle({ ...castleNamed(id)!.recipe, strongroom }, seed), seed, true).plan;
 
 describe.each([['bearbridge', 1], ['bearbridge', 2], ['bearbridge', 3], ['owlscar', 2], ['owlscar', 3], ['owlscar', 14], ['foxhall', 3], ['foxhall', 5], ['foxhall', 6]] as const)('the strongroom of %s %i', (id, seed) => {
-  let [bare, own] = [] as unknown as [FloorPlan, FloorPlan];
-  beforeAll(() => { bare = planOf(id, seed, 'none'); }, 60_000);
+  let own: FloorPlan;
   beforeAll(() => { own = planOf(id, seed, 'clock'); }, 60_000);
 
   it('is a small low room of the castle with one way in, seen from a room that is walked by', () => {
@@ -36,11 +36,47 @@ describe.each([['bearbridge', 1], ['bearbridge', 2], ['bearbridge', 3], ['owlsca
     expect(own.stairs.some(({ bottom, top }) => [bottom, top].some((end) => end.floor === floor && room.cells.includes(end.cell)))).toBe(false);
   });
 
-  it('changes nothing else of the castle, which is the same without', () => {
+  it('is chosen in a finished plan, of which it changes nothing but what that room is for', () => {
     const { strongroom: _, ...rest } = own;
-    const rooms = rest.rooms.map(({ purpose, ...room }) => (purpose && purpose !== 'strongroom' ? { ...room, purpose } : room));
-    expect({ ...rest, rooms, recipe: undefined }).toEqual({ ...bare, rooms: bare.rooms, recipe: undefined });
-    expect(bare.strongroom).toBeUndefined();
+    const bare: FloorPlan = { ...rest, rooms: rest.rooms.map((room) => (room.id === own.strongroom!.room ? { ...room, purpose: undefined } : room)) };
+    const again = withStrongroom(bare);
+    expect(again.strongroom).toEqual(own.strongroom);
+    expect({ ...again, rooms: again.rooms.filter(({ id }) => id !== own.strongroom!.room) }).toEqual({ ...own, rooms: own.rooms.filter(({ id }) => id !== own.strongroom!.room) });
+    expect(withStrongroom({ ...bare, recipe: { ...bare.recipe, strongroom: 'none' } }).strongroom).toBeUndefined();
+  });
+});
+
+// With all that stands in its rooms (`clearJoins`), and the doorway by itself, whose door is shut when the way is looked for.
+describe.each([['bearbridge', 3], ['bearbridge', 4], ['bearbridge', 9], ['bearbridge', 21], ['foxhall', 3], ['foxhall', 4], ['foxhall', 18], ['foxhall', 23], ['owlscar', 1], ['owlscar', 2]] as const)('the way to the strongroom of %s %i', (id, seed) => {
+  let [dressed, own] = [] as unknown as [DressedCastle, ReturnType<typeof standOn>];
+  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  beforeAll(() => { own = standOn(dressed); }, 60_000);
+
+  it('can be walked from the gate, through its door and right up to its stand', () => {
+    const { graph, level } = own;
+    const { door, stand: [sx, sy, foot] } = strongroomIn(dressed)!;
+    const gate = dressed.plan.rooms.find(({ kind }) => kind === 'gateHall')!.id;
+    const seen = new Set(graph.room.flatMap((room, i) => (room === gate && graph.next[i].length ? [i] : [])));
+    for (const here of seen) for (const next of graph.next[here]) seen.add(next);
+    expect(seen.has(graph.strong!)).toBe(true);
+    // From the doorway on by the floor itself, to the stand and to a step before the door, for one a little wider than any of the crew.
+    const at = (i: number, j: number) => [door.at[0] + i * 0.1, door.at[1] + j * 0.1] as const;
+    const reached = new Set(['0 0']);
+    let [nearest, before] = [Infinity, 0];
+    for (const spot of reached) {
+      const [i, j] = spot.split(' ').map(Number);
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        const [x, y] = at(a, b);
+        const [far, out] = [Math.hypot(x - door.at[0], y - door.at[1]), (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1]];
+        if (reached.has(`${a} ${b}`) || far > 9 || (far < 1.3 && out > 0.9)) continue;
+        if (level.nearest(x, -y, foot + 0.21, foot + 0.85, 0.17) || level.surfaceBelow(x, -y, foot + 0.3, foot - 0.3) === undefined) continue;
+        reached.add(`${a} ${b}`);
+        if (far < 1.3) before = Math.max(before, out);
+        nearest = Math.min(nearest, Math.hypot(x - sx, y - sy));
+      }
+    }
+    expect(nearest).toBeLessThan(0.5);
+    expect(before).toBeGreaterThan(0.7);
   });
 });
 

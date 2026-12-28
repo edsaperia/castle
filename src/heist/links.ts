@@ -250,7 +250,7 @@ function throughOf(graph: NavGraph, path: readonly number[]): string[] {
 const pathLength = (graph: NavGraph, path: readonly number[]) => path.slice(1).reduce((sum, id, k) => sum + Math.hypot(graph.x[id] - graph.x[path[k]], graph.y[id] - graph.y[path[k]], (graph.floor[id] - graph.floor[path[k]]) * 2), 0);
 
 /** What Dog's ram is laid in. */
-interface RamCastle { readonly dressed: DressedCastle; readonly level: Level }
+interface RamCastle { readonly dressed: DressedCastle; readonly level: Level; /** The ways that she is not to be sent to: the other would come to them late. */ readonly not?: ReadonlySet<number> }
 type Sent = NonNullable<ReturnType<typeof findUnbarLink>>;
 /** How the first link's door is opened: from its barred side, by whoever is `sent` or goes through it anyway; or broken open by Dog. */
 type Opener = { readonly by: 'passing'; readonly door: LinkDoor } | { readonly by: 'sent'; readonly sent: Sent } | { readonly by: 'ram'; readonly breaks: Break };
@@ -259,6 +259,7 @@ type Opener = { readonly by: 'passing'; readonly door: LinkDoor } | { readonly b
  * Who opens a door for another, of all who could: Mouse by her own door in it, Dog by breaking a way open, one who goes
  * through one from its barred side anyway, or anybody else who can be sent round to that side. Whoever has had least to do
  * in the plan does it, so that it is not the same one in every heist; and of those who have had as little, the first here.
+ * In a castle whose heist asks for ways of their own (`ownWays`), as Goosemere's does, those are hers to break first.
  * Where she has sacks to shift for another (dogsPlace.ts), Dog opens a way already, and breaks one only where nobody else can.
  * Those are laid later, and may yet not be: then somebody else has a door to open, and she has not.
  */
@@ -268,6 +269,7 @@ function openerOf(plan: Plan, { graph, storeys, holes }: Guide, doors?: OwnDoors
   const shared = findDoorLink(plan, graph, storeys.plan);
   const isShifting = (mouse || shared) && mayHaveDogsWork(plan, storeys);
   const breaks = castle && !isShifting ? breakIn(plan, graph, castle) : undefined;
+  if (breaks && storeys.plan.recipe.ownWays > 0) return { by: 'ram', breaks };
   const all: { readonly who: Beat['who']; readonly has: () => Opener | undefined }[] = [
     ...(breaks ? [{ who: 'dachshund' as const, has: (): Opener => ({ by: 'ram', breaks }) }] : []),
     ...(mouse ? [{ who: 'mouse' as const, has: (): Opener => ({ by: 'sent', sent: mouse }) }] : []),
@@ -282,8 +284,8 @@ function openerOf(plan: Plan, { graph, storeys, holes }: Guide, doors?: OwnDoors
   return all.reduce((least, one) => (does(one.who) < does(least.who) ? one : least)).has();
 }
 
-function breakIn(plan: Plan, graph: NavGraph, { dressed, level }: RamCastle): Break | undefined {
-  const search = findBreak(plan, graph, dressed, level);
+function breakIn(plan: Plan, graph: NavGraph, { dressed, level, not }: RamCastle): Break | undefined {
+  const search = findBreak(plan, graph, dressed, level, not);
   for (;;) {
     const { done, value } = search.next();
     if (done) return value;
@@ -706,18 +708,24 @@ function stillPassed(plan: Plan, graph: NavGraph): Plan {
  */
 export function withLinks(plan: Plan, guide: Guide, doors?: OwnDoors, isClear?: IsClear, window?: WayInWindow, castle?: RamCastle): Plan {
   const linkedWith = (own: RamCastle | undefined) => stillPassed(withWindowLink(withKeyLink(withDoorLink(plan, guide, doors, own), guide, isClear, doors), guide, window), guide.graph);
-  const linked = linkedWith(castle);
-  // A link put in after hers may send whoever it is for elsewhere first. If they come to it late now, somebody else opens a door.
-  return isBrokenLate(linked, guide.graph) ? linkedWith(undefined) : linked;
+  // A link put in after hers may send whoever it is for elsewhere first. If they come to it late now, she is sent to another; and if there is none that they come to soon, somebody else opens a door.
+  const not = new Set<number>();
+  for (let tries = 0; castle && tries < BREAK.tries; tries++) {
+    const linked = linkedWith({ ...castle, not });
+    const late = brokenLate(linked, guide.graph);
+    if (late === undefined) return linked;
+    not.add(late);
+  }
+  return linkedWith(undefined);
 }
 
-/** Whether the way that Dog breaks open is come to later in the other's scene than it may be. */
-function isBrokenLate({ doors, beats }: Plan, graph: NavGraph): boolean {
+/** The way that Dog breaks open, if it is come to later in the other's scene than it may be. */
+function brokenLate({ doors, beats }: Plan, graph: NavGraph): number | undefined {
   const door = doors?.find(({ lock }) => lock === 'ram');
-  if (!door) return false;
+  if (!door) return undefined;
   const { path } = beats[door.for].route;
   const k = path.findIndex((id) => graph.kind[id] === 'way' && Math.hypot(graph.x[id] - door.at[0], graph.y[id] - door.at[1]) < 0.01 && Math.abs((graph.floor[id] - 1) * 2 - door.at[2]) < 1);
-  return k < 0 || pathLength(graph, path.slice(0, k + 1)) > BREAK.soon;
+  return pathLength(graph, path.slice(0, k + 1)) > BREAK.soon ? path[k] : undefined;
 }
 
 /** The place of a room nearest a spot, on its floor: where one stands to reach it. */

@@ -10,6 +10,7 @@ import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
 import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
+import type { VaultInHeists } from '../recipe/recipe';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
 import type { Sign } from './signs';
@@ -160,6 +161,8 @@ export interface LinkDoor {
    * great door, which the castle draws and has solid by itself, and which opens when what `by` sets going opens it (`src/castle/strongroom.ts`).
    */
   lock?: 'bar' | 'key' | 'ram' | 'strongroom';
+  /** What opens the strongroom's, by which it is told (`vaultWords.ts`). */
+  opener?: VaultInHeists;
 }
 
 /**

@@ -43,6 +43,15 @@ export const furtherIn = (plan: Plan, i: number): ThingKind[] => [
   ...(plan.set && plan.beats.slice(i + 1).some((beat) => beat.kind !== 'out' && roundOf(beat) === plan.set!.round) ? plan.set.pieces.map(() => plan.set!.kind) : []),
 ];
 
+/** The beat that goes into the castle's vault, where it is in the round after beat `i`: then the offer is to try that. */
+export function vaultNext({ beats, doors }: Pick<Plan, 'beats' | 'doors'>, i: number): Beat | undefined {
+  const goesIn = beats[doors?.find(({ lock }) => lock === 'strongroom')?.for ?? -1];
+  return goesIn && beats[i + 1] && goesIn.kind !== 'out' && roundOf(goesIn) === roundOf(beats[i + 1]) ? goesIn : undefined;
+}
+/** The two ways that going on is called: on its button, on the plan, and over the way there. */
+export const DEEPER = 'Go deeper';
+export const TO_THE_VAULT = 'Try the vault';
+
 /** The things the next round asks for. */
 export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
   const round = roundOf(plan.beats[i + 1]);
@@ -52,11 +61,12 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
 
 /**
  * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "We leave now with the
- * goblet, or we go deeper for the book and the chess king. 40 s in hand."
+ * goblet, or we go deeper for the book and the chess king. 40 s in hand." Where the next round is the vault's, that is what it
+ * is for, with `vault` what lies in it: "or we try the vault for the orrery."
  */
-export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName): string {
+export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName, vault?: readonly ThingKind[]): string {
   const leave = `We leave now with ${friend ? `${our(friend)}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${listed(held)}`;
-  const deeper = next.length ? `, or we go deeper for ${listed(next)}` : ', or we go deeper';
+  const deeper = vault ? `, or we try the vault${vault.length ? ` for ${listed(vault)}` : ''}` : next.length ? `, or we go deeper for ${listed(next)}` : ', or we go deeper';
   return `${leave}${deeper}. ${inHandWords(inHand)}.`;
 }
 
