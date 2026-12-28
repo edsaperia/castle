@@ -16,7 +16,7 @@ export interface Way { readonly who: CrewName; readonly line: readonly OnSheet[]
 export interface Mark { readonly who: CrewName; readonly round: number; readonly state: 'done' | 'now' | 'next' | 'to come'; readonly isCrown: boolean }
 
 /** What one of them has made so for another: `isNew` where it is told now, at the first change since. */
-export interface Link { readonly kind: PlanLink['kind']; readonly from: CrewName; readonly to: CrewName; readonly at: OnSheet; readonly floor: number; readonly words: string; readonly isNew: boolean }
+export interface Link { readonly kind: PlanLink['kind']; readonly from: CrewName; readonly to: CrewName; readonly at: OnSheet; /** The other end of a rope that is pulled tight. */ readonly till?: OnSheet; readonly floor: number; readonly words: string; readonly isNew: boolean }
 /** Somebody whom a guard has led off: where they were caught, and the cell they are in. */
 export interface Caught { readonly who: CrewName; readonly at: OnSheet; readonly to: OnSheet; readonly isNew: boolean }
 
@@ -70,8 +70,8 @@ export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' |
   const at = next && spotOf(next.who);
   const [middle, half] = [[(extent.left + extent.right) / 2, (extent.low + extent.top) / 2], Math.max(extent.right - extent.left, extent.top - extent.low) / 2];
   const fresh = ended || isSeen ? [] : justDone(plan.beats, done);
-  const links = plan.beats.slice(0, done).flatMap((beat, i) => (i === ended?.blownOn ? [] : beat.links ?? []).filter(({ kind, beat: needs }) => kind !== 'key' || (needs >= done && !ended)).map(({ kind, for: to, at: { x, y, z }, words }): Link => ({
-    kind, to, words, from: beat.who, at: onSheet(x, -z), floor: floorOf(y), isNew: fresh.includes(beat),
+  const links = plan.beats.slice(0, done).flatMap((beat, i) => (i === ended?.blownOn ? [] : beat.links ?? []).filter(({ kind, beat: needs }) => kind !== 'key' || (needs >= done && !ended)).map(({ kind, for: to, at: { x, y, z }, till, words }): Link => ({
+    kind, to, words, from: beat.who, at: onSheet(x, -z), floor: floorOf(y), isNew: fresh.includes(beat), ...(till && { till: onSheet(till.x, -till.z) }),
   })));
   const sprung = fresh.find(({ friend }) => friend)?.friend?.who;
   const led = caught && { ...caught, at: onSheet(caught.at.x, -caught.at.z), to: onSheet(caught.to.x, -caught.to.z) };

@@ -90,7 +90,9 @@ export function ropeFrom([u, v]: OnSheet, [mu, mv]: OnSheet, leftmost = -Infinit
     return [u + du * out - dv * along, v + dv * out + du * along];
   });
 }
-export function drawRope(pen: CanvasRenderingContext2D, at: At, line: readonly OnSheet[], share: number) {
+/** One that is pulled tight, from the end that it was thrown from to the other. */
+export const ropeTight = ([u, v]: OnSheet, [tu, tv]: OnSheet): OnSheet[] => Array.from({ length: 9 }, (_, i): OnSheet => [u + ((tu - u) * i) / 8, v + ((tv - v) * i) / 8]);
+export function drawRope(pen: CanvasRenderingContext2D, at: At, line: readonly OnSheet[], share: number, isTied = false) {
   if (share <= 0) return;
   const thick = Math.max(3, (at(line[0])?.unit ?? 1) * 0.36);
   path(pen, at, partOf(line, share));
@@ -106,6 +108,17 @@ export function drawRope(pen: CanvasRenderingContext2D, at: At, line: readonly O
   pen.stroke();
   pen.setLineDash([]);
   pen.lineCap = 'round';
+  // The knots of one that is tied at both its ends.
+  for (const end of isTied ? [line[0], ...(share < 1 ? [] : [line.at(-1)!])] : []) {
+    const knot = at(end)?.at;
+    if (!knot) continue;
+    for (const [colour, radius] of [[HEMP[0], 1.35], [HEMP[1], 1.05], [HEMP[2], 0.45]] as const) {
+      pen.beginPath();
+      pen.arc(knot[0], knot[1], thick * radius, 0, 2 * Math.PI);
+      pen.fillStyle = colour;
+      pen.fill();
+    }
+  }
 }
 
 /** What a pawn hides of the sheet behind it, in metres of the table: so far to each side of its foot, before it and beyond it. */
