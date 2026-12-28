@@ -1,5 +1,5 @@
 // The narrator's recordings, many in a file: how long its list is (four bytes), the list, then the recordings one after
-// another. Two files, to fetch and to keep for playing offline: what every heist needs first, and the rest. And each phrase is opened only when it is first said, for all
+// another. Three files, to fetch in turn and to keep for playing offline: what every heist needs first, what comes on the way, and the rest. And each phrase is opened only when it is first said, for all
 // of them opened at once would fill a phone's memory.
 import { ownKey, quoted } from './crew';
 import { keyOf, phrasesOf, type Phrase } from './phrases';
