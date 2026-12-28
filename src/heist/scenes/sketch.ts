@@ -84,3 +84,26 @@ export function wandering(line: readonly OnSheet[]): OnSheet[] {
   });
   return points;
 }
+
+/** The wheel of a stair by hand: a ring that does not quite meet itself, and its spokes. */
+export function wheel([u, v]: OnSheet, radius: number): Piece[] {
+  const round = (turn: number, n: number): OnSheet => {
+    const far = radius * (1 + (chance(u + n, v - n, 11) - 0.5) * 0.16);
+    return [u + Math.cos(turn) * far, v + Math.sin(turn) * far];
+  };
+  const begins = chance(u, v, 12) * 6;
+  const ring = Array.from({ length: 9 }, (_, i): Piece => ({
+    points: [0, 1, 2].map((k) => round(begins + ((i * 2 + k) * Math.PI) / 8.4, i * 2 + k)), press: (chance(u + i, v, 13) < 0.4 ? 0 : 1),
+  }));
+  return [...ring, ...[0, 1, 2, 3].flatMap((k) => {
+    const [du, dv] = [Math.cos((k * Math.PI) / 4) * radius, Math.sin((k * Math.PI) / 4) * radius];
+    return pencilled([[u - du, v - dv], [u + du, v + dv]], k, 0).map((piece) => ({ ...piece, press: 0 as const }));
+  })];
+}
+
+/** A way in coloured pencil, the same as it wanders, and gone over once more a little beside it. */
+export const goneOver = (line: readonly OnSheet[]): OnSheet[] => line.map(([u, v], k): OnSheet => [u + 0.07 * Math.sin(k * 2.3), v + 0.07 * Math.cos(k * 1.7)]);
+
+/** How strong a line is, by how hard the pencil is pressed; and how thick, of its usual. */
+export const PRESSED = [0.58, 0.76, 0.95] as const;
+export const thickAt = (press: number): number => 0.85 + 0.12 * press;
