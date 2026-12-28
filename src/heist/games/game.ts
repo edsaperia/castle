@@ -14,7 +14,7 @@ export interface GameCastle { readonly dressed: DressedCastle; readonly level: L
 export interface AskedPlace { readonly room: string; readonly round: Round; readonly seed: number; readonly beat: Beat }
 
 /** A place for it: the seconds it is meant to take, its task in a sentence, and, if it is to begin just as it was found, all of that, for its `beginLaid`. */
-export interface GamePlace { readonly par: number; readonly task: string; readonly laid?: unknown }
+export interface GamePlace { readonly par: number; readonly task: string; readonly laid?: unknown; /** What it makes so for everybody's way out, for the plan on the table: its words, and where. */ readonly opens?: { readonly words: string; readonly at: { readonly x: number; readonly y: number; readonly z: number } } }
 
 export interface HeistGame {
   readonly name: Name;

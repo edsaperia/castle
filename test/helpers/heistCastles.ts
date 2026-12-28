@@ -14,10 +14,10 @@ import { piecesOf, withPieces } from '../../src/castle/pieceLevel';
 export interface HeistCastle { dressed: DressedCastle; level: Level; graph: NavGraph; names: Map<string, NamedRoom>; plan: Plan }
 
 /** The page's own castle of a seed, built round its heist, on flat ground, with the plan it is told: made in hooks, a step in each. */
-export function heistInHooks(seed: number, done: (castle: HeistCastle) => void) {
+export function heistInHooks(seed: number, done: (castle: HeistCastle) => void, wish: Parameters<typeof settle>[0] = {}) {
   let [dressed, level, graph] = [] as unknown as [DressedCastle, Level, NavGraph];
   let built: ReturnType<typeof planFor> | undefined;
-  beforeAll(() => { built = planFor(settle({}, seed), seed, true); }, 60_000);
+  beforeAll(() => { built = planFor(settle(wish, seed), seed, true); }, 60_000);
   beforeAll(() => { dressed = dressCastle(built!.plan); }, 60_000);
   // With what the movement knows of its pieces, as the page has it: what one hops onto, and the doors that stand open.
   beforeAll(() => { level = withPieces(createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]), piecesOf(dressed)); }, 60_000);

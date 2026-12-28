@@ -50,7 +50,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
           const seed = plan.seed * 31 + i;
           const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
           if (!found) continue;
-          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room));
+          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
           taken.add(room);
           break search;
         }
@@ -88,7 +88,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
         if (!found) continue;
         // What the beat does for another's is kept.
         const { dinner, links } = beats[i];
-        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough);
+        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
         had.add(round);
         return true;
       } catch (error) {
@@ -105,10 +105,13 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   return { ...plan, beats };
 }
 
-function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid }: GamePlace, place: NamedRoom | undefined, isRough?: boolean): Beat {
+function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid, opens }: GamePlace, place: NamedRoom | undefined, isRough: boolean | undefined, beats: readonly Beat[]): Beat {
   const where = place ? called(place) : 'a room on the way';
+  // Whoever has the last beat is the first who needs the way out.
+  const last = beats.length - 1;
+  const link = opens && { ...opens, kind: 'door' as const, for: beats[last].who, beat: last };
   return {
-    ...beat, game: { name, round, seed, room, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,
+    ...beat, ...(link && { links: [...(beat.links ?? []), link] }), game: { name, round, seed, room, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,
     words: `${beat.words} In ${where}: ${task[0].toLowerCase()}${task.slice(1)}`,
   };
 }

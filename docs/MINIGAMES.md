@@ -13,6 +13,7 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 | `minigames.ts`, `names.ts` | The list, and the names for pages that need none of the code |
 | `play.ts`, `hud.ts`, `minigames.css` | On the castle's page: it takes the stick, the button, the body and the camera while it lasts, and gives them back. `begin(name, round, seed, done)` is how a heist starts one |
 | `stage.ts`, `src/castle/features/minigames.ts` | Where it draws |
+| `windUp.ts` | **Wind up and let go** (#267): Dog's forces 1 to 4 and how long each takes to wind up (`WINDS`), the wind itself (`createWind`: begun, held, let go, saying when the force rises) and the spring heard as it does. The barge, the topple and the tray have it; the tray stops winding at its own `LONGEST_WIND`. The tug winds its own way, by how far her paws are dug in |
 | `again.ts` | **Again, Undo and help after a while** (#267): the two buttons (Again on R, Undo on U, off while nothing can be put back) and what they do, the moves to put back, their sounds, Dog's help once at twice the par (`HELP_AFTER`), and when Mouse's help comes (`isHelpDue`: so many pars gone, and so long with nothing done). The barge, the topple, the push and the box have the buttons; the clockwork, the brew and the trap floor the help |
 | `roomFacts.ts` | **A room measured once** (#267): what a minigame measures of a room that is the same in every round and for every seed, kept by room under a name for the castle and level it was measured in, and for what that level has shut as it is measured: a door barred, or a barricade standing for a game in a doorway, has it measured again (the level's `changing`, which `withShutWays` gives). A heist asks every minigame of every room on its ways, round after round; kept, the shot's walls, the trap floor's clear slabs, Dog's tiles (the barge's and the topple's, one floor for both), the tug's portcullis, the swoop's air and the bench's floor (the box, the brew and the clockwork) are measured once, with the same places to the number. In castles 100 to 103 those nine games search for 12.2 s and not 21.5 s. The bank shot, the sweep and the steady paw are not kept: kept, the bank shot was slower |
 
@@ -228,6 +229,9 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 **What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it, nor a banner within 0.8 m. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 33 have a ledge and 17 a beam, and three (20, 114 and 119) have neither. By itself it is a ledge and then a beam, where there are both.
 
 **It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be ([WAYS.md](WAYS.md)): then the castle is built with them, and a heist's way goes by them.
+## The long shot (`src/minigames/longshot/`)
+
+One bolt from the battlements, through a spyglass, by the wind: [LONG_SHOT.md](LONG_SHOT.md).
 
 ## The glide (`src/minigames/glide/`)
 
@@ -509,6 +513,10 @@ Ed, 2026-12-27: "If someone is caught by a guard, another character can knock th
 **Its playtests.** Two fresh players, given only pictures and words, with time standing still between moves, two goes each. All four went well, in 20 to 35 s, and were noticed 0 to 4 times: clear 3.1 of 5, fun 4.3 (4, 4, 5, 4). Both knew the goal within a second and called the blow funny and not unpleasant. Both were put behind the player badly after the opening look, looked for a button called *tiptoe*, could not tell when they were near enough, and had the guard behind their own head as they closed in. So since then whoever comes begins facing him, and only where there is room for the camera behind; the words say *crouch*; the button lights up when it would do it; the camera stands further to the side near him; the blow itself is seen from the side; and the words tell his stopping from his looking, a noise from a sight, and a swing from too far off from one from the front. That has not been played by anybody new.
 
 In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Caught*). `?minigame=bonk&round=1` opens it by itself, with a guard who goes from one place in the castle to another. Its numbers are in `measures.ts`, and none has been ruled on by Ed.
+
+## The great wheel (`src/minigames/wheel/`)
+
+Dog walks a drawbridge down in the treadwheel by the gate: [MACHINES.md](MACHINES.md), *The gate found shut*.
 
 ## Tuning by playing
 
