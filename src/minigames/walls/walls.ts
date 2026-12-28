@@ -156,7 +156,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
   function goes(seconds: number, up: number) {
     const beyondHere = following();
     const bends = (before: number | undefined, corner: number, after: number | undefined) => before !== undefined && after !== undefined && nameOf(turnAt(nodes[before].at, nodes[corner].at, nodes[after].at)) !== 'straight on';
-    const isBending = (long() - s < PACE.near && bends(from, to, beyondHere)) || (s < PACE.near && bends(came, from, to)) || (!hasLooked && fromGlimpse() < GLIMPSE.near);
+    const isBending = (long() - s < PACE.near && bends(from, to, beyondHere)) || (s < PACE.near && bends(came, from, to)) || (!hasLooked && fromGlimpse() < GLIMPSE.slows);
     const target = up > STICK.counts ? PACE.goes * (isBending ? PACE.bends : 1) : 0;
     pace += (target - pace) * (1 - Math.exp(-PACE.quickens * seconds));
     if (target === 0 && pace < 0.02) pace = 0;

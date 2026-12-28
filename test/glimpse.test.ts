@@ -67,15 +67,15 @@ function toTheCrack(run: WallsRun, s = 2.3) {
 }
 
 describe('a look at it', () => {
-  it('is told of as she comes near, and is hers once she has stood there for most of a second', () => {
+  it('is told of as she comes near, and is hers once she has stood there a moment', () => {
     const run = startWalls(withBell, true);
-    toTheCrack(run, 1.6);
+    toTheCrack(run, 1.2);
     expect(run.glimpse).toBeUndefined();
     expect(kinds(run)).not.toContain('gold');
     toTheCrack(run);
     expect(kinds(run).filter((kind) => kind === 'gold')).toHaveLength(1);
     expect(saysNow(run)).toBe('Gold light, at a crack. Stop and look.');
-    go(run, 0.5, 0);
+    go(run, 0.3, 0);
     expect([run.isLooking, run.hasLooked]).toEqual([true, false]);
     go(run, 1, 0);
     expect(run.hasLooked).toBe(true);
