@@ -28,7 +28,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { LINK_KEY, withDarkLink, withLinks } from './links';
 import { darken, DOOR_REACH, handKeys, metIn, openDoors, openWindows, shutByLinks, swingDoors, type LinksNow } from './linksInPlay';
-import { createCaught } from './caughtInPlay';
+import { SLEEPS_IN, createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
 import { createSaid } from './saidInPlay';
 import { createLevers } from '../machines/levers';
