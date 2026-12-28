@@ -26,8 +26,8 @@ const DUST = 16;
 /** Dog's nose, against the size it is made at. */
 const SNOUT = metres(1.35);
 const GOLD = new THREE.Color(0xffc23d);
-/** The light of a crack with something gold before it, against the others'; and how wide the light round that is. */
-const GOLDEN = [3.6, 1.7, 0.35] as const;
+/** The light in the air of a crack with something gold before it, against the others'; and how wide the light round that is. */
+const GOLDEN = [2, 1, 0.2] as const;
 const HALO = metres(1.1);
 const [FAR_ORDER, OWN_ORDER] = [20, 21];
 /** Ways are drawn as far as this many corners on. */
@@ -246,11 +246,13 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
 
   // What light the cracks let fall on the floor before them.
   const patch = keep(new THREE.MeshBasicMaterial({ color: 0xffb869, vertexColors: true, transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-  const falls = new Shape();
-  for (const { at: [x, y], into: [ix, iy], half } of glows) {
+  const [falls, golden] = [new Shape(), new Shape()];
+  for (const { at: [x, y], into: [ix, iy], half, isGold } of glows) {
     const place = (into: number, aside: number): Point => [x + ix * into - iy * aside, y + iy * into + ix * aside];
-    falls.level([place(0, -half), place(0, half), place(BORE.half * 2, half * 2.4), place(BORE.half * 2, -half * 2.4)], base + metres(0.02), true);
+    for (const [shape, high] of [[falls, 0.02], ...(isGold ? [[golden, 0.025] as const] : [])] as const) shape.level([place(0, -half), place(0, half), place(BORE.half * 2, half * 2.4), place(BORE.half * 2, -half * 2.4)], base + metres(high), true);
   }
+  // Over the light that any crack lets in, for that has a most.
+  if (glimpse) add(new THREE.Mesh(keep(golden.make(1)), keep(new THREE.MeshBasicMaterial({ color: 0xff9a10, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }))), OWN_ORDER + 1);
   const fallen = keep(falls.make(1));
   fallen.setAttribute('color', new THREE.Float32BufferAttribute(new Array(glows.length * 18).fill(1), 3));
   const light = add(new THREE.Mesh(fallen, patch), OWN_ORDER + 1);
