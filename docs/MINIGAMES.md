@@ -291,6 +291,18 @@ Bat's fifth, and rough like *One swoop* (#222): a flight from memory, along his 
 - **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing.
 - **Rough:** plain shapes, borrowed sounds, and in most castles it is short.
 
+## Over the roofs (`src/minigames/roofs/`)
+
+Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/269)): no task, no clock, and nothing to win. `?bat` in the castle's address sets him down on a roof, with a seed (`?bat&seed=8`) or a campaign's castle (`?bat&castle=belfry-crag`) if one is wanted. It is in no heist yet.
+
+- **Two thumbs.** The stick is where he goes, and one button is always the next thing. It says what that is (`Kit.next`): *Leap*, *Along* (a wall), *Up* (it), *Hook*, *Wings*, and *Let go* while it is held. A swipe turns the view, which goes back behind him 0.9 s after.
+- **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
+- **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
+- **Nothing hurts him.** Falling fast near the ground, his wings catch him.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. ***Back up*** is offered when he stands 6 m or more under where he began.
+
+Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope, the hook and the ring.
+
 ## The push (`src/minigames/push/`)
 
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,

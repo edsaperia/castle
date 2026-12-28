@@ -17,6 +17,7 @@ export const NAMED = [
   { name: 'snatch', label: 'The snatch', words: 'Bat, round and round under a dungeon’s vault: the keys off their hook in passing, and then the lock.' },
   { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
   { name: 'swoop', label: 'One swoop', words: 'Bat, a hall of candles, and one line through them all: draw it, let go, and he flies it.' },
+  { name: 'roofs', label: 'Over the roofs', words: 'Bat’s kit, to try: run, leap, climb, swing on a hook and glide, anywhere on the castle.' },
   { name: 'swing', label: 'The swing', words: 'Bat, from chandelier to beam to bell rope, down halls and through arches: hold, let go, spin.' },
   { name: 'echo', label: 'The echo', words: 'Bat, in the dark: one cry shows what hangs and what stands ahead, and then he flies it from memory.' },
   { name: 'bank', label: 'The bank shot', words: 'Fox, a crossbow and a wall of shields: cut the ropes that hang round the corner.' },
@@ -32,7 +33,8 @@ export interface AskedFor { name: string; round: Round; turn: number }
 
 export function askedFor(search: string): AskedFor | undefined {
   const address = new URLSearchParams(search);
-  const name = address.get('minigame');
+  // `?bat` is his kit, to try on the roofs.
+  const name = address.get('minigame') ?? (address.has('bat') ? 'roofs' : null);
   if (!name) return undefined;
   const round = ROUNDS.find((one) => one === Number(address.get('round'))) ?? 1;
   const turn = Math.max(0, Math.floor(Number(address.get('turn')) || 0));
