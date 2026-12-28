@@ -21,7 +21,7 @@ export type Next = 'leap' | 'run along' | 'climb' | 'hook' | 'glide' | 'let go' 
 export type KitKind = 'leaps' | 'vaults' | 'along a wall' | 'climbs' | 'over the top' | 'throws' | 'holds' | 'lets go' | 'opens his wings' | 'lands' | 'is caught' | 'goes down' | 'stands' | 'takes a rope' | 'up the rope' | 'aims across' | 'throws across' | 'falls short' | 'too short' | 'holds across' | 'slips' | 'is tight, level' | 'is tight, sloping' | 'slides down';
 export type KitHappening = Happening<KitKind>;
 
-export interface KitAsked { readonly right: number; readonly up: number; readonly isHeld: boolean; /** The way the eye looks, which the stick goes by. */ readonly yaw: number }
+export interface KitAsked { readonly right: number; readonly up: number; readonly isHeld: boolean; /** The way the eye looks, which the stick goes by. */ readonly yaw: number; /** How far a swipe turns him to the left as he aims, in radians. */ readonly swiped?: number }
 
 export interface Kit {
   /** His feet. */
@@ -506,8 +506,9 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
       const { slows, within, most } = KIT.sent;
       const goal = yawOf(sub(farEnd(given), at));
       const off = turnBy(goal, yaw);
-      yaw = goal + clamp(off - asked.right * KIT.across.turns * (Math.abs(off) < within ? slows : 1) * seconds, -most, most);
-    } else yaw -= asked.right * KIT.across.turns * seconds;
+      // By the stick, or by a swipe, which goes as far as the thumb does.
+      yaw = goal + clamp(off - asked.right * KIT.across.turns * (Math.abs(off) < within ? slows : 1) * seconds + (asked.swiped ?? 0), -most, most);
+    } else yaw += (asked.swiped ?? 0) - asked.right * KIT.across.turns * seconds;
     if (time - looked > KIT.hook.looks * 0.6) {
       looked = time;
       strung = acrossAt(yaw);

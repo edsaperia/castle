@@ -110,7 +110,7 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
       yaw += asked.turnLeft ?? 0;
       pitch = clamp(pitch + (asked.turnUp ?? 0), EYE.lowest, EYE.highest);
       comers.tick(seconds);
-      kit.tick(seconds, { right: asked.right, up: asked.up, isHeld: asked.isHeld, yaw });
+      kit.tick(seconds, { right: asked.right, up: asked.up, isHeld: asked.isHeld, yaw, ...(asked.turnLeft && { swiped: asked.turnLeft }) });
     },
     get body() { return doingNow(); },
     camera,

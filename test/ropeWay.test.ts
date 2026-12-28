@@ -228,6 +228,16 @@ describe('castle 22, with a high bridge let down', () => {
     }
   });
 
+  it('is aimed by a swipe on the page, too', () => {
+    const { either } = way.over;
+    const playing = overRoofs(castle.level, { ...way.over, begins: { ...either!.sill, yaw: 0 } });
+    const idle = { right: 0, up: 0, press: false, isHeld: false };
+    playing.tick(1 / 60, idle);
+    expect(playing.stage).toBe('strings');
+    for (let i = 0; i < 90 && !playing.kit.across; i++) playing.tick(1 / 60, { ...idle, turnLeft: -0.01 });
+    expect(playing.kit.across).toBeDefined();
+  });
+
   it('can be strung from either half of the bridge, for its lamps burn on both', () => {
     const { either, sill, inside } = way.over;
     expect(Math.hypot(either!.sill.x - sill.x, either!.sill.z - sill.z)).toBeGreaterThan(metres(5));

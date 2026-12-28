@@ -50,9 +50,9 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 
 **Either half of a bridge will do** (`Over.either`, `sideAt`): lamps burn on both, and a stranger who had come down at the gap, as he was told, was on the half that did not count and was not told so. He goes on from where the plan has him.
 
-**Aiming:** from the first the dashes show where he points, on the ring or not, and the ring is always there. He turns a third as fast close to it, and never further from it than 40 degrees (`KIT.sent`): a stranger spent a quarter of the scene looking for the one direction in which anything showed.
+**Aiming:** from the first the dashes show where he points, on the ring or not, and the ring is always there. He turns a third as fast close to it, and never further from it than 40 degrees (`KIT.sent`). A swipe turns him too. A stranger spent a quarter of the scene looking for the one direction in which anything showed.
 
-**The throw can miss.** Held, he whirls the hook, and its reach swells to the far side and sinks back, over and over in 1.8 s; the dashes show how far, and the ring at the end is green while it would catch, for about half a second, and it catches for a quarter more, for a thumb is slow. Let go of too short, it drops into the gap and he draws it in and throws again: it costs time, and never the heist (`whirled`, `KIT.whirl`).
+**The throw can miss.** Held, he whirls the hook, and its reach swells to the far side and sinks back, over and over in 1.8 s; the dashes show how far, and touch the ring only while it would catch, and the ring at the end is green while it would catch, for about half a second, and it catches for a quarter more, for a thumb is slow. Let go of too short, it drops into the gap and he draws it in and throws again: it costs time, and never the heist (`whirled`, `KIT.whirl`).
 
 **The lever beside him** is why there is a rope at all, and it is said, for a stranger's first thought was to pull it: *Bat's too light for the lever. So he brought a rope.* Fox's own is jammed, and the one that works is on the far side.
 
