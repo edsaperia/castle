@@ -210,6 +210,8 @@ const EDGES = {
 const RIDGE = { outer: 0.98, inner: 0.86, high: 0.28, side: 0x24160b, top: 0x6b5338 } as const;
 /** How far the grille stirs while the plate is held, before all is done: a share of its way up. */
 const GRILLE_STIRS = 0.12;
+/** The dog's own way on: a dashed pale band inside the cell's others, three dashes a side. */
+const EXIT = { outer: 0.62, inner: 0.46, tint: 0xfff4d6, alpha: 0.95, dashes: [[0.08, 0.28], [0.4, 0.6], [0.72, 0.92]] as const };
 /** The cells beside the board are darkened so much, from a little over the floor: over what is left of their walls too. */
 const BESIDE_DARK = 0.82;
 const BESIDE_UP = metres(0.05);
@@ -261,11 +263,16 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const band: number[] = [];
   const tints: number[] = [];
   const colour = new THREE.Color();
-  const strip = (i: number, k: number, outer: number, inner: number, tint: number, alpha: number) => {
+  const strip = (i: number, k: number, outer: number, inner: number, tint: number, alpha: number, [from, to] = [0, 1]) => {
     const { x, z, rim = [] } = board.cells[i];
     const y = floor.floors[i] + LIFT * 1.5;
-    const at = (corner: number, share: number) => { const [rx, rz] = rim[corner % rim.length]; return [x + (rx - x) * share, y, z + (rz - z) * share]; };
-    band.push(...at(k, outer), ...at(k + 1, outer), ...at(k + 1, inner), ...at(k, outer), ...at(k + 1, inner), ...at(k, inner));
+    // A share of the way along the side, from its corner k to the next, and a share of the way out from the middle.
+    const at = (along: number, share: number) => {
+      const [[ax, az], [bx, bz]] = [rim[k % rim.length], rim[(k + 1) % rim.length]];
+      const [rx, rz] = [ax + (bx - ax) * along, az + (bz - az) * along];
+      return [x + (rx - x) * share, y, z + (rz - z) * share];
+    };
+    band.push(...at(from, outer), ...at(to, outer), ...at(to, inner), ...at(from, outer), ...at(to, inner), ...at(from, inner));
     colour.set(tint);
     for (let n = 0; n < 6; n++) tints.push(colour.r, colour.g, colour.b, alpha);
   };
@@ -275,6 +282,8 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
       strip(i, k, 1, EDGES[edge].inner, EDGES[edge].tint, EDGES[edge].alpha);
       if (board.plates.includes(i)) strip(i, k, 0.86, 0.64, 0xffc640, 0.95);
       else if (board.clear.includes(i)) strip(i, k, 0.86, 0.7, 0x8fd0ff, 0.7);
+      // The dog's own way on, which must be left open: dashed, and pale, to be told from Mouse's blue by anyone (#466).
+      if (i === board.exit) for (const [from, to] of EXIT.dashes) strip(i, k, EXIT.outer, EXIT.inner, EXIT.tint, EXIT.alpha, [from, to]);
     });
   });
   const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 4)),

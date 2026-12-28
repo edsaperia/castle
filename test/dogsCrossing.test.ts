@@ -118,6 +118,8 @@ describe('the floor round Dog’s board', () => {
   });
 });
 
+const pushingIn = ({ dressed, level, work }: NonNullable<ReturnType<typeof pushOf>>) => cellPushing({ level, dressed }, { work, round: 1, forWho: 'Mouse', rooms: [] });
+
 /** The stick pointed from the dog's cell to another, as the picture has right and up. */
 function toward(run: CellRun, floor: CellFloor, cell: number) {
   const { cells } = run.board;
@@ -166,7 +168,6 @@ describe('Dog’s push, as it is seen and told', () => {
     const own = pushOf(planned);
     return own?.work.grille ? own : undefined;
   } }, (_, __, all) => { found = all; });
-  const pushingIn = ({ dressed, level, work }: NonNullable<ReturnType<typeof pushOf>>) => cellPushing({ level, dressed }, { work, round: 1, forWho: 'Mouse', rooms: [] });
 
   it('has the board under the words, and more than half the picture high', () => {
     for (const own of found) {
@@ -207,6 +208,30 @@ describe('Dog’s push, as it is seen and told', () => {
       expect(verdicts.get('slowly')).toBe('Cleared. Mouse can come through.');
       expect(verdicts.get('badly')).toBe('Cleared, though it took some shifting.');
       expect(verdicts.get('well')).toBe('Cleared, and quick. Mouse won’t even slow down.');
+    }
+  });
+});
+
+// A stranger's stick on a board lying on the picture's diagonal went down-left for left (#466). In the first twenty boards of
+// Bearbridge, seven had every step of their best way on the diagonal, until the camera faced square to most of their links.
+describe('Dog’s board square to the picture', () => {
+  let found: readonly NonNullable<ReturnType<typeof pushOf>>[];
+  firstCastleInHooks({ what: 'Dog’s push', id: 'bearbridge', wish: { crossings: 1 }, least: 5, among: 20, has: pushOf }, (_, __, all) => { found = all; });
+
+  it('has most steps of its best way straight up, down, left or right on the picture', () => {
+    for (const own of found) {
+      const { floor, run } = pushingIn(own);
+      const { cells } = run.board;
+      let [at, straight, all] = [run.state.dog, 0, 0];
+      for (const { to } of run.solution()) {
+        const [dx, dz] = [cells[to].x - cells[at].x, cells[to].z - cells[at].z];
+        const turn = (Math.atan2(dx * floor.right.x + dz * floor.right.z, dx * floor.away.x + dz * floor.away.z) * 180) / Math.PI;
+        // Within 20 degrees of a quarter turn.
+        if (Math.abs((((turn % 90) + 90) % 90) - 45) > 25) straight++;
+        all++;
+        at = to;
+      }
+      expect(straight).toBeGreaterThan(all / 2);
     }
   });
 });
