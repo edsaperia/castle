@@ -54,7 +54,8 @@ export const PLACING: readonly PlacingMeasures[] = [
   { room: metres(0.13), every: metres(10), pairs: 0.7, wayIn: metres(1.1), things: metres(1) },
 ];
 /** They keep so far from each other, but for pairs, from any doorway, and from where a beat begins. */
-export const APART = { others: metres(3), doorway: metres(1), starts: metres(2.6) } as const;
+/** And from a sign on the wall only so far that it hides none of it: there are shields by most ways out. */
+export const APART = { others: metres(3), doorway: metres(1), starts: metres(2.6), signs: metres(0.6) } as const;
 /** Each is in plain sight from every one of these distances before it on the way, and no further to a side of where one is going than this, in radians. */
 export const SEEN = { from: [metres(2.6), metres(2), metres(1.4)], within: 0.85 } as const;
 export const MOST = 40;

@@ -106,7 +106,7 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Console table', 'a side table'],
 ];
 /**
- * In a grand castle (#213), a room or a corridor of a way is known first by its look (`waysLooks` in `furnish.ts`): what
+ * In a grand castle (#213), a room or a corridor of a way is known first by its look (`waysLooks` in `src/castle/waysLooks.ts`): what
  * there are two of or more on its walls, all of a sort.
  */
 const LOOK_SIGHTS: readonly [readonly FurnishingKind[], string][] = [
@@ -150,6 +150,8 @@ export interface Mark {
   isSmall?: true;
   /** What stands open in a way out: nothing to tell it by from the rest, but what it is called. A way with none is an arch. */
   hangs?: 'door' | 'iron gate';
+  /** The doorway that is walled up with loose stones (walledUp.ts). */
+  isWalledUp?: true;
   /** A door that leads nowhere, or out by a gate: nothing to tell a way by, but one that players see, and count. */
   isNoWay?: true;
   /** And the floor it is on. */
@@ -185,6 +187,11 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
     const { from, to } = storeys.cells.get(cell)!.sides[side];
     noWay(floor, cell, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
   }
+  if (storeys.plan.walledUp) {
+    const { floor, between, edge: [p, q] } = storeys.plan.walledUp;
+    const [a, b] = between.map((cell) => storeys.at(floor, cell));
+    if (isRoom(a) && isRoom(b)) for (const [room, to] of [[a.id, b.id], [b.id, a.id]]) marks.set(room, [...marks.get(room) ?? [], { words: '', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, isWalledUp: true, to, floor }]);
+  }
   for (const { floor, at: [x, y], kind } of dressed.doors.hung) {
     const opening = storeys.plan.openings.find(({ floor: own, edge: [p, q] }) => own === floor && Math.hypot((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y) < 0.01);
     const [a, b] = (opening?.between ?? []).map((cell) => storeys.at(floor, cell));
@@ -216,7 +223,8 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
-    for (const piece of own) if (!piece.isLoose) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    // The house's arms over every doorway of a grand castle's ways tell no room from another.
+    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
   const isGrand = plan.recipe.roomSizes === 'grand';

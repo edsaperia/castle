@@ -4,6 +4,7 @@
 import { shiftDoes } from '../dogsPlace';
 import { WORKS_FOR } from '../dogsWork';
 import type { LaidRam } from '../../minigames/ram/onPage';
+import type { LaidSluice } from '../../minigames/sluice/onPage';
 import { breakDoes } from '../dogBreaks';
 import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
@@ -69,6 +70,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...CREW_NAMES.map((other) => dinnerDoes(who, other)),
       ...(who === 'mouse' ? CREW_NAMES.filter((other) => other !== 'mouse').map(ridesDoes) : []),
+      ...(who === 'dachshund' ? [STOPS_THE_MILL] : []),
       // The water turned off under the guard who looks after a fountain (fountain.ts).
       ...(who === 'mouse' ? CREW_NAMES.map((other) => waterDoes(other)) : []),
     ];
@@ -78,6 +80,9 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     ];
   });
 }
+
+/** Dog's, in a castle whose vault is behind the mill's water. */
+export const STOPS_THE_MILL = 'stops the mill, for the river stands before the vault';
 
 const isPrize = ({ item }: Beat) => item !== undefined && isGreatPrize(item.kind);
 
@@ -121,6 +126,8 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : dark ? darkDoes(dark.for)
     : shifted ? shiftDoes(shifted.for)
     : lift ? liftDoes(lift.for)
+    // Before what she takes from the mill's chest, for without a word of why nobody knows what the mill is to them.
+    : beat.game?.name === 'sluice' && (beat.game.laid as LaidSluice | undefined)?.isBeforeVault && !isPrize(beat) ? STOPS_THE_MILL
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
     : beat.water ? waterDoes(beat.water.for)

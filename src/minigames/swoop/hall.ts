@@ -2,6 +2,7 @@
 // through them. The candles are the hall's own: its candelabra, chandeliers and torches, and those on its tables. The stone is asked for all of it. Places are the drawing's: x and z level, y up. Plain data.
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { Model } from '../../castle/furnish';
+import { burnsLowIn } from '../../castle/shutUp';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
 import { hasCandles, type FurnitureKind } from '../../furnitureFitting';
@@ -149,8 +150,10 @@ const isHall = (room: Room) => !room.openToSky && !/stair|bridge|gallery|wallWal
 
 /** The rooms that may do, the most of them first. */
 /** All that burns in a room, or none if that is a fire, which no wing puts out, or something too high for him. */
-export function candlesOf({ storeys, lamps, candlelit, furnishings }: Dressed, room: Room): Candle[] | undefined {
-  const own = [...lamps, ...candlelit].filter((lamp) => lamp.room === room.id);
+export function candlesOf(dressed: Dressed, room: Room): Candle[] | undefined {
+  const { storeys, lamps, candlelit, furnishings } = dressed;
+  const low = burnsLowIn(dressed);
+  const own = [...lamps, ...candlelit].filter((lamp) => lamp.room === room.id && low(room.id, lamp.light[0], lamp.light[1]) > 0);
   const floor = (room.floor - 1) * 2 - storeys.dropOf(room);
   if (own.some(({ kind }) => kind === 'Fireplace') || furnishings.fires.some((fire) => fire.room === room.id)) return undefined;
   const candles = own.map(({ kind, light: [x, y, z] }): Candle => ({ x, z: -y, y: Math.max(floor + HALL.high, z - (kind === 'Chandelier' ? HALL.under : 0)), reach: metres(0.7) }));
@@ -162,7 +165,7 @@ export function candlesOf({ storeys, lamps, candlelit, furnishings }: Dressed, r
   return candles.some(({ y }) => y > floor + HALL.highest) ? undefined : candles;
 }
 /** Whether a piece has candles on it. */
-const burns = ({ kind, furniture }: Model): boolean => kind === 'Trestle table' || (furniture !== undefined && hasCandles(kind as FurnitureKind, furniture.design));
+const burns = ({ kind, furniture, isPutUp }: Model): boolean => (kind === 'Trestle table' && !isPutUp) || (furniture !== undefined && hasCandles(kind as FurnitureKind, furniture.design));
 
 export const hallsOf = ({ storeys }: Pick<DressedCastle, 'storeys'>): Room[] => storeys.plan.rooms.filter((room) => isRoom(room) && isHall(room) && room.cells.length >= 3).sort((a, b) => b.cells.length - a.cells.length || (a.id < b.id ? -1 : 1));
 

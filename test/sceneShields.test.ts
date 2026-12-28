@@ -16,15 +16,16 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { firstCastleInHooks } from './helpers/firstCastle';
 
 interface Guarded { dressed: DressedCastle; level: Level; graph: NavGraph; before: Plan; plan: Plan }
-/** The scenes that shields were hung for, with those of their rooms. A room with only the way's own, from before, has none for the scene. */
-const scenesOf = ({ before, plan }: Pick<Guarded, 'before' | 'plan'>) => plan.beats.flatMap(({ game }) => (game?.watch ? [{ ...game.watch, signs: plan.signs!.filter(({ room }) => room === game.watch!.room) }] : [])).filter(({ room }) => plan.signs!.slice(before.signs!.length).some((one) => one.room === room));
+/** The scenes with a shield by their way out, whether it hung there for the plan's own ways or was hung for the scene, with those of their rooms. */
+const scenesOf = ({ plan }: Pick<Guarded, 'before' | 'plan'>) => plan.beats.flatMap(({ game }) => (game?.watch ? [{ ...game.watch, signs: plan.signs!.filter(({ room }) => room === game.watch!.room) }] : []))
+  .filter(({ signs, exit }) => signs.some(({ to, door }) => to && Math.hypot(door.x - exit.x, door.y + exit.z) < 1));
 
 /** The shield by the way out, which another door can stand close to. */
 const rightOf = (signs: NonNullable<Plan['signs']>, { x, z }: { x: number; z: number }) => signs.reduce((best, one) => (Math.hypot(one.door.x - x, one.door.y + z) < Math.hypot(best.door.x - x, best.door.y + z) ? one : best));
 
 describe('past the guards, in the first three castles that have a scene with shields', () => {
   let castles: readonly Guarded[];
-  firstCastleInHooks({ what: 'a scene past the guards with more than one way out, and a shield hung for it', id: ['belfry-crag', 'goosemere', 'owlscar'], least: 3, among: 45, has: ({ plan: made, dressed: own }): Guarded | undefined => {
+  firstCastleInHooks({ what: 'a scene past the guards with a shield by its way out', id: ['belfry-crag', 'goosemere', 'owlscar'], least: 3, among: 45, has: ({ plan: made, dressed: own }): Guarded | undefined => {
     const dressed = own ?? dressCastle(made);
     const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);

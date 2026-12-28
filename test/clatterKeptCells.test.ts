@@ -30,7 +30,7 @@ describe('the things that can fall, kept off cells', () => {
     const kept = before.map(({ at }) => ({ cell: storeys.cellAt(at.x, -at.z)!, height: at.y }));
     const after = allPlaced(castle.graph, storeys, castle.level, {
       ways: waysOf(castle), suits: suitsOf(castle.dressed), seed: castle.plan.seed, keepOffCells: kept,
-      keepOff: [...castle.plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), ...(castle.plan.signs ?? []).map(({ at }) => at)], starts: (castle.plan.starts ?? []).map(({ at }) => at),
+      keepOff: [...castle.plan.beats.flatMap(({ item }) => (item ? [item.at] : []))], signs: (castle.plan.signs ?? []).map(({ at }) => at), starts: (castle.plan.starts ?? []).map(({ at }) => at),
     });
     const suits = suitsOf(castle.dressed);
     const isSuit = ({ kind, at }: (typeof after)[number]) => kind === 'armour' && suits.some(({ at: [x, y] }) => Math.hypot(at.x - x, -at.z - y) < 0.5);

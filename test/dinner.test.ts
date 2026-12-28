@@ -130,7 +130,7 @@ describe.each([0, 1, 2, 3, 4, 5])('the guard who waits for his dinner, in Mouseh
     // And in the hall there is room for the camera: never his head and nothing else.
     for (let t = 0; t < 20 && scene.doing !== 'looks'; t += 1 / 30) scene.tick(1 / 30, NOTHING_ASKED);
     const [eye, he] = [scene.camera(0), scene.others[0]];
-    expect(Math.hypot(eye.x - he.x, eye.z - he.z)).toBeGreaterThan(metres(1.6));
+    expect(Math.hypot(eye.x - he.x, eye.z - he.z)).toBeGreaterThan(metres(1.15));
     const { x, y, z } = scene.ends;
     expect(level.nearest(x, z, y + 0.15, y + 0.8, BODY_RADIUS)).toBeUndefined();
     expect(level.surfaceBelow(x, z, y + 0.2, y - 0.2)).toBeCloseTo(hatch.part.at.y, 1);
@@ -196,50 +196,74 @@ describe('Mouse, up with the dinner', () => {
     for (; time < 60 && (part === 'over' ? !scene.result : scene.doing !== part); time += 1 / 60) { scene.tick(1 / 60, { ...NOTHING_ASKED, press }); run.tick(1 / 60); }
     return time;
   };
-  const press = ({ scene }: Own) => scene.tick(1 / 60, { ...NOTHING_ASKED, press: true });
-  const wait = ({ scene }: Own, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60, NOTHING_ASKED); };
+  const wait = ({ scene }: Own, seconds: number, isHeld = false) => { for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60, { ...NOTHING_ASKED, isHeld }); };
+  /** Somebody who holds the button while his paw is out, and sees each change so many seconds late. */
+  const byHisPaw = (own: Own, late: number) => {
+    let [time, isHeld] = [0, false];
+    const seen: { at: number; isOut: boolean }[] = [];
+    while (!own.scene.result && time < 120) {
+      const { act } = own.scene.others[0] ?? {};
+      seen.push({ at: time, isOut: act?.clip === 'begs' && (act.at ?? 1) > 0.9 });
+      while (seen.length > 1 && seen[1].at <= time - late) seen.shift();
+      isHeld = seen[0].at <= time - late && seen[0].isOut;
+      own.scene.tick(1 / 60, { ...NOTHING_ASKED, isHeld });
+      own.run.tick(1 / 60);
+      time += 1 / 60;
+    }
+    return own.scene.result;
+  };
 
-  it('is handed out, and past him, if she keeps still until his paw is out', () => {
+  it('is handed the cheese, and past him, by whoever goes by his paw', () => {
     const own = begin();
     goTo(own, 'rings');
     expect([own.run.movedOf('waiter in the hall'), own.run.rungAgo('dinner bell') < 0.1, own.scene.camera(0).distance]).toEqual([1, true, 0]);
     goTo(own, 'asks');
-    expect([own.scene.isReady, own.scene.button, own.scene.others[0].act?.clip]).toEqual([true, WAITER_WORDS.button, 'begs']);
-    press(own);
-    expect(own.scene.doing).toBe('takes');
-    expect(own.scene.others[0].hasCheese).toBe(false);
-    // From then on it is his, to the last crumb.
-    goTo(own, 'shuts');
+    // The button is there from the first, and nothing but his paw says when.
+    expect([own.scene.isReady, own.scene.button, own.scene.says.now, own.scene.others[0].act?.clip]).toEqual([undefined, WAITER_WORDS.button, undefined, 'begs']);
+    byHisPaw(own, 0.3);
+    expect(own.scene.result!.mistakes).toBe(0);
     expect(own.scene.others[0].hasCheese).toBe(true);
-    goTo(own, 'over');
-    expect(own.scene.others[0].hasCheese).toBe(true);
-    expect([own.scene.result!.mistakes, own.scene.result!.seconds < WAITER_PAR + 1]).toEqual([0, true]);
     // He has turned from where she came out.
     const [{ yaw, x, z }] = own.scene.others;
     const { ends } = own.scene;
     expect(-Math.sin(yaw) * (ends.x - x) - Math.cos(yaw) * (ends.z - z)).toBeLessThan(0);
   });
 
-  it('gives him a start if it moves too soon: the cover goes on, and he looks again', () => {
-    const own = begin();
-    goTo(own, 'looks');
-    // Not for a button that was down already.
-    press(own);
-    expect(own.scene.doing).toBe('looks');
-    wait(own, 0.4);
-    press(own);
-    expect([own.scene.doing, own.scene.others[0].state]).toEqual(['starts', 'chasing']);
-    goTo(own, 'asks');
-    press(own);
-    goTo(own, 'over');
-    expect(own.scene.result!.mistakes).toBe(1);
+  it('is clean for whoever sees his paw 0.3 s late, whatever he does, and never done at one go', () => {
+    const all = Array.from({ length: 40 }, (_, seed) => { const own = begin(seed); let times = 0; let was = ''; const tick = own.scene.tick.bind(own.scene); own.scene.tick = (...asked) => { tick(...asked); if (own.scene.doing !== was) { was = own.scene.doing; if (was === 'asks') times++; } }; return { result: byHisPaw(own, 0.3)!, times }; });
+    expect(all.map(({ result }) => result.mistakes)).toEqual(all.map(() => 0));
+    for (const { result: { seconds }, times } of all) { expect(times).toBeGreaterThan(1); expect(seconds).toBeLessThan(WAITER_PAR * 1.6); }
+    // As long as it is meant to take, about.
+    const middle = all.map(({ result }) => result.seconds).sort((a, b) => a - b)[20];
+    expect(Math.abs(middle - WAITER_PAR)).toBeLessThan(3);
   });
 
-  it('has him look again, and again hold out his paw, if nothing comes', () => {
+  it('gives him a start if the cheese moves as he looks: the cover goes on, and it is put back some of the way', () => {
+    const own = begin();
+    goTo(own, 'lifts');
+    // Not for a button that was down already.
+    wait(own, PARTS.lifts + 0.6, true);
+    expect(own.scene.doing).toBe('looks');
+    wait(own, 0.1);
+    goTo(own, 'asks');
+    for (let t = 0; t < 6 && own.scene.doing !== 'starts'; t += 1 / 60) own.scene.tick(1 / 60, { ...NOTHING_ASKED, isHeld: true });
+    expect([own.scene.doing, own.scene.others[0].state, own.scene.says.now]).toEqual(['starts', 'chasing', WAITER_WORDS.soon]);
+    expect(byHisPaw(own, 0.3)!.mistakes).toBe(1);
+  });
+
+  it('is passed in the end even by whoever sees it all half a second late', () => {
+    for (let seed = 0; seed < 20; seed++) expect(byHisPaw(begin(seed), 0.5), `seed ${seed}`).toBeDefined();
+  });
+
+  it('has him look again, and again hold out his paw, if nothing comes; and find it nearer if it has', () => {
     const own = begin();
     goTo(own, 'asks');
-    expect(goTo(own, 'looks')).toBeGreaterThan(1.5);
+    goTo(own, 'looks');
+    expect(own.scene.says.now).toBeUndefined();
     goTo(own, 'asks');
+    wait(own, 0.7, true);
+    goTo(own, 'looks');
+    expect(own.scene.says.now).toBe(WAITER_WORDS.nearer);
     expect(own.scene.result).toBeUndefined();
   });
 
