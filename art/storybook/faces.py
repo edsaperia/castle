@@ -86,9 +86,10 @@ def eyes(M, h, r, c, size, f, lid, iris, facing=.55, up=.1, sink=.5, brow=None, 
             brow_len=spread, iris_r=iris_r, pupil_r=pupil_r, white=white, thick=1.12, shine=(-.40, .36), pupil='#120c0e')
 
 
-def cowl(M, o, k, col, dark, edge=None, tuck=1., peak=0., brim=0., droop=0., n=9, head='head', neck='neck', chest='chest', edge_r=.0062):
+def cowl(M, o, k, col, dark, edge=None, tuck=1., peak=0., brim=0., droop=0., n=9, head='head', neck='neck', chest='chest', edge_r=.0062, over=0., open_=0.):
     """A hood that falls: a pointed arch before the face, a fold at the nape, a peak behind, and its weight on the shoulders.
-    k: how large, as (wide, long, high). tuck: how far its foot spreads, 1 on the shoulders or less inside a scarf."""
+    k: how large, as (wide, long, high). tuck: how far its foot spreads, 1 on the shoulders or less inside a scarf.
+    over: how low its edge comes before the brow. open_: how far back it is cut beside the eyes."""
     k = A(1, 1, 1) * k
     # From the foot at the throat, up the cheek and over the crown: the edge, the widest place, the shoulder of it, and the seam behind.
     H = (-.320, -.215, -.110, -.005, .095, .178, .222)
@@ -107,6 +108,8 @@ def cowl(M, o, k, col, dark, edge=None, tuck=1., peak=0., brim=0., droop=0., n=9
         for j, ((x, y), z, u) in enumerate(zip(line, H, up)):
             y = y - brim * max(0, 1 - i / 2) * (j / 6) ** 2
             q = A(x, y, z + u)
+            if over and i < 3:
+                q += A(0, -over * .55 * (j / 6) ** 2 + open_ * (0, .3, .8, 1, .85, .35, 0)[j], -over * (0, 0, 0, .15, .70, 1, 1)[j]) * (1, 1, .35)[i]
             if j >= 5:
                 q += A(0, 0, peak * (1 if j == 6 else .4) * (1 - abs(i - 2) / 4))
             if j in (2, 3, 4) and i >= 4:       # the point of it, hanging behind

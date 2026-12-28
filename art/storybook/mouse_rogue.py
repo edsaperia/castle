@@ -8,14 +8,15 @@ from crewkit import *
 import rogue as R
 from rogue import *
 import faces
+import painted
 
 OWN = ('#8a5a12', '#d99a28', '#ffd879')       # her yellow, as a cut stone
 YELLOW, YELLOW_D, YELLOW_L = '#b98426', '#8a601b', '#d5a040'
 CLOAKS = ByStep({1: ('#91866c', '#6f654f'), 3: ('#6c6748', '#4b4833'), 5: ('#45433a', '#2e2d28')})
 STUFFS.update({YELLOW, YELLOW_D, YELLOW_L, *(c for pair in CLOAKS.values() for c in pair)})
 HEAD = .80
-REST = dict(up=38, low=-44, tilt=14, browL=12, browR=-4, browtilt=-18, browbend=0, smile=.15, skew=.3)        # sharp: she has seen the lock before you have
-SKIN = dict(fur='#8d7364', deep='#6b554a', light='#a48a78', pale='#dccbb5')
+REST = dict(up=7, low=-46, tilt=13, look=(.44, 0), browL=-2, browR=2, browtilt=-17, browbend=0, smile=-.1, skew=.5)        # fierce: she has seen the lock before you have
+SKIN = dict(fur='#a59a96', deep='#6b5a54', light='#a48a78', pale='#efe7dc', lid='#7d706c')
 ROWS = [(.175, .095, .080, .090), (.215, .120, .104, .110), (.27, .118, .105, .104), (.33, .104, .094, .092), (.385, .102, .088, .086), (.445, .088, .074, .074), (.50, .062, .055, .055)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
 WAIST = {'hips': .6, 'spine': .4}
@@ -42,9 +43,9 @@ def make(F, step):
         dull = {'#d9a441': IRON, '#cfd3da': IRON_L, '#c57b45': RUST}
         M.T = M.T[:first] + [(*t[:3], dull.get(t[3], t[3]), *t[4:]) for t in M.T[first:]]
         mid = A(0, -.010, .50 + .140 * HEAD)
-        faces.mouse(M, mid, HEAD, f, SKIN)
+        skull = painted.mouse(M, mid, HEAD, f, SKIN)
         ears(F, M, mid, HEAD)
-        covered(F, M, G, step, mid, HEAD)
+        covered(F, M, G, step, mid, HEAD, skull)
         cloak(F, M, G, step)
         F.settle(M)
         G.weather(broad={M.S.index(M.cape)})
@@ -194,17 +195,18 @@ def ears(F, M, mid, k):
     """Round, thin and set wide."""
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o = mid + A(sd * .128, .040, .098) * k
-        rows = [(a * k, w * k, c * k) for a, w, c in ((0, .046, 0), (.040, .084, 0), (.090, .104, 0), (.140, .100, .002), (.180, .076, .004), (.206, .044, .005))]
-        ear(M, sd, o, (sd * .78, .05, 1), (sd * .30, -1, .05), rows, b, SKIN['deep'], '#c98f84', rim=SKIN['fur'], dish=.75, soft=.6, wide=.62)
+        rows = [(a * k * 1.16, w * k * 1.2, c * k) for a, w, c in ((0, .046, 0), (.040, .084, 0), (.090, .104, 0), (.140, .100, .002), (.180, .076, .004), (.206, .044, .005))]
+        ear(M, sd, o, (sd * .78, .05, 1), (sd * .30, -1, .05), rows, b, SKIN['deep'], '#d58a80', rim=SKIN['fur'], dish=.75, soft=.6, wide=.62)
 
 
-def covered(F, M, G, step, mid, k):
+def covered(F, M, G, step, mid, k, skull):
     """The hood, whose foot lies on her shoulders, and the cloth about her neck."""
     col, dark = CLOAKS[step]
     tones = (col, dark, col, shade(col, 1.12), dark, col, col)
     STUFFS.update(tones)
     G.loop((0, .002, .480), .070, .064, .026, .026, .016, {'chest': .6, 'neck': .4}, tones, n=14, m=6)
-    s = faces.cowl(M, mid, k * A(1, 1, .92), col, dark, tuck=.92, peak=.040, brim=.050, droop=.075, edge_r=.0055)
+    s = faces.cowl(M, mid, k * A(1, 1, .92), col, dark, tuck=.92, peak=.040, brim=.050, droop=.075, over=.105, open_=.045, edge='#b98438' if step > 1 else None, edge_r=.0075)
+    painted.hollow(M, s, skull)
     G.brushed(s, col, 60, seed=33)
     G.wide.add(M.S.index(s))
     if step == 1:

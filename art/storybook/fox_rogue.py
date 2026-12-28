@@ -6,6 +6,7 @@ import math
 import numpy as np
 from crewkit import *
 import faces
+import painted
 import os
 import rogue as R
 from rogue import *
@@ -14,6 +15,7 @@ OWN = ('#0f5a58', '#1f9c94', '#6fe3d6')       # his teal, as a cut stone: dark, 
 SCARF, SCARF_D, SCARF_L = '#2e7472', '#205556', '#44908b'
 OLIVE, OLIVE_D = '#5b6140', '#3f442d'
 COAT, COAT_L, EDGE = '#43352c', '#53423a', '#80633f'
+GOLD = '#b98438'
 FURRY, PAWS = '#b9521f', '#8a4322'       # his thighs, and his paws
 HOODS = ByStep({1: (SACK, SACK_D), 3: (OLIVE, OLIVE_D), 5: ('#3d4231', '#2b2f24')})
 COATS = ByStep({1: (SACK, SACK_D), 3: (COAT, COAT_L), 5: (SOOT, UMBER)})
@@ -25,13 +27,13 @@ WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'spine': .2}, {'hips': .3, 'sp
 WAIST = {'hips': .6, 'spine': .4}
 
 
-LONG = float(os.environ.get('FOX_MUZZLE', '.8'))
-REST = dict(up=20, low=-34, tilt=11, browL=6, browR=-6, browtilt=-17, browbend=0, smile=.35, skew=.65)       # sly, when nothing is the matter
-SKIN = dict(white='#eadcc2', fur='#c8602a', deep='#8f3f1c', light='#d5742f')
+LONG = float(os.environ.get('FOX_MUZZLE', '.72'))
+REST = dict(up=-1, low=-44, tilt=9, look=(.58, 0), browL=-1, browR=5, browtilt=-13, browbend=0, smile=.38, skew=-.62)       # sly, when nothing is the matter
+SKIN = dict(white='#f2e4c9', fur='#d0641f', deep='#8f3f1c', light='#d5742f', lid='#9c4618')
 
 
 def make(F, step):
-    F.FACES = faces.feelings(F, REST)
+    F.FACES = faces.feelings(F, REST, sly=dict(skew=-.6))
     def made(face='neutral', curl=(.12, .12), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
         f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
@@ -44,9 +46,9 @@ def make(F, step):
         tail(F, M, G, step, body)
         k = F.HEAD
         mid = A(0, -.012, 1.12 + .150 * k)
-        faces.fox(M, mid, k, f, SKIN, LONG)
+        skull = painted.fox(M, mid, k, f, SKIN, LONG)
         ears(F, M, mid, k)
-        hood(F, M, G, step, mid, k)
+        hood(F, M, G, step, mid, k, skull)
         scarf(F, M, G, step)
         F.bow(M)
         settle(F, M)
@@ -332,13 +334,15 @@ def ears(F, M, mid, k):
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o = mid + A(sd * .112, .030, .108) * k
         rows = [(a * k, w * k, c * k) for a, w, c in ((0, .066, 0), (.060, .088, .0), (.150, .076, .003), (.235, .044, .006), (.290, .014, .004))]
-        ear(M, sd, o, (sd * .34, .06, 1), (sd * .34, -1, .05), rows, b, '#7d3818', '#e3cfae', rim='#5b2a16', tipcol='#3a2119', tipn=1, dish=.9)
+        ear(M, sd, o, (sd * .34, .06, 1), (sd * .34, -1, .05), rows, b, '#c25a1c', '#f0dfc2', rim='#5b2a16', tipcol='#3a2119', tipn=1, dish=.9)
+        painted.tufts(M, o, unit(A(sd * .34, .06, 1)), sd, k, b, '#fbf1dc', '#3a2119')
 
 
-def hood(F, M, G, step, mid, k):
+def hood(F, M, G, step, mid, k, skull):
     """Deep, and cut for his ears; its foot goes into the scarf."""
     col, dark = HOODS[step]
-    s = faces.cowl(M, mid, k, col, dark, tuck=.62, peak=.012, brim=.010, droop=.055)
+    s = faces.cowl(M, mid, k, col, dark, tuck=.62, peak=.012, brim=.010, droop=.055, over=.080, open_=.050, edge=GOLD if step > 2 else None, edge_r=.0085)
+    painted.hollow(M, s, skull)
     G.brushed(s, col, 60, seed=31)
     G.wide.add(M.S.index(s))
     if step == 1:

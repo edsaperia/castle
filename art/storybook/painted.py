@@ -1,0 +1,256 @@
+"""Faces of flat painted shapes (Ed, 2026-12-28, on the faces before: "I don't love the faces to be honest! Maybe the group art can be
+inspiration."). The skull is smooth, its markings are cut out with a ragged edge, and each eye is a few flat pieces that lie on the skin: a
+white, an iris in its corner, a heavy lid that cuts straight across them, and one thick brow that touches the lid. A face is only where
+those pieces are, so every one of them is read from across a courtyard; and round it all the hood is dark within.
+
+An eye is measured in its own halves: u from -1 at the nose to 1 at the cheek, v from -1 to 1 upwards.
+"""
+import math
+import numpy as np
+from crewkit import *
+from faces import Head
+
+INK, HOLLOW = '#150d10', '#120b0e'
+
+
+class Skull(Head):
+    """A head that things can be laid on, from before it."""
+
+    def faces_of(self):
+        if not hasattr(self, '_t'):
+            Q = self.P * self.k + self.o
+            a, b, c, d = Q[:-1], np.roll(Q, -1, 1)[:-1], np.roll(Q, -1, 1)[1:], Q[1:]
+            self._t = np.concatenate([np.stack([a, b, c], 2).reshape(-1, 3, 3), np.stack([a, c, d], 2).reshape(-1, 3, 3)])
+        return self._t
+
+    def under(self, p, d):
+        """Where the skin is from p along d, the nearest of it, or None."""
+        t = self.faces_of()
+        e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+        h = np.cross(d, e2)
+        det = (e1 * h).sum(1)
+        ok = np.abs(det) > 1e-12
+        f = np.where(ok, 1 / np.where(ok, det, 1), 0)
+        s = p - t[:, 0]
+        u = f * (s * h).sum(1)
+        q = np.cross(s, e1)
+        v = f * (q @ d)
+        far = f * (e2 * q).sum(1)
+        ok &= (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
+        return p + d * far[ok].min() if ok.any() else None
+
+    def mark(self, side, edge, col, teeth=0., n=5, lift=.0018):
+        """A marking from under the chin up to `edge`: (ring, column) places, from the nose back, with a ragged side of `teeth` columns."""
+        e = [A(c, r) for r, c in edge]
+        way = []
+        for i in range(len(e) - 1):
+            for j in range(n if teeth else 1):
+                t = j / (n if teeth else 1)
+                way.append(lerp(e[i], e[i + 1], t) + A(teeth * ((j % 2) * 2 - 1) * (.3 if i == 0 else 1), 0))
+        way.append(e[-1])
+        poly = [A(-.01, e[0][1])] + way + [A(-.01, e[-1][1])]
+        if side < 0:
+            poly = [A(self.n - p[0], p[1]) for p in poly][::-1]
+        self.M.decal(self.s, np.array(poly), col, lift, FUR)
+
+
+def shade(h, col, r0=5.2, low=7.2):
+    """The shadow of the hood on the brow, with a ragged edge."""
+    top = h.n / 2
+    way = [A(low, len(h.P) - 1.01)]
+    for i in range(13):
+        t = i / 12
+        way.append(A(lerp(low, h.n - low, t), r0 + (.55 if i % 2 else 0) + 1.1 * abs(2 * t - 1) ** 2))
+    way.append(A(h.n - low, len(h.P) - 1.01))
+    h.M.decal(h.s, np.array(way), col, .0016, FUR)
+
+
+def tufts(M, o, d, sd, k, bone, col, dark):
+    """Fur in the mouth of an ear."""
+    front = unit(A(sd * .34, -1, .05))
+    side = unit(np.cross(d, front))
+    for x, l, c in ((-.030, .105, col), (.028, .085, col), (-.004, .135, col), (-.040, .150, dark), (.040, .130, dark)):
+        b = o + side * x * k + front * (.026 if c == col else .016) * k + d * .03 * k
+        v = [M.vert(q, bone) for q in (b - side * .016 * k, b + side * .016 * k, b + d * l * k + side * x * .5 * k)]
+        M.tri(*v, c, CLOTH, 0)
+
+
+class Eye:
+    """One eye of flat pieces. at: its middle as seen from before (across, up), in the head's own measure; size: its half width and height;
+    aside: how far it looks to its side, and so how it lies on the skull."""
+
+    def __init__(self, h, side, at, size, aside=.35, up=.0, bulge=.35, roll=0.):
+        self.h, self.side, self.k = h, side, h.k
+        self.n = unit(A(side * aside, -1, up))
+        self.out = unit(np.cross(A(0, 0, 1), self.n) * -side)
+        if self.out[0] * side < 0:
+            self.out = -self.out
+        self.up = np.cross(self.out, self.n) * side
+        if self.up[2] < 0:
+            self.up = -self.up
+        a = rad(roll)
+        self.out, self.up = self.out * math.cos(a) + self.up * math.sin(a), self.up * math.cos(a) - self.out * math.sin(a)
+        self.w, self.t = size
+        c = h.under(A(side * at[0], -1, at[1]) * h.k + h.o, A(0, 1., 0))
+        self.c, self.bulge = c, bulge
+
+    def on(self, u, v, out):
+        """That place of the eye on the skin, `out` before it; between the skin and a flat plate, by `bulge`."""
+        p = self.c + (self.out * u * self.w + self.up * v * self.t) * self.k
+        q = self.h.under(p + self.n * .3 * self.k, -self.n)
+        deep = -.02 * self.k if q is None else float((q - self.c) @ self.n)
+        deep = max(deep, deep * (1 - self.bulge) - .000)
+        return p + self.n * (deep + out * self.k)
+
+    def piece(self, us, lo, hi, out, col, rows=2, mat=EYE):
+        """Everything between two curves; where they meet there is nothing of it."""
+        P = np.array([[self.on(u, lerp(a, b, r / (rows - 1)), out) for u, a, b in zip(us, lo, hi)] for r in range(rows)])
+        a = np.cross(P[0][-1] - P[0][0], self.up)
+        self.h.M.grid(P, 'head', col, False, mat, soft=1, flip=a @ self.n < 0, diag=lambda r, c: True)
+
+
+def eyes(h, f, at, size, *, aside=.35, bulge=.35, iris=('#b8691c', '#5a2b10'), lid='#8f3f1c', brow=INK, white='#fbf3df', iris_r=.44, pupil_r=.24, low=.9, high=.95,
+         brow_t=.34, brow_gap=.0, brow_long=(-1.22, .98), lash=.15, wing=.16, spikes=0, tall=1., roll=0., skew=.18, crease=INK, brow_end=.35):
+    """Both of them, as the face `f` has them: `up` and `low` are the lids, `tilt` how far the lid comes down to the nose, `look` where the iris is."""
+    for side, S in ((1, 'L'), (-1, 'R')):
+        e = Eye(h, side, at, size, aside, bulge=bulge, roll=roll)
+        pick = lambda k: f[k + S] if f.get(k + S) is not None else f[k]
+        up, lo_, tilt = pick('up') / 60, pick('low') / 50, f['tilt'] / 30
+        ratio = size[1] / size[0]
+        U = np.linspace(-1, 1, 13)
+        round_ = lambda u, p=.62: np.maximum(0, 1 - np.abs(u) ** 2.1) ** p
+        top = lambda u: high * round_(u, .55)
+        foot = lambda u: (-low * max(-lo_, 0) * round_(np.clip(u - skew * (1 - u * u), -1, 1), .55)) if lo_ <= 0 else .5 * (1 - u * u)
+        shut = pick('up') <= pick('low') + 4 or lo_ > 0
+        cut = (lambda u: foot(u)) if shut else (lambda u: np.maximum(np.minimum(up + tilt * u, top(u)), foot(u)))
+        lo, hi = foot(U), cut(U)
+        # The dark of the socket, the white, and the lid's skin above it.
+        big = U * 1.07
+        e.piece(big, np.minimum(lo, 0 if lo_ <= 0 else lo) - .11 * (.35 + .65 * round_(U)), np.maximum(top(U), hi) + .045, .0030, crease)
+        e.piece(U, lo, hi, .0050, white, 4)
+        e.piece(U, hi, np.maximum(top(U), hi), .0072, lid, 2, FUR)
+        # The iris goes to its corner, up under the lid, and is cut off by both.
+        lx, lz = f['look']
+        cx = float(np.clip(lx * side, -.62, .62))
+        line = float(up + tilt * cx) if not shut else float(foot(np.array(cx)))
+        r = iris_r * f['iris'] * (.55 + .45 * min(1, f['iris']))
+        cy = min(line - r * .30 / ratio, .10) + lz
+        cy = max(cy, -low * max(-lo_, .3) + r * .55 / ratio)
+        for rr, out, col, m in ((r * 1.13, .0064, INK, 9), (r, .0076, iris[1], 9), (r * .80, .0088, iris[0], 7), (pupil_r * f['iris'] * f['pupil'] / max(f['iris'], .1) ** .5, .0100, '#0e080a', 7)):
+            t = np.linspace(math.pi, 0, m)
+            x = np.clip(cx + rr * np.cos(t), -.97, .97)
+            y0, y1 = cy - (0 if col != iris[0] else .06) - rr / ratio * np.sin(t), cy + (0 if col != iris[0] else -.10) + rr / ratio * np.sin(t)
+            a, b = foot(x), cut(x)
+            e.piece(x, np.clip(y0, a, b), np.clip(y1, a, b), out, col, 4)
+        for gx, gy, gr in ((-.34, .30, .24), (.34, -.42, .12)):        # what light there is in it, always on the one side
+            t = np.linspace(math.pi, 0, 5)
+            x = np.clip(cx + (gx * side * 1. ) * r + gr * r * np.cos(t), -.97, .97)
+            y = min(cy + gy * r / ratio, line - .16)
+            a, b = foot(x), cut(x)
+            e.piece(x, np.clip(y - gr * r / ratio * np.sin(t), a, b), np.clip(y + gr * r / ratio * np.sin(t), a, b), .0112, '#fffdf4')
+        # The lid's edge: one dark line across, longer than the eye.
+        V = np.linspace(-1.10, 1.10 + wing, 14)
+        base = cut(np.clip(V, -1, 1)) + np.maximum(0, V - 1) * (.9 + tilt)
+        thick = lash * np.interp(V, (-1.1, -.8, .7, 1.1, 1.1 + wing), (.35, 1, 1, .9, .05))
+        e.piece(V, base - thick * .25, base + thick, .0124, INK)
+        for j in range(spikes):
+            u = .62 + .22 * j
+            b = float(cut(np.array(min(u, 1.))))
+            x = np.array([u, u + .13, u + .26])
+            e.piece(x, np.array([b, b + .12, b + .27]), np.array([b + .12, b + .22, b + .29]), .0126, INK)
+        # The brow: one stroke, thick by the nose, where it touches the lid.
+        by, bt = pick('brow') / 40, f['browtilt'] / 30
+        B = np.linspace(*brow_long, 9)
+        t = (B - B[0]) / (B[-1] - B[0])
+        rest = np.minimum(up, high) if not shut else .25
+        y = rest * .55 + .50 * high + brow_gap + by - bt * (B - .1) * 1.15 + f['browbend'] / 40 * (1 - B * B) + .10 * np.sin(t * math.pi)
+        y = np.maximum(y, cut(np.clip(B, -1, 1)) + lash * .8)
+        w = brow_t * np.interp(t, (0, .10, .35, .75, 1), (.30, .92, 1, .70, .06))
+        e.piece(B, y, y + w, .0140, brow, 2, CLOTH)
+
+
+def hollow(M, s, h, ring=8.2, col=HOLLOW, near=.93):
+    """The dark within a hood, from its edge in to the head: s is what `cowl` gave."""
+    line = np.array([M.V[i] for i in s.idx[0]])
+    mid = np.array([h.o[0], line[:, 1].mean(), h.o[2]])
+    n = len(line)
+    first = mid + (line - mid) * A(near, 1, near) + A(0, .004, 0)
+    rows = [first]
+    for y, k in ((.03, 1.03), (.10, .95)):
+        ringed = []
+        for q in line:
+            a = math.atan2(q[0] - h.o[0], -(q[2] - h.o[2]))           # round from the chin
+            c = a / (2 * math.pi) * h.n
+            p = h.at(6.5 if y < .05 else 8.0, c % h.n)
+            ringed.append(h.o + (p - h.o) * A(k, 1, k) + A(0, y * .3 * h.k, 0))
+        rows.append(np.array(ringed))
+    w = [M.W[i] for i in s.idx[0]]
+    M.grid(np.array(rows), lambda r, c: w[c] if r == 0 else 'head', col, False, CLOTH, soft=.8)
+
+
+def fox(M, o, k, f, C, long=.66):
+    """Sly: a short slim wedge of a muzzle, white below, and long eyes half shut."""
+    sm, sk, puff = f['smile'], f.get('skew', 0), f['puff']
+    L = lambda y: y if y > -.12 else -.12 + (y + .12) * long
+    rings = [(L(-.365), -.052, .014, .013, .011, .85, .85), (L(-.340), -.056, .025, .022, .018, .8, .8), (L(-.285), -.060, .041, .034, .028, .72, .8), (L(-.225), -.056, .058, .052, .041, .70, .8),
+             (L(-.170), -.044, .080, .072, .053, .74, .82), (-.125, -.026, .118, .106, .074, .84, .84), (-.085, -.008, .150, .138, .096, .90, .88), (-.030, .004, .176, .162, .118, .95, .9),
+             (.030, .008, .184, .170, .130, .95, .9), (.085, .006, .164, .158, .126, .95, .9), (.135, .002, .120, .124, .104, .9, .9)]
+
+    def push(P):
+        for r in range(3, 8):
+            for c, sd in ((4, 1), (5, 1), (16, -1), (15, -1)):
+                P[r, c] += A(sd * .008 * puff, 0, .010 * max(0, sm + sk * sd) + .006 * puff)
+        return P
+    white, orange, deep = C['white'], C['fur'], C['deep']
+    h = Skull(M, o, rings, orange, k, push=push, soft=1)
+    h.cap(L(-.372), -.052, white)
+    h.cap(.178, .0, deep, True)
+    for sd in (1, -1):
+        h.mark(sd, [(0, 5.2), (1, 5.4), (2.4, 5.0), (3.6, 5.1), (4.6, 5.6), (5.8, 5.7), (7.4, 4.8)], white, .22)
+    M.ball(h.at(0, 9.6) + A(0, -.006, .001 + f['nose'] * .01) * k, A(.020, .017, .0155) * k, 'head', '#1a1113', n=9, rows=5, soft=1)
+    M.ball(h.at(0, 9.6) + A(.006, -.016, .008 + f['nose'] * .01) * k, A(.008, .004, .004) * k, 'head', '#8d8288', n=5, rows=3, soft=1)
+    jaw(M, A(*o) + A(0, -.095, -.098) * k, [(x * k * (long + .08 if x > .05 else 1), w * k, d * k, u * k) for x, w, d, u in ((-.02, .052, .012, 0), (.05, .042, .016, .010), (.12, .033, .015, .020), (.18, .025, .012, .026), (.222, .015, .007, .028))],
+        f['jaw'] - 2, white, '#5c1f28', '#c9686c', .008 * k)
+    for sd in (1, -1):
+        # A long line that hooks up into one cheek; the other end of it is short.
+        up = sm + sk * sd
+        way = [(.5, .5), (1.2, 1.6), (2.1, 2.3), (2.9, 2.75 + .15 * up), (3.7, 3.1 + .75 * up), (4.2, 3.25 + 1.15 * up), (4.35, 3.3 + 1.5 * up)]
+        h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0052, INK, taper=False)
+        for r, c, l, w, t in ((5.2, 4.1, .062, .034, white), (5.6, 2.9, .070, .036, white), (5.2, 5.3, .050, .030, white)):
+            h.tuft(r, c if sd > 0 else 20 - c, (sd * .80, -.10, -.55), l, w, t)
+    shade(h, C['deep'])
+    eyes(h, f, (.083, .030), (.072, .040), aside=.42, iris=('#c47a22', '#6d3a12'), iris_r=.34, pupil_r=.19, lid=C['lid'], roll=9)
+    return h
+
+
+def mouse(M, o, k, f, C):
+    """Fierce: a wide short face like a heart, huge eyes near its middle, a tiny nose, and brows in a V."""
+    sm, sk, puff = f['smile'], f.get('skew', 0), f['puff']
+    rings = [(-.226, -.060, .020, .016, .014, .95, .9), (-.216, -.060, .044, .034, .028, .92, .9), (-.194, -.052, .088, .070, .050, .92, .86), (-.166, -.040, .124, .104, .070, .92, .84), (-.128, -.024, .154, .134, .088, .93, .86),
+             (-.080, -.010, .174, .156, .104, .94, .88), (-.030, .000, .182, .166, .116, .95, .9), (.020, .004, .180, .164, .124, .95, .92), (.070, .004, .164, .154, .122, .94, .9), (.115, .0, .124, .122, .102, .9, .9)]
+
+    def push(P):
+        for r in range(2, 6):
+            for c, sd in ((4, 1), (5, 1), (16, -1), (15, -1)):
+                P[r, c] += A(sd * (.004 + .010 * puff), 0, .006 * max(0, sm))
+        return P
+    fur, deep, pale = C['fur'], C['deep'], C['pale']
+    h = Skull(M, o, rings, fur, k, push=push, soft=1)
+    h.cap(-.230, -.060, pale)
+    h.cap(.155, .0, deep, True)
+    for sd in (1, -1):
+        h.mark(sd, [(0, 9.0), (1, 6.8), (2.2, 5.0), (3.4, 4.6), (4.6, 4.8), (6.2, 4.4)], pale, .20)
+    M.ball(h.at(0, 9) + A(0, -.004, .004 + f['nose'] * .01) * k, A(.0165, .012, .0125) * k, 'head', '#d9807c', n=8, rows=4, soft=1)
+    jaw(M, A(*o) + A(0, -.085, -.092) * k, [(x * k, w * k, d * k, u * k) for x, w, d, u in ((-.01, .046, .008, 0), (.045, .036, .010, .010), (.08, .028, .009, .018), (.100, .016, .005, .022))], f['jaw'] - 3, pale, '#5c1f28', '#c9686c', .006 * k, cols=5)
+    for sd in (1, -1):
+        up = sm + sk * sd
+        way = [(.70, .05), (.90, .8), (1.15, 1.3), (1.45, 1.5 + .3 * up), (1.8, 1.55 + .8 * up)]
+        h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0036, INK)
+        for j, (dz, l) in enumerate(((.12, .21), (-.03, .24), (-.18, .21))):
+            p = h.at(2.2 + .25 * j, (4.4 - .5 * j) if sd > 0 else 20 - (4.4 - .5 * j))
+            d = unit(A(sd, -.02, dz))
+            v = [M.vert(q, 'head') for q in (p + A(0, 0, .0034) * k, p - A(0, 0, .0034) * k, p + d * l * k)]
+            M.tri(*v, '#f6efe2', EYE, 0)
+    shade(h, C['deep'])
+    eyes(h, f, (.086, .012), (.070, .054), aside=.34, iris=('#5e2d15', '#1d0d09'), iris_r=.66, pupil_r=.42, lid=C['lid'], roll=8, spikes=1, lash=.20)
+    return h
