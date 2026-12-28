@@ -12,7 +12,7 @@ import { time } from '../heist/hud';
 import { VAULT_LINES } from '../heist/vaultWords';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
-import { stopsOf, totalTarget, type Beat, type Plan } from '../heist/plan';
+import { stopsOf, type Beat, type Plan } from '../heist/plan';
 import type { Machine } from '../machines/machine';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Outcome } from './narration';
@@ -69,7 +69,10 @@ function forAnother(beats: readonly Beat[]): string | undefined {
 /** After one of them in the same line, she is "she", and he "he". */
 const again = (who: CrewName, sentence: string): string => sentence.replace(/^(?:The|Our) \w+(?: friend)?(?= will )/, SHE_OR_HE[who]);
 
-/** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is, with why there is no more, if this castle has a reason (src/campaign/atHome.ts). */
+/** What ends the time, where the castle has no reason of its own. */
+export const NO_TIME_LEFT = 'If the time runs out, the plan is blown.';
+
+/** Who does what: one line for each of the crew, in the order they first have something to do, and last what ends the time there is, by this castle's own reason if it has one (src/campaign/atHome.ts). Never how much: "about 19 minutes" beside a clock at 2:41 confused new players (Ed, 2026-12-28: "Keep the countdown clock"; #161). */
 export function whoDoesWhat(plan: Plan, why?: string): Line[] {
   const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
   // Whoever is locked up does not come in, and has been told of with what there is to take (src/heist/scenes/lootWords.ts).
@@ -87,8 +90,7 @@ export function whoDoesWhat(plan: Plan, why?: string): Line[] {
   });
   // The last scene of a castle with a vault, and what it waits for.
   const vault = plan.doors?.find(({ opener }) => opener)?.opener;
-  const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), ...(vault ? [{ words: VAULT_LINES[vault].table }] : []), { words: why ? `${why} That gives us about ${count(minutes, 'minute')}.` : `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), ...(vault ? [{ words: VAULT_LINES[vault].table }] : []), { words: why ?? NO_TIME_LEFT }];
 }
 
 /**

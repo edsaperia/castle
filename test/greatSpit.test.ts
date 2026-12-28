@@ -261,6 +261,29 @@ describe('throwing it', () => {
     return time;
   }
 
+  it('is seen past a doorpost beside it, though the seat behind the post has room', () => {
+    const { at, yaw: out } = lever;
+    // How far a place is along the wall from the lever, and out from it.
+    const from = (x: number, z: number) => [(x - at.x) * Math.cos(out) - (z - at.z) * Math.sin(out), (x - at.x) * Math.sin(out) + (z - at.z) * Math.cos(out)] as const;
+    /** A post so far along, that stands out 0.49 m from the wall. */
+    const post = metres(0.33);
+    const cast = (x: number, _y: number, z: number, dx: number, _dy: number, dz: number, far: number) => {
+      const [[a, b], [c, d]] = [from(x, z), from(x + dx, z + dz)];
+      const distance = (post - a) / (c - a);
+      const isHit = distance > 0 && distance < far && b + (d - b) * distance < metres(0.49);
+      return isHit ? { distance, nx: 0, ny: 0, nz: 0 } : undefined;
+    };
+    /** Whether the lever's own plate can be seen from where the picture is, past the post. */
+    const seesPlate = (level: object) => {
+      const eye = throwingLever(begin().found, level, start).camera(1 / 60)!;
+      const [x, z] = [at.x + Math.sin(out) * metres(0.12), at.z + Math.cos(out) * metres(0.12)];
+      const far = Math.hypot(eye.x - x, eye.z - z);
+      return cast(x, 0, z, (eye.x - x) / far, 0, (eye.z - z) / far, far) === undefined;
+    };
+    expect(seesPlate({})).toBe(false);
+    expect(seesPlate({ cast })).toBe(true);
+  });
+
   it('has them hang by their paws from the knob, off the floor, until it goes over with them', () => {
     const own = begin();
     const { run, playing } = own;

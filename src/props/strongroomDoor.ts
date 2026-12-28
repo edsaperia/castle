@@ -8,7 +8,7 @@ import { metres } from '../scale';
 export const STRONG_DOOR = { thick: metres(0.16), colour: 0x5b5f66, brass: 0xb98a3c } as const;
 const BAND = { high: metres(0.09), proud: metres(0.02), at: [metres(0.22), metres(0.8), metres(1.95), metres(2.5)] } as const;
 const STUD = { size: metres(0.022), apart: metres(0.16) } as const;
-const BOSS = { up: metres(1.32), radius: metres(0.3), rim: metres(0.035), spokes: 8, proud: metres(0.05) } as const;
+export const BOSS = { up: metres(1.32), radius: metres(0.3), rim: metres(0.035), spokes: 8, proud: metres(0.05) } as const;
 
 /** Its iron and its brass, from its hinge at x = 0 to the right if it hangs on the left, and its back at z = 0; or to the left. */
 export function strongroomLeaf(way: ArchedWay, hand: 'left' | 'right'): { iron: THREE.BufferGeometry; brass: THREE.BufferGeometry } {

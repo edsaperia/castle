@@ -2,8 +2,8 @@
 // Plain numbers; `src/props/clatter.ts` has their shapes by the same names.
 import { metres } from '../scale';
 
-export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans' | 'flowers' | 'statue';
-export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid' | 'flower pot' | 'pot shard' | 'plant' | 'earth' | 'petal' | 'plinth' | 'statue' | 'statue head';
+export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans' | 'flowers' | 'statue' | 'beast';
+export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid' | 'flower pot' | 'pot shard' | 'plant' | 'earth' | 'petal' | 'plinth' | 'statue' | 'statue head' | 'beast' | 'beast head';
 
 export interface Piece {
   readonly shape: PieceShape;
@@ -82,5 +82,10 @@ export const FALLS: Readonly<Record<FallKind, FallShape>> = {
   statue: {
     radius: m(0.29), height: m(1.4), called: 'a statue', carries: m(16),
     pieces: [piece('plinth', 0, 0.26, 0, 0.75, 0.17), piece('statue', 0, 0.96, 0, 0.55, 0.12), piece('statue head', 0, 1.33, 0, 0.32, 0.07, 'side', { goes: 'rolls' })],
+  },
+  // The house's own animal, whose head is most of him.
+  beast: {
+    radius: m(0.29), height: m(1.42), called: 'a statue', carries: m(16),
+    pieces: [piece('plinth', 0, 0.26, 0, 0.75, 0.17), piece('beast', 0, 0.79, 0, 0.55, 0.15), piece('beast head', 0, 1.21, -0.08, 0.32, 0.13, 'side', { goes: 'rolls' })],
   },
 };

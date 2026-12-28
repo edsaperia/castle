@@ -1,6 +1,6 @@
 // Why a castle is mostly empty, and until when (#429; Ed, 2026-12-28: "makes a lot of sense to heist during the day if the
 // inhabitants are nocturnal!"). It is the countdown's reason too: they wake, or they come home. Fox says it as the last of
-// the briefing, with the time that it gives; and as the time runs out it is what is seen and heard.
+// the briefing; and as the time runs out it is what is seen and heard.
 import type { Season, TimeOfDay } from '../sky/settings';
 import type { EffectName } from '../sounds/effects';
 

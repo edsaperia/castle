@@ -208,6 +208,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },
     button: '',
+    isSteered: true,
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

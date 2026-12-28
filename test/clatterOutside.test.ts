@@ -32,7 +32,7 @@ describe('the pots and statues of Houndsmoor 9', () => {
     expect(new Set(outside().map(({ room }) => kindOf(room)))).toEqual(new Set(OPEN));
     for (const { kind, room, isOutside } of things) {
       expect(isOutside ?? false).toBe(OPEN.includes(kindOf(room)));
-      expect(kind === 'flowers' || kind === 'statue').toBe([...OPEN, 'cloister'].includes(kindOf(room)));
+      expect(['flowers', 'beast'].includes(kind)).toBe([...OPEN, 'cloister'].includes(kindOf(room)));
     }
   });
   it('leave room for whoever goes by, and have floor or a wall all round them', () => {

@@ -7,6 +7,9 @@ import type { HousePlant } from '../materials/housePlants';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Season } from '../sky/settings';
+import type { Model } from '../crew/storybook/readModel';
+import type { HouseName } from '../houses';
+import { carvedGuard, proud, weathered } from './carved';
 import { figureInTwo } from './garden';
 
 const m = metres;
@@ -40,7 +43,7 @@ const ring = (y: number, wide: number, thick: number, colour: number) => tinted(
 const candleAt = () => joined([lathe([[0, -0.07], [0.022, -0.07], [0.022, 0.06], [0.012, 0.07], [0, 0.07]], WAX, 8), rod([0, 0.07, 0], [0, 0.085, 0], 0.003, IRON, 4)]);
 
 /** What a castle's own things are like: the plant in its pots, which is what it grows on its walls, the time of year, and whose statues it has. */
-export interface ClatterLook { readonly plant?: HousePlant; readonly season: Season; readonly figure: Parameters<typeof figureInTwo>[0] }
+export interface ClatterLook { readonly plant?: HousePlant; readonly season: Season; readonly figure: Parameters<typeof figureInTwo>[0]; /** The house's guard, once his file is here. */ readonly guard?: { readonly house: HouseName; readonly model: Model } }
 export const PLAIN_LOOK: ClatterLook = { season: 'summer', figure: 'Queen' };
 
 /** Of each plant: its leaves in spring, summer and autumn, and in winter if it keeps them; its flowers, berries or grapes, and when it has them; and how many trail over the rim. */
@@ -90,6 +93,17 @@ const figureOf = ({ figure }: ClatterLook, part: 'body' | 'head'): THREE.BufferG
   // They face the way that a suit of armour does.
   return tinted(geometry.translate(0, -m(part === 'body' ? 0.44 : 0.81), 0).rotateY(Math.PI), MARBLE);
 };
+/** The house's animal, 90 cm high with his plume, and likewise; until his file is here, the other statue in his place. */
+const beastOf = (look: ClatterLook, part: 'body' | 'head'): THREE.BufferGeometry => {
+  if (!look.guard) return figureOf(look, part).translate(0, m(part === 'body' ? 0.17 : 0.12), part === 'body' ? 0 : -m(0.08));
+  const own = carvedGuard(look.guard.model, proud(look.guard.house));
+  own.head.computeBoundingBox();
+  const scale = m(BEAST) / own.head.boundingBox!.max.y;
+  own[part === 'body' ? 'head' : 'body'].dispose();
+  const geometry = weathered(own[part].scale(scale, scale, scale), look.season, m(BEAST));
+  return geometry.translate(0, -m(part === 'body' ? 0.27 : 0.69), part === 'body' ? 0 : -m(0.08));
+};
+const BEAST = 0.9;
 const [FIGURE, MARBLE] = [0.87, 0xe4dfd2];
 
 export const CLATTER_SHAPES: Readonly<Record<PieceShape, (look?: ClatterLook) => THREE.BufferGeometry>> = {
@@ -137,5 +151,7 @@ export const CLATTER_SHAPES: Readonly<Record<PieceShape, (look?: ClatterLook) =>
   plinth: () => joined([box(0, -0.22, 0, 0.42, 0.08, 0.42, STONE), box(0, 0, 0, 0.33, 0.4, 0.33, STONE), box(0, 0.19, 0, 0.36, 0.03, 0.36, STONE), box(0, 0.232, 0, 0.4, 0.055, 0.4, STONE)]),
   statue: (look = PLAIN_LOOK) => figureOf(look, 'body'),
   'statue head': (look = PLAIN_LOOK) => figureOf(look, 'head'),
+  beast: (look = PLAIN_LOOK) => beastOf(look, 'body'),
+  'beast head': (look = PLAIN_LOOK) => beastOf(look, 'head'),
   lid: () => joined([lathe([[0, 0.03], [0.1, 0.02], [0.18, -0.005], [0.18, -0.015], [0, -0.015]], COPPER, 14), ball(0, 0.045, 0, 0.022, 0.02, 0.022, GILT)]),
 };

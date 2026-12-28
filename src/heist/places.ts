@@ -5,7 +5,7 @@ import { trainIn } from '../castle/machines/clockTrain';
 import { liftPlaceOf } from '../castle/machines/liftPlace';
 import type { HeistStop } from './ask';
 import type { DressedCastle } from '../castle/dressCastle';
-import { STAND } from '../castle/crown';
+import { prizeUp } from '../castle/crown';
 import { propsOf } from '../castle/features';
 import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { LampKind } from '../castle/lamps';
@@ -48,7 +48,7 @@ interface Reading { name: string; landmark: string; take?: { kind: ThingKind; /*
 /** Where the great prize's own name goes. */
 const PRIZE = 'the great prize on its stand';
 /** The top room: only where the crown is, is it the crown room. Or the strongroom, which is a vault to everybody. */
-const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on its stand` });
+const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on its ${isVault && prize === 'Crown' ? 'hook' : 'stand'}` });
 
 type Counts = ReadonlyMap<FurnishingKind, number>;
 const has = (counts: Counts, kind: FurnishingKind, least = 1) => (counts.get(kind) ?? 0) >= least;
@@ -279,7 +279,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     let spare: NamedRoom['spare'];
     if (room.id === prizeRoom) {
       const [x, y, z] = dressed.crown;
-      source = { kind: prize, on: 'its stand', at: { x, y: z + STAND.height, z: -y } };
+      source = { kind: prize, on: dressed.crown[3] ? 'its hook' : 'its stand', at: { x, y: z + prizeUp(dressed.crown), z: -y } };
     } else if (reading?.take) {
       const { from, on } = reading.take;
       const wanted = asked.get(room.id);

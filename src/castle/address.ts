@@ -34,7 +34,6 @@ const UNFORMED_CHOICES = [
   ['loot', 'loot'],
   ['hoard', 'hoard'],
   ['frees', 'frees'],
-  ['asleep', 'asleep'],
   ['ground', 'ground'],
   ['house', 'house'],
   ['climb', 'climbingTower'],
