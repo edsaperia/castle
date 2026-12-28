@@ -150,7 +150,7 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 
 ## Short walks
 
-With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
+With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign but Foxhall has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
 
 - **The story** (`writeAsk.ts`), with a great kitchen: no more stops than a round has to have, and always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
 - **The castle** (`shortWalks.ts`): the best of so many seeds as `shortWalks` says (12 in Mousehold, and 1, its own, in the larger ones, where one takes up to 1.5 s to plan), by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
@@ -173,16 +173,19 @@ With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign ha
 
 That is Mousehold: 21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
 
-The larger castles, 12 heists of each, before → now:
+**Every castle of the campaign as it is,** 8 seeds of each, planned as the page plans them (`pagePlan`, with the loot in it and the scenes of nothing left out). The longest walk of a heist with nothing on it, in seconds at the 1.2 m/s that people walk:
 
-| | The longest walk with nothing on it, in the middle one | In the worst | All the walks |
-|---|---|---|---|
-| Belfry Crag | 148 → 89 m | 248 → 176 m | 572 → 413 m |
-| Houndsmoor | 168 → 66 m | 286 → 109 m | 598 → 439 m |
-| Goosemere | 236 → 138 m | 319 → 182 m | 1072 → 750 m |
-| Bearbridge | 170 → 98 m | 349 → 160 m | 818 → 640 m |
-| Owlscar | 206 → 102 m | 269 → 149 m | 1005 → 724 m |
-| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 748 m |
+| | In the middle one | In the worst |
+|---|---|---|
+| Mousehold | 40 s | 55 s |
+| Belfry Crag | 50 s | 112 s |
+| Houndsmoor | 68 s | 153 s |
+| Goosemere | 102 s | 191 s |
+| Bearbridge | 100 s | 249 s |
+| Owlscar | 145 s | 232 s |
+| Foxhall, with no `shortWalks` | 202 s | 348 s |
+
+The figures for the larger castles that stood here before were too good: they left out how Fox and Bat come in, and counted Foxhall as if it had `shortWalks`. They are not to be made shorter (Ed, 2026-12-28: "I think longer walks are ok."). `claude/far-part` (#469) holds a way that was not taken: a second minigame in the far part of a long walk.
 
 **What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 
@@ -331,6 +334,8 @@ Every castle has one reason for being mostly empty, and it is the countdown's re
 - **When the heist begins again** they are back on the lake.
 - **One of them didn't go** (`src/castle/stayedBehind.ts`): she sits on a cushion by the fire of the hall where breakfast is laid, off everybody's way if there is such a place, with her head under her wing, in the ninth egg's cosy. She hears, stirs, wakes and sees as whoever else is asleep in a castle does ([ASLEEP.md](ASLEEP.md), `curled`): nobody who creeps, and anybody who runs. Fox's words for her are `GOOSE_SAYS` (`lightSleeper.ts`).
 - **What they left** (`leaveBehind` in `src/castle/furnish.ts`): breakfast for eight, an egg each under a striped cosy, from the largest to the smallest, and one egg cup too many, whose egg is eaten (`src/props/tables.ts`); and eight pairs of slippers in a row just inside a door to a court or out of the castle (`src/props/slippers.ts`, sized in `src/slippersFitting.ts`). Both are where most of the crew's ways go by: the castle's own great hall is passed by one way in eight at most, so breakfast is in the hall that the heist asked for. Of 11 castles, 10 have the breakfast on somebody's way, and all have the slippers.
+
+**Asleep: Belfry Crag's bats by day and Bearbridge's bears until spring** ([ASLEEP.md](ASLEEP.md)). As the countdown runs out all of them wake at once.
 
 ## Minigames
 

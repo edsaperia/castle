@@ -72,3 +72,16 @@ export function shotOfThing(level: Level, { at, isIn = () => true, friend }: See
   }
   return (share) => ({ ...from(best.round, best.off, Math.min(1, Math.max(0, share)), best.moves), zoom: LENS });
 }
+
+/** Somebody asleep in a bed, from beyond its foot, where their face is: how far off and how much to the side, the best first, how high over the covers, and how far the camera goes round and in. */
+const BED = { far: [2.5, 2.2, 1.9].map((far) => metres(far)), aside: [0.12, -0.12, 0.35, -0.35, 0.6, -0.6], high: 0.42, turns: 0.12, comes: 0.16 } as const;
+/** A shot of somebody asleep, whose face is there and that way, as a yaw. None where there is no room for it. */
+export function shotOfSleeper(level: Level, { at, isIn = () => true }: Seen, facing: number): LootShot | undefined {
+  // The bed is a plain box in the level, posts and canopy and all, so only the air round the camera is asked for.
+  const about = { x: at.x, y: at.y + metres(0.15), z: at.z };
+  for (const far of BED.far) for (const aside of BED.aside) {
+    const shot = (at: number) => { const share = Math.min(1, Math.max(0, at)); return { ...viewOf({ about, round: facing + aside + (share - 0.5) * BED.turns, high: BED.high, far: far * (1 - share * BED.comes) }), zoom: LENS }; };
+    if ([0, 0.5, 1].every((share) => { const { x, y, z } = shot(share); return isIn(x, z) && !level.nearest(x, z, y - AIR, y + AIR, AIR); })) return shot;
+  }
+  return undefined;
+}

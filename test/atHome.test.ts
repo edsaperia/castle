@@ -13,7 +13,8 @@ describe('why a castle is empty', () => {
     expect(Object.keys(AT_HOME).sort()).toEqual(CASTLES.map(({ id }) => id).sort());
     const all = Object.values(AT_HOME);
     expect(new Set(all.map(({ why }) => why)).size).toBe(all.length);
-    for (const { why, word } of all) {
+    for (const { why, word, soon } of all) {
+      if (soon) expect(soon.split(' ').length, soon).toBeLessThanOrEqual(7);
       expect(why).toMatch(/^They’re all .*\buntil\b.*\.$/);
       expect(why.split(' ').length, why).toBeLessThanOrEqual(13);
       expect(word).toMatch(/^.{4,14}!$/);
