@@ -202,14 +202,16 @@ try {
   assert.equal(await page.isVisible('.tavern-whole'), true, 'the whole plan is offered, for whoever asks');
   await page.waitForFunction(() => { const { heist } = (window as any).castleChecks; return heist.plan && heist.openingClimb !== 'looking'; }, null, limit);
   const hasClimb = await page.evaluate(() => typeof (window as any).castleChecks.heist.openingClimb === 'object');
-  await page.evaluate(() => { const stages: string[] = (window as any).stages = []; addEventListener('castle opening', (event) => stages.push((event as CustomEvent<string>).detail)); });
+  // Where the fox is as it comes in: where the first scene is somebody else's, the picture cuts to them a moment later (#547).
+  await page.evaluate(() => { const stages: string[] = (window as any).stages = []; addEventListener('castle opening', (event) => { const stage = (event as CustomEvent<string>).detail; stages.push(stage); if (stage === 'over') { const { player, fox } = (window as any).castleChecks; (window as any).cameIn = { at: player(), who: fox()?.animal }; } }); });
   await page.tap('.tavern-go');
   await page.waitForFunction(() => document.querySelector('.tavern-said')?.textContent?.startsWith('Again, then.'), null, limit);
   await until('over');
   const stages = await page.evaluate(() => (window as any).stages) as string[];
   if (hasClimb) {
     assert.ok(!stages.includes('air') && !stages.includes('wall'), `straight in, with no flight and no climb: ${stages.join(', ')}`);
-    const [at, top] = await page.evaluate(() => { const { heist, player } = (window as any).castleChecks; return [player(), heist.openingClimb.climb.top.arrival]; });
+    const [{ at, who }, top] = await page.evaluate(() => [(window as any).cameIn, (window as any).castleChecks.heist.openingClimb.climb.top.arrival]);
+    assert.equal(who, 'fox', 'the fox comes in');
     assert.ok(Math.hypot(at.x - top.x, at.z - top.z) < 0.5, `the fox is at the top of the climb: ${JSON.stringify(at)}, and it is ${JSON.stringify(top)}`);
   }
   step(`trying again, one line from Fox, and ${hasClimb ? 'in at the top of the climb, with no flight and no climb' : 'on, for this castle has no climb'}`);
