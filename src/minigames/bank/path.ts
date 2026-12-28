@@ -3,7 +3,7 @@
 import type { Cast } from '../../play/bolts';
 import { add, dot, length, sub, unit, type Vec } from '../../play/vec';
 import { metres } from '../../scale';
-import { BELL, FURTHEST, MOST_BOUNCES, WHISKER } from './measures';
+import { BELL, FURTHEST, MOST_BOUNCES, WHISKER, WIDE } from './measures';
 
 export interface Shield {
   readonly at: Vec;
@@ -87,6 +87,28 @@ export function pathOf({ shields, ropes, bells }: Table, cuts: readonly (number 
     from = add(from, way, metres(0.01));
   }
   return legs;
+}
+
+/** How wide of a rope a way goes: the place on the way and the place on the rope that are nearest to each other, and how far along the way that is. */
+export interface Wide { readonly which: number; readonly at: Vec; readonly to: Vec; readonly far: number; readonly off: number; /** Whether it goes by over the rope's top, or under its foot. */ readonly goes: 'by' | 'over' | 'under' }
+
+/** For the rope that a way comes nearest to once it has bounced, of those with `isUp`; undefined for one that is nowhere near any. */
+export function wideOf(legs: readonly Leg[], ropes: readonly Rope[], isUp: (which: number) => boolean): Wide | undefined {
+  let best: Wide | undefined;
+  let before = 0;
+  legs.forEach(({ from, way, long }, n) => {
+    const flat = way.x * way.x + way.z * way.z;
+    ropes.forEach((rope, which) => {
+      if (n === 0 || !isUp(which)) return;
+      const along = flat < 1e-6 ? 0 : Math.max(0, Math.min(long, ((rope.x - from.x) * way.x + (rope.z - from.z) * way.z) / flat));
+      const at = add(from, way, along);
+      const to = { x: rope.x, y: Math.max(rope.foot, Math.min(rope.top, at.y)), z: rope.z };
+      const off = length(sub(at, to));
+      if (off < (best?.off ?? WIDE)) best = { which, at, to, far: before + along, off, goes: at.y > rope.top ? 'over' : at.y < rope.foot ? 'under' : 'by' };
+    });
+    before += long;
+  });
+  return best;
 }
 
 export const lengthOf = (legs: readonly Leg[]): number => legs.reduce((sum, { long }) => sum + long, 0);

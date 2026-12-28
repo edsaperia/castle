@@ -147,6 +147,8 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`We leave now with ${one}`), name, limit);
   await page.waitForTimeout(600);
   await picture('4-offer');
+  // Its two ways are found a little at a time, after the words are up.
+  await page.waitForFunction(() => { const ways = (window as any).castleChecks.heist.offerWays; return ways?.out && ways.deeper; }, null, limit);
   step(`${castle}: the offer begins with ${name}`);
 
   // Leaving: into the first room that is only on the way out, and from there to each one's own way out.

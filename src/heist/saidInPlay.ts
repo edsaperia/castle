@@ -12,7 +12,7 @@ import { cue, guideOn, type Guiding } from './guide';
 import type { HeistHud } from './hud';
 import { lineAtClock, lineAtLift } from './liftLink';
 import { KEYS, LINK_KINDS, type LinksNow } from './linksInPlay';
-import type { Beat } from './plan';
+import type { Beat, Plan } from './plan';
 import type { HeistNow } from './play';
 import { RUN } from './scenes/wentWrong';
 import { forTheEye, guided, READS } from './spoken';
@@ -31,6 +31,10 @@ export interface SaidTools {
 }
 
 export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
+  /** Where the star clock is, as it was first told on the landing: it stays so, however she turns. */
+  let saidAtClock: string | undefined;
+  /** The first line, told before they set out: it stays so while they look round, and as they go. */
+  let waiting: { of: Plan; state: Guiding } | undefined;
   function read({ words, still, at, mood }: Guiding, seconds: number): string {
     const whole = still >= READS.after;
     const now = whole ? words : forTheEye(words);
@@ -56,16 +60,20 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       hud.show(heist.plan, heist.clock, { words: RUN, mood: 'go', isRun: true });
       return showCountdown();
     }
-    // Before they set out, the first line, as the player stands and faces there: told anew each picture, for nothing is done yet.
+    // Before they set out, the first line, as the player first stands and faces there.
     let setting: Guiding | undefined;
     if (heist.clock.state === 'running' || (heist.clock.state === 'waiting' && heist.playing && before === undefined)) {
       const beat = heist.plan.beats[heist.clock.beat];
       const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
-      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, heist.clock.state === 'running' ? heist.guiding : undefined, heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
-      if (heist.clock.state === 'running') heist.guiding = told.state;
-      else setting = told.state;
+      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === heist.plan ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+      if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
+      else {
+        setting = told.state;
+        waiting = { of: heist.plan, state: setting };
+      }
+      if (heist.guiding?.room && heist.guiding.from.as === 'in') heist.cameIn = { room: heist.guiding.room, from: heist.guiding.from };
       // A beat's place reached ends a walk at once: its own cue is the beat's.
       if (heist.clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);
     }
@@ -79,14 +87,15 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     const cooks = cooksNow(heist.plan, heist.clock);
     const isToPull = !heist.leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(heist.castle.dressed));
     const atLift = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtLift(heist.plan.beats[heist.clock.beat], heist.castle.dressed, room, player) : undefined;
-    const atClock = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtClock(heist.plan.beats[heist.clock.beat], room, player) : undefined;
+    const clockNow = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtClock(heist.plan.beats[heist.clock.beat], room, player) : undefined;
+    const atClock = (saidAtClock = clockNow && (saidAtClock ?? clockNow));
     // The key's own is kept, for the page.
     heist.keyLineNow = atLinks.get(KEYS);
     const near = atLink ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, floors: heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, floors: heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat].where.floor - (heist.guiding.level ?? Math.floor(player.y / 2 + 0.2) + 1) : 0, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
   return { tell };

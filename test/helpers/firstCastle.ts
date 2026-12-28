@@ -59,19 +59,22 @@ export function firstInHooks<T>({ what, has, least = 1, among = SEEDS }: Sought<
   }, 60_000);
 }
 
-/** A castle of the campaign's, or the page's own, and what is asked of it besides. */
-export interface Asked { id?: string; wish?: RecipeRequest }
+/** A castle of the campaign's, several of them by turns, or the page's own, and what is asked of it besides. */
+export interface Asked { id?: string | readonly string[]; wish?: RecipeRequest }
 
 /**
  * The castles built for their heist, one after another. A castle that will not do for its heist is passed over for the next
  * seed's, so that many seeds can end in one castle (Mousehold's 1 to 9 all do): the next is looked for beyond the last.
  */
 function castlesOf({ id, wish }: Asked) {
-  let next = 1;
+  const ids = typeof id === 'object' ? id : [id];
+  const next = ids.map(() => 1);
+  let turn = 0;
   return (): Planned & { asked: number } => {
-    const asked = next++;
-    const planned = planFor(recipeOf(id, wish, asked), asked, true);
-    next = Math.max(next, planned.plan.seed + 1);
+    const own = turn++ % ids.length;
+    const asked = next[own];
+    const planned = planFor(recipeOf(ids[own], wish, asked), asked, true);
+    next[own] = Math.max(asked, planned.plan.seed) + 1;
     return { ...planned, asked };
   };
 }
@@ -79,7 +82,7 @@ function castlesOf({ id, wish }: Asked) {
 /** The same among the castles built for their heist, no two of them one castle. */
 export function firstCastleInHooks<T>({ id, wish, has, ...sought }: Omit<Sought<T>, 'has'> & Asked & { has: (planned: Planned, seed: number) => T | undefined }, done: (found: T, seed: number, all: readonly T[]) => void) {
   const nextOf = castlesOf({ id, wish });
-  firstInHooks({ ...sought, what: `${sought.what}, of the castles of ${id ?? 'the page'}`, has: () => { const planned = nextOf(); return has(planned, planned.asked); } }, done);
+  firstInHooks({ ...sought, what: `${sought.what}, of the castles of ${[id ?? 'the page'].flat().join(', ')}`, has: () => { const planned = nextOf(); return has(planned, planned.asked); } }, done);
 }
 
 /** The plan of the first castle of the campaign that shows something, all in one hook with time for it. */
@@ -91,21 +94,21 @@ export function firstCastle(id: string, wish: RecipeRequest, has: (plan: FloorPl
   throw new Error(`No castle of ${id} has it, of seeds 1 to ${SEEDS}.`);
 }
 
-/** One castle of several, with its seed. */
-export interface Made<T> { seed: number; made: T }
+/** One castle of several, with its seed, and the seed it was asked for by. */
+export interface Made<T> { seed: number; asked: number; made: T }
 
 /** The plans of the first castles built for their heist, no two of them one castle, a castle in each hook: planned once for all the tests of a file. */
 export function castlesInHooks(count: number, asked: Asked, done: (all: readonly Made<FloorPlan>[]) => void) {
   const all: Made<FloorPlan>[] = [];
   const nextOf = castlesOf(asked);
-  for (let i = 0; i < count; i++) beforeAll(() => { const { plan } = nextOf(); all.push({ seed: plan.seed, made: plan }); }, 60_000);
+  for (let i = 0; i < count; i++) beforeAll(() => { const { plan, asked: own } = nextOf(); all.push({ seed: plan.seed, asked: own, made: plan }); }, 60_000);
   beforeAll(() => done(all));
 }
 
 /** What is made of each of several castles, one in each hook: such as each of them dressed. */
-export function eachInHooks<T, U>(count: number, from: () => readonly Made<T>[], make: (made: T) => U, done: (all: readonly Made<U>[]) => void) {
+export function eachInHooks<T, U>(count: number, from: () => readonly Made<T>[], make: (made: T, asked: number) => U, done: (all: readonly Made<U>[]) => void) {
   const all: Made<U>[] = [];
-  for (let i = 0; i < count; i++) beforeAll(() => { const { seed, made } = from()[i]; all.push({ seed, made: make(made) }); }, 60_000);
+  for (let i = 0; i < count; i++) beforeAll(() => { const { seed, asked, made } = from()[i]; all.push({ seed, asked, made: make(made, asked) }); }, 60_000);
   beforeAll(() => done(all));
 }
 

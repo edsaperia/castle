@@ -122,6 +122,38 @@ class TopologyMaker {
     return this.write();
   }
 
+  /**
+   * Where the ways that wish for a high bridge are to have it: on the corridors of their path between the two stops.
+   * Not on the ground. A stop that is found later, once the castle is done, is taken to be near the next.
+   */
+  private overAir(paths: readonly { id: string; floor: number; stop?: Place['stop']; isStart: boolean; isEnd: boolean }[][]): Pick<Topology, 'overAir'> {
+    const { criticalRoute, floors } = this.recipe;
+    if (!criticalRoute?.ways.some(({ hasBridge }) => hasBridge)) return {};
+    const all = [...this.crew].flatMap(([path, { who }]) => {
+      const places = paths[path];
+      const own = criticalRoute.stops.filter((stop) => stop.who === who);
+      const at = floorsFor(own, criticalRoute.ways, floors);
+      /** The first place and the last that a stop can be at. */
+      const spanOf = (id: string): [number, number] => {
+        const i = own.findIndex((stop) => stop.id === id);
+        const known = places.findIndex((place) => (own[i].purpose === 'gate hall' ? place.isStart : own[i].purpose === 'crown room' ? place.isEnd : place.stop?.id === id || place.stop?.also === id));
+        if (known >= 0) return [known, known];
+        const on = places.flatMap(({ floor }, k) => (floor === at[i] ? [k] : []));
+        return [on[0] ?? 0, on.at(-1) ?? 0];
+      };
+      const wished = new Set<number>();
+      const ways = own.slice(1).flatMap((stop, i) => criticalRoute.ways.filter(({ from, to }) => from === own[i].id && to === stop.id).filter(({ hasBridge }) => hasBridge));
+      for (const { from, to } of ways) {
+        const [[a, b], [c, d]] = [spanOf(from), spanOf(to)];
+        // What is certain to be on it: between where the two can be nearest to each other.
+        const [least, most] = b <= c ? [b, c] : d <= a ? [d, a] : [0, 0];
+        for (let k = least; k < most; k++) if (Math.max(places[k].floor, places[k + 1].floor) > 1) wished.add(k);
+      }
+      return wished.size ? [{ path, places: [...wished].map((k) => places[k + 1].id) }] : [];
+    });
+    return all.length ? { overAir: all } : {};
+  }
+
   /** Each has a waypoint or two on the floor above and again on its own floor, and so has its mirror image. */
   private addDescents() {
     const free = range(this.mirrored ? Math.floor(this.pathCount / 2) : this.pathCount).filter((path) => !this.crew.has(path));
@@ -471,6 +503,7 @@ class TopologyMaker {
       ...(this.crew.size > 0 ? { crew: [...this.crew].map(([path, { who, from, to, isOverWall }]) => ({ who, path, from, to, ...(isOverWall ? { isOverWall } : {}) })) } : {}),
       ...(this.climbs.length > 0 ? { stairwells: this.climbs } : {}),
       ...(this.descents.length > 0 ? { descents: this.descents.filter(({ path }) => !this.mirrored || path < this.twinPath(path)).map(({ path, floor, upper, lower }) => ({ path, floor, upper: upper.map(id), lower: lower.map(id) })) } : {}),
+      ...this.overAir(paths.map((path) => path.map((place) => ({ id: id(place), floor: place.floor, stop: place.stop, isStart: place.kind === 'entrance', isEnd: place.kind === 'topRoom' })))),
       mirror: this.mirrored ? Object.fromEntries([...drafts].map((place) => [id(place), id(place.twin)])) : null,
     };
   }

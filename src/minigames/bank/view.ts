@@ -10,7 +10,7 @@ import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { BankRun } from './bank';
 import { BELL, SACK_FALLS, SHIELD_OUT } from './measures';
-import { facing, placeOn } from './path';
+import { facing, placeOn, type Wide } from './path';
 
 export interface BankView { draw(run: BankRun, seconds: number): void; dispose(): void }
 
@@ -77,6 +77,31 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
   const trail = add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.012), metres(0.002), 1, 5).translate(0, -0.5, 0)), keep(new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.5, depthWrite: false, fog: false }))));
   const flash = add(new THREE.Mesh(keep(new THREE.IcosahedronGeometry(metres(0.05), 0)), keep(new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, depthWrite: false, fog: false }))));
 
+  // How far the line goes by a rope: a bar from the one to the other, which is seen through the stone as they are; and the last bolt's, fainter.
+  const gap = (opacity: number) => {
+    const material = keep(new THREE.MeshBasicMaterial({ color: 0xff4a2e, transparent: true, opacity, depthTest: false, depthWrite: false, fog: false }));
+    const bar = add(new THREE.Mesh(barShape, material));
+    const ends = [0, 1].map(() => add(new THREE.Mesh(dots.geometry, material)));
+    for (const one of [bar, ...ends]) one.renderOrder = 8;
+    return {
+      material,
+      put(wide: Wide | undefined, thick: number) {
+        bar.visible = ends[0].visible = ends[1].visible = wide !== undefined;
+        if (!wide) return;
+        const { at, to, off } = wide;
+        bar.position.set(at.x, at.y, at.z);
+        bar.quaternion.setFromUnitVectors(Y, new THREE.Vector3(to.x - at.x, to.y - at.y, to.z - at.z).normalize());
+        bar.scale.set(thick, Math.max(off, 0.001), thick);
+        ends[0].position.set(at.x, at.y, at.z);
+        ends[1].position.set(to.x, to.y, to.z);
+        for (const one of ends) one.scale.setScalar(thick * 1.6);
+      },
+    };
+  };
+  const barShape = keep(new THREE.CylinderGeometry(metres(0.02), metres(0.02), 1, 6).translate(0, 0.5, 0));
+  const [nowWide, lastWide] = [gap(0.95), gap(0.55)];
+  const [far, close] = [new THREE.Color(0xff4a2e), new THREE.Color(0xffc94d)];
+
   const [matrix, turn, size, spare, white] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Color()];
   const put = ({ x, y, z }: Vec) => spare.set(x, y, z);
   let time = 0;
@@ -99,13 +124,23 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
         ghostLoad.position.copy(load.position);
         if (since >= 0) line.scale.y = 0.4;
         ghost.visible = ghostLoad.visible = isAiming && since < 0;
-        (ghost.material as THREE.MeshBasicMaterial).opacity = 0.5 + 0.12 * Math.sin(time * 3);
+        // One that would be cut lights up.
+        const isOn = now.isOnRope === i;
+        for (const one of [ghost, ghostLoad]) {
+          (one.material as THREE.MeshBasicMaterial).opacity = isOn ? 0.95 : 0.5 + 0.12 * Math.sin(time * 3);
+          (one.material as THREE.MeshBasicMaterial).color.setHex(isOn ? 0x7dff8a : 0xffc94d);
+        }
+        ghost.scale.x = ghost.scale.z = isOn ? 3 : 1.8;
       });
       bells.forEach((one, i) => {
         const rang = now.rangAt[i];
         const since = rang === undefined ? -1 : now.time - rang;
         one.rotation.z = since < 0 ? 0 : 0.7 * Math.sin(since * 14) * Math.exp(-since);
       });
+
+      nowWide.put(now.wide, 1.8);
+      if (now.wide) nowWide.material.color.copy(close).lerp(far, Math.min(1, now.wide.off / metres(1)));
+      lastWide.put(isAiming ? now.wentWide : undefined, 1.8);
 
       // The dotted line: to the first shield, and only so far after it.
       dots.count = behind.count = 0;
@@ -120,7 +155,7 @@ export function createBankView({ group, carried }: MinigameStage, run: BankRun):
           // It fades towards its end, after the bounce.
           const left = far < first ? 1 : 1 - (far - first) / Math.max(shown, 0.01);
           size.setScalar((far < first ? 0.75 : 0.55 + 0.75 * left) * (now.isHeld ? 1.15 : 1));
-          dots.setColorAt(dots.count, now.isOnShield ? white.setHex(0xffffff) : white.setHex(0x9aa4b2));
+          dots.setColorAt(dots.count, now.isOnRope !== undefined ? white.setHex(0x9dffa6) : now.isOnShield ? white.setHex(0xffffff) : white.setHex(0x9aa4b2));
           dots.setMatrixAt(dots.count++, matrix.compose(put(at), turn.identity(), size));
         }
         dots.instanceMatrix.needsUpdate = true;
