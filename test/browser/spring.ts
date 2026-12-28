@@ -2,8 +2,8 @@
 //   node test/browser/spring.ts [folder for pictures, or -] [phone, or -] [one castle]
 // They wave and whisper as one comes; the keys, then the door, by walking up to each; both are seen as they meet; the offer
 // begins with them; leaving, each is seen to get away, them too; and Start again has them behind bars again. It places the
-// player from beat to beat, for the walks are `spring.test.ts`'s, and leaves out the shots. Some fifteen minutes without a graphics card, so CI does not
-// run it. It needs a global Playwright, as `offline.ts`.
+// player from beat to beat, for the walks are `spring.test.ts`'s, and leaves out the shots. Some fifteen minutes without a graphics card, so GitHub runs
+// it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -211,13 +211,14 @@ for (const [castle, seed, who, name] of CASTLES) {
     await toTheJail();
     await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
+    // Leaving, the plan has only the ways out.
+    const cell = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.cell);
     await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(heist.left + 1, heist.player); });
     await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, limit);
-    assert.deepEqual(await page.evaluate((one: string) => {
+    assert.deepEqual(await page.evaluate(([one, cell]: [string, number]) => {
       const c = (window as any).castleChecks;
-      const { friend } = c.heist.plan.beats.find((beat: any) => beat.friend);
-      return [c.minigames.isPlaying, c.castle().dungeon.cells[friend.cell].door.share, c.heist.others().find(({ who: own }: any) => own === one)?.doing?.play !== undefined];
-    }, who), [false, 0, true]);
+      return [c.minigames.isPlaying, c.castle().dungeon.cells[cell].door.share, c.heist.others().find(({ who: own }: any) => own === one)?.doing?.play !== undefined];
+    }, [who, cell] as [string, number]), [false, 0, true]);
     step(`${castle}: blown at the lock, Mouse has the stick again, and ${name} is still behind bars`);
   }
   assert.deepEqual(errors, []);

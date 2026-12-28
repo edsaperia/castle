@@ -279,8 +279,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   rounds.forEach(({ beats: [least, most], height: own, rooms }, i) => {
     const rolled = least + Math.floor(rng() * (most - least + 1));
     // Where Mouse has a clock to mend, there is a beat for it before the one at the jail.
-    // With its walks to be short, nobody is sent to a room more than the round has to have.
-    const count = isToMend && frees && i === 0 ? most : isShort ? least : rolled;
+    // With its walks to be short and a great kitchen, whose story is told in the fewest, nobody is sent to a room more than the round has to have. Elsewhere the crew would never cross.
+    const count = isToMend && frees && i === 0 ? most : isShort && feature === 'great kitchen' ? least : rolled;
     // Whoever is locked up is let out by one who has a way of their own with a cell, where there is one: Fox has only the keys.
     if (frees && i === 0 && turns.length > 1 && (count - 1) % turns.length === 0) turn = 1;
     // Bat before the others, for his way is seen nowhere else: he changes turns with whoever would be the one.
@@ -370,6 +370,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   const ways = waysNow();
   // The room that they come through is one thing more on their way, and so may be a corridor to it.
   const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
+  // In the best bedchamber it is the casket in one heist and the bracelet in the next.
+  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Jewelled bracelet';
   return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
 }
 

@@ -19,7 +19,7 @@ export const COUNT_NAMES = [
   ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'], ['below', 'floorsBelow'],
 ] as const;
 /** What only an address names, and the form does not. */
-const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds'], ['watches', 'watches'], ['crossings', 'crossings'], ['overlooks', 'overlooks'], ['shortwalks', 'shortWalks'], ['ownways', 'ownWays'], ['highbridges', 'highBridges']] as const;
+const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds'], ['watches', 'watches'], ['crossings', 'crossings'], ['overlooks', 'overlooks'], ['shortwalks', 'shortWalks'], ['ownways', 'ownWays'], ['highbridges', 'highBridges'], ['wet', 'wetCellar']] as const;
 const UNFORMED_CHOICES = [['loot', 'loot'], ['frees', 'frees'], ['ground', 'ground'], ['house', 'house'], ['climb', 'climbingTower'], ['feature', 'grandFeature'], ['machine', 'machine']] as const;
 export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['chapel', 'chapel'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 

@@ -194,9 +194,15 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
   });
 });
 
-it('is in no castle that does not ask for it, whose stairwell has its chandelier', () => {
-  const dressed = dressCastle(owlscar(1, { machine: 'none' }).plan);
-  expect([askedMachines(dressed), carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
-  const well = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'stairwell')!;
-  expect(dressed.lamps.filter(({ room, kind }) => room === well.id && kind === 'Chandelier')).toHaveLength(1);
+describe('a castle that does not ask for it', () => {
+  // A step in each hook: planned and dressed in one test, it ran over its 5 s on CI.
+  let plan: Planned['plan'];
+  let dressed: DressedCastle;
+  beforeAll(() => { ({ plan } = owlscar(1, { machine: 'none' })); });
+  beforeAll(() => { dressed = dressCastle(plan); });
+  it('has none, and its stairwell has its chandelier', () => {
+    expect([askedMachines(dressed), carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
+    const well = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'stairwell')!;
+    expect(dressed.lamps.filter(({ room, kind }) => room === well.id && kind === 'Chandelier')).toHaveLength(1);
+  });
 });
