@@ -81,11 +81,8 @@ describe('the minigames in a heist', () => {
       expect(Math.hypot(graph.x[node] - x, graph.y[node] + z)).toBeLessThan(1);
       expect(Math.abs(graph.height[node] - y)).toBeLessThan(0.4);
       expect(climb.wall.goal).toBe('window');
-      // In the same room as the plan has it, and no more than a step or two further in, for the camera behind.
-      const { node: planned } = told.starts![0];
-      expect(graph.room[node]).toBe(graph.room[planned]);
-      expect(Math.hypot(graph.x[node] - graph.x[planned], graph.y[node] - graph.y[planned])).toBeLessThan(1.8);
-      expect(Math.abs(route.length - first.route.length)).toBeLessThan(1.8);
+      expect(node).toBe(told.starts![0].node);
+      expect(route.length).toBeCloseTo(first.route.length);
     });
     it('is the same again', () => expect(search().climb.holds).toEqual(search().climb.holds));
   });
