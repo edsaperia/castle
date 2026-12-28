@@ -128,7 +128,8 @@ export function measure(level: Level, eye: { x: number; y: number; z: number; ya
     down: Math.max(0, (-seen.pitch * 180) / Math.PI),
     hidden: hidden / count,
     why: [why[0] / count, why[1] / count, why[2] / count],
-    aside: ((camera[0] - pivot[0]) * rx + (camera[2] - pivot[2]) * rz) * 2,
+    // To the right of the way it looks: which is the way the player does, but on a spiral stair.
+    aside: ((camera[0] - pivot[0]) * Math.cos(seen.yaw) - (camera[2] - pivot[2]) * Math.sin(seen.yaw)) * 2,
     isRoofed, isTight,
   };
 }

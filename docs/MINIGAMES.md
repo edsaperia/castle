@@ -23,6 +23,8 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 - **The same castle, round and seed** give the same minigame.
 - **Grades:** on par is a quality of 0.75, half as long again 0.5; each noise takes 0.07 and each mistake 0.05 besides the time they cost. *Well* is 0.7 or more, *slowly* 0.35 or more. With help it is at best *badly*.
 
+**The stick of one who walks in.** A heist's minigame begins while the player walks, with the stick pushed. Where the stick points something (`isPointed`: the shot, the bank shot, the keys), that push is not heard until it is let go or goes clearly another way (`walkedIn.ts`): it had tilted the crossbow 48° up to the ceiling before anybody had seen lantern or bell, for all five strangers who came to it.
+
 ## The climb (`src/minigames/climb/`)
 
 Up the castle's outside wall. There are two kinds:

@@ -90,9 +90,9 @@ await page.evaluate(() => {
 const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
-await page.waitForFunction(() => /\b(into|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
+await page.waitForFunction(() => /\b(door|arch|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
 await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
-assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of \d+: to /);
+assert.match(await page.textContent('#heist .heist-clock') as string, /· To /);
 await picture('heist-1-setting-out');
 // The countdown: on the screen, the first scene's time added as it starts, clear of the cog, the stick and the buttons.
 const face = await (await page.waitForFunction(() => (window as any).faces[0], null, { timeout: 10_000 })).jsonValue() as string;
@@ -485,7 +485,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^We leave now with .*, or we go deeper for .*, worth \d+ more\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*, worth \d+ more coins\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
@@ -528,7 +528,7 @@ for (let i = 0; i < count; i++) {
     const isAtFirst = begins.animal === whose[i + 1] && Math.hypot(begins.x - first.x, begins.z - first.z) < 2.5;
     // Whoever walked on to answer an offer was left where they had walked to, and goes on from there.
     if (!isAtFirst) await isAt(last.get(whose[i + 1])!, whose[i + 1]);
-    await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });
+    await page.waitForFunction((n: number) => (window as any).castleChecks.heist.clock.beat === n - 1, i + 2, { timeout: 10_000 });
     if (pictures) await page.waitForTimeout(600);
     if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);
   }
@@ -570,7 +570,7 @@ if (pictures) {
   await picture('heist-9-the-crown-taken');
 }
 const result = await words();
-assert.match(result, /^We have the crown\. Away with .* and the crown, worth \d+\.Done, /);
+assert.match(result, /^We have the crown\. Away with .* and the crown, worth \d+ coins\.Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
 step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
@@ -656,7 +656,7 @@ await choose('out');
 assert.equal(await heist<boolean>('heist.isLeaving'), true);
 const { quick: leftCuts, who: gotOut } = await getOut('leaving', beforeOut);
 const away = await words();
-assert.match(away, /^Out after round 1 of 3, away with the .*, worth \d+\. Left further in: .*the crown\./);
+assert.match(away, /^Out after round 1 of 3, away with the .*, worth \d+ coins\. Left further in: .*the crown\./);
 await picture('heist-away');
 step(`at the offer, walking out: ${gotOut.join(', ')} ${gotOut.length === 1 ? 'gets' : 'get'} out in turn, with ${leftCuts.length ? `${leftCuts.join(', ')} cuts` : 'no cut'} (the others never left their ways in), and the end says "${away.split('.Done')[0]}."`);
 
