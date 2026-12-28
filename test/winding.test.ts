@@ -92,9 +92,9 @@ describe('a spiral stair', () => {
   });
 
   // Every stair of the castle, a third of them at a time.
-  it.each([0, 1, 2])('has the camera look down the steps still, once one stands there and turns to the wall: stairs %i', (third) => {
+  it.each([0, 1, 2, 3, 4, 5])('has the camera look down the steps still, once one stands there and turns to the wall: stairs %i of 6', (sixth) => {
     let tried = 0;
-    for (const stair of spiralsOf(castle.dressed).filter((_, i) => i % 3 === third)) {
+    for (const stair of spiralsOf(castle.dressed).filter((_, i) => i % 6 === sixth)) {
       const start = startOn(stair, -1);
       if (!start) continue;
       tried++;
@@ -112,6 +112,6 @@ describe('a spiral stair', () => {
         else expect(pitch, `${stair.at} turned round`).toBeGreaterThan(least);
       }
     }
-    expect(tried).toBeGreaterThan(2);
+    expect(tried).toBeGreaterThan(1);
   });
 });

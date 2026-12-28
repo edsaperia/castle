@@ -8,6 +8,7 @@ import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
 import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
+import { chimneys } from './features/chimneys';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
 import { bells } from './features/bells';
@@ -90,6 +91,7 @@ export const FEATURES: readonly AnyFeature[] = [
   openWindow,
   ropes,
   machines,
+  chimneys,
   wheelGuard,
   wallParts,
   guards,
