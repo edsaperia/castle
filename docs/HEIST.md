@@ -202,6 +202,7 @@ Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 - One by a wrong way out, which the words never name, need only be nearest to its own.
 - It is never round a corner from its way out: from before the sign some of the doorway is in plain view. Two playtesters saw a shield on a wall whose door was round the corner.
 - The player must be able to see all of it without looking far up or down: on coming in, a step or two inside, or from the floor before the way out.
+- **Past the guards** every fork that a scene is at has them, told plainly or not (`placeShields` in `watches.ts`), for at a run nobody has the time to tell one doorway from another: two fresh players both ran to a wrong one. The scene's task names it: *out by the doorway by the red shield, ahead on your left*. Of 45 scenes in five of the campaign's castles, seeds 1 to 8, 28 have no fork; of the other 17, 10 have a shield by the right way out now, where 1 had.
 - If the right way out has no such place, that fork has no signs, for the others alone would mislead; nor has one where only the right way out has a place, for one shield alone would be an arrow. The line is then what it was. That is so of 178 of the 326 forks that need one, in 48 castles as the page rolls them (seeds 100 to 147, with 1,278 forks passed in all); most are in corridors, with doors side by side.
 - They are for the beats' ways, not for the ways out after each round.
 

@@ -771,7 +771,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const [scene] = countdown.scenes.slice(-1);
     const given = scene === undefined ? 0 : sceneSeconds(plan, scene);
     // Leaving, the beats still to come are the ways out, which have no minigames.
-    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])) };
+    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }) };
+    // The scenes past the guards have shields by their ways out.
+    if (castle) {
+      marks = marksOf(castle.dressed, plan.signs);
+      setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
+    }
     standThings();
     layDogs(dogsLeft);
     // A scene that has had its time already is given that of a minigame placed in it since.
