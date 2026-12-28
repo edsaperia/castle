@@ -106,7 +106,7 @@ def of(F):
         a = gait(t, W[2], W[0], W[1], .045 if not tall else .07, .008, .022 if not tall else .012, 8, -4, drop * .8)
         return a.free('R', a.on(SCRUFF), (-.7, .2, -.6), (.1, -1, .15), (0, 0, -1)).lamp(a.on(LAMP), (6 * wave(t, .15), 4 * wave(t, .3), 0)).tail_(1.4 * wave(t, .2)).wings(5)
 
-    @clip('treads', WGOES / 1.0, 24, loops=True, goes=WGOES, puts={'halberd': (0, WGOES / 1.0, A(.25, 1.80, F.HOLD - WHEEL_LIP), rx(4)), 'lantern': (0, WGOES / 1.0, A(-.25, 1.78, .305 - WHEEL_LIP), np.eye(3))})
+    @clip('treads', WGOES / 1.0, 24, loops=True, goes=WGOES, puts={'halberd': (0, WGOES / 1.0, A(.2, 2.02, .05 - WHEEL_LIP), ry(-90)), 'lantern': (0, WGOES / 1.0, A(-.25, 1.78, .305 - WHEEL_LIP), np.eye(3))})
     def treads(t):
         """In a treadwheel: always uphill, and never there. The floor curves up before him and behind."""
         a = gait(t, W[2], W[0], W[1], .05 if not tall else .08, .010, .022 if not tall else .014, 11, 11, drop * .9); c = math.cos(HALF * t); rise = lambda y: WHEEL - math.sqrt(WHEEL ** 2 - min(abs(y), WHEEL * .9) ** 2)

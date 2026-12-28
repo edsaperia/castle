@@ -20,7 +20,7 @@ import { metres } from '../src/scale';
 
 const bearbridge = CASTLES.find(({ id }) => id === 'bearbridge')!.recipe;
 
-describe.each([2, 3, 6, 7, 8, 9, 12, 13])('the sluice of Bearbridge, seed %i', (seed) => {
+describe.each([5, 6, 7, 9, 10, 11, 14, 16])('the sluice of Bearbridge, seed %i', (seed) => {
   let plan: ReturnType<typeof planFor>['plan'];
   let [dressed, level] = [] as unknown as [DressedCastle, Level];
   let place: SluicePlace | undefined;

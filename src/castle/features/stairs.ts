@@ -1,5 +1,5 @@
 // The castle's stairs: spirals, straight flights between two walls, and open stairwells with their landings.
-import { direction, facesTowards, leftOf } from '../../architecture/plan';
+import { direction, leftOf } from '../../architecture/plan';
 import type { FloorPlan, Room, Stairwell } from '../../floorplan/floorPlan';
 import type { Point } from '../../grid/grid';
 import { feature, type Building } from '../feature';
@@ -9,7 +9,7 @@ import { FLOOR } from '../measures';
 import { LIFT } from '../machines/lift';
 import { liftPlaceOf, type LiftPlace } from '../machines/liftPlace';
 import type { MeshMaker, Place } from '../meshData';
-import { spiralFlight, straightFlight } from '../stairs';
+import { landingOf, spiralFlight, straightFlight } from '../stairs';
 import { pointKey } from '../storeys';
 import { guardBay, type Rails } from '../walkways';
 import { OUTDOORS } from '../doors';
@@ -111,11 +111,7 @@ function buildStair(castle: Building, rails: Rails, { kind, room: roomId, bottom
   const maker = castle.inRoom(roomId);
   const cell = storeys.cells.get(bottom.cell)!;
   if (kind === 'spiral') {
-    const { edge: [p, q] } = plan.openings.find((opening) => opening.floor === bottom.floor && opening.between.includes(bottom.cell))!;
-    const out: Point = [(p[0] + q[0]) / 2 - cell.centre[0], (p[1] + q[1]) / 2 - cell.centre[1]];
-    const size = Math.hypot(...out);
-    const landing = cell.cell.outline.findIndex((_, i) => facesTowards(cell.cell.outline, i, [out[0] / size, out[1] / size]));
-    spiralFlight(maker, cell.cell.outline, cell.centre, landing, base);
+    spiralFlight(maker, cell.cell.outline, cell.centre, landingOf(plan, bottom.floor, cell), base);
     return;
   }
   const middleOf = (floor: number, id: string): { middle: Point; width: number } => {

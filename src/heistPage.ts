@@ -38,7 +38,8 @@ function show(seed: number) {
   setTimeout(() => {
     const began = performance.now();
     const recipe = settle(asked.recipe, seed);
-    const dressed = dressCastle(planFor(recipe, seed, true).plan);
+    const planned = planFor(recipe, seed, true);
+    const dressed = planned.dressed ?? dressCastle(planned.plan);
     const ground = new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
