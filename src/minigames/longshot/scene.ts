@@ -44,7 +44,7 @@ export const RIDERS = ['fox', 'mouse', 'dachshund'] as const;
 export const RIDE_TASK = 'And down the rope, one after another.';
 
 export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ropes'>, roof: LongShotRoof, round: Round, seed: number): Playing & { readonly part: ScenePart; /** The shot's own run, once it is begun. */ readonly run: LongRun | undefined; /** After a hit, the ride down the rope. */ readonly ride: DownTheRope | undefined } {
-  const together = puttingTogether(roof.place, round, seed);
+  const together = puttingTogether(roof.place, round, seed, roof.clear);
   const range = rangeOn(roof, round, seed);
   let shot: ReturnType<typeof play> | undefined;
   let left: CastleRope | undefined;

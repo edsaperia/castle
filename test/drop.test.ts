@@ -64,7 +64,7 @@ describe('something let go', () => {
       const run = startDrop(dropOf());
       letGoAt(run, 4 + OVAL.length + off);
       wait(run, 1.2);
-      expect(saysNow(run, 'Dog')).toBe(words);
+      expect(saysNow(run, 'our dog')).toBe(words);
     }
   });
 
@@ -254,7 +254,7 @@ describe('the moment to let go', () => {
     letGoAt(run, 4);
     wait(run, 1.5);
     expect(run.happenings.find(({ kind }) => kind === 'missed')!.was).toBe('wide');
-    expect(saysNow(run, 'Dog')).toBe('Too wide. Round again.');
+    expect(saysNow(run, 'our dog')).toBe('Too wide. Round again.');
   });
 });
 
@@ -345,17 +345,17 @@ describe('the seat', () => {
 describe('what is said', () => {
   it('names the thing and whom it is for, and tells of a hit', () => {
     const run = startDrop(dropOf({ things: [thing('key'), thing('ham')], guards: [{ from: under(14, 'ham'), to: under(14, 'ham'), phase: 0 }] }));
-    expect(taskOf(run, 'Mouse')).toBe('Drop the keys into Mouse’s paws.');
+    expect(taskOf(run, 'our mouse')).toBe('Drop the keys into our mouse’s paws.');
     letGoAt(run, 4);
     wait(run, 1.2);
-    expect(saysNow(run, 'Mouse')).toBe('Caught! Mouse has the keys.');
-    expect(taskOf(run, 'Mouse')).toBe('Drop the ham on a guard’s head.');
+    expect(saysNow(run, 'our mouse')).toBe('Caught! Our mouse has the keys.');
+    expect(taskOf(run, 'our mouse')).toBe('Drop the ham on a guard’s head.');
   });
 
   it('says how it goes, then what the stick does, and then nothing', () => {
     const run = startDrop(dropOf({ friend: { x: 0, y: 0, z: 0, yaw: 0 } }));
-    const said = [1, 5, 10].map((at) => { wait(run, at - run.time); return saysNow(run, 'Dog'); });
-    expect(said).toEqual([INTRO, theStick('Dog'), undefined]);
+    const said = [1, 5, 10].map((at) => { wait(run, at - run.time); return saysNow(run, 'our dog'); });
+    expect(said).toEqual([INTRO, theStick('our dog'), undefined]);
   });
 
   it('has a verdict for however it went', () => {

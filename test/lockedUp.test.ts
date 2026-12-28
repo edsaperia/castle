@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { pathLength } from '../src/guards/navigation';
 import type { CrewName } from '../src/heist/ask';
 import { kindOf } from '../src/heist/beats';
-import { NAMES } from '../src/heist/crewNames';
 import { COUNTDOWN, goesOnWith } from '../src/heist/countdown';
 import { leastFor, LOCKED, onwardSeconds, seekLockedUp, springSeconds, withBackup, type LockedAsk, type LockedUp } from '../src/heist/lockedUp';
 import { HEIST } from '../src/heist/measures';
@@ -105,7 +104,7 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
     for (let done = 0; done <= plan.beats.length; done++) expect(crewAfter(plan, done)).toEqual(castle.plan.crew);
     expect(new Set(endOf(plan, plan.beats.length, [], 'prize', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
     const deeds = crewDeeds(plan, plan.beats.length, []);
-    expect(deeds.join(' ')).toMatch(/ let \w+ out of the dungeon/);
+    expect(deeds.join(' ')).toMatch(/ let our \w+ out of the dungeon/);
     expect(deeds.join(' ')).not.toContain('still in the dungeon');
   });
 
@@ -128,22 +127,22 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
     expect(doneWords(plan, at, names)).toMatch(/ (is|am) with (us|you again)\.$/);
     // What whoever comes is there for; of himself Fox says "me".
     const errand = (caught: CrewName) => goalOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names).words;
-    expect(errand('mouse')).toMatch(/ Bat springs Mouse from the dungeon\.$/);
-    expect(errand('fox')).toMatch(/ Bat springs me from the dungeon\.$/);
+    expect(errand('mouse')).toMatch(/ (?:the|our) bat(?: friend)? will spring (?:the|our) mouse from the dungeon\.$/);
+    expect(errand('fox')).toMatch(/ (?:the|our) bat(?: friend)? will spring me from the dungeon\.$/);
     expect(everyGoal([], [])).toEqual(expect.arrayContaining([errand('mouse'), errand('fox')]));
-    expect(everyGoal([], []).filter((line) => line.includes(`springs ${NAMES.fox}`))).toEqual([]);
+    expect(everyGoal([], []).filter((line) => /springs? old fox/.test(line))).toEqual([]);
   });
 });
 
 it('the words of it speak of the crew, as a plan does, and Fox of himself', () => {
-  expect([caughtWords('bat'), caughtWords('fox')]).toEqual(['They have Bat.', 'They have me.']);
+  expect([caughtWords('bat'), caughtWords('fox')]).toEqual(['They have our bat.', 'They have me.']);
   const act = (who: CrewName, by: 'keys' | 'lock' | 'snatch', door?: string) => kindOf('spring').act({} as NamedRoom, undefined, { who, cell: 0, by, node: 0 }, door);
-  expect(act('bat', 'lock', 'on your left')).toBe('Mouse picks the lock on Bat’s door, on your left');
-  expect(act('fox', 'lock')).toBe('Mouse picks the lock on my door');
-  expect(act('dachshund', 'snatch')).toBe('Bat flies for the keys, and then Dog’s door');
-  expect(act('fox', 'snatch')).toBe('Bat flies for the keys, and then my door');
+  expect(act('bat', 'lock', 'on your left')).toBe('our mouse picks the lock on the bat’s door, on your left');
+  expect(act('fox', 'lock')).toBe('our mouse picks the lock on my door');
+  expect(act('dachshund', 'snatch')).toBe('the bat flies for the keys, and then the dog’s door');
+  expect(act('fox', 'snatch')).toBe('the bat flies for the keys, and then my door');
   expect([act('fox', 'keys'), act('fox', 'keys', 'behind you')]).toEqual(['the keys first, and then my door', 'we have the keys. Now my door, behind you']);
-  expect(act('mouse', 'keys')).toBe('the keys first, and then Mouse’s door');
+  expect(act('mouse', 'keys')).toBe('the keys first, and then the mouse’s door');
 });
 
 it('what is kept of the slips by a beat’s number still belongs to that beat once one is put in before it', () => {

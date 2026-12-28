@@ -11,7 +11,7 @@ function laidOn(): LaidCells {
   const cells = [0, 1, 2].map((i) => ({ id: `c${i}`, x: i * 2, y: 0, z: 0, rim: [[i * 2 - 1, 1], [i * 2 + 1, 1], [i * 2 + 1, -1], [i * 2 - 1, -1]] as [number, number][] }));
   const board: CellBoard = { cells, walks: [[1], [0, 2], [1]], next: [[1], [0, 2], [1]], beyond: new Map([[0 * SIZE + 1, 2], [2 * SIZE + 1, 0]]), plates: [1], clear: [] };
   const work = { board, start: { dog: 1, crates: [0], sacks: [2] }, entry: 1, floor: 1, room: 'r', moves: 5, longer: 3, doorways: [], dogBeat: 0, forBeat: 1, forWho: 'mouse' } as unknown as DogsWork;
-  return { work, round: 1, forWho: 'Mouse', rooms: ['r'] };
+  return { work, round: 1, forWho: 'our mouse', rooms: ['r'] };
 }
 
 describe('Dog’s things, standing', () => {

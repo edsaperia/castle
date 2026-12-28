@@ -104,7 +104,7 @@ export function toppling(floor: BargeFloor, run: ToppleRun, standing?: Hall<Stan
       const now = saysNow(run);
       return { task: taskOf(run), left: `${run.rams} ${run.rams === 1 ? 'ram' : 'rams'}`, ...(now && { now }) };
     },
-    intro: 'Dog can’t break that by herself. But look at all this furniture.',
+    intro: 'Our dog can’t break that by herself. But look at all this furniture.',
     get button() { return run.isRamming ? 'Let go' : run.beside !== undefined ? 'Turn' : 'Wind up'; },
     get actions() { return againAndUndo(run); },
     act: (name) => againOrUndo(name, run),

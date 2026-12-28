@@ -41,9 +41,9 @@ export const setWheelLeft = (dressed: object, isLeft: boolean): void => {
 };
 export const isWheelLeft = (dressed: object): boolean => leftIn === dressed;
 
-/** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
 /** A drawn curtain of a sleeper's room: its two ends at the wall in the drawing's x and z, the height of the floor, and for how much longer it swings, in seconds. */
 export interface DrawnCurtain { readonly from: { readonly x: number; readonly z: number }; readonly to: { readonly x: number; readonly z: number }; readonly floor: number; swings: number }
+/** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
 export interface AsleepIn { readonly room: string; readonly own: Gaoler; /** What Fox says of them, where that is not what he says of a gaoler. */ readonly says?: SleeperSays; readonly curtains?: readonly DrawnCurtain[] }
 let others: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
 export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {

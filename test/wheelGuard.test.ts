@@ -74,12 +74,10 @@ describe('the guard in the wheel', () => {
   });
 });
 
-it('no way that a guard’s round goes by leads out by the front gate, so a shut one stops nobody on his round', () => {
-  for (const seed of [3, 5]) {
-    const { plan } = planFor(settle(castleNamed('houndsmoor')!.recipe, seed), seed, true);
-    for (const { cell, floor, edge } of plan.gates) {
-      const same = plan.openings.filter((one) => one.floor === floor && one.between.includes(cell) && one.edge.flat().every((v, i) => Math.abs(v - edge.flat()[i]) < 1e-6 || Math.abs(v - [...edge[1], ...edge[0]][i]) < 1e-6));
-      expect(same).toEqual([]);
-    }
+it.each([3, 5])('no way that a guard’s round goes by leads out by the front gate, so a shut one stops nobody on his round: Houndsmoor %i', (seed) => {
+  const { plan } = planFor(settle(castleNamed('houndsmoor')!.recipe, seed), seed, true);
+  for (const { cell, floor, edge } of plan.gates) {
+    const same = plan.openings.filter((one) => one.floor === floor && one.between.includes(cell) && one.edge.flat().every((v, i) => Math.abs(v - edge.flat()[i]) < 1e-6 || Math.abs(v - [...edge[1], ...edge[0]][i]) < 1e-6));
+    expect(same).toEqual([]);
   }
 });

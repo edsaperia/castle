@@ -52,7 +52,7 @@ export function hallStanding<View extends StandingView>({ floor, next: beyond, t
   const out = [floor.right.x * c + floor.away.x * r, -(floor.right.z * c + floor.away.z * r)] as const;
   const on = ({ square, wide, high }: OnTile): ShutWay => {
     const { x, y, z } = squareAt(floor, square);
-    return { at: [x, -z, y], out: [...out], half: (wide * TILE) / 2, high, thick: wide * TILE };
+    return { at: [x, -z, y], out: [...out], half: (wide * TILE) / 2, high, thick: wide * TILE, wants: 'dog', stuff: 'wood' };
   };
   return {
     rooms: [floor.room, ...(beyond === undefined ? [] : [beyond])],

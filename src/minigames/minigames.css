@@ -247,6 +247,7 @@ body.minigame-walks #minigame-now {
 /* One button, and a large one. What else is on the page keeps out of the way. */
 body.minigame:not(.minigame-walks) #crouch,
 body.minigame-bare #jump,
+body.minigame-done #jump,
 body.minigame:not(.minigame-walks) #look-hint,
 body.minigame #play-buttons,
 body.minigame #crosshair,
