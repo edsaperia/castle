@@ -1,6 +1,6 @@
 # Dog's tug
 
-A minigame (`src/minigames/tug/`, `?minigame=tug&round=1..5`), from the tug of war ([issue #222](https://github.com/edsaperia/castle/issues/222)): Dog and a guard on the chain of a portcullis, which is down in the doorway behind him. The chain comes out over the arch to his paw and on to her teeth, so every pace she hauls him in from the doorway lifts it. **Rough:** being tried in heists; nothing about it has been ruled on by Ed.
+A minigame (`src/minigames/tug/`, `?minigame=tug&round=1..5`), from the tug of war ([issue #222](https://github.com/edsaperia/castle/issues/222)): Dog and a guard on the chain of a portcullis, which is down in the doorway behind him. The chain comes out over the arch to his paw and on to her paws, so every pace she hauls him in from the doorway lifts it. **Rough:** being tried in heists; nothing about it has been ruled on by Ed.
 
 **The thumb** is that of all Dog's barging games ([BARGE.md](BARGE.md)), with the button alone: held, she digs in and is wound up; let go, she heaves.
 

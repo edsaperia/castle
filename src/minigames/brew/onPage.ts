@@ -41,7 +41,7 @@ export function brewing(place: BenchPlace, round: Round, seed: number): Playing 
       else run.tick(seconds, asked);
     },
     get body() {
-      return { ...stand, standing: true, vy: 0, doing: run.since !== undefined ? { play: 'sit', feels: 'delighted' as const } : { play: 'at a lock', feels: 'sly' as const } };
+      return { ...stand, standing: true, vy: 0, doing: run.since !== undefined ? { play: 'sit', seat: 0, feels: 'delighted' as const } : { play: 'at a lock', feels: 'sly' as const } };
     },
     camera,
     get says() {

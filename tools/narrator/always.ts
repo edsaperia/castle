@@ -11,7 +11,8 @@ import type { ThingKind } from '../../src/play/carry';
 import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
+import { AT_HOME } from '../../src/campaign/atHome';
+import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
 import { LEVER_LINE } from '../../src/heist/dinnerWords';
@@ -66,12 +67,14 @@ export const ALWAYS: readonly string[] = [
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
   LEVER_LINE, ...Object.values(DINNER),
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
+  // Why a castle is empty, and until when; and at half a minute left.
+  ...Object.values(AT_HOME).flatMap(({ why, soon }) => (soon ? [why, soon] : [why])), NO_TIME_LEFT,
   '60 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.', '30 seconds in hand to begin with, 20 seconds in hand to begin with, and so on.', 'The time ran out.', 'As planned.',
 ];
 
 /** What any heist may say in its first minutes, whichever castle it is: at the table, on the way in, on every way, and at its first change. */
 export const SOON: readonly string[] = [
-  ...CASTLES.flatMap(({ jobs }) => jobs), ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
+  ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), NO_TIME_LEFT, ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
   'And, the door on the left.', 'Then, the arch on the right.', beginning(undefined), ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',
 ];

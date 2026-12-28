@@ -6,6 +6,10 @@ const HAIR = 1e-6;
 
 export const STATUE_FIGURES = ['Queen', 'Knight', 'Pilgrim', 'Angel'] as const;
 export type StatueFigure = (typeof STATUE_FIGURES)[number];
+/** The design of a statue of the castle's own house: only its plinth is made with the garden, and the `houseStatues` feature draws who stands on it. */
+export const OF_THE_HOUSE = 'House';
+/** A statue's plinth is so much of its height. */
+export const PLINTH_SHARE = 0.34;
 export const PILLAR_STATES = ['Whole', 'Broken', 'Stump'] as const;
 export type PillarState = (typeof PILLAR_STATES)[number];
 export const TOPIARY_SHAPES = ['Cone', 'Ball', 'Spiral', 'Tiers', 'Bear'] as const;

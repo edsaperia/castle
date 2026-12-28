@@ -525,7 +525,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
     vault: isVaultInHeists(recipe.strongroom) ? recipe.strongroom : 'none',
-    isAsleep: recipe.asleep === 'by day',
+    isAsleep: recipe.household === 'asleep by day',
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
   const seen = recipe.overlooks ? withLookout(dealt) : dealt;

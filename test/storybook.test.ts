@@ -268,6 +268,22 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       });
     });
 
+    it('stay on a rope that swings, whichever way it faces, and its feet are left behind', () => {
+      for (const facing of [0, Math.PI / 2, 2.4, -2]) {
+        const [aheadX, aheadZ] = [-Math.sin(facing), -Math.cos(facing)];
+        const up = [aheadX * Math.SQRT1_2, Math.SQRT1_2, aheadZ * Math.SQRT1_2] as const;
+        const motion = createMotion(0, fox.habits);
+        for (let i = 0; i < 90; i++) motion.advance(at(0, 0, 0, { standing: false }), TICK, facing, { hold: { on: 'rope', up, isPulled: false } });
+        posed(motion.pose(), 0, 0, 0, facing);
+        // The rope is held over the middle of it: the paws stay there, and the hips are behind them.
+        const ahead = (on: RegExp) => { const all = corners(figure, on); return all.reduce((sum, { x, z }) => sum + (x * aheadX + z * aheadZ) / all.length, 0); };
+        const aside = (on: RegExp) => { const all = corners(figure, on); return all.reduce((sum, { x, z }) => sum + (x * aheadZ - z * aheadX) / all.length, 0); };
+        expect(Math.abs(ahead(PAWS)), `${facing}`).toBeLessThan(0.25);
+        expect(ahead(/^hips/), `${facing}`).toBeLessThan(-0.2);
+        expect(Math.abs(aside(/^hips/)), `${facing}`).toBeLessThan(0.15);
+      }
+    });
+
     it('hold what it carries out before its body, and the crossbow only when it aims', () => {
       play(90, () => ({ player: at(0, 0, 0), doing: { isCarrying: true } }), (pose, i) => {
         if (i < 89) return;
@@ -460,6 +476,17 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       }
       expect(feet('let go', 1).z).toBeGreaterThan(0.15);
     });
+  });
+
+  it('sits on a seat 0.46 m high, and on the floor when it is told that', () => {
+    // The middle of its hips: a coat or a satchel hangs lower.
+    const middle = (doing: Doing) => {
+      let found = 0;
+      play(60, () => ({ player: at(0, 0, 0), doing }), (pose, i) => { if (i === 59) found = corners(posed(pose), /^hips/).reduce((sum, { y }, _, all) => sum + y / all.length, 0); });
+      return found;
+    };
+    expect(middle({ play: 'sit' }), 'on a seat').toBeGreaterThan(0.46);
+    expect(middle({ play: 'sit' }) - middle({ play: 'sit', seat: 0 })).toBeCloseTo(0.46, 2);
   });
 
   describe('from one thing to the next', () => {

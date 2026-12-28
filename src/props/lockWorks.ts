@@ -101,4 +101,9 @@ export function smallPaw(): { bare: THREE.BufferGeometry; fur: THREE.BufferGeome
 }
 /** Its sleeve: from 0 at the wrist down to -1, to be stretched to the elbow. */
 export const sleeve = (): THREE.BufferGeometry => new THREE.CylinderGeometry(0.05, 0.082, 1, 14, 1, true).translate(0, -0.5, 0);
-export const cuff = (): THREE.BufferGeometry => new THREE.TorusGeometry(0.052, 0.015, 7, 18).rotateX(Math.PI / 2);
+/** The bracer over it at the wrist: a plate of leather that flares to the elbow and its two straps, and the pale edges of it. */
+export function bracer(): { plate: THREE.BufferGeometry; edge: THREE.BufferGeometry } {
+  const ring = (radius: number, wire: number, y: number) => new THREE.TorusGeometry(radius, wire, 6, 18).rotateX(Math.PI / 2).translate(0, y, 0);
+  const plate = [new THREE.CylinderGeometry(0.056, 0.08, 0.25, 14, 1, true).translate(0, -0.125, 0), ring(0.066, 0.011, -0.075), ring(0.073, 0.011, -0.165)];
+  return { plate: mergeGeometries(plate.map((one) => one.toNonIndexed()))!, edge: mergeGeometries([ring(0.056, 0.0075, 0), ring(0.081, 0.0085, -0.25)].map((one) => one.toNonIndexed()))! };
+}

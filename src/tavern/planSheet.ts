@@ -1,7 +1,9 @@
 // The plan on the table: a real castle's blueprint, drawn on it line by line as it is worked out.
 import * as THREE from 'three';
 import type { Blueprint } from '../castle/blueprint';
-import { drawBlueprint } from '../castle/blueprintView';
+import { drawBlueprint, WAY } from '../castle/blueprintView';
+import { drawPencil } from '../castle/drawnByHand';
+import { pencilled } from '../heist/scenes/sketch';
 import { PLAN } from './places';
 
 const WIDE = 1024;
@@ -16,6 +18,10 @@ const LAID_IN = 0.7;
 /** Drawn small and enlarged so many times, for its lines to be thick enough to be seen across a table; and the margins of the small one. */
 const LARGER = 2.3;
 const MARGINS = [40, 30] as const;
+/** The sheet's frame, once round it, a little in from its edge; and how many of its pixels a unit of the pencil's is. */
+const UNIT = 34;
+const [NEAR, FAR, DOWN] = [22, WIDE - 22, HIGH - 22].map((at) => at / UNIT);
+const FRAME = ([[[NEAR, NEAR], [FAR, NEAR]], [[FAR, NEAR], [FAR, DOWN]], [[FAR, DOWN], [NEAR, DOWN]], [[NEAR, DOWN], [NEAR, NEAR]]] as const).flatMap((side) => pencilled(side));
 
 /**
  * The sheet has room for a castle this many grid units across, 52 m, at least: a smaller one is drawn smaller on it. The
@@ -75,11 +81,13 @@ export function createPlanSheet(): PlanSheet {
     pen.stroke();
     pen.strokeStyle = 'rgb(219 233 245 / 90%)';
     pen.lineWidth = 4;
-    pen.strokeRect(22, 22, WIDE - 44, HIGH - 44);
+    // Its frame by hand too, in units of the pencil's own.
+    pen.lineCap = 'round';
+    drawPencil(pen, ([u, v]) => [u * UNIT, v * UNIT], FRAME, 1, 4, 1);
     if (blueprint) {
       pen.setTransform(LARGER, 0, 0, LARGER, 0, 0);
       // Only the ground floor's walls, for all the floors together are a tangle from across a table.
-      drawBlueprint(pen, { ...blueprint, extent: onSheet(blueprint.extent), floors: blueprint.floors.slice(0, 1) }, share, WIDE / LARGER, HIGH / LARGER, MARGINS);
+      drawBlueprint(pen, { ...blueprint, extent: onSheet(blueprint.extent), floors: blueprint.floors.slice(0, 1) }, share, WIDE / LARGER, HIGH / LARGER, MARGINS, [WAY]);
     }
     texture.needsUpdate = true;
   }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { byHand } from '../src/castle/drawnByHand';
+import { sketched } from '../src/heist/scenes/sketch';
 import { blueprintOf, timetable } from '../src/castle/blueprint';
 import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
@@ -46,5 +48,26 @@ describe('a castle’s blueprint', () => {
     expect(stages[0].from).toBe(0);
     expect(stages.at(-1)!.to).toBeCloseTo(1, 9);
     stages.slice(1).forEach(({ from }, i) => expect(from).toBe(stages[i].to));
+  });
+});
+
+it('is in pencil: the same strokes on the table, on the way down and between two scenes, and near what they are of', () => {
+  const print = PRINTS[0];
+  const own = byHand(print);
+  // The table's has only its ground floor, and more sheet round it.
+  expect(byHand({ ...print, floors: print.floors.slice(0, 1), extent: { left: -99, right: 99, low: -99, top: 99 } })).toBe(own);
+  expect(own.outline).toEqual(sketched(print.outline));
+  expect(own.floor(0)).toEqual(sketched(print.floors[0]));
+  // Every wheel is about its own stair, and not quite round.
+  const spots = own.stairs.flatMap(({ points }) => points);
+  for (const { at: [x, y], radius } of print.stairs) {
+    const mine = spots.filter(([u, v]) => Math.hypot(u - x, v - y) < radius * 1.3).map(([u, v]) => Math.hypot(u - x, v - y) / radius);
+    expect(mine.length).toBeGreaterThan(20);
+    expect(new Set(mine.map((far) => far.toFixed(3))).size).toBeGreaterThan(10);
+  }
+  // A way strays from the ruled line, and still ends where it ends.
+  own.paths.forEach((path, i) => {
+    expect(path.length).toBeGreaterThan(print.paths[i].length);
+    path.at(-1)!.forEach((one, k) => expect(one).toBeCloseTo(print.paths[i].at(-1)![k]));
   });
 });

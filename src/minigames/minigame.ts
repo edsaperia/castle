@@ -54,12 +54,14 @@ export interface Playing {
   readonly intro?: string;
   /** What Fox says aloud as it begins, in a heist, if not that: where the page tells the hands what to do, or has it already as the task. */
   readonly told?: string;
-  /** What the button does now. Empty for one that has no use for it. */
+  /** What the button does now. Empty while there is nothing for it to do: then the scene only plays, unless it `isSteered`, and the page puts its controls away (onlyPlays.ts). */
   readonly button: string;
-  /** All is done, and it is only shown: the button and its own buttons are put away, for they would do nothing (#466). */
+  /** All is done, and it is only shown: all its controls are put away, for they would do nothing (#466). */
   readonly isDone?: boolean;
   /** The stick points something in it, so the push of one who was walking as it began is not heard until it is let go. */
   readonly isPointed?: true;
+  /** It has no button, and is walked with the stick, crouched too. */
+  readonly isSteered?: true;
   /** It is walked, crouched too, and has a button besides. */
   readonly walksToo?: true;
   /**
