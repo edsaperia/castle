@@ -353,6 +353,7 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 - **It can always be filled**, for the pieces are cut from the hollow itself: squares join their neighbours until there are few enough parts, and then half a square here and there goes over to the part beside it, which gives the slanting sides. A cut is only taken if no two pieces are the same and there are one or two ways to fill the hollow, every way counted.
 - **The door** is one of the castle's own that stands open between two rooms. It is drawn shut, and swings to exactly where the castle has it, so what Mouse opens stays open with nothing to remember. `lockedDoors(dressed, level)` lists them, with the room each opens **into** and the one **before** it, where Mouse stands. Held (`play.hold`), it is drawn shut, nobody can walk through it, and it waits.
 - **A dungeon's cells** come first where a castle has one: `lockedCells(dungeon, level)`. That door is the dungeon's own (`cell.door`), and Mouse's lock opens it. `?minigame=fit&cell` asks for one.
+- **The long shot** is put together on the lock's rules, with its own puzzle and drawing (`src/minigames/fit/crossbow/`, [LONG_SHOT.md](LONG_SHOT.md), *Putting it together*). `?minigame=fit&crossbow` asks for it.
 
 | File | |
 |---|---|

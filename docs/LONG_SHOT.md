@@ -20,6 +20,18 @@ Ed, 2026-12-27, on #276: "Yes. All of those ideas are great." A great crossbow w
 
 `src/tavern/smuggled.ts` stands the five about a tavern beforehand, in its own light, where a sharp player may see them and nobody says a word. They are first in the harbour, which is told before Goosemere: skis in a harbour tavern are the joke and the clue. Each tavern that has them has its own places for them, clear of what its picture shows there (`SMUGGLED`). The inn, the lodge and the hotel are to have them too, never in the same places, and in the lodge the skis are among other skis.
 
+## Putting it together
+
+Mouse puts it together on the lock's own rules (`src/minigames/fit/fit.ts`, [MINIGAMES.md](MINIGAMES.md), *The lock*): *pick up, turn, put in*, with nothing of the lock's rules changed. `src/minigames/fit/crossbow/` has the rest:
+
+| File | |
+|---|---|
+| `puzzle.ts` | One hand-made puzzle. The lute lies on its back, neck towards Fox; its straps hold three places, chalked round: the **skis** across the belly (nine squares, slanted at the tips), the **coil of line** by the pegs (a diamond), and the **bottle** beside the neck (a square and a half). Each fits only its own place, but the bottle laid sideways fits in the skis' row, and spoils it, as a lock's piece may. They lie on the tray as they were carried: the skis upright (one tap), the bottle with its neck away (two), the coil any way. It is played as the lock's round 2 whatever the heist's round, so the pieces turn and its par is 36 s. |
+| `view.ts` | Seen from straight above: Dog's tarpaulin, the lute, the chalk and the three props as they are. When all three are home the crossbow is whole (`longShotShape(0, 3)`) and **Fox puts the umbrella in** along the neck, as the lock's bolt goes back. One square is 0.19 m on the roof. |
+| `onPage.ts` | The eye from behind Mouse's shoulder to straight over the lute, which stays there until the umbrella is in; Fox, who comes in from beside Mouse to behind the neck; and the words. |
+
+`?minigame=fit&crossbow` plays it by itself, on clear floor in a room (1.8 m round its middle, or 1.2 m, or 0.8 m in a castle of small rooms), until a heist asks for it on a roof.
+
 ## Still to come
 
-Putting it together is Mouse's game of *pick up, turn, put in*. The shot and the ride with the bolt are Fox's builder's. The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips.
+The roof at Bearbridge, with the shot and the ride, with Fox's builder. Dog winds it with a turn of the pegs (*wind up, let go*). The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips. The inn, the lodge and the hotel have the five too, in other places.

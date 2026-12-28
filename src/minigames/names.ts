@@ -40,3 +40,6 @@ export function askedFor(search: string): AskedFor | undefined {
 
 /** Whether the lock is asked for on a cell's door (`?minigame=fit&cell`), for which the castle has to have a dungeon, as one built round a heist does. */
 export const asksForCell = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('cell');
+
+/** Whether the lock's rules are asked for on the long shot's pieces instead (`?minigame=fit&crossbow`, #276): Mouse puts the great crossbow together. */
+export const asksForCrossbow = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('crossbow');

@@ -96,6 +96,9 @@ export function skisShape(): THREE.BufferGeometry {
   return joined(parts);
 }
 
+/** The pair of skis lying flat side by side along x, as they are carried, their tips at +x. Their middle is at the origin. */
+export const skisSideBySide = (): THREE.BufferGeometry => joined([-1, 1].map((side) => oneSki().rotateY(-Math.PI / 2).translate(0, 0, metres(side * 0.05))));
+
 // --- The lute: the stock ---
 
 /** A lute lying on its back, its belly towards +y, its neck along +z and its pegbox bent back at the end. Its belly's middle is at the origin. */
@@ -123,6 +126,9 @@ function luteParts(): THREE.BufferGeometry[] {
   for (let k = 0; k < 6; k++) parts.push(rod(at(-0.025 + k * 0.01, 0.012, -0.13), at(-0.012 + k * 0.005, 0.022, 0.56), 0.0012, GUT, 3));
   return parts;
 }
+
+/** The lute lying on its back, belly up, its neck along +z: as it lies to be put together. */
+export const luteOnItsBack = (): THREE.BufferGeometry => joined(luteParts());
 
 /** The lute as it stands propped in a corner of the tavern: upright on the end of its bowl, its neck up, its belly forward. */
 export const luteShape = (): THREE.BufferGeometry => joined(luteParts()).rotateX(Math.PI / 2).rotateZ(Math.PI).rotateX(-0.18).translate(0, metres(0.26), metres(0.1));
@@ -169,6 +175,9 @@ function umbrellaUp(): THREE.BufferGeometry {
   ]);
 }
 
+/** The umbrella as the bolt, furled along the lute's neck: its crook at the nut, its ferrule out past the bow. */
+export const umbrellaInStock = (drawn = 1): THREE.BufferGeometry => umbrellaUp().rotateX(Math.PI / 2).translate(0, metres(0.075), nutAt(drawn).z - metres(0.86));
+
 /** The umbrella as it leans by the door, ferrule down. */
 export const umbrellaShape = (): THREE.BufferGeometry => umbrellaUp().rotateZ(0.08);
 
@@ -176,6 +185,8 @@ export const umbrellaShape = (): THREE.BufferGeometry => umbrellaUp().rotateZ(0.
 
 /** Where the string is drawn back to on the neck, and how far apart the ski tips are, in metres. */
 const NUT = 0.3;
+/** Where the string is drawn back to, from the bow at 0 to the nut at 1. */
+const nutAt = (drawn: number) => at(0, 0.06, -0.24 + (NUT + 0.24) * drawn);
 
 /**
  * The great crossbow, put together from those five shapes, pointing along -z with the middle of the lute's belly at the
@@ -203,7 +214,7 @@ export function longShotShape(drawn = 1, stage: number = LONG_SHOT_STAGES.length
   for (const side of [-1, 1]) parts.push(rod(at(side * 0.05, -0.08, -0.12), at(side * 0.4, -0.75, -0.45), 0.011, POLE));
   // The string: from each ski's tip back to the nut on the neck, with a peg still clipped on near each tip. Before it is
   // strung, the skis lie straight.
-  const nut = at(0, 0.06, -0.24 + (NUT + 0.24) * drawn);
+  const nut = nutAt(drawn);
   if (!has('line')) return joined(parts);
   for (const side of [-1, 1]) {
     // The string is tied just short of the tip, where the ski begins to curl.
@@ -217,7 +228,7 @@ export function longShotShape(drawn = 1, stage: number = LONG_SHOT_STAGES.length
   for (const z of [0.18, 0.36]) parts.push(slat(at(0.02, 0.06, z), at(0.12, 0.06, z), 0.02, 0.012, LEATHER));
   if (!has('umbrella')) return joined(parts);
   // The bolt: the umbrella furled along the neck, its crook at the nut and its ferrule out past the bow.
-  parts.push(umbrellaUp().rotateX(Math.PI / 2).translate(0, metres(0.075), nut.z - metres(0.86)));
+  parts.push(umbrellaInStock(drawn));
   return joined(parts);
 }
 

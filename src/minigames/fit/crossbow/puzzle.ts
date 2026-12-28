@@ -2,8 +2,8 @@
 // parapet, neck towards Fox, and its straps hold three places, for the skis across its belly, the coil of line by the
 // pegs and the bottle beside the neck. Mouse puts those three in; when it is full, Fox puts the umbrella in along the
 // neck, where the lock has its bolt. One hand-made `Puzzle`, which `startFit` plays as it plays any lock. Plain data.
-import type { Round } from '../frame';
-import { shapeOf, turnedOnce, type FitPiece, type Place, type Puzzle, type Shape } from './cut';
+import type { Round } from '../../frame';
+import { shapeOf, turnedOnce, type FitPiece, type Place, type Puzzle, type Shape } from '../cut';
 
 /** One of the lute's squares is so many metres across, on the parapet: the skis, 1.7 m, are nine of them. */
 export const CROSSBOW_SQUARE = 0.19;
@@ -19,7 +19,7 @@ const PLACES = [
   '·········',
   '·········',
   '··◢◣·█···', // the coil of line by the pegs, and the bottle beside the neck
-  '··◥◤·◢···',
+  '··◥◤·◥···',
 ] as const;
 
 /** Where the lute's belly and neck lie, in the same squares, for its drawing. */
@@ -30,8 +30,8 @@ const PIECES: readonly { readonly name: CrossbowPiece; readonly rows: readonly s
   // Upright, as they leant by the harbour's door: one tap lays them across.
   { name: 'skis', rows: ['◢███████◣'], home: { x: 0, y: 5 }, lies: 3 },
   { name: 'line', rows: ['◢◣', '◥◤'], home: { x: 2, y: 0 }, lies: 0 },
-  // Neck down: two taps.
-  { name: 'bottle', rows: ['█', '◢'], home: { x: 5, y: 0 }, lies: 2 },
+  // Neck away from Fox, as it stood on the table: two taps.
+  { name: 'bottle', rows: ['█', '◥'], home: { x: 5, y: 0 }, lies: 2 },
 ];
 
 export type CrossbowPiece = 'skis' | 'line' | 'bottle';

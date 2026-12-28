@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { covers, isRoomFor, quartersOf, waysToFill } from '../src/minigames/fit/cut';
-import { CROSSBOW_PIECES, crossbowPuzzle, LUTE_ON_GRID } from '../src/minigames/fit/crossbow';
+import { covers, isRoomFor, outlineOf, quartersOf, waysToFill } from '../src/minigames/fit/cut';
+import { CROSSBOW_PIECES, crossbowPuzzle, LUTE_ON_GRID } from '../src/minigames/fit/crossbow/puzzle';
 import { startFit } from '../src/minigames/fit/fit';
 import { FIT, HELP, OPENS } from '../src/minigames/fit/measures';
 import { NOTHING_ASKED } from '../src/minigames/frame';
@@ -19,6 +19,11 @@ describe('the long shot put together, on the lock’s rules', () => {
     // square and a half.
     expect(puzzle.pieces.map(({ area }) => area)).toEqual([8, 2, 1.5]);
     expect(puzzle.hollow.quarters.length / 4).toBe(11.5);
+  });
+
+  it('has a line round it that metal could follow, touching itself at no corner, for the chalk to be drawn', () => {
+    expect(outlineOf(puzzle.hollow)).toBeDefined();
+    for (const { turned } of puzzle.pieces) expect(outlineOf(turned[0])).toBeDefined();
   });
 
   it('has one way to fill it, with each piece in its own place', () => {
@@ -51,7 +56,7 @@ describe('the long shot put together, on the lock’s rules', () => {
     });
   });
 
-  it('gives the pieces as they were carried: the skis upright, one tap; the bottle neck down, two; the line any way', () => {
+  it('gives the pieces as they were carried: the skis upright, one tap; the bottle neck away, two; the line any way', () => {
     const taps = puzzle.pieces.map(({ turn }) => (4 - turn) % 4);
     expect(taps).toEqual([1, 0, 2]);
     expect(puzzle.pieces[0].turned[puzzle.pieces[0].turn].high).toBe(9);
