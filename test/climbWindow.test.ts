@@ -2,9 +2,11 @@
 // and the climb to it.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
 import { isBeforeClimb } from '../src/castle/climbWindow';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { piersUnder } from '../src/castle/piersUnder';
 import { standingUp } from '../src/castle/buttresses';
 import { Sightlines } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
@@ -39,7 +41,7 @@ describe('the open window of a heist’s castle', () => {
   beforeAll(() => { climb = climbToWindow({ dressed, level }, 1, SEED)!; });
 
   it('is one, high up, over two storeys or more of wall with open air before them', () => {
-    const open = dressed.windows.filter(({ isOpen }) => isOpen);
+    const open = dressed.windows.filter(({ isOpen }) => isOpen === 'climb');
     const { room, cell, side, floor, wall } = dressed.climbTo!;
     expect(open).toHaveLength(1);
     expect(open[0]).toMatchObject({ room, cell, side, floor });
@@ -53,7 +55,7 @@ describe('the open window of a heist’s castle', () => {
 
   it('is seen through both ways, where another window is not', () => {
     const { climbTo, storeys, windows } = dressed;
-    const open = windows.filter(({ isOpen }) => isOpen);
+    const open = windows.filter(({ isOpen }) => isOpen === 'climb');
     const outside = [...before(dressed, 2), open[0].foot, open[0].foot + 0.5] as const;
     const [x, y] = storeys.cells.get(climbTo!.cell)!.centre;
     const inside = [x, y, (climbTo!.floor - 1) * 2] as const;
@@ -65,7 +67,7 @@ describe('the open window of a heist’s castle', () => {
   it('lets nobody who walks in its room fall out of it', () => {
     const [x, y] = before(dressed, -0.6);
     const [ox, oy] = before(dressed, 0.4);
-    const { foot } = dressed.windows.find(({ isOpen }) => isOpen)!;
+    const { foot } = dressed.windows.find(({ isOpen }) => isOpen === 'climb')!;
     expect(level.cast!(x, foot + 0.4, -y, ox - x, 0, y - oy, 1)).toBeDefined();
   });
 
@@ -144,6 +146,25 @@ describe('the wall under the open window', () => {
   });
 });
 
+// These had a bridge's piers right before the wall under their window. In castle 14 and Foxhall's 16 it could not be climbed
+// at all, and Fox went in over the outer wall: in Foxhall 286 m from his first stop.
+describe.each([['castle', 14], ['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
+  let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
+  beforeAll(() => { planned = planFor(settle(castleNamed(id)?.recipe ?? {}, seed), seed, true); });
+  beforeAll(() => { dressed = dressCastle(planned.plan); });
+
+  it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {
+    const { from, to, low } = dressed.climbTo!.wall;
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [ax, ay] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    const piers = [...piersUnder(dressed.storeys, dressed.storeys.plan.rooms.filter(({ kind }) => kind === 'bridge'))].map(({ at: [x, y], floor }) => ({ floor, along: (x - from[0]) * ax + (y - from[1]) * ay, out: (x - from[0]) * ay - (y - from[1]) * ax }));
+    expect(piers.length).toBeGreaterThan(0);
+    expect(piers.filter(({ floor, along, out }) => floor * 2 > low && along > 0 && along < long && out > 0 && out < 1.8)).toEqual([]);
+    const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
+  });
+});
+
 describe('a castle with no heist', () => {
   let plan: FloorPlan;
   beforeAll(() => { plan = planFor(settle({}, SEED), SEED).plan; });
@@ -152,6 +173,6 @@ describe('a castle with no heist', () => {
   it('has no open window', () => {
     const { climbTo, windows } = dressed;
     expect(climbTo).toBeUndefined();
-    expect(windows.some(({ isOpen }) => isOpen)).toBe(false);
+    expect(windows.some(({ isOpen }) => isOpen === 'climb')).toBe(false);
   });
 });

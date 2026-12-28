@@ -54,14 +54,14 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const first = { x: x + 0.75 * Math.cos(start + (round * Math.PI) / 4), y: y + 0.75 * Math.sin(start + (round * Math.PI) / 4) };
       for (const turn of TURNS) {
         const words = lineOn(segments, at, spot, turn, ground);
-        const [, begin, way, winds] = words.match(/ The steps begin (straight ahead|on your left|on your right|behind you), and wind (up|down) to the (left|right)\.$/) ?? [];
+        const [, begin, way, winds] = words.match(/ The steps begin (straight ahead|on the left|on the right|behind us), and wind (up|down) to the (left|right)\.$/) ?? [];
         expect(way, words).toBe(isUp ? 'up' : 'down');
         // Walked anticlockwise, seen from above, one goes round to the left.
         expect(winds, words).toBe(round > 0 ? 'left' : 'right');
         const off = bearing(spot, turn, first);
         if (begin === 'straight ahead') expect(Math.abs(off), words).toBeLessThan(0.8);
-        else if (begin === 'behind you') expect(Math.abs(off), words).toBeGreaterThan(2.2);
-        else expect(Math.sign(off), words).toBe(begin === 'on your left' ? 1 : -1);
+        else if (begin === 'behind us') expect(Math.abs(off), words).toBeGreaterThan(2.2);
+        else expect(Math.sign(off), words).toBe(begin === 'on the left' ? 1 : -1);
       }
     }
   });
@@ -71,9 +71,9 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const isUp = segment.out > segment.floor;
       const ground = (segment.floor - 1) * 2;
       const sign = isUp ? 1 : -1;
-      expect(lineOn(segments, at, { x: 0, y: 0 }, 0, ground + sign * 0.6)).toMatch(new RegExp(`^Keep going ${isUp ? 'up' : 'down'}, round to the ${isUp ? 'left' : 'right'}: `));
+      expect(lineOn(segments, at, { x: 0, y: 0 }, 0, ground + sign * 0.6)).toMatch(new RegExp(`^On ${isUp ? 'up' : 'down'}, round to the ${isUp ? 'left' : 'right'}: `));
       const words = lineOn(segments, at, { x: 0, y: 0 }, 0, (segment.out - 1) * 2 - sign * 0.7);
-      const [, side] = words.match(/^Nearly there: off at the next landing, on the .* floor, by the door on your (left|right) as you come to it\.$/) ?? [];
+      const [, side] = words.match(/^The next landing is ours, on the .* floor, by the door on the (left|right) as we come to it\.$/) ?? [];
       // As the way itself is walked: the last of the stair's places before the door it leaves by, and that door.
       const own = route.path.map((id, k) => ({ id, k })).filter(({ id }) => graph.room[id] === segment.room);
       const [before, last] = own.slice(-2).map(({ id }) => ({ x: graph.x[id], y: graph.y[id] }));
@@ -185,13 +185,13 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     if (seed === 5) expect(alike).toBeGreaterThan(0);
   });
 
-  it('never say “Go right to the end”, which was read as all the way on', () => {
+  it('never say “Right to the end”, which was read as all the way on', () => {
     let far = 0;
     for (const { room, floor, exits, spot } of stands()) {
       for (const exit of exits.slice(0, 5)) for (const turn of TURNS.filter((_, i) => i % 4 === 0)) {
         const { words } = wayOut(guide, { room, floor }, spot, turn, exit.to, exit);
-        expect(words).not.toMatch(/(Go left|Go right|Turn round) to the end/);
-        if (/to the end/.test(words)) { far++; expect(words).toMatch(/(Straight on|Turn (left|right|round) and go) to the end, then (left|right)( and round the next corner)?: /); }
+        expect(words).not.toMatch(/\b(Left|Right|Back the other way) to the end/);
+        if (/to the end/.test(words)) { far++; expect(words).toMatch(/(Straight on to the end|(Left|Right), and on to the end|Back the other way, to the end), then (left|right)( and round the next corner)?: /); }
       }
     }
     if (seed === 102) expect(far).toBeGreaterThan(0);

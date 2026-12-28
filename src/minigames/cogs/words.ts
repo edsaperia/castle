@@ -3,7 +3,7 @@ import type { MinigameResult } from '../frame';
 import type { CogsRun } from './cogs';
 import type { Works } from './works';
 
-export const INTRO = 'It has stopped, Mouse. So start it.';
+export const INTRO = 'It has stopped. So Mouse starts it.';
 export const INTRO_FOR_GRILLE = 'That grille goes up by clockwork.';
 export const TASK = 'Turn the gold wheel as shown.';
 export const TASK_FOR_TWO = 'Turn both gold wheels as shown.';

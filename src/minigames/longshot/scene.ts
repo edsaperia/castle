@@ -1,38 +1,27 @@
 // The long shot as one scene (#276, docs/LONG_SHOT.md): on a roof over the river, Mouse puts the crossbow together, and
 // then, with no plan between, Fox shoots from the edge along the line a rope can take across, at a lantern post on the
-// far side. The umbrella opens there, and the line it carried is left as a rope of the castle's (`src/ropes/`), the
-// same that `ropeAcross` found, but for its far end, which is where the bolt holds. Plain data, but for what the two
-// parts draw.
+// far side, 35 m to 70 m off. The umbrella opens there, and the line it carried is left as a rope of the castle's
+// (`src/ropes/`), the very one that `ropeAcross` found, tied where the bolt holds. Plain data, but for what the two parts
+// draw.
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Strung } from '../../ropes/stringing';
-import { metres } from '../../scale';
 import { puttingTogether } from '../fit/crossbow/onPage';
-import { findLongShotRoof, type LongShotRoof } from '../fit/crossbow/roof';
+import { findLongShotRoof, harderFor, TIED, type LongShotRoof } from '../fit/crossbow/roof';
 import type { MinigameResult, Round } from '../frame';
 import type { Friend, Playing } from '../minigame';
-import { POST } from './measures';
 import type { LongRun } from './longshot';
 import { play } from './onPage';
 import type { Range } from './place';
 
-/** The post stands where the rope found its far end; its board's middle is so far under its top, as on the battlements. */
-const BOARD_UNDER_TOP = metres(0.7);
-
-/** Where Fox shoots from and at, on the roof: at the edge, and at a post on the rope's far end. */
+/** Where Fox shoots from and at, on the roof: at the edge, and at the board of a post where the rope is tied on the far side. */
 export function rangeOn(roof: LongShotRoof, round: Round, seed: number): Range {
-  const { rope, shoots } = roof;
+  const { rope, shoots, long } = roof;
   const far = [...rope.ends].map(({ at }) => at).sort((a, b) => Math.hypot(b.x - shoots.x, b.z - shoots.z) - Math.hypot(a.x - shoots.x, a.z - shoots.z))[0];
-  const ground = far.y - metres(0.08);
-  return { round, seed, room: roof.place.room, feet: shoots, mark: { x: far.x, y: ground + POST.high - BOARD_UNDER_TOP, z: far.z }, ground };
+  return { round, seed, room: roof.place.room, feet: shoots, mark: far, ground: far.y - TIED, harder: harderFor(long) };
 }
 
-/** The rope the umbrella leaves: from our edge to where it holds on the post, the higher end first. */
-export function ropeLeft(roof: LongShotRoof, range: Range): Strung {
-  const { rope, shoots } = roof;
-  const ours = [...rope.ends].sort((a, b) => Math.hypot(a.at.x - shoots.x, a.at.z - shoots.z) - Math.hypot(b.at.x - shoots.x, b.at.z - shoots.z))[0];
-  const held = { at: range.mark, by: 'hook' as const };
-  return { ends: ours.at.y >= held.at.y ? [ours, held] : [held, ours], ...(rope.stands && { stands: rope.stands }) };
-}
+/** The rope the umbrella leaves: the very one that was found, from our edge to where it is tied on the post. */
+export const ropeLeft = (roof: LongShotRoof): Strung => roof.rope;
 
 /** Both parts' results as one: their seconds, par, slips and clean moves added, and how well, as the mean of the two. */
 export function bothOf(first: MinigameResult, second: MinigameResult): MinigameResult {
@@ -75,7 +64,7 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
       // Across, the umbrella opens and holds: the line is a rope from then on.
       const flown = shot.run.flown;
       if (!isLeft && flown?.isHit && flown.since !== undefined) {
-        castle.ropes.leave(ropeLeft(roof, range));
+        castle.ropes.leave(ropeLeft(roof));
         isLeft = true;
       }
     },

@@ -5,6 +5,8 @@ import type { GlideKind, GlideRun } from './glide';
 
 export const TASK = 'Down through the rings, and in at the window.';
 export const INTRO = 'Follow the fireflies. Keep the bright spot in the middle of each ring.';
+/** And what Fox says of it meanwhile. */
+export const TOLD = 'Bat follows the fireflies, through the middle of every ring.';
 
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.8;

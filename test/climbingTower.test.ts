@@ -181,7 +181,7 @@ describe('the climbing tower', () => {
     beforeAll(() => { climb = climbToWindow({ dressed, level }, 1, 2)!; });
 
     it('has 9 m from the ground to its open window, and stands a storey over it', () => {
-      const open = dressed.windows.filter(({ isOpen }) => isOpen);
+      const open = dressed.windows.filter(({ isOpen }) => isOpen === 'climb');
       expect(open).toHaveLength(1);
       expect(open[0].foot * 2).toBeGreaterThan(8);
       expect(open[0].foot * 2).toBeLessThan(10);

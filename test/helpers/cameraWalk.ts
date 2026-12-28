@@ -2,6 +2,7 @@
 // far down it looks, how much of what is straight ahead it hides, and how fast it turns and slides (#201). Plain numbers,
 // for the tests and for the figures in the pull request.
 import { leavesBetween } from '../../src/castle/seeThrough';
+import { spiralUnder } from '../../src/player/winding';
 import type { NavGraph } from '../../src/guards/navigation';
 import type { FollowCamera, FollowView } from '../../src/player/followCamera';
 import type { Level } from '../../src/player/level';
@@ -36,7 +37,7 @@ export interface Picture {
   /** Metres the camera is to the right of the player's line, and whether this is under a roof. */
   readonly aside: number;
   readonly isRoofed: boolean;
-  /** Whether the player is on the way down a stair, where it may look further down. */
+  /** Whether the player is on the way down a stair, or anywhere on a spiral one, where it may look further down. */
   readonly isDownhill?: boolean;
   /** Whether a wall is close behind: under a roof, with less than 1.9 m clear on the usual line out behind the shoulder. */
   readonly isTight: boolean;
@@ -156,7 +157,7 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
       const seen = camera.follow(eye, TICK);
       const shown = measure(level, eye, seen);
       heights.push(y);
-      const isDownhill = heights.slice(-Math.round(2 / PACE / TICK)).some((one) => one - y > 0.1);
+      const isDownhill = heights.slice(-Math.round(2 / PACE / TICK)).some((one) => one - y > 0.1) || spiralUnder(level, { x, y, z }) !== undefined;
       const now = { look: seen.yaw, pitch: seen.pitch, ox: seen.x - x, oy: seen.y - eye.y, oz: seen.z - z, yaw };
       const turned = before ? Math.hypot(Math.atan2(Math.sin(now.look - before.look - (now.yaw - before.yaw)), Math.cos(now.look - before.look - (now.yaw - before.yaw))), now.pitch - before.pitch) : 0;
       // The slide about the player: how its offset moves, less what the player's own turning swings it by.

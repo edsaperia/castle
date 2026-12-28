@@ -46,7 +46,9 @@ export const placeOf = ({ from, way, pull }: Pick<Flown, 'from' | 'way' | 'pull'
 
 export function startLongShot(range: Range): LongRun {
   const { round, feet, mark, seed } = range;
-  const own = LONG[round];
+  // Nearer than it should be, it blows harder and the board is smaller, by the same share.
+  const harder = range.harder ?? 1;
+  const own = { ...LONG[round], board: LONG[round].board / harder };
   const eye: Vec = vec(feet.x, feet.y + SHOULDER, feet.z);
   const par = parOf(range);
   const to = sub(mark, eye);
@@ -78,7 +80,7 @@ export function startLongShot(range: Range): LongRun {
   const wayNow = () => { const now = pointing(); return lookWay(now.yaw, now.pitch); };
   /** To the right of the way to the post, on the level. */
   const right = unit(vec(-to.z, 0, to.x));
-  const pullNow = () => scale(right, windAt(clock) * WIND_PULLS);
+  const pullNow = () => scale(right, windAt(clock) * WIND_PULLS * harder);
 
   function turn(seconds: number, { right: aside, up, turnLeft = 0, turnUp = 0 }: Asked) {
     const push = Math.hypot(aside, up);
