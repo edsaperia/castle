@@ -31,6 +31,8 @@ One that goes over comes apart, each piece in its own time (the armour's helmet 
 | 2 | 18 cm | 12 m | 50% | 1.2 m | 1.1 m |
 | 3 and later | 13 cm | 10 m | 70% | 1.1 m | 1 m |
 
+A castle has 40 of them indoors and 14 under the sky. **The last walks are not left empty** (`NONE_FOR`): the first walks of a long heist had taken all 40, and Bat's walk with the key at Foxhall went 140 m by nothing. So a way that has gone by none for 40 m has another past the 40, wherever one can stand.
+
 *Hard* takes each round's from the next row, and *Easy* from the one before. They come nearer more than they grow in number, for what bounds them is how many places will do.
 
 - **Room left** is between the thing and the body of somebody who walks the middle of **any** way through the castle, not only the heist's. So whoever keeps to the middle never touches one.
