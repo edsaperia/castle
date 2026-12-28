@@ -79,6 +79,7 @@ import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
 import { CLOCK_BELLS } from './machines/clock';
 import { createMachineEars } from './machines/ears';
+import { moveCarriers } from './castle/machines/lift';
 import { machinesInPlay } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
@@ -834,6 +835,7 @@ function walkAndDraw(now: number) {
     const isInMinigame = !isClimbing && !scenes.isPlaying && minigames.isPlaying;
     const flier = isInMinigame ? minigames.playing?.who : undefined;
     if (flier && fox.animal.name !== flier) fox.become(animalNamed(flier));
+    if (castle) moveCarriers(castle.dressed, walk.player, seconds);
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
     else if (scenes.isPlaying) scenes.advance(shown, () => walk!);
     else if (!isClimbing) abilities.advance(walk, seconds, wish);

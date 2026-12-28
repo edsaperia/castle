@@ -7,6 +7,7 @@ import { chain } from '../../props/chain';
 import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, weight } from '../../props/machineParts';
 import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
 import { metres } from '../../scale';
+import { liftCage } from '../../props/liftCage';
 import { portcullis } from '../../props/doors';
 import { drawbridge } from '../../props/drawbridge';
 import { fitPortcullis } from '../../doorFitting';
@@ -15,6 +16,8 @@ import type { CastleMaterials } from '../castleMaterials';
 import { DECK } from '../entranceStone';
 import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
+import { LIFT, weightAt } from './lift';
+import { entersAt, liftPlaceOf } from './liftPlace';
 
 export interface DrawnPart {
   /** About the part's own middle, its axle along z where its `yaw` is 0. */
@@ -112,6 +115,11 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     const { library } = materials;
     const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''];
     if (wet) return wet(part, materials);
+    if (part.what === 'lift') {
+      const enters = entersAt(liftPlaceOf(plan)!);
+      const cage = liftCage(library, { half: part.size, enters, rises: part.reach!, over: part.to!.y - part.at.y, weight: { side: weightAt(enters), far: LIFT.hangs }, wheel: LIFT.wheel });
+      return { object: cage.object, show: cage.show };
+    }
     if (part.what === 'drawbridge') {
       const { halfWidth, arch } = bridgeOf(plan);
       return drawbridge(library, { halfWidth, long: part.size, deck: DECK, chains: { aside: arch.half + 0.12, high: arch.top + 0.13 } });
