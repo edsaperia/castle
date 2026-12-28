@@ -1689,10 +1689,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const beat = plan?.beats[i];
       if (!beat || !graph) return undefined;
       const end = beat.route.path.at(-1)!;
-      // Somebody is let out by the keys, and then at their door.
+      // Somebody is let out by the keys, and then at their door; Mouse goes to the door at once, for its lock.
       const [dungeon, { friend }] = [castle?.dungeon, beat];
       if (friend && dungeon) {
-        const [{ x, z, yaw }, far] = dungeon.keys.isTaken ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
+        const [{ x, z, yaw }, far] = dungeon.keys.isTaken || (isPlayed(friend) && friend.by === 'lock') ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
         return { x: x - Math.sin(yaw) * far, y: dungeon.cells[friend.cell].door.y, z: z - Math.cos(yaw) * far };
       }
       const y = Number.isNaN(graph.height[end]) ? (graph.floor[end] - 1) * 2 : graph.height[end];
