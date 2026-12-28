@@ -8,12 +8,12 @@ Ed, 2026-12-27: "Can you set a builder to make models for a cute mouse, a cute b
 
 | | Fox | Mouse | Bat | Dachshund |
 |---|---|---|---|---|
-| Stands (ears) | 1.88 m | 1.20 m | 1.34 m | 1.31 m |
-| Known by | a blue-black hood edged in gold with his ears through it, a half smile under half-shut lids, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep dark brown hood and a long cloak, one brow up, flasks across her chest, a lantern at her belt, keys on her tail | as he was first drawn, for now: ears like sails, a mask, a ruff, and a cloak that opens into wings | black and tan, level tan brows, ears that hang beside her face, a torn red scarf, dark oxblood leather, bandaged forearms, a great buckle; long body on very short legs |
-| Clothes | five outfits each, from rags to banded mail: see *Outfits* | as the fox | his own, and rags | as the fox |
-| Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
-| A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.72 m |
-| Triangles, in the leather | 6,802 (the plain fox 2,075) | 6,285 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | 5,657 (the plain dachshund about 2,950) |
+| Stands (ears) | 1.88 m | 1.20 m | 1.67 m | 1.31 m |
+| Known by | a blue-black hood edged in gold with his ears through it, a half smile under half-shut lids, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep dark brown hood and a long cloak, one brow up, flasks across her chest, a lantern at her belt, keys on her tail | a lanky youth with a fruit bat's head and great sleepy amber eyes; a fringe that falls out from under his plum hood, a ruff of his own fur, a coil of rope across him, a wine-red sash with a hook, baggy trousers and bare clawed feet; wings on his back that hang like a cloak | black and tan, level tan brows, ears that hang beside her face, a torn red scarf, dark oxblood leather, bandaged forearms, a great buckle; long body on very short legs |
+| Clothes | five outfits each, from rags to banded mail: see *Outfits* | as the fox | as the fox | as the fox |
+| Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | has a hand on his hip; turns one ear; stretches, arms, wings and all | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
+| A stride, walking | 0.92 m | 0.52 m | 0.90 m | 0.72 m |
+| Triangles, in the leather | 6,802 (the plain fox 2,075) | 6,285 (the plain mouse about 2,800) | 6,993 (the plain bat about 2,750) | 5,657 (the plain dachshund about 2,950) |
 
 The mouse, the bat and the dachshund have bigger heads for their size than the fox. None of them has a crossbow, so with the prototypes' one raised they point with a paw.
 
@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have bigger heads for their size than the f
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB), `bat.glb` (341 KB) and `dachshund.glb` (477 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 2,500 to 6,800 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB), `bat.glb` (531 KB) and `dachshund.glb` (477 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 5,700 to 7,000 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.53 m to his hood and 1.67 m, hangs from a ceiling by his feet, his knees drawn up as he waits there.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -46,7 +46,8 @@ All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB),
 - **Clips are heaped.** Each state (ground, jump, fall, wall, ceiling, rope, a played clip) is laid over the last by a weight that grows by degrees, and only what is wholly covered is dropped, so anything may cut into anything. Each clip's turns are written on the side nearer to standing, so a blend never changes its way round in the middle.
 - **Paces go with the ground:** walk, run, creep, climb and the rest are played by how far it goes, not by the clock, so feet and paws stay put.
 - **Each its own:** a clip is made for one animal, and so is how it covers ground. The mouse's creep is a scurry of four quick steps and a stop on tiptoe to listen; the game takes it along at one pace, so its body runs ahead of its place and is caught up with, by up to 0.2 m each way, and its feet stay where they are put. Its **temper** (`performer.ts`) says what it feels as it creeps, aims, throws and looks about, how quickly its head turns, and how soon it is restless.
-- **The bat's cloak is its wings:** each is one sheet on five ribs of two lengths, which hang along its arm as a real bat's do: one from its nape, one from its upper arm, one from its elbow and two from its wrist. Let down round it they are a cloak, and held out they are a wing, so it is only bones that turn between the two. It half flies when it runs, and glides when it falls, to look at: how it moves in the game is the same as the others.
+- **The bat's wings are on his back,** so his arms are free (Ed chose it from sketches, 2026-12-28, #165): each has an upper arm, a forearm and five long fingers with a skin between them. Folded they hang behind him like a cloak, and it is only bones that turn between that and a wing. He glides when he falls, to look at: how he moves in the game is the same as the others. He is built to the fox's measures, so what any of them does (climbing, ropes, carrying, taking) is the fox's clips played on his bones, and `bat_moves.py` has only what is his own.
+- **The bat's hood comes down at the tavern's table.** It is made twice, on his head (the bone `hood`) and on his shoulders (`cowl`), and whichever is not wanted is folded away to nothing, as the crossbow is.
 - **The dachshund goes on all fours** to run, to hide, to creep, to jump and to land, and on two to stand and to walk. `isOnFours` in its temper says so. What it carries is then in its mouth, at a place its file names, and it gets up on two to aim or to throw, even crouched, so it then shows above what it hid behind. It is on all fours or off them, never between: it goes down at 2.45 m/s, and gets up when it has stopped, or been slower than that for a third of a second. Only the drawing changes: the body that collides stands or crouches as the others' do.
 - **Footsteps are heard as they are seen.** `export.py` writes down when each foot comes down in a clip (`lands`), front paws too for one that goes on them, and the performer counts them for the sounds.
 - **The clips are written as plain numbers** in the file (`export.py`, `readModel.ts`), and not as glTF's own animations, whose words were two fifths of it. So another program that opens the file sees the animal, its bones and its faces, and no clips. A turn is written as three numbers, and the fourth, the largest, is worked out from them (`inThree`), which makes the turns a quarter smaller; files with all four are read too.
@@ -57,9 +58,9 @@ All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB),
 
 ### Faces
 
-The fox, the mouse and the dachshund have flat painted shapes for a face, with no line round them (Ed, 2026-12-28: "Without the line is better"), and a dark cloth each of their own ("Each in their own dark colours"). At rest the fox is amused, with one brow up, the mouse sceptical, and the dachshund game for it, her brows level. Brows go down in a V only in straining. The eyes (`eyes` in `art/storybook/painted.py`) are neither hard nor flat (Ed: "The eyes look a bit hard and flat"): the lid is heavy in its middle and nothing at its ends, the white is a ball in shade under it, the iris is dark above and lit below, and one soft light stays nearly where it is as the eye turns. They look to their left as they stand, so there is little further to go that way (`eyesLeft` in `performer.ts`): *look left* in their files is how they look to their right, turned about.
+All four have flat painted shapes for a face, with no line round them (Ed, 2026-12-28: "Without the line is better"), and a dark cloth each of their own ("Each in their own dark colours"). At rest the fox is amused, with one brow up, the mouse sceptical, the dachshund game for it, her brows level, and the bat half asleep and missing nothing. Brows go down in a V only in straining. The eyes (`eyes` in `art/storybook/painted.py`) are neither hard nor flat (Ed: "The eyes look a bit hard and flat"): the lid is heavy in its middle and nothing at its ends, the white is a ball in shade under it, the iris is dark above and lit below, and one soft light stays nearly where it is as the eye turns. They look to their left as they stand, so there is little further to go that way (`eyesLeft` in `performer.ts`): *look left* in their files is how they look to their right, turned about.
 
-**The bat is to be modelled again from nothing** (Ed, 2026-12-28: "Oh no, bat looks wrong. Please start from scratch and model him again."). Until then he is as he was first drawn, in every castle but the first, where he has his rags.
+**The bat's fringe is always there** (Ed, 2026-12-28: "Good but give him his hair all the time, not just when his hood is down."): it is part of his head (`locks` in `painted.py`), in every outfit and pose, over his brow and down to the corner of one eye, but never over his eyes. What he is comes from Ed's choice of the sketches: "The shadow, but with the rope across his body, and looks more like the climber when standing.".
 
 ### Outfits
 
@@ -67,7 +68,7 @@ The crew's clothes get better as the campaign's castles are won (Ed, 2026-12-27,
 
 - **Each leans to a kind of rogue:** Fox a swashbuckler, Mouse potions and traps, Bat an assassin, Dog a brawler. The stuffs come first, worn leather, undyed linen and dull iron; each one's colour is a scarf or a sash, then a trim, and in the end cut stones.
 - **`wearOutfit(1)`** in `crew.ts` has all four wear it, wherever they are drawn from then on. Whoever is drawn already stays as they are, so it is called before.
-- **It is fetched only when it is worn**, 170 to 320 kB an animal. If it cannot be had, the animal comes in its leathers.
+- **It is fetched only when it is worn**, 170 to 415 kB an animal. If it cannot be had, the animal comes in its leathers.
 - **Made by** `art/storybook/`: `rogue.py` is the kit of clothes (bands, wraps, plates, painted chain, buckles, flasks, stones), `fox_rogue.py` and the rest are each one's wardrobe, and `faces.py` their heads and hoods.
 - **To see one:** `crew.html#outfit=1`.
 
@@ -78,11 +79,11 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `play` | Who | Seconds | What it does |
 |---|---|---|---|
 | `take` | all | 1.9 | Both paws to a thing on a table, up with it, and a look at it. `doing.tableAt` is how high it stands, 0.6 to 0.9 m over the feet, or 0.75 at first. For a high table the mouse jumps, and hangs over the edge. |
-| `put away` | all | 0.9 | From where `take` ends: under the cape (fox), up its sleeve (mouse), into closed wings (bat), into a pocket (dachshund). |
+| `put away` | all | 0.9 | From where `take` ends: under the cape (fox), up its sleeve (mouse), behind his back, under his wings (bat), into a pocket (dachshund). |
 | `wave on` | all | 1.5 | Waves on whoever is to its left. |
 | `out over the sill` | fox | 2.6 | On to a sill, down outside by its paws, a last look in over the edge, and gone. |
 | `on to the sill` | fox | 1.4 | From hanging by its paws to crouched on the sill. |
-| `fly` | bat | 0.52 | One wingbeat, going round. |
+| `fly` | bat | 0.62 | One wingbeat, going round. |
 | `glide` | bat | 3.2 | Wings held out, going round. `doing.banks`, from -1 (right) to 1 (left), lowers that wing and turns its head there. It leaves the lean of the body to whoever flies it. |
 | `out of the hole` | dachshund | 2.9 | A cap, a look each way, paws, a haul, a shake, and up on two feet. |
 | `behind bars` | all | 4, going round | Paws round two bars of a cell and its nose out between them; a look each way along the passage; a sigh. The dachshund's nose is too long for that, and lies along them. |
@@ -93,7 +94,7 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `look up for it` | all | 2, going round | Both paws held out and its nose up, from one foot to the other. |
 | `caught it` | all | 1 | From there: up to meet it, down with it, and it is held before its chest. |
 | `missed it` | all | 1.3 | From there: a start back, a look down at where it fell, and the paws come down. |
-| `fly laden`, `glide laden` | bat | 0.62, 3.2, going round | As `fly` and `glide`, with something in its feet, straight under it. `doing.banks` works on `glide laden`. |
+| `fly laden`, `glide laden` | bat | 0.72, 3.2, going round | As `fly` and `glide`, with something in its feet, straight under it. `doing.banks` works on `glide laden`. |
 | `let go` | bat | 0.7 | From `glide laden` to `glide`: a look down, the feet open, and it bobs up without the weight. |
 | `bow` | bat | 1.8 | A low one, a wing swept out, with one eye up to see how it was taken. |
 | `at a lock` | mouse | 3, going round | Up on the door by its feet, both paws at the lock, an ear to the wood. |
@@ -103,7 +104,7 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `proud` | dachshund | 2.5 | Dusts its coat, chest out, nose up, tail going. |
 
 - **When the paws have the thing** is in the clip's `marks`, in seconds: `take` is `taken` at 0.55, `put away` is `gone` at 0.42, `let go` is `gone` at 0.22, `caught it` is `caught` at 0.15 `missed it` is `fell` at 0.15, and `bonk` is `lands` at 0.34. Between the two it is where `pawsAt()` says.
-- **How far off to stand:** `take` puts the paws 0.53 m before the fox, 0.39 m before the mouse, 0.45 m before the bat and 0.53 m before the dachshund, within 5 cm at any height.
+- **How far off to stand:** `take` puts the paws 0.53 m before the fox, 0.39 m before the mouse, 0.53 m before the bat and the dachshund, within 5 cm at any height.
 - **What is in its feet** hangs from `feetAt()` on the figure: a place under the soles, between the two, made for things some 0.25 m across.
 - **Where to stand, for the newer ones:** facing it square on, in metres from its place.
   - `behind bars` and `waves through`: the bars' middle is 0.40 m ahead (`BARS_AHEAD`), and it is before the middle of a gap between two bars. The middle of a cell's door is one.
