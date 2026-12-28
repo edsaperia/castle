@@ -31,11 +31,11 @@ describe.each([1, 6])('the long shot put together in castle %i', (seed) => {
     const { run, place } = own;
     for (let i = 0; i < 120; i++) own.tick(TICK, { ...NOTHING_ASKED, wide: 2 });
     const eye = own.camera(0);
-    // From over Mouse's shoulder, 2.1 m up and 0.3 + 0.85 + 0.15 = 1.3 m back across the roof from what it looks at, and
-    // 0.55 - 0.4 = 0.15 m aside: tipped atan(2.1 / √(1.3² + 0.15²)) = 58.0° down. Mouse herself is drawn, at the cloth's
-    // foot before the eye.
+    // From over Mouse's shoulder, 2.3 m up and 0.3 + 1.35 + 0.15 = 1.8 m back across the roof from what it looks at, and
+    // 0.3 m aside: tipped atan(2.3 / √(1.8² + 0.3²)) = 51.4° down. Mouse herself is drawn, a step back from the cloth's
+    // foot, before the eye.
     expect(eye.distance).toBeUndefined();
-    expect(eye.pitch).toBeCloseTo(-Math.atan2(2.1, Math.hypot(1.3, 0.15)), 2);
+    expect(eye.pitch).toBeCloseTo(-Math.atan2(2.3, Math.hypot(1.8, 0.3)), 2);
     const mouse = own.body;
     const ahead = (one: { x: number; z: number }) => (one.x - place.at.x) * place.away.x + (one.z - place.at.z) * place.away.z;
     expect(ahead(mouse)).toBeCloseTo(-MOUSE.back, 6);
