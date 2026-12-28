@@ -77,7 +77,7 @@ import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
 import type { OfferView } from './hud';
 import { roundShut } from './walledUp';
-import { placeAll } from './farPart';
+import { isPastHalfway, placeAll } from './farPart';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler } from '../guards/gaoler';
 import { asleepIn, gaolerOf } from '../guards/live';
@@ -1847,7 +1847,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // The countdown, not the running total, blows the plan.
         // A beat in which a link's key comes to somebody is done only once it has.
         const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);
-        const isDone = !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
+        const isDone = isPastHalfway(beat, heist.game?.beat === heist.clock.beat && heist.game.isOver) || !isToGoUp() && kindOf(beat.kind).isDone(beat, { room, hasItem: thing?.isTaken ?? false, opened: LINK_KINDS.some((kind) => kind.isOpened?.(heist)), handed, isGameOver: heist.game?.beat === heist.clock.beat && heist.game.isOver, isFree }) && (beat.hand === undefined || (handed ?? 0) >= beat.hand);
         heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
         // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
         for (const kind of LINK_KINDS) kind.ticked?.(linksNow());

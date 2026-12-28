@@ -35,11 +35,14 @@ export function waysIn(dressed: DressedCastle, level: Level, graph: NavGraph): W
   return { starts: startsIn(starts, flight, graph), flight };
 }
 
-/** The plan that a player has of a castle, by the same steps as the page (`play.ts`, `heistPage.ts`): told, linked, and with every scene in it. */
-export function pagePlan(dressed: DressedCastle, level: Level, graph: NavGraph, { starts, flight }: WaysIn): Plan {
+/** The plan told and linked as the page has it, before any minigame is placed. */
+export function linkedPlan(dressed: DressedCastle, level: Level, graph: NavGraph, { starts, flight }: WaysIn): Plan {
   const names = nameRooms(dressed);
   const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight))!.plan, flight);
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
   const linked = withLinks(told, guide, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed));
-  return last(placeAll(withSet(withLift(linked, guide, dressed, level), dressed, graph), dressed, level, names, graph)).plan;
+  return withSet(withLift(linked, guide, dressed, level), dressed, graph);
 }
+
+/** The plan that a player has of a castle, by the same steps as the page (`play.ts`, `heistPage.ts`): told, linked, and with every scene in it. */
+export const pagePlan = (dressed: DressedCastle, level: Level, graph: NavGraph, ways: WaysIn): Plan => last(placeAll(linkedPlan(dressed, level, graph, ways), dressed, level, nameRooms(dressed), graph)).plan;
