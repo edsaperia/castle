@@ -123,11 +123,11 @@ function broken(y: number, radius: number, seed: number, depth = radius * 0.7): 
 const ROBE: readonly Radii[] = [[0, 0.165, 0.13], [0.03, 0.17, 0.135], [0.2, 0.14, 0.11], [0.4, 0.118, 0.092], [0.56, 0.09, 0.072], [0.62, 0.086, 0.07], [0.7, 0.1, 0.076, 0.004], [0.77, 0.112, 0.07], [0.81, 0.098, 0.06], [0.84, 0.05, 0.045], [0.865, 0.034, 0.036, 0.004], [0.89, 0.032, 0.034, 0.006]];
 const HEAD: Spot = [0, 0.93, 0.01];
 
-function figure(shapes: Shapes, kind: StatueFigure, isWorn: boolean) {
+function figure(shapes: Shapes, kind: StatueFigure, isWorn: boolean, headOf = shapes) {
   const [noHead, noArm] = [isWorn && (kind === 'Queen' || kind === 'Angel'), isWorn && !(kind === 'Queen' || kind === 'Angel')];
   const head = (...extra: THREE.BufferGeometry[]) => {
     if (noHead) shapes.stone(broken(0.885, 0.036, 3));
-    else shapes.stone(egg(HEAD, 0.043, 0.062, 0.05, 12), new THREE.ConeGeometry(0.009, 0.026, 4).rotateX(-0.35).translate(0, 0.925, 0.063), ...extra);
+    else headOf.stone(egg(HEAD, 0.043, 0.062, 0.05, 12), new THREE.ConeGeometry(0.009, 0.026, 4).rotateX(-0.35).translate(0, 0.925, 0.063), ...extra);
   };
   /** An arm from the shoulder; the hand is where it ends. */
   const arm = (side: number, elbow: Spot, hand: Spot, sleeve = 0.034) => {
@@ -229,6 +229,13 @@ function statue({ width, height, design = 'Queen', isWorn = false }: GardenModel
   figure(own, design as StatueFigure, isWorn);
   for (const [material, geometry] of own.finish(height - top)) shapes.add(material, geometry.translate(0, top, 0));
   return shapes.finish();
+}
+
+/** A figure 1 high with its head apart, to fall by itself (src/clatter/). The knight's helmet is of one piece with him. */
+export function figureInTwo(kind: Exclude<StatueFigure, 'Knight'>): { body: THREE.BufferGeometry; head: THREE.BufferGeometry } {
+  const [body, head] = [new Shapes(), new Shapes()];
+  figure(body, kind, false, head);
+  return { body: body.finish().get('Carved stone')!, head: head.finish().get('Carved stone')! };
 }
 
 function pillar({ width, height, design = 'Whole', version = 0 }: GardenModel): GardenShapes {

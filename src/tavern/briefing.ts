@@ -40,10 +40,7 @@ export function theJob(seed: number, { recipe }: Pick<FloorPlan, 'recipe'>, jobs
 
 /** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
 export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
-export const VAULT_LINE = 'There is a vault, and the river stands before it. For as long as the mill goes.';
-export const itsMachines = (machines: readonly Pick<Machine, 'name'>[], isBehindWater = false): Line[] => [
-  ...(machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []), ...(isBehindWater ? [{ words: VAULT_LINE }] : []),
-];
+export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
 
 /** How each gets in, told before it is done. */
 const WAYS: Readonly<Record<WayIn | 'by the gate', string>> = {

@@ -2,7 +2,7 @@
 
 A vault in the last three castles, behind a great door that nobody opens alone ([issue #407](https://github.com/edsaperia/castle/issues/407)). In the code it is the **strongroom**, for a `vault` there is a ribbed ceiling; a player reads *vault*.
 
-**As it is now:** the room, its door, Owlscar's way to open it with the heist's last scene there, and the crown inside Foxhall's. The heists of the other two do not go there yet.
+**As it is now:** the room, its door, Owlscar's and Bearbridge's ways to open it with the heist's last scene there, and the crown inside Foxhall's, whose heist does not go there yet.
 
 ## The room
 
@@ -47,9 +47,9 @@ Its opener is `family`: all four of the crew are to open it, Bat with the key, M
 
 ## The last scene
 
-Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which is Owlscar's `clock` so far. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
+Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which are Owlscar's `clock` and Bearbridge's `mill`. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
 
-- **Asked for** by `writeAsk.ts` (`hasStrongroom`) as the last stop, for the purpose `strongroom`, on the ground; never Mouse's, who is at what opens it. Where the castle has none, `criticalAnswer.ts` gives the top room.
+- **Asked for** by `writeAsk.ts` (`vault`) as the last stop, for the purpose `strongroom`, on the ground; never whoever's work opens it (`OPENERS`): Mouse at the clock, Dog at the mill. Where the castle has none, `criticalAnswer.ts` gives the top room.
 - **The great prize** stands there (`prizeRoomOf`), and the best of the rest is higher up. The top room is then a room as any other, with no stand in it.
 - **The offer before it** is by its name (`vaultNext` in `rounds.ts`): *We leave now with the astrolabe, or we try the vault for the orrery.* On its button and on the plan: *Try the vault*.
 - **At the table** it is the last thing told before the time there is: *The vault is last. It will open when the clock strikes twelve, and shut when it stops.*
@@ -57,6 +57,8 @@ Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`sr
 
 **Owlscar's** (`src/heist/vault.ts`): Mouse sets the star clock going with her cogs, as the lift needs too, and the door's `by` is that scene. In the last scene the clock is put on to strike twelve (`strikeTwelveIn`) some 7 s after they would be there at a walk, once anything that is to be played on the way is over. The strokes are heard all over the castle (`strongroomEars`), and the door stands open for as long as they last, some 21 s. Whoever misses it has the next quarter 18 s later, and the ones after that, which are shorter; nobody is stuck. If the clock was left standing, it has been seen to since.
 
+**Bearbridge's, in a heist:** Dog stops the mill, by the sluice ([MINIGAMES.md](MINIGAMES.md)), on her last stop there before the vault's (`src/heist/millStop.ts`), and the door's `by` is that. The river runs off from before the vault in 14 s, and the door stands open from then on: nothing is to be in time for. If the sluice was left, or the castle had no place for it, the mill is stopped as the last scene begins, so nobody ever stands before the water with no way on. Of castles 1 to 24 all end there, and in all Dog is at the mill before. **Where its stair is dug** (`digBy`): never where one could not come from the gate, as behind the top room (castle 14), or in a small court that the steps up its wall fill (castle 13).
+
 **What the striking hides:** what a hung bell does ([MACHINES.md](MACHINES.md)): a noise made within 10 m of the clock.
 
-**To try it:** `?castle=owlscar&try=vault` on the heist's site begins with the last scene, all the way of it. `node test/browser/vault.ts` plays it, missed once and then gone in by.
+**To try it:** `?castle=owlscar&try=vault` on the heist's site begins with the last scene, all the way of it. `?castle=bearbridge&try=vault` the same. `node test/browser/vault.ts` plays Owlscar's, missed once and then gone in by.

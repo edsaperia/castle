@@ -124,6 +124,16 @@ body.at-table #choose {
   color: #cdb58c;
 }
 
+/* The way out opens no card, and is not marked as if it did. */
+.tavern-words.is-way-out .tavern-now::after {
+  content: none;
+}
+
+.tavern-words.is-way-out .tavern-now::before {
+  content: '‹ ';
+  color: #cdb58c;
+}
+
 /* Under the window, at the left edge. */
 .tavern-words.by-window {
   left: calc(16px + var(--safe-left));
