@@ -83,6 +83,8 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   let last: Flat = run.ring;
   return {
     draw(now, seconds) {
+      // He is gone as it ends, and his hook and its wire with him: they hung in the air of the room for a stranger.
+      own.visible = now.result === undefined;
       time += seconds;
       // Once it is over the hook, the ring and the paw are put away: Fox has the keys. His table stays.
       flat.visible = now.result === undefined;

@@ -60,6 +60,12 @@ describe('when each part of a change is', () => {
   it('stops over the castle for one who comes in by the air, whose own flight is next', () => {
     expect(timelineOf({ hasThing: false, isLate: false, isFlown: true }).pieces.at(-1)!.part).toBe('above');
   });
+  it('is only the taking, for one who goes straight on: all of it, and nothing of the plan', () => {
+    const { pieces, total } = timelineOf({ hasThing: true, isLate: false, isTake: true, before: 5 });
+    expect(pieces.map(({ part }) => part)).toEqual(['closing']);
+    // By hand: 3.1 s, and a quarter less by the sixth change, as any.
+    expect(total).toBeCloseTo(3.1 * 0.75, 6);
+  });
   it('has no way down for a device set to less motion', () => {
     expect(timelineOf({ hasThing: true, isLate: false, isStill: true }).pieces.map(({ part }) => part)).toEqual(['closing', 'plan', 'opening']);
   });

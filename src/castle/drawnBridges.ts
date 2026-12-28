@@ -86,12 +86,6 @@ export function chooseDrawnBridges(storeys: Storeys, isCarried: (floor: number, 
   });
 }
 
-/** The machines that a castle's recipe asked for: all but its high bridges, which any heist's castle can have. */
-export function askedMachines({ machines, drawnBridges }: { readonly machines: readonly Machine[]; readonly drawnBridges: readonly Pick<DrawnBridge, 'name'>[] }): Machine[] {
-  const bridges = new Set(drawnBridges.map(({ name }) => name));
-  return machines.filter(({ name }) => !bridges.has(name));
-}
-
 /** The side of an end that is further from every way on through the cell beyond it. */
 function asideOf(plan: FloorPlan, floor: number, beyond: string, edge: Point, other: Point): Side {
   const { way } = overIt({ near: other, far: edge });
