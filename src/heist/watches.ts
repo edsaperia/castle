@@ -61,7 +61,7 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   const waiting = yield* placeFountain(hungry, dressed, level, names, graph);
   // With its walks to be short, each of them has something in its middle, wherever else there might be a place.
   const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
-  const watched = yield* placeWatches(isShort ? yield* placeBetween(waiting, dressed, level, names, graph, rough) : yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
+  const watched = yield* placeWatches(isShort ? yield* placeBetween(waiting, dressed, level, names, graph, rough) : yield* placeGames(waiting, dressed, level, names, undefined, rough?.seen), dressed, level, names, graph);
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);
   yield;

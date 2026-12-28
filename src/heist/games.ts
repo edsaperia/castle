@@ -32,8 +32,13 @@ export function isUsedBefore(beats: readonly Beat[], i: number, room: string): b
 }
 export const roundsFor = ({ harder }: HeistGame, round: number) => harder[Math.min(round, harder.length) - 1];
 
-/** The settled ones: at most one in each round. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
-export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES): Generator<void, Plan> {
+/**
+ * The settled ones: at most one in each round. The shot, which nearly every hall has a place for, is had once in a heist
+ * and no more: with nothing else settled it was twice in 27 heists of 63, mostly for another of the crew, and strangers
+ * took it for the same job again (#333, #413). In a later round one of the rough ones that this heist has not had takes
+ * its place, the least `seen` first. It stops every few milliseconds, for a page that has pictures to draw meanwhile.
+ */
+export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, games: readonly HeistGame[] = HEIST_GAMES, seen: Readonly<Record<string, number>> = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x51a7);
   const beats = [...plan.beats];
   // Not on a beat that has its minigame already (Dog's push), nor in its room.
@@ -47,17 +52,20 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
     if (round === undefined) continue;
     const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
-    search: for (const game of games.filter(({ isRough }) => !isRough)) {
+    const used = new Set(beats.flatMap(({ game }) => (game ? [game.name] : [])));
+    const settled = games.filter(({ isRough, name }) => !isRough && !(name === 'shot' && used.has(name)));
+    const instead = !used.has('shot') ? [] : games.filter(({ isRough, name }) => isRough && !used.has(name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+    search: for (const game of [...settled, ...instead]) {
       // The harder one in any of them, before an easier; but the shot, in a room that another crosses later, before any other room.
       const tries = game.name === 'shot' ? [true, false].flatMap((crossed) => roundsFor(game, round).map((own) => ({ own, at: places.filter(({ i, room }) => isLitForLater(room, i) === crossed) })))
         : roundsFor(game, round).map((own) => ({ own, at: places }));
       for (const { own, at } of tries) {
         for (const { beat, i, room } of at) {
-          if (game.who && game.who !== beat.who) continue;
+          if ((game.who && game.who !== beat.who) || (game.isInTheWay && isUsedBefore(plan.beats, i, room))) continue;
           const seed = plan.seed * 31 + i;
           const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat, beats });
           if (!found) continue;
-          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
+          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
           taken.add(room);
           break search;
         }

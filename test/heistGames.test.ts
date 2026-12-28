@@ -5,7 +5,8 @@ import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { withGames } from '../src/heist/games';
+import { placeGames, withGames } from '../src/heist/games';
+import { HEIST_GAMES } from '../src/heist/games/list';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from '../src/heist/batFlight';
 import { parOf as parOfGlide } from '../src/minigames/glide/glide';
 import { findOpeningClimb } from '../src/heist/openingClimb';
@@ -16,6 +17,8 @@ import { parOf } from '../src/minigames/shot/shot';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
+
+const take = <T>(placing: Generator<void, T>): T => { for (;;) { const { done, value } = placing.next(); if (done) return value as T; } };
 
 describe('the minigames in a heist', () => {
   let [dressed, level, graph, names, told, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Map<string, NamedRoom>, Plan, Plan];
@@ -39,13 +42,26 @@ describe('the minigames in a heist', () => {
     expect(new Set(games.map(({ game }) => game!.room)).size).toBe(3);
   });
 
+  it('have the shot once, though this castle has a place for it in each round, and then others that it has not had', () => {
+    const had = plan.beats.flatMap(({ game }) => (game ? [game] : []));
+    expect(had[0].name).toBe('shot');
+    expect(new Set(had.map(({ name }) => name)).size).toBe(3);
+    for (const { isRough } of had.slice(1)) expect(isRough).toBe(true);
+    // Those that this device has seen least.
+    const seen = Object.fromEntries(HEIST_GAMES.map(({ name }) => [name, name === had[1].name ? 5 : 0]));
+    const others = [...take(placeGames(told, dressed, level, names, undefined, seen)).beats].flatMap(({ game }) => (game ? [game.name] : []));
+    expect(others[0]).toBe('shot');
+    expect(others[1]).not.toBe(had[1].name);
+  });
+
   it('give their beats their own time as well, and change nothing else', () => {
     plan.beats.forEach((beat, i) => {
       const { game, target, words, ...rest } = beat;
       const { target: before, words: said, ...own } = told.beats[i];
       expect(rest).toEqual(own);
-      const range = game && rangeIn(dressed.storeys, level, game.round, game.seed, game.room)!;
-      expect(target - before).toBe(range ? parOf(range) : 0);
+      const range = game?.name === 'shot' ? rangeIn(dressed.storeys, level, game.round, game.seed, game.room)! : undefined;
+      if (range || !game) expect(target - before).toBe(range ? parOf(range) : 0);
+      else expect(target).toBeGreaterThan(before);
       expect(words.startsWith(said)).toBe(true);
       expect(words.length > said.length).toBe(game !== undefined);
     });
