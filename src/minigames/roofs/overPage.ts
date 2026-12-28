@@ -8,13 +8,14 @@ import type { MinigameResult } from '../frame';
 import type { Minigame, Playing } from '../minigame';
 import type { Kit } from './kit';
 import { metres } from '../../scale';
+import { lookBack, LOOK_BACK } from './lookBack';
 import { roaming } from './onPage';
 import { bridgeEnds, isAtWindow, layOver, parOfOver, windowEnd, type Over } from './over';
 import { createMarksView, type MarksView } from './view';
-import { OVER_INTRO, OVER_TOLD, overSays, overVerdict } from './words';
+import { OVER_INTRO, OVER_TOLD, overSays, overVerdict, wayButton } from './words';
 
 /** It is over so long after the rope is tight; he is offered to be put in at the window after so long; and back up, once he is so far under it. */
-const [LINGERS, HELPS, LOW] = [1.6, 45, metres(5)];
+const [LINGERS, HELPS, LOW] = [1.6, 30, metres(3)];
 /** He looks a little to one side of the rope's line, for it to be found. */
 const ASKEW = 0.32;
 
@@ -30,6 +31,8 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
   let tightAt = 0;
   let told = 0;
   let isPut = false;
+  /** How long it has looked back from the place he is sent to: to its end at once, when anything is pressed. */
+  let looked = 0;
   let isInSight = !over.by;
   let marks: MarksView | undefined;
   let result: MinigameResult | undefined;
@@ -51,7 +54,9 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     ...base,
     round: 1,
     isUnhurried: false,
+    isCutTo: true,
     tick(seconds, asked) {
+      looked = asked.press || asked.isHeld || Math.hypot(asked.right, asked.up) > 0.1 || asked.turnLeft || asked.turnUp ? LOOK_BACK.takes : looked + seconds;
       // Once it is tight he stands and looks at it.
       base.tick(seconds, stage === 'done' ? { ...asked, right: 0, up: 0, press: false, isHeld: false } : asked);
       if (stage === 'over') {
@@ -70,11 +75,16 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     },
     get body() { return stage === 'done' ? { ...over.sill, yaw: over.along, standing: true, vy: 0, doing: { feels: 'delighted' as const } } : base.body; },
     // From where he throws it is seen from one place, and the picture cuts to that.
-    camera: (seconds) => (stage === 'over' ? base.camera(seconds) : over.seat),
+    camera(seconds) {
+      if (stage !== 'over') return over.seat;
+      const own = base.camera(seconds);
+      return lookBack(over, looked, own) ?? own;
+    },
     get says() { return overSays(kit, stage, base.says, over.isBridge === true, isOverIt()); },
     intro: OVER_INTRO,
     told: OVER_TOLD,
-    get button() { return stage === 'done' ? '' : base.button; },
+    // With no word on it the page's own buttons would be there for a moment.
+    get button() { return stage === 'done' ? 'Pull' : stage === 'over' ? wayButton(kit) : base.button; },
     get actions() {
       return [
         ...(stage === 'over' && kit.doing === 'runs' && kit.at.y < window.y - LOW ? [{ name: 'back', label: 'Back up', key: 'KeyR' }] : []),
@@ -83,7 +93,8 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     },
     act(name) {
       if (stage !== 'over') return;
-      if (name === 'back') base.act!('back');
+      // And the place is shown again.
+      if (name === 'back') { base.act!('back'); looked = 0; }
       if (name === 'in') goesIn();
     },
     get meter() { return base.meter; },
