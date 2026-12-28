@@ -2,6 +2,7 @@
 // rope, aimed, thrown and pulled tight.
 import type { overRoofs } from '../../src/minigames/roofs/overPage';
 import { OVER } from '../../src/minigames/roofs/over';
+import { isReaching } from '../../src/minigames/roofs/words';
 import { pilot } from '../../src/minigames/roofs/pilot';
 
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -21,7 +22,7 @@ export function rove(playing: ReturnType<typeof overRoofs>, most = 60): void {
       const far = ({ x, z }: typeof a) => Math.hypot(x - kit.at.x, z - kit.at.z);
       const end = far(a) > far(b) ? a : b;
       const off = turnBy(kit.yaw, Math.atan2(kit.at.x - end.x, kit.at.z - end.z));
-      asked = { right: -Math.max(-1, Math.min(1, off * 4)), up: 0, isHeld: kit.across !== undefined && ticks % 60 < 40 };
+      asked = { right: -Math.max(-1, Math.min(1, off * 4)), up: 0, isHeld: kit.across !== undefined && kit.doing === 'aims across' && !isReaching(kit) };
     } else asked.isHeld = kit.across !== undefined && kit.across.tight < 0.9;
     playing.tick(1 / 60, { ...asked, press: asked.isHeld });
     playing.camera(1 / 60);

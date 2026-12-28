@@ -32,4 +32,6 @@ export const RUNS = { water: 9, turns: 9 } as const;
 export const HELP = { after: 1.25, quiet: 7 } as const;
 /** From when water is out at the goose, in seconds: the bowl is looked at, the picture goes to the fountain, and it is over. */
 export const ENDS = { looks: 1.2, comes: 0.9, over: 5 } as const;
+/** A finger nearer to a pipe's middle than this, in squares, is taken to be over it; a drag begins so far round, in quarters; and so far round a pipe goes on to the next quarter, and does not come back. */
+export const DRAG = { near: 0.3, begins: 0.2, goesOn: 0.38 } as const;
 export const KEYS = { each: 0.18 } as const;

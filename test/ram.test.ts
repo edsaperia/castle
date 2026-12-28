@@ -98,6 +98,19 @@ describe('the doorway that she rams', () => {
     expect(playing.ends.z).toBeLessThan(place.at.z - 0.5);
   });
 
+  it('has a button that says when it does nothing', () => {
+    const run = startRam(1, 1);
+    const playing = ramming(place, run, 'stones');
+    const hold = (seconds: number, isHeld: boolean) => { for (let t = 0; t < seconds; t += 1 / 60) run.tick(1 / 60, { isHeld, press: false } as Parameters<typeof run.tick>[1]); };
+    expect([playing.button, playing.isIdle]).toEqual(['Wind up', false]);
+    // Held far too long, her paws slip; and it says so for longer than she is down.
+    hold(2.3, true);
+    expect([playing.button, playing.isIdle]).toEqual(['Ouch', true]);
+    hold(1, false);
+    expect([playing.button, playing.isIdle]).toEqual(['Wind up', false]);
+    expect(playing.says.now).toContain('slipped');
+  });
+
   it('is open to everybody once it has been left', () => {
     const own = stand(laid());
     const before = own.version;

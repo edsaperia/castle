@@ -148,6 +148,19 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
 /** So far from the floor before a table to the middle of whatever else stands there, and one can get to it. */
 const CLEAR = 0.6;
 
+/** Every bare place on top of a piece of furniture where a thing can stand, by room, in the drawing's coordinates, with the turn a thing there is given. */
+export function standingPlaces(dressed: DressedCastle): Map<string, { at: { x: number; y: number; z: number }; turn: number }[]> {
+  const places = new Map<string, { at: { x: number; y: number; z: number }; turn: number }[]>();
+  for (const { props: { models, pieces } } of propsOf(dressed)) {
+    for (const piece of pieces) {
+      if (piece.isLoose) continue;
+      const at = placeOn({ piece, model: models[piece.model] });
+      if (at) places.set(piece.room, [...places.get(piece.room) ?? [], { at, turn: piece.facing + Math.PI / 2 }]);
+    }
+  }
+  return places;
+}
+
 /** Every room of the castle, named, by its id. */
 export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
