@@ -18,7 +18,7 @@ export const KIT = {
   /** Down the rope from an edge: so fast while the button is held, and so far out from the stone. One that hangs there is taken from so near. */
   down: { speed: m(4.6), out: m(0.42), drop: m(2.6), reach: m(2.4), near: m(1.1) },
   /** A rope across a drop: where he looks for a place for it, how fast he turns as he aims, how long the hook flies, and how long he takes to draw it in where it came too short. Pulled so tight it holds, and the hook slips if it is pulled past that. */
-  across: { looks: [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6], moved: m(0.5), apart: m(2), finds: 0.1, turns: 0.9, flies: 0.5, draws: 1.1, pulls: 0.55, eases: 0.3, tight: 0.82, slips: 1.15 },
+  across: { looks: [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6], moved: m(0.5), apart: m(2), finds: 0.1, turns: 0.9, flies: 0.5, draws: 1.1, pulls: 0.55, eases: 0.3, tight: 0.82, slips: 1.6 },
   /** Where he is sent to throw to one place he turns so much more slowly within so far of it, in radians, and never further from it than that. */
   sent: { slows: 0.3, within: 0.22, most: 0.7 },
   /** Whirled on its rope while the button is held, the hook has reach for so much of the way, from the least to the most and back in so long, and catches from `catches` on. */

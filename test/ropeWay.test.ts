@@ -228,6 +228,20 @@ describe('castle 22, with a high bridge let down', () => {
     }
   });
 
+  it('can be strung from either half of the bridge, for its lamps burn on both', () => {
+    const { either, sill, inside } = way.over;
+    expect(Math.hypot(either!.sill.x - sill.x, either!.sill.z - sill.z)).toBeGreaterThan(metres(5));
+    const ropes = createRopes();
+    const playing = overRoofs(castle.level, { ...way.over, begins: { ...either!.sill, yaw: 0 } }, ropes);
+    rove(playing);
+    expect(playing.camera(1 / 60)).toEqual(either!.seat);
+    expect(playing.result?.grade).toBe('well');
+    expect(isSameRope(ropes.all[0], plan.rope!.strung)).toBe(true);
+    // And he goes on from where the plan has him.
+    expect(playing.ends).toMatchObject(inside);
+    expect(playing.verdict).toBe('And over he goes. That’s our way across, for later.');
+  });
+
   it('costs time and never the heist where he throws too short', () => {
     const ropes = createRopes();
     const playing = overRoofs(castle.level, way.over, ropes);

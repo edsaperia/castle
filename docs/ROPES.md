@@ -46,7 +46,9 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 
 **Which place is meant** is seen before he sets out: the scene opens close by it and goes back along his own way through the air to behind his shoulder, in 3.4 s, or at once when anything is pressed (`lookBack.ts`). A high bridge that is let down has a lantern burning on each of its posts, as one marks a gap, and none that is up has (`src/props/drawbridge.ts`).
 
-**The button has two names on the way:** *Leap* while he is on his feet or at a wall, *Wings* while he is in the air, held or not, for a stranger could not learn the kit's six as walls went by. Held from the leap on, his wings open by themselves as he begins to fall, and until they have carried him once a line says so. Once he is 3 m under the place *Back up* takes him to the roof and shows the place again, and after 30 s *Go in* puts him there.
+**The button has two names on the way:** *Leap* while he is on his feet or at a wall, *Wings* while he is in the air, held or not, for a stranger could not learn the kit's six as walls went by. Held from the leap on, his wings open by themselves as he begins to fall, and until they have carried him once a line says so. Once he is 3 m under the place *Back up* takes him to the roof and shows the place again, once, and after 30 s *To the lamps*, or *To the window*, puts him there.
+
+**Either half of a bridge will do** (`Over.either`, `sideAt`): lamps burn on both, and a stranger who had come down at the gap, as he was told, was on the half that did not count and was not told so. He goes on from where the plan has him.
 
 **Aiming:** from the first the dashes show where he points, on the ring or not, and the ring is always there. He turns a third as fast close to it, and never further from it than 40 degrees (`KIT.sent`): a stranger spent a quarter of the scene looking for the one direction in which anything showed.
 
