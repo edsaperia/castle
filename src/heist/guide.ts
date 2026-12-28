@@ -199,9 +199,6 @@ export function bearing(from: { x: number; y: number }, facing: number, to: { x:
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
-/** Which side of the player an angle is on, in words. */
-export const sideWords = (angle: number): string => ({ straight: 'straight ahead', left: 'on the left', right: 'on the right', behind: 'behind us' }[sideOf(angle)]);
-
 /** The yaw that faces along a step in plan. */
 export const yawAlong = (dx: number, dy: number): number => Math.atan2(-dx, dy);
 
@@ -691,3 +688,9 @@ export function linesAlong(guide: Guide, route: PlanRoute, act: string): { room:
     return { room: segments[i + 1].room, words, isOne };
   });
 }
+
+/**
+ * Tells the page's sounds (#103) of a moment worth one: `heist-cue` on the window, its detail the cue: 'right' for a step
+ * done, 'wrong' for a wrong turn, 'arrived' for a beat's place reached.
+ */
+export const cue = (kind: Cue) => globalThis.dispatchEvent?.(new CustomEvent('heist-cue', { detail: kind }));

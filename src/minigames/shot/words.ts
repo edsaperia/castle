@@ -17,6 +17,22 @@ export function taskOf({ marks }: Range, hitAt: ShotRun['hitAt'] = []): string {
   return `${all[0].toUpperCase()}${all.slice(1)}.`;
 }
 
+/**
+ * Why a thief shoots at these, said as it begins, the plan's own reasons: too much light, what is in the sack, and the bell
+ * that tells the others the way is clear.
+ */
+export function whyOf({ marks }: Pick<Range, 'marks'>): string {
+  const has = (kind: string) => marks.some((one) => one.kind === kind);
+  const reasons = [
+    has('lantern') ? 'too much light in here' : '',
+    has('rope') ? 'what we need is in that sack' : '',
+    has('bell') ? 'one ring of that bell tells the others the way is clear' : '',
+  ].filter(Boolean);
+  if (!reasons.length) return 'Fox has brought the crossbow.';
+  const all = reasons.length > 1 ? `${reasons.slice(0, -1).join(', ')}, and ${reasons.at(-1)}` : reasons[0];
+  return `${all[0].toUpperCase()}${all.slice(1)}. Fox has brought the crossbow.`;
+}
+
 const SAID_FOR = 1.6;
 const HIT = { lantern: 'Out it goes.', bell: 'There goes the bell.', rope: 'Down comes the sack.' } as const;
 /** Off by less than this, in radians, is not worth a word. */
@@ -48,7 +64,7 @@ export function saysNow(run: ShotRun): string | undefined {
       if (run.steady > 0.9) return 'Bring the ring to a mark. Gold, and it will hit.';
     }
   } else if (!has('loosed')) return run.steady > 0.9 ? 'On a mark? Let go to shoot.' : 'No gold ring now. Trust your eye.';
-  if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold to steady, let go to shoot.';
+  if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold, and the eye comes to the sight; let go to shoot.';
   if (bolts === 1 && run.winding === 0 && run.hitAt.includes(undefined)) return 'The last bolt.';
   return undefined;
 }

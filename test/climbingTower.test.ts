@@ -91,11 +91,11 @@ describe('the climbing tower', () => {
     }
   });
 
-  describe('in Goosemere, seed 5, whose own castle has none near enough', () => {
+  describe('in Goosemere, seed 3, whose own castle has none near enough', () => {
     let plan: FloorPlan;
-    planInHooks(smallerRecipe(5), 5, true, (planned) => { plan = planned.plan; });
+    planInHooks(smallerRecipe(3), 3, true, (planned) => { plan = planned.plan; });
     it('is no long walk from the fox’s first room', () => {
-      expect(plan.seed).not.toBe(5);
+      expect(plan.seed).not.toBe(3);
       expect(climbWindowOf(plan)!.way.length).toBeLessThan(42);
     });
   });
@@ -161,14 +161,14 @@ describe('the climbing tower', () => {
     });
   });
 
-  it('is three cells wide where it can be', () => {
-    const widths = Array.from({ length: 5 }, (_, i) => heistPlan('mousehold', i + 1).climbingTower!.cells.length / 2);
-    expect(widths).toEqual([3, 3, 3, 3, 3]);
+  // A castle each, so that each has its own time.
+  it.each([1, 2, 3, 4, 5])('is three cells wide where it can be: Mousehold, seed %i', (seed) => {
+    expect(heistPlan('mousehold', seed).climbingTower!.cells).toHaveLength(6);
   });
 
-  describe('in a smaller Goosemere, seed 24', () => {
+  describe('in a smaller Goosemere, seed 32', () => {
     let plan: FloorPlan;
-    planInHooks(smallerRecipe(24), 24, true, (planned) => { plan = planned.plan; });
+    planInHooks(smallerRecipe(32), 32, true, (planned) => { plan = planned.plan; });
     it('is two cells wide where the wall has no long flat stretch near enough', () => {
       expect(plan.climbingTower!.cells).toHaveLength(4);
     });
