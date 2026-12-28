@@ -141,9 +141,11 @@ describe.each([0, 1, 2])('Bearbridge put up for the winter (%i)', (which) => {
     expect(waysWithout(storeys, [])).toEqual(waysOf(plan));
   });
   it('names no room by what is under a sheet', () => {
-    const { models, pieces } = castle.dressed.furnishings;
-    const names = nameRooms(castle.dressed);
-    for (const { room, model } of pieces) if (models[model].isPutUp && models[model].kind === 'Globe' && !pieces.some((one) => one.room === room && models[one.model].kind === 'Globe' && !models[one.model].isPutUp)) expect(JSON.stringify(names.get(room)!.sights ?? '')).not.toContain('a globe');
+    const { dressed } = castle;
+    const said = (isPutUp: boolean) => JSON.stringify([...nameRooms({ ...dressed, furnishings: { ...dressed.furnishings, models: dressed.furnishings.models.map((model) => ({ ...model, isPutUp: isPutUp || undefined })) } }).values()]);
+    // A cell's plank bed is of the cell, and no furnishing.
+    expect(said(false)).toMatch(/four-poster|canopy bed|\ba bed\b/);
+    expect(said(true)).not.toMatch(/four-poster|canopy bed|\ba bed\b/);
   });
   it('has every table under a dust sheet', () => {
     const { furnishings: { models, pieces } } = castle.dressed;

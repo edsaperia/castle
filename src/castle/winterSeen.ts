@@ -1,5 +1,5 @@
-// What says of a house, without a word, that it is put up for the winter (docs/ASLEEP.md, *Until spring*): its honey, its
-// tables and chairs under dust sheets, and whoever sleeps there; and which of a heist's ways go by nothing of it. The
+// What says of a house, without a word, that it is put up for the winter (docs/ASLEEP.md, *Until spring*): its honey, and
+// its tables, chairs and the rest under dust sheets; and which of a heist's ways go by nothing of it. The
 // furnishing asks, and puts something there; and the test asks the same. Plain data.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
