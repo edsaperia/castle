@@ -276,7 +276,7 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 4)),
     new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
   outlines.frustumCulled = false;
-  // The cells round the board that are not in its rooms, darkened, so that the rooms the board is in stand out, whole.
+  // The cells round the board that are not on it, darkened, so that what can be stood on stands out.
   const shade: number[] = [];
   for (const rim of floor.beside) {
     for (let k = 1; k + 1 < rim.length; k++) for (const [x, z] of [rim[0], rim[k], rim[k + 1]]) shade.push(x, floor.middle.y + BESIDE_UP, z);

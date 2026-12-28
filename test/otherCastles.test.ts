@@ -23,4 +23,9 @@ describe('the castles of other dice', () => {
     expect(transform('anything', `/somewhere/src/recipe/recipe.ts`)).toBeUndefined();
     expect(transform(source, `/somewhere/${FILE}`)).toBe(withOtherDice(source, 1));
   });
+
+  it('are not kept from one run for the next, which may ask for others', async () => {
+    const { default: config } = await import('../tools/othercastles/vitest.config');
+    expect(config.test.fsModuleCache).toBe(false);
+  });
 });

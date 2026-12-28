@@ -9,7 +9,7 @@ import { bestStep, distancesToDone, isDone, keyOf, SIZE, stepCells, type CellBoa
 import { STEP } from './measures';
 import { PROUD } from './run';
 
-export type CellKind = 'walk' | 'push' | 'pull' | 'blocked' | 'wall' | 'narrow' | 'hold' | 'let go' | 'nothing to hold' | 'crate' | 'plate' | 'stuck' | 'again' | 'undo' | 'done';
+export type CellKind = 'walk' | 'push' | 'pull' | 'blocked' | 'sack' | 'wall' | 'narrow' | 'hold' | 'let go' | 'nothing to hold' | 'crate' | 'plate' | 'stuck' | 'again' | 'undo' | 'done';
 
 /** Level unit ways in the drawing, along which the stick's right and up point on the picture. */
 export interface StickWays { readonly right: { readonly x: number; readonly z: number }; readonly away: { readonly x: number; readonly z: number } }
@@ -203,7 +203,8 @@ export function startCellRun(board: CellBoard, start: CellState, ways: StickWays
         const through = state.crates.includes(to) ? board.beyond.get(state.dog * SIZE + to) ?? -1 : -1;
         const isNarrow = (through >= 0 && board.walks[to].includes(through) && !board.next[to].includes(through))
           || (holding !== undefined && !board.next[state.dog].includes(holding));
-        told(isNarrow ? 'narrow' : 'blocked');
+        // A sack walked into: it is dragged, never pushed (a stranger took it that something stood beyond it).
+        told(isNarrow ? 'narrow' : holding === undefined && state.sacks.includes(to) ? 'sack' : 'blocked');
         return;
       }
       // Dragging a sack, the dog walks backwards, facing it.
