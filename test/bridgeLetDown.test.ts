@@ -1,6 +1,5 @@
 // A high bridge that is let down at night, the rope that Bat leaves over it, and Fox's walk (docs/WAYS.md, *Bat's rope*).
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { bridgeWorks, fromBehind, isTimber, LEVERS, overIt, POST, postsOf, ropeOver, WINCH, type DrawnBridge } from '../src/castle/drawnBridges';
 import { doorFootprint } from '../src/castle/doors';
@@ -26,13 +25,14 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { lieOf } from '../src/ropes/ropes';
 import { metres } from '../src/scale';
 
-const [NAME, SEED] = ['goosemere', 6];
+/** The page's own castle: which of the campaign's have such a bridge changes with how they are laid out. */
+const SEED = 22;
 let dressed: DressedCastle;
 let level: Level;
 let graph: NavGraph;
 let told: Plan;
 let plan: Plan;
-beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(NAME)!.recipe, SEED), SEED, true).plan); });
+beforeAll(() => { dressed = dressCastle(planFor(settle({}, SEED), SEED, true).plan); });
 beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
 beforeAll(() => {
   graph = buildNavGraph(dressed.storeys);

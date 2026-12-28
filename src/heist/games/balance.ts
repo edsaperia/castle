@@ -119,7 +119,7 @@ export function withRopeWalk(plan: Plan, { drawnBridges }: Pick<DressedCastle, '
   const laid: Course = { round, seed, room: stretch.room, stretches: [stretch] };
   const { x, y, z } = strung.stands!.top;
   const [a, b] = strung.ends;
-  const link: PlanLink = { words: ROPE_WORDS, for: 'fox', kind: 'rope', beat: at, at: { x: (a.at.x + b.at.x) / 2, y: a.at.y, z: (a.at.z + b.at.z) / 2 } };
+  const link: PlanLink = { words: ROPE_WORDS, for: 'fox', kind: 'rope', beat: at, at: a.at, till: b.at };
   return {
     ...plan, rope: { bridge: bridge.name, lever, strung, by, for: at },
     beats: plan.beats.map((one, i): Beat => {

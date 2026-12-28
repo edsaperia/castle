@@ -3,6 +3,7 @@
 import type { OpenCastle } from '../castle/createCastle';
 import { distancesFrom, reachable, type NavGraph } from '../guards/navigation';
 import { bridgeEnds, layOver, parOfOver, windowEnd, type Over, type OverEnd } from '../minigames/roofs/over';
+import type { Vec } from '../play/vec';
 import type { HeistStop } from './ask';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { planFromAnswer } from './fromAnswer';
@@ -80,14 +81,20 @@ export function* findBatsWayIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, gr
 }
 export const isByRope = (way: BatFlight | BatRope | undefined): way is BatRope => way !== undefined && 'over' in way;
 
+/** The ends of his rope, from the one where he stands. */
+function thrownFrom({ rope: { ends: [{ at: a }, { at: b }] }, sill }: Over): readonly [Vec, Vec] {
+  const far = ({ x, z }: Vec) => Math.hypot(x - sill.x, z - sill.z);
+  return far(a) <= far(b) ? [a, b] : [b, a];
+}
+
 /** The plan with that scene before Bat's first beat, which has its time as well, and tells of the rope to whoever goes by it. */
 export function withBatRope(plan: Plan, { over, seed, passage }: BatRope): Plan {
   const first = plan.beats.findIndex(({ who }) => who === 'bat');
   const later = goesBy(plan, passage);
   return { ...plan, beats: plan.beats.map((beat, i): Beat => {
     if (i !== first) return beat;
-    const { x, y, z } = over.window;
-    const link: PlanLink | undefined = later < 0 ? undefined : { kind: 'rope', words: 'Bat leaves a rope from window to window. It isn’t for Bat.', for: plan.beats[later].who, beat: later, at: { x, y, z } };
+    const [near, far] = thrownFrom(over);
+    const link: PlanLink | undefined = later < 0 ? undefined : { kind: 'rope', words: 'Bat leaves a rope from window to window. It isn’t for Bat.', for: plan.beats[later].who, beat: later, at: near, till: far };
     return { ...beat, comesIn: { name: 'over', round: 1, seed }, target: beat.target + parOfOver(over), ...(link && { links: [...(beat.links ?? []), link] }), words: `${passage === undefined ? 'Over the roofs to a bridge that is down, with a rope left over the gap.' : 'Over the roofs, and in at a window, with a rope left from it to another.'} ${beat.words}` };
   }) };
 }

@@ -71,6 +71,8 @@ export interface PlanLink {
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
   at: { x: number; y: number; z: number };
+  /** For a rope pulled tight, `at` is the end that it was thrown from, and this the other. */
+  till?: { x: number; y: number; z: number };
 }
 
 export interface Beat {
