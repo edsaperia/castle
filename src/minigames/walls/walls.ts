@@ -69,7 +69,6 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
   let next: number | undefined;
   let hasChosen = false;
   let isRested = false;
-  let isPushed = false;
   /** The stick has been let go since she last turned about: held back, it turns her once. */
   let mayTurn = true;
   let shown: number | undefined;
@@ -198,7 +197,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
     get outside() { return boots && { share, isListening: listens > 0 }; },
     get hasSetOut() { return setOut >= 0; },
     get isToBeStill() { return listens > 0 || isWithin(HEARS.warns); },
-    get isHeldOn() { return doing === 'chooses' && !isRested && isPushed; },
+    get isHeldOn() { return doing === 'chooses' && !isRested; },
     // Back from rubble she faces another way, and it is told anew.
     get isTold() { return isKept || !hasChosen || time - toldAt < TOLD_FOR; },
     ask() {
@@ -213,7 +212,6 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
       time += seconds;
       since += seconds;
       const pushed = Math.hypot(right, up);
-      isPushed = pushed > STICK.counts;
       passes(seconds);
       if (doing === 'goes in') { if (since >= TAKES.in) { say('in'); begin('goes'); } return; }
       if (doing === 'comes out') {
