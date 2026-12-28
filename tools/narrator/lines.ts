@@ -26,7 +26,7 @@ export function linesOfCastle(seed: number): string[] {
   if (!plan) return [];
   const names = nameRooms(dressed);
   const guide: Guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) };
-  const lines = new Set<string>([...theCastle(floors), ...[10, 20, 30, 45, 60].flatMap((late) => whoDoesWhat(plan, names, late))].map(({ words }) => words));
+  const lines = new Set<string>([...theCastle(floors), ...whoDoesWhat(plan, names)].map(({ words }) => words));
 
   function along(beat: Beat) {
     const segments = segmentsOf(graph, beat.route);
