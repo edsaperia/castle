@@ -30,9 +30,12 @@ describe('the castle’s own leaf at a doorway', () => {
 
   it('is taken down in one castle only, and put back', () => {
     const [one, other] = [{}, {}];
-    takeDown(one, [3]);
-    expect([[...takenDown(one)], [...takenDown(other)]]).toEqual([[3], []]);
-    takeDown(undefined);
+    takeDown('heist', one, [3]);
+    takeDown('night', one, [7]);
+    expect([[...takenDown(one)], [...takenDown(other)]]).toEqual([[3, 7], []]);
+    takeDown('heist', undefined);
+    expect([...takenDown(one)]).toEqual([7]);
+    takeDown('night', undefined);
     expect(takenDown(one).size).toBe(0);
   });
 });

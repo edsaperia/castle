@@ -1,5 +1,6 @@
 // A place for the shot, found in any castle: somewhere to stand at one end of a great room or a court, and things hung on
 // the walls across it, each in plain sight. The stone is asked for all of it, so nothing here knows how a room was built.
+import { overShoulder } from '../cameras';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
 import { fits } from '../../play/body';
@@ -49,11 +50,7 @@ const TRIES = 40;
 const OPEN = metres(3);
 
 /** Where the camera is for a bow held at `eye` that points some way. */
-export function cameraAt(eye: Vec, yaw: number, pitch: number): Vec {
-  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-  const ahead = lookWay(yaw, pitch);
-  return { x: eye.x - ahead.x * CAMERA.behind + cos * CAMERA.right, y: eye.y - ahead.y * CAMERA.behind + CAMERA.above, z: eye.z - ahead.z * CAMERA.behind - sin * CAMERA.right };
-}
+export const cameraAt = (eye: Vec, yaw: number, pitch: number): Vec => overShoulder(eye, yaw, pitch, CAMERA);
 
 /** Where the middle of a mark is, `time` seconds in: for a rope, the middle of the part to hit. */
 export function middleOf(mark: Mark, time: number, swingsIn: number): Vec {

@@ -201,6 +201,8 @@ At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its 
 
 Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 
+**The castle's clock** (`clockwork.ts`), where it has one, is placed before any other: Mouse's clockwork in the bell tower, in the first beat or the second, so that it goes before anybody goes past the guards. It counts as its round's rough one.
+
 **The scenes past the guards** (`watches.ts`, [MINIGAMES.md](MINIGAMES.md)) come after the shots: at most one in each round, and no more in all than the recipe's `watches` (0 to 3; 3 if it is left out), the later rounds before the earlier, never in the first beat, nor in one with a shot or the bat's flight, and only in a room that the beat goes through and that a way past has been found for. Which of the crew has it is as it falls out: all four can. `beat.game.watch` is the whole scene as it was found. It begins as the player comes within 2 m of its start, a little before the room, where the guards can be watched from; or as they come into the room close by it. Whoever comes in by some other way has no scene, for its beginning would snatch them across the room. The clock goes on by what it took, being caught included, and the beat's target has the time it is meant to take instead of that part of the walk. Of 48 castles (seeds 100 to 147), 35 have at least one, 63 in all.
 
 **The list, and how a new one is added** (`src/heist/games/`; Ed, 2026-12-27: "Put the rough puzzles in the game - better to test in situ"). Each minigame that a heist places by the rooms on somebody's way has a file of its own there and a line in `list.ts`. The file says (`HeistGame` in `game.ts`):

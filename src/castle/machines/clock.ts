@@ -5,9 +5,12 @@ import type { Point } from '../../grid/grid';
 import { HOUR, strikes } from '../../machines/clock';
 import type { Machine, Part } from '../../machines/machine';
 import { FRAME } from '../../props/clockFrame';
+import { MIDDLE, UNIT } from '../../minigames/cogs/measures';
+import { layWorks, type Peg } from '../../minigames/cogs/works';
 import { meshedTurn, teethOf } from '../../props/machineParts';
 import { metres } from '../../scale';
 import { HALF_WALL } from '../measures';
+import { TRAIN, tendTrain } from './clockTrain';
 import type { MachineMaker } from './makers';
 
 /** Seconds from one part to the next as it starts, and seconds the weight takes from top to bottom. */
@@ -20,10 +23,16 @@ const HIGH = { pulley: 9, pivot: 6.4, lowest: 2.4 } as const;
 const PENDULUM = 3;
 /** A shaft keeps so far from a bell's beam, in grid units. */
 const CLEAR = 0.16;
+/** In metres: how high the shafts under the plate lie, how far out from the wall the one goes up to the bells, and where along it it may, the likeliest first: between the drum and the wheels' axles. */
+const UNDER = 0.59;
+const RISES = { out: 0.2, at: [-0.3, -0.34, -0.26, -0.5, -0.55] } as const;
 
 export const clock: MachineMaker = {
   name: 'clock',
-  tends: strikes,
+  tends(run) {
+    const all = [tendTrain(run), strikes(run)];
+    return (seconds) => { for (const tend of all) tend(seconds); };
+  },
 
   make({ storeys, clockFace, made: { bells, furnishings } }): Machine | undefined {
     const frame = furnishings.pieces.find(({ model, room }) => furnishings.models[model].kind === 'Clock frame' && room === bells?.room);
@@ -58,25 +67,35 @@ export const clock: MachineMaker = {
     part('drum', { kind: 'drum', what: 'rope', gives: 'turning', at: place(axle, middle, drumAt), size: metres(drumRadius), reach: metres(HIGH.pulley - middle), rate: -TURNS, needs: ['pulling'], by: ['pulley'] });
     const great = { x: axle, y: middle, size: 0.5, turn: 0, rate: -TURNS };
     part('great wheel', { kind: 'cog', at: place(great.x, great.y, wheelAt), size: metres(great.size), reach: metres(0.34), rate: great.rate, needs: ['turning'], by: ['drum'] });
-    const train = inTrain([['second wheel', 0.2, Math.PI * 0.68], ['crown wheel', 0.26, Math.PI * 0.35]], great, 'great wheel', (x, y) => place(x, y, wheelAt), { reach: metres(0.12) });
+    // Mouse's train, which lies on the plate. The second wheel is straight over the one that drives it.
+    const works = layWorks(TRAIN.round, storeys.plan.seed);
+    const onPlate = ({ x, y }: Peg) => ({ x: ((x - MIDDLE.x) * UNIT) / metres(1), z: (FRAME.bed[0] + FRAME.bed[1]) / 2 - ((y - MIDDLE.y) * UNIT) / metres(1) });
+    const drives = onPlate(works.drive);
+    const train = inTrain([['second wheel', 0.2, Math.acos((drives.x - great.x) / (great.size + 0.2))], ['crown wheel', 0.26, Math.PI * 0.35]], great, 'great wheel', (x, y) => place(x, y, wheelAt), { reach: metres(0.12) });
     part('pendulum', { kind: 'pendulum', at: place(train.last.x - 0.02, HIGH.pivot, 0.09), size: metres(PENDULUM), rate: (2 * Math.PI) / (2 * Math.PI * Math.sqrt(PENDULUM / 9.81)), needs: ['turning'], by: [train.driver] });
 
-    // Those that lie on the plate, from the first, which the second wheel's axle turns.
-    const flat = { x: 0.3, y: 0, size: 0.13, turn: 0, rate: TURNS * 2 };
-    // Seen from over it, away from the wall is down.
-    const onPlate = (x: number, y: number) => place(x, FRAME.plate + 0.035, (FRAME.bed[0] + FRAME.bed[1]) / 2 - y);
-    part('first wheel', { kind: 'cog', what: 'upright', at: onPlate(flat.x, flat.y), size: metres(flat.size), rate: flat.rate, needs: ['turning'], by: ['second wheel'] });
-    const going = inTrain([['going wheel', 0.17, Math.PI], ['last wheel', 0.1, Math.PI * 0.94]], flat, 'first wheel', onPlate, { what: 'upright' });
+    /** A shaft on its side from one place to another, at a height; both in metres on the frame. */
+    const across = (id: string, from: { x: number; z: number }, to: { x: number; z: number }, by: string) => {
+      const [p, q] = [place(from.x, UNDER, from.z), place(to.x, UNDER, to.z)];
+      return part(id, { kind: 'shaft', at: { x: (p.x + q.x) / 2, y: p.y, z: (p.z + q.z) / 2 }, yaw: Math.atan2(q.x - p.x, q.z - p.z), size: Math.hypot(q.x - p.x, q.z - p.z), rate: TURNS * 2, needs: ['turning'], by: [by], after: 0.15 });
+    };
+    // Down behind the plate, and under it to the wheel that drives; and from the one that is to turn, under it again to the wall.
+    const [behind, second] = [FRAME.cage[1] - 0.015, middle + Math.sqrt((great.size + 0.2) ** 2 - (drives.x - great.x) ** 2)];
+    part('down shaft', { kind: 'shaft', what: 'upright', at: place(drives.x, (second + UNDER) / 2, behind), size: metres(second - UNDER), rate: TURNS * 2, needs: ['turning'], by: ['second wheel'] });
+    across('driving shaft', { x: drives.x, z: behind }, drives, 'down shaft');
+    part('first wheel', { kind: 'cog', what: TRAIN.drive, at: place(drives.x, FRAME.plate, drives.z), size: works.drive.size * UNIT, rate: TURNS * 2, needs: ['turning'], by: ['driving shaft'], after: 0.15 });
+    part(TRAIN.id, { kind: 'cog', what: TRAIN.what, at: place(0, FRAME.plate, (FRAME.bed[0] + FRAME.bed[1]) / 2), size: MIDDLE.x * UNIT, rate: TURNS * 2, needs: ['turning'], by: ['first wheel'], works: { round: works.round, seed: works.seed } });
 
     // Up past the bells, clear of their beams, to the height of the face, and across to it.
     const [fx, fy, fz] = clockFace.at;
     const isClear = (x: number) => {
-      const { x: rx, z: rz } = place(x, 0, 0.1);
+      const { x: rx, z: rz } = place(x, 0, RISES.out);
       return bells.bells.every(({ at: [bx, by], along }) => Math.abs((rx - bx) * along[1] - (-rz - by) * along[0]) > CLEAR);
     };
-    const up = [0, -0.06, 0.08, 0.16, 0.24].map((aside) => going.last.x + aside).find((x) => isClear(x) && Math.abs(x) < 0.55) ?? going.last.x;
-    const [low, top] = [place(up, FRAME.bearing, 0.1), fz];
-    part('shaft', { kind: 'shaft', what: 'upright', at: { ...low, y: (low.y + top) / 2 }, size: top - low.y, rate: 1.2, needs: ['turning'], by: [going.driver] });
+    const up = RISES.at.find(isClear) ?? RISES.at[0];
+    across('driven shaft', onPlate(works.goals[0]), { x: up, z: RISES.out }, TRAIN.id);
+    const [low, top] = [place(up, UNDER, RISES.out), fz];
+    part('shaft', { kind: 'shaft', what: 'upright', at: { ...low, y: (low.y + top) / 2 }, size: top - low.y, rate: 1.2, needs: ['turning'], by: ['driven shaft'] });
     // Straight to the wall behind it, or by way of the tower's middle where that would go out through a corner.
     const cells = storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => storeys.cells.get(id)!.centre);
     const middleOf = (k: 0 | 1) => cells.reduce((sum, at) => sum + at[k], 0) / cells.length;

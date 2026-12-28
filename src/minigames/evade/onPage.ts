@@ -27,7 +27,7 @@ import { roomiest } from './sideView';
 import { withPeople } from './solid';
 import { createLanternLight, type LanternLight } from './lanternLight';
 import { EVADE } from './measures';
-import { besideOf, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
+import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBells, taskOf, wayOutOf, type Sight } from './words';
 
 /** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
 const EATS = { clip: 'habit begins' } as const;
@@ -146,7 +146,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       walked += Math.hypot(vx, vz) * seconds;
     },
     joins: run.joins,
-    ...(isDarkFrom && { told: IN_THE_DARK }),
+    ...(isDarkFrom ? { told: IN_THE_DARK } : watch.dinner && { told: DINNER[watch.dinner] }),
     isCutTo: true,
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;

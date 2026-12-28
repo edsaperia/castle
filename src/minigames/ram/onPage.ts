@@ -15,7 +15,7 @@ import { anyRamPlace, findRamPlace, shutBy, type RamPlace, type Shut } from './p
 import { startRam, type RamKind, type RamRun } from './ram';
 import { createRamEars } from './sounds';
 import { createRamView, type RamView } from './view';
-import { INTROS, resultWords, saysNow, taskOf } from './words';
+import { introOf, resultWords, saysNow, taskOf } from './words';
 
 const SHAKES: Readonly<Partial<Record<RamKind, number>>> = { knocks: metres(0.02), holds: metres(0.07), gives: metres(0.12), loud: metres(0.1), through: metres(0.28) };
 const SHAKE_LASTS = 0.4;
@@ -47,7 +47,7 @@ export function ramming(place: RamPlace, run: RamRun, shut: Shut, standing?: Sta
       return {
         ...spot(), standing: true, vy: 0,
         doing: throughAt !== undefined ? { feels: 'delighted' as const, play: time - throughAt < RUNS_ON ? 'run' : 'proud' }
-          : isDown ? { feels: 'afraid' as const, play: 'sit' }
+          : isDown && back === undefined ? { feels: 'afraid' as const, play: 'sit' }
           : wound !== undefined ? { feels: 'straining' as const, play: 'run' }
           : runs !== undefined ? { feels: 'straining' as const, play: 'lean on it' }
           : { feels: back !== undefined ? 'straining' as const : 'alert' as const },
@@ -63,7 +63,7 @@ export function ramming(place: RamPlace, run: RamRun, shut: Shut, standing?: Sta
       const now = saysNow(run);
       return { task: taskOf(run, shut), ...(now && { now }) };
     },
-    intro: INTROS[shut],
+    intro: introOf(run, shut),
     get button() { return run.wound === undefined ? 'Wind up' : 'Let go'; },
     get isReady() { return run.wound !== undefined && run.need !== undefined && run.force === run.need && run.force <= HARDEST; },
     meter: undefined,
