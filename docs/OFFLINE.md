@@ -19,6 +19,17 @@ The service worker is our own, not `vite-plugin-pwa`'s. It is short, it needs no
 
 A campaign's taverns and the crew's outfits are half a megabyte each, and few are wanted at one time. So the service worker lists them apart (`later`, chosen by where they are in the sources: `LATER` in `offlineSite.ts`). It does not fetch them at the first visit. When a page asks for one it is fetched, checked against its hash, and kept: from then on it opens with no connection too. On a first visit the page has it before the worker is there, so a page that has shown one also asks for it to be kept (`keepTable` in `src/tavern/files.ts`). A new version takes over what was kept, if it has not changed; what has changed is fetched when it is next asked for.
 
+## A house's walls, kept once painted
+
+Every castle's walls are pictures painted on the threads from its house's stone: 14 of them, about 21.5 MB, taking 2.3 to 3 s of a thread's time, which they did beside the stone that everything waits for (#267). Once a page has painted them and its first castle is made, they are kept in IndexedDB (`src/castle/keptPictures.ts`). The next page with a castle of that house takes them from there and paints none: a second visit to a castle, and any castle after the first of its house. The first crew of furnishers, which used to paint what the furniture is made with as it painted the walls, is lent those at once instead.
+
+- **What it saves,** measured on the seven campaign castles at two seeds, a second visit against the first: the castle is built 1.4 s sooner (12.4 → 11.0 s, Chromium on 4 cores). With the main thread throttled 4×, 1.1 s sooner (17.5 → 16.4 s). That throttle slows only the main thread (Chromium will not throttle workers), and the saving is the threads', so a phone, whose threads are slower too, should save more. Reading them back takes about 50 ms (200 ms throttled).
+- **The rules:**
+  - Kept by version: the commit the game was built from. A local build, which has none, keeps none.
+  - At most 64 MB, about three houses. The house least lately used is dropped first, and another version's at once.
+  - The browser may clear them. Then they are painted again, and nothing else is lost; so if anything fails.
+- **The glass is not kept:** its designs come from the castle's seed, which is new at every play.
+
 ## Two sites from one repository
 
 The same code is built for two addresses (Ed, 2026-12-27: "Can you put the game at edsaperia.github.io/heist"):
