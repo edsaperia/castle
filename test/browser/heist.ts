@@ -293,8 +293,19 @@ for (let i = 0; i < count; i++) {
     assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
     // In the door's room, a step or two back from it and out of reach, facing it: the line is only "Unbar the door."
     const [x, y, z] = link.door.at;
-    await placeAt({ x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) }, Math.atan2(link.door.out[0], -link.door.out[1]));
-    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 });
+    const near = { x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) };
+    await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
+    // A minigame in its room is played first, as it would be on the way in; then back to the door.
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+      await playOut(page);
+      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+      await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
+    }
+    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 }).catch(async (error: unknown) => {
+      console.log('near the door:', JSON.stringify(await page.evaluate(() => { const { heist, minigames, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, beat: heist.clock.beat, state: heist.clock.state, kind: heist.plan.beats[heist.clock.beat].kind, game: minigames.isPlaying, cutting: heist.isCutting, player: player() }; })));
+      throw error;
+    });
     assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${i}).share`), 0);
     if (pictures) {
       await page.waitForTimeout(800);
