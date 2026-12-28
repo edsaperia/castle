@@ -31,7 +31,8 @@ export function walksOf(plan: FloorPlan): readonly Route[] {
   };
   for (const { floor, between: [one, other] } of plan.openings) join({ floor, cell: one }, { floor, cell: other });
   for (const { bottom, top } of plan.stairs) join(bottom, top);
-  for (const { from, to } of plan.passages ?? []) join(from, to);
+  const taken = new Set(critical.ways.flatMap((way) => (way.given ? (way.stretches ?? []).map(({ passage }) => passage) : [])));
+  for (const { id, from, to } of plan.passages ?? []) if (taken.has(id)) join(from, to);
   /** The shortest way from the first room's door to the last's, through these rooms alone, or if `isAnywhere`, through any but the crown's. */
   const walk = (rooms: readonly string[], isAnywhere = false): Route[] => {
     const within = new Set((isAnywhere ? plan.rooms.filter(({ kind }) => kind !== 'topRoom').map(({ id }) => id) : rooms).flatMap((id) => cellsOf.get(id) ?? []));

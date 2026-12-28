@@ -8,6 +8,8 @@ import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, 
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
 import { squaresToClear, walkToo } from './askedRooms';
+import { crawlsOf } from './crawled';
+import { wallKey } from './insideWalls';
 import { isByMill } from './machines/millPlace';
 import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
@@ -167,7 +169,10 @@ class Dresser {
     };
     // In a sunken hall a gate would hang over the floor.
     const isSunken = (floor: number, cell: string | undefined) => floor === 1 && cell !== undefined && bare.sunken.has(cell);
-    const isTaken = (floor: number, cell: string, side: number) => isSunken(floor, cell) || isSunken(floor, bare.cells.get(cell)!.sides[side].beyond) || this.along.isBehind(bare, floor, cell, side) || this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
+    // Nor in a wall that somebody crawls along inside.
+    const crawls = crawlsOf(bare).walls;
+    const isCrawled = (floor: number, cell: string, side: number) => { const { from, to } = bare.cells.get(cell)!.sides[side]; return crawls.has(`${floor} ${wallKey(from, to)}`); };
+    const isTaken = (floor: number, cell: string, side: number) => isCrawled(floor, cell, side) || isSunken(floor, cell) || isSunken(floor, bare.cells.get(cell)!.sides[side].beyond) || this.along.isBehind(bare, floor, cell, side) || this.isBlind(bare, floor, cell, side) || isUnderWideVault(floor, cell) || isUnderWideVault(floor, bare.cells.get(cell)!.sides[side].beyond) || railedCourts.has(bare.at(floor, bare.cells.get(cell)!.sides[side].beyond));
     this.storeys = new Storeys(plan, raised, towers, [...railed, ...cloisterArches(bare), ...dungeonGrilles(plan), ...chooseGrilles(bare, this.chance, isTaken)]);
     this.wells = new Map(wellsOf(this.storeys).map((shape) => [shape.well.cell, shape]));
     this.roofs = layOutRoofs(this.storeys, (cell) => cell !== plan.crown.cell && this.chance(`broken tower ${cell}`) < BROKEN_TOWERS);

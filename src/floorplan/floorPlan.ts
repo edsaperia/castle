@@ -369,6 +369,8 @@ export interface Passage {
   /** The line that is gone along between them: plan x and y, and the height over the plan's ground. */
   line: readonly (readonly [number, number, number])[];
   isOneWay?: boolean;
+  /** For one inside the walls: the walls it runs in, one after the other, by their keys (`src/castle/insideWalls.ts`). It begins and ends in the first and the last. */
+  walls?: readonly string[];
 }
 
 /** A stretch of a given way that goes by a passage: from room `after` of its `rooms` on. */

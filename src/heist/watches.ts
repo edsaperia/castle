@@ -1,6 +1,7 @@
 // The scenes past the guards in a heist's plan (docs/HEIST.md, *Minigames*): at most one in each round, in a room that one
 // of its beats goes through, and never in the first beat. Whoever's beat it is gets past them on their own way, which the
 // guards' rounds cross. Only where a way past has been found, and never where there is another minigame.
+import { placeOwnWays } from './ownWays';
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Point } from '../grid/grid';
 import { howLitIn } from '../guards/howLit';
@@ -39,8 +40,10 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
-  const settled = yield* placeWatches(yield* placeGames(withDogsWork(plan, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
-  return yield* placeRough(settled, plan, dressed, level, names, { ...rough, graph });
+  // First the ways that are somebody's own, for those decide where they go.
+  const own = yield* placeOwnWays(plan, dressed, level, names, graph);
+  const settled = yield* placeWatches(yield* placeGames(withDogsWork(own, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
+  return yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
 }
 
 /** The same all at once, for a page that has nothing else to do. */

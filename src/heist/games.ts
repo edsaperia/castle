@@ -50,7 +50,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
           const seed = plan.seed * 31 + i;
           const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
           if (!found) continue;
-          beats[i] = withGame(beat, game, room, own, seed, found, names.get(room));
+          beats[i] = gameOn(beat, game, room, own, seed, found, names.get(room));
           taken.add(room);
           break search;
         }
@@ -71,13 +71,14 @@ export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; 
 export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);
   const beats = [...plan.beats];
-  const order = games.filter(({ isRough }) => isRough).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  // One on somebody's own way is there already (`ownWays.ts`), and none is played twice.
+  const order = games.filter(({ isRough, name }) => isRough && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
   const had = new Set<number>();
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
-      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && !mayReplace)) return [];
+      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && (!mayReplace || beat.route.stretches))) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
@@ -86,7 +87,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
       try {
         const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
         if (!found) continue;
-        beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), game.isRough);
+        beats[i] = gameOn(beat, game, room, own, seed, found, names.get(room), game.isRough);
         had.add(round);
         return true;
       } catch (error) {
@@ -103,7 +104,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   return { ...plan, beats };
 }
 
-function withGame(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid }: GamePlace, place: NamedRoom | undefined, isRough?: boolean): Beat {
+export function gameOn(beat: Beat, { name }: HeistGame, room: string, round: Round, seed: number, { par, task, laid }: GamePlace, place: NamedRoom | undefined, isRough?: boolean): Beat {
   const where = place ? called(place) : 'a room on the way';
   return {
     ...beat, game: { name, round, seed, room, ...(laid !== undefined && { laid }), ...(isRough && { isRough }) }, target: beat.target + par,

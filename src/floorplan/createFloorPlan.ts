@@ -187,11 +187,14 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
     const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
-    const plan = withPassages({ ...dungeoned, recipe });
-    const critical = answerCritical(plan, asked, topology, dropped);
+    const plan: FloorPlan = { ...dungeoned, recipe };
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
-    const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
-    return recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
+    const answerFor = (one: FloorPlan) => { const critical = answerCritical(one, asked, topology, dropped); return { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) }; };
+    const answered: FloorPlan = { ...plan, critical: answerFor(plan) };
+    const whole = recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
+    // The passages are found with the tower there, which cuts some of the cells anew, and then the ways are answered with them.
+    const { passages } = withPassages(whole);
+    return passages ? { ...whole, passages, critical: answerFor({ ...plan, passages }) } : whole;
   }
 }
 

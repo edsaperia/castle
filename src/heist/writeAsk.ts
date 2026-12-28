@@ -6,6 +6,7 @@ import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, StopPurpose, 
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
 import { ROUNDS } from './measures';
+import { withOwnWays } from './ways';
 
 /** How each of the crew gets in (#94): the fox climbs, the mouse hides in a chest, the bat flies and the dachshund digs. */
 const WAY_IN: Record<CrewName, { wayIn: WayIn; purpose: StopPurpose; height: Height }> = {
@@ -349,5 +350,6 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
   const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none');
-  return { ...made, criticalRoute: recipe.overlooks ? withLookout(ask) : ask };
+  const seen = recipe.overlooks ? withLookout(ask) : ask;
+  return { ...made, criticalRoute: recipe.ownWays ? withOwnWays(seen) : seen };
 }
