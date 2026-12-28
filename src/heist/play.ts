@@ -327,7 +327,8 @@ export interface HeistNow {
   shutNow: readonly ShutWay[];
   hasSeenPrize: boolean;
   cameFrom: { who: CrewName; at: Spot } | undefined;
-  isWarned: boolean;
+  /** Whoever is asleep whom they have been told of, as they came to them. */
+  warnedOf: Set<Gaoler>;
   isCurtainTold: boolean;
   isSunTold: boolean;
   tolls: number;
@@ -480,7 +481,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Whoever is asleep at the dungeon's table, where he can be woken; and whether they have been told so. */
   /** Of each who can be woken, what they have heard and seen. */
   const sleepers = new Map<Gaoler, LightSleeper>();
-  heist.isWarned = false;
+  heist.warnedOf = new Set();
   heist.isCurtainTold = false;
   heist.isSunTold = false;
   const scramble = createScramble();
@@ -554,7 +555,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned, heist.isCurtainTold, heist.isSunTold] = [false, undefined, false, false, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold] = [false, undefined, false, false];
+    heist.warnedOf.clear();
     sleepers.clear();
     scramble.stop();
     heist.tolls = 0;
@@ -677,13 +679,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.isCurtainTold ||= isBrushed;
         heist.isSunTold ||= isLit;
       }
-      pastOne(own, theirs, player, room, seconds, says);
+      pastOne(own, theirs, player, room, seconds, says, curtains?.some(({ sun }) => sun));
     }
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS) {
-    if (!heist.isWarned && room === theirs) {
-      heist.isWarned = true;
-      speak(heist.playing!, says.near);
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInSun = false) {
+    if (!heist.warnedOf.has(asleep) && room === theirs) {
+      heist.warnedOf.add(asleep);
+      speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : says.near);
     }
     const { x, y, z } = asleep.body;
     const isClear = () => {

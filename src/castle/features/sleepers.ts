@@ -14,7 +14,7 @@ import { frameOf } from '../halfWall';
 import { FLOOR, HALF_WALL } from '../measures';
 import { metres, METRES_PER_UNIT } from '../../scale';
 import { createSittingGoose } from '../sittingGoose';
-import { lineOfSun, sunBetween } from '../sleepersInTheSun';
+import { airSeenFrom, lineOfSun, sunBetween } from '../sleepersInTheSun';
 import { stayedBehind } from '../stayedBehind';
 import { curtainsOver, sleepersIn, type Sleepers } from '../sleepers';
 
@@ -89,12 +89,19 @@ export const sleepers = feature({
         glare.visible = false;
         object.add(glare);
         const sun = sunBetween(window, dressed.storeys, sky.direct);
-        let line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
-        if (sun) {
-          object.add((line = new THREE.Mesh(lineOfSun(sun, z), dayMaterial.clone())));
-          line.renderOrder = 1;
+        const line = sun && new THREE.Group();
+        const flickers = { now: 1 };
+        if (line) {
+          const { air, stripe } = lineOfSun(sun, z);
+          for (const [shape, isAir] of [[air, true], [stripe, false]] as const) {
+            const one = new THREE.Mesh(shape, dayMaterial.clone());
+            one.renderOrder = 1;
+            one.onBeforeRender = (_, __, camera) => { one.material.opacity = flickers.now * (isAir ? airSeenFrom(sun, camera.position) : 1); };
+            line.add(one);
+          }
+          object.add(line);
         }
-        return { from, to, floor: z, swings: 0, sun, isIn: false, line, glare, width };
+        return { from, to, floor: z, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
       return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }) };
     });
@@ -129,9 +136,9 @@ export const sleepers = feature({
           if (!one.guard && source.model) object.add((one.guard = createHouseGuard(source.model, i)).object);
           one.own.tick(seconds);
           let day = 0;
-          for (const { glare, swings, width, line, isIn } of one.curtains) {
+          for (const { glare, swings, width, flickers, isIn } of one.curtains) {
             // It flickers as somebody goes through it.
-            if (line) line.material.opacity = isIn ? 0.5 + 0.3 * Math.sin(time * 23) : 1;
+            flickers.now = isIn ? 0.5 + 0.3 * Math.sin(time * 23) : 1;
             // Open in a moment, and slowly to again, with a swing in it.
             const share = Math.min(1, (CURTAIN.swings - swings) * 6 + 0.3) * Math.min(1, swings / 0.9) * (0.8 + 0.2 * Math.cos(swings * 9));
             glare.visible = swings > 0 && seen.has(one.room);
@@ -152,7 +159,7 @@ export const sleepers = feature({
         setAsleep(dressed, undefined);
         for (const { guard, curtains } of all) {
           guard?.dispose();
-          for (const { line } of curtains) for (const own of [line?.geometry, line?.material]) own?.dispose();
+          for (const { line } of curtains) line?.traverse((one) => { if (one instanceof THREE.Mesh) for (const own of [one.geometry, one.material]) own.dispose(); });
         }
         goose?.dispose();
         for (const one of [blaze, dayMaterial]) one.dispose();

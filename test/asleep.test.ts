@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
 import { ASLEEP } from '../src/castle/sleepers';
-import { curtainsInTheSun, lineOfSun, SUN_LINE, sunBetween } from '../src/castle/sleepersInTheSun';
+import { airSeenFrom, curtainsInTheSun, lineOfSun, SUN_LINE, sunBetween } from '../src/castle/sleepersInTheSun';
 import { createSnuffed } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
 import { readModel } from '../src/crew/storybook/readModel';
@@ -228,11 +228,15 @@ it('the sun is between the curtains only on its own side of the castle, by day, 
     // As far as it goes it is in their room; and it is drawn where it counts, and nowhere else.
     const [room, floor] = [dressed.storeys.plan.rooms.find(({ id }) => id === one.room)!, (one.floor - 1) * 2];
     expect(room.cells).toContain(dressed.storeys.cellAt(line!.x + line!.dx * (line!.reach - 0.05), -(line!.z + line!.dz * (line!.reach - 0.05))));
-    const drawn = lineOfSun(line!, floor);
-    drawn.computeBoundingBox();
-    expect(drawn.boundingBox!.min.y).toBeGreaterThanOrEqual(floor - 1e-4);
-    expect(drawn.boundingBox!.max.y).toBeCloseTo(line!.high, 5);
-    const places = drawn.getAttribute('position');
+    const { air, stripe } = lineOfSun(line!, floor);
+    for (const one of [air, stripe]) one.computeBoundingBox();
+    expect(Math.min(air.boundingBox!.min.y, stripe.boundingBox!.min.y)).toBeGreaterThanOrEqual(floor - 1e-4);
+    expect(air.boundingBox!.max.y).toBeCloseTo(line!.high, 5);
+    // The lit air is not to cut a picture in two that is taken from close by it.
+    const beside = (aside: number) => airSeenFrom(line!, { x: line!.x + line!.dx - line!.dz * aside, z: line!.z + line!.dz + line!.dx * aside });
+    expect([beside(0), beside(-3), beside(3)]).toEqual([expect.closeTo(0, 6), 1, 1]);
+    expect(beside(0.2)).toBeLessThan(0.3);
+    const places = air.getAttribute('position');
     const furthest = Math.max(...Array.from({ length: places.count }, (_, k) => (places.getX(k) - line!.x) * line!.dx + (places.getZ(k) - line!.z) * line!.dz));
     expect(furthest).toBeGreaterThan(line!.reach * 0.98);
     expect(furthest).toBeLessThanOrEqual(line!.reach + 1e-4);

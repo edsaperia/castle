@@ -125,6 +125,7 @@ export function createLightSleeper(): LightSleeper {
 export type SleeperSays = Readonly<Record<SleeperTells | 'near', string>>;
 export const SLEEPER_SAYS = {
   near: 'This one sleeps lightly. So nobody runs.',
+  nearSun: 'Asleep. So nobody runs, and nobody steps in that line of sun.',
   curtain: 'Mind the curtains. It is the day that wakes this one.',
   sun: 'Not through the line of sun. This one feels it flicker.',
   stirs: 'He stirs. We go softly.',

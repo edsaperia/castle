@@ -56,8 +56,13 @@ export function sunBetween(window: CastleWindow, storeys: DressedCastle['storeys
 }
 
 /** That line as it is drawn: a sheet of lit air from the curtains down, and the stripe that it makes on the floor and up the wall. White, and dimmer further off. */
-export function lineOfSun({ x, z, dx, dz, falls, low, high, reach }: SunLine, floor: number): THREE.BufferGeometry {
-  const [places, shades]: [number[], number[]] = [[], []];
+export function lineOfSun({ x, z, dx, dz, falls, low, high, reach }: SunLine, floor: number): { air: THREE.BufferGeometry; stripe: THREE.BufferGeometry } {
+  let [places, shades]: [number[], number[]] = [[], []];
+  const made = () => {
+    const one = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3)).setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+    [places, shades] = [[], []];
+    return one;
+  };
   type Spot = readonly [along: number, y: number, aside: number];
   const face = (corners: readonly Spot[], share: number) => {
     for (let k = 2; k < corners.length; k++) for (const [along, y, aside] of [corners[0], corners[k - 1], corners[k]]) {
@@ -69,8 +74,14 @@ export function lineOfSun({ x, z, dx, dz, falls, low, high, reach }: SunLine, fl
   const [first, last] = [low, high].map((from) => Math.min(reach, (from - floor) / falls));
   const [half, over] = [SUN_LINE / 2, floor + 0.025];
   face([[0, low, 0], [first, low - falls * first, 0], ...(first < reach && last >= reach ? [[reach, floor, 0] as const] : []), [last, high - falls * last, 0], [0, high, 0]], LIT.air);
+  const air = made();
   if (last > first) face([[first, over, -half], [last, over, -half], [last, over, half], [first, over, half]], LIT.stripe);
   const [foot, head] = [Math.max(floor, low - falls * reach), high - falls * reach];
   if (head > foot + 0.01) face([[reach - 0.02, foot, -half], [reach - 0.02, head, -half], [reach - 0.02, head, half], [reach - 0.02, foot, half]], LIT.stripe);
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3)).setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+  return { air, stripe: made() };
 }
+
+/** So far off the sheet of lit air is seen whole, in grid units; nearer than that it fades, for it is not to cut a picture in two. */
+const SEEN_FROM = 1.1;
+export const airSeenFrom = ({ x, z, dx, dz }: Pick<SunLine, 'x' | 'z' | 'dx' | 'dz'>, eye: { readonly x: number; readonly z: number }): number =>
+  Math.min(1, Math.abs((eye.x - x) * dz - (eye.z - z) * dx) / SEEN_FROM);
