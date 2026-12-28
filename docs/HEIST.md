@@ -129,7 +129,7 @@ With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is t
 
 21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
 
-**What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took no more than a tenth off.
+**What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 
 ## Rounds: leave or go deeper
 
