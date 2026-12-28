@@ -6,6 +6,7 @@ import { USUAL_STONE, type HouseStone } from './houseStone';
 import { deriveSeed } from './noise';
 import { ashlarWall, carvedStone, chequeredTileFloor, flagstoneFloor, roofSlates, rubbleWall } from './stone';
 import { normalMap, type Surface } from './surface';
+import { copper } from './copper';
 import { gilding, plankFloor, roughTimber, tapestry, wroughtIron } from './timberMetalCloth';
 import { brushworkWithTones } from './tones';
 import { lessRepeated, repaintTones, varietyOf } from './variedMaterial';
@@ -22,6 +23,7 @@ export const TILING_MATERIALS = {
   'Rough timber': roughTimber,
   'Wrought iron': wroughtIron,
   Gilding: gilding,
+  Copper: copper,
   Tapestry: tapestry,
   'Meadow grass': meadowGrass,
   Gravel: gravel,
@@ -45,6 +47,7 @@ const BRUSHWORK: Record<MaterialName, BrushworkLook> = {
   'Rough timber': { stroke: 9, strength: 0.55, broken: 0.6, upright: true },
   'Wrought iron': { stroke: 11, strength: 0.6, broken: 0.8 },
   Gilding: { stroke: 11, strength: 0.6, broken: 0.8 },
+  Copper: { stroke: 7, strength: 0.4, broken: 0.8 },
   Tapestry: { stroke: 7, strength: 0.4, broken: 0.6 },
   'Meadow grass': { stroke: 9, strength: 0.35, broken: 0.6 },
   Gravel: { stroke: 7, strength: 0.4, broken: 0.6 },

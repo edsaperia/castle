@@ -5,6 +5,7 @@ import { gradeOf, judge, type Happening, type MinigameResult } from '../frame';
 import { lowestAt } from '../way';
 import type { Course } from './course';
 import { CLOSE, CRY, FLYING, MEASURES, NEARS, PLANNED, THINGS, WORTH } from './measures';
+import { clamp, ease } from '../../sums';
 
 export type EchoKind = 'rises' | 'cries' | 'rings' | 'dark' | 'nears' | 'dips' | 'climbs' | 'past' | 'brushes' | 'all past' | 'lands';
 export interface EchoHappening extends Happening<EchoKind> { readonly thing?: number; readonly hangs?: boolean; readonly run?: number; readonly isClose?: boolean }
@@ -44,8 +45,6 @@ export interface EchoRun {
 }
 
 const STANDS = 0.7;
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
 const versesOf = ({ things }: Pick<Course, 'things'>) => things.at(-1)!.verse + 1;
 export const parFor = (course: Pick<Course, 'things' | 'round'>): number => Math.round(PLANNED.looks + (course.things.at(-1)!.s + THINGS.last) / MEASURES[course.round].speed + versesOf(course) * PLANNED.cry);
 

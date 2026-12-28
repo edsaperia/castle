@@ -1,0 +1,39 @@
+// What a clock does by itself, on whatever machine has hands and bells (docs/MACHINES.md, *The clock*): it strikes the
+// quarters and the hours. Plain data, with no drawing and no browser.
+import type { MachineRun } from './run';
+
+/** Its hour is a quarter of one by a player's watch: a heist is a few minutes long, and hears it strike four times. */
+export const HOUR = 15 * 60;
+/** Seconds between the two bells of a quarter, from one quarter to the next, and between the strokes of an hour. */
+const BETWEEN = { bells: 0.55, quarters: 1.5, hours: 1.9 } as const;
+export const CLOCK_BELLS = { hour: 'great bell', quarters: ['small bell', 'middle bell'] } as const;
+
+export interface Stroke { readonly bell: string; /** Seconds after it begins to strike. */ readonly after: number }
+
+/** What is struck at a quarter: 0 is the hour itself. Two small bells for each quarter gone, and the great bell for each hour. */
+export function strokesAt(hour: number, quarter: number): Stroke[] {
+  if (quarter) return Array.from({ length: quarter }, (_, k) => CLOCK_BELLS.quarters.map((bell, i) => ({ bell, after: k * BETWEEN.quarters + i * BETWEEN.bells }))).flat();
+  return Array.from({ length: ((hour + 11) % 12) + 1 }, (_, k) => ({ bell: CLOCK_BELLS.hour, after: k * BETWEEN.hours }));
+}
+
+/** Strikes a clock's bells as its hands come to each quarter. */
+export function strikes(run: MachineRun): (seconds: number) => void {
+  const quarterNow = () => Math.floor(run.movedOf('hands') * 4 + 1e-6);
+  let last = quarterNow();
+  let [due, since]: [Stroke[], number] = [[], 0];
+  return (seconds) => {
+    since += seconds;
+    const now = quarterNow();
+    // Put to another hour, it does not strike all that lies between.
+    if (now === last + 1) [due, since] = [strokesAt(Math.floor(now / 4), now % 4), 0];
+    last = now;
+    while (due.length && due[0].after <= since) run.ring(due.shift()!.bell);
+  };
+}
+
+/** Seconds until a clock begins to strike, or undefined while it stands still. */
+export function untilItStrikes(run: MachineRun): number | undefined {
+  if (run.stateOf('hands') !== 'going') return undefined;
+  const quarters = run.movedOf('hands') * 4;
+  return ((Math.floor(quarters + 1e-6) + 1 - quarters) / 4) * HOUR;
+}

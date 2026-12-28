@@ -5,6 +5,7 @@ import { judge, type Happening, type MinigameResult } from '../frame';
 import { along } from '../way';
 import { armOf, paceAt, type Course, type Thing } from './course';
 import { BODY, GIVES, MEASURES, PLANNED, SWINGING, WAY, WORTH } from './measures';
+import { clamp, ease } from '../../sums';
 
 /** `joined` is a thing let go of on its first swing; `swings back` one that was not. `turns` is a whole turn in the air, told as he is caught. */
 export type SwingKind = 'leaps' | 'takes' | 'joined' | 'swings back' | 'lets go' | 'turns' | 'misses' | 'flaps' | 'bell' | 'lands';
@@ -46,8 +47,6 @@ export interface SwingRun {
   tick(seconds: number, isHeld: boolean): void;
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const ease = (k: number) => { const t = clamp(k, 0, 1); return t * t * (3 - 2 * t); };
 /** The ring turns so long before the next is out of reach. */
 const LATE = 0.25;
 export const parFor = ({ things }: Pick<Course, 'things'>): number => Math.round(PLANNED.looks + things.length * PLANNED.each);

@@ -2,10 +2,11 @@
 // table, where the way just walked is inked in and the pen goes on to who is next; down into the drawing, on to the real
 // castle; and whoever it is, from a wide shot in to behind their shoulder. And at the end of a heist, how each of the crew
 // gets away, and the plan as far as they got. Plain numbers, in seconds.
-export type Part = 'closing' | 'escape' | 'plan' | 'down' | 'above' | 'opening';
+/** `bells` is up the bell tower that the next scene is for, and down it. `caught` and `stopped` are the end of a plan that is blown: a guard has them by the collar, and there the picture stops. */
+export type Part = 'closing' | 'escape' | 'plan' | 'down' | 'above' | 'opening' | 'caught' | 'stopped' | 'bells';
 
 /** How long each part is. With a thing taken there is more to see than where a walk only ends. */
-const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 3.1, plan: 3.4, down: 1.1, above: 0.45, opening: 2.2 };
+const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 3.1, plan: 3.4, down: 1.1, above: 0.45, opening: 2.2, caught: 0.95, stopped: 3.8, bells: 3.2 };
 const WALKED = 2.1;
 /** Somebody let out: the door, a few steps, a hug or a bow, and what they say. */
 export const FREED = 5.4;
@@ -13,6 +14,11 @@ export const FREED = 5.4;
 const [OUT_NEXT, FINISHED] = [1.5, 3.4];
 /** What one has made so for another, told on the plan: a key pushed over, a rope let down, a friend's pawn put there; and somebody led off. */
 export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
+/** Where a scene did not go by the plan: its line is rubbed out first, in so many seconds, and then the way that it went is drawn. */
+export const RUBS_FOR = 1.4;
+/** And in the middle of a scene, with somebody caught: only that, on the plan, and then on with whoever comes for them. The line is rubbed out, and the other drawn, over these shares of it. */
+const BENDS = { seconds: 4, rubs: [0.06, 0.36], draws: [0.42, 0.9] } as const;
+export const bendAt = (share: number) => ({ rubs: within(BENDS.rubs, share), draws: within(BENDS.draws, share) });
 /** Shares of the plan's own time: the way is inked, its thing ticked, and the pen goes on. What is told is told between the last two. */
 const PLAN = { inked: [0.04, 0.44], ticked: [0.42, 0.54], on: [0.54, 1], told: 0.54 } as const;
 const within = ([from, to]: readonly [number, number], x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -20,17 +26,23 @@ const within = ([from, to]: readonly [number, number], x: number) => Math.min(1,
 /** The share of the plan's time that is for what is told. */
 const shareTold = (told: number, isOffer: boolean) => told / (told + planFor(isOffer, told));
 
-/** How far each thing on the plan has got, at a share of its part, `told` seconds of which are for what is told. */
-export function planAt(share: number, told: number, isOffer = false): { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly own: number } {
+/** The share that is for rubbing out what did not go by the plan. */
+const shareRubbed = (told: number, isOffer: boolean, rubs: number) => rubs / (rubs + told + planFor(isOffer, told));
+
+/** How far each thing on the plan has got, at a share of its part: `rubs` seconds of it, the first, are for the line that is rubbed out, and `told` seconds for what is told. */
+export function planAt(all: number, told: number, isOffer = false, rubs = 0): { readonly way: number; readonly tick: number; readonly gives: number; readonly on: number; readonly own: number; readonly rubs: number } {
+  const first = shareRubbed(told, isOffer, rubs);
+  if (all < first) return { own: 0, way: -0.25, tick: 0, gives: 0, on: 0, rubs: all / first };
+  const share = (all - first) / (1 - first);
   const part = shareTold(told, isOffer);
   const from = PLAN.told * (1 - part);
   const own = share < from ? share / (1 - part) : share < from + part ? PLAN.told : (share - part) / (1 - part);
-  return { own, way: within(PLAN.inked, own) * 1.25 - 0.25, tick: within(PLAN.ticked, own), gives: part > 0 ? within([from, from + part], share) : 0, on: within(PLAN.on, own) };
+  return { rubs: 1, own, way: within(PLAN.inked, own) * 1.25 - 0.25, tick: within(PLAN.ticked, own), gives: part > 0 ? within([from, from + part], share) : 0, on: within(PLAN.on, own) };
 }
 
 /** Straight on from an answer given on the plan: what is done is drawn already, and only the pen goes on. */
 const GOES_ON = 2.1;
-export const goingOnAt = (share: number): ReturnType<typeof planAt> => ({ own: share, way: 1, tick: 1, gives: 1, on: share });
+export const goingOnAt = (share: number): ReturnType<typeof planAt> => ({ own: share, way: 1, tick: 1, gives: 1, on: share, rubs: 1 });
 
 /** The biggest choice in the game takes longer to read. */
 const OFFERED = 5.5;
@@ -60,6 +72,14 @@ export interface TimelineAsk {
   readonly before?: number;
   /** How many seconds of the plan are for what is told on it besides. */
   readonly told?: number;
+  /** And for how many the line that was planned is rubbed out before that. */
+  readonly rubs?: number;
+  /** Nothing but the plan, in the middle of a scene: somebody was caught, and there is another line. */
+  readonly isBend?: boolean;
+  /** The next scene is for the bell tower, and that is seen first. */
+  readonly hasBells?: boolean;
+  /** It is blown, and stops at its height. */
+  readonly isStopped?: boolean;
   /** The least the plan is shown for, for a line that takes so long to say. */
   readonly plan?: number;
   /** How long each of the escapes is, in their order. Then they take the closing shot's place, but for a thing just taken. */
@@ -78,15 +98,15 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, plan = 0, escapes = [], isSeen = false, isOffer = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, escapes = [], isSeen = false, isOffer = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
-  const pieces: Piece[] = [
+  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (isStill ? (['plan', 'opening'] as const) : (['plan', 'down', 'above', 'opening'] as const)).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told) : SECONDS[part]))),
-  ].map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
+    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (['plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),
+  ]).map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);
   return {
@@ -107,10 +127,11 @@ const SECOND = { usual: 0.55, offer: 0.25 } as const;
  * How far the telling over the plan has got, while a narrator may lengthen it. It never goes back: a plan made longer half
  * way through is, for a while, less far on, and would say its first line again, and lengthen itself again, for ever.
  */
-export function createTelling(isOffer: boolean, told = 0, isAnswered = false): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
+export function createTelling(isOffer: boolean, told = 0, isAnswered = false, rubs = 0): { on(share: number): number; readonly line: 0 | 1; least(since: number, seconds: number): number } {
   // What one has made so for another is told in the first line's time, so the second waits until it has been shown.
   const [part, usual] = [shareTold(told, isOffer), isOffer ? SECOND.offer : SECOND.usual];
-  const second = isAnswered ? 0 : told > 0 ? part + Math.max(PLAN.told, usual) * (1 - part) : usual;
+  const first = shareRubbed(told, isOffer, rubs);
+  const second = isAnswered ? 0 : first + (1 - first) * (told > 0 ? part + Math.max(PLAN.told, usual) * (1 - part) : usual);
   let furthest = 0;
   const line = () => (furthest < second ? 0 : 1);
   return {

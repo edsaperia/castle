@@ -553,10 +553,13 @@ await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.
 assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
 step(`the countdown warns at half a minute and ten seconds left (${warnings.slice(-2).join(', ')}); it reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
-const scramble = await getOut('scramble', (await page.evaluate(() => (window as any).cuts.length)) as number);
+await placeAt(await heist<{ x: number; y: number; z: number }>('heist.endOf(heist.clock.beat)'));
+// Even at the way out a guard has them by the collar, and there the picture stops, until the table is under it.
+const stopped = await change();
+assert.deepEqual(stopped.parts, ['caught', 'stopped']);
 const scrambled = await words();
-assert.match(scrambled, /^Blown in round 1, but away with nothing\. Left further in: .*the crown\./);
-step(`blown, ${scramble.who.join(', ')} ${scramble.who.length === 1 ? 'scrambles' : 'scramble'} out the same way, and the end says "${scrambled.split('.Done')[0]}."`);
+assert.match(scrambled, /^…and that’s why we didn’t try that\./);
+step(`blown, a guard has them at the last, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
 
 // The timeline page shows the same plan for the same seed: each beat's whole sentence.
 const timeline = await context.newPage();

@@ -1,7 +1,8 @@
-// Where Dog's tug can be: before a barricaded doorway, which the guard has his back to, with floor enough in from it for the
-// two of them and the ham, and somewhere to the side that all of it can be seen from.
+// Where Dog's tug can be: before a doorway with a portcullis down in it, which the guard has his back to, with floor enough
+// in from it for the two of them and its chain, and somewhere to the side that all of it can be seen from.
 import type { DressedCastle } from '../../castle/dressCastle';
 import { wayThrough } from '../../castle/measures';
+import { fitPortcullis, type ArchedWay } from '../../doorFitting';
 import { isIndoors, type Storeys } from '../../castle/storeys';
 import type { Room } from '../../floorplan/floorPlan';
 import type { Vec } from '../../play/vec';
@@ -11,6 +12,7 @@ import type { View } from '../../player/walk';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { OnTheWay } from '../barge/place';
+import { measuredFact } from '../roomFacts';
 import { LANE, STANDS } from './measures';
 
 export interface TugPlace {
@@ -19,6 +21,10 @@ export interface TugPlace {
   readonly at: Vec;
   readonly out: { readonly x: number; readonly z: number };
   readonly wide: number;
+  /** The way that the portcullis fills. */
+  readonly arch: ArchedWay;
+  /** The room beyond it. */
+  readonly beyond?: string;
   readonly camera: View;
   /** She goes on so far beyond it. */
   readonly through: number;
@@ -30,7 +36,11 @@ const SEEN = { most: metres(6.4), least: metres(2.4), highs: [metres(1.35), metr
 
 export const inFrom = ({ at, out }: Pick<TugPlace, 'at' | 'out'>, far: number, aside = 0): Vec => ({ x: at.x - out.x * far - out.z * aside, y: at.y, z: at.z - out.z * far + out.x * aside });
 
-export function* findTugPlace(storeys: Storeys, level: Level, room: Room, { from, to }: OnTheWay = {}): Generator<void, TugPlace | undefined> {
+/** The place for it in a room, for the way that goes on through it: measured once for each room and way, for every round asks for it. */
+export const findTugPlace = (storeys: Storeys, level: Level, room: Room, way: OnTheWay = {}): Generator<void, TugPlace | undefined> =>
+  measuredFact(storeys, level, room.id, `portcullis from ${way.from ?? ''} to ${way.to ?? ''}`, () => measurePlace(storeys, level, room, way));
+
+function* measurePlace(storeys: Storeys, level: Level, room: Room, { from, to }: OnTheWay): Generator<void, TugPlace | undefined> {
   if (!isIndoors(room) || !level.cast || room.kind === 'stairTower' || room.kind === 'straightStair') return undefined;
   const own = new Set(room.cells);
   const cellsOf = (id: string | undefined) => (id === undefined ? undefined : new Set(storeys.plan.rooms.find((one) => one.id === id)?.cells));
@@ -39,6 +49,9 @@ export function* findTugPlace(storeys: Storeys, level: Level, room: Room, { from
   for (const way of storeys.plan.openings) {
     if (way.floor !== room.floor || way.kind === 'open' || !way.between.some((cell) => own.has(cell)) || way.between.every((cell) => own.has(cell))) continue;
     if (to !== undefined ? !leads(way.between, on) : leads(way.between, back)) continue;
+    const { width, springing, top } = wayThrough(way.kind === 'arcade' ? 'arcade' : 'doorway', Math.hypot(way.edge[1][0] - way.edge[0][0], way.edge[1][1] - way.edge[0][1]));
+    const arch = { width, springing, top };
+    if (!fitPortcullis(arch)) continue;
     yield;
     const [[px, py], [qx, qy]] = way.edge;
     const long = Math.hypot(qx - px, qy - py);
@@ -63,7 +76,8 @@ export function* findTugPlace(storeys: Storeys, level: Level, room: Room, { from
     if (through < metres(0.9)) continue;
     yield;
     const camera = seenFrom(level, place);
-    if (camera) return { room: room.id, ...place, wide: wayThrough(way.kind === 'arcade' ? 'arcade' : 'doorway', long).width, camera, through };
+    const beyond = storeys.plan.rooms.find((one) => one !== room && one.floor === room.floor && way.between.some((cell) => !own.has(cell) && one.cells.includes(cell)));
+    if (camera) return { room: room.id, ...place, wide: width, arch, camera, through, ...(beyond && { beyond: beyond.id }) };
   }
   return undefined;
 }
@@ -74,8 +88,8 @@ const FRAME = { side: 1.45, top: 0.62, foot: 0.8 } as const;
 const ZOOMS = { least: 0.6, most: 1.25 } as const;
 
 /**
- * From one side or the other, wherever both of them from one end of it to the other, and the ham, are in sight and in the
- * picture, and as large as they can be; and the barricade in sight too, if there is anywhere it is.
+ * From one side or the other, wherever both of them from one end of it to the other, are in sight and in the
+ * picture, and as large as they can be; and the grille in sight too, if there is anywhere it is.
  */
 function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>): View | undefined {
   const { him, apart, shifts } = STANDS;
@@ -84,7 +98,7 @@ function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>): View | und
   /** What must be in sight, and what must be in the picture. */
   const track = Array.from({ length: 6 }, (_, i) => -shifts + (i / 5) * 2 * shifts);
   const marks = [...track.flatMap((by) => [point(him + by, 1.3), point(him + apart + by, 0.75), point(him + apart + by, 0.3)]), point(middle, 0.8)];
-  const framed = [point(him - shifts - metres(0.3), 2.1), point(him - shifts, 0), point(him + apart + shifts + metres(0.45), 1.35), point(him + apart + shifts + metres(0.45), 0)];
+  const framed = [point(metres(0.1), 2.3), point(metres(0.1), 0), point(him + apart + shifts + metres(0.45), 1.35), point(him + apart + shifts + metres(0.45), 0)];
   const door = [point(metres(0.2), 0.6), point(metres(0.2), 1.1)];
   const tall = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
   let best: { view: View; worth: number } | undefined;
@@ -114,8 +128,8 @@ function seenFrom(level: Level, place: Pick<TugPlace, 'at' | 'out'>): View | und
       const long = Math.hypot(dx, dy, dz);
       return !level.cast!(from.x, from.y, from.z, dx / long, dy / long, dz / long, long - metres(0.2));
     };
-    // How large they are, square on rather than along the ham, and half as good again with the barricade in sight.
-    const worth = (zoom / far) * (1 - Math.abs(along) / metres(4)) * (door.every(isInSight) ? 1.5 : 1);
+    // How large they are, square on rather than along the chain, and twice as good with the grille in sight.
+    const worth = (zoom / far) * (1 - Math.abs(along) / metres(4)) * (door.every(isInSight) ? 2 : 1);
     if (best && worth <= best.worth) continue;
     if (marks.every(isInSight)) best = { worth, view: { ...from, yaw, pitch, zoom } };
   }

@@ -8,7 +8,7 @@ import { LEAD_IN, mix } from '../src/music/mix';
 import { perform, writtenNotes, writtenStrokes } from '../src/music/perform';
 import type { Bar } from '../src/music/player';
 import { stepsPerBar } from '../src/music/theme';
-import { fire, puff, voices } from '../src/sounds/air';
+import { cough, fire, puff, voices } from '../src/sounds/air';
 
 const RATE = 22050;
 
@@ -133,6 +133,13 @@ describe('the tavern’s air', () => {
     expect(at(2, 8)).toBeGreaterThan(at(12, 24) * 2);
   });
 
+  it('coughs twice, the second time less, and is still', () => {
+    const own = cough(16000, 1);
+    const [first, between, second] = [[0.03, 0.12], [0.3, 0.355], [0.38, 0.47]].map(([from, to]) => rms(own.slice(from * 16000, to * 16000)));
+    expect(first).toBeGreaterThan(second);
+    expect(second).toBeGreaterThan(between * 3);
+    expect(own.at(-1)).toBeCloseTo(0, 6);
+  });
   it('puffs, and is still', () => {
     const own = puff(24000, 1);
     expect(rms(own.slice(1000, 4000))).toBeGreaterThan(rms(own.slice(-3000)) * 20);

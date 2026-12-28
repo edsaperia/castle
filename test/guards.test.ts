@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
-import { isIndoors } from '../src/castle/storeys';
 import { createGuards, type Guards } from '../src/guards/guards';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planPatrols, type Patrol } from '../src/guards/patrols';
@@ -15,7 +14,6 @@ import { flatGround } from './helpers/castleChecks';
 let graph: NavGraph;
 let patrols: Patrol[];
 let level: Level;
-let isInside: (x: number, y: number, z: number) => boolean;
 beforeAll(() => {
   const plan = firstPlan(DEMO_RECIPE, 1);
   const dressed = dressCastle(plan);
@@ -23,7 +21,6 @@ beforeAll(() => {
   graph = buildNavGraph(dressed.storeys);
   while (!clearJoins(graph, level)(1000));
   patrols = planPatrols(graph, plan.gate, plan.seed);
-  isInside = (x, y, z) => isIndoors(dressed.storeys.at(Math.floor(y / 2 + 0.2) + 1, dressed.storeys.cellAt(x, -z)));
 }, 60_000);
 
 /** Far out on the land, where no guard goes. */
@@ -36,7 +33,7 @@ const run = (guards: Guards, player: Player, seconds: number) => {
 
 describe('guards in the castle', () => {
   it('walk their rounds, through their posts, standing on the floors', () => {
-    const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
+    const guards = createGuards({ graph, patrols, level, daylight: 1 });
     const visited = patrols.map(() => new Set<number>());
     for (let second = 0; second < 400; second++) {
       run(guards, AWAY, 1);
@@ -74,7 +71,7 @@ describe('guards in the castle', () => {
   }
 
   it('spot a player who stands in front of them in daylight, and catch them', () => {
-    const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
+    const guards = createGuards({ graph, patrols, level, daylight: 1 });
     run(guards, AWAY, 3);
     const { i, player } = standBefore(guards);
     let seconds = 0;
@@ -94,7 +91,7 @@ describe('guards in the castle', () => {
   it('grow sure of a crouched player more slowly than of one who stands', () => {
     /** How sure, from the same place ahead of the same guard, after a third of a second. */
     const sureAfter = (isCrouched: boolean) => {
-      const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
+      const guards = createGuards({ graph, patrols, level, daylight: 1 });
       run(guards, AWAY, 3);
       const { i, player } = standBefore(guards, isCrouched);
       run(guards, player, 0.3);
@@ -107,7 +104,7 @@ describe('guards in the castle', () => {
   });
 
   it('lose a player who gets away, search, and go back to their rounds', () => {
-    const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
+    const guards = createGuards({ graph, patrols, level, daylight: 1 });
     run(guards, AWAY, 3);
     const { i, player } = standBefore(guards);
     let seconds = 0;
@@ -126,7 +123,7 @@ describe('guards in the castle', () => {
   });
 
   it('fall when a bolt hits them, and get up searching', () => {
-    const guards = createGuards({ graph, patrols, level, isInside, daylight: 1 });
+    const guards = createGuards({ graph, patrols, level, daylight: 1 });
     run(guards, AWAY, 1);
     const stop = guards.targets.map((target) => TARGETS.add(target));
     const body = guards.bodies[0];
@@ -150,10 +147,10 @@ describe('guards’ speed', () => {
   // A phone has 16 ms for a picture; the guards may have a sixteenth of it.
   it('six guards, all awake and one beside a running player, take under 1 ms a picture on average [timed]', () => {
     // Every guard within sight and hearing of a player who runs about among them: the most they have to do.
-    const near = createGuards({ graph, patrols, level, isInside, daylight: 1 }).bodies[0];
+    const near = createGuards({ graph, patrols, level, daylight: 1 }).bodies[0];
     const runner = { ...placePlayer(near.x + 1, near.y, near.z + 1), vx: 1.75, standing: true };
     const awake = { ...GUARDS, awakeReach: 1000 };
-    const busy = createGuards({ graph, patrols, level, isInside, daylight: 1 }, awake);
+    const busy = createGuards({ graph, patrols, level, daylight: 1 }, awake);
     const began = performance.now();
     for (let k = 0; k < 600; k++) busy.advance(1 / 60, runner);
     const each = (performance.now() - began) / 600;

@@ -35,7 +35,7 @@ export function floorsFor(stops: readonly CriticalStop[], ways: readonly Critica
         : (stop.wayIn === 'from above' || stop.wayIn === 'by a window') && floors > 1 ? floorsOf(stop.where.height === 'ground' ? 'high' : stop.where.height, floors) : floorsOf(stop.where.height, floors);
     const next: typeof best = new Map();
     for (const floor of choices) {
-      const own = stop.where.near === 'gate' ? floor * 0.1 : stop.where.near === 'crown' ? -floor * 0.1 : 0;
+      const own = stop.where.near === 'gate' ? floor * 0.1 : stop.where.near === 'crown' ? -floor * 0.1 : stop.where.near === 'the top of its height' ? -floor * 2 : stop.where.near === 'the foot of its height' ? floor * 2 : 0;
       if (i === 0) next.set(floor, { cost: own, route: [floor] });
       for (const [from, { cost, route }] of best) {
         const total = cost + own + Math.abs(floor - from) + (way && !climbs(way.climb, from, floor) ? 20 : 0);
@@ -76,6 +76,8 @@ export interface Crossing {
   before: string | null;
   /** Where the other has a stop there too, that stop: the one room is both. */
   shared?: string;
+  /** The stop of a third of them right above its floor, whose room is to look down into it. */
+  seenFrom?: string;
 }
 
 /** The crossings that the floors of the stops allow: a stop on a floor that the other's way goes over, and which has a room of its own to walk through. */
@@ -85,6 +87,11 @@ export function crossingsOf({ stops, ways, places = [] }: CriticalRoute, floors:
     const own = stops.filter((stop) => stop.who === who);
     return floorsFor(own, ways, floors).map((floor, i) => [own[i].id, floor] as const);
   }));
+  /** Of whoever is to look down into a place, the first stop on the floor above it that has a room of its own. */
+  const above = ({ overlookedBy }: CriticalPlace, floor: number) => {
+    const seen = overlookedBy === undefined ? undefined : paths.get(overlookedBy)?.stops.find((one) => one.floor === floor + 1 && !FOUND.has(one.stop.purpose) && one.stop.purpose !== 'chapel');
+    return seen ? { seenFrom: seen.stop.id } : {};
+  };
   return places.flatMap((place): Crossing[] => {
     if (place.by.length < 2) return [];
     const [at, other] = place.by;
@@ -94,7 +101,7 @@ export function crossingsOf({ stops, ways, places = [] }: CriticalRoute, floors:
     if (other && 'at' in other) {
       const shared = stops.find(({ id }) => id === other.at)!;
       return FOUND.has(shared.purpose) || BESIDE_THE_WAY.has(shared.purpose) || floorOf.get(stop.id) !== floorOf.get(shared.id) ? []
-        : [{ place, who: stop.who, through: shared.who, stop, floor: floorOf.get(stop.id)!, before: null, shared: shared.id }];
+        : [{ place, who: stop.who, through: shared.who, stop, floor: floorOf.get(stop.id)!, before: null, shared: shared.id, ...above(place, floorOf.get(stop.id)!) }];
     }
     if (!by || !('from' in by) || BESIDE_THE_WAY.has(stop.purpose)) return [];
     const [floor, from, to] = [stop.id, by.from, by.to].map((id) => floorOf.get(id)!);
@@ -104,7 +111,7 @@ export function crossingsOf({ stops, ways, places = [] }: CriticalRoute, floors:
     const upper = from < to || (from === to && on.findIndex(({ stop: { id } }) => id === by.from) < on.findIndex(({ stop: { id } }) => id === by.to)) ? by.to : by.from;
     const isBelow = on.some(({ stop: { id } }) => id === upper) && floorOf.get(upper) === floor;
     const next = isBelow ? upper : on.find((one) => one.floor > floor)?.stop.id ?? null;
-    return [{ place, who: stop.who, through: by.who, stop, floor, before: next }];
+    return [{ place, who: stop.who, through: by.who, stop, floor, before: next, ...above(place, floor) }];
   });
 }
 

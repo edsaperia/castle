@@ -7,7 +7,7 @@ import { PIECES, type PieceKind } from './measures';
 export interface Hall {
   readonly width: number;
   readonly height: number;
-  /** For each square, 1 if it is floor: what is not is stone, or barrels. */
+  /** For each square, 1 if it is floor: what is not is stone, or a bust on its plinth. */
   readonly open: Uint8Array;
   /** The way out, at the edge of a square, and how many must come down in one run to break it. */
   readonly door: { readonly square: number; readonly way: Way; readonly weight: number };
