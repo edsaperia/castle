@@ -4,7 +4,7 @@ import { isBehind, nameOf, pathTo, turnAt, turnsFrom, type Maze } from '../src/m
 import { startWalls, type WallsRun } from '../src/minigames/walls/walls';
 import { sidesAt } from '../src/minigames/walls/view';
 import { wayIn } from '../src/minigames/walls/words';
-import { WALLS } from '../src/minigames/walls/measures';
+import { STICK, WALLS } from '../src/minigames/walls/measures';
 
 //            5 out
 //            4
@@ -71,7 +71,7 @@ describe('a run through the walls', () => {
     push(run, 0.1);
     push(run, 0.1, { right: 1 });
     on(run);
-    push(run, 1.5, { up: 1 });
+    push(run, STICK.held - 0.1, { up: 1 });
     expect([run.doing, run.to]).toEqual(['chooses', 3]);
     push(run, 0.2, { up: 1 });
     expect(run.doing).toBe('goes');

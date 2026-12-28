@@ -3,10 +3,11 @@
 import type { Point } from '../../grid/grid';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { isBehind, nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
-import { forksFrom, lengthOf, lostAt, placeOf, type Boots, type Fork, type Lost, type Outside } from './inside';
-import { BOOTS, HEARS, HELP, PACE, STICK, STOPS, TAKES } from './measures';
+import { forksFrom, lostAt, type Boots, type Fork, type Lost } from './inside';
+import { createPasser, type Passer, type PasserTold } from './passer';
+import { HELP, PACE, STICK, STOPS, TAKES } from './measures';
 
-export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | 'boots' | 'steps' | 'heard' | 'past' | 'out';
+export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | PasserTold | 'out';
 export interface WallsHappening extends Happening<WallsKind> { /** The node it was at. */ readonly node?: number }
 
 export interface WallsRun {
@@ -35,10 +36,9 @@ export interface WallsRun {
   readonly isBehind: boolean;
   /** Whether the way is to be read just now. */
   readonly isTold: boolean;
-  /** Somebody goes by outside: where he is, whether he has set out, and whether she has to keep still for him now. */
-  readonly outside: Outside | undefined;
-  readonly hasSetOut: boolean;
-  readonly isToBeStill: boolean;
+  /** Whoever goes by outside, and the one that she has to keep still for now. */
+  readonly passers: readonly Passer[];
+  readonly beside: Passer | undefined;
   /** At a fork with the stick still held from the way there: it has to be let go. */
   readonly isHeldOn: boolean;
   /** The right way on, once it is shown to somebody who is long about it. */
@@ -57,7 +57,7 @@ const CUTS = 0.17;
 /** How long the way stays written up once it is asked for again. */
 const TOLD_FOR = 4;
 
-export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun {
+export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] = []): WallsRun {
   const { nodes, way } = maze;
   const par = parFor(maze);
   const lost = lostAt(maze);
@@ -74,8 +74,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
   let shown: number | undefined;
   let result: MinigameResult | undefined;
   const wrong = new Set<number>();
-  /** Seconds since he set out, how far he has come, his steps, how long he still listens, how long she has moved near him, and how often he has heard her. */
-  let [setOut, share, steps, listens, stirs, noises] = [-1, 0, 0, 0, 0, 0];
+  const passers = boots.map(createPasser);
   const say = (kind: WallsKind, node?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(node !== undefined && { node }) });
   const begin = (what: WallsRun['doing']) => { doing = what; since = 0; };
   const long = () => far(nodes[from].at, nodes[to].at);
@@ -112,6 +111,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
     const [best] = optionsHere().map((one) => ({ ...one, off: Math.abs(Math.atan2(Math.sin(one.turn - angle), Math.cos(one.turn - angle))) })).sort((a, b) => a.off - b.off);
     if (!best || best.off > 0.95) return false;
     next = best.node;
+    mayTurn = false;
     hasChosen = true;
     toldAt = -Infinity;
     shown = undefined;
@@ -121,33 +121,12 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
     return true;
   }
 
-  /** Whether he is within so much of her along the wall, and has not gone by. */
-  function isWithin(near: number): boolean {
-    if (!boots || setOut < 0 || share >= 1) return false;
-    const [[x, y], [hx, hy]] = [place(), placeOf(boots, share)];
-    const [dx, dy] = [(boots.to[0] - boots.from[0]) / lengthOf(boots), (boots.to[1] - boots.from[1]) / lengthOf(boots)];
-    return Math.abs((x - hx) * dx + (y - hy) * dy) < near && far([x, y], [hx, hy]) < near + BOOTS.outs[BOOTS.outs.length - 1];
-  }
-  /** He sets out as she comes to where he goes, and hears her if she stirs as he passes. */
+  /** Whoever goes by outside, with her where she is now. */
   function passes(seconds: number) {
-    if (!boots) return;
-    if (setOut < 0) {
-      if (doing !== 'goes' || from !== boots.between[0] || to !== boots.between[1]) return;
-      setOut = 0;
-      say('boots');
+    for (const passer of passers) {
+      const { between: [a, b] } = passer.boots;
+      for (const kind of passer.tick(seconds, place(), pace, doing === 'goes' && from === a && to === b)) say(kind);
     }
-    if (share >= 1) return;
-    setOut += seconds;
-    stirs = isWithin(HEARS.near) && setOut > HEARS.grace && pace > HEARS.pace ? stirs + seconds : 0;
-    if (stirs > HEARS.after) {
-      if (listens <= 0) { noises++; say('heard'); }
-      [listens, stirs] = [HEARS.listens, 0];
-    }
-    if (listens > 0) { listens -= seconds; return; }
-    share = Math.min(1, share + (BOOTS.pace * seconds) / lengthOf(boots));
-    const now = Math.floor((share * lengthOf(boots) * 2) / BOOTS.stride);
-    if (now > steps) { steps = now; say('steps'); }
-    if (share === 1) say('past');
   }
 
   function goes(seconds: number, up: number) {
@@ -194,10 +173,9 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
     get turns() { return turnsFrom(maze, from, to); },
     get forks() { return forksFrom(maze, lost, from, to); },
     get isBehind() { return isBehind(maze, from, to); },
-    get outside() { return boots && { share, isListening: listens > 0 }; },
-    get hasSetOut() { return setOut >= 0; },
-    get isToBeStill() { return listens > 0 || isWithin(HEARS.warns); },
-    get isHeldOn() { return doing === 'chooses' && !isRested; },
+    passers,
+    get beside() { return passers.find(({ isNear }) => isNear); },
+    get isHeldOn() { return doing === 'chooses' && !isRested && !optionsHere().some(({ name }) => name === 'straight on'); },
     // Back from rubble she faces another way, and it is told anew.
     get isTold() { return isKept || !hasChosen || time - toldAt < TOLD_FOR; },
     ask() {
@@ -213,9 +191,11 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
       since += seconds;
       const pushed = Math.hypot(right, up);
       passes(seconds);
+      // He has banged on the wall: she cowers till he goes on.
+      if (passers.some(({ isBanging }) => isBanging)) { pace = 0; return; }
       if (doing === 'goes in') { if (since >= TAKES.in) { say('in'); begin('goes'); } return; }
       if (doing === 'comes out') {
-        if (since >= TAKES.out) result = judge({ seconds: time, par, noises, mistakes: wrong.size + asked, clean: Math.max(0, turnsFrom(maze, way[0], way[1]).length - wrong.size) });
+        if (since >= TAKES.out) result = judge({ seconds: time, par, noises: happenings.filter(({ kind }) => kind === 'heard').length, mistakes: wrong.size + asked, clean: Math.max(0, turnsFrom(maze, way[0], way[1]).length - wrong.size) });
         return;
       }
       if (up > -STICK.rests) mayTurn = true;
@@ -235,7 +215,8 @@ export function startWalls(maze: Maze, isKept: boolean, boots?: Boots): WallsRun
         return;
       }
       // Pushed any way but back, she goes on: the stick may still be to the side that she chose.
-      goes(seconds, up > -STICK.counts ? pushed : 0);
+      // So it may too where she chose a sharp turn, till it is let go.
+      goes(seconds, up > -STICK.counts || !mayTurn ? pushed : 0);
     },
   };
 }
