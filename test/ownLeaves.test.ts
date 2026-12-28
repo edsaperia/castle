@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_RECIPE, type Castle } from '../src/castle/createCastle';
 import { wayThrough } from '../src/castle/measures';
-import { ownLeavesAt, takeDown, takenDown, type OwnLeaf } from '../src/castle/ownLeaves';
+import { hungAt, mouseDoorAside, ownLeavesAt, takeDown, takenDown, type OwnLeaf } from '../src/castle/ownLeaves';
 import { isRoom } from '../src/castle/storeys';
 import { castleInHooks } from './helpers/castleInHooks';
 
@@ -34,6 +34,42 @@ describe('the castle’s own leaf at a doorway', () => {
     expect([[...takenDown(one)], [...takenDown(other)]]).toEqual([[3], []]);
     takeDown(undefined);
     expect(takenDown(one).size).toBe(0);
+  });
+});
+
+describe('a doorway that the castle’s own leaves shut', () => {
+  // As above: barred from the north, 0.86 wide. Whoever is in the north sees the hinge of a left leaf on their left as they face north.
+  const doorway = { at: [0, 0, 0], out: [0, 1], half: 0.43, high: 1.56, room: 'north' } as const;
+  const leaf = (hand: 'left' | 'right', room = 'north'): OwnLeaf => ({ piece: 0, room, hand, isGrand: false, way: { width: 0.86, springing: 0.82, top: 1.56 }, hinge: [hand === 'left' ? -0.45 : 0.45, 0.15], turn: Math.PI / 2 });
+
+  it('has one leaf across it, hinged where it hangs, near the face of the room that it opens into', () => {
+    const [hung, ...more] = hungAt({ ...doorway, leaves: [leaf('left')] });
+    expect(more).toEqual([]);
+    // From its west side along x, its front to the south: unturned, at 0.8 of half a wall of 0.12.
+    expect([hung.shut.x, hung.shut.y, hung.shut.turn].map((n) => Number(n.toFixed(6)))).toEqual([-0.425, 0.096, 0]);
+    expect(hung.open).toEqual({ x: -0.45, y: 0.15, turn: Math.PI / 2 });
+    // The hole is in its middle, which is the middle of the doorway.
+    expect(Math.hypot(...mouseDoorAside({ ...doorway, leaves: [leaf('left')] })!)).toBeLessThan(0.01);
+  });
+
+  it('opens towards whoever waits where the leaf stands in the other room', () => {
+    const [hung] = hungAt({ ...doorway, leaves: [leaf('left', 'south')] });
+    expect([hung.shut.x, hung.shut.y].map((n) => Number(n.toFixed(6)))).toEqual([0.425, -0.096]);
+  });
+
+  it('has a pair where a pair stands, with the mouse door in the right one', () => {
+    const leaves = [leaf('left'), leaf('right')];
+    const hung = hungAt({ ...doorway, leaves });
+    expect(hung.map(({ leaves: count, hasMouses, shut }) => [count, hasMouses, Number(shut.x.toFixed(3))])).toEqual([[2, false, -0.425], [2, true, 0.425]]);
+    // Each is 0.4225 wide, so the middle of the right one is 0.21375 to the east.
+    const aside = mouseDoorAside({ ...doorway, leaves })!;
+    expect(aside[0]).toBeCloseTo(0.21375, 5);
+    expect(aside[1]).toBeCloseTo(0, 9);
+  });
+
+  it('has a plain leaf where the castle has none', () => {
+    const [hung] = hungAt(doorway);
+    expect(hung.open.turn - hung.shut.turn).toBeCloseTo((95 * Math.PI) / 180, 9);
   });
 });
 

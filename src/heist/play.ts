@@ -399,7 +399,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
     for (const { door } of doors) castle?.shut.add(door);
     // Those of the castle's own are drawn as they move, and not twice.
-    takeDown(castle?.dressed, doors.flatMap(({ door: { leaf } }) => (leaf ? [leaf.piece] : [])));
+    takeDown(castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
     showInPlay();
     standThings();
     toTheStart(isAgain);

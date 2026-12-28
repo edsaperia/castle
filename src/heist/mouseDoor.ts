@@ -9,6 +9,7 @@ import { judge, type Happening } from '../minigames/frame';
 import type { Body, Playing, Seen, Spot } from '../minigames/minigame';
 import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
+import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
 import type { DoorInPlay } from './live';
 
 /** Seconds: up to it, through it, and back out of the big door's way. */
@@ -29,11 +30,12 @@ type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>): Playing {
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
-  /** So far through the door from its middle, in the drawing's coordinates. */
-  const on = (far: number, yaw = inward): Spot => ({ x: x + ox * far, y: z, z: -(y + oy * far), yaw });
+  /** So far through her own door from the middle of the wall, in the drawing's coordinates. */
+  const [ax, ay] = mouseDoorAside(one.door) ?? [0, 0];
+  const on = (far: number, yaw = inward): Spot => ({ x: x + ax + ox * far, y: z, z: -(y + ay + oy * far), yaw });
   /** How far aside of the way it is seen from: hinged on the one side, from the other. */
-  const { leaf } = one.door;
-  const away = metres(1.5) * (leaf && (leaf.hinge[0] - x) * -oy + (leaf.hinge[1] - y) * ox < 0 ? -1 : 1);
+  const [{ run, leaves: count }] = hungAt(one.door);
+  const away = metres(1.5) * (count === 1 && run[0] * oy - run[1] * ox < 0 ? -1 : 1);
   const ends = on(STANDS.clear, inward + Math.PI);
   const happenings: Happening<Kind>[] = [];
   let [time, since, lifted, told] = [0, 0, 0, 0];

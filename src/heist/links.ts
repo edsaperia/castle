@@ -8,7 +8,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Doors } from '../castle/doors';
 import { wayThrough } from '../castle/measures';
-import { ownLeavesAt } from '../castle/ownLeaves';
+import { mouseDoorAside, ownLeavesAt } from '../castle/ownLeaves';
 import { NAMES } from './crewNames';
 import { kindOf } from './beats';
 import { linesAlong, type Guide } from './guide';
@@ -20,6 +20,16 @@ import { routeTo } from './route';
 
 /** The castle's own doors, to know which of them stand at a doorway. */
 type OwnDoors = Pick<Doors, 'models' | 'pieces'>;
+
+/**
+ * The castle's own leaves that a barred door is: those in the room that it is barred from, or else those in the other. How
+ * they fit: 0 well, or there are none in the way; 1 where they open towards whoever waits.
+ */
+function leavesFor(door: LinkDoor, doors: OwnDoors | undefined): { leaves?: LinkDoor['leaves']; fits: 0 | 1 } {
+  const found = doors ? ownLeavesAt(doors, door) : [];
+  const [inside, before] = [door.room, door.other].map((room) => found.filter((leaf) => leaf.room === room));
+  return inside.length ? { leaves: inside, fits: 0 } : before.length ? { leaves: before, fits: 1 } : { fits: 0 };
+}
 
 /** Rooms that are walked only on their steps: no door of theirs is kept shut. */
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
@@ -124,9 +134,8 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
-  // The castle's own leaf there is the door, so one doorway has one leaf: best none, or one in the room that it is barred
-  // from; then any one; and then whatever there is.
-  for (const [isMouses, worst] of [[true, 0], [true, 1], [false, 0], [false, 1], [true, 2], [false, 2]] as const) for (let need = 1; need < plan.beats.length; need++) {
+  // The castle's own leaf there is the door (`leavesFor`): those that it fits best come first.
+  for (const [isMouses, worst] of [[true, 0], [true, 1], [false, 0], [false, 1]] as const) for (let need = 1; need < plan.beats.length; need++) {
     const other = plan.beats[need];
     // Nor before the first beat of a round, which goes on from where the last one ended.
     if (other.kind === 'out' || isGathered(plan, need)) continue;
@@ -146,9 +155,9 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
         // Somebody already at the door is not sent: there would be no way to walk, and no scene.
         if (!route || route.path.length < 2 || route.length > LINK_DOOR.farthest || (best && best.route.length <= route.length)) continue;
         const door = doorOf(graph, crossing, need, need + 1);
-        const leaves = doors ? ownLeavesAt(doors, door) : [];
-        if ((leaves.length > 1 ? 2 : leaves.length === 1 && leaves[0].room !== door.room ? 1 : 0) > worst) continue;
-        best = { door: { ...door, ...(isMouses && { isMouses }), ...(leaves.length === 1 && { leaf: leaves[0] }) }, route, who, to };
+        const { leaves, fits } = leavesFor(door, doors);
+        if (fits > worst || (isMouses && !mouseDoorAside({ ...door, leaves }))) continue;
+        best = { door: { ...door, ...(isMouses && { isMouses }), ...(leaves && { leaves }) }, route, who, to };
       }
     }
     if (best) return { ...best, at: need };
@@ -182,8 +191,8 @@ export function withLinks(plan: Plan, guide: Guide, doors?: OwnDoors): Plan {
   let linked = plan;
   // Mouse sent to one with a mouse door is what the others come to see her for; else one that two of them share is best.
   let door = sent?.door.isMouses ? undefined : findDoorLink(plan, graph, storeys.plan);
-  const own = door && doors ? ownLeavesAt(doors, door) : [];
-  if (door && own.length === 1) door = { ...door, leaf: own[0] };
+  const { leaves } = door ? leavesFor(door, doors) : {};
+  if (door && leaves) door = { ...door, leaves };
   if (!door) {
     if (!sent) return plan;
     const before = plan.beats[sent.at - 1];

@@ -130,8 +130,8 @@ export interface LinkDoor {
   other: string;
   /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
   isMouses?: true;
-  /** The castle's own leaf at that doorway, if one stands there: it is this door, shut, and opens to where it stood. */
-  leaf?: OwnLeaf;
+  /** The castle's own leaves at that doorway, one or a pair, if they stand there: they are this door, shut, and open to where they stood. */
+  leaves?: OwnLeaf[];
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;
