@@ -11,8 +11,7 @@ import { onwardFrom } from './goingOn';
 import { cue, guideOn, type Guiding } from './guide';
 import type { HeistHud } from './hud';
 import { lineAtClock, lineAtLift } from './liftLink';
-import { DOOR_LINES, doorLine, WINDOW_LINES } from './links';
-import { beenHere, keyLine, type LinksNow } from './linksInPlay';
+import { KEYS, LINK_KINDS, type LinksNow } from './linksInPlay';
 import type { Beat } from './plan';
 import type { HeistNow } from './play';
 import { RUN } from './scenes/wentWrong';
@@ -71,23 +70,17 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       if (heist.clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);
     }
     showCountdown();
-    // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
-    // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
-    const lineAtDoor = heist.clock.state !== 'running' || heist.leaving?.isBlown ? undefined : heist.doors.flatMap(({ door, share }) => {
-      if (door.by !== heist.clock.beat || share > 0 || (door.lock !== undefined && door.lock !== 'bar')) return [];
-      return door.isMouses && heist.playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [doorLine(heist.names?.get(door.other))] : [];
-    })[0] ?? (heist.clock.state === 'running' && !heist.leaving?.isBlown && heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share === 0 && room === window.room) ? WINDOW_LINES.near : undefined);
-    // Whoever comes after her sees whose work the way is.
-    const broken = heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(linksNow(), player, room) : undefined;
+    // What is said near a link, in place of the way's line: the first kind of them that has a line (linksInPlay.ts).
+    const atLinks = new Map(LINK_KINDS.map((kind) => [kind, kind.near?.(heist, linksNow(), player, room)]));
+    const atLink = [...atLinks.values()].find((one) => one !== undefined);
     // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
     const cooks = cooksNow(heist.plan, heist.clock);
     const isToPull = !heist.leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(heist.castle.dressed));
     const atLift = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtLift(heist.plan.beats[heist.clock.beat], heist.castle.dressed, room, player) : undefined;
     const atClock = !heist.leaving && heist.clock.state === 'running' && heist.plan.beats[heist.clock.beat] ? lineAtClock(heist.plan.beats[heist.clock.beat], room, player) : undefined;
-    // And near a link's key, what is done with it.
-    const keyWords = heist.clock.state === 'running' && !heist.leaving ? keyLine(linksNow(), player, room) : undefined;
-    heist.keyLineNow = keyWords;
-    const near = keyWords ?? lineAtDoor ?? broken ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+    // The key's own is kept, for the page.
+    heist.keyLineNow = atLinks.get(KEYS);
+    const near = atLink ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
     const words = heist.guiding && (near ?? read(heist.guiding, seconds));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? shown.words, player.y);
