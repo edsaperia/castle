@@ -6,6 +6,7 @@ import { castleNamed } from '../src/campaign/castles';
 import { isBeforeClimb } from '../src/castle/climbWindow';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { piersUnder } from '../src/castle/piersUnder';
 import { standingUp } from '../src/castle/buttresses';
 import { Sightlines } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
@@ -145,16 +146,20 @@ describe('the wall under the open window', () => {
   });
 });
 
-// Of Foxhall's seeds 1 to 20 these had their window under a bridge. In 16 its piers were right before the wall, so that Fox
-// had to go in over the outer wall, 286 m from his first stop.
-describe.each([10, 15, 16])('the open window of Foxhall, seed %i, which has bridges high up', (seed) => {
+// These had a bridge's piers right before the wall under their window. In castle 14 and Foxhall's 16 it could not be climbed
+// at all, and Fox went in over the outer wall: in Foxhall 286 m from his first stop.
+describe.each([['castle', 14], ['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
   let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
-  beforeAll(() => { planned = planFor(settle(castleNamed('foxhall')!.recipe, seed), seed, true); });
+  beforeAll(() => { planned = planFor(settle(castleNamed(id)?.recipe ?? {}, seed), seed, true); });
   beforeAll(() => { dressed = dressCastle(planned.plan); });
 
-  it('is under none of them, whose piers come down to the ground, and can be climbed to', () => {
-    const bridges = dressed.storeys.plan.rooms.filter(({ kind, floor }) => kind === 'bridge' && floor > dressed.climbTo!.floor).flatMap(({ cells }) => cells);
-    for (const out of [0.4, 1.2, 2, 2.4]) expect(bridges).not.toContain(dressed.storeys.cellAt(...before(dressed, out)));
+  it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {
+    const { from, to, low } = dressed.climbTo!.wall;
+    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const [ax, ay] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    const piers = [...piersUnder(dressed.storeys, dressed.storeys.plan.rooms.filter(({ kind }) => kind === 'bridge'))].map(({ at: [x, y], floor }) => ({ floor, along: (x - from[0]) * ax + (y - from[1]) * ay, out: (x - from[0]) * ay - (y - from[1]) * ax }));
+    expect(piers.length).toBeGreaterThan(0);
+    expect(piers.filter(({ floor, along, out }) => floor * 2 > low && along > 0 && along < long && out > 0 && out < 1.8)).toEqual([]);
     const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
   });

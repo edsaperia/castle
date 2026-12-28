@@ -6,7 +6,9 @@ import { direction, distance, leftOf } from '../architecture/plan';
 import type { Room, Route, Spot } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { OnWall } from './dressCastle';
-import { FLOOR, HALF_WALL } from './measures';
+import { metres } from '../scale';
+import { FLOOR, HALF_WALL, PIER } from './measures';
+import { piersUnder } from './piersUnder';
 import type { RoofCell } from './roofs';
 import { isRoom, type PlanCell, type Side, type Storeys } from './storeys';
 
@@ -34,6 +36,8 @@ const VIEW = 20;
 const BESIDE = 0.5;
 /** What each is worth, in cells walked to the first stop. */
 const WORTH = { storey: 8, air: 2, wide: 1.5, room: 5, view: 0.8 } as const;
+/** A bridge's pier whose middle is so near the wall is in the way of the climb, whose camera needs 3.6 m, as far as this to each side of it. */
+const PIER_BEFORE = { out: metres(3.6) + PIER, aside: PIER + 0.1 } as const;
 /** Not a window to come in by: outside, or no floor to drop on to. */
 const NOT_IN: ReadonlySet<Room['kind']> = new Set(['bridge', 'wallWalk', 'stairTower', 'straightStair', 'stairwell', 'topRoom', 'courtyard', 'cloister', 'gateHall']);
 
@@ -132,8 +136,13 @@ const isAtWalkway = ({ plan: { walkways } }: Storeys, one: number, at: Point) =>
     return Math.hypot(from[0] + along[0] * s - at[0], from[1] + along[1] * s - at[1]) < WALKWAY;
   }));
 
-/** Whether a bridge goes over a cell higher up, whose piers come down past all that is under it. */
-const isUnderBridge = (storeys: Storeys, floor: number, cell: string | undefined) => cell !== undefined && storeys.plan.rooms.some((room) => room.kind === 'bridge' && room.floor > floor && room.cells.includes(cell));
+const known = new WeakMap<Storeys, readonly { at: Point; floor: number }[]>();
+/** The piers that come down from the castle's bridges, storey by storey. */
+function bridgePiersOf(storeys: Storeys): readonly { at: Point; floor: number }[] {
+  let piers = known.get(storeys);
+  if (!piers) known.set(storeys, piers = [...piersUnder(storeys, storeys.plan.rooms.filter(({ kind }) => kind === 'bridge'))]);
+  return piers;
+}
 
 /** The plain wall under and beside a side of a high room, if it is one to climb. */
 function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side): { clear: number; air: number; view: number; wall: OnWall } | undefined {
@@ -142,9 +151,10 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   const place = (s: number, out: number): Point => [from[0] + along[0] * s - inwards[0] * out, from[1] + along[1] * s - inwards[1] * out];
   const isOpen = (one: number, at: Point) => {
     const cell = storeys.cellAt(...at);
-    return storeys.at(one, cell) === undefined && !roofs.has(`${one} ${cell}`) && !isAtWalkway(storeys, one, at) && !isUnderBridge(storeys, one, cell);
+    return storeys.at(one, cell) === undefined && !roofs.has(`${one} ${cell}`) && !isAtWalkway(storeys, one, at);
   };
-  const hasAir = (one: number, s: number) => [0.35, 0.8, 1.2, 1.6, 2, AIR.least].every((out) => isOpen(one, place(s, out)));
+  const piers = bridgePiersOf(storeys).map(({ at: [x, y], floor }) => ({ floor, s: (x - from[0]) * along[0] + (y - from[1]) * along[1], out: -((x - from[0]) * inwards[0] + (y - from[1]) * inwards[1]) })).filter(({ out }) => out > 0 && out < PIER_BEFORE.out);
+  const hasAir = (one: number, s: number) => [0.35, 0.8, 1.2, 1.6, 2, AIR.least].every((out) => isOpen(one, place(s, out))) && !piers.some((pier) => pier.floor === one && Math.abs(pier.s - s) < PIER_BEFORE.aside);
   /** Whether there is wall on a floor so far along it, with air before it. */
   const isWall = (one: number, s: number) => {
     const inside = storeys.at(one, storeys.cellAt(...place(s, -HALF_WALL - 0.15)));
