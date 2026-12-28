@@ -115,8 +115,8 @@ export interface Minigame {
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
   /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
   beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
-  /** Stands what it is played with in the castle, where a heist found a place for it, until it is played there and after. */
-  stand?(laid: unknown, castle: Pick<OpenCastle, 'dressed'>): Standing;
+  /** Stands what it is played with in the castle, where a heist found a place for it, until it is played there and after; nothing where that is the castle's own. */
+  stand?(laid: unknown, castle: Pick<OpenCastle, 'dressed'>): Standing | undefined;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */

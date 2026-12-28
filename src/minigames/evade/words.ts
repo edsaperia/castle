@@ -50,7 +50,7 @@ const NABBED = 1.5;
 export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? NAMES[who] : 'One of us'} has`} been nabbed.`;
 
 /** Of one who has something to do there: his dinner, or the lack of it. */
-export const DINNER = { hungry: 'He’s waiting for his dinner. It’s late.', fed: 'He has his dinner. Slip by behind him.' } as const;
+export const DINNER = { hungry: 'He’s waiting for his dinner. It’s late.', fed: 'He has his dinner. We slip by behind him.' } as const;
 const DINNER_FOR = 9;
 
 /** Of the castle's clock: that it is about to strike, for so long before; and that it does. */

@@ -1,6 +1,7 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
+import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { openAgain } from '../machines/live';
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
@@ -394,7 +395,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [cut, changing, offer, leaving, away, hasOffered, changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
     castle?.dungeon?.reset();
     castle?.snuffed.clear();
-    if (castle) openAgain(castle.dressed);
+    if (castle) {
+      openAgain(castle.dressed);
+      const train = trainIn(castle.dressed.machines);
+      if (train) putTogether(train);
+    }
     castle?.ropes.clear();
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();
@@ -406,8 +411,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
     for (const { door } of doors) castle?.shut.add(door);
     levers.reset();
+    castle?.greatDoors.again();
     // Those of the castle's own are drawn as they move, and not twice.
-    takeDown(castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
+    takeDown('heist', castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
     showInPlay();
     standThings();
     toTheStart(isAgain);
@@ -606,6 +612,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function leave(isBlown: boolean, end?: number) {
     if (!plan || !graph || !names) return;
     // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
+    castle?.greatDoors.open();
     for (const one of doors) {
       one.share = 1;
       castle?.shut.delete(one.door);
@@ -667,6 +674,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** The end of the heist, after a beat: each who is still inside is seen to get away. */
   function getAway(beat: number, player: Player) {
+    // They are seen on the road from the gate.
+    castle?.greatDoors.open(true);
     if (!playing) return;
     const others = [...spots.keys()].filter((who) => who !== playing && !away.has(who) && !prisoners.has(who));
     changing = { beat, player, isOn: false, end: { who: leaving ? [playing, ...others] : [...others, playing], isOver: false } };
@@ -1198,7 +1207,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const { door } of doors) castle?.shut.delete(door);
     doors = [];
     levers.reset();
-    takeDown(undefined);
+    takeDown('heist', undefined);
     setHeistInPlay(undefined);
     standThings();
     hud.hide();
@@ -1741,10 +1750,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const beat = plan?.beats[i];
       if (!beat || !graph) return undefined;
       const end = beat.route.path.at(-1)!;
-      // Somebody is let out by the keys, and then at their door.
+      // Somebody is let out by the keys, and then at their door; Mouse goes to the door at once, for its lock.
       const [dungeon, { friend }] = [castle?.dungeon, beat];
       if (friend && dungeon) {
-        const [{ x, z, yaw }, far] = dungeon.keys.isTaken ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
+        const [{ x, z, yaw }, far] = dungeon.keys.isTaken || (isPlayed(friend) && friend.by === 'lock') ? [dungeon.cells[friend.cell].door, 0.6] : [dungeon.keys, 0.4];
         return { x: x - Math.sin(yaw) * far, y: dungeon.cells[friend.cell].door.y, z: z - Math.cos(yaw) * far };
       }
       const y = Number.isNaN(graph.height[end]) ? (graph.floor[end] - 1) * 2 : graph.height[end];

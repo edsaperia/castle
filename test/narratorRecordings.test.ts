@@ -23,18 +23,22 @@ import { everyLastLine } from '../src/heist/scenes/words';
 import type { ThingKind } from '../src/play/carry';
 import { everyTask } from '../src/minigames/bonk/words';
 import { everyIntro } from '../tools/narrator/intros';
-import { IN_THE_DARK } from '../src/minigames/evade/words';
+import { LEVER_LINE } from '../src/heist/dinnerWords';
+import { FOR_US } from '../src/minigames/wheel/words';
+import { DINNER, IN_THE_DARK } from '../src/minigames/evade/words';
 import { aloud, beginning, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
 import { CLOCK_LINE, count, everyWayIn, HER_OWN_DOOR, theCastle, whoDoesWhat } from '../src/tavern/briefing';
 import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
-import { readPack, recordingsFor } from '../src/narrator/pack';
+import { joinPacks, readPack, recordingsFor } from '../src/narrator/pack';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 
-const file = readFileSync('src/narrator/recordings.pack');
-const pack = readPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
+const files = ['recordings', 'seldom'].map((name) => readFileSync(`src/narrator/${name}.pack`));
+const packs = files.map((file) => readPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
+const [first] = packs;
+const pack = packs.reduce(joinPacks);
 const unsaid = (lines: readonly string[]) => lines.filter((line) => line && !recordingsFor(line, pack));
 
 describe('Fox’s recordings', () => {
@@ -50,8 +54,9 @@ describe('Fox’s recordings', () => {
       expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual([who]);
     }
   });
-  it('are small enough for a phone’s first visit', () => {
-    expect(file.byteLength / 1e6).toBeLessThan(6);
+  it('are two files, each small enough for a phone’s first visit, with nothing in both', () => {
+    for (const { byteLength } of files) expect(byteLength / 1e6).toBeLessThan(6);
+    expect(packs[1].keys.filter((key) => first.has(key))).toEqual([]);
   });
   it('tell any way, to anything a room can be known by [to be recorded]', () => {
     const sides = ['straight ahead', 'on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'behind us', 'at the far end'];
@@ -77,7 +82,10 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kind], 270, 'mouse'), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(36);
-  expect(unsaid([...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: the keys first, and then ${name}’s door.`, `The dungeon: we have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`Mouse picks the lock on ${name}’s door, behind us.`, `Bat flies for the keys, and then ${name}’s door.`, `These are in ${name}’s way. And then Dog is in theirs.`]), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine()])).toEqual([]);
+  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: the keys first, and then ${name}’s door.`, `The dungeon: we have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`Mouse picks the lock on ${name}’s door, behind us.`, `Bat flies for the keys, and then ${name}’s door.`, `These are in ${name}’s way. And then Dog is in theirs.`]), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
+  expect(unsaid(all)).toEqual([]);
+  // He tells the plan, and speaks to nobody (Ed, 2026-12-27).
+  expect(all.filter((words) => !quoted(words) && /\byour?\b/i.test(words))).toEqual([]);
 });
 
 describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
