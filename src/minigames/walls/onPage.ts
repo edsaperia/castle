@@ -8,7 +8,8 @@ import { bowSeat } from '../bowSeat';
 import { ease } from '../crane';
 import type { Body, Minigame, Playing, Seen, Spot } from '../minigame';
 import { findMaze, type Beside, type Maze } from './maze';
-import { BORE, TAKES, WALLS } from './measures';
+import { bootsBeside, ducksAt, guardAt } from './inside';
+import { BEAM, BORE, HEARS, TAKES, WALLS } from './measures';
 import { createWallsEars } from './sounds';
 import { createWallsView, type WallsView } from './view';
 import { startWalls, type WallsRun } from './walls';
@@ -19,18 +20,25 @@ const GONE = 0.85;
 /** `turns` is how fast she looks round, and `most` how fast at most, in radians a second: a mouse whips round, and people are sick. */
 const EYE = { turns: 6, most: 2.4, down: -0.06, bobs: metres(0.012) } as const;
 const LOOK = { most: 1.3, back: 2.5 } as const;
+/** Keeping still she looks after whoever goes by: so far round at most, so much up, and how quickly. */
+const AFTER_HIM = { most: 1.25, up: 0.16, turns: 5 } as const;
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & { run: WallsRun } {
-  const run = startWalls(maze, WALLS[maze.round].isKept);
+  const boots = bootsBeside(maze, level);
+  const run = startWalls(maze, WALLS[maze.round].isKept, boots);
   const { nodes, way, base, begins, ends } = maze;
   const [inAt, outAt] = [nodes[way[0]].at, nodes[way[way.length - 1]].at];
   const outYaw = Math.atan2(-(ends.x - outAt[0]), -(ends.z + outAt[1]));
   let view: WallsView | undefined;
   let yaw = begins.yaw;
   let [left, up] = [0, 0];
+  /** How far round she looks after him, and how much of a look it is. */
+  let [after, looks] = [0, 0];
   let [goingIn, comingOut]: (Seen | undefined)[] = [];
   const isIn = () => run.doing !== 'goes in' && run.doing !== 'comes out';
+
+  const outside = () => boots && run.outside && guardAt(boots, base, run.outside, run.hasSetOut);
 
   /** From in the room, on her and the hole. */
   function seat(spot: Spot): Seen {
@@ -89,7 +97,11 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
       const round = turnBy(yaw, Math.atan2(-hx, hy)) * (1 - Math.exp(-EYE.turns * seconds));
       const most = (run.doing === 'turns' ? 3 : 1) * EYE.most * seconds;
       yaw += Math.max(-most, Math.min(most, round));
-      return { x, y: base + BORE.eye + Math.sin(time * 15) * EYE.bobs * Math.min(1, pace), z: -y, yaw: yaw + left, pitch: EYE.down + up, distance: 0, ...sees() };
+      const him = run.isToBeStill && run.pace < HEARS.pace ? outside() : undefined;
+      const eases = 1 - Math.exp(-AFTER_HIM.turns * seconds);
+      if (him) after += (Math.max(-AFTER_HIM.most, Math.min(AFTER_HIM.most, turnBy(yaw, Math.atan2(-(him.x - x), -(him.z + y))))) - after) * eases;
+      looks += ((him ? 1 : 0) - looks) * eases;
+      return { x, y: base + BORE.eye - BEAM.low * ease(ducksAt(maze, run.from, run.to, run.s)) + Math.sin(time * 15) * EYE.bobs * Math.min(1, pace), z: -y, yaw: yaw + left + after * looks, pitch: EYE.down + up + AFTER_HIM.up * looks, distance: 0, ...sees() };
     },
     get says() {
       const now = saysNow(run);
@@ -105,13 +117,14 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
     get seconds() { return run.time; },
     par: run.par,
     another: 'Another wall',
-    counts: { clean: ['fork remembered', 'forks remembered'], mistakes: ['one slip', 'slips'] },
+    counts: { clean: ['fork remembered', 'forks remembered'], mistakes: ['one slip', 'slips'], noises: ['heard once by a guard', 'times heard by a guard'] },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
     ends,
-    others: [],
-    heard: createWallsEars(run),
-    draw(stage, seconds) { (view ??= createWallsView(stage, maze)).draw(run, seconds, isIn()); },
+    // Somebody goes by outside: from in here, a pair of boots.
+    get others() { const one = outside(); return one ? [one] : []; },
+    heard: createWallsEars(run, outside),
+    draw(stage, seconds) { (view ??= createWallsView(stage, maze, run.lost, boots)).draw(run, seconds, isIn(), outside()); },
     dispose() {
       view?.dispose();
       view = undefined;
