@@ -25,6 +25,8 @@ export interface Guide {
   names: ReadonlyMap<string, NamedRoom>;
   /** What can be seen in each room, to tell a way out by (places.ts). */
   marks?: ReadonlyMap<string, readonly Mark[]>;
+  /** The rooms with a mousehole that leads nowhere for the heist: Mouse is sent to no door of her own from there. */
+  holes?: ReadonlySet<string>;
   /** The way on from a place to where the beat ends, for one that has to go by somewhere: else the shortest (goingOn.ts). */
   onward?: (from: number) => PlanRoute | undefined;
 }
@@ -84,6 +86,8 @@ const BESIDE = 2;
 const SAME = 0.1;
 /** Something in the next room this near its door, in grid units, is seen through it. */
 const IN_SIGHT = 5;
+/** Seen within about 27° of its own wall, a way out is edge-on: the sine of that. */
+const EDGE_ON = 0.45;
 /** Within so many radians of straight ahead a way out is in the picture, on a phone held sideways: it shows 0.9 to each side. */
 const IN_VIEW = 0.8;
 /** Nearer than this, in grid units, a way out is just here. */
@@ -316,6 +320,23 @@ export function bendTo(guide: Guide, here: { room: string; floor: number }, spot
 }
 
 /**
+ * A way out straight ahead, but in a wall to one side, seen so nearly edge-on that there is no telling it from the wall:
+ * which side that is. Six strangers of six looked straight ahead for a stair whose door was round the tower's corner (#357).
+ */
+function sideOfEdgeOn(storeys: Storeys, here: { room: string; floor: number }, spot: { x: number; y: number }, facing: number, exit: Exit): 'left' | 'right' | undefined {
+  const own = storeys.plan.openings.filter(({ floor, between }) => floor === here.floor && between.some((cell) => { const room = storeys.at(floor, cell); return isRoom(room) && room.id === exit.to; }) && between.some((cell) => { const room = storeys.at(floor, cell); return isRoom(room) && room.id === here.room; }))
+    .map(({ edge: [[x1, y1], [x2, y2]], between }) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, along: [x2 - x1, y2 - y1], between }))
+    .sort((a, b) => Math.hypot(a.x - exit.x, a.y - exit.y) - Math.hypot(b.x - exit.x, b.y - exit.y))[0];
+  if (!own || Math.hypot(own.x - exit.x, own.y - exit.y) > 0.5) return undefined;
+  const [lx, ly] = [exit.x - spot.x, exit.y - spot.y];
+  const { along: [ex, ey] } = own;
+  if (Math.abs(lx * ey - ly * ex) > EDGE_ON * Math.hypot(lx, ly) * Math.hypot(ex, ey)) return undefined;
+  const beyond = own.between.find((cell) => { const room = storeys.at(here.floor, cell); return isRoom(room) && room.id === exit.to; })!;
+  const [cx, cy] = storeys.cells.get(beyond)!.centre;
+  return bearing(exit, facing, { x: cx, y: cy }) > 0 ? 'left' : 'right';
+}
+
+/**
  * Which way out of where the player is leads to `next`, in words: "On the left, into the guard room." When other ways
  * out are on the same side, which of them: "The second door on the left". Whether the words pick out one way only, for
  * the walker that counts guesses.
@@ -342,7 +363,8 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const what = `${kind === 'stair' ? beyond!.short : kind}${sign ? ` by ${sign.words}` : ''}`;
   // Not far off straight ahead, a side is "ahead on the left": a quarter turn would face past it.
   const slant = Math.abs(bearing(spot, facing, exit)) < HALF_LEFT ? 'ahead ' : '';
-  const where = { straight: 'straight ahead', left: `${slant}on the left`, right: `${slant}on the right`, behind: 'behind us' }[side];
+  const edgeOn = side === 'straight' ? sideOfEdgeOn(storeys, here, spot, facing, exit) : undefined;
+  const where = edgeOn ? `ahead on the ${edgeOn}` : { straight: 'straight ahead', left: `${slant}on the left`, right: `${slant}on the right`, behind: 'behind us' }[side];
   // After a wrong turn, the way out they tried is not offered again without saying so.
   const notTried = tried && exits.some((one) => one.to === tried && sideOf(bearing(spot, facing, one)) === side) ? 'Not the one we tried: ' : '';
   // Round a corner, or past bars that can be seen through: which way to set off, and which way to turn.
@@ -383,7 +405,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   };
   // Right beside the player: just here.
   if (distance(exit) < CLOSE && side !== 'behind') {
-    const near = side === 'straight' ? 'ahead' : where;
+    const near = side === 'straight' && !edgeOn ? 'ahead' : where;
     const { which, by } = tellApart(exits.filter((one) => isAlike(one) && distance(one) < CLOSE + 1.5).sort((a, b) => distance(a) - distance(b)));
     return { words: `${notTried}Just here ${near}: the ${which}${what}${by.replace(/,$/, '')}${kind === 'stair' ? '' : `, ${inside}`}.`, isOne: true, isPlain: sign !== undefined || !exits.some((one) => one !== exit && isOfKind(one) && distance(one) < CLOSE + 1.5) };
   }
@@ -395,7 +417,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, spot
   const before = exits.filter((one) => one !== exit && nounOf(one) !== kind && sideOf(bearing(spot, facing, one)) === side && distance(one) < distance(exit) - 1).sort((a, b) => distance(a) - distance(b))[0];
   const past = before ? `, past the ${nounOf(before) === 'stair' ? names.get(before.to)!.short : nounOf(before)}` : '';
   // The last way out straight ahead, a long way off: at the far end.
-  const isFarEnd = side === 'straight' && !which && distance(exit) > 8 && exits.every((one) => one === exit || sideOf(bearing(spot, facing, one)) !== 'straight' || distance(one) < distance(exit));
+  const isFarEnd = side === 'straight' && !edgeOn && !which && distance(exit) > 8 && exits.every((one) => one === exit || sideOf(bearing(spot, facing, one)) !== 'straight' || distance(one) < distance(exit));
   const lead = side === 'behind' ? `The ${which}${what}${by} behind us` : isFarEnd ? `The ${what}${by} at the far end, straight ahead` : `The ${which}${what}${by} ${where}${past}`;
   return { words: `${notTried}${kind === 'stair' ? `${lead}.` : `${lead}, ${inside}.`}`, isOne: true, isPlain };
 }

@@ -40,7 +40,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
   const taken = new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : [])));
   // A room with lamps that a later beat of another goes through or into: there the shot puts out what is seen later (links.ts, the lamps out).
   // Not in a link's own scene, which is for its door or its key.
-  const isLinks = (i: number) => ['unbar', 'key', 'pass'].includes(plan.beats[i].kind);
+  const isLinks = (i: number) => ['unbar', 'key', 'pass', 'unlatch'].includes(plan.beats[i].kind);
   const lit = new Set(dressed.lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
   const isLitForLater = (room: string, i: number) => !isLinks(i) && lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
@@ -82,7 +82,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
   const own = bare.beats.filter(({ game }) => game?.isRough);
   const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
   const there = new Set(own.map(({ game }) => game!.name));
-  const order = games.filter(({ isRough, name }) => isRough && !there.has(name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  const order = games.filter(({ isRough, name }) => isRough && !there.has(name) && !beats.some(({ game }) => game?.name === name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
