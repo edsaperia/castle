@@ -10,8 +10,8 @@ import { reachFrom } from '../src/minigames/reach';
 const TICK = 1 / 60;
 const { across, up } = PANEL;
 /** A picture on which each square is a place of its own. */
-const under = ({ x, y }: { x: number; y: number }) => (x < 0 ? undefined : y * across + x);
-const tap = (square: number): Asked => ({ ...NOTHING_ASKED, touches: [{ kind: 'down', id: 1, x: square % across, y: Math.floor(square / across), isFinger: true }] });
+const under = ({ x, y }: { x: number; y: number }) => ({ column: x + 0.5, row: y + 0.5 });
+const tap = (square: number): Asked => ({ ...NOTHING_ASKED, touches: (['down', 'up'] as const).map((kind) => ({ kind, id: 1, x: square % across, y: Math.floor(square / across), isFinger: true })) });
 const wait = (run: PipesRun, seconds: number) => { for (let t = 0; t < seconds && !run.result; t += TICK) run.tick(TICK, NOTHING_ASKED); };
 /** Turns every piece to the answer, a tap after another. */
 function solve(run: PipesRun) {
@@ -75,7 +75,7 @@ describe('turning them', () => {
     expect(run.flow.out).toBe('goose');
     expect(run.result).toMatchObject({ grade: 'well', clean: 1, mistakes: 0 });
     const least = tapsBetween(run.course, run.course.found, run.course.answer);
-    expect(resultWords(run.result!, run)).toBe(`Turned, in ${run.taps} taps.`);
+    expect(resultWords(run.result!, run)).toBe(`Turned, in ${run.taps} turns.`);
     expect(run.taps).toBeLessThanOrEqual(least);
     expect(run.happenings.map(({ kind }) => kind).filter((kind) => kind === 'goose' || kind === 'dry')).toEqual(['goose', 'dry']);
   });
@@ -105,6 +105,37 @@ describe('turning them', () => {
     expect([run.flow.squares, run.filled]).toEqual([[16, 11, 12, 7, 2], 1]);
     wait(run, 1);
     expect(run.filled).toBe(5);
+  });
+
+  it('takes a pipe round with a finger, either way, a quarter back in one go, and lets it be if the finger comes back', () => {
+    const course = layCourse(2, 3);
+    const run = startPipes(course, under);
+    const square = course.pieces.indexOf('bend');
+    const [x, y, was] = [square % across, Math.floor(square / across), course.found[square]];
+    const touch = (kind: 'down' | 'move' | 'up', turn: number) => run.tick(TICK, { ...NOTHING_ASKED, touches: [{ kind, id: 7, x: x + 0.4 * Math.sin(turn), y: y + 0.4 * Math.cos(turn), isFinger: true }] });
+    /** From over it round by so many quarters, with the clock, and off. */
+    const drag = (...ends: number[]) => {
+      touch('down', 0);
+      let from = 0;
+      for (const end of ends) { for (let k = 1; k <= 12; k++) touch('move', ((from + ((end - from) * k) / 12) * Math.PI) / 2); from = end; }
+      const held = run.shown[square];
+      touch('up', (from * Math.PI) / 2);
+      return held;
+    };
+    // It goes with the finger, not a quarter at a time.
+    expect(drag(-0.8)).toBeCloseTo(was - 0.8, 0);
+    expect([run.turns[square], run.taps]).toEqual([was - 1, 1]);
+    wait(run, 0.5);
+    expect(run.shown[square]).toBe(was - 1);
+    drag(1.1);
+    expect(run.turns[square]).toBe(was);
+    drag(2);
+    expect(run.turns[square]).toBe(was + 2);
+    // Out and back again is no turn, and no tap either.
+    drag(0.4, 0);
+    expect(run.turns[square]).toBe(was + 2);
+    // Open the same way, however far round it has been taken.
+    expect([-1, -2, -3, -4].map((turns) => openTo('bend', turns))).toEqual([3, 2, 1, 0].map((turns) => openTo('bend', turns)));
   });
 
   it('is played with the keys too, and a tap on bare stone does nothing', () => {

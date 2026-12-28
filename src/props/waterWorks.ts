@@ -2,7 +2,7 @@
 // about its own middle, in grid units, and faces along x.
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
-import { addCopper, collar, gooseFoot, gooseHead, pipeBend, pipeRun, rivets, ROUND_EDGE, wetAt, type Wet } from './copperWork';
+import { addCopper, collar, gooseFoot, gooseHead, wholeGoose, pipeBend, pipeRun, rivets, ROUND_EDGE, wetAt, type Wet } from './copperWork';
 import { box, Parts } from './parts';
 import { POOL } from './water';
 import { PADDLES, WHEEL } from './waterWheelSizes';
@@ -155,7 +155,7 @@ export function uprightPipe(library: MaterialLibrary, long: number): THREE.Group
   return parts.build('Pipe');
 }
 
-/** The panel is stone, with a pipe to every square that has one. A copper goose leans out under it, and a stone bowl stands under her. */
+/** The panel is stone, with a pipe to every square that has one. A copper goose sits under it, and a stone bowl stands before her. */
 export const PANEL = PIPES_PANEL;
 /** The glass in the middle of each piece, by which one sees whether there is water in it. */
 const GLASS = { radius: 0.03, dry: 0x2b2119, wet: 0x7fd0f2 } as const;
@@ -228,33 +228,39 @@ export function pipePanel(library: MaterialLibrary, outs: readonly number[], foo
   };
 }
 
-/** The goose's neck comes out of the wall under the panel, so far below `high`, and round along it to the left, so that who stands before her sees her from the side; and she looks down into the bowl. */
-const GOOSE = { under: 0.07, neck: 0.27, bowl: 0.16, tall: 0.1, round: -0.96 } as const;
+/** The goose sits on a stone under the panel, against the wall, and so far below `high` is the top of her head; the pipe comes into her back. She looks along the wall to the left, over a bowl, so that who stands before her sees her from the side. */
+const GOOSE = { under: 0.02, stone: 0.05, out: 0.105, bowl: 0.12, tall: 0.09 } as const;
+const POLISHED = () => -0.6;
 
-/** A copper goose who leans out of the wall `high` over the floor, and a stone bowl on the floor under her. `pour` is how far the water has got: it runs, and the bowl fills. */
+/** A copper goose who sits under the pipes, the panel's foot `high` over the floor, and a stone bowl on the floor before her. `pour` is how far the water has got: it runs from her beak, and the bowl fills. */
 export function pouringGoose(library: MaterialLibrary, high: number): { object: THREE.Group; pour(share: number): void } {
   const parts = new Parts(library);
-  const [y, { shapes, beak }] = [high - GOOSE.under, gooseHead(GOOSE.neck)];
-  // Her neck goes out from the wall, and her head looks down.
-  for (const shape of shapes) addCopper(parts, library, shape.rotateZ(-Math.PI / 2).translate(0.03, y, 0), wetAt([new THREE.Vector3(0.03 + beak.y, y - beak.x, 0)], 0.06, 0.05), ROUND_EDGE);
-  const tip = new THREE.Vector3(0.03 + beak.y, y - beak.x, 0);
-  const about = new THREE.Group();
-  about.rotation.y = GOOSE.round;
-  const { bowl, tall } = GOOSE;
-  parts.add('Carved stone', new THREE.LatheGeometry([[0, 0], [bowl * 0.62, 0], [bowl * 0.66, tall * 0.16], [bowl * 0.5, tall * 0.3], [bowl * 0.95, tall * 0.8], [bowl, tall], [bowl * 0.88, tall], [bowl * 0.7, tall * 0.62], [0, tall * 0.45]].map(([r, up]) => new THREE.Vector2(r, up)), 20).translate(tip.x, 0, 0));
+  const { bowl, tall, stone, out, under } = GOOSE;
+  const goose = wholeGoose(high - under - stone);
+  // Her back is under the pipe's end, and she looks along the wall to the left of one who looks at it.
+  const { back } = goose;
+  const seated = (shape: THREE.BufferGeometry) => shape.rotateY(-Math.PI / 2).translate(out, stone, -back.x);
+  const spot = ({ x, y }: THREE.Vector3) => new THREE.Vector3(out, stone + y, x - back.x);
+  const tip = spot(goose.beak);
+  for (const shape of goose.shapes) addCopper(parts, library, seated(shape), wetAt([spot(back)], 0.05, 0.06), ROUND_EDGE);
+  for (const shape of goose.polished) addCopper(parts, library, seated(shape), POLISHED, ROUND_EDGE);
+  for (const shape of goose.eyes) parts.add('Wrought iron', seated(shape));
+  const [from, to] = [new THREE.Vector3(OFF, high - 0.08, 0), spot(back).setY(stone + back.y - 0.03)];
+  if (from.y > to.y) addCopper(parts, library, pipeRun(PIPE * 0.8, from, to), wetAt([to]));
+  parts.add('Carved stone', box(0.17, stone, 0.34, 0.085, stone / 2, 0.01));
+  parts.add('Carved stone', new THREE.LatheGeometry([[0, 0], [bowl * 0.62, 0], [bowl * 0.66, tall * 0.16], [bowl * 0.5, tall * 0.3], [bowl * 0.95, tall * 0.8], [bowl, tall], [bowl * 0.88, tall], [bowl * 0.7, tall * 0.62], [0, tall * 0.45]].map(([r, up]) => new THREE.Vector2(r, up)), 20).translate(Math.max(tip.x, bowl + 0.01), 0, tip.z + 0.03));
   const water = new THREE.MeshBasicMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.62, depthWrite: false });
   const [stream, lies] = [new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.02, 1, 8).translate(0, -0.5, 0), water), new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), water)];
   stream.position.copy(tip);
   const object = new THREE.Group();
-  about.add(parts.build('Goose'), stream, lies);
-  object.add(about);
+  object.add(parts.build('Goose'), stream, lies);
   return {
     object,
     pour(share) {
       const top = tall * (0.5 + 0.42 * share);
       stream.visible = lies.visible = share > 0.01;
       stream.scale.set(1, (tip.y - top) * Math.min(1, share * 6), 1);
-      lies.position.set(tip.x, top, 0);
+      lies.position.set(Math.max(tip.x, bowl + 0.01), top, tip.z + 0.03);
       lies.scale.setScalar(bowl * (0.6 + 0.29 * share));
     },
   };

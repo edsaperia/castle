@@ -8,7 +8,7 @@ import { ease, evenly } from '../crane';
 import type { Minigame, Playing, Seen } from '../minigame';
 import { ENDS } from './measures';
 import { startPipes, type PipesRun } from './pipes';
-import { findPipesPlace, onPanel, squareUnder, type PipesPlace } from './place';
+import { findPipesPlace, onPanel, onSquares, type PipesPlace } from './place';
 import { createPipesEars } from './sounds';
 import { createPipesView, type PipesView } from './view';
 import { INTRO, resultWords, saysNow, TASK } from './words';
@@ -18,7 +18,7 @@ const [WAITS, COMES_IN] = [0.5, 0.8];
 /** The pipes there as they are laid, running to the fountain as she comes to them. */
 export function turning(place: PipesPlace, wall: PipeWall = turnBack(place.part)): Playing & { run: PipesRun; place: PipesPlace } {
   const { part, stand, close, behind, fountain } = place;
-  const run = startPipes(wall.course, (on) => squareUnder(place, on));
+  const run = startPipes(wall.course, (on) => onSquares(place, on));
   const ears = createPipesEars(run, (square) => onPanel(part, square, metres(0.2)));
   let view: PipesView | undefined;
   let waited = 0;

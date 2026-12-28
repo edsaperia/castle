@@ -12,7 +12,8 @@ import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import type { LaidPipes } from '../src/minigames/pipes/onPage';
 import { pipes } from '../src/minigames/pipes/onPage';
 import type { PipesRun } from '../src/minigames/pipes/pipes';
-import { onPanel, squareUnder } from '../src/minigames/pipes/place';
+import { onPanel, onSquares } from '../src/minigames/pipes/place';
+import { squareOn } from '../src/minigames/pipes/turning';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { FIELD_OF_VIEW } from '../src/player/measures';
 import { goalOf } from '../src/heist/scenes/goals';
@@ -120,12 +121,12 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     own.course.pieces.forEach((kind, square) => {
       if (!kind) return;
       const at = seen(square);
-      expect(squareUnder(place, at), `${square}`).toBe(square);
+      expect(squareOn(onSquares(place, at)), `${square}`).toBe(square);
       // On an upright phone turned sideways, clear of the picture's foot, and under the words over its top.
       expect(Math.abs(at.x)).toBeLessThan(1.6);
       expect(at.y).toBeGreaterThan(-0.95);
       expect(at.y).toBeLessThan(0.64);
-      while ((own.course.answer[square] - own.turns[square]) % (kind === 'bend' ? 4 : 2) !== 0 && !own.since) playing.tick(1 / 60, { ...NOTHING_ASKED, touches: [{ kind: 'down', id: 1, ...at, isFinger: true }] });
+      while ((own.course.answer[square] - own.turns[square]) % (kind === 'bend' ? 4 : 2) !== 0 && !own.since) playing.tick(1 / 60, { ...NOTHING_ASKED, touches: (['down', 'up'] as const).map((kind) => ({ kind, id: 1, ...at, isFinger: true })) });
     });
     // The countdown waits from the moment the water is out at the goose, while the fountain is looked at.
     expect(playing.isSettled).toBe(false);
