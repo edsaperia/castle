@@ -96,6 +96,8 @@ export interface OpeningMusic {
   tavern(known?: { readonly flight?: number }): void;
   /** The candle is blown out: the band stops dead, and the fire goes on. */
   candleOut(): void;
+  /** Somebody at the table coughs. */
+  cough(): void;
   /** The flight begins, and the fox will be on the wall in so many seconds, on the last hit. */
   flight(seconds?: number): void;
   /** The fox is on the wall, or the flight was cut short, and then straight to the hit. The heist's music takes over. */
@@ -112,6 +114,8 @@ export interface HeistMusic {
   follow(heist: HeistToHear, animal: string): void;
   /** A short sound, in time with the music and in tune with it. Nothing, if there is no music. */
   cue(name: CueName): void;
+  /** The picture has stopped, and the band with it, in the middle of a bar. */
+  stopDead(): void;
   /** Goes down under the narrator's voice, and up again after it. */
   duck(isDown: boolean): void;
   set(change: Partial<SoundSettings>): void;
@@ -168,6 +172,7 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
       player.stop();
       air?.puff();
     },
+    cough: () => air?.cough(),
     flight(seconds = opening?.seconds ?? FLIGHT_SECONDS) {
       if (!opening || opening.seconds !== seconds) opening = { at: 'flight', score: openWith(seconds), seconds, began: 0 };
       opening.at = 'flight';
@@ -213,6 +218,10 @@ export function createHeistMusic(store: Store, player: MusicPlayer = createMusic
     get heard() {
       const at = player.position();
       return at && (score ?? opening?.score ?? handed)?.performances[at.which]?.theme.sections[0].name;
+    },
+    stopDead() {
+      if (player.isPlaying) player.stop();
+      isOver = true;
     },
     duck(isDown) {
       if (isDown === isDucked) return;

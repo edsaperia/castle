@@ -12,12 +12,12 @@ import { doorFor, lockPlace, type LockedDoor } from './place';
 import { createFitEars } from './sounds';
 import { createFitView, type FitView } from './view';
 import { INTRO, resultWords, saysNow, TASK } from './words';
+import { ease as smooth } from '../../sums';
 
 /** Where the eye begins and ends: over Mouse's shoulder, so far out from the lock, to its side and over it. On the way it goes higher, over Mouse's head. */
 const BEHIND = { out: metres(2.05), side: metres(0.62), up: metres(0.55), over: metres(0.6), clear: metres(0.3), beside: metres(0.12) } as const;
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
-const smooth = (k: number) => { const own = Math.min(1, Math.max(0, k)); return own * own * (3 - 2 * own); };
 
 /** The place for that eye: to whichever side of Mouse has the most room, and never in the stone or beyond it. */
 export function eyeBehind(locked: LockedDoor, level: Pick<Level, 'cast' | 'nearest'>): { x: number; y: number; z: number } {

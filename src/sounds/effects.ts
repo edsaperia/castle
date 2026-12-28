@@ -51,9 +51,11 @@ const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 1
 export const rateOf = (name: EffectName): number => (isHouseSound(name) ? HOUSE_SOUNDS[name].rate : LOWER[name]) ?? EFFECT_RATE;
 
 /** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
-export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter';
-const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter', readonly EffectName[]>> = {
-  minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'bow is ready', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands', 'bell rings'],
+export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter' | 'machines';
+const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter' | 'machines', readonly EffectName[]>> = {
+  minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands'],
+  // A clock's tick is a catch that falls to, as a crossbow's is. Minigames have both too.
+  machines: ['bow is ready', 'bell rings'],
   guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans', 'bonk', 'guard snores'],
   storm: ['thunder'],
   clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],

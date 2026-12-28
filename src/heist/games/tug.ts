@@ -1,4 +1,4 @@
-// Dog's tug in a heist: in a room she goes through, with a guard before the barricaded doorway that her way goes on by.
+// Dog's tug in a heist: in a room she goes through, with a portcullis down in the doorway that her way goes on by, and a guard on its chain.
 import { TUG } from '../../minigames/tug/measures';
 import { tugOnTheWay } from '../../minigames/tug/onPage';
 import { TASK } from '../../minigames/tug/words';
@@ -8,6 +8,7 @@ export const tug: HeistGame = {
   name: 'tug',
   who: 'dachshund',
   isRough: true,
+  isInTheWay: true,
   harder: [[1], [2, 1], [3, 2, 1]],
   *place({ dressed, level }, { room, round, seed, beat: { route, where } }) {
     const way = [...route.through, where.room];

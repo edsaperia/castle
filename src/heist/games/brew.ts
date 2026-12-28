@@ -3,12 +3,15 @@ import { BREW } from '../../minigames/brew/measures';
 import { brewPlaceIn } from '../../minigames/brew/onPage';
 import { taskOf } from '../../minigames/brew/words';
 import type { HeistGame } from './game';
+import { inProperRoom } from './properRoom';
 
 export const brew: HeistGame = {
   name: 'brew', who: 'mouse', isRough: true,
-  harder: [[1], [2], [3]],
-  *place(castle, { round, seed, room }) {
-    const place = brewPlaceIn(castle, seed, room);
+  // Its own first round is very easy, as fresh players said.
+  harder: [[2], [3], [4]],
+  *place(castle, asked) {
+    const { round, seed } = asked;
+    const place = inProperRoom(castle, asked, (room) => brewPlaceIn(castle, seed, room));
     yield;
     return place && { par: BREW[round].par, task: taskOf(round), laid: { place, round, seed } };
   },

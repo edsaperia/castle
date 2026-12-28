@@ -226,7 +226,7 @@ describe('the music follows the heist', () => {
       prepare() { asked.push('prepare'); }, setPlace(place, seconds = 0) { asked.push(seconds ? `${place} in ${seconds} s` : place); },
       setPart() {}, setVolume(volume) { asked.push(`volume ${volume}`); }, position: () => undefined,
     };
-    const air: TavernAir = { prepare() {}, begin() { asked.push('fire'); }, puff() { asked.push('puff'); }, end() { asked.push('fire out'); }, setVolume() {} };
+    const air: TavernAir = { prepare() {}, begin() { asked.push('fire'); }, puff() { asked.push('puff'); }, cough() { asked.push('cough'); }, end() { asked.push('fire out'); }, setVolume() {} };
     let time = 0;
     const music = createHeistMusic(store(kept), player, air, () => time);
     asked.length = 0;

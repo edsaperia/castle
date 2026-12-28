@@ -9,9 +9,10 @@ import type { View } from '../player/walk';
 import type { Asked, MinigameResult, Round } from './frame';
 import type { HeardAt } from '../sounds/ears';
 import type { ClubKind } from './bonk/view';
+import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew' | 'tug' | 'sweep';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'brew' | 'tug' | 'sweep';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -51,6 +52,8 @@ export interface Playing {
   readonly says: Says;
   /** What is said first when a heist begins it, for the player was walking a moment ago. */
   readonly intro?: string;
+  /** What Fox says aloud as it begins, in a heist, where the page has it already as the task. */
+  readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
   /** It is walked, crouched too, and has a button besides. */
@@ -89,8 +92,8 @@ export interface Playing {
   readonly others: readonly GuardBody[];
   /** Those of the crew who are in it besides the player, drawn as the crew are. */
   readonly friends?: readonly Friend[];
-  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
-  readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
+  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark; and how strong, for one between near walls. */
+  readonly shines?: { readonly x: number; readonly y: number; readonly z: number; readonly strength?: number };
   /** What it leaves behind once it is over, for the heist to keep and draw as it was left (agreed on #94). */
   readonly leaves?: MinigameLeaves;
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */
@@ -112,6 +115,8 @@ export interface Minigame {
   begin(castle: OpenCastle, round: Round, seed: number, room?: string, ask?: MinigameAsk): Playing | undefined;
   /** Begins it just where a heist found a place for it (`src/heist/games/`), so that nothing is looked for as it begins. */
   beginLaid?(castle: OpenCastle, laid: unknown): Playing | undefined;
+  /** Stands what it is played with in the castle, where a heist found a place for it, until it is played there and after. */
+  stand?(laid: unknown): Standing;
 }
 
 /** What a minigame leaves where it was played: things moved, plates held, and what is now so for a later beat. */
@@ -122,7 +127,7 @@ export interface MinigameLeaves {
   /** And each sack, on the castle's own cells. */
   readonly sacks?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   readonly plates: readonly { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly held: boolean }[];
-  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made';
+  readonly fact?: 'grille up' | 'way clear' | 'step built' | 'floor safe' | 'box open' | 'clock runs' | 'potion made' | 'has keys';
 }
 
 /**

@@ -24,8 +24,9 @@ const ATOMS = [
   ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
   ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
     const way = ['court'].includes(name) ? 'out into' : ['bridge', 'wall-walk'].includes(name) ? 'onto' : 'into';
+    const one = /^[aeiou]/.test(name) ? 'an' : 'a';
     // There is never a second crown room, and "a stables" is not said.
-    return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables', 'open stairwell'].includes(name) ? [] : ['a'])].flatMap((one) => [`${way} ${one} ${name}.`, `${one} ${name},`]), ...(landmark ? [`look for ${landmark}.`] : [])];
+    return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables'].includes(name) ? [] : [one])].flatMap((which) => [`${way} ${which} ${name}.`, `${which} ${name},`]), ...(landmark ? [`look for ${landmark}.`] : [])];
   }),
 ];
 

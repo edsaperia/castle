@@ -20,7 +20,8 @@ export function saysNow(run: ToppleRun): string | undefined {
   if (just('held')) return `Only ${numbered(run.count)}: it takes ${numbered(door.weight)}.`;
   if (just('short')) return 'Nothing in reach of that one. Undo stands them up again.';
   if (just('face')) return 'Struck in the face, it only rocks: it has to fall away.';
-  if (just('rocks') && rocked) return `Not hard enough for ${CALLED[pieces[rocked.piece].kind]}. Wind up more.`;
+  if (just('rocks') && rocked) return `Not hard enough for ${CALLED[pieces[rocked.piece].kind]}. Hold a little longer.`;
+  if (run.isRamming && run.isFaced) return 'It faces her: it would only rock. Ram it from behind, or a side.';
   if (just('barricade')) return 'Too much for Dog alone. Bring something down on it.';
   if (just('again')) return 'From the start.';
   if (just('undo')) return 'Up they stand again.';
@@ -28,7 +29,7 @@ export function saysNow(run: ToppleRun): string | undefined {
   if (help) return help.way === undefined ? 'They all stand right. Ram the one with the frame.' : 'Turn the one with the frame, to fall the way the paw prints go.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   if (beside !== undefined && !has('turn') && run.rams === 0) return 'Tap to turn it. Hold to wind up, and let go to ram it.';
-  if (run.rams === 0 && !has('turn')) return 'Each falls the way its arrow points, on to the next.';
+  if (run.rams === 0 && !has('turn')) return 'Each falls the way its arrow points, as far as its marks.';
   if (beside !== undefined && run.rams === 0 && time < 20) return 'Tap turns it; hold and let go rams it.';
   return undefined;
 }

@@ -17,7 +17,7 @@ const isPhone = process.argv[3] === 'phone';
 const step = (text: string) => console.log(`ok  ${text}`);
 const limit = { timeout: 180_000 };
 /** Each castle with a seed whose jail is come to on foot, without the bat's flight, and who is in it. */
-const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 78, 'dachshund', 'Dog']] as const;
+const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 2, 'dachshund', 'Dog']] as const;
 
 const outDir = mkdtempSync(join(tmpdir(), 'castle-spring-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -52,15 +52,25 @@ for (const [castle, seed, who, name] of CASTLES) {
   const says = () => page.evaluate(() => { const own = document.querySelector<HTMLElement>('#heist-says'); return own && !own.hidden ? own.textContent : ''; });
 
   const jail: number = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.findIndex((beat: any) => beat.friend));
-  for (let beat = 0; beat < jail; beat++) {
-    for (let again = 0; ; again++) {
-      assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
-      await settle();
-      if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
-      await page.evaluate((one: number) => { const c = (window as any).castleChecks; for (const own of c.heist.plan.beats) delete own.game; const to = c.heist.endOf(one); c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0); }, beat);
-      await page.waitForTimeout(1200);
+  const toTheJail = async () => {
+    for (let beat = 0; beat < jail; beat++) {
+      for (let again = 0; ; again++) {
+        assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
+        await settle();
+        if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
+        await page.evaluate((one: number) => { const c = (window as any).castleChecks; for (const own of c.heist.plan.beats) delete own.game; const to = c.heist.endOf(one); c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0); }, beat);
+        await page.waitForTimeout(1200);
+      }
     }
-  }
+  };
+  await toTheJail();
+
+  // Bat comes in by the sky first, which goes faster here and gets him in though nobody steers.
+  await page.waitForTimeout(1500);
+  await settle();
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 8; });
+  await page.waitForFunction(() => { const c = (window as any).castleChecks; return !c.minigames.isPlaying && !c.scenes.isPlaying && !c.heist.isChanging && c.heist.cut === undefined; }, null, limit);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
 
   // In sight of their door, further from it than it opens, and not by the keys.
   const places = await page.evaluate(() => {
@@ -85,18 +95,44 @@ for (const [castle, seed, who, name] of CASTLES) {
   await picture('1-wave');
   step(`${castle}: ${name} waves through the bars, and whispers`);
 
-  await put(places.door);
-  await page.waitForTimeout(1500);
-  assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
-  await put(places.keys);
-  await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
-  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
-  await put(places.door);
+  const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
+  if (by === 'lock') {
+    // Mouse needs no keys: at the door the lock begins. Left alone it fills itself in the end, which goes faster here.
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`pick the lock on ${one}’s door, `), name, limit);
+    await put(places.door);
+    await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
+    // The eye is where Mouse's head is, so nothing of Mouse is before the lock.
+    await page.waitForFunction(() => (window as any).castleChecks.fox().isDrawn === false, null, limit);
+    await page.waitForTimeout(2500);
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.fox().isDrawn), false);
+    await picture('1-lock');
+    await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 6; });
+    await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+    await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), false);
+  } else if (by === 'snatch') {
+    // Bat is up in the air as soon as he has the room for it, and takes the keys and the lock on the wing.
+    await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.run?.part === 'round', null, limit);
+    await picture('1-snatch');
+    for (let i = 0; i < 400 && await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying); i++) {
+      if (await page.evaluate(() => (window as any).castleChecks.minigames.playing?.run?.isGreen)) await page.keyboard.press('Space');
+      await page.waitForTimeout(60);
+    }
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), true);
+  } else {
+    await put(places.door);
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
+    await put(places.keys);
+    await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
+    await put(places.door);
+  }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
   await page.waitForFunction(() => (window as any).castleChecks.scenes.time > 2.4, null, limit);
   await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one}`), name, limit);
   await picture('2-out');
-  step(`${castle}: the keys, the door, and ${name} is out`);
+  step(`${castle}: ${({ lock: 'the lock', snatch: 'the snatch', keys: 'the keys' })[by]}, the door, and ${name} is out`);
 
   // On a slow machine the plan may have gone by already, while the last picture was taken.
   await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);
@@ -145,6 +181,21 @@ for (const [castle, seed, who, name] of CASTLES) {
   assert.deepEqual(await page.evaluate((one: string) => { const c = (window as any).castleChecks; const { dungeon } = c.castle(); return [dungeon.keys.isTaken, dungeon.things.isGone, ...dungeon.cells.map(({ door }: any) => door.share), c.heist.story, c.heist.others().some(({ who: own }: any) => own === one)]; }, who),
     [false, false, ...Array.from({ length: await page.evaluate(() => (window as any).castleChecks.castle().dungeon.cells.length) }, () => 0), undefined, true]);
   step(`${castle}: started again, ${name} is behind bars, and the keys are on their board`);
+
+  // Out of time with Mouse at the lock: the lock is over, the door is shut, and whoever is in there is at the bars.
+  if (by === 'lock') {
+    await toTheJail();
+    await put(places.door);
+    await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
+    await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(heist.left + 1, heist.player); });
+    await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, limit);
+    assert.deepEqual(await page.evaluate((one: string) => {
+      const c = (window as any).castleChecks;
+      const { friend } = c.heist.plan.beats.find((beat: any) => beat.friend);
+      return [c.minigames.isPlaying, c.castle().dungeon.cells[friend.cell].door.share, c.heist.others().find(({ who: own }: any) => own === one)?.doing?.play !== undefined];
+    }, who), [false, 0, true]);
+    step(`${castle}: blown at the lock, Mouse has the stick again, and ${name} is still behind bars`);
+  }
   assert.deepEqual(errors, []);
   await context.close();
 }

@@ -9,9 +9,10 @@ import type { NavGraph } from '../guards/navigation';
 import type { PlanRoute } from './plan';
 import { called, floorName, type Mark, type NamedRoom } from './places';
 import { routeTo } from './route';
+import { GONE_ALONG } from './ways';
 
 /** One room of a way: the floor it is entered and left on, and the door it is left by, in plan. */
-export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number } }
+export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number }; /** The passage it is left by, if by no door, and where that comes out; and one that is gone along within it, and where that begins. */ by?: { passage: string; out: { x: number; y: number } }; within?: { passage: string; at: { x: number; y: number } } }
 
 /** A way out of a room on a floor: the room beyond, where its door is, and what kind of opening. */
 export interface Exit { to: string; x: number; y: number; kind: 'doorway' | 'arcade' | 'open' }
@@ -102,19 +103,28 @@ export function segmentsOf(graph: NavGraph, { path }: PlanRoute): Segment[] {
   const segments: Segment[] = [];
   let door: { x: number; y: number } | undefined;
   let doorFloor: number | undefined;
+  const passageOf = new Map((graph.passages ?? []).flatMap(({ id, places }) => places.map((place) => [place, id] as const)));
   for (const id of path) {
     const room = graph.room[id];
+    const last = segments.at(-1);
+    const passage = passageOf.get(id);
+    if (passage !== undefined) {
+      // It is left by the passage's near end, and the next is come to by its far one.
+      const at = { x: graph.x[id], y: graph.y[id] };
+      if (last?.by?.passage !== passage) door = at;
+      if (last) last.by = { passage, out: at };
+      continue;
+    }
     if (!room) {
       // A doorway between two rooms: the last one passed is the door the room before is left by, and its floor the floor
       // that room is left on (a stair's own places all have the floor it is entered on).
       door = { x: graph.x[id], y: graph.y[id] };
       doorFloor = graph.floor[id];
-      const last = segments.at(-1);
       if (last) last.out = graph.floor[id];
       continue;
     }
-    const last = segments.at(-1);
     if (last?.room === room) {
+      if (last.by) [last.within, last.by, door] = [{ passage: last.by.passage, at: door! }, undefined, undefined];
       last.out = graph.floor[id];
       continue;
     }
@@ -253,7 +263,7 @@ export function bendTo(guide: Guide, here: { room: string; floor: number }, spot
   const { graph, storeys } = guide;
   if (canSee(storeys, here.room, here.floor, spot, door)) return undefined;
   const { bends, held } = bendsOf(graph);
-  const inRoom = (id: number) => graph.floor[id] === here.floor && (graph.room[id] === here.room || graph.room[id] === '');
+  const inRoom = (id: number) => graph.kind[id] !== 'passage' && graph.floor[id] === here.floor && (graph.room[id] === here.room || graph.room[id] === '');
   let from = -1;
   let end = -1;
   for (let id = 0; id < graph.x.length; id++) {
@@ -451,8 +461,11 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   const isLanded = spot.height === undefined ? spot.floor === segment.out : Math.abs(spot.height - (segment.out - 1) * 2) < 0.4;
   if (climbing && !isLanded) return stairWords(guide, segment, level, segment.floor, spot, state.facing);
   const out = wayOut(guide, { room: segment.room, floor: climbing ? segment.out : spot.floor }, spot, state.facing, next.room, next.room === state.cameFrom ? undefined : segment.door, state.cameFrom, state.tried);
+  // By a passage: what to do, and which side it is on, whatever doors there are.
+  if (segment.by) return { words: `${climbing ? `Off here, on the ${floorName(segment.out)}. ` : ''}${along(guide, segment.by.passage, segment.door!, spot, state.facing)}, ${into(guide, next.room)}.`, mood: 'go' };
   const offHere = climbing ? `Off here, on the ${floorName(segment.out)}. ` : '';
   const wrong = state.isWrong && next.room === state.cameFrom ? 'Not that way. ' : '';
+  if (segment.within) return { words: `${wrong}${along(guide, segment.within.passage, segment.within.at, spot, state.facing)}. Then: ${out.words[0].toLowerCase()}${out.words.slice(1)}`, mood: wrong ? 'wrong' : 'go' };
   // To a stair that climbs: how far, said before it is taken.
   // Down the climbing tower there is one door out, on to the wall-walk.
   const tower = guide.storeys.plan.climbingTower;
@@ -463,6 +476,14 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   const inside = justInside(guide, segments, at, spot);
   const said = `${offHere}${told}${inside}`.length < LONGEST ? told + inside : told;
   return { words: `${wrong}${offHere}${said}${more(guide, segments, at, help)}`, mood: wrong ? 'wrong' : 'go' };
+}
+
+/** What to do at a passage, and which side its near end is on: "Balance along the beam ahead on your left". */
+function along({ storeys }: Guide, passage: string, at: { x: number; y: number }, spot: Spot, facing: number): string {
+  const { kind, called: own } = storeys.plan.passages!.find(({ id }) => id === passage)!;
+  const angle = bearing(spot, facing, at);
+  const slant = sideOf(angle) !== 'straight' && Math.abs(angle) < HALF_LEFT ? 'ahead ' : '';
+  return `${capital(GONE_ALONG[kind])} ${own} ${slant}${sideWords(angle)}`;
 }
 
 /**
@@ -592,7 +613,7 @@ function standsAlong(guide: Guide, route: PlanRoute): { spot: Spot; facing: numb
     const stand = { spot: { room: segment.room, floor: segment.out, ...at, yaw: facing }, facing };
     // Through the door into the next room, facing into it: towards its middle.
     if (segment.door && segments[i + 1]) {
-      at = segment.door;
+      at = segment.by?.out ?? segment.door;
       const middle = middleOf(guide.storeys, segments[i + 1].room);
       if (middle) facing = yawAlong(middle.x - at.x, middle.y - at.y);
     }
