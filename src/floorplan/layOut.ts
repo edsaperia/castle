@@ -746,11 +746,9 @@ export class LayoutMaker {
     const hall = below && below.floorsHigh > 1 ? new Set(below.cells) : null;
     const isBeside = (cells: readonly number[]) => hall !== null && cells.reduce((sum, cell) => sum + lattice.neighbours[cell].filter((n) => hall.has(n)).length, 0) >= 2;
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
-    // A grand castle's rooms of state are larger than any other's, and no smaller than the largest of those until it is
-    // cramped; then they are as large as any other's are at first.
+    // A grand castle's rooms of state are larger than any other's at first, and once it is cramped as large as any other's are at first.
     const grand = this.request.grand.roomSizes === 'grand' ? GRAND_STOP_SHAPES[purpose] : undefined;
-    const usual = grand ? shapes.filter(({ cells }) => cells.length >= Math.max(...shapes.map((one) => one.cells.length))) : shapes;
-    const wanted = this.request.cramped ? (grand ? shapes : shapes.slice(Math.floor(shapes.length / 2))) : [...(grand ?? []), ...usual];
+    const wanted = this.request.cramped ? (grand ? shapes : shapes.slice(Math.floor(shapes.length / 2))) : [...(grand ?? []), ...shapes];
     // Where two of the crew cross, whole squares, as many as were asked for: else a room like that of any other stop.
     const squares = this.crossings.get(place);
     const crossing: readonly Shape[] = squares ? [rect(...squares), ...(squares[0] === squares[1] ? [] : [rect(squares[1], squares[0])])] : [];
