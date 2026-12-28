@@ -199,6 +199,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
 /** Whose work is for whoever comes after, and who comes: the first of these before the next. */
 const WORKERS: readonly CrewName[] = ['dachshund', 'fox', 'mouse', 'bat'];
 const COMERS: readonly CrewName[] = ['mouse', 'bat', 'fox', 'dachshund'];
+/** What a room is for whose middle is to be clear: it is furnished along its walls, with what there is to take on its desk. */
+const LINED: StopPurpose = 'study';
 /** Rooms that nobody goes through on the way to another, or that are found on the finished castle. */
 const NO_CROSSING: ReadonlySet<StopPurpose> = new Set(['chapel', 'bath room', 'best bedchamber', 'way', 'crown room', 'dungeon']);
 
@@ -223,8 +225,24 @@ function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], 
     delete stop.thing;
   };
   const canBeAt = (stop: HeistStop) => !stop.wayIn && !stop.playedBy && !NO_CROSSING.has(stop.purpose) && !used.has(stop.id);
+  /** Makes a stop's room the one that is furnished along its walls, with something to take there; whoever had that has this one's instead, if it can be at their height. */
+  const lineWalls = (stop: HeistStop) => {
+    const { purpose, thing } = stop;
+    const other = stops.find((one) => one !== stop && one.purpose === LINED);
+    if (other && !(ONLY_ON[purpose]?.includes(other.where.height) ?? true)) return;
+    if (other) {
+      Object.assign(other, { purpose });
+      delete other.thing;
+      if (thing) other.thing = thing;
+      // What it had to take is in the crossing now: in a round of its own there is still something.
+      else if (THINGS[purpose] && !stops.some((one) => one !== other && one.round === other.round && one.thing)) other.thing = THINGS[purpose];
+    }
+    Object.assign(stop, { purpose: LINED, thing: THINGS[LINED] });
+  };
   const add = (stop: HeistStop, use: PlaceUse) => {
-    places.push({ id: `p${places.length - grand.length + 1}`, is: 'crossing', by: [{ who: stop.who, at: stop.id }, use], where: { height: stop.where.height }, least: { squares: [3, 3] }, rank: 'would like' });
+    // Only where the second of them stops there too: a way through is walked across already.
+    if (stop.who === 'dachshund' && 'at' in use) lineWalls(stops.find(({ id }) => id === use.at)!);
+    places.push({ id: `p${places.length - grand.length + 1}`, is: 'crossing', by: [{ who: stop.who, at: stop.id }, use], where: { height: stop.where.height }, least: { squares: [3, 3] }, ...(stop.who === 'dachshund' ? { wants: { aside: 6, isClear: true } } : {}), rank: 'would like' });
     used.add(stop.id);
     if ('at' in use) used.add(use.at);
     met.add([stop.who, use.who].sort().join());

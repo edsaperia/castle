@@ -2,6 +2,8 @@
 // searching: each beat in the room that was given, by the way that was given. What was not given is dropped, and the plan
 // says so.
 import { openDungeon } from '../castle/dungeon';
+import { propsOf } from '../castle/features';
+import { overlaps, type Footprint } from '../castle/footprint';
 import type { DressedCastle } from '../castle/dressCastle';
 import { FIT } from '../minigames/fit/measures';
 import { lockedCells } from '../minigames/fit/place';
@@ -27,6 +29,8 @@ export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
 
 /** The heist hands its own stops to the castle, which hands them back as they were. */
 const askedOf = (one: CriticalAnswer['stops'][number]) => one.asked as HeistStop;
+/** Half of what is clear in the middle of a square that nothing stands on. */
+const CLEAR = 0.59;
 const yawTo = (dx: number, dy: number) => Math.atan2(-dx, dy);
 /** The height of a place's floor; the start of a flight for one on a stair. */
 const heightAt = (graph: NavGraph, id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
@@ -219,6 +223,37 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     return { who, round, by: out.by, route, target: Math.round(route.length / HEIST.pace) };
   }
 
+  /** The cells of a room that nothing solid stands on, as it has been furnished: a square of 2.4 m in the middle of each, and the way from each to the next. */
+  function clearIn(room: string): string[] {
+    const { floor, cells } = dressed.storeys.plan.rooms.find(({ id }) => id === room)!;
+    const solid = propsOf(dressed).flatMap(({ props }) => props.pieces.flatMap(({ room: own, at: [x, y, z], facing, block }): Footprint[] => {
+      if (own !== room || !block || z > (floor - 1) * 2 + 0.5) return [];
+      const [fx, fy, middle] = [Math.cos(facing), Math.sin(facing), (block.from + block.to) / 2];
+      return [{ at: [x + fx * middle, y + fy * middle], run: [-fy, fx], long: block.width / 2, wide: (block.to - block.from) / 2 }];
+    }));
+    return cells.filter((id) => {
+      const { centre: [x, y], sides } = dressed.storeys.cells.get(id)!;
+      const [{ from, to, length }] = [...sides].sort((a, b) => b.length - a.length);
+      const square: Footprint = { at: [x, y], run: [(to[0] - from[0]) / length, (to[1] - from[1]) / length], long: CLEAR, wide: CLEAR };
+      return !solid.some((one) => overlaps(square, one));
+    });
+  }
+
+  /** The most cells of a room, joined to each other, that no beat's way and no way out goes over. */
+  function asideIn(room: string): string[] {
+    const { floor, cells } = dressed.storeys.plan.rooms.find(({ id }) => id === room)!;
+    const over = new Set([...beats, ...waysOut].flatMap(({ route }) => route.path.flatMap((id) => (graph.floor[id] === floor ? [dressed.storeys.cellAt(graph.x[id], graph.y[id])] : []))));
+    const left = new Set(cells.filter((cell) => !over.has(cell)));
+    const groups: string[][] = [];
+    for (const first of left) {
+      const group = [first];
+      left.delete(first);
+      for (const cell of group) for (const { beyond } of dressed.storeys.cells.get(cell)!.sides) if (beyond !== undefined && left.delete(beyond)) group.push(beyond);
+      groups.push(group);
+    }
+    return groups.sort((a, b) => b.length - a.length)[0] ?? [];
+  }
+
   // A crossing is in the plan only if the beats go there, whatever the castle gave: the ways walked can turn out otherwise.
   const places = (critical.places ?? []).flatMap((one): PlanPlaceShared[] => {
     if (!one.given) {
@@ -235,7 +270,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     const lookout = beats.findIndex(({ who, where }) => who === one.asked.overlookedBy && one.offers.overlookedFrom.includes(where.room));
     if (one.asked.overlookedBy && lookout < 0) unkept.push(`${one.asked.overlookedBy} to look down into ${room}: no gallery there has a door from a room of theirs`);
     const overlooked = lookout < 0 ? {} : { overlooked: { who: beats[lookout].who, room: beats[lookout].where.room, beat: lookout } };
-    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers, ...overlooked }];
+    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers, aside: asideIn(room), ...(one.asked.wants?.isClear ? { clear: clearIn(room) } : {}), ...overlooked }];
     unkept.push(`the ${one.asked.is} in ${room}: a beat goes round it`);
     return [];
   });

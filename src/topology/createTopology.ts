@@ -129,7 +129,8 @@ class TopologyMaker {
           if (one.through !== who || one.before !== before || one.shared) continue;
           const room = this.putOnPath('destinationRoom', path, one.floor, this.onPath[path][one.floor - 1].length);
           const { squares } = one.place.least ?? {};
-          room.stop = { id: one.stop.id, purpose: one.stop.purpose, ...(squares ? { squares } : {}), ...(one.seenFrom ? { isSeenFromAbove: true } : {}) };
+          const { aside } = one.place.wants ?? {};
+          room.stop = { id: one.stop.id, purpose: one.stop.purpose, ...(squares ? { squares } : {}), ...(aside ? { aside } : {}), ...(one.seenFrom ? { isSeenFromAbove: true } : {}) };
           rooms.set(one, room);
         }
       };
@@ -152,7 +153,8 @@ class TopologyMaker {
         if (!isBeside) {
           const shared = this.crossings.find((one) => one.shared === stop.id);
           const { squares } = shared?.place.least ?? {};
-          place.stop = shared ? { ...own, ...(squares ? { squares } : {}), also: shared.stop.id, ...(shared.seenFrom ? { isSeenFromAbove: true } : {}) } : own;
+          const { aside } = shared?.place.wants ?? {};
+          place.stop = shared ? { ...own, ...(squares ? { squares } : {}), ...(aside ? { aside } : {}), also: shared.stop.id, ...(shared.seenFrom ? { isSeenFromAbove: true } : {}) } : own;
           if (shared) rooms.set(shared, place);
           continue;
         }
