@@ -24,7 +24,7 @@ export const WAITER_TRY = 'waiter';
 
 /** Seconds of each part of it that is not the player's. */
 export const TAKES = {
-  hops: 0.5, covers: 0.55, rises: 1.7, waits: 2.2, rings: 0.8, lifts: 0.65, looks: 0, asks: 0, sinks: 0, starts: 1.9, takes: 0.45, shuts: 0.6, turns: 0.7, peeks: 0.8, out: 0.5, creeps: 1.1,
+  hops: 0.5, covers: 0.55, rises: 1.7, waits: 2.2, rings: 0.8, lifts: 0.65, looks: 0, asks: 0, sinks: 0, starts: 1.9, takes: 0.6, shuts: 0.6, turns: 0.7, peeks: 0.8, out: 0.5, creeps: 1.1,
 } as const;
 export type Part = keyof typeof TAKES;
 const NEXT: Readonly<Record<Part, Part | undefined>> = {
@@ -33,26 +33,26 @@ const NEXT: Readonly<Record<Part, Part | undefined>> = {
 /** In seconds, from the least to the most: how long he looks at first, and again; and how long his paw is out, the first time and after. */
 const [LOOKS, AGAIN, FIRST, ASKS] = [[1.3, 2.9], [0.8, 1.6], [1.1, 1.5], [0.9, 2.1]] as const;
 /** How long his paw sinks before he looks: all the warning there is. Now and then he only shifts it, and holds it out again. */
-const [SINKS, ONLY_SHIFTS] = [0.55, 0.3] as const;
+const [SINKS, ONLY_SHIFTS] = [0.55, 0.35] as const;
 /** So much longer after each start, up to three: his paw out, and its sinking. */
 const KINDER = [0.4, 0.12] as const;
 /** So long the button is held, in all, for the cheese to come to his paw; longer than his paw is ever out the first time. */
-const BRINGS = 2.3;
+const BRINGS = 2.9;
 /** How soon the cheese goes and stops as the button does, and how much of the way it is put back after a start. */
 const [STOPS, PUT_BACK] = [0.05, 0.5] as const;
 /** Nothing counts so soon after he begins to look: his eyes are still opening. */
 const GRACE = 0.2;
 /** Moving slower than this, as a share of its pace, it is still. */
 const STILL = 0.2;
-/** The share of the way at which it comes to the edge of the ledge. */
-const EDGE = 0.88;
+/** In metres out from the wall: where the cheese tips over the edge of the ledge, and falls. */
+const EDGE = 1.12;
 /** What it is meant to take, for the plan too. */
-export const WAITER_PAR = 19;
+export const WAITER_PAR = 20;
 
 export const WAITER_WORDS = {
-  near: 'Into the dinner lift, and up with it.', up: 'Up with the dinner.', still: 'Quite still, till his paw is out.',
-  slowly: 'His paw is out: the cheese, slowly. It sinks: quite still.', nearer: 'It was always that near.',
-  soon: 'He saw that. Dinner doesn’t move.', off: 'Off, behind his back.', past: 'He never looked twice.', button: 'Hold it out',
+  near: 'Into the dinner lift, and up with it.', up: 'Up with the dinner.', still: 'Quite still, till he holds out his paw.',
+  slowly: 'Paw out: hold, to nudge the cheese along. Paw down: let go, and quite still.', nearer: 'It was always that near.',
+  soon: 'He saw that. Dinner doesn’t move.', off: 'Off, behind his back.', past: 'He never looked twice.', button: 'Nudge',
 } as const;
 
 /** In metres: how far out from the wall he stands, and she sits, and how low in the tray. */
@@ -60,7 +60,8 @@ const [HE_STANDS, SHE_SITS, SITS_LOW] = [1.56, 0.32, 0.29] as const;
 /** How far along she may come out, and out from the wall, the best first. */
 const [ALONG, OUT] = [[1.9, 1.6, 1.3], [1.05, 1.35, 0.8]] as const;
 /** Where it is seen from, along and out, and how good each is: beside the two of them, face to face, or else from behind him, to one side. */
-const SEATS = [[1.2, 1.72, 5], [1.4, 1.8, 4.5], [2.3, 1.75, 3], [2.1, 2.2, 3], [2.6, 1.6, 3], [1.8, 2.6, 2.6], [1.5, 3, 2.2], [1.1, 3.4, 1.8], [1.6, 3.8, 1.8], [2.4, 3.2, 2.2]] as const;
+const NEAR = [[1.2, 1.72, 5], [1.4, 1.8, 4.5]] as const;
+const SEATS = [[2.3, 1.75, 3], [2.1, 2.2, 3], [2.6, 1.6, 3], [1.8, 2.6, 2.6], [1.5, 3, 2.2], [1.1, 3.4, 1.8], [1.6, 3.8, 1.8], [2.4, 3.2, 2.2]] as const;
 /** No nearer to them than this, in metres, if it can be: his head would be all there is. */
 const NOT_NEARER = 1.2;
 
@@ -89,12 +90,12 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
   let belowSeat: Seen | undefined;
 
   /** Where there is most to be seen from, on either side; his right one before the other, for his right paw is what one has to watch. */
-  function seatAt(isUnder: boolean): { readonly seat: Seen; readonly on: 1 | -1 } {
+  function seatAt(isUnder: boolean, isNear = false, only?: 1 | -1): { readonly seat: Seen; readonly on: 1 | -1 } {
     const floor = isUnder ? below : at.y;
     const look = place(0, isUnder ? 0.5 : 0.95, floor + metres(isUnder ? 1.15 : 0.95));
-    const all = ([1, -1] as const).flatMap((on) => SEATS.map(([along, out, good]) => {
+    const all = ([1, -1] as const).filter((on) => only === undefined || on === only).flatMap((on) => [...(isNear ? NEAR : []), ...SEATS].map(([along, out, good]) => {
       // From before them, for the shaft and he are no stone of the castle's.
-      const [eye, clear] = [place(on * along, out, floor + metres(isUnder ? 1.3 : 1.45)), place(on * 0.35, 1.3, look.y)];
+      const [eye, clear] = [place(on * along, out, floor + metres(isUnder ? 1.3 : isNear ? 1.45 : 1.95)), place(on * 0.35, 1.3, look.y)];
       const [dx, dy, dz] = [eye.x - clear.x, eye.y - clear.y, eye.z - clear.z];
       const long = Math.hypot(dx, dy, dz);
       const share = Math.min(1, Math.max(0, (level.cast?.(clear.x, clear.y, clear.z, dx / long, dy / long, dz / long, long + metres(0.25))?.distance ?? Infinity) - metres(0.25)) / long);
@@ -106,7 +107,9 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     const [dx, dy, dz] = [look.x - x, look.y - y, look.z - z];
     return { on, seat: { x, y, z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), distance: 10 } };
   }
-  const seatAbove = seatAt(false);
+  const seatAbove = seatAt(false, true);
+  /** Once he has turned, from further off: his head would be before her way out. */
+  const seatAfter = seatAt(false, false, seatAbove.on).seat;
 
   const isFree = (to: Spot) => level.surfaceBelow(to.x, to.z, at.y + 0.2, at.y - 0.2) !== undefined && !level.nearest(to.x, to.z, at.y + 0.15, at.y + 0.8, BODY_RADIUS);
   /** She comes out on the far side of it from where it is seen, if there is floor for her there; he turns the other way. */
@@ -157,8 +160,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
 
   function spot(): Spot {
     if (doing === 'hops') return mix({ ...from, yaw }, sits(), ease(k()), metres(0.35));
-    if (doing === 'peeks') return sits(SITS_LOW * (1 - ease(k())));
-    if (doing === 'out') return mix(sits(0), down, k(), metres(0.2));
+    if (doing === 'out') return mix(sits(), down, k(), metres(0.35));
     if (doing === 'creeps') return { ...mix(down, ends, ease(k())), yaw: k() < 1 ? down.yaw : ends.yaw };
     return sits();
   }
@@ -175,15 +177,15 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     // In the kitchen she has it on herself from before the tray.
     const beside = isBelow() ? place(0, 1.15, tray() - metres(0.1)) : place(-seatAbove.on * 0.8, 1.9, at.y);
     const { x, y, z } = mix(on, beside, off, metres(isBelow() ? 0.1 : 0.4));
-    // She has it up on her head as she looks out, and jolts it as she goes.
-    const lifted = doing === 'peeks' ? ease(k()) : doing === 'out' ? 1 - ease(k()) : 0;
-    return { x, y: y + metres(0.3) * lifted, z, yaw, tilts: 0.25 * lifted * side };
+    // She has it up over her head as she looks out, and lets it down behind her.
+    const lifted = doing === 'peeks' ? ease(k()) : doing === 'out' ? (k() < 0.45 ? 1 : 1 - ease((k() - 0.45) / 0.55)) : 0;
+    return { x, y: y + metres(0.78) * lifted, z, yaw, tilts: 0.22 * Math.min(1, lifted) * side };
   }
   function cheese(): Lies | undefined {
     if (isHis) return undefined;
-    // Along the tray and the ledge before it, by her nose, and off its edge into his right paw.
-    const [lies, edge, paw] = [place(0, 0.62, tray() + metres(0.1)), place(0.06, 1.0, tray() + metres(0.08)), place(0.12, HE_STANDS - 0.46, at.y + metres(0.66))];
-    return given < EDGE ? { ...mix(lies, edge, given / EDGE), tilts: 0 } : { ...mix(edge, paw, (given - EDGE) / (1 - EDGE), metres(0.03)), tilts: 0 };
+    // Along the tray and the ledge before it, by her nose; and once it is over the edge it falls into his right paw by itself.
+    const [lies, edge, paw] = [place(0, 0.62, tray() + metres(0.1)), place(0.08, EDGE, tray() + metres(0.08)), place(0.12, HE_STANDS - 0.4, at.y + metres(0.66))];
+    return doing === 'takes' ? { ...mix(edge, paw, Math.min(1, k() / 0.4) ** 2), tilts: 0 } : { ...mix(lies, edge, given), tilts: 0 };
   }
   /** How far out his paw is, from 0 to 1: it beckons while it is out, and is what tells when he will look. */
   function pawOut(): number {
@@ -203,9 +205,9 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     };
   }
 
-  const sees = (isUnder: boolean): Seen => (isUnder ? (belowSeat ??= seatAt(true).seat) : seatAbove.seat);
+  const sees = (isUnder: boolean): Seen => (isUnder ? (belowSeat ??= seatAt(true).seat) : is('turns', 'peeks', 'out', 'creeps') ? seatAfter : seatAbove.seat);
   /** Under the cover there is nothing of her to see. */
-  const isHidden = () => is('rises', 'waits', 'rings', 'turns') || (doing === 'covers' && k() > 0.8) || (doing === 'lifts' && k() < 0.12) || (doing === 'starts' && since > 0.13) || (doing === 'shuts' && k() > 0.85) || (doing === 'peeks' && k() < 0.1);
+  const isHidden = () => is('rises', 'waits', 'rings', 'turns') || (doing === 'covers' && k() > 0.8) || (doing === 'lifts' && k() < 0.12) || (doing === 'starts' && since > 0.13) || (doing === 'shuts' && k() > 0.85) || (doing === 'peeks' && k() < 0.45);
 
   hold();
   return {
@@ -222,7 +224,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
       goes += ((isBrought ? 1 : 0) - goes) * (1 - Math.exp(-seconds / STOPS));
       if (is('looks', 'asks', 'sinks')) given = Math.min(1, given + (goes * seconds) / BRINGS);
       if (doing === 'looks' && since > GRACE && goes > STILL) begin('starts');
-      else if (given >= 1 && is('asks', 'sinks')) begin('takes');
+      else if (given >= 1 && is('looks', 'asks', 'sinks')) begin('takes');
       else if (since >= lasts()) {
         // Never the first time, nor twice running, is it only shifted.
         const wasShifted = hasShifted;
