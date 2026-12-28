@@ -27,6 +27,7 @@ import type { OpenWindow } from '../minigames/glide/course';
 import { isGathered } from './goingOn';
 import { relinked, renumbered } from './renumber';
 import { comeTo, routeTo } from './route';
+import { wordsFor } from './words';
 
 /** The castle's own doors, to know which of them stand at a doorway. */
 type OwnDoors = Pick<Doors, 'models' | 'pieces'>;
@@ -147,6 +148,11 @@ export const windowWords = (by: Beat['who'], forWho: Beat['who']): string => sen
 
 /** What is said near the door, in place of the way's own line. Once it is open, the change says the link's own words (scenes/words.ts). */
 export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the tiny door in the big one.' } as const;
+/**
+ * Which door, by the room it opens into, so that it is told from the others in the room (#366: "Unbar the door": which?):
+ * "We unbar the door to the great hall." Without a name, the plain line.
+ */
+export const doorLine = (beyond: NamedRoom | undefined): string => (beyond ? `We unbar the door to ${called(beyond).replace(/ (on|under) the .*$/, '')}.` : DOOR_LINES.near);
 /**
  * And near a key, near whoever it goes to with it, and near its door with it: told, as Fox tells the plan, and ordering
  * nobody (#335): "We take the key.", "So the key goes to Dog.", "We unlock the door."
@@ -343,6 +349,44 @@ function placeOf(plan: Plan, who: Beat['who'], at: number): number | undefined {
   return last ? last.route.path.at(-1) : plan.starts?.find((start) => start.who === who)?.node;
 }
 
+/**
+ * The way back to where a beat was to begin, and that beat's own, as one, without walking out and back: where a place comes
+ * twice, all between is left out (the gate's builder, on #295: Dog out to a door and back the same way, for nothing). Not
+ * for a beat of a link, whose going into a room and out again is what it is for, nor one with passages, whose stretches
+ * count by the places of its way.
+ */
+function onceThrough(own: Beat, path: readonly number[]): number[] {
+  if (own.route.stretches || own.hand !== undefined || ['unbar', 'key', 'pass', 'unlatch', 'mend'].includes(own.kind)) return [...path];
+  const kept: number[] = [];
+  const at = new Map<number, number>();
+  for (const id of path) {
+    const seen = at.get(id);
+    if (seen !== undefined) {
+      for (const gone of kept.splice(seen + 1)) at.delete(gone);
+      continue;
+    }
+    at.set(id, kept.length);
+    kept.push(id);
+  }
+  return kept;
+}
+
+/** A beat's words told again for a way that no longer passes all it did: what it names is only what is still on it. */
+function toldAgain({ graph, names, storeys }: Guide, own: Beat, route: PlanRoute): Pick<Beat, 'words' | 'named'> {
+  const through = new Set(route.through);
+  const isShorter = own.route.through.some((room) => !through.has(room));
+  const place = names.get(own.where.room);
+  if (!isShorter || !place || own.comesIn) return { words: own.words, named: { ...own.named, rooms: own.named.rooms.filter((room) => room === own.where.room || through.has(room)) } };
+  const { words, named } = wordsFor(graph, route, place, kindOf(own.kind).act(place, own.item, own.friend), names, storeys.plan.passages);
+  return { words, named: { ...own.named, rooms: named } };
+}
+
+/** The same, of a whole route: as it was where nothing is left out. */
+function onceThroughRoute(graph: NavGraph, own: Beat, route: PlanRoute): PlanRoute {
+  const path = onceThrough(own, route.path);
+  return path.length === route.path.length ? route : { path, length: pathLength(graph, path), through: throughOf(graph, path) };
+}
+
 /** A route from its paths joined end to end, as one. */
 function joined(graph: NavGraph, ...paths: (readonly number[])[]): PlanRoute {
   const path = paths.reduce<number[]>((all, own) => (all.length ? [...all, ...own.slice(1)] : [...own]), []);
@@ -372,10 +416,10 @@ function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>)
     const own = beats[next];
     const back = routeTo(graph, at, [own.route.path[0]], avoid);
     if (back) {
-      const route = comeTo(graph, back.path, own.route);
+      const route = onceThroughRoute(graph, own, comeTo(graph, back.path, own.route));
       const ownPlace = names.get(own.where.room);
       const act = ownPlace ? kindOf(own.kind).act(ownPlace, own.item) : 'go on';
-      beats[next] = { ...own, route, target: own.target + Math.round(back.length / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };
+      beats[next] = { ...own, ...toldAgain(guide, own, route), route, target: own.target + Math.round(Math.max(0, route.length - own.route.length) / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };
     }
   }
   const waysOut = plan.waysOut?.map((way) => {

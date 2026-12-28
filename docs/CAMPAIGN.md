@@ -9,7 +9,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
 4. **Every try is another castle** of the same kind: *Once more*, *Try again: another castle* and the cog's *New castle* all take a new seed, and *Start again* is not there.
 5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it. It and *Only walk* are small slips in the map's corner, smaller than the castle to play next.
-6. **Leaving in the middle:** the cog's *Back to the map* asks first while a heist is under way (*The heist is not over. Leave now, and nothing is kept of it.*, with *Stay* and *Leave the heist*), for free play too. Before the clock starts, and once it is over, it goes at once.
+6. **Leaving in the middle:** the cog's *Back to the map* and *New castle* ask first (`leaveAsk.ts`) while a heist is under way (*The heist is not over. Leave now, and nothing is kept of it.*, with *Stay* and *Leave the heist*), for free play too. Before the clock starts, and once it is over, they act at once. *Start again*, which is the same castle again, never asks.
 
 ## The castles
 
