@@ -22,7 +22,8 @@ export function createWallsEars(run: WallsRun, outside: () => GuardBody | undefi
         turns: () => add('claws', 0.5, 1.3),
         // From beyond the wall.
         steps: () => fromHim('step on stone', 1.3, 0.62),
-        heard: () => fromHim('who is there', 0.7),
+        stops: () => fromHim('who is there', 0.6),
+        heard: () => { fromHim('stone lands', 1.5, 0.6); add('gasps', 0.5, 1.4); },
         shows: () => add('clean spring', 0.6),
         out: () => add('clean spring', 0.9, 1.4),
       };
