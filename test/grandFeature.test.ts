@@ -199,3 +199,47 @@ it('says that a stairwell is not there for somebody whose way goes elsewhere', (
   const wrong = { ...asked, places: [{ ...place, by: [{ who, from: other.from, to: other.to }] }] };
   expect(answerCritical(plan, wrong, createTopology(plan.recipe, plan.seed), new Map()).places![0]).toMatchObject({ given: false });
 });
+
+describe('the heist of a castle with a great kitchen', () => {
+  const both = (seed: number) => {
+    const plan = heistPlan('mousehold', seed);
+    const roomOf = (purpose: string) => {
+      const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === purpose);
+      return plan.rooms.find(({ id }) => stop?.given && id === stop.room)!;
+    };
+    return { plan, kitchen: roomOf('kitchen'), hall: roomOf('great hall') };
+  };
+
+  it('has a stop there on the ground floor, with the ewer to take, and one in its hall', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const ask = heistRecipe(settle(castleNamed('mousehold')!.recipe, seed), seed).criticalRoute!;
+      expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
+      const stops = ask.stops as readonly HeistStop[];
+      expect(stops.filter(({ purpose }) => purpose === 'kitchen').map(({ where: { height }, thing }) => [height, thing]), `seed ${seed}`).toEqual([['ground', 'Silver ewer']]);
+      expect(stops.filter(({ purpose }) => purpose === 'great hall'), `seed ${seed}`).toHaveLength(1);
+      expect(stops.filter(({ purpose }) => purpose === 'dungeon'), `seed ${seed}`).toHaveLength(1);
+    }
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('has a kitchen of six cells or more, one storey high, and the hall over two of them at least: seed %i', (seed) => {
+    const { plan, kitchen, hall } = both(seed);
+    expect([kitchen.floor, kitchen.floorsHigh]).toEqual([1, 1]);
+    expect(kitchen.cells.length).toBeGreaterThanOrEqual(6);
+    expect([hall.floor, hall.floorsHigh]).toEqual([2, 2]);
+    expect(hall.cells.filter((cell) => kitchen.cells.includes(cell)).length).toBeGreaterThanOrEqual(2);
+    expect(plan.critical!.places![0]).toMatchObject({ given: true, rooms: [kitchen.id], asked: { is: 'great kitchen' } });
+  });
+
+  it('has the ewer on the table with the most floor before it, of three that stand close together', () => {
+    // Seed 2's had been on one with a table right before it, where nobody could reach it.
+    const dressed = dressCastle(heistPlan('mousehold', 2));
+    const { id } = dressed.storeys.plan.rooms.find(({ purpose }) => purpose === 'kitchen')!;
+    const tables = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter((piece) => piece.room === id && models[piece.model].kind === 'Work table'));
+    expect(tables.length).toBeGreaterThan(1);
+    const { at } = nameRooms(dressed).get(id)!.source!;
+    const own = tables.reduce((best, one) => (Math.hypot(one.at[0] - at.x, one.at[1] + at.z) < Math.hypot(best.at[0] - at.x, best.at[1] + at.z) ? one : best));
+    // 80 cm out from its front no other table stands.
+    const before = [own.at[0] + Math.cos(own.facing) * 0.8, own.at[1] + Math.sin(own.facing) * 0.8];
+    for (const other of tables) if (other !== own) expect(Math.hypot(other.at[0] - before[0], other.at[1] - before[1])).toBeGreaterThan(0.5);
+  });
+});

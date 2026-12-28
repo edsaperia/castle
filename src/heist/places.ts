@@ -188,7 +188,14 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
       const { from, on } = reading.take;
       const kind = askedOfDesk.get(room.id) ?? reading.take.kind;
       // The likeliest kind of piece first, and one of it with somewhere to stand.
-      const [found] = from.flatMap((one) => own.filter(({ model }) => model.kind === one)).flatMap((piece) => { const at = placeOn(piece); return at ? [{ at, kind: piece.model.kind, facing: piece.piece.facing }] : []; });
+      const pieces = (one: FurnishingKind) => own.filter(({ model }) => model.kind === one);
+      // Of several tables, the one with the most floor before it.
+      const clear = ({ piece: { at: [x, y], facing }, model }: (typeof own)[number]) => {
+        const far = (model.furniture?.depth ?? 0) + 0.35;
+        const [px, py] = [x + Math.cos(facing) * far, y + Math.sin(facing) * far];
+        return Math.min(...own.filter(({ piece }) => piece.at[0] !== x || piece.at[1] !== y).map(({ piece: { at } }) => Math.hypot(at[0] - px, at[1] - py)));
+      };
+      const [found] = from.flatMap((one) => pieces(one).sort((a, b) => clear(b) - clear(a))).flatMap((piece) => { const at = placeOn(piece); return at ? [{ at, kind: piece.model.kind, facing: piece.piece.facing }] : []; });
       if (found) source = { kind, on: found.kind === from[0] ? on : `the ${found.kind.toLowerCase()}`, at: found.at, turn: found.facing + Math.PI / 2 };
     }
     return { room, reading, source };
