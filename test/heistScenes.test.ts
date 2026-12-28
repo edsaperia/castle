@@ -12,7 +12,7 @@ import { writeAsk } from '../src/heist/writeAsk';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import cells from '../src/heist/scenes/pieces.json';
-import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
+import { findEscapes, HOLDS, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
 import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
@@ -176,6 +176,15 @@ describe('in a real castle', () => {
     expect(ends(fox)[0].y - ends(fox)[1].y).toBeGreaterThan(0.5);
     // Down the wall, and not through the ground: it stands on it after.
     expect(ends(fox)[1].y).toBeCloseTo(outside.level.surfaceBelow(ends(fox)[1].x, ends(fox)[1].z, ends(fox)[1].y + 0.3, -9)!, 1);
+    // By stones that are in the wall it is on, from the ground to about its paws, and in no window.
+    const { prop, body: up } = fox!.at(0);
+    const { out } = outside.wall!;
+    expect(prop!.count).toBeGreaterThan(3);
+    for (let i = 0; i < prop!.count!; i++) {
+      const wall = outside.level.cast!(up.x + out.x * 0.5, prop!.y + HOLDS.first + i * HOLDS.apart, up.z + out.z * 0.5, -out.x, 0, -out.z, 2)!.distance - 0.5;
+      expect(Math.abs(wall - ((up.x - prop!.x) * out.x + (up.z - prop!.z) * out.z)), `stone ${i}`).toBeLessThan(0.03);
+    }
+    expect(prop!.y + HOLDS.first + prop!.count! * HOLDS.apart).toBeGreaterThan(up.y);
     expect(far(ends(bat))).toBeGreaterThan(8);
     expect(ends(bat)[0].y).toBeGreaterThan(5);
     expect(far(ends(mouse))).toBeGreaterThan(3);
