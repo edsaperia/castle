@@ -1,9 +1,11 @@
 // What each room of a castle is, as a player would know it: by what can be seen in it. A kitchen by its big hearth, a
 // chapel by its altar, a library by its tall bookcases. Read from the castle's own furniture, so the words are true.
 import { isRoom } from '../castle/storeys';
+import { trainIn } from '../castle/machines/clockTrain';
+import { liftPlaceOf } from '../castle/machines/liftPlace';
 import type { HeistStop } from './ask';
 import type { DressedCastle } from '../castle/dressCastle';
-import { STAND } from '../castle/crown';
+import { prizeUp } from '../castle/crown';
 import { propsOf } from '../castle/features';
 import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { LampKind } from '../castle/lamps';
@@ -46,7 +48,7 @@ interface Reading { name: string; landmark: string; take?: { kind: ThingKind; /*
 /** Where the great prize's own name goes. */
 const PRIZE = 'the great prize on its stand';
 /** The top room: only where the crown is, is it the crown room. Or the strongroom, which is a vault to everybody. */
-const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on its stand` });
+const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on its ${isVault && prize === 'Crown' ? 'hook' : 'stand'}` });
 
 type Counts = ReadonlyMap<FurnishingKind, number>;
 const has = (counts: Counts, kind: FurnishingKind, least = 1) => (counts.get(kind) ?? 0) >= least;
@@ -96,6 +98,16 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   straightStair: { name: 'stair', landmark: 'the steps' },
   stairwell: { name: 'open stairwell', landmark: 'the flights round the open middle' },
 };
+/** The stairwell of a lift, at whose head stands the star clock that drives it (src/castle/machines/clockTrain.ts): told by that. */
+const CLOCK_STAIRWELL: Reading = { name: 'open stairwell', landmark: 'the star clock' };
+
+/** The lift's stairwell, if the castle has the clock that drives it. */
+function clockStairwell({ storeys, machines }: Pick<DressedCastle, 'storeys' | 'machines'>): string | undefined {
+  const place = trainIn(machines) && liftPlaceOf(storeys.plan);
+  const shaft = place && storeys.at(place.well.from, place.shaft);
+  return isRoom(shaft) ? shaft.id : undefined;
+}
+
 /** What a thing to take stands on in each sort of room that has one, by the room's name. */
 export const TABLES_IN: Readonly<Record<string, readonly FurnishingKind[]>> = Object.fromEntries([...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ name, take }) => (take ? [[name, take.from]] : [])));
 /** What to look for in a room with no name of its own, what is seen best from its door first. */
@@ -254,19 +266,20 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const prize = prizeOf(plan);
   const prizeRoom = prizeRoomOf(plan);
 
+  const clockRoom = clockStairwell(dressed);
   const kitchens = new Set((plan.critical?.places ?? []).flatMap((one) => (one.given && one.asked.is === 'great kitchen' ? one.rooms : [])));
   const read = plan.rooms.map((room) => {
     const own = pieces.get(room.id) ?? [];
     const counts = new Map<FurnishingKind, number>();
     for (const { model: { kind } } of own) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-    const found = (!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind];
+    const found = room.id === clockRoom ? CLOCK_STAIRWELL : ((!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind]);
     // A bare corridor has nothing to tell it by.
     const reading = found?.landmark === PRIZE ? (room.id === prizeRoom ? topRoomOf(prize, room.purpose === 'strongroom') as Reading : undefined) : found?.landmark ? found : undefined;
     let source: Source | undefined;
     let spare: NamedRoom['spare'];
     if (room.id === prizeRoom) {
       const [x, y, z] = dressed.crown;
-      source = { kind: prize, on: 'its stand', at: { x, y: z + STAND.height, z: -y } };
+      source = { kind: prize, on: dressed.crown[3] ? 'its hook' : 'its stand', at: { x, y: z + prizeUp(dressed.crown), z: -y } };
     } else if (reading?.take) {
       const { from, on } = reading.take;
       const wanted = asked.get(room.id);

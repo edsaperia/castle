@@ -9,15 +9,15 @@ export const TASK = 'Fill the lock with its pieces.';
 /** What has just happened is said for so long, in seconds. */
 const SAID_FOR = 1.8;
 
-/** `isCell` for the door of a dungeon's cell, which Mouse opens for somebody else. */
-export function saysNow(run: FitRun, isCell = false): string | undefined {
+/** `isCell` for the door of a dungeon's cell, which Mouse opens for somebody else; `opens` is said as the lock gives. */
+export function saysNow(run: FitRun, isCell = false, opens = isCell ? 'There. Open.' : 'And in we go.'): string | undefined {
   const { happenings, time, puzzle: { round, pieces }, homes } = run;
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
   // What became of the last piece let go is said until another is taken, and no longer (#382).
   const isTaking = happenings.filter(({ kind }) => kind !== 'over its place').at(-1)?.kind === 'taken';
   const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (has('door')) return isCell ? 'There. Open.' : 'And in we go.';
+  if (has('door')) return opens;
   if (has('full')) return 'That’s the one.';
   if (latest('helped')) return 'That one found its own place.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
@@ -34,7 +34,9 @@ export function saysNow(run: FitRun, isCell = false): string | undefined {
   return undefined;
 }
 
-export function resultWords({ grade, mistakes, clean, seconds, par }: MinigameResult, pieces: number): string {
+/** `isPartOnly` where the lock was not all that kept the door shut. */
+export function resultWords({ grade, mistakes, clean, seconds, par }: MinigameResult, pieces: number, isPartOnly = false): string {
+  if (isPartOnly) return mistakes > 0 ? 'Unlocked, with a little luck.' : clean === pieces ? 'Unlocked, and every piece right first time.' : 'Unlocked. That’s our part.';
   if (mistakes > 0) return mistakes > pieces / 2 ? 'Open. The lock did most of it.' : 'Open, with a little luck.';
   if (clean === pieces) return 'Open, and every piece right first time.';
   if (grade === 'well') return 'Open, as if it had never been shut.';

@@ -2,7 +2,7 @@
 
 A vault in the last three castles, behind a great door that nobody opens alone ([issue #407](https://github.com/edsaperia/castle/issues/407)). In the code it is the **strongroom**, for a `vault` there is a ribbed ceiling; a player reads *vault*.
 
-**As it is now:** the room, its door, Owlscar's and Bearbridge's ways to open it with the heist's last scene there, and the crown inside Foxhall's, whose heist does not go there yet.
+**As it is now:** the room, its door, and the last scene of all three castles' heists there: Owlscar's, Bearbridge's and Foxhall's.
 
 ## The room
 
@@ -31,9 +31,23 @@ Of the page's Bearbridges 1 to 20, 19 have it, its stair no more than 28 m from 
 
 ## Foxhall's
 
-Its opener is `family`: all four of the crew are to open it, Bat with the key, Mouse at the lock, Dog hauling the wheel on the door, and Fox goes in. **So far there is what is inside:** the crown on its hook, over a sleeping cousin, which is the steady paw ([MINIGAMES.md](MINIGAMES.md)). Nothing opens the door yet but beginning that by itself.
+Its opener is `family`: all four of the crew open it, by hand, one after another at the one door (`src/heist/allFour.ts`). The castle is asked for one last stop there, Bat's; `withAllFour` makes four scenes of it, so that only Bat walks there and the others are at the door:
 
-- **His wall** (`src/castle/crownHook.ts`): the one furthest from the door with 1.6 m for his table and 2.75 m of floor before it. It is chosen from the plan, before the room is furnished, so that the chests stand elsewhere: all 17 of the different castles of seeds 3 to 23 have one, where only 12 had when it was looked for afterwards.
+| | Scene | What it is |
+|---|---|---|
+| **Bat** | `pass` | takes the key from its nail, by a doorway early on the way (`keyOnWay`), and brings it to Mouse. What there is on that way is Bat's |
+| **Mouse** | `lock` | the lock, round 2 (`src/minigames/fit/greatDoor.ts`), on the door beside its wheel |
+| **Dog** | `haul` | the door itself, round 1, for the lock is just behind it and the crown still to come (`src/minigames/haul/`): the sluice's haul with a door on the chain. It stands ajar as far as she has it, and is solid until she lets go; then it swings open for good, seen from the side away from its hinges |
+| **Fox** | `pick up` | in, and the crown off its hook from over a sleeping cousin, round 3: the steady paw ([MINIGAMES.md](MINIGAMES.md)). The crown is Fox's as that is over |
+
+- **No plan between the last three** (`isStraightOn`): from the lock to Dog and from her to Fox is only a cut to a wide shot, 3 s, with the next one's goal said. The first to play it was sent back to the table twice, between scenes at one door, and lost the thread.
+- **Nobody is kept out:** each scene is over once its game is, played or left, and the door is open once Dog's is (`ended` in `vault.ts`), or as Fox's begins, if the castle has no floor for Dog's.
+- **Of the 14 different castles of seeds 1 to 23, all 14 have all four,** and `checkPlan` finds nothing wrong with any. Bat's way with the key is 41 to 403 m, about 200 in the middle one.
+- **Keys first** (`placeRough`): one of Fox's scenes in an earlier round has the steady paw as it is everywhere, on a sleeper's keys. 11 of those 14 have one; in the others none of those scenes has a place for it.
+- **The cousin is a guest, asleep from the ball** (`isGuest` of a sleeper, [ASLEEP.md](ASLEEP.md)): no halberd, and nothing wakes him. He, his supper table with its candle, his chair and the crown are the castle's own, to be seen once the door is open; the steady paw draws the hook and the crown itself while it is played (`setCrownPlayed`), and he stirs by its asking. The hook grows by an arm out of the post of his chair (`src/props/crookedHook.ts`).
+- **To try it:** `?castle=foxhall&try=vault&seed=4` on the heist's site begins with Bat and the key, and `try=fit` and `try=haul` at the door. By themselves, `?castle=foxhall&minigame=` with `fit`, `haul` or `paw`. `node test/browser/allFour.ts` plays all of it.
+
+- **His wall** (`src/castle/crownHook.ts`): the one furthest from the door with 1.6 m for his table and 2.75 m of floor before it. It is chosen from the plan, before the room is furnished, so that the chests stand elsewhere: all 14 of the different castles of seeds 1 to 23 have one, where only 12 had when it was looked for afterwards.
 - **Never a sunken room** (`findStrongroom`): that has a ledge along its walls, where the table would be.
 - **`standIn` is not where the crown is.** The two other castles' prizes are on a stand there; Foxhall's hangs at `crownHookIn`.
 
@@ -47,9 +61,9 @@ Its opener is `family`: all four of the crew are to open it, Bat with the key, M
 
 ## The last scene
 
-Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which are Owlscar's `clock` and Bearbridge's `mill`. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
+Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`src/recipe/recipe.ts`), which are Owlscar's `clock`, Bearbridge's `mill` and Foxhall's `family`. With any other the great prize is in the top room and the heist ends there. **To have another's:** its opener in that list, its words in `VAULT_LINES`, and in `vault.ts` the beat that sets going what opens it, as the door's `by`.
 
-- **Asked for** by `writeAsk.ts` (`vault`) as the last stop, for the purpose `strongroom`, on the ground; never whoever's work opens it (`OPENERS`): Mouse at the clock, Dog at the mill. Where the castle has none, `criticalAnswer.ts` gives the top room.
+- **Asked for** by `writeAsk.ts` (`vault`) as the last stop, for the purpose `strongroom`, on the ground; never whoever's work opens it (`OPENERS`): Mouse at the clock, Dog at the mill. In Foxhall it is Bat's. Where the castle has none, `criticalAnswer.ts` gives the top room.
 - **The great prize** stands there (`prizeRoomOf`), and the best of the rest is higher up. The top room is then a room as any other, with no stand in it.
 - **The offer before it** is by its name (`vaultNext` in `rounds.ts`): *We leave now with the astrolabe, or we try the vault for the orrery.* On its button and on the plan: *Try the vault*.
 - **At the table** it is the last thing told before the time there is: *The vault is last. It will open when the clock strikes twelve, and shut when it stops.*

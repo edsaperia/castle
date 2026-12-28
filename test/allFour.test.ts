@@ -1,0 +1,155 @@
+// Foxhall's last scene (#407, docs/STRONGROOM.md, *Foxhall's*): its vault takes all four of the crew, one after another at one door.
+// Bat brings the key there, Mouse picks the lock, Dog hauls the door open, and Fox lifts the crown off its hook.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
+import { planFor, type OpenCastle } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { withShutWays, type ShutWay } from '../src/castle/shutWays';
+import { openStrongroom, type Strongroom } from '../src/castle/strongroom';
+import { settle } from '../src/castle/wish';
+import type { NavGraph } from '../src/guards/navigation';
+import { kindOf } from '../src/heist/beats';
+import { checkPlan } from '../src/heist/checkPlan';
+import type { Plan } from '../src/heist/plan';
+import type { HeistNow } from '../src/heist/play';
+import { nameRooms } from '../src/heist/places';
+import { goalOf } from '../src/heist/scenes/goals';
+import { VAULT, vaultOf } from '../src/heist/vault';
+import { VAULT_LINES } from '../src/heist/vaultWords';
+import { heistRecipe } from '../src/heist/writeAsk';
+import { NOTHING_ASKED } from '../src/minigames/frame';
+import { familysDoor } from '../src/minigames/greatDoor';
+import { haul, type LaidHaul } from '../src/minigames/haul/onPage';
+import type { Playing } from '../src/minigames/minigame';
+import type { TugRun } from '../src/minigames/tug/tug';
+import type { Level } from '../src/player/level';
+import { whoDoesWhat } from '../src/tavern/briefing';
+import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+
+const wishOf = (seed: number) => settle(castleNamed('foxhall')!.recipe, seed);
+
+it('is asked for of Bat, who comes to the door for the others', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const { stops } = heistRecipe(wishOf(seed), seed).criticalRoute!;
+    expect([seed, stops.at(-1)!.purpose, stops.at(-1)!.who]).toEqual([seed, 'strongroom', 'bat']);
+  }
+});
+
+describe.each([4, 7])('Foxhall %i', (seed) => {
+  let [dressed, level, graph, ways, plan, strong] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Strongroom];
+  const shut = new Set<ShutWay>();
+  beforeAll(() => { dressed = dressCastle(planFor(wishOf(seed), seed, true).plan); }, 60_000);
+  beforeAll(() => {
+    ({ level, graph } = standOn(dressed));
+    strong = openStrongroom({ dressed }, shut)!;
+    level = withShutWays(level, shut);
+  }, 60_000);
+  beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
+  beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);
+  const four = () => plan.beats.slice(-4);
+
+  it('ends with all four of them at the one door', () => {
+    const { room, before } = dressed.plan.strongroom!;
+    expect(four().map(({ who, kind, where, game }) => [who, kind, where.room, game?.name])).toEqual([
+      ['bat', 'pass', before, four()[0].game?.name], ['mouse', 'lock', before, 'fit'], ['dachshund', 'haul', before, 'haul'], ['fox', 'pick up', room, 'paw'],
+    ]);
+    expect(four()[3].item).toMatchObject({ kind: 'Crown', on: 'its hook' });
+    // Nobody but Bat has far to walk: each is there as the last one ends, and goes on from that place.
+    const [bat, ...rest] = four();
+    for (const { route } of rest) expect(route.length).toBeLessThan(10);
+    expect(rest.map(({ route }) => route.path.at(-1)).slice(0, 2)).toEqual([bat.route.path.at(-1), bat.route.path.at(-1)]);
+    expect(rest[2].route.path[0]).toBe(bat.route.path.at(-1));
+    // Each waits for what the last one has done.
+    for (const [i, { needs }] of rest.entries()) expect(four()[i].leaves).toEqual(expect.arrayContaining(needs));
+    expect(new Set(rest.map(({ needs }) => needs.length))).toEqual(new Set([1]));
+  });
+
+  it('is a plan that can be carried out', () => {
+    expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+  });
+
+  it('has Bat take a key on the way, for Mouse', () => {
+    const last = plan.beats.length - 1;
+    const key = plan.keys!.at(-1)!;
+    expect(key.hands).toEqual([{ who: 'bat', beat: last - 3 }, { who: 'mouse', beat: last - 3 }]);
+    expect(plan.beats[last - 3].hand).toBe(2);
+    expect(plan.beats[last - 3].route.path.some((id) => graph.room[id] === key.room)).toBe(true);
+    expect(vaultOf(plan)).toMatchObject({ opener: 'family', by: last - 1, for: last });
+    expect(plan.doors![key.door]).toBe(vaultOf(plan));
+  });
+
+  it('has the steady paw on keys before, in one of Fox’s scenes', () => {
+    const paws = plan.beats.filter(({ game }) => game?.name === 'paw');
+    expect(paws).toHaveLength(2);
+    expect(paws.map(({ who }) => who)).toEqual(['fox', 'fox']);
+    expect(paws[0].round).toBeLessThan(paws[1].round!);
+    expect(paws[0].game!.round).toBeLessThan(paws[1].game!.round);
+  });
+
+  it('is told at the table, and as each of them comes to it', () => {
+    expect(whoDoesWhat(plan).map(({ words }) => words)).toContain(VAULT_LINES.family.table);
+    const names = nameRooms(dressed);
+    const last = plan.beats.length - 1;
+    expect([3, 2, 1, 0].map((k) => goalOf(plan, last - k, names).does)).toEqual([expect.stringMatching(/ the key$/), 'picks the lock of the vault', 'hauls the vault open', expect.stringMatching(/ the crown$/)]);
+  });
+
+  it('is shut until Dog has hauled at it, ajar as she does, and open for good after', () => {
+    const { door } = strong.place;
+    const outside = { x: door.at[0] + door.out[0], y: door.at[2], z: -(door.at[1] + door.out[1]) };
+    strong.put(false);
+    const own = four()[2].game!;
+    const game = haul.beginLaid!({ dressed, level, strongroom: strong } as unknown as OpenCastle, own.laid) as Playing & { run: TugRun };
+    const { run } = game;
+    const opened: number[] = [];
+    for (let t = 0; t < 200 && !game.result; t += 1 / 60) {
+      // Dug in as it pulls, and as she winds up; let go of as it hangs, and as it goes.
+      const isHeld = !run.isDown && (run.phase === 'heaves all' ? run.through < 0.3 : run.phase !== 'rests' || run.charge < 1);
+      game.tick(1 / 60, { ...NOTHING_ASKED, isHeld });
+      strong.tick(1 / 60, outside);
+      if (run.flungAt === undefined) {
+        opened.push(strong.share);
+        expect(shut.has(door)).toBe(true);
+      }
+    }
+    expect(game.result).toBeDefined();
+    expect(Math.max(...opened)).toBeGreaterThan(0.1);
+    expect(Math.max(...opened)).toBeLessThan(0.3);
+    expect([strong.share, shut.has(door)]).toEqual([1, false]);
+    // Called off, it is as shut as before.
+    strong.put(false);
+    const other = haul.beginLaid!({ dressed, level, strongroom: strong } as unknown as OpenCastle, own.laid)!;
+    other.tick(1 / 60, NOTHING_ASKED);
+    strong.tick(1 / 60, outside);
+    expect(strong.share).toBeGreaterThan(0);
+    other.dispose?.();
+    for (let t = 0; t < 4; t += 1 / 60) strong.tick(1 / 60, outside);
+    expect(strong.share).toBe(0);
+  });
+
+  it('is hauled open for an eye on the side away from its hinges, which it does not swing across', () => {
+    const { place: { camera, at } } = four()[2].game!.laid as LaidHaul;
+    const { right, hinges } = familysDoor(dressed, level)!;
+    expect(((camera.x - at.x) * right.x + (camera.z - at.z) * right.z) * hinges).toBeLessThan(0);
+  });
+
+  it('is open after Dog’s scene however it went, and for whoever begins later', () => {
+    const { door } = strong.place;
+    const outside = { x: door.at[0] + door.out[0], y: door.at[2], z: -(door.at[1] + door.out[1]) };
+    const last = plan.beats.length - 1;
+    const heist = { plan, castle: { dressed, strongroom: strong }, clock: { state: 'running', beat: last - 1 } } as unknown as HeistNow;
+    strong.put(false);
+    VAULT.ended!(heist, last - 2);
+    expect(strong.isEntered).toBe(false);
+    VAULT.ended!(heist, last - 1);
+    for (let t = 0; t < 4; t += 1 / 60) strong.tick(1 / 60, outside);
+    expect(strong.share).toBe(1);
+    VAULT.backTo!(heist, last - 1);
+    expect(strong.share).toBe(0);
+    VAULT.backTo!(heist, last);
+    expect(strong.share).toBe(1);
+  });
+});
+
+it('has kinds of scene for it that are done as their game is over', () => {
+  for (const kind of ['lock', 'haul']) expect([undefined, true].map((isGameOver) => kindOf(kind).isDone({} as never, { room: 'a', hasItem: false, ...(isGameOver && { isGameOver }) }))).toEqual([false, true]);
+});

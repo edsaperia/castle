@@ -40,7 +40,7 @@ import { toPitsMap } from './pits';
 import { passageCover } from './secretPassage';
 import { createStoneView, type StoneView } from './stoneView';
 import { coverWithLid } from './lid';
-import { facingOf, looksOut, Sightlines, type OuterDoor, type Sight } from './sight';
+import { facingOf, looksOut, Sightlines, sightlinesOf, type OuterDoor, type Sight } from './sight';
 
 /** Nearer than the player's side ever is to a wall. */
 const NEAREST = 0.04;
@@ -319,10 +319,10 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
       const glass = glassMaterials(sheet);
-      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep);
+      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.household);
       toFree.push(sheet, glass.inside, glass.outside);
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
-      const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen }) => isOpen));
+      const sightlines = sightlinesOf(dressed);
       const rooms = new Map([...dressed.rooms.keys()].map((id) => [id, new THREE.Group()]));
       const sheets = darkDoors(sightlines.doors, darkMaterial);
       const stone = createStoneView(dressed.rooms, [...dressed.outside, stoneOnLand].flat(), (name) => (name === 'Stained glass' || name === 'Stained glass from outside' ? own[name] : materials.get(name)));
@@ -398,7 +398,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       materials.setSeason(seen.season);
       grassWind.set(seen.wind, dressed.cloths.windWay);
-      materials.light.setSky(seen, plan.recipe.asleep);
+      materials.light.setSky(seen, plan.recipe.household);
       materials.light.uniforms.snowRock.value = toPlan.clone().invert().elements[13] + ROCK_FROM;
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
@@ -411,7 +411,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.position.set(0, 500, 0);
       camera.rotation.set(Math.PI / 2, 0, 0);
       renderer.render(scene, camera);
-      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed));
+      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed, seen.direct.direction));
       stoodAt = '';
       changed = true;
     },

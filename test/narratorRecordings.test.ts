@@ -32,7 +32,7 @@ import { DINNER, IN_THE_DARK } from '../src/minigames/evade/words';
 import { aloud, beginning, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
 import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT, theJob, whoDoesWhat } from '../src/tavern/briefing';
-import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
+import { BY_DAY, everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
 import { our, the } from '../src/heist/crewNames';
 import { joinPacks, readPack, recordingsFor } from '../src/narrator/pack';
@@ -54,11 +54,17 @@ describe('Fox’s recordings', () => {
     expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
   });
   it('have each of the crew’s own lines, in their own voice', () => {
-    for (const own of everyOwnLine()) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
+    const byDay = new Set(Object.values(BY_DAY));
+    for (const own of everyOwnLine()) if (!byDay.has(own.line)) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
     for (const lines of [WHISPERS, THANKS]) for (const who of CREW_NAMES) {
       expect(quoted(lines[who])?.who, lines[who]).toBe(who);
       expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual([who]);
     }
+  });
+  it('have what the crew say by day instead [to be recorded]', () => {
+    const own = everyOwnLine().filter(({ line }) => Object.values(BY_DAY).includes(line));
+    expect(own).toHaveLength(Object.keys(BY_DAY).length);
+    expect(own.map(ownKey).filter((key) => !pack.has(key))).toEqual([]);
   });
   it('are two files, each small enough for a phone’s first visit, with nothing in both', () => {
     for (const { byteLength } of files) expect(byteLength / 1e6).toBeLessThan(6);

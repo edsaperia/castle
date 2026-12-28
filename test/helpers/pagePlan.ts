@@ -6,6 +6,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navig
 import { findBatsWayIn, isByRope, startsIn, withRopeKept, withWayIn, type BatRope } from '../../src/heist/batRope';
 import type { BatFlight } from '../../src/heist/batFlight';
 import { planFromAnswer, startsOf } from '../../src/heist/fromAnswer';
+import { withAllFour } from '../../src/heist/allFour';
 import { withSomething } from '../../src/heist/fuller';
 import { withoutEmpty } from '../../src/heist/leftOut';
 import { withLiftKept } from '../../src/heist/liftLink';
@@ -47,6 +48,6 @@ export function pagePlan(dressed: DressedCastle, level: Level, graph: NavGraph, 
   const kept = (plan: Plan, change: (plan: Plan) => Plan) => withRopeKept(plan, change(plan), flight, dressed, graph);
   const linked = kept(told, (plan) => withLinks(plan, { ...guide, holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed), { dressed, level }));
   const lifted = withLiftKept(linked, guide, { dressed, level }, flight);
-  const filled = withSet(kept(lifted, (plan) => withSomething(plan, guide, level)), dressed, graph);
+  const filled = withAllFour(withSet(kept(lifted, (plan) => withSomething(plan, guide, level)), dressed, graph), guide, dressed, level, clearOf(dressed));
   return withoutEmpty(withDarkLink(withScenes(filled, dressed, level, names, graph), graph, dressed.lamps), { ...guide, marks: marksOf(dressed, filled.signs) });
 }

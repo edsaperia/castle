@@ -69,7 +69,7 @@ export const OPENS: Readonly<Record<StrongroomOpener, (castle: { readonly dresse
   clock: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.name === 'star clock' && [CLOCK_BELLS.hour, ...CLOCK_BELLS.quarters].some((bell) => run.rungAgo(bell) < STRIKES)),
   // Once the mill is stopped and the last of its water has run off from before the door.
   mill: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.parts.some(({ id }) => id === STANDING_WATER) && isDry(run.movedOf(STANDING_WATER))),
-  // Nothing yet: it is to be Mouse's lock with Bat's key, and then Dog's haul on the wheel (#407). The crown tried by itself has it open already (src/minigames/paw/).
+  // Only the crew, by hand: Bat's key, Mouse at the lock, and Dog hauling at its wheel, who has it swing open (src/minigames/haul/).
   family: () => false,
 };
 const STRIKES = 2.6;
@@ -83,6 +83,10 @@ export interface Strongroom {
   readonly isEntered: boolean;
   /** Opens it for good, or shuts it again as it was at first. */
   put(isOpen: boolean): void;
+  /** Has it stand so far ajar, and nobody get through, for as long as somebody hauls at it; and with nothing, no more. */
+  haul(share: number | undefined): void;
+  /** Opens it for good, as it swings by itself. */
+  swing(): void;
   /** `player` is whoever is walked, in the drawing's coordinates. */
   tick(seconds: number, player: { readonly x: number; readonly y: number; readonly z: number }): void;
 }
@@ -97,6 +101,7 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
   if (!place || opener === 'none') return undefined;
   const { door } = place;
   let [share, isEntered] = [0, false];
+  let hauled: number | undefined;
   const { storeys } = castle.dressed;
   const cells = new Set(storeys.plan.rooms.find(({ id }) => id === place.room)!.cells);
   /** Well inside, and not on its threshold. */
@@ -112,11 +117,14 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
     place,
     get share() { return share; },
     get isEntered() { return isEntered; },
-    put(isOpen) { isEntered = isOpen; set(isOpen ? 1 : 0); },
+    put(isOpen) { [isEntered, hauled] = [isOpen, undefined]; set(isOpen ? 1 : 0); },
+    haul(to) { hauled = to === undefined ? undefined : Math.min(0.9, Math.max(0, to)); },
+    swing() { [isEntered, hauled] = [true, undefined]; },
     tick(seconds, { x, y, z }) {
       const [dx, dy] = [x - door.at[0], -z - door.at[1]];
       const isHere = Math.abs(y - door.at[2]) < 1;
       const isNear = isHere && Math.hypot(dx, dy) < IN_THE_WAY;
+      if (hauled !== undefined) return set(hauled);
       if (isIn({ x, y, z })) isEntered = true;
       const isWanted = isEntered || OPENS[opener](castle);
       if (isWanted && share < 1) set(Math.min(1, share + seconds / SWINGS.opens));

@@ -148,7 +148,8 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
       continue;
     }
     // Where each way of opening it begins: by the keys, and then at the door.
-    for (let i = 0; i < 40 && await read('heist.capture.phase === "locked up"'); i++) {
+    // For as long as it takes: on a slow machine forty looks were over before the door was, and what came after was waited for in vain.
+    for (const since = Date.now(); Date.now() - since < 150_000 && await read('heist.capture.phase === "locked up"');) {
       if (await read('minigames.isPlaying')) {
         await page.waitForTimeout(1500);
         await picture(by);
@@ -169,6 +170,7 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
       }
       await page.waitForTimeout(700);
     }
+    assert.equal(await read('heist.capture.phase'), 'sprung', `the ${rescuer} is at the cell, in ${await read('heist.room')}: "${await read('heist.stage')}"`);
     // The change after it, whichever part of it is on by now: where few pictures are drawn, the first may be over.
     await page.waitForFunction(() => (window as any).castleChecks.scenes.part !== undefined, null, { timeout: 60_000 });
     await page.waitForTimeout(2500);
@@ -176,7 +178,8 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   }
   await until(`heist.capture.phase === "${isBonked ? 'freed on the way' : 'sprung'}"`, 180_000);
   // An offer after it waits on the plan until it is answered.
-  await page.waitForFunction(() => { const { scenes, heist, minigames } = (window as any).castleChecks; if (scenes.isAsking) scenes.answer('deeper'); return !heist.isCutting && !minigames.isPlaying; }, null, { timeout: 60_000, polling: 200 });
+  // This check lets a scene have no more than 0.12 s in one picture (above), and Fox is heard out in it: at two pictures a second, its some 15 s are over a minute.
+  await page.waitForFunction(() => { const { scenes, heist, minigames } = (window as any).castleChecks; if (scenes.isAsking) scenes.answer('deeper'); return !heist.isCutting && !minigames.isPlaying; }, null, { timeout: 180_000, polling: 200 });
   assert.equal(await animal(), who);
   // After one that the plan did not have, the beat that was broken off.
   const now = own + (isBonked ? 0 : 1);
