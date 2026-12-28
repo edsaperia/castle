@@ -86,7 +86,7 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
     const { models, pieces, candles } = dressed.furnishings;
     const niches = new Set(dressed.niches.map(({ room }) => room));
     const up = new Map<string, string[]>();
-    for (const { model, room } of pieces) if (room && niches.has(room) && NICHE_KINDS.has(models[model].kind)) up.set(room, [...(up.get(room) ?? []), models[model].kind]);
+    for (const { model, room } of pieces) if (room && niches.has(room) && NICHE_KINDS.has(models[model].kind) && !models[model].isOverDoorway) up.set(room, [...(up.get(room) ?? []), models[model].kind]);
     expect([...up.values()].flat()).toHaveLength(dressed.niches.length);
     for (const kinds of up.values()) {
       kinds.forEach((kind, k) => {
