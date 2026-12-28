@@ -14,6 +14,7 @@ import type { BatFlight } from '../src/heist/batFlight';
 import { LINK_WINDOW, windowFact, windowWords, withLinks } from '../src/heist/links';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
@@ -22,8 +23,9 @@ const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while 
 
 // Seeds whose Bat glides in: in 2 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog.
 describe.each([2, 8, 12])('the window in castle %i of the page’s own wishes', (seed) => {
-  let [dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [DressedCastle, Level, NavGraph, Start[], BatFlight, Plan, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, seed), seed, true).plan); });
+  let [made, dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph, Start[], BatFlight, Plan, Plan];
+  beforeAll(() => { made = planFor(settle({}, seed), seed, true).plan; });
+  beforeAll(() => { dressed = dressCastle(made); });
   beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
   beforeAll(() => {
