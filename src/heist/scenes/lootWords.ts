@@ -54,6 +54,7 @@ export const WANTED: Readonly<Record<string, readonly string[]>> = {
   'Ruby goblet': ['a goblet set with rubies, belonging to my uncle'],
   'Golden hen': ['a hen made from solid gold'],
   'Jewel casket': ['a jewel casket belonging to the lady of the house'],
+  'Jewelled bracelet': ['a jewelled bracelet belonging to the lady of the house'],
 };
 /** And for what a heist is about, which comes last: the crown, or a castle's own great prize. */
 export const PRIZES: Readonly<Record<string, string>> = {

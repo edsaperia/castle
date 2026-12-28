@@ -39,6 +39,7 @@ const UNFORMED_CHOICES = [
   ['climb', 'climbingTower'],
   ['feature', 'grandFeature'],
   ['machine', 'machine'],
+  ['strongroom', 'strongroom'],
 ] as const;
 export const CHOICE_NAMES = [
   ['symmetry', 'symmetry'],

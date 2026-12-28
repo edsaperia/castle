@@ -5,7 +5,7 @@ import type { DressedCastle } from '../castle/dressCastle';
 import { propsOf } from '../castle/features';
 import { AGAINST_WALLS } from '../castle/furnish';
 import { isRoom } from '../castle/storeys';
-import { HALF_WALL } from '../castle/measures';
+import { HALF_WALL, wayThrough } from '../castle/measures';
 import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
 import { EYE_HEIGHT } from '../player/measures';
@@ -88,10 +88,14 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     const cell = storeys.cells.get(id)!;
     if (Math.hypot(cell.centre[0] - exit.x, cell.centre[1] - exit.y) > within.furthest + 1.5) continue;
     cell.sides.forEach((side) => {
-      if (storeys.standing(floor, id, side).kind !== 'wall') return;
+      const stand = storeys.standing(floor, id, side);
+      if (stand.kind !== 'wall') return;
+      // Not across a doorway, though what shuts it is as flat as a wall.
+      const open = stand.opening ? wayThrough(stand.opening, side.length).width / 2 + SIGN.width / 2 : -1;
       const run: Point = [(side.to[0] - side.from[0]) / side.length, (side.to[1] - side.from[1]) / side.length];
       const inward: Point = [-run[1], run[0]];
       for (let along = SIGN.width / 2 + 0.06; along <= side.length - SIGN.width / 2 - 0.06; along += STEP) {
+        if (Math.abs(along - side.length / 2) < open) continue;
         const [x, y] = [side.from[0] + run[0] * along, side.from[1] + run[1] * along];
         const far = Math.hypot(x - exit.x, y - exit.y);
         // Nearer to it than to any other from where it hangs, on the wall's face.

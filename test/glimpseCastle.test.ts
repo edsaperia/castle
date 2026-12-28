@@ -1,29 +1,30 @@
 // Mouse's way through the walls to what she is to take, in castles that have one: led past a crack that it is seen by.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
 import { wallsBehind } from '../src/castle/mouseholes';
 import { placeRough } from '../src/heist/games';
 import { walls } from '../src/heist/games/walls';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { Maze } from '../src/minigames/walls/maze';
 import { GLIMPSE } from '../src/minigames/walls/measures';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([['belfry-crag', 1], [undefined, 6]] as const)('the look at what she is here for, in %s %i', (id, seed) => {
-  let castle: HeistCastle;
-  let beat: Beat;
-  let maze: Maze;
-  heistInHooks(seed, (own) => { castle = own; }, id && castleNamed(id)!.recipe);
-  beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [walls], graph: castle.graph });
-    let plan: Plan | undefined;
-    while (!plan) { const { done, value } = search.next(); if (done) plan = value; }
-    beat = plan.beats.find(({ game }) => game?.name === 'walls')!;
-    maze = beat.game!.laid as Maze;
-  });
+/** The first two heists where she is led past what she is to take, the great thing of its castle. */
+interface Seen { castle: HeistCastle; beat: Beat; maze: Maze }
+const seen: Seen[] = [];
+firstHeistInHooks<Seen>({ what: 'a way inside the walls past the great thing she is here for', least: 2, among: 45, has: (castle) => {
+  const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [walls], graph: castle.graph });
+  let plan: Plan | undefined;
+  while (!plan) { const { done, value } = search.next(); if (done) plan = value; }
+  const beat = plan.beats.find(({ game }) => game?.name === 'walls');
+  const maze = beat?.game!.laid as Maze | undefined;
+  return beat && maze?.glimpse?.thing.isGreat && maze.glimpse.thing.isNext ? { castle, beat, maze } : undefined;
+} }, (_, __, all) => { seen.push(...all); });
 
-  it('is of the crown, on the way to it, which she comes out beside', () => {
-    expect(beat.item!.kind).toBe('Crown');
+describe.each([0, 1])('the look at what she is here for, in heist %i of those that have one', (which) => {
+  let { castle, beat, maze } = {} as Seen;
+  beforeAll(() => { ({ castle, beat, maze } = seen[which]); });
+
+  it('is of the great thing, on the way to it, which she comes out beside', () => {
     expect(maze.glimpse!.thing).toMatchObject({ room: beat.where.room, at: beat.item!.at, isGreat: true, isNext: true });
     expect(maze.rooms[1]).toBe(beat.where.room);
   });

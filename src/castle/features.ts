@@ -46,6 +46,7 @@ import { ropes } from './features/ropes';
 import { sleepers } from './features/sleepers';
 import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
+import { strongroom } from './features/strongroom';
 import { walkways } from './features/walkways';
 import { wallParts } from './features/wallParts';
 import { wideHalls } from './features/wideHalls';
@@ -83,6 +84,7 @@ export const FEATURES: readonly AnyFeature[] = [
   candlelit,
   dungeon,
   linkDoors,
+  strongroom,
   greatDoors,
   gaoler,
   garden,
