@@ -5,7 +5,6 @@ import { castleNamed } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
-import { isBlocked } from '../src/guards/navigation';
 import { openStrongroom, strongroomIn, type Strongroom } from '../src/castle/strongroom';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
@@ -60,22 +59,24 @@ describe.each([['bearbridge', 3], ['bearbridge', 4], ['bearbridge', 9], ['bearbr
     const seen = new Set(graph.room.flatMap((room, i) => (room === gate && graph.next[i].length ? [i] : [])));
     for (const here of seen) for (const next of graph.next[here]) seen.add(next);
     expect(seen.has(graph.strong!)).toBe(true);
-    expect(graph.next[graph.strong!].map((next) => isBlocked(graph, level, graph.strong!, next))).toEqual([false, false]);
-    // From the doorway on by the floor itself, and not out by it, for one a little wider than any of the crew.
+    // From the doorway on by the floor itself, to the stand and to a step before the door, for one a little wider than any of the crew.
     const at = (i: number, j: number) => [door.at[0] + i * 0.1, door.at[1] + j * 0.1] as const;
     const reached = new Set(['0 0']);
-    let nearest = Infinity;
+    let [nearest, before] = [Infinity, 0];
     for (const spot of reached) {
       const [i, j] = spot.split(' ').map(Number);
       for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
         const [x, y] = at(a, b);
-        if (reached.has(`${a} ${b}`) || Math.hypot(x - door.at[0], y - door.at[1]) > 9 || (Math.hypot(x - door.at[0], y - door.at[1]) < 1 && (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1] > 0.3)) continue;
+        const [far, out] = [Math.hypot(x - door.at[0], y - door.at[1]), (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1]];
+        if (reached.has(`${a} ${b}`) || far > 9 || (far < 1.3 && out > 0.9)) continue;
         if (level.nearest(x, -y, foot + 0.21, foot + 0.85, 0.17) || level.surfaceBelow(x, -y, foot + 0.3, foot - 0.3) === undefined) continue;
         reached.add(`${a} ${b}`);
+        if (far < 1.3) before = Math.max(before, out);
         nearest = Math.min(nearest, Math.hypot(x - sx, y - sy));
       }
     }
     expect(nearest).toBeLessThan(0.5);
+    expect(before).toBeGreaterThan(0.7);
   });
 });
 

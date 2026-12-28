@@ -107,6 +107,14 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Bottle rack', 'a bottle rack'], ['Sacks', 'sacks'], ['Firewood', 'firewood'], ['Ropes', 'coils of rope'], ['Large rug', 'a large rug'], ['Runner', 'a long rug'], ['Chest', 'a chest'],
   ['Console table', 'a side table'],
 ];
+/**
+ * In a grand castle (#213), a room or a corridor of a way is known first by its look (`waysLooks` in `furnish.ts`): what
+ * there are two of or more on its walls, all of a sort.
+ */
+const LOOK_SIGHTS: readonly [readonly FurnishingKind[], string][] = [
+  [['Portrait painting'], "the family's portraits"], [['Trophy', 'Shield', 'Crossed weapons', 'Suit of armour'], 'arms on the walls'],
+  [['Banner'], "the house's banners"], [['Tapestry'], 'tapestries'],
+];
 /** And by its lamps, after its furniture. */
 const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'an iron candelabrum'], ['Wall torch', 'a torch']];
 
@@ -115,7 +123,7 @@ export const EVERY_WORD = {
   get rooms(): { name: string; landmark: string }[] {
     return [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ name, landmark }) => (landmark === PRIZE ? GREAT_PRIZES.map((prize) => topRoomOf(prize, name === 'vault')) : [{ name, landmark }]));
   },
-  get sights() { return [...[...SIGHTS, ...LIT].map(([, words]) => words), ...Object.values(PAINTED), 'a window']; },
+  get sights() { return [...[...LOOK_SIGHTS, ...SIGHTS, ...LIT].map(([, words]) => words), ...Object.values(PAINTED), 'a window']; },
   get marks() { return [...Object.values(MARKS), ...Object.values(PAINTED)]; },
   /** Each thing that may be taken, and from what. */
   get takes(): { kind: ThingKind; on: string }[] {
@@ -213,12 +221,15 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     for (const piece of own) if (!piece.isLoose) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
+  const isGrand = plan.recipe.roomSizes === 'grand';
   /** A room with no name of its own, by what there is to see in it. One with nothing at all, and no light, is dark. */
   const sightsOf = (room: Room, bare: string): NamedRoom['sights'] => {
     const own = pieces.get(room.id) ?? [];
     const lamps = dressed.lamps.filter((lamp) => lamp.room === room.id);
     const windows = dressed.windows.filter((window) => window.room === room.id);
+    const looks = isGrand ? LOOK_SIGHTS.map(([kinds, words]) => ({ words, at: own.filter(({ model }) => kinds.includes(model.kind)).map(({ piece: { at: [x, y] } }) => ({ x, y })) })).filter(({ at }) => at.length >= 2) : [];
     const seen = [
+      ...looks.slice(0, 1),
       ...SIGHTS.map(([kind, words]) => ({ words, at: own.filter(({ model }) => model.kind === kind).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
       ...Object.entries(PAINTED).map(([subject, words]) => ({ words, at: own.filter(({ model }) => model.painting?.subject === subject).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
       ...LIT.map(([kind, words]) => ({ words, at: lamps.filter((lamp) => lamp.kind === kind).map(({ at: [x, y] }) => ({ x, y })) })),

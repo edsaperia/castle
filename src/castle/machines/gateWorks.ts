@@ -39,7 +39,7 @@ const outOf = (yaw: number): [number, number] => [-Math.sin(yaw), Math.cos(yaw)]
 function shutWayOf(plan: FloorPlan, part: Part): ShutWay {
   const out = outOf(part.yaw);
   const { x, y, z } = part.at;
-  if (part.what === 'portcullis') { const { width, top } = archOf(plan, part); return { at: [x, -z, y], out, half: width / 2, high: top, thick: metres(0.16) }; }
+  if (part.what === 'portcullis') { const { width, top } = archOf(plan, part); return { at: [x, -z, y], out, half: width / 2, high: top, thick: metres(0.16), wants: 'works', stuff: 'iron' }; }
   // Half of a high bridge: nobody steps off the stone, and whoever is over the gap on a rope is seen over it.
   if (part.what === 'bridge leaf') return { at: [x + out[0] * EDGE, -z + out[1] * EDGE, y], out, half: HALF_BAY, high: 0.2, thick: EDGE };
   // While it is not down nobody is let on to where it would be.

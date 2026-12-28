@@ -130,7 +130,7 @@ export interface CastleRecipe {
   rounds: number;
   /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
   frees: Captive | null;
-  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each. The plan is the same whatever it is. */
+  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each. A heist then has the best bedchamber in its last round; without one the plan is the same whatever it is. */
   asleep: 'by day' | null;
   /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
   watches: number;

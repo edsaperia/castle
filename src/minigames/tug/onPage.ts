@@ -106,8 +106,9 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
       const now = saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
+    saysLow: true,
     intro: 'That chain lifts the grille. He’s got the other end. So Dog takes this one.',
-    get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Heave' : 'Hold'; },
+    get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },
@@ -157,7 +158,7 @@ export function stand(laid: LaidTug): Stands {
   const { place: { room, beyond, at, out, arch }, place } = laid;
   let view: TugView | undefined;
   let [isUp, isPlayed, version] = [false, false, 0];
-  const down = [{ at: [at.x, -at.z, at.y] as const, out: [out.x, -out.z] as const, half: arch.width / 2, high: arch.top, thick: THICK }];
+  const down = [{ at: [at.x, -at.z, at.y] as const, out: [out.x, -out.z] as const, half: arch.width / 2, high: arch.top, thick: THICK, wants: 'dog' as const, stuff: 'iron' as const }];
   const NOTHING: readonly ShutWay[] = [];
   return standFor(laid, {
     rooms: [room, ...(beyond === undefined ? [] : [beyond])],

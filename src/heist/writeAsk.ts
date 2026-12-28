@@ -214,11 +214,13 @@ export interface HeistAsked {
   readonly hasMill?: boolean;
   /** A strongroom, where the great prize is: the last stop is there, and not in the top room. */
   readonly hasStrongroom?: boolean;
+  /** The house sleeps by day (docs/ASLEEP.md): the last round has the best bedchamber, for what lies by whoever is asleep there. */
+  readonly isAsleep?: boolean;
 }
 type Asked = Required<HeistAsked>;
 const ASKED_NOTHING: Asked = {
   crew: CREW_NAMES.length, rounds: ROUNDS.length, loot: DEFAULT_RECIPE.loot, frees: null, crossings: 0, feature: 'none',
-  hasClimbingTower: false, hasWheel: false, isToMend: false, isShort: false, hasLift: false, hasMill: false, hasStrongroom: false,
+  hasClimbingTower: false, hasWheel: false, isToMend: false, isShort: false, hasLift: false, hasMill: false, hasStrongroom: false, isAsleep: false,
 };
 
 /**
@@ -267,7 +269,7 @@ const BEST = 3;
 const ordersOf = <T,>(items: readonly T[]): T[][] => (items.length ? items.flatMap((one, i) => ordersOf([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [one, ...rest])) : [[]]);
 
 /** The ask with the turns after the first of them in an order, or as they are rolled; and the grand feature for two of them if it can be, or for the one whose stop is left when so many are passed over. */
-function askIn(order: readonly CrewName[] | null, seed: number, passedOver: number | null, { crew: crewSize, rounds: roundsAsked, loot, frees, crossings, feature, hasClimbingTower, hasWheel, isToMend, isShort, hasLift, hasMill, hasStrongroom }: Asked): HeistAsk {
+function askIn(order: readonly CrewName[] | null, seed: number, passedOver: number | null, { crew: crewSize, rounds: roundsAsked, loot, frees, crossings, feature, hasClimbingTower, hasWheel, isToMend, isShort, hasLift, hasMill, hasStrongroom, isAsleep }: Asked): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -305,10 +307,12 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
         break;
       }
       // Whoever came in high up stays there: for them deeper is only nearer the crown.
-      const height = LEVELS.indexOf(WAY_IN[who].height) > LEVELS.indexOf(own) ? WAY_IN[who].height : own;
+      // But whoever goes to the bedside in a castle asleep by day goes on from the jail, and has the round's own floors.
+      const isBedside = isAsleep && i === rounds.length - 1 && k === 0 && (ONLY_ON['best bedchamber']?.includes(own) ?? true);
+      const height = !isBedside && LEVELS.indexOf(WAY_IN[who].height) > LEVELS.indexOf(own) ? WAY_IN[who].height : own;
       const fits = (purpose: StopPurpose) => ONLY_ON[purpose]?.includes(height) ?? true;
       // A great kitchen's hall is right over it: first what the one has, and in the next round the kitchen, and through the hall again to somebody who waits there for his dinner (dinner.ts).
-      const told = isShort && feature === 'great kitchen' && k === 0 ? KITCHEN_STORY[i] : undefined;
+      const told = isShort && feature === 'great kitchen' && k === 0 ? KITCHEN_STORY[i] : isBedside ? 'best bedchamber' : undefined;
       const purpose = told ?? [...left].find((one) => rooms.includes(one) && fits(one)) ?? [...left].find(fits) ?? 'way';
       left.delete(purpose);
       const thing = THINGS[purpose] && (rng() < PICKED || told) ? THINGS[purpose] : undefined;
@@ -519,6 +523,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
     hasStrongroom: isVaultInHeists(recipe.strongroom),
+    isAsleep: recipe.asleep === 'by day',
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
   const seen = recipe.overlooks ? withLookout(dealt) : dealt;
