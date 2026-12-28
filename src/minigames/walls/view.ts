@@ -3,6 +3,7 @@
 // hidden stone fill the walls: first as nothing but distance, then itself; so the castle is only seen through the gaps.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
+import { METAL } from '../../props/machineParts';
 import { lostThing } from '../../props/lostThings';
 import { MOUSEHOLE } from '../../castle/mouseholes';
 import type { Point } from '../../grid/grid';
@@ -75,7 +76,7 @@ class Shape {
 
 interface Glow { readonly at: Point; readonly into: Point; readonly half: number }
 /** The sides, the floor and the roof of the way between two nodes, its cracks left open. `glows` gets where light falls in. */
-function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, { left: Point; right: Point }>[], glows: Glow[], half: number): Shape {
+function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, { left: Point; right: Point }>[], glows: Glow[], half: number, each: number): Shape {
   const shape = new Shape();
   const { nodes, base } = maze;
   const [here, there] = [sides[a].get(b)!, sides[b].get(a)!];
@@ -88,7 +89,7 @@ function wayShape(maze: Maze, a: number, b: number, sides: readonly Map<number, 
     // The way out of the wall on this side is to the right of its line.
     const out: Point = [(to[1] - from[1]) / long, -(to[0] - from[0]) / long];
     const open = rooms.some((one) => one.out[0] * out[0] + one.out[1] * out[1] > 0.7);
-    const count = open ? Math.max(0, Math.round((long - 2 * CRACK.end) / CRACK.each) + 1) : 0;
+    const count = open ? Math.max(0, Math.round((long - 2 * CRACK.end) / each) + 1) : 0;
     let s = 0;
     for (let i = 0; i < count; i++) {
       const middle = count === 1 ? long / 2 : CRACK.end + ((long - 2 * CRACK.end) * i) / (count - 1);
@@ -146,7 +147,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   const add = (mesh: THREE.Mesh, order: number) => { mesh.renderOrder = order; mesh.frustumCulled = false; own.add(mesh); return mesh; };
   nodes.forEach(({ links }, a) => links.forEach((b) => {
     if (b < a) return;
-    const geometry = keep(wayShape(maze, a, b, sides, glows, CRACK.half * (isHis(a, b) ? BOOTS.wider : 1)).make(span));
+    const geometry = keep(wayShape(maze, a, b, sides, glows, CRACK.half * (isHis(a, b) ? BOOTS.wider : 1), isHis(a, b) ? BOOTS.cracks : CRACK.each).make(span));
     ways.push({ a, b, meshes: [add(new THREE.Mesh(geometry, away), FAR_ORDER), add(new THREE.Mesh(geometry, stone), OWN_ORDER)] });
   }));
 
@@ -170,7 +171,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
   add(heaps, OWN_ORDER);
 
   // Beams across the way, that she ducks under.
-  const timber = keep(library ? library.get('Rough timber').clone() : new THREE.MeshLambertMaterial({ color: 0x6b4a2e }));
+  const timber = keep(new THREE.MeshLambertMaterial({ color: METAL.oak }));
   lightByCarried(timber, carried);
   const beams = ways.flatMap(({ a, b }) => beamsOn(maze, a, b).map((s) => ({ a, b, s })));
   const beam = keep(new THREE.BoxGeometry(BORE.half * 2.1, BEAM.thick, BEAM.thick * 1.3));
@@ -186,14 +187,16 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
 
   // One lost thing at each fork, across from where she comes, with a little light on it of its own.
   const worked = keep(lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x4a3c2a }), carried));
+  const things: { node: number; thing: THREE.Object3D }[] = [];
   for (const [node, kind] of lost) {
     const [[x, y], [px, py]] = [nodes[node].at, nodes[maze.way[maze.way.indexOf(node) - 1]].at];
     const l = Math.hypot(x - px, y - py);
     const [dx, dy] = [(x - px) / l, (y - py) / l];
     const thing = add(new THREE.Mesh(keep(lostThing(kind)), worked), OWN_ORDER);
-    // To the left of the middle: straight on, she goes by it.
-    thing.position.set(x + dx * metres(0.03) - dy * metres(0.1), base + metres(0.012), -(y + dy * metres(0.03) + dx * metres(0.1)));
+    // In the middle, between the marks to either side.
+    thing.position.set(x + dx * metres(0.05), base + metres(0.012), -(y + dy * metres(0.05)));
     thing.rotation.y = Math.atan2(-dx, dy) + 0.25;
+    things.push({ node, thing });
     thing.scale.setScalar(metres(1));
   }
 
@@ -259,6 +262,8 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
       const { at: [x, y], heading: [hx, hy], options, shown, time } = run;
       // It drifts, all together, and never far.
       dust.position.set(Math.sin(time * 0.4) * metres(0.02), Math.sin(time * 0.7) * metres(0.015), Math.cos(time * 0.33) * metres(0.02));
+      // She does not go through one.
+      for (const { node, thing } of things) thing.visible = Math.hypot(nodes[node].at[0] - x, nodes[node].at[1] - y) > metres(0.3);
       lamp.position.set(x + hx * metres(0.1), base + metres(0.42), -(y + hy * metres(0.1)));
       const [cx, cy] = nodes[run.to].at;
       marks.forEach((mark, i) => {
@@ -271,7 +276,7 @@ export function createWallsView({ group, carried, library }: MinigameStage, maze
         const isShown = shown === option.node;
         const off = metres(0.15);
         // Upright before her, and pointing the way that the stick goes for it.
-        mark.position.set(cx + dx * off, base + metres(0.3 + (isShown ? 0.02 * Math.sin(time * 5) : 0)), -(cy + dy * off));
+        mark.position.set(cx + dx * off, base + metres(0.12 + (isShown ? 0.02 * Math.sin(time * 5) : 0)), -(cy + dy * off));
         mark.rotation.set(0, Math.atan2(-hx, hy), option.turn, 'YXZ');
         mark.scale.setScalar(metres(isShown ? 0.16 : 0.11));
         const material = mark.material as THREE.MeshBasicMaterial;

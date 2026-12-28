@@ -51,8 +51,8 @@ export function beamsOn({ nodes, seed }: Pick<Maze, 'nodes' | 'seed'>, a: number
 export const ducksAt = (maze: Pick<Maze, 'nodes' | 'seed'>, from: number, to: number, s: number): number =>
   beamsOn(maze, from, to).reduce((most, at) => Math.max(most, 1 - Math.abs(at - s) / BEAM.ducks), 0);
 
-/** Where somebody goes to and fro outside the wall: beside the way through, with nothing standing there, and first towards whoever comes along inside. */
-export interface Boots { readonly from: Point; readonly to: Point; readonly between: readonly [number, number] }
+/** Where somebody goes by outside the wall: beside the way through, with nothing standing there, towards whoever comes along inside. */
+export interface Boots { readonly from: Point; readonly to: Point; /** From him to the wall. */ readonly into: Point; readonly between: readonly [number, number] }
 export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow'>): Boots | undefined {
   let best: { boots: Boots; worth: number } | undefined;
   maze.way.slice(1).forEach((to, i) => {
@@ -74,7 +74,7 @@ export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceB
         if (isOn && begun < 0) begun = s;
         if (!isOn && begun >= 0) {
           const free = s - BOOTS.step - begun;
-          if (free >= BOOTS.least && (!best || free - out > best.worth)) best = { worth: free - out, boots: { from: at(begun + free), to: at(begun), between: [from, to] } };
+          if (free >= BOOTS.least && (!best || free - out > best.worth)) best = { worth: free - out, boots: { from: at(begun + free), to: at(begun), into: [-ox, -oy], between: [from, to] } };
           begun = -1;
         }
         if (s > long) break;
@@ -91,18 +91,22 @@ export function lightLeft([dx, dy]: Point, [ix, iy]: Point): number {
   return Math.max(0.06, Math.min(1, Math.abs(dy * ix - dx * iy) / BOOTS.shades - 1));
 }
 
-/** The guard whose boots they are, at a moment: he walks to the end, stands a little, and comes back. */
-export function guardAt({ from, to }: Boots, base: number, time: number): GuardBody {
-  const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const walks = long / BOOTS.pace;
-  const each = walks + BOOTS.stands;
-  const [turn, t] = [Math.floor(time / each), time % each];
-  const isBack = turn % 2 === 1;
-  const k = Math.min(1, t / walks);
-  const share = isBack ? 1 - k : k;
-  const [dx, dy] = [((to[0] - from[0]) / long) * (isBack ? -1 : 1), ((to[1] - from[1]) / long) * (isBack ? -1 : 1)];
+/** The guard whose boots they are: so far along his way, going on or stood listening. Once he is past he stands at its end. */
+export interface Outside {
+  /** From 0 to 1 along his way. */
+  readonly share: number;
+  readonly isListening: boolean;
+}
+export const lengthOf = ({ from, to }: Boots): number => Math.hypot(to[0] - from[0], to[1] - from[1]);
+export const placeOf = ({ from, to }: Boots, share: number): Point => [from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share];
+/** How he is drawn. Listening, he turns to the wall that `into` goes to. */
+export function guardAt(boots: Boots, base: number, { share, isListening }: Outside, isOff: boolean): GuardBody {
+  const { from, to, into } = boots;
+  const long = lengthOf(boots);
+  const [x, y] = placeOf(boots, share);
+  const [dx, dy] = isListening ? into : [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
   return {
-    x: from[0] + (to[0] - from[0]) * share, y: base, z: -(from[1] + (to[1] - from[1]) * share), yaw: Math.atan2(-dx, dy),
-    state: 'patrolling', awareness: 0, stride: ((turn + k) * long) / BOOTS.stride, speed: k < 1 && time > 0 ? BOOTS.pace : 0, down: 0, hasLantern: true,
+    x, y: base, z: -y, yaw: Math.atan2(-dx, dy), state: isListening ? 'suspicious' : 'patrolling', awareness: isListening ? 0.6 : 0,
+    stride: (share * long) / BOOTS.stride, speed: isOff && !isListening && share < 1 ? BOOTS.pace : 0, down: 0, hasLantern: true,
   };
 }

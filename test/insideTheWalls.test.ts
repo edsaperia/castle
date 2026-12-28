@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Level } from '../src/player/level';
 import { beamsOn, bootsBeside, ducksAt, forksFrom, guardAt, lightLeft, LOST, lostAt } from '../src/minigames/walls/inside';
 import type { Maze } from '../src/minigames/walls/maze';
-import { BEAM, BOOTS, BORE } from '../src/minigames/walls/measures';
+import { NOTHING_ASKED } from '../src/minigames/frame';
+import { startWalls, type WallsRun } from '../src/minigames/walls/walls';
+import { saysNow } from '../src/minigames/walls/words';
+import { BEAM, BOOTS, BORE, HEARS, TAKES } from '../src/minigames/walls/measures';
 import { metres } from '../src/scale';
 
 //   4 x--2--3 out      In at 0, up a long wall to 1, on to 2, where there is a wrong way to 4, and out at 3.
@@ -81,16 +84,62 @@ describe('the boots outside', () => {
     expect(bootsBeside({ ...maze, rooms: ['a', 'hall'] }, open)).toBeUndefined();
   });
 
-  it('walk to the end, stand, and come back, facing the way they go', () => {
-    const boots = { from: [0, 0], to: [0, 4], between: [0, 1] } as const;
-    const walks = 4 / BOOTS.pace;
-    const at = (time: number) => guardAt(boots, 0, time);
-    expect([at(0).z, at(walks / 2).z]).toEqual([expect.closeTo(0, 9), expect.closeTo(-2, 9)]);
-    expect(at(1).yaw).toBeCloseTo(0, 9);
-    expect(at(walks + 0.5)).toMatchObject({ z: -4, speed: 0 });
-    const back = at(walks + BOOTS.stands + walks / 2);
-    expect(back.z).toBeCloseTo(-2, 9);
-    expect(Math.abs(back.yaw)).toBeCloseTo(Math.PI, 9);
-    expect(back.stride).toBeGreaterThan(at(walks).stride);
+  it('are drawn going the way he goes, and turned to the wall when he listens', () => {
+    const boots = { from: [0, 4], to: [0, 0], into: [-1, 0], between: [0, 1] } as const;
+    expect(guardAt(boots, 0, { share: 0.25, isListening: false }, true)).toMatchObject({ x: 0, z: -3, speed: BOOTS.pace, state: 'patrolling' });
+    // Down along y is +z in the drawing: half a turn from 0.
+    expect(Math.abs(guardAt(boots, 0, { share: 0.25, isListening: false }, true).yaw)).toBeCloseTo(Math.PI, 9);
+    // And -x is a quarter to the left.
+    expect(guardAt(boots, 0, { share: 0.5, isListening: true }, true)).toMatchObject({ speed: 0, yaw: expect.closeTo(Math.PI / 2, 9) });
+    expect([guardAt(boots, 0, { share: 0, isListening: false }, false).speed, guardAt(boots, 0, { share: 1, isListening: false }, true).speed]).toEqual([0, 0]);
+  });
+});
+
+describe('somebody going by', () => {
+  // Along the long wall from 1 back to 0, at half a unit out: 4.6 long.
+  const boots = { from: [0.5, 4.8], to: [0.5, 0.2], into: [-1, 0], between: [0, 1] } as const;
+  const TICK = 1 / 60;
+  const go = (run: WallsRun, seconds: number, up: number) => { for (let i = 0; i < Math.round(seconds / TICK); i++) run.tick(TICK, { ...NOTHING_ASKED, up }); };
+  const kinds = (run: WallsRun) => run.happenings.map(({ kind }) => kind);
+  const begin = () => { const run = startWalls(maze, true, boots); go(run, TAKES.in + 0.1, 1); return run; };
+
+  it('sets out as she comes to where he goes, and does not hear one who keeps still as he passes', () => {
+    const run = begin();
+    expect(kinds(run)).toContain('boots');
+    // On until she is told of him, and then not a step.
+    for (let i = 0; i < 300 && !run.isToBeStill; i++) run.tick(TICK, { ...NOTHING_ASKED, up: 1 });
+    expect(saysNow(run)).toBe('Boots! Keep still till he is past.');
+    go(run, 12, 0);
+    expect([kinds(run).includes('heard'), kinds(run).includes('past'), run.isToBeStill]).toEqual([false, true, false]);
+    expect(run.outside!.share).toBe(1);
+  });
+
+  it('hears one who goes on, stops and listens, and goes on himself once she is still: which is a noise', () => {
+    const run = begin();
+    for (let i = 0; i < 600 && !run.outside!.isListening; i++) run.tick(TICK, { ...NOTHING_ASKED, up: 1 });
+    expect(run.outside!.isListening).toBe(true);
+    expect(saysNow(run)).toBe('He heard something. Not a whisker!');
+    const at = run.outside!.share;
+    go(run, HEARS.listens * 0.8, 0);
+    expect(run.outside!.share).toBe(at);
+    go(run, HEARS.listens, 0);
+    expect(run.outside!.isListening).toBe(false);
+    expect(run.outside!.share).toBeGreaterThan(at);
+    expect(kinds(run).filter((kind) => kind === 'heard')).toHaveLength(1);
+  });
+
+  it('is not there where he has no space, and she is never told to be still', () => {
+    const run = startWalls(maze, true);
+    go(run, 6, 1);
+    expect([run.outside, run.isToBeStill, kinds(run).includes('boots')]).toEqual([undefined, false, false]);
+  });
+
+  it('tells one who holds the stick at a fork to let it go', () => {
+    const run = startWalls(maze, false);
+    for (let i = 0; i < 900 && run.doing !== 'chooses'; i++) run.tick(TICK, { ...NOTHING_ASKED, up: 1 });
+    run.tick(TICK, { ...NOTHING_ASKED, up: 1 });
+    expect(saysNow(run)).toBe('Let go, then point the way.');
+    go(run, 0.1, 0);
+    expect(saysNow(run)).not.toBe('Let go, then point the way.');
   });
 });

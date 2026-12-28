@@ -3,13 +3,20 @@
 import * as THREE from 'three';
 import { joined, tinted } from './machineParts';
 
-const [SILVER, BRONZE, BONE, WAX, WICK, SILK, CHEESE, HOLE, IRON, PIP] = [0xd9dde2, 0xc98a3c, 0xeadfc4, 0xf4e6bd, 0x2b211a, 0xe9eef2, 0xf6c445, 0xc98d1f, 0x8d8a86, 0x231a16];
+const [SILVER, BRONZE, BONE, WAX, WICK, SILK, CHEESE, HOLE, FLAME, PIP] = [0xd9dde2, 0xc98a3c, 0xeadfc4, 0xf4e6bd, 0x2b211a, 0xe9eef2, 0xf6c445, 0xc98d1f, 0xffb52e, 0x231a16];
 
 const stick = (from: readonly [number, number, number], to: readonly [number, number, number], thick: number, sides = 6) => {
   const [a, b] = [new THREE.Vector3(...from), new THREE.Vector3(...to)];
   const way = b.clone().sub(a);
   return new THREE.CylinderGeometry(thick, thick, way.length(), sides).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize())).translate(...a.add(b).multiplyScalar(0.5).toArray());
 };
+
+/** A die, with these pips before it and on top. */
+const die = (front: readonly (readonly [number, number])[], top: readonly (readonly [number, number])[]) => [
+  tinted(new THREE.BoxGeometry(0.11, 0.11, 0.11).translate(0, 0.055, 0), BONE),
+  ...front.map(([x, y]) => tinted(new THREE.CircleGeometry(0.0125, 10).translate(x * 0.03, 0.055 + y * 0.03, 0.0555), PIP)),
+  ...top.map(([x, y]) => tinted(new THREE.CircleGeometry(0.0125, 10).rotateX(-Math.PI / 2).translate(x * 0.03, 0.1105, y * 0.03), PIP)),
+];
 
 const MAKES = {
   // Leaning on the wall, bowl upwards.
@@ -25,11 +32,14 @@ const MAKES = {
     tinted(new THREE.TorusGeometry(0.095, 0.014, 6, 22).translate(0, 0.105, 0.012), 0x5fa3d4),
     ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, y]) => tinted(new THREE.CircleGeometry(0.014, 10).translate(x * 0.028, 0.105 + y * 0.028, 0.0155), 0x10202c)),
   ],
+  // Lit, or it might be a bucket.
   candle: () => [
-    tinted(new THREE.CylinderGeometry(0.05, 0.058, 0.13, 12).translate(0, 0.065, 0), WAX),
-    tinted(new THREE.CylinderGeometry(0.085, 0.095, 0.016, 14).translate(0, 0.008, 0), WAX),
-    tinted(stick([0.03, 0.12, 0.045], [0.05, 0.03, 0.052], 0.012), WAX),
-    tinted(stick([0, 0.13, 0], [0.008, 0.165, 0], 0.005), WICK),
+    tinted(new THREE.CylinderGeometry(0.034, 0.038, 0.19, 12).translate(0, 0.105, 0), WAX),
+    tinted(new THREE.CylinderGeometry(0.075, 0.085, 0.014, 16).translate(0, 0.007, 0), BRONZE),
+    tinted(stick([0.02, 0.19, 0.03], [0.03, 0.09, 0.036], 0.009), WAX),
+    tinted(stick([0, 0.2, 0], [0.004, 0.222, 0], 0.004), WICK),
+    tinted(new THREE.SphereGeometry(0.017, 10, 8).scale(1, 1.9, 1).translate(0.003, 0.25, 0), FLAME),
+    tinted(new THREE.SphereGeometry(0.009, 8, 6).scale(1, 1.7, 1).translate(0.003, 0.242, 0.011), 0xfff6c8),
   ],
   // Across a corner, from the floor to over her head.
   web: () => {
@@ -55,15 +65,10 @@ const MAKES = {
     tinted(stick([0, 0, 0.03], [0, 0.22, -0.04], 0.012), BRONZE),
     ...[0.03, 0.07].map((y) => tinted(new THREE.BoxGeometry(0.05, 0.018, 0.014).translate(0.03, y, 0.03 - y * 0.32), BRONZE)),
   ],
-  dice: () => {
-    const pips: [number, number][] = [[-1, -1], [-1, 1], [0, 0], [1, -1], [1, 1]];
-    return [
-      tinted(new THREE.BoxGeometry(0.11, 0.11, 0.11).translate(0, 0.055, 0), BONE),
-      ...pips.map(([x, y]) => tinted(new THREE.CircleGeometry(0.0115, 10).translate(x * 0.03, 0.055 + y * 0.03, 0.0555), PIP)),
-      ...pips.slice(1, 4).map(([x, y]) => tinted(new THREE.CircleGeometry(0.0115, 10).rotateX(-Math.PI / 2).translate(x * 0.03, 0.1105, y * 0.03), PIP)),
-      tinted(new THREE.BoxGeometry(0.1, 0.1, 0.1).rotateY(0.6).translate(0.13, 0.05, -0.05), IRON),
-    ];
-  },
+  dice: () => [
+    ...die([[-1, -1], [-1, 1], [0, 0], [1, -1], [1, 1]], [[-1, 1], [0, 0], [1, -1]]).map((one) => one.translate(-0.05, 0, 0)),
+    ...die([[-1, 1], [1, -1]], [[0, 0]]).map((one) => one.rotateY(-0.5).translate(0.085, 0, -0.03)),
+  ],
 } as const;
 export type LostThing = keyof typeof MAKES;
 

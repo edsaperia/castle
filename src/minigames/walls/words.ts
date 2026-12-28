@@ -19,10 +19,13 @@ export function wayIn(forks: readonly Fork[], isBehind = false): string {
 }
 
 export function saysNow(run: WallsRun): string | undefined {
-  const { doing, happenings, time, options, isTold, shown, forks, isBehind } = run;
+  const { doing, happenings, time, options, isTold, shown, forks, isBehind, outside, isToBeStill, isHeldOn } = run;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (doing === 'comes out') return 'Out. And nobody the wiser.';
   if (doing === 'blocked') return 'Blocked. Pull back to turn round.';
+  if (outside?.isListening) return 'He heard something. Not a whisker!';
+  if (isToBeStill) return 'Boots! Keep still till he is past.';
+  if (isHeldOn) return 'Let go, then point the way.';
   if (shown !== undefined) return 'The one with the light in it.';
   if (isTold) return wayIn(forks, isBehind);
   if (latest('turns')) return 'Round we go.';
@@ -30,7 +33,8 @@ export function saysNow(run: WallsRun): string | undefined {
   return undefined;
 }
 
-export function resultWords({ mistakes, grade }: MinigameResult): string {
+export function resultWords({ mistakes, noises, grade }: MinigameResult): string {
+  if (noises > 0) return mistakes === 0 ? 'Through, and he thinks it was a mouse.' : 'Through. He thinks it was several mice.';
   if (mistakes === 0) return grade === 'well' ? 'Through, and every turn right.' : 'Through, one careful turn at a time.';
   return mistakes === 1 ? 'Through, but for one turn.' : 'Through, by way of most of the wall.';
 }
