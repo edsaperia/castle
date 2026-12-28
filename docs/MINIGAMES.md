@@ -235,7 +235,7 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 **Where a heist's way goes round a barred door by a ledge, it is played on the castle's own** ([WAYS.md](WAYS.md), *Fox's ledge*): `alongLedge` makes the course from it. Elsewhere the beam, its two dark openings and the ledge are put there for it, and gone after.
 ## The long shot (`src/minigames/longshot/`)
 
-One bolt from the battlements, through a spyglass, by the wind: [LONG_SHOT.md](LONG_SHOT.md).
+One bolt from the battlements, through a spyglass, by the wind, and at Bearbridge down the rope it leaves: [LONG_SHOT.md](LONG_SHOT.md).
 
 ## The glide (`src/minigames/glide/`)
 
@@ -346,7 +346,7 @@ Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/2
 - **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
 - **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
 - **Nothing hurts him.** Falling fast near the ground, his wings catch him.
-- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Rope across*** is offered where one could be pulled tight over a drop, for somebody else ([ROPES.md](ROPES.md), *Pulled tight across a drop*). ***Back up*** is offered when he stands 6 m or more under where he began.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. At its foot the button is *Up*, for as long as it is held, and the stick turns him round on it. ***Fox up***, then *Mouse up* and *Dog up*, has another of the crew come up it after him (`comers.ts`). ***Rope across*** is offered where one could be pulled tight over a drop, for somebody else ([ROPES.md](ROPES.md), *Pulled tight across a drop*). At the top of one that slopes, his own or another's, *Rope down* slides him down it, hanging by his paws, to its far end ([ROPES.md](ROPES.md), *Sliding down*). ***Back up*** is offered when he stands 6 m or more under where he began.
 
 Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope he has out, the hook and the ring. The ropes he leaves are the castle's ([ROPES.md](ROPES.md)).
 
@@ -503,7 +503,7 @@ Bat's way with a cell: the keys off their hook on the wing, and then the lock. T
 
 After two misses it is green 1.7 times as long, and after four he goes by himself as it turns. Every number is in `measures.ts`. None has been ruled on by Ed.
 
-- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 26 of 30 jails of Houndsmoor that Bat came to had one. In the others he has the keys as Fox does.
+- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 51 of 60 jails of Houndsmoor have one, for the keys hang where Bat can have them and a door from one ring (`cellDoors` in `src/castle/chambers.ts`): on a wall in sight of the door with the most air before it and no door of the jail’s own standing open there, or on the bars beside that. Every vault is high enough: without that it was the keys that were round a corner. In the others he has the keys as Fox does. It is played in other castles too, by Bat, for one of the crew whom a guard has locked up ([HEIST.md](HEIST.md), *Caught*).
 - **By itself:** `?minigame=snatch&round=1`, in a castle with a dungeon.
 - **It opens the dungeon's own door,** and takes its own ring of keys; broken off, the door is shut again.
 

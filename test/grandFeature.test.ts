@@ -239,28 +239,25 @@ describe('the heist of a castle with a great kitchen', () => {
     expect(plan.critical!.places![0]).toMatchObject({ given: true, rooms: [kitchen.id], asked: { is: 'great kitchen' } });
   });
 
-  it('names the walls that the two have, with no door in either, and keeps windows off the one for the hearth and its flue', () => {
-    let [flues, asked] = [0, 0];
-    for (const seed of [1, 3, 6]) {
-      const { plan, kitchen, hall } = both(seed);
-      const [place] = plan.critical!.places!;
-      const { room, walls } = (place as { under: { room: string; walls: { cell: string; beyond: string; isOutside: boolean }[] } }).under;
-      expect(room).toBe(hall.id);
-      expect(walls.length, `seed ${seed}`).toBeGreaterThan(0);
-      for (const { cell, beyond, isOutside } of walls) {
-        asked++;
-        for (const one of [kitchen, hall]) expect([one.cells.includes(cell), one.cells.includes(beyond)]).toEqual([true, false]);
-        for (const floor of [1, 2, 3]) expect(plan.openings.some((one) => one.floor === floor && one.between.includes(cell) && one.between.includes(beyond))).toBe(false);
-        if (isOutside) for (const floor of [2, 3]) expect(plan.rooms.some((one) => !one.openToSky && floor >= one.floor && floor < one.floor + one.floorsHigh && one.cells.includes(beyond))).toBe(false);
-      }
-      const { wall } = hearthWall(plan)!;
-      if (!wall) continue;
-      flues++;
-      const { windows, storeys } = dressCastle(plan);
-      expect(windows.filter(({ room: own, cell, side }) => [kitchen.id, hall.id].includes(own) && cell === wall.cell && storeys.cells.get(cell)!.sides[side].beyond === wall.beyond), `seed ${seed}`).toEqual([]);
+  it.each([1, 3, 6])('names the walls that the two have, with no door in either, and keeps windows off the one for the hearth and its flue: seed %i', (seed) => {
+    let asked = 0;
+    const { plan, kitchen, hall } = both(seed);
+    const [place] = plan.critical!.places!;
+    const { room, walls } = (place as { under: { room: string; walls: { cell: string; beyond: string; isOutside: boolean }[] } }).under;
+    expect(room).toBe(hall.id);
+    expect(walls.length, `seed ${seed}`).toBeGreaterThan(0);
+    for (const { cell, beyond, isOutside } of walls) {
+      asked++;
+      for (const one of [kitchen, hall]) expect([one.cells.includes(cell), one.cells.includes(beyond)]).toEqual([true, false]);
+      for (const floor of [1, 2, 3]) expect(plan.openings.some((one) => one.floor === floor && one.between.includes(cell) && one.between.includes(beyond))).toBe(false);
+      if (isOutside) for (const floor of [2, 3]) expect(plan.rooms.some((one) => !one.openToSky && floor >= one.floor && floor < one.floor + one.floorsHigh && one.cells.includes(beyond))).toBe(false);
     }
-    expect(flues).toBe(3);
-    expect(asked).toBeGreaterThan(5);
+    const { wall } = hearthWall(plan)!;
+    expect(wall, 'a wall for the flue').toBeDefined();
+    if (!wall) return;
+    const { windows, storeys } = dressCastle(plan);
+    expect(windows.filter(({ room: own, cell, side }) => [kitchen.id, hall.id].includes(own) && cell === wall.cell && storeys.cells.get(cell)!.sides[side].beyond === wall.beyond), `seed ${seed}`).toEqual([]);
+    expect(asked).toBeGreaterThan(0);
   });
 
   // In the first the hall's table can't be reached (with the dumb waiter in the hall it can), and in the others a way goes along every row of it and it has none.

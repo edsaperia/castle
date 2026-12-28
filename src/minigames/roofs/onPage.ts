@@ -90,6 +90,7 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes())
     const place = { ...at, yaw: faces };
     if (doing === 'runs' || doing === 'vaults' || doing === 'along a wall') return { ...place, yaw, standing: doing !== 'vaults', vy: doing === 'vaults' ? 1 : 0, walks: { vx: v.x, vz: v.z, pitch: 0, crouching: false }, doing: { feels: kit.row > 2 ? 'delighted' : 'sly' } };
     if (doing === 'climbs') return { ...place, standing: false, vy: 0, doing: { hold: { on: 'wall', out: [out!.x, out!.z] } } };
+    if (kit.sliding) return { ...place, standing: kit.sliding.phase === 'gets off', vy: 0, doing: kit.sliding.phase === 'gets off' ? { feels: 'delighted' } : { hold: { on: 'rope', up: [0, 1, 0], isPulled: false }, feels: 'delighted' } };
     if (kit.on) return { ...place, standing: !kit.on.isHanging, vy: 0, doing: kit.on.isHanging ? { hold: { on: 'rope', up: [0, 1, 0], isPulled: false }, feels: 'sly' } : { feels: 'delighted' } };
     if (rope && (doing === 'swings' || doing === 'down the rope')) {
       const up = unit(sub(rope.anchor, add(at, { x: 0, y: KIT.chest, z: 0 })));

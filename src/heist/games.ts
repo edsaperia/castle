@@ -38,17 +38,24 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
   const beats = [...plan.beats];
   // Not on a beat that has its minigame already (Dog's push), nor in its room.
   const taken = new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : [])));
+  // A room with lamps that a later beat of another goes through or into: there the shot puts out what is seen later (links.ts, the lamps out).
+  // Not in a link's own scene, which is for its door or its key.
+  const isLinks = (i: number) => ['unbar', 'key', 'pass'].includes(plan.beats[i].kind);
+  const lit = new Set(dressed.lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
+  const isLitForLater = (room: string, i: number) => !isLinks(i) && lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
     const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))
       .filter(({ room }) => !taken.has(room)).sort((a, b) => a.order - b.order);
     search: for (const game of games.filter(({ isRough }) => !isRough)) {
-      // The harder one in any of them, before an easier.
-      for (const own of roundsFor(game, round)) {
-        for (const { beat, i, room } of places) {
+      // The harder one in any of them, before an easier; but the shot, in a room that another crosses later, before any other room.
+      const tries = game.name === 'shot' ? [true, false].flatMap((crossed) => roundsFor(game, round).map((own) => ({ own, at: places.filter(({ i, room }) => isLitForLater(room, i) === crossed) })))
+        : roundsFor(game, round).map((own) => ({ own, at: places }));
+      for (const { own, at } of tries) {
+        for (const { beat, i, room } of at) {
           if (game.who && game.who !== beat.who) continue;
           const seed = plan.seed * 31 + i;
-          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat });
+          const found = yield* game.place({ dressed, level }, { room, round: own, seed, beat, beats });
           if (!found) continue;
           beats[i] = withGame(beat, game, room, own, seed, found, names.get(room), false, plan.beats);
           taken.add(room);
@@ -87,7 +94,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {
       const seed = plan.seed * 31 + i;
       try {
-        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat });
+        const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat, beats });
         if (!found) continue;
         // What the beat does for another's is kept.
         const { dinner, links } = beats[i];
