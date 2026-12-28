@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
 import { chain } from '../../props/chain';
-import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, weight } from '../../props/machineParts';
+import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, weight } from '../../props/machineParts';
 import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
 import { metres } from '../../scale';
+import { liftCage } from '../../props/liftCage';
 import { portcullis } from '../../props/doors';
 import { drawbridge } from '../../props/drawbridge';
 import { fitPortcullis } from '../../doorFitting';
@@ -16,6 +17,8 @@ import { DECK } from '../entranceStone';
 import { SPIT_PARTS, SPIT_WORKS } from './drawnSpit';
 import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
+import { LIFT, weightAt } from './lift';
+import { entersAt, liftPlaceOf } from './liftPlace';
 
 export interface DrawnPart {
   /** About the part's own middle, its axle along z where its `yaw` is 0. */
@@ -107,11 +110,14 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   },
 
   /** A clock's face with its two hands, which have moved so many hours. */
-  hands({ size }) {
+  hands({ size, what }) {
     const object = new THREE.Group();
-    mesh(clockDial(size), object);
-    const [hour, minute] = [0.52, 0.8].map((long, k) => { const hand = mesh(clockHand(size * long, k === 0), object); hand.position.z = metres(0.125 + 0.03 * k); return hand; });
-    return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; minute.rotation.z = -moved * 2 * Math.PI; } };
+    const isStars = what === 'stars';
+    mesh(clockDial(size, isStars), object);
+    // Once round in twelve hours, as the hour's hand goes: the stars that are up are at the top.
+    const stars = isStars ? mesh(starPlate(size * 0.6), object) : undefined;
+    const [hour, minute] = [0.52, 0.8].map((long, k) => { const hand = mesh(clockHand(size * long, k === 0, isStars ? METAL.gilt : METAL.ink), object); hand.position.z = metres(0.125 + 0.03 * k); return hand; });
+    return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; if (stars) stars.rotation.z = hour.rotation.z; minute.rotation.z = -moved * 2 * Math.PI; } };
   },
 
   lever: (part, materials) => SPIT_PARTS.lever!(part, materials),
@@ -123,6 +129,11 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     const { library } = materials;
     const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''] ?? SPIT_WORKS[part.what ?? ''];
     if (wet) return wet(part, materials);
+    if (part.what === 'lift') {
+      const enters = entersAt(liftPlaceOf(plan)!);
+      const cage = liftCage(library, { half: part.size, enters, rises: part.reach!, over: part.to!.y - part.at.y, weight: { side: weightAt(enters), far: LIFT.hangs }, wheel: LIFT.wheel });
+      return { object: cage.object, show: cage.show };
+    }
     if (part.what === 'drawbridge') {
       const { halfWidth, arch } = bridgeOf(plan);
       return drawbridge(library, { halfWidth, long: part.size, deck: DECK, chains: { aside: arch.half + 0.12, high: arch.top + 0.13 } });
