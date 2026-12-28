@@ -19,6 +19,7 @@ import { bearing, linesAlong, sideWords, type Guide } from './guide';
 import { LIFT_LINES, liftWords } from './liftWords';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, Plan, PlanRoute } from './plan';
+import { relinked, renumbered } from './renumber';
 import { routeTo } from './route';
 
 /** What the lift's going leaves for whoever rides it, and how much longer the stairs take, in seconds. */
@@ -112,7 +113,7 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
 
   const later = (i: number) => (i >= at ? i + 1 : i);
   const beats = plan.beats.map((beat, i): Beat => ({
-    ...beat, ...(beat.links && { links: beat.links.map((link) => ({ ...link, beat: later(link.beat) })) }),
+    ...beat, ...(beat.links && { links: relinked(beat.links, later) }),
     ...(i === rides && { needs: [...beat.needs, LIFT_GOES], slower: { ...beat.slower, [LIFT_GOES]: SLOWER } }),
   }));
   beats.splice(at, 0, own);
@@ -138,9 +139,7 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
     return out ? { ...way, route: routeOf(graph, out.path), target: Math.round(out.length / HEIST.pace) } : way;
   });
   return {
-    ...plan, beats, ...(waysOut && { waysOut }),
-    ...(plan.doors && { doors: plan.doors.map((door) => ({ ...door, by: later(door.by), for: later(door.for) })) }),
-    ...(plan.places && { places: plan.places.map((one) => ({ ...one, by: one.by.map((use) => ({ ...use, beat: later(use.beat) })), ...(one.overlooked && { overlooked: { ...one.overlooked, beat: later(one.overlooked.beat) } }) })) }),
+    ...plan, beats, ...(waysOut && { waysOut }), ...renumbered(plan, later),
   };
 }
 

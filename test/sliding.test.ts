@@ -73,7 +73,7 @@ describe('sliding down a rope', () => {
     expect(down.feet).toEqual(steep().stands!.foot);
   });
 
-  it('takes the four down one after another, each well behind the one before, till all are down at its foot', () => {
+  it('takes the four down one after another, each well behind the one before, till all are down at its foot, out of each other’s way', () => {
     const rope = steep();
     const ride = rideDown(rope, ['fox', 'mouse', 'bat', 'dachshund'])!;
     let [seconds, nearest] = [0, Infinity];
@@ -87,7 +87,11 @@ describe('sliding down a rope', () => {
     }
     expect(ride.isDone).toBe(true);
     expect(ride.riders.map(({ who }) => who)).toEqual(['fox', 'mouse', 'bat', 'dachshund']);
-    expect(ride.riders.every(({ feet }) => feet === rope.stands!.foot)).toBe(true);
+    // Down, each but the last steps aside out of the way of the next, by turns to its left and right, the third a little
+    // further on: down the rope is +x here, so its left is +z. The last stays at the foot.
+    const { foot } = rope.stands!;
+    const asides = [[0.5, 1.1], [0.5, -1.1], [1, 1.1], [0, 0]].map(([on, left]) => ({ x: foot.x + metres(on), y: foot.y, z: foot.z + metres(left) }));
+    ride.riders.forEach(({ feet }, i) => { expect(feet.x).toBeCloseTo(asides[i].x, 6); expect(feet.y).toBeCloseTo(asides[i].y, 6); expect(feet.z).toBeCloseTo(asides[i].z, 6); });
     // Each sets off once the one before is 6 m down it: 0.7 s to get on and √(2 × 6 / 3.10) = 1.97 s to slide 6 m, as
     // the air takes little so slowly; so some 2.7 s apart.
     for (let i = 1; i < 4; i++) expect(setsOff[i] - setsOff[i - 1]).toBeCloseTo(0.7 + Math.sqrt((2 * 6) / (9.81 / Math.sqrt(10))), 0);

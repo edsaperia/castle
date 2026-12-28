@@ -7,7 +7,6 @@ import type { DressedCastle } from '../../../castle/dressCastle';
 import type { Level } from '../../../player/level';
 import type { View } from '../../../player/walk';
 import { fits } from '../../../play/body';
-import { createRng } from '../../../rng';
 import { ACROSS, ropeAcross, type Reach, type Strung } from '../../../ropes/stringing';
 import { POST } from '../../longshot/measures';
 import { metres } from '../../../scale';
@@ -37,10 +36,9 @@ const SHORTER_ROPE: Reach = { least: ACROSS.least, most: metres(35), tied: TIED,
 export const harderFor = (long: number): number => Math.max(1, LONG_ROPE.least / long);
 /** The river runs a unit below the banks, which are at 0. */
 const WATER = -0.6;
-/** Water is looked for along the way this far out, every 2 m. */
-/** So many to choose among are enough. */
-const ENOUGH = 30;
+/** Water is looked for along the way this far out, every 2 m; and a drop just ahead, every half metre. */
 const WATER_LOOKS = Array.from({ length: 20 }, (_, k) => metres(2 + k * 2));
+const EDGE_LOOKS = Array.from({ length: 5 }, (_, k) => ROOF.ahead + metres(0.5 * k));
 /** The far end's post stands on dry ground or higher, never in the river, which runs a unit below the banks at 0. */
 export const DRY = -0.2;
 /** The eye behind Mouse's shoulder before it comes in. */
@@ -60,8 +58,9 @@ export interface LongShotRoof {
 const looking = (from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): View => ({ ...from, yaw: Math.atan2(from.x - to.x, from.z - to.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) });
 
 /**
- * A roof from which the rope goes over the river, falling from our end: of all there are, one of the longest few, by the
- * seed. Undefined where the castle has no river through it or no such roof.
+ * A roof from which the rope goes over the river, falling from our end: the first found, from the highest edges first,
+ * that has room for the putting together near it; the seed says which way round each edge is looked along first.
+ * Undefined where the castle has no river through it or no such roof.
  */
 export function* findLongShotRoof({ dressed, level }: { dressed: Pick<DressedCastle, 'storeys'>; level: Level }, seed: number): Generator<void, LongShotRoof | undefined> {
   const { storeys } = dressed;
@@ -77,42 +76,16 @@ export function* findLongShotRoof({ dressed, level }: { dressed: Pick<DressedCas
     if (is === undefined) watered.set(key, is = storeys.isOverChannel(storeys.cellAt(x, -z)) || (level.surfaceBelow(x, z, 40, -60) ?? 0) < WATER);
     return is;
   };
-  // First, every edge from which a rope is ridden down over the river to a post on the far side: as long as the long shot
-  // asks if there are any, and else the longest there are.
-  const spots: { x: number; y: number; z: number }[] = [];
+  /** An edge, that way: the roof falls away 3 m or more just ahead, as a rope needs at once. */
+  const isEdge = (x: number, y: number, z: number, away: { x: number; z: number }) => EDGE_LOOKS.some((out) => level.surfaceBelow(x + away.x * out, z + away.z * out, y - metres(0.1), y - ACROSS.drop) === undefined);
+  // Every place that one can stand on, over the ground, and room for the lute near it.
   const roofs: { x: number; y: number; z: number }[] = [];
   for (let x = -radius; x <= radius; x += GRID) {
     for (let z = -radius; z <= radius; z += GRID) {
       const y = level.surfaceBelow(x, z, HIGHEST, LOWEST);
-      if (y === undefined || !fits(level, { x, y, z })) continue;
-      roofs.push({ x, y, z });
-      spots.push({ x, y, z });
+      if (y !== undefined && fits(level, { x, y, z })) roofs.push({ x, y, z });
     }
   }
-  // The highest first: a rope ridden down a long way is most often found from high up.
-  spots.sort((a, b) => b.y - a.y);
-  const ropes: { x: number; y: number; z: number; k: number; rope: Strung; long: number }[] = [];
-  for (const reach of [LONG_ROPE, SHORTER_ROPE]) {
-    for (const { x, y, z } of spots) {
-      yield;
-      for (let k = 0; k < WAYS; k++) {
-        const away = wayOf(k);
-        // Only where there is water within the rope's first stretch.
-        if (!WATER_LOOKS.some((out) => isWater(x + away.x * out, z + away.z * out))) continue;
-        const rope = ropeAcross(level, { x, y, z }, { x: x + away.x * ROOF.ahead, y: y + ROOF.high, z: z + away.z * ROOF.ahead }, { x: away.x, y: 0, z: away.z }, { ...reach, over: isWater });
-        if (!rope) continue;
-        const [high, low] = rope.ends.map(({ at: end }) => end);
-        // Its far end on dry ground or higher, never in the river.
-        if (low.y - TIED < DRY) continue;
-        ropes.push({ x, y, z, k, rope, long: Math.hypot(high.x - low.x, high.z - low.z) });
-      }
-      if (ropes.length >= ENOUGH) break;
-    }
-    if (ropes.length) break;
-  }
-  if (ropes.length === 0) return undefined;
-  // Then, for one of the longest few by the seed, the nearest room on the same roof for the lute and Mouse, facing the
-  // same way.
   const isLevel = (x: number, z: number, y: number) => {
     const under = level.surfaceBelow(x, z, y + metres(0.4), y - metres(0.4));
     return under !== undefined && Math.abs(under - y) <= ROOF.level;
@@ -127,24 +100,52 @@ export function* findLongShotRoof({ dressed, level }: { dressed: Pick<DressedCas
     const head = { x: stand.x - away.x * BEHIND.back + right.x * BEHIND.side, y: y + BEHIND.high, z: stand.z - away.z * BEHIND.back + right.z * BEHIND.side };
     return { room: '', at, right, away, stand, over: { x, y: y + metres(1.7), z, yaw: stand.yaw, pitch: 0.001 - Math.PI / 2 }, behind: looking(head, at) };
   };
-  ropes.sort((a, b) => b.long - a.long);
-  const rng = createRng(seed * 37 + 11);
-  const order = ropes.map((one, i) => ({ one, key: i < 5 ? rng() : 1 + i })).sort((a, b) => a.key - b.key).map(({ one }) => one);
-  // The roomiest first, for the cloth with the pieces on it is some 4 m across: the more of it on the roof the better.
-  for (const clear of ROOF.clears) for (const { x, y, z, k, rope, long } of order) {
-    yield;
-    // On the same roof if there is room on it, else on the nearest roof that has room, from which Fox carries it up.
+  /**
+   * The nearest room for the lute and Mouse, the roomiest first, for the cloth with the pieces on it is some 4 m across: on
+   * the same roof if there is room on it, else on the nearest roof that has room, from which Fox carries it up. Facing the
+   * way the rope goes if there is room for that; else as near that as there is, as along a narrow walk, and Fox turns it
+   * to shoot.
+   */
+  const placeBy = (x: number, y: number, z: number, k: number): BenchPlace | undefined => {
     const isSame = (one: { y: number }) => Math.abs(one.y - y) <= ROOF.level;
     const near = roofs.filter((one) => Math.hypot(one.x - x, one.z - z) <= FURTHEST)
       .sort((a, b) => Number(!isSame(a)) - Number(!isSame(b)) || Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
-    // Facing the way the rope goes if there is room for that; else as near that as there is, as along a narrow walk,
-    // and Fox turns it to shoot.
     const turns = Array.from({ length: WAYS }, (_, d) => (k + (d % 2 ? (d + 1) / 2 : -d / 2) + WAYS) % WAYS);
-    for (const same of [true, false]) for (const turn of turns) for (const one of near) {
+    for (const clear of ROOF.clears) for (const same of [true, false]) for (const turn of turns) for (const one of near) {
       if (isSame(one) !== same) continue;
       const place = roomAt(one.x, one.y, one.z, turn, clear);
-      if (place) return { place, rope, long, shoots: { x, y, z } };
+      if (place) return place;
     }
+    return undefined;
+  };
+  // The highest first: a rope ridden down a long way is most often found from high up. As long as the long shot asks if
+  // there is one, and else the longest there is.
+  const spots = [...roofs].sort((a, b) => b.y - a.y);
+  const first = Math.abs(Math.round(seed)) % WAYS;
+  for (const reach of [LONG_ROPE, SHORTER_ROPE]) {
+    let best: LongShotRoof | undefined;
+    for (const { x, y, z } of spots) {
+      yield;
+      for (let d = 0; d < WAYS; d++) {
+        const k = (first + d) % WAYS;
+        const away = wayOf(k);
+        // Only from an edge, with water within the rope's first stretch.
+        if (!isEdge(x, y, z, away) || !WATER_LOOKS.some((out) => isWater(x + away.x * out, z + away.z * out))) continue;
+        const rope = ropeAcross(level, { x, y, z }, { x: x + away.x * ROOF.ahead, y: y + ROOF.high, z: z + away.z * ROOF.ahead }, { x: away.x, y: 0, z: away.z }, { ...reach, over: isWater });
+        if (!rope) continue;
+        const [high, low] = rope.ends.map(({ at: end }) => end);
+        // Its far end on dry ground or higher, never in the river.
+        if (low.y - TIED < DRY) continue;
+        const long = Math.hypot(high.x - low.x, high.z - low.z);
+        if (best && long <= best.long) continue;
+        const place = placeBy(x, y, z, k);
+        if (!place) continue;
+        // Long enough: the first such will do. Shorter, the longest of all.
+        if (reach === LONG_ROPE) return { place, rope, long, shoots: { x, y, z } };
+        best = { place, rope, long, shoots: { x, y, z } };
+      }
+    }
+    if (best) return best;
   }
   return undefined;
 }
