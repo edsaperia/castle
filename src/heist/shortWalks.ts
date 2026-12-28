@@ -4,8 +4,8 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { onFoot } from '../floorplan/onFoot';
 import { metres } from '../scale';
 
-/** So many castles are looked at for one heist, and one whose longest walk is no longer than this is had at once: 65 m, which has something in its middle. */
-export const CHOICE = { castles: 12, enough: metres(60) } as const;
+/** Of the castles looked at for one heist (the recipe's `shortWalks`), one whose longest walk is no longer than this is had at once: 60 m, which has something in its middle. */
+export const ENOUGH = metres(60);
 /** What else is weighed, as metres of its longest walk. */
 const WORTH = {
   /** A stop that the castle has no place for, or no way to. */
