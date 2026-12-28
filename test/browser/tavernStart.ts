@@ -299,10 +299,11 @@ while (await page.evaluate(() => (window as any).castleChecks.heist.clock.state)
 await skipChange(page);
 await until('home');
 await page.waitForSelector('.tavern-outcome', limit);
-// Blown, it was never tried: nothing is added up, but where it fell apart is said.
+// Blown, it was never tried: nothing is added up, but where the time ran out is said.
 assert.equal(await page.textContent('.tavern-outcome h2'), 'So. Instead…');
-assert.match((await page.textContent('.tavern-deeds p'))!, /^That one fell apart /);
+assert.match((await page.textContent('.tavern-deeds p'))!, /^That one ran out of time /);
 assert.equal(await page.locator('.tavern-outcome li').count(), 0);
+assert.equal(await page.textContent('.tavern-choices small'), 'Play another castle');
 await page.waitForTimeout(pictures ? 4000 : 500);
 await picture('home-blown');
 await page.tap('.tavern-outcome button:has-text("What did we do instead?")');

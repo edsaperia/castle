@@ -1,29 +1,34 @@
 import { describe, expect, it } from 'vitest';
-import { covers, isRoomFor, outlineOf, quartersOf, waysToFill } from '../src/minigames/fit/cut';
-import { CROSSBOW_PIECES, crossbowPuzzle, LUTE_ON_GRID } from '../src/minigames/fit/crossbow/puzzle';
+import { covers, isRoomFor, quartersOf, waysToFill, type Place } from '../src/minigames/fit/cut';
+import { CROSSBOW_PIECES, CROSSBOW_SQUARE, crossbowPuzzle, LUTE_MIDDLE } from '../src/minigames/fit/crossbow/puzzle';
 import { startFit } from '../src/minigames/fit/fit';
-import { FIT, HELP, OPENS } from '../src/minigames/fit/measures';
+import { FIT, HELP } from '../src/minigames/fit/measures';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { FITTERS, fitter, playOut, TICK } from './helpers/fitters';
 
 describe('the long shot put together, on the lock’s rules', () => {
   const puzzle = crossbowPuzzle();
 
-  it('has the skis, the line and the bottle, and the umbrella is not Mouse’s', () => {
-    expect([...CROSSBOW_PIECES]).toEqual(['skis', 'line', 'bottle']);
-    expect(puzzle.pieces.length).toBe(3);
+  it('has the two skis, the line and the bottle for Mouse; the winding is Dog’s and the umbrella Fox’s', () => {
+    expect([...CROSSBOW_PIECES]).toEqual(['left ski', 'right ski', 'line', 'bottle']);
   });
 
-  it('is filled by its three pieces and nothing over: 8 + 2 + 1½ = 11½ squares', () => {
-    // The skis are seven whole squares and two halves at the tips; the line a diamond of four halves; the bottle one
-    // square and a half.
-    expect(puzzle.pieces.map(({ area }) => area)).toEqual([8, 2, 1.5]);
+  it('is filled by its four pieces and nothing over: 3½ + 3½ + 2 + 2½ = 11½ squares', () => {
+    // Each ski's tail is three whole squares and a half at its tip; the line a diamond of four halves; the bottle two
+    // squares and a half at its neck.
+    expect(puzzle.pieces.map(({ area }) => area)).toEqual([3.5, 3.5, 2, 2.5]);
     expect(puzzle.hollow.quarters.length / 4).toBe(11.5);
   });
 
-  it('has a line round it that metal could follow, touching itself at no corner, for the chalk to be drawn', () => {
-    expect(outlineOf(puzzle.hollow)).toBeDefined();
-    for (const { turned } of puzzle.pieces) expect(outlineOf(turned[0])).toBeDefined();
+  it('puts each place where the lute shows it, in metres from the belly’s middle', () => {
+    const metresAt = ({ x, y }: { x: number; y: number }) => ({ x: (x - LUTE_MIDDLE.x) * CROSSBOW_SQUARE, behind: (LUTE_MIDDLE.y - y) * CROSSBOW_SQUARE });
+    // The skis' row is 0.18 m to 0.3 m in front of the belly's middle, about its straps at 0.24 m; the two meet in the middle.
+    expect(metresAt({ x: 0, y: 9 }).behind).toBeCloseTo(-0.3, 6);
+    expect(metresAt({ x: 0, y: 8 }).behind).toBeCloseTo(-0.18, 6);
+    expect(metresAt({ x: 4, y: 8 }).x).toBe(0);
+    // The bottle's cradle, 0.06 m to 0.42 m behind, beside the neck; the hook at the pegbox's end, 0.66 m to 0.78 m behind.
+    expect([metresAt({ x: 4, y: 6 }).behind, metresAt({ x: 4, y: 3 }).behind]).toEqual([expect.closeTo(0.06, 6), expect.closeTo(0.42, 6)]);
+    expect(metresAt({ x: 3, y: 0 }).behind).toBeCloseTo(0.78, 6);
   });
 
   it('has one way to fill it, with each piece in its own place', () => {
@@ -32,44 +37,36 @@ describe('the long shot put together, on the lock’s rules', () => {
     for (const { piece, at } of ways[0]) expect(at).toEqual(puzzle.pieces[piece].home);
   });
 
-  it('keeps the lute itself out of the hollow, and the pieces in their own places but for the bottle in the skis’ row', () => {
+  it('spoils it with a piece anywhere but its own place, as a lock’s piece may', () => {
     const hollow = quartersOf(puzzle.hollow);
-    const { belly, neck } = LUTE_ON_GRID;
-    for (let x = belly.x; x < belly.x + belly.wide; x++) for (let y = belly.y; y < belly.y + belly.high; y++) for (const side of [0, 1, 2, 3]) expect(hollow.has(`${x} ${y} ${side}`)).toBe(false);
-    for (let y = neck.y; y < neck.y + neck.high; y++) for (const side of [0, 1, 2, 3]) expect(hollow.has(`${neck.x} ${y} ${side}`)).toBe(false);
-    // The skis and the line fit nowhere but their own places, every turn tried. The bottle, laid sideways, also fits in
-    // the skis' row, as a lock's piece may go where there is room and spoil the rest; then the hollow cannot be filled.
+    let elsewhere = 0;
     puzzle.pieces.forEach(({ turned, home }, piece) => {
-      const fits = new Map<string, { x: number; y: number; turn: number }>();
+      const own = covers(turned[0], home.x, home.y).sort().join();
       for (const turn of [0, 1, 2, 3]) {
         const shape = turned[turn];
-        for (let x = 0; x <= puzzle.hollow.wide - shape.wide; x++) for (let y = 0; y <= puzzle.hollow.high - shape.high; y++) if (isRoomFor(shape, x, y, hollow)) fits.set(covers(shape, x, y).sort().join(), { x, y, turn });
-      }
-      const own = covers(turned[0], home.x, home.y).sort().join();
-      expect(fits.has(own)).toBe(true);
-      for (const [key, at] of fits) {
-        if (key === own) continue;
-        expect(CROSSBOW_PIECES[piece]).toBe('bottle');
-        expect(at.y).toBe(5);
-        expect(waysToFill(puzzle, [{ piece, at }]).length).toBe(0);
+        for (let x = 0; x <= puzzle.hollow.wide - shape.wide; x++) for (let y = 0; y <= puzzle.hollow.high - shape.high; y++) {
+          if (!isRoomFor(shape, x, y, hollow) || covers(shape, x, y).sort().join() === own) continue;
+          const at: Place = { x, y, turn };
+          elsewhere++;
+          expect(waysToFill(puzzle, [{ piece, at }]).length, `${CROSSBOW_PIECES[piece]} at ${x} ${y} ${turn}`).toBe(0);
+        }
       }
     });
+    // There are such places: a ski one square along, or the bottle on its side in the skis' row.
+    expect(elsewhere).toBeGreaterThan(0);
   });
 
-  it('gives the pieces as they were carried: the skis upright, one tap; the bottle neck away, two; the line any way', () => {
+  it('gives the pieces as they were carried: the skis upright, one tap each; the bottle neck away, two; the line any way', () => {
     const taps = puzzle.pieces.map(({ turn }) => (4 - turn) % 4);
-    expect(taps).toEqual([1, 0, 2]);
-    expect(puzzle.pieces[0].turned[puzzle.pieces[0].turn].high).toBe(9);
+    expect(taps).toEqual([1, 1, 0, 2]);
+    expect(puzzle.pieces[0].turned[puzzle.pieces[0].turn].high).toBe(4);
     expect(FIT[puzzle.round].turns).toBe(true);
   });
 
-  it('is filled by a player, and then Fox’s umbrella goes in where the lock has its bolt', () => {
+  it('is filled by a practised player well inside the par of 36 s', () => {
     const run = startFit(puzzle);
     const result = playOut(run, fitter(FITTERS.practised, 3));
-    expect(run.homes).toBe(3);
-    expect(result).toBeDefined();
-    expect(run.bolt).toBe(1);
-    // A practised player is well inside the par of 36 s for three pieces.
+    expect(run.homes).toBe(4);
     expect(result!.seconds).toBeLessThan(FIT[2].par);
   });
 
@@ -81,9 +78,7 @@ describe('the long shot put together, on the lock’s rules', () => {
     expect(run.homes).toBe(0);
     tickFor(1);
     expect(run.homes).toBe(1);
-    tickFor(par * HELP.each * 2);
-    expect(run.homes).toBe(3);
-    tickFor(OPENS.over + 1);
-    expect(run.result?.mistakes).toBe(3);
+    tickFor(par * HELP.each * 3);
+    expect(run.homes).toBe(4);
   });
 });

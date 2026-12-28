@@ -55,7 +55,7 @@ export type ClimbingTowerChoice = 'none' | 'one' | 'low';
 export type GroundChoice = 'any' | 'green';
 
 /** The grand features that a heist can be made to go through, so far. */
-export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 'stairwell';
+export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 'stairwell' | 'great kitchen';
 
 export type LootChoice = 'chance' | 'everyRound';
 
@@ -237,7 +237,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
-  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell'] },
+  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },

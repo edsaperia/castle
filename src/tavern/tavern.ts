@@ -61,6 +61,13 @@ export interface Tavern {
 
 /** How much of the scene is always seen, in metres at the table: across and up. */
 const [ACROSS, UP] = [3.25, 2.12];
+/**
+ * What stands at the room's ends is in the picture too, on any phone: it is this far across. An upright one in a browser, whose
+ * bars take from its length, has a page 1.7 times as wide as high, and one held sideways 2.2. Then more is seen above and below, up to so much.
+ */
+const [ENDS, MOST_UP] = [4.6, 2.72];
+/** How much of the scene is seen from the picture's foot to its top, by its shape: how many times as wide as high it is. */
+export const seenUp = (aspect: number): number => Math.max(UP, ACROSS / aspect, Math.min(MOST_UP, ENDS / aspect));
 /** How bright the candle is when they come back with nothing. */
 const LOW = 0.5;
 /** And how bright once it has burnt lower, over a plan that will not do. */
@@ -155,7 +162,7 @@ export async function createTavern(canvas: HTMLCanvasElement, seed = 1, { at: na
   }
 
   /** The upright angle that shows so large a part of the whole scene, in degrees. */
-  const fieldFor = (part: number) => THREE.MathUtils.radToDeg(2 * Math.atan((Math.max(UP, ACROSS / camera.aspect) / 2 / FAR) * part));
+  const fieldFor = (part: number) => THREE.MathUtils.radToDeg(2 * Math.atan((seenUp(camera.aspect) / 2 / FAR) * part));
 
   const effort = { triangles: 0, draws: 0 };
   return {

@@ -14,7 +14,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "Break through the cracked wall straight ahead" |
 | `over` | Bat | "Go over by the hall's roof behind you" |
 
-**No castle has a passage yet, and no heist asks for one:** every way is walked. This is the data that the builders of the passages need.
+**No heist asks for a passage yet:** every way is walked. Of the makers there is one, `balanced` (`src/floorplan/balanced.ts`): beams over tall halls and ledges along outside walls. Asked of the first castles that a heist has (seeds 100 to 120, one of which could not be asked), a beam alone was on no way of Fox's in the 11 tried, for they stand where nobody is going; with ledges, 11 of 20 castles have a way for Fox by one, and it is often shorter than on foot. Neither is built in stone yet.
 
 ## From the ask to the words
 

@@ -17,6 +17,7 @@ import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { cameraFor, joinedFrom, squareAt, type Stretch } from '../push/place';
 import type { Way } from '../push/puzzle';
+import { measuredFact } from '../roomFacts';
 
 export interface BargeFloor {
   readonly room: string;
@@ -76,8 +77,14 @@ const WALLS = metres(1.2);
 /** Whether a room is a hall that has the chequered tiles. */
 export const isChequered = ({ storeys: { plan }, workRooms }: Castle, room: Room): boolean => isIndoors(room) && floorOf(room, workRooms, chanceOf(plan.seed)) === 'Chequered tile floor';
 
-/** The floor of a hall, for one of its doorways. It stops now and then, for a page with pictures to draw. */
-export function* findBargeFloor(castle: Castle, level: Level, room: Room, { from, to }: OnTheWay = {}): Generator<void, BargeFloor | undefined> {
+/**
+ * The floor of a hall, for one of its doorways. It stops now and then, for a page with pictures to draw. The barge and the
+ * topple both ask for it, for every round: it is measured once for each room and way.
+ */
+export const findBargeFloor = (castle: Castle, level: Level, room: Room, way: OnTheWay = {}): Generator<void, BargeFloor | undefined> =>
+  measuredFact(castle.storeys, level, room.id, `tiles from ${way.from ?? ''} to ${way.to ?? ''}`, () => measureFloor(castle, level, room, way));
+
+function* measureFloor(castle: Castle, level: Level, room: Room, { from, to }: OnTheWay): Generator<void, BargeFloor | undefined> {
   if (!isChequered(castle, room)) return undefined;
   const { storeys } = castle;
   const own = new Set(room.cells);

@@ -1,46 +1,59 @@
-// The drawing of the long shot put together (#276, docs/LONG_SHOT.md): the lute on its back, seen from straight above,
-// with chalk round the places in its straps, and the skis, the line and the bottle about it as they were carried. When
-// all three are home the crossbow is whole, and Fox slides the umbrella in along the neck as the run's bolt goes back.
-// It reads the run, and changes nothing in it.
+// The drawing of the long shot put together (#276, docs/LONG_SHOT.md), seen from straight over the lute: the lute on its
+// back on a cloth whose corner lifts in the wind, by a lantern's light, with its straps, hook and cradle, and the pieces
+// about it as they were carried. A ski that goes into its strap springs out to its own side; once both are in and the
+// line is on its hook, the line runs from tip to tip as a string; as Dog winds, the skis bend into a bow; and Fox slides
+// the umbrella in along the neck. Mouse's paws come in from the foot with whatever is held. It reads the run and the
+// page's own `Shown`, and changes nothing in either.
 import * as THREE from 'three';
 import { lightByCarried } from '../../../castle/carriedLight';
-import { bottleShape, lineShape, longShotShape, luteOnItsBack, skisSideBySide, umbrellaInStock } from '../../../props/longShot';
-import { band } from '../../../props/lockWorks';
+import { bendOf, bottleInCradle, bottleShape, lineShape, luteFittings, luteOnItsBack, nutOf, oneSkiShape, skiPlace, skiTip, umbrellaInStock } from '../../../props/longShot';
+import { sleeve, smallPaw } from '../../../props/lockWorks';
 import { metres } from '../../../scale';
 import type { MinigameStage } from '../../stage';
-import { CROSSBOW_PIECES, CROSSBOW_SQUARE, LUTE_ON_GRID, type CrossbowPiece } from './puzzle';
-import { outlineOf, type At } from '../cut';
 import type { FitRun } from '../fit';
 import { PICTURE } from '../measures';
+import { CROSSBOW_PIECES, CROSSBOW_SQUARE, LUTE_MIDDLE, type CrossbowPiece } from './puzzle';
 
-export interface CrossbowView { draw(run: FitRun): void; dispose(): void }
+/** What the page has made so besides the run: how far Dog has wound it, from 0 to 1, and how far the umbrella is in. */
+export interface Shown { readonly wound: number; readonly bolt: number; /** Whether the eye is looking through the bottle. */ readonly isThroughGlass?: boolean }
+export interface CrossbowView { draw(run: FitRun, shown: Shown): void; dispose(): void }
 
 /** Where it lies: the middle of the picture on the roof, and the way Mouse faces it, as a yaw. */
 export interface CrossbowPlace { readonly at: { readonly x: number; readonly y: number; readonly z: number }; readonly yaw: number }
 
-/** How far the umbrella slides along the neck as Fox puts it in, in metres; and how high a piece in the paws is, in hands. */
+/** How far the umbrella slides along the neck as Fox puts it in, and how deep the lute's bowl is under its belly, in metres. */
 const SLIDES = 0.9;
-const HELD = 0.2;
-/** How deep the lute's bowl is under its belly, in metres. */
-const BOWL = 0.12;
+export const BOWL = 0.12;
+/** How high a piece in the paws is, in hands; and how long a piece takes to spring to its place, in seconds. */
+const HELD = 0.12;
+const SPRINGS = 0.18;
+/** The cloth's corner that the wind lifts: how high, at most, in hands, and how fast. */
+const WIND = { high: 0.16, pace: 2.3 } as const;
+/** The eye that looks through the bottle, at its neck: metres to the right of the belly's middle, behind it, and over the belly, clear of the cradle's forks. */
+export const GLASS_EYE = { x: 0.075, behind: 0.5, high: 0.17 } as const;
 
-/** Each piece flat on the roof, its middle where its shape's middle is: x right, y up, -z away from Fox. */
-const PROPS: Readonly<Record<CrossbowPiece, () => THREE.BufferGeometry>> = {
-  skis: skisSideBySide,
+/** Metres on the roof for one hand of the picture, so that a square of the puzzle is `CROSSBOW_SQUARE`. */
+export const metresPerHand = (run: Pick<FitRun, 'square'>): number => CROSSBOW_SQUARE / run.square;
+/** The lute's belly's middle in the picture, in hands. */
+export const luteInPicture = ({ corner, square }: Pick<FitRun, 'corner' | 'square'>) => ({ x: corner.x + LUTE_MIDDLE.x * square, y: corner.y + LUTE_MIDDLE.y * square });
+
+/** Each piece loose, flat on the roof, its middle at the origin: x right, y up, -z away from Fox. */
+const LOOSE: Readonly<Record<CrossbowPiece, () => THREE.BufferGeometry>> = {
+  'left ski': () => oneSkiShape().rotateY(Math.PI / 2),
+  'right ski': () => oneSkiShape().rotateY(-Math.PI / 2),
   line: lineShape,
   bottle: () => bottleShape().rotateX(Math.PI / 2).translate(0, metres(0.041), -metres(0.1675)),
 };
-
-/** Metres on the roof for one hand of the picture, so that a square is `CROSSBOW_SQUARE`. */
-export const metresPerHand = (run: Pick<FitRun, 'square'>): number => CROSSBOW_SQUARE / run.square;
+const ease = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 
 export function createCrossbowView(stage: MinigameStage, place: CrossbowPlace, run: FitRun): CrossbowView {
-  const { puzzle: { hollow, pieces }, square, corner } = run;
+  const { puzzle: { pieces } } = run;
   const perHand = metres(metresPerHand(run));
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
   const own = <T extends THREE.Material>(material: T) => { materials.push(material); return material; };
-  const wood = own(lightByCarried(new THREE.MeshLambertMaterial({ vertexColors: true }), stage.carried));
+  const lit = (look: THREE.MeshLambertMaterialParameters) => own(lightByCarried(new THREE.MeshLambertMaterial(look), stage.carried));
+  const wood = lit({ vertexColors: true });
 
   // On the roof, turned the way Mouse faces; the picture in that is in hands, x right, y away and z up.
   const onRoof = new THREE.Group();
@@ -51,75 +64,166 @@ export function createCrossbowView(stage: MinigameStage, place: CrossbowPlace, r
   picture.rotation.x = -Math.PI / 2;
   picture.scale.setScalar(perHand);
   onRoof.add(picture);
-  /** A prop, made in the drawing's units with y up and -z away, put into the picture. */
-  const prop = (geometry: THREE.BufferGeometry, to: THREE.Object3D) => {
+  const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, to: THREE.Object3D) => {
     geometries.push(geometry);
-    const mesh = new THREE.Mesh(geometry, wood);
-    mesh.rotation.x = Math.PI / 2;
-    mesh.scale.setScalar(1 / perHand);
-    mesh.castShadow = true;
-    to.add(mesh);
-    return mesh;
+    const one = new THREE.Mesh(geometry, material);
+    one.castShadow = true;
+    to.add(one);
+    return one;
   };
-  const inHands = ([x, y]: At): At => [corner.x + x * square, corner.y + y * square];
+  /** A group in the picture whose own coordinates are the drawing's units, y up and -z away, as the props are made. */
+  const inUnits = (to: THREE.Object3D) => {
+    const group = new THREE.Group();
+    group.rotation.x = Math.PI / 2;
+    group.scale.setScalar(1 / perHand);
+    to.add(group);
+    return group;
+  };
 
-  // Dog's tarpaulin under it all, so that nothing is lost on the roof.
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(PICTURE.wide * 2 + 0.4, 2.3), own(lightByCarried(new THREE.MeshLambertMaterial({ color: 0x6b6a4a }), stage.carried)));
-  geometries.push(sheet.geometry);
-  sheet.position.z = 0.002;
-  sheet.receiveShadow = true;
-  picture.add(sheet);
+  // The cloth it lies on, filling the picture, its far right corner lifting in the wind.
+  const clothShape = new THREE.PlaneGeometry(PICTURE.wide * 2 + 0.6, 2.6, 28, 14);
+  const flat = Float32Array.from(clothShape.getAttribute('position').array);
+  const cloth = mesh(clothShape, lit({ color: 0x8c8466, side: THREE.DoubleSide }), picture);
+  cloth.position.z = 0.002;
+  cloth.castShadow = false;
+  cloth.receiveShadow = true;
+  const [clothX, clothY] = [PICTURE.wide + 0.3, 1.3];
+  // A lantern's light from beyond the foot of the picture, warm and low.
+  const lantern = new THREE.PointLight(0xffb468, 2.2, metres(5), 1.4);
+  lantern.position.set(-PICTURE.wide * 0.7, -1.2, 0.6);
+  picture.add(lantern);
 
-  // The lute, its belly's middle on its squares, and chalk round each place in its straps.
-  const { belly } = LUTE_ON_GRID;
-  const luteAt = inHands([belly.x + belly.wide / 2, belly.y + belly.high / 2]);
+  // The lute on its back, on its bowl, with its straps, hook and cradle; and in its own frame, what is put on it.
+  const lutePlace = luteInPicture(run);
   const lute = new THREE.Group();
-  // On its back, on the bowl: the belly is so high off the roof.
-  lute.position.set(luteAt[0], luteAt[1], metres(BOWL) / perHand);
+  lute.position.set(lutePlace.x, lutePlace.y, metres(BOWL) / perHand);
   picture.add(lute);
-  const alone = prop(luteOnItsBack(), lute);
-  const whole = new THREE.Group();
-  whole.visible = false;
-  lute.add(whole);
-  prop(longShotShape(0, 3), whole);
-  const umbrella = new THREE.Group();
-  whole.add(umbrella);
-  // Along the neck, where it rests until Dog winds the string back to it.
-  prop(umbrellaInStock(1), umbrella);
-  const chalk = own(new THREE.MeshBasicMaterial({ color: 0xe9e2cf, transparent: true, opacity: 0.8, depthWrite: false }));
-  const chalked = new THREE.Group();
-  picture.add(chalked);
-  for (const line of outlineOf(hollow) ?? []) {
-    const geometry = band(line.map(inHands), 0.018, 0.004);
-    geometries.push(geometry);
-    const mesh = new THREE.Mesh(geometry, chalk);
-    mesh.position.z = 0.004;
-    chalked.add(mesh);
+  const frame = inUnits(lute);
+  mesh(luteOnItsBack(), wood, frame);
+  mesh(luteFittings(), wood, frame);
+
+  /** Where a piece's squares are, in the lute's frame: metres to the right, and behind the belly's middle. */
+  const footprint = (i: number) => {
+    const { home, turned } = pieces[i];
+    const middle = { x: home.x + turned[0].wide / 2, y: home.y + turned[0].high / 2 };
+    return new THREE.Vector3(metres((middle.x - LUTE_MIDDLE.x) * CROSSBOW_SQUARE), 0, metres((LUTE_MIDDLE.y - middle.y) * CROSSBOW_SQUARE));
+  };
+  const skiSide = (name: CrossbowPiece) => (name === 'left ski' ? -1 : 1);
+
+  // Each piece twice: loose in the picture, and at home on the lute.
+  const drawn = CROSSBOW_PIECES.map((name, i) => {
+    const loose = new THREE.Group();
+    picture.add(loose);
+    mesh(LOOSE[name](), wood, inUnits(loose));
+    const home = mesh(name === 'bottle' ? bottleInCradle() : name === 'line' ? lineShape().scale(0.55, 0.55, 0.55) : oneSkiShape(), wood, frame);
+    home.matrixAutoUpdate = false;
+    return { name, loose, home, from: footprint(i), k: 0 };
+  });
+  /** Where each piece is at home, unmoved. */
+  const homeMatrix = (name: CrossbowPiece, bend: number) => {
+    if (name === 'left ski' || name === 'right ski') return skiPlace(skiSide(name), bend);
+    if (name === 'line') return new THREE.Matrix4().makeTranslation(0, metres(0.03), metres(0.72));
+    return new THREE.Matrix4();
+  };
+  const homeMiddle = (name: CrossbowPiece) => {
+    if (name === 'left ski' || name === 'right ski') return new THREE.Vector3().setFromMatrixPosition(skiPlace(skiSide(name)));
+    if (name === 'line') return new THREE.Vector3(0, 0, metres(0.72));
+    return new THREE.Vector3(metres(0.075), 0, metres(0.2875));
+  };
+
+  // The string: two lengths, each a thin rod from a ski's tip to the nut, set afresh each picture.
+  const stringMaterial = lit({ color: 0xd2c098 });
+  const strings = [-1, 1].map(() => {
+    const one = mesh(new THREE.CylinderGeometry(metres(0.0045), metres(0.0045), 1, 4).translate(0, 0.5, 0), stringMaterial, frame);
+    one.visible = false;
+    return one;
+  });
+  const lay = (one: THREE.Mesh, from: THREE.Vector3, to: THREE.Vector3) => {
+    one.position.copy(from);
+    one.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+    one.scale.set(1, from.distanceTo(to), 1);
+  };
+
+  // Looking through the bottle: the bottle itself is not drawn, and its glass rings the view, 0.2 m before the eye at its
+  // neck, so that three quarters of the picture's height is seen through it, tinted a little green.
+  const glassAt = new THREE.Vector3(metres(GLASS_EYE.x), metres(GLASS_EYE.high), metres(GLASS_EYE.behind - 0.2));
+  const inner = metres(0.2 * Math.tan(Math.PI / 6) * 0.75);
+  const ring = mesh(new THREE.RingGeometry(inner, inner * 8, 40), own(new THREE.MeshBasicMaterial({ color: 0x0d2414, side: THREE.DoubleSide, fog: false })), frame);
+  const tint = mesh(new THREE.CircleGeometry(inner, 40), own(new THREE.MeshBasicMaterial({ color: 0x3f8a4c, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false })), frame);
+  for (const one of [ring, tint]) {
+    one.position.copy(glassAt);
+    one.visible = false;
+    one.castShadow = false;
+    one.renderOrder = 10;
   }
 
-  // The pieces, each turning about its own middle.
-  const drawn = pieces.map((_, i) => {
+  // The umbrella, along the neck, to be slid in from behind.
+  const umbrella = mesh(umbrellaInStock(1), wood, frame);
+
+  // Mouse's two paws, in from the foot of the picture, with whatever is held.
+  const { bare, fur } = smallPaw();
+  const pawSize = metres(0.8) / perHand;
+  const paws = [-1, 1].map((side) => {
     const group = new THREE.Group();
     picture.add(group);
-    prop(PROPS[CROSSBOW_PIECES[i]](), group);
+    const inPaw = new THREE.Group();
+    inPaw.scale.set(side * pawSize, pawSize, pawSize);
+    // Fingers a little down on what is held, and the arm back and a little up to the foot of the picture.
+    inPaw.rotation.x = -0.25;
+    group.add(inPaw);
+    mesh(bare, lit({ color: 0xe8b8a8 }), inPaw);
+    mesh(fur, lit({ color: 0xc9a77a }), inPaw);
+    const arm = mesh(sleeve().scale(1, 2, 1), lit({ color: 0xd9a320 }), inPaw);
+    arm.castShadow = false;
     return group;
   });
 
+  let last: number | undefined;
   return {
-    draw(now) {
-      const isWhole = now.homes === pieces.length;
-      alone.visible = !isWhole;
-      whole.visible = isWhole;
-      chalked.visible = !isWhole;
+    draw(now, { wound, bolt, isThroughGlass = false }) {
+      ring.visible = tint.visible = isThroughGlass;
+      const seconds = last === undefined ? 0 : Math.max(0, now.time - last);
+      last = now.time;
+      // The wind in the cloth's corner.
+      const position = clothShape.getAttribute('position') as THREE.BufferAttribute;
+      const gust = 0.5 + 0.5 * Math.sin(now.time * WIND.pace) * Math.sin(now.time * WIND.pace * 0.37 + 1);
+      for (let v = 0; v < position.count; v++) {
+        const [x, y] = [flat[v * 3], flat[v * 3 + 1]];
+        const near = Math.max(0, 1 - Math.hypot(x - clothX, y - clothY) / 0.9);
+        position.setZ(v, near * near * WIND.high * gust);
+      }
+      position.needsUpdate = true;
+
+      const isHome = (i: number) => now.pieces[i].slot !== undefined && !now.pieces[i].isHeld;
+      const skisIn = isHome(0) && isHome(1);
+      const isStrung = skisIn && isHome(2);
+      const bend = isStrung ? bendOf(wound) : 0;
+      let held: { x: number; y: number } | undefined;
       now.pieces.forEach(({ at, turn, short, isHeld }, i) => {
-        const group = drawn[i];
-        group.visible = !isWhole;
-        group.position.set(at.x, at.y, isHeld ? HELD : 0.01);
-        group.rotation.z = (-(turn - short) * Math.PI) / 2;
+        const piece = drawn[i];
+        piece.k = isHome(i) ? Math.min(1, piece.k + seconds / SPRINGS) : 0;
+        piece.loose.visible = piece.k === 0;
+        piece.loose.position.set(at.x, at.y, isHeld ? HELD : 0.01);
+        piece.loose.rotation.z = (-(turn - short) * Math.PI) / 2;
+        if (isHeld) held = at;
+        // At home it springs from over its squares to its place: a ski out to its own side.
+        const { home } = piece;
+        home.visible = piece.k > 0 && !(piece.name === 'line' && isStrung) && !(piece.name === 'bottle' && isThroughGlass);
+        const off = piece.from.clone().sub(homeMiddle(piece.name)).multiplyScalar(1 - ease(piece.k));
+        home.matrix.copy(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(homeMatrix(piece.name, bend)));
       });
-      // Fox slides the umbrella in from behind, along the neck, as the lock's bolt would go back.
-      umbrella.visible = now.bolt > 0;
-      umbrella.position.y = (-(1 - now.bolt) * metres(SLIDES)) / perHand;
+      // Strung, the line runs from tip to tip by the nut, and comes back with the nut as Dog winds.
+      const nut = nutOf(wound);
+      strings.forEach((one, k) => {
+        one.visible = isStrung;
+        if (isStrung) lay(one, skiTip(k === 0 ? -1 : 1, bend), nut);
+      });
+      umbrella.visible = bolt > 0;
+      umbrella.position.z = (1 - ease(bolt)) * metres(SLIDES);
+      paws.forEach((paw, k) => {
+        paw.visible = held !== undefined;
+        if (held) paw.position.set(held.x + (k === 0 ? -0.06 : 0.06), held.y - 0.05, HELD + 0.02);
+      });
     },
     dispose() {
       stage.group.remove(onRoof);
