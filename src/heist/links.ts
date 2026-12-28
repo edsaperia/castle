@@ -443,7 +443,17 @@ export function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<n
 }
 
 /** The round of the beat that a link's scene is put in before, and the hour of the one before that: it is set while that goes on. */
-const justBefore = ({ beats }: Plan, at: number): Pick<Beat, 'round' | 'hour'> => ({ ...(beats[at].round !== undefined && { round: beats[at].round }), hour: beats[at - 1].hour });
+/**
+ * The round and hour of a link's scene put in just before beat `at`. Where that beat opens a round with somebody's way in
+ * (Bat's, which alone may begin a round from somewhere else), the scene is the last of the round before: put first in the
+ * round, it would go on from where the crew gathered, not from where whoever it is stands (goingOn.ts `isGathered`; #498, and
+ * Owlscar 9's ram).
+ */
+function justBefore({ beats }: Pick<Plan, 'beats'>, at: number): Pick<Beat, 'round' | 'hour'> {
+  const opens = beats[at].comesIn !== undefined && (beats[at].round ?? 1) > (beats[at - 1].round ?? 1);
+  const round = opens ? beats[at - 1].round : beats[at].round;
+  return { ...(round !== undefined && { round }), hour: beats[at - 1].hour };
+}
 
 /** The target of a put-in beat: its walk, and its kind's allowance for its round. */
 const targetOf = (kind: string, route: PlanRoute, round: number | undefined) => Math.round(route.length / HEIST.pace + HEIST.allowance[kind] * (round ? ROUNDS[round - 1].allowance : 1));
@@ -778,11 +788,8 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   if (!best) return plan;
   const place = names.get(window.room);
   const there = place ? called(place) : 'the next room';
-  // Bat's scene may be a round's first, which he alone may begin from his way in. Put before it in his round, the opener's
-  // would be that round's first, which goes on from where the crew gathered (goingOn.ts `isGathered`), not from where they
-  // are (#498: Dog went from where she began); so it is the last of the round before.
-  const round = (flier.round ?? 1) > (plan.beats[need - 1].round ?? 1) ? plan.beats[need - 1].round : flier.round;
-  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, { round, hour: flier.hour }, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
+  // Bat's scene may be a round's first: the opener's is then the last of the round before (`justBefore`).
+  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, { ...justBefore(plan, need), hour: flier.hour }, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
   const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };
