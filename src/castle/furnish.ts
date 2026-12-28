@@ -21,6 +21,7 @@ import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
+import { crownHookIn, keptFor } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
@@ -569,8 +570,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return { at: middle, facing: Math.atan2(inwards[1], inwards[0]), wall: `${cell} ${side}` };
   }
 
-  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand. */
+  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand, or whoever sleeps by its crown. */
   function standsIn({ id, purpose }: Room): readonly Footprint[] {
+    const hook = purpose === 'strongroom' ? crownHookIn(storeys) : undefined;
+    if (hook) return [...leavesIn(id), keptFor(hook)];
     const stand = purpose === 'strongroom' ? standIn(storeys) : undefined;
     return stand ? [...leavesIn(id), { at: [stand[0], stand[1]], run: [1, 0], long: STAND_ROOM, wide: STAND_ROOM }] : leavesIn(id);
   }

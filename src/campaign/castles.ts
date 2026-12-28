@@ -79,7 +79,7 @@ export const CASTLES: readonly CampaignCastle[] = [
     // With all the grand things of the page's own recipe that two rings of walls leave space for.
     id: 'foxhall', name: 'Foxhall', setting: 'on a crag, within two rings of walls', hardness: 'hard', isGaolerLight: true,
     jobs: ['Okay. Foxhall. This is the big one.', 'Foxhall. I know the family. We’re not invited.', 'This is Foxhall. Two walls, seven floors, and my cousins.'],
-    recipe: { house: 'swank', watches: 3, loot: 'everyRound', size: 28, grandFeature: 'stairwell', stairwells: 1, greatTowers: 2, magic: 0, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
+    recipe: { house: 'swank', strongroom: 'family', watches: 3, loot: 'everyRound', size: 28, grandFeature: 'stairwell', stairwells: 1, greatTowers: 2, magic: 0, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
     sky: { season: 'autumn', weather: 'storm', time: 'night' },
   },
 ];

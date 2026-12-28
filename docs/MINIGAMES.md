@@ -176,6 +176,8 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **What it needs of a castle:** 1.6 m of bare wall in a room with a ceiling, and 2.8 m of clear floor before it. Castles 1 to 20 all have it at every round. In a castle that is nobody's, or whose house has no guard of its own yet, a plain guard is asleep on his feet with his face to the wall.
 
+**The crown** (#407, [STRONGROOM.md](STRONGROOM.md), *Foxhall's*): the same game with the crown in place of the keys. One of the family is asleep in the vault, and the crown hangs by a gold ring from a hook of steel behind him. Fox holds the ring from the side it has come from, so that neither paw nor arm is ever before the bends still to come; the crown itself hides at most the foot of the next one. If the time runs out, he rolls over and it slides off by itself, so nobody leaves without it. `?castle=foxhall&minigame=paw&round=3&seed=3` tries it by itself. Not in the heist yet.
+
 `wire.ts` bends the hook, `paw.ts` is the run, `place.ts` finds the wall, and `test/helpers/paws.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/paw.ts`).
 
 ## The sweep (`src/minigames/sweep/`)

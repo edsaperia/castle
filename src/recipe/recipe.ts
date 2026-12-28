@@ -60,7 +60,7 @@ export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 
 export type LootChoice = 'chance' | 'everyRound';
 
 /** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
-export const STRONGROOM_OPENERS = ['clock'] as const;
+export const STRONGROOM_OPENERS = ['clock', 'family'] as const;
 export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
 export type StrongroomChoice = 'none' | StrongroomOpener;
 
@@ -147,7 +147,7 @@ export interface CastleRecipe {
   grandFeature: GrandFeature;
   /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
   machine: MachineChoice;
-  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
+  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes, or all four of the crew, where it is the fox's own family's. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
   strongroom: StrongroomChoice;
 }
 
