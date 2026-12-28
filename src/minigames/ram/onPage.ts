@@ -106,7 +106,7 @@ export function stand(laid: LaidRam): Stands {
   const run = startRam(round, seed);
   let view: RamView | undefined;
   let [isOpen, isPlayed, version] = [false, false, 0];
-  const across: readonly ShutWay[] = [{ at: [at.x, -at.z, at.y], out: [out.x, -out.z], half: arch.width / 2, high: arch.top, thick: shut === 'door' ? DOOR.thick : metres(0.5) }];
+  const across: readonly ShutWay[] = [{ at: [at.x, -at.z, at.y], out: [out.x, -out.z], half: arch.width / 2, high: arch.top, thick: shut === 'door' ? DOOR.thick : metres(0.5), wants: 'dog', stuff: shut === 'door' ? 'wood' : 'stone' }];
   const NOTHING: readonly ShutWay[] = [];
   const own: Stands = {
     rooms: [room, ...(beyond === undefined ? [] : [beyond])],
