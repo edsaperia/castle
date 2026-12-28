@@ -69,6 +69,8 @@ export const FOLLOW = {
   moments: 4,
   /** As the player walks, a turn of so much either way is foreseen too, at the walking pace (1.4 m/s) and above. */
   mayTurn: 0.35,
+  /** But only a guess is no reason to come in nearer than this, where the animal is still drawn whole: held in for turns that never came, it was thinned in half of all pictures. */
+  mayTurnNearest: metres(2),
   walking: metres(1.4),
   turning: 1,
   comeIn: Math.exp(-10),
@@ -77,16 +79,16 @@ export const FOLLOW = {
   /** With less time than that takes, so fast; what is left then is a jump, if the line is cut after all: a turn may well stop short of it. */
   comeInHurried: metres(9),
   /** The animal is drawn whole from this far, and thinned out to nothing by this near, so that it never hides what is ahead. */
-  whole: metres(2.2),
-  gone: metres(0.9),
+  whole: metres(1.5),
+  gone: metres(0.8),
   /** The animal as the camera reckons it, an upright cylinder. Where it would hide what is straight ahead, it is thinned
    * out, to `thinnest` where it would hide `thinBy` of it or more, so that it never stands in the way of what the player looks at. */
   figure: { radius: metres(0.25), height: metres(1.75) },
   thinnest: 0.2,
   thinBy: 0.4,
-  /** That begins only as the camera comes in from this far (the usual line is 2.86 m), and is whole by `whole`: on its
-   * usual line, out of doors or in a hall, the animal stands below what is ahead as it always has. */
-  thinFrom: metres(2.6),
+  /** That begins only as the camera comes in from this far, and is whole by `whole`: further off it hides no more of
+   * what is ahead than on the usual line (2.86 m), where it stands below that as it always has. */
+  thinFrom: metres(1.9),
   /** Into the eye and out of it: the share still to go after a second, so that it glides there and does not jump. */
   toEye: Math.exp(-8),
   /** It looks for one when the usual line has less room than this, and goes back once that has `enough`. */
@@ -453,7 +455,7 @@ export function createFollowCamera(whole: Level): FollowCamera {
           // Evenly in, so as to be there when it has to be.
           if (shown !== undefined && own < shown) inTime = Math.min(inTime, shown - (shown - own) * Math.min(1, seconds / time));
         }
-        if (!isCarried && moving > 0) later = Math.min(later, freeShare(level, pivot, swung(moving)), freeShare(level, pivot, swung(-moving)));
+        if (!isCarried && moving > 0) later = Math.min(later, Math.max(Math.min(freeShare(level, pivot, swung(moving)), freeShare(level, pivot, swung(-moving))), FOLLOW.mayTurnNearest / Math.max(length, 1e-9)));
         soon = later - (later - soon) * FOLLOW.comeIn ** seconds;
       }
       lastEye = eye;

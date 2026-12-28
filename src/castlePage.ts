@@ -32,7 +32,8 @@ import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
 import { windingOf, WINDING, type OffAt } from './player/winding';
-import { createFigure, createPlayerFigure, type Figure } from './crew/figure';
+import { drawnBeside } from './crew/crowding';
+import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
@@ -46,7 +47,7 @@ import { metres } from './scale';
 import { createMotion, type Motion } from './crew/motion';
 import { setUpPlayAs } from './crew/playAs';
 import { feelingOfGuards } from './crew/storybook/ofGuards';
-import { EYE_HEIGHT } from './player/measures';
+import { EYE_HEIGHT, FIELD_OF_VIEW } from './player/measures';
 import { placePlayer, type Player } from './player/movement';
 import type { Doing } from './crew/acts';
 import { deviceStore, LIMITS, type ViewKind } from './player/settings';
@@ -296,15 +297,19 @@ const KEY = { inside: 1.1, outside: 1.5, bars: 0.16 } as const;
 /** What whoever does the bonk swings. */
 const club = createClub();
 /** The heist's crew who are not being played, drawn where they wait or where they stopped. */
-const waiting = new Map<string, { figure: Figure; motion: Motion }>();
-function drawOthers(seconds: number, isNobodyIn: boolean) {
+const waiting = new Map<string, { figure: PlayerFigure; motion: Motion; drawn?: number }>();
+/** `seen` is the picture, where whoever only waits is not to stand before it; undefined in a shot, which has them where it wants them. */
+function drawOthers(seconds: number, isNobodyIn: boolean, seen?: View) {
   // Never the one the player is: the fox climbs in though the first beat is somebody else's, and is not at the top yet.
   // A minigame has those of them in it that it needs, where it needs them, and until the picture has cut away from it. By itself, with the player as the one it needs, that is Fox.
   const { playing } = minigames;
   const isSeen = minigames.isPlaying || (playing?.result !== undefined && (!heistPlay.isOn || heistPlay.isCutting));
   const friends = isSeen ? (playing?.friends ?? []).map((one): Friend => (!heistPlay.isOn && one.who === fox.animal.name ? { ...one, who: 'fox' } : one)) : [];
   const others: readonly (Pick<Friend, 'who' | 'at'> & Partial<Friend>)[] = [...friends, ...(heistPlay.isOn && !isNobodyIn ? heistPlay.others() : [])].filter(({ who }, i, all) => who !== fox.animal.name && all.findIndex((one) => one.who === who) === i);
-  for (const [who, { figure }] of waiting) figure.object.visible = others.some((one) => one.who === who);
+  for (const [who, one] of waiting) {
+    one.figure.object.visible = others.some((other) => other.who === who);
+    if (!one.figure.object.visible) one.drawn = undefined;
+  }
   for (const { who, at: own, doing: does } of others) {
     // In a scene that they are in themselves, they are where that has them.
     const cast = scenes.cast?.who === who ? scenes.cast : undefined;
@@ -312,7 +317,7 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
     let one = waiting.get(who);
     if (!one) {
       const animal = animalNamed(who);
-      const figure = createFigure(animal);
+      const figure = createPlayerFigure(animal);
       view?.addFigure(figure.object, figure.material);
       one = { figure, motion: createMotion(at.yaw, () => animal.habits) };
       waiting.set(who, one);
@@ -321,6 +326,9 @@ function drawOthers(seconds: number, isNobodyIn: boolean) {
     one.motion.advance(standing, seconds, at.yaw, cast?.doing ?? does);
     one.figure.place(at.x, at.y, at.z, one.motion.facing, at.y);
     one.figure.apply(one.motion.pose());
+    one.drawn = seen ? drawnBeside(seen, at, (FIELD_OF_VIEW * Math.PI) / 360, canvas.clientWidth / Math.max(1, canvas.clientHeight), does === undefined, walk!.player, one.drawn, seconds) : undefined;
+    one.figure.thin(one.drawn ?? 1);
+    one.figure.object.visible = (one.drawn ?? 1) > 0.02;
   }
 }
 /** How much nearer things look aiming down the sights, and how much they look so now. */
@@ -951,7 +959,7 @@ function walkAndDraw(now: number) {
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
     // While the fox is on the wall, its place inside is empty, and the others are where the flight passes them.
-    drawOthers(shown, isClimbing);
+    drawOthers(shown, isClimbing, scenes.isPlaying || inCut || isClimbing || eye ? undefined : seen);
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
