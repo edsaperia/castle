@@ -8,7 +8,7 @@ import type { Sign } from './signs';
 export interface Carried { x: number; y: number; z: number; turn: number; size: number }
 export interface ThingToTake { kind: ThingKind; at: { x: number; y: number; z: number }; turn?: number; isTaken: boolean; /** It was taken, and has been lost again on the way out. */ isLost?: boolean; carried?: Carried }
 /** A door that a link keeps shut (links.ts), and how far it is open: 0 shut and barred, 1 open. Solid until wholly open. */
-export interface DoorInPlay { readonly door: LinkDoor; share: number; /** Somebody has hold of its bar: it opens no further by itself. */ isHeld?: boolean; /** How far its mouse door is pushed open, from 0 to 1. */ flap?: number }
+export interface DoorInPlay { /** The same door all along; only the beats it is for can come later (lockedUp.ts). */ door: LinkDoor; share: number; /** Somebody has hold of its bar: it opens no further by itself. */ isHeld?: boolean; /** How far its mouse door is pushed open, from 0 to 1. */ flap?: number }
 export interface HeistInPlay { readonly dressed: object; readonly things: readonly ThingToTake[]; readonly signs: readonly Sign[]; readonly doors?: readonly DoorInPlay[] }
 
 let current: HeistInPlay | undefined;

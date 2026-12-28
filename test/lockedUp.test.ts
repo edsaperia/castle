@@ -62,6 +62,18 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
     expect(pathLength(graph, inJail.beat.route.path)).toBeGreaterThanOrEqual(LOCKED.from - 1e-6);
   });
 
+  it('goes round a door that is still barred, if there is a way round it', () => {
+    const { graph } = castle;
+    const ways = [...locked.route.path, ...locked.beat.route.path].filter((id) => graph.kind[id] === 'way');
+    expect(ways.length).toBeGreaterThan(0);
+    for (const one of ways) {
+      const barred = new Set([one]);
+      const other = lockedIn({ ...asked, barred });
+      expect(other).toBeDefined();
+      for (const { path } of [other!.route, other!.beat.route]) if (path.includes(one)) expect(routeTo(graph, path[0], [path.at(-1)!], barred, true)).toBeUndefined();
+    }
+  });
+
   it('cannot be where every cell is full, or nobody is there to come, and is in one that nobody else is in', () => {
     const cells = castle.dressed.dungeon!.places.cells.map((_, i) => i);
     expect(lockedIn({ ...asked, full: new Set(cells) })).toBeUndefined();
@@ -140,12 +152,14 @@ it('whatever tells of a later beat by its number means the same one once the bac
   const beat = (words: string, more: object = {}) => ({ words, who: 'fox', kind: 'walk', route: { path: [], length: 0, through: [] }, ...more });
   const before = {
     beats: [beat('a', { links: [{ kind: 'door', beat: 2 }, { kind: 'key', beat: 0 }] }), beat('b', { game: { name: 'evade', room: 'hall' } }), beat('c')],
+    doors: [{ by: 0, for: 1 }, { by: 1, for: 2 }],
     places: [{ id: 'p1', by: [{ who: 'fox', beat: 0 }, { who: 'fox', beat: 2 }] }],
   } as unknown as Plan;
-  const { beats, places } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
+  const { beats, places, doors } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
   expect(beats.map(({ words }) => words)).toEqual(['a', 'sprung', 'b', 'c']);
   expect(beats[0].links!.map((link) => link.beat)).toEqual([3, 0]);
   expect(places![0].by.map((one) => one.beat)).toEqual([0, 3]);
+  expect(doors!.map((door) => [door.by, door.for])).toEqual([[0, 2], [2, 3]]);
   expect(beats[2].game).toBeUndefined();
   expect(beats[2].route.path).toEqual([7]);
 });

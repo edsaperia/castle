@@ -779,6 +779,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return isBegun;
   }
 
+  /** The links' doors that are still barred, by their places on the graph. */
+  function barredNow(): Map<number, DoorInPlay> {
+    const own = graph;
+    return new Map(!own ? [] : doors.filter(({ share }) => share === 0).flatMap((one) => {
+      const [x, y, z] = one.door.at;
+      const id = own.kind.findIndex((kind, k) => kind === 'way' && own.floor[k] === Math.round(z / 2) + 1 && Math.hypot(own.x[k] - x, own.y[k] - y) < 0.01);
+      return id < 0 ? [] : [[id, one] as const];
+    }));
+  }
+
   /** A door once begun swings on open in every picture, through a change too, for the scene often ends as it is opened. */
   function swingDoors(seconds: number) {
     for (const one of doors) {
@@ -986,7 +996,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       rescue = isNobodyNear ? undefined : yield* seekRescue(own, level, { caught: who, from, to: placesToTake(own, castle!.dungeon?.room, gatePlace(own, castle!.plan.gate), seed), others: each, round, seed });
       // Too late, whoever came is the nearest to the cell as well.
       const others = rescue ? new Map([[rescue.rescuer, each.get(rescue.rescuer)!]]) : each;
-      locked = yield* seekLockedUp({ graph: own, dressed, level, names: names!, marks, caught: who, from, others, round, seed, full: new Set(prisoners.values()), broken, times: HARDNESS[hardness.now].times });
+      locked = yield* seekLockedUp({ graph: own, dressed, level, names: names!, marks, caught: who, from, others, round, seed, full: new Set(prisoners.values()), barred: new Set(barredNow().keys()), broken, times: HARDNESS[hardness.now].times });
     })();
   }
 
@@ -1025,9 +1035,22 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const isLedOff = taken !== undefined;
     const home = taken ? taken.home : spots.get(springer);
     const broken = plan.beats[i];
-    const on = wayOnFrom(broken, beat.friend!.node) ?? broken.route;
+    const barred = barredNow();
+    const on = wayOnFrom(broken, beat.friend!.node, new Set(barred.keys())) ?? broken.route;
     onward = Math.max(0, on.length - (wayOnFrom(broken, from)?.length ?? on.length));
     plan = withBackup(plan, i, beat, on);
+    // The guard has been through with them: a barred door that there is no way round is left open. The rest are for later beats now.
+    for (const id of [...beat.route.path, ...on.path]) {
+      const one = barred.get(id);
+      if (!one) continue;
+      one.share = 1;
+      castle.shut.delete(one.door);
+    }
+    doors.forEach((one, k) => {
+      const isShut = castle!.shut.delete(one.door);
+      one.door = plan!.doors![k];
+      if (isShut) castle!.shut.add(one.door);
+    });
     // Whatever is kept of the beats by their number.
     const moved = (one: number) => (one >= i ? one + 1 : one);
     slips.putIn(i);
@@ -1114,8 +1137,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const from = placeOf(at);
     return from === undefined ? undefined : wayOnFrom(beat, from);
   }
-  function wayOnFrom(beat: Beat, from: number): PlanRoute | undefined {
-    const way = graph ? routeTo(graph, from, [beat.route.path.at(-1)!]) : undefined;
+  function wayOnFrom(beat: Beat, from: number, avoid?: ReadonlySet<number>): PlanRoute | undefined {
+    const way = graph ? routeTo(graph, from, [beat.route.path.at(-1)!], avoid) : undefined;
     return way && { ...way, length: way.length + beat.route.length - pathLength(graph!, beat.route.path) };
   }
 
