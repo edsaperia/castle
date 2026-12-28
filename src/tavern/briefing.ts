@@ -2,7 +2,7 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { CrewName } from '../heist/ask';
-import { CROWNED } from '../heist/crewNames';
+import { CROWNED, NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
 import { LOOT } from '../heist/loot';
@@ -30,15 +30,11 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {
   valley: 'down in its valley', crag: 'up on its crag', coast: 'on the edge of the sea', river: 'with a river running through it', gorge: 'astride its gorge',
 };
-const WALLS: Readonly<Record<FloorPlan['recipe']['curtainWall'], string>> = {
-  square: 'a square wall round it', octagonal: 'an eight-sided wall round it', irregular: 'a crooked wall round it', concentric: 'one wall inside another',
-};
 
 /** What can be said as soon as there is a floor plan: the castle, and what is wanted from it. */
 export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
   return [
-    { words: `Tonight, this castle, ${STANDS[recipe.siteKind]}: ${count(recipe.floors, 'floor')}, and ${WALLS[recipe.curtainWall]}.` },
-    { words: 'Its crown is in the room at the top. By morning it is to be on this table.' },
+    { words: `Tonight, this castle, ${STANDS[recipe.siteKind]}. Its crown is in the room at the top. By morning it is to be on this table.` },
   ];
 }
 
@@ -50,23 +46,30 @@ const WAYS: Readonly<Record<WayIn, string>> = {
   'over the wall': 'You go over the wall', 'by a window': 'You climb, to an open window high up', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
 };
 
+/** Why the dungeon. Two strangers had walked for three minutes and more before they learnt it from a whisper through the bars. */
+export const lockedUp = (who: CrewName): Line => (who === 'fox' ? { words: 'And they have me in the dungeon. I come home too.' } : { words: `And they have ${NAMES[who]} in the dungeon. ${NAMES[who]} comes home too.` });
+
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
-export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, inHand: number): Line[] {
+export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>): Line[] {
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])];
   const crew = order.map((who): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by;
     // It is Fox who tells it.
     const way = (by ? WAYS[by] : 'You walk in at the gate').replace(/^You/, who === 'fox' ? 'I' : 'You');
-    const stops = plan.beats.filter((beat) => beat.who === who).map(({ where, item }) => {
+    // What they are there for; or where they go, if it is only to go there.
+    const all = plan.beats.filter((beat) => beat.who === who);
+    const why = all.filter(({ item, friend }) => item || friend);
+    const stops = (why.length ? why : all).map(({ where, item, friend }) => {
       const place = names.get(where.room);
       const room = place ? called(place) : 'a room';
-      return item ? `${room}, for the ${thingName(item.kind)}` : room;
+      return friend ? `${room}, for ${friend.who === 'fox' ? 'me' : NAMES[friend.who]}` : item ? `${room}, for the ${thingName(item.kind)}` : room;
     });
     if (!stops.length) return { who, words: `${way}, and wait. There may yet be need of ${who === 'fox' ? 'me' : 'you'}.` };
     return { who, words: `${way}. ${capital(stops.join('; then '))}.` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, { words: `About ${count(minutes, 'minute')} for all of it. ${capital(count(inHand, 'second'))} in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.` }];
+  const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
+  return [...(friend ? [lockedUp(friend)] : []), ...crew, { words: `About ${count(minutes, 'minute')}, if all goes well. If the time runs out, the plan is blown.` }];
 }
 
 /**

@@ -83,6 +83,8 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   let last: Flat = run.ring;
   return {
     draw(now, seconds) {
+      // He is gone as it ends, and his hook and its wire with him: they hung in the air of the room for a stranger.
+      own.visible = now.result === undefined;
       time += seconds;
       // The hook, as his breath has it.
       const [a, b] = [now.placed({ x: 0, y: 0 }), now.placed({ x: 1, y: 0 })];

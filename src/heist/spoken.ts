@@ -28,6 +28,30 @@ export function forTheEar(line: string): string {
     .replace(/Off here, on the [^.]*\./, 'Off here.');
 }
 
+/** Stood still for so long, in seconds, whoever plays is given the whole line; and one line stays for at least so long, unless they have gone wrong. */
+export const READS = { after: 0.9, stays: 1.1 } as const;
+/**
+ * A guide's line for the eye of someone on the move: which way, and no more. Two strangers were given a thousand words in
+ * their first three minutes, most of them these lines written anew at each step, and read the first two of each. The whole of
+ * it, with where it leads and the shields and torches to know it by, is for one who stops.
+ */
+export function forTheEye(line: string): string {
+  return line
+    .replace(/^Not that way\. Back through the ([^,.]+?)(?: you came in by)?, [^.]*\./, 'Not that way. Back through the $1.')
+    .replace(/^Off here, on the [^.]*\./, 'Off here.')
+    .replace(/^Nearly there: off at the next landing, on the [^,.]+, by the ([^,.]+?) as you come to it\./, 'Off at the next landing: the $1.')
+    .replace(/^(Up|Down) [^:]+: ([^,.]+ floors?), to the [^.]*\.(?: (The steps begin [^,.]+), and wind [^.]*\.)?/, (_, way: string, far: string, begins?: string) => `${way} ${far}.${begins ? ` ${begins}.` : ''}`)
+    .replace(/^(Keep going (?:up|down)), [^.]*\./, '$1.')
+    .replace(/Just here ahead: the ([^:,.]+), [^.]*\./, 'The $1 straight ahead.')
+    .replace(/Just here (?:ahead )?(on your (?:left|right)): the ([^:,.]+), [^.]*\./, 'The $2 $1.')
+    // Round a corner, only to the corner; what is there is said there.
+    .replace(/^((?:Turn (?:left|right)|Go|Straight on)[^:.]*?)(?:, then [^:.]*)?: the [^.]*\./, '$1.')
+    .replace(/^(The [^:,.]+?)(?:: (?:up|down)|, (?:into|onto|out|up|down|past)) [^.]*\./, '$1.')
+    // And then, once they are through.
+    .replace(/ Then just inside, [^.]*\./, '')
+    .replace(/^((?:The [^.]* (?:ahead|left|right)|Turn|Go|Straight on)[^.]*\.) Look for [^.]*\./, '$1');
+}
+
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
 export const guided = (guiding: Guiding, words: string, height: number): ToSay => ({ words, brief: forTheEar(words), step: stepOf(guiding, height), isWrong: guiding.mood === 'wrong', still: guiding.still });
 

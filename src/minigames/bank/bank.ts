@@ -289,7 +289,7 @@ export function startBank(bank: Bank, level: Level): BankRun {
     get pitch() { return pitch; },
     get camera() { return seen; },
     get showing() { return showing(); },
-    get line() { return flight || showing() !== undefined ? undefined : line; },
+    get line() { return result || flight || showing() !== undefined ? undefined : line; },
     get isOnShield() { return isOnShield; },
     get isHeld() { return isHeld; },
     get flight() { return flight; },

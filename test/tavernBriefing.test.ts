@@ -23,18 +23,25 @@ const PLAN = {
 describe('the briefing', () => {
   it('begins with the castle and the crown, from the floor plan alone', () => {
     expect(theCastle({ recipe: { ...DEFAULT_RECIPE, siteKind: 'crag', floors: 5, curtainWall: 'concentric' } }).map(({ words }) => words)).toEqual([
-      'Tonight, this castle, up on its crag: five floors, and one wall inside another.',
-      'Its crown is in the room at the top. By morning it is to be on this table.',
+      'Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning it is to be on this table.',
     ]);
   });
 
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
-    expect(whoDoesWhat(PLAN, NAMES, 20)).toEqual([
+    expect(whoDoesWhat(PLAN, NAMES)).toEqual([
       { who: 'mouse', words: 'You ride in at the gate, shut up in a chest. A guard room.' },
       { who: 'fox', words: 'I go over the wall. The library, for the book; then the crown room, for the crown.' },
       { who: 'bat', words: 'You fly in, high up, and wait. There may yet be need of you.' },
-      { words: 'About three minutes for all of it. 20 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.' },
+      { words: 'About three minutes, if all goes well. If the time runs out, the plan is blown.' },
     ]);
+  });
+
+  it('says first who is locked up, and only what each of them goes for', () => {
+    const beats = [beat('fox', 'a', 60, 'Book'), beat('fox', 'b', 60), { ...beat('fox', 'd', 60), friend: { who: 'mouse' } }] as Beat[];
+    const lines = whoDoesWhat({ ...PLAN, crew: ['fox'], beats }, new Map([...NAMES, ['d', room('d', 'dungeon')]]));
+    expect(lines[0]).toEqual({ words: 'And they have Mouse in the dungeon. Mouse comes home too.' });
+    // Not the guard room, where there is nothing to be had.
+    expect(lines[1]).toEqual({ who: 'fox', words: 'I go over the wall. The library, for the book; then the dungeon, for Mouse.' });
   });
 
   it('tells of a clock where there is one', () => {
@@ -53,8 +60,8 @@ describe('the briefing', () => {
     });
 
     it('is short enough to read, names no place that has no name, and gives everybody a line', () => {
-      const lines = [...theCastle(dressed.storeys.plan), ...whoDoesWhat(plan, nameRooms(dressed), 30)];
-      expect(lines.length).toBe(3 + plan.crew.length);
+      const lines = [...theCastle(dressed.storeys.plan), ...whoDoesWhat(plan, nameRooms(dressed))];
+      expect(lines.length).toBe(2 + plan.crew.length);
       expect(new Set(lines.map(({ who }) => who)).size).toBe(1 + plan.crew.length);
       for (const { words } of lines) {
         expect(words.length, words).toBeLessThan(170);

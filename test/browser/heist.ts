@@ -90,9 +90,9 @@ await page.evaluate(() => {
 const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
-await page.waitForFunction(() => /\b(into|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
+await page.waitForFunction(() => /\b(door|arch|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
 await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
-assert.match(await page.textContent('#heist .heist-clock') as string, /Beat 1 of \d+: to /);
+assert.match(await page.textContent('#heist .heist-clock') as string, /· To /);
 await picture('heist-1-setting-out');
 // The countdown: on the screen, the first scene's time added as it starts, clear of the cog, the stick and the buttons.
 const face = await (await page.waitForFunction(() => (window as any).faces[0], null, { timeout: 10_000 })).jsonValue() as string;
@@ -341,7 +341,7 @@ for (let i = 0; i < count; i++) {
     const isAtFirst = begins.animal === whose[i + 1] && Math.hypot(begins.x - first.x, begins.z - first.z) < 2.5;
     // Whoever walked on to answer an offer was left where they had walked to, and goes on from there.
     if (!isAtFirst) await isAt(last.get(whose[i + 1])!, whose[i + 1]);
-    await page.waitForFunction((n: number) => document.querySelector('#heist .heist-clock')!.textContent!.includes(`Beat ${n} of`), i + 2, { timeout: 10_000 });
+    await page.waitForFunction((n: number) => (window as any).castleChecks.heist.clock.beat === n - 1, i + 2, { timeout: 10_000 });
     if (pictures) await page.waitForTimeout(600);
     if (i < 4) await picture(`heist-${i + 2}-beat-${i + 2}`);
   }
