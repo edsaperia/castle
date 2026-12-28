@@ -58,6 +58,11 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   face.append(digits, plus, why);
   page.append(face);
   let [faceShown, left] = ['', 0];
+  /** The page knows whether the clock is there by a word of its own, for what has to keep clear of it. */
+  const show = (isShown: boolean) => {
+    face.hidden = !isShown;
+    page.classList.toggle('heist-counts', isShown);
+  };
   let fading: ReturnType<typeof setTimeout> | undefined;
 
   /**
@@ -161,7 +166,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       return fill(`done ${clock.took.length} ${ending ?? ''} ${spare}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(spare), results(), button()]);
     },
     countdown(view) {
-      face.hidden = !view;
+      show(view !== undefined);
       if (!view) return;
       left = view.left;
       const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
@@ -188,7 +193,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       face.classList.toggle('is-low', view.left <= COUNTDOWN.low);
     },
     hide() {
-      face.hidden = true;
+      show(false);
       box.hidden = true;
       shown = '';
       clearTimeout(fading);

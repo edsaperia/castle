@@ -16,20 +16,19 @@ const [TICK, ROUNDS] = [1 / 60, [1, 2, 3] as const];
 type Scene = ReturnType<typeof evading>;
 interface Watched { castle: HeistCastle; watches: readonly Watch[] }
 
-/** Somebody who goes by the way that was found at a time when he is looking, up to a second after they are held up. */
-function caughtIn({ castle }: Watched, watch: Watch): { scene: Scene; view: View } | undefined {
-  for (let late = 1; late < watch.period; late += 1.5) {
-    const scene = evading({ ...castle, snuffed: createSnuffed(), plan: castle.dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0], watch);
-    const { run } = scene;
-    while (!run.result && run.time < watch.period * 2 + late && !((run.heldFor ?? 0) > 1)) scene.tick(TICK, { ...stickFor(run, late), press: false, isHeld: false });
-    if (run.heldFor === undefined) { scene.dispose(); continue; }
-    let view = {} as View;
-    for (let i = 0; i < 30; i++) view = scene.camera(TICK);
-    scene.dispose();
-    return { scene, view };
-  }
-  return undefined;
+/** Somebody who goes by the way that was found so late that he may be looking, up to a second after they are held up. */
+function caughtIn({ castle }: Watched, watch: Watch, late: number): { scene: Scene; view: View } | undefined {
+  const scene = evading({ ...castle, snuffed: createSnuffed(), plan: castle.dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0], watch);
+  const { run } = scene;
+  while (!run.result && run.time < watch.period * 2 + late && !((run.heldFor ?? 0) > 1)) scene.tick(TICK, { ...stickFor(run, late), press: false, isHeld: false });
+  if (run.heldFor === undefined) { scene.dispose(); return undefined; }
+  let view = {} as View;
+  for (let i = 0; i < 30; i++) view = scene.camera(TICK);
+  scene.dispose();
+  return { scene, view };
 }
+/** So late in turn: each has a hook of its own, for one of them takes seconds. Of a longer round than the last of these, the rest is not tried. */
+const LATE = Array.from({ length: 12 }, (_, i) => 1 + 1.5 * i);
 
 let all: readonly Watched[];
 firstHeistInHooks({ what: 'a scene past the guards in two rounds', least: 3, has: (castle, seed): Watched | undefined => {
@@ -39,12 +38,17 @@ firstHeistInHooks({ what: 'a scene past the guards in two rounds', least: 3, has
 
 describe.each([0, 1, 2])('caught, in the castle %i after the first with scenes past the guards', (nth) => {
   const caught: { scene: Scene; view: View }[] = [];
-  for (const which of [0, 1, 2]) beforeAll(() => {
-    const watch = all[nth].watches[which];
-    // Not every scene has him looking just as they come by.
-    const one = watch && caughtIn(all[nth], watch);
-    if (one) caught.push(one);
-  });
+  for (const which of [0, 1, 2]) {
+    let isCaught = false;
+    for (const late of LATE) beforeAll(() => {
+      const watch = all[nth].watches[which];
+      // Not every scene has him looking just as they come by.
+      if (isCaught || !watch || late >= watch.period) return;
+      const one = caughtIn(all[nth], watch, late);
+      if (one) caught.push(one);
+      isCaught = one !== undefined;
+    });
+  }
   it('both of them are in the picture', () => {
     expect(caught.length).toBeGreaterThan(0);
     const isClear = isClearIn(all[nth].castle.level);

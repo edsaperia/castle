@@ -89,6 +89,12 @@ const overlapsOf = (boxes: readonly Box[]) => boxes.flatMap((one, i) => boxes.sl
   return wide > 1 && high > 1 ? [`${one.name} and ${other.name} (${Math.round(wide)} by ${Math.round(high)})`] : [];
 }));
 
+/** Where the words of a minigame stand and by which rules, for whoever reads of a fault that only a slow machine has. */
+const howItIs = () => page.evaluate(() => {
+  const now = document.querySelector<HTMLElement>('#minigame-now')!;
+  const { left, right, top } = now.getBoundingClientRect();
+  return `${innerWidth} wide, body “${document.body.className}”, words from ${Math.round(left)} to ${Math.round(right)} at ${Math.round(top)}, no wider than ${getComputedStyle(now).maxWidth}, “${now.className}”, ${(window as any).castleChecks.minigames.playing?.doing ?? ''}`;
+});
 const faults: string[] = [];
 const left = new Set(asked);
 const visits = [...SEEDS.map((seed, i) => ({ seed: String(seed), address: `try=${STARTS[i % STARTS.length]}&seed=${seed}` })), ...Object.entries(OWN).map(([name, address]) => ({ seed: address, address: `${address}&try=${name}` }))];
@@ -129,6 +135,7 @@ for (const { seed, address } of visits) {
           await page.waitForTimeout(200);
         }
         const found = overlapsOf(await boxesNow(BOXES, isWorst));
+        if (found.length) console.log(`--  ${name}, ${size.name}: ${await howItIs()}`);
         if (found.length) faults.push(`${name}, ${size.name}${isWorst ? ', at its worst' : ''}: ${found.join('; ')}`);
       }
       // As its line fades, which has to stay where it was read until it is gone: slowly, for a machine that draws slowly.
