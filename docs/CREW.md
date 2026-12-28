@@ -10,12 +10,12 @@ Ed, 2026-12-27: "Can you set a builder to make models for a cute mouse, a cute b
 |---|---|---|---|---|
 | Stands (ears) | 1.88 m | 1.20 m | 1.34 m | 1.31 m |
 | Known by | an olive hood with his ears through it, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep hood and a long cloak, flasks across her chest, a lantern at her belt, keys on her tail | ears like plates through a plum hood, a burgundy scarf, a cloak that opens into wings, eyes half shut | black and tan, a scowl, a torn red scarf, bandaged forearms, a great buckle; long body on very short legs |
-| Clothes | teal cape and scarf, dark blue tunic | gold hood and cape with a dark blue hem, dark blue tunic, a belt of picks | purple cloak and short cape, black mask, dark blue tunic, a harness | long quilted coat in brick red, patched, with pockets that don't match, a rolled plan in one, a spade at its hip, a flat cap |
+| Clothes | five outfits each, from rags to banded mail: see *Outfits* | as the fox | as the fox | as the fox |
 | Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
 | A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.72 m |
-| Triangles | 2,995 (the plain fox 2,075) | 2,987 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | 2,997 (the plain dachshund about 2,950) |
+| Triangles, in the leather | 5,869 (the plain fox 2,075) | 5,343 (the plain mouse about 2,800) | 4,604 (the plain bat about 2,750) | 4,669 (the plain dachshund about 2,950) |
 
-The mouse, the bat and the dachshund have big heads and eyes, small bodies and short limbs. None of them carries a weapon, so with the prototypes' crossbow raised they point with a paw.
+The mouse, the bat and the dachshund have bigger heads for their size than the fox. None of them has a crossbow, so with the prototypes' one raised they point with a paw.
 
 ## The parts
 
