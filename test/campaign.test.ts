@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
 import { CASTLES, castleNamed, crewOf, isCalled, learningTimes } from '../src/campaign/castles';
-import { blownCounter } from '../src/campaign/onCastlePage';
+import { seedOf, triesKept } from '../src/campaign/onCastlePage';
 import { createHardness } from '../src/heist/hardness';
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot, farWords } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
@@ -110,7 +110,7 @@ describe('what a heist came to', () => {
 
   it('says why a castle is not won, and of one that is says nothing: its stars are the map’s to tell', () => {
     expect(verdictOn(setOut, end('left early', ['Reliquary']))).toEqual({ isWon: true, stars: 2 });
-    expect(verdictOn(setOut, end('blown')).why).toBe('Leave while there is time, and the castle is won.');
+    expect(verdictOn(setOut, end('blown')).why).toBe('Not this time. Get out before the time runs out, with anything at all, and it’s ours.');
     expect(Object.values(NEXT_STAR).every((words) => words.length < 50)).toBe(true);
   });
 
@@ -290,7 +290,7 @@ describe('where the game is learnt (#161)', () => {
     const hardness = createHardness(undefined, () => learningTimes(mousehold, record.blownIn('mousehold')));
     hardness.set(mousehold.hardness);
     expect(hardness.times).toBeCloseTo(2.7, 9);
-    record.blew('mousehold');
+    record.tried('mousehold', 7, true);
     expect(hardness.times).toBeCloseTo(4.05, 9);
     // Belfry Crag's is its own.
     const elsewhere = createHardness(undefined, () => learningTimes(belfry, record.blownIn('belfry-crag')));
@@ -302,9 +302,13 @@ describe('where the game is learnt (#161)', () => {
     const store = kept({ mousehold: 0 }, { later: 'kept' });
     const record = createRecord(store);
     expect(record.blownIn('mousehold')).toBe(0);
-    record.blew('mousehold');
-    record.blew('mousehold');
+    record.tried('mousehold', 7, true);
+    record.tried('mousehold', 8, false);
+    record.tried('mousehold', 9, true);
     expect(createRecord(store).blownIn('mousehold')).toBe(2);
+    // The last of them, at its seed.
+    expect(createRecord(store).lastAt('mousehold')).toEqual({ seed: 9, isBlown: true });
+    expect(createRecord(store).lastAt('belfry-crag')).toBeUndefined();
     createRecord(store).won('mousehold', 1);
     expect(createRecord(store).blownIn('mousehold')).toBe(2);
     expect(createRecord(store).starsOf('mousehold')).toBe(1);
@@ -313,17 +317,32 @@ describe('where the game is learnt (#161)', () => {
     expect(createRecord(kept({}, { blown: { mousehold: 'two', 'belfry-crag': -1 } })).blownIn('mousehold')).toBe(0);
   });
 
-  it('counts each blown plan once, however often its end is asked of, and none that was not blown', () => {
+  it('keeps each try once, however often its end is asked of, at its seed, blown or not', () => {
     const store = storeOf();
     const record = createRecord(store);
-    const count = blownCounter(record, 'mousehold');
-    const [first, second] = [{}, {}];
-    count(first, true);
-    count(first, true);
-    count(second, false);
-    count(undefined, true);
-    expect(record.blownIn('mousehold')).toBe(1);
-    count(second, true);
-    expect(record.blownIn('mousehold')).toBe(2);
+    const keep = triesKept(record, 'mousehold');
+    const [first, second] = [{ seed: 11 }, { seed: 12 }];
+    keep(first, true);
+    keep(first, true);
+    keep(undefined, true);
+    expect([record.blownIn('mousehold'), record.lastAt('mousehold')]).toEqual([1, { seed: 11, isBlown: true }]);
+    keep(second, false);
+    keep(second, true);
+    expect([record.blownIn('mousehold'), record.lastAt('mousehold')]).toEqual([1, { seed: 12, isBlown: false }]);
+    // What cannot be read is no try.
+    expect(createRecord(kept({}, { last: { mousehold: { seed: 'x', isBlown: true }, 'belfry-crag': { seed: 3 } } })).lastAt('mousehold')).toBeUndefined();
+  });
+
+  it('is the same castle and plan again, at the last try’s seed, until it is won once; and the others are new each time', () => {
+    const store = storeOf();
+    const record = createRecord(store);
+    expect(seedOf(mousehold, record, 41)).toBe(41);
+    record.tried('mousehold', 7, true);
+    expect(seedOf(mousehold, record, 42)).toBe(7);
+    record.tried('belfry-crag', 9, true);
+    expect(seedOf(belfry, record, 43)).toBe(43);
+    // Won once, it is new each time.
+    record.won('mousehold', 1);
+    expect(seedOf(mousehold, record, 44)).toBe(44);
   });
 });

@@ -31,8 +31,9 @@ export function saysNow(run: BargeRun): string | undefined {
 }
 
 export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: boolean }, run: BargeRun): string {
-  if (isHelped) return 'Through, with a little help.';
-  if (run.charges <= run.laid.best.length) return grade === 'well' ? 'Through, in the fewest charges there are.' : 'Through, in the fewest charges, if not the quickest.';
-  if (grade === 'well') return 'Through, and quick about it.';
-  return grade === 'slowly' ? 'Through, in the end.' : 'Through. There is not much left of the room.';
+  // What came of it first: the barricade is down (#161).
+  if (isHelped) return 'The barricade is down, with a little help.';
+  if (run.charges <= run.laid.best.length) return grade === 'well' ? 'The barricade is down, in the fewest charges there are.' : 'The barricade is down, in the fewest charges, if not the quickest.';
+  if (grade === 'well') return 'The barricade is down, and quick about it.';
+  return grade === 'slowly' ? 'The barricade is down, in the end.' : 'The barricade is down. There is not much left of the room.';
 }

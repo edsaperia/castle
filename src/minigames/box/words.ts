@@ -2,7 +2,8 @@
 import type { MinigameResult } from '../frame';
 import type { BoxRun } from './box';
 
-export const INTRO = 'A puzzle box. Somebody didn’t trust locks.';
+/** What is to be done, and what for (#161). */
+export const INTRO = 'A puzzle box: somebody didn’t trust locks. What’s in it comes with us.';
 export const TASK = 'Slide the gold bolt out to the right.';
 
 export function saysNow({ happenings, held, cursor, shown, since }: BoxRun): string | undefined {
@@ -15,8 +16,8 @@ export function saysNow({ happenings, held, cursor, shown, since }: BoxRun): str
 }
 
 export function resultWords({ grade, mistakes }: MinigameResult, slides: number, best: number): string {
-  const many = `${slides} slides`;
-  if (slides <= best) return `Open in ${many}. It can’t be done in fewer.`;
-  if (mistakes > 0) return `Open, with a hint or two. ${best} slides would do it.`;
-  return grade === 'well' ? `Open in ${many}. ${best} would do it.` : `Open at last, in ${many}. ${best} would do it.`;
+  // What came of it, and how well as a second half at most, with no numbers, for each is recorded (#161).
+  if (slides <= best) return 'Open, and what was in it is ours, in as few slides as there are.';
+  if (mistakes > 0) return 'Open, with a hint or two, and what was in it is ours.';
+  return grade === 'well' ? 'Open, and what was in it is ours.' : 'Open at last, and what was in it is ours.';
 }
