@@ -2,13 +2,14 @@
 // and once somebody has set the great spit going he has his back to whoever slips by.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { nameHouse } from '../src/houses';
 import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { hatchOf, isDinnerUp } from '../src/heist/dinner';
+import { cooksNow, hatchOf, isDinnerUp } from '../src/heist/dinner';
 import { dinnerDoes } from '../src/heist/dinnerWords';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
@@ -17,6 +18,7 @@ import { goalOf } from '../src/heist/scenes/goals';
 import { withScenes } from '../src/heist/watches';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
+import { evading } from '../src/minigames/evade/onPage';
 import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
@@ -49,7 +51,7 @@ function plannedIn(dressed: DressedCastle, level: Level): { plan: Plan; graph: N
 }
 const isHis = ({ game }: Beat) => game?.fed !== undefined;
 
-describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mousehold %i', (seed) => {
+describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinner, Mousehold %i', (seed) => {
   let [dressed, level, plan] = [] as unknown as [DressedCastle, Level, Plan];
   beforeAll(() => { dressed = made(seed); }, 60_000);
   beforeAll(() => { level = levelOf(dressed); }, 60_000);
@@ -75,7 +77,9 @@ describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mous
     const { watch } = plan.beats.find(isHis)!.game!;
     const crept = playEvade(startEvade(watch!, level));
     expect([crept.result !== undefined, crept.wentRound, crept.timesCaught]).toEqual([true, false, 0]);
-    expect(walkStraight(startEvade(watch!, level)).happenings.map(({ kind }) => kind)).toContain('unsure');
+    // From eight moments of his round: from a third of them at least.
+    const noticed = Array.from({ length: 8 }, (_, k) => walkStraight(startEvade({ ...watch!, begins: watch!.begins + (k / 8) * watch!.period }, level)).happenings.some(({ kind }) => kind === 'unsure'));
+    expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(3);
   });
 
   it('has his back to whoever walks straight through once he has it, and never turns round', () => {
@@ -84,6 +88,21 @@ describe.each([1, 4, 5, 7, 9, 10, 13])('the guard who waits for his dinner, Mous
     expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. Slip by behind him.']);
     const run = walkStraight(startEvade(fed!, level));
     expect([run.result !== undefined, run.wentRound, run.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);
+  });
+
+  it('has a napkin on both ways, and eats only once he has it', () => {
+    const { watch, fed } = plan.beats.find(isHis)!.game!;
+    nameHouse(dressed.plan.seed, 'crumb');
+    const castle = { dressed, level, plan: dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0];
+    expect([watch!, fed!].map((one) => evading(castle, one).others.map(({ hasNapkin, act }) => [hasNapkin, act?.clip]))).toEqual([[[true, undefined]], [[true, 'habit begins']]]);
+  });
+
+  it('has no table laid across the hatch, but only what stands on its ledge', () => {
+    const { room, at } = hatchOf(dressed)!.part;
+    const { models, pieces } = dressed.furnishings;
+    const tables = pieces.filter((piece) => piece.room === room && models[piece.model].kind === 'Trestle table');
+    // A cell is 1.7 units across, and a table lies along the middle of one.
+    for (const { at: [x, y] } of tables) expect(Math.hypot(x - at.x, y + at.z)).toBeGreaterThan(1);
   });
 });
 
@@ -99,6 +118,13 @@ it('dinner is up once the machine that brings it goes, and not while its flue is
   run.fail('flue', 'shut');
   run.tick(8);
   expect([isDinnerUp([run]), isDinnerUp([])]).toEqual([false, false]);
+});
+
+it('tells of the lever in the kitchen’s beat, and for a moment after it to the same one', () => {
+  const beats = [{ who: 'fox' }, { who: 'fox', dinner: { for: 'fox' } }, { who: 'fox' }, { who: 'fox' }] as Beat[];
+  const at = (beat: number, elapsed: number, state: 'running' | 'done' = 'running', own = beats) => own.indexOf(cooksNow({ beats: own }, { state, beat, elapsed })!);
+  expect([at(0, 1), at(1, 60), at(2, 5), at(2, 9), at(3, 1), at(1, 1, 'done')]).toEqual([-1, 1, 1, -1, -1, -1]);
+  expect(at(2, 5, 'running', [beats[0], { ...beats[1], who: 'mouse' }, beats[2]])).toBe(-1);
 });
 
 it('says who does it for whom', () => {

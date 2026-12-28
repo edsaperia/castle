@@ -1,5 +1,7 @@
 // Mouse's lock as the page plays it: the run on its door, with Mouse before it, an eye that comes in close and goes back
 // as the door swings, and words.
+import { castIn } from '../../play/bolts';
+import { roomBehind } from '../cameras';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Level } from '../../player/level';
 import { metres } from '../../scale';
@@ -29,7 +31,7 @@ export function eyeBehind(locked: LockedDoor, level: Pick<Level, 'cast' | 'neare
     const [dx, dz] = [x + ox * BEHIND.out + oz * BEHIND.side * side - from.x, z + oz * BEHIND.out - ox * BEHIND.side * side - from.z];
     const long = Math.hypot(dx, dz);
     const at = (free: number) => ({ x: from.x + (dx / long) * free, y: from.y, z: from.z + (dz / long) * free, free });
-    let free = Math.min(long, Math.max(0, (level.cast?.(from.x, from.y, from.z, dx / long, 0, dz / long, long + BEHIND.clear)?.distance ?? Infinity) - BEHIND.clear));
+    let free = roomBehind(castIn(level), from, { x: dx / long, y: 0, z: dz / long }, long, BEHIND.clear);
     // Nor right beside a corner that the line only passes.
     for (let { x: ex, z: ez } = at(free); free > 0 && level.nearest(ex, ez, from.y - BEHIND.beside, from.y + BEHIND.beside, BEHIND.beside); { x: ex, z: ez } = at(free)) free = Math.max(0, free - BEHIND.beside / 2);
     return at(free);
