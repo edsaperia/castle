@@ -44,7 +44,7 @@ export function spiralUnder({ pieces }: Pick<Level, 'pieces'>, { x, y, z }: { x:
  */
 const LOOKS: readonly (readonly [faces: number, looks: number])[] = [[0, 0.37], [0.87, 0.6], [1.85, 1], [2.3, 1.5], [Math.PI, Math.PI]];
 /** All of it this near to the middle, and none of it at the reach of the stair, for whoever comes and goes by a door. */
-const WELL = metres(1.65);
+const WELL = metres(2.05);
 /** Facing straight out it stays on the side of the newel that it was on, until they have turned so far past that. */
 const STAYS = 0.25;
 
