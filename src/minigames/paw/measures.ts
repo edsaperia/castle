@@ -10,6 +10,8 @@ export const STANDS = metres(0.62);
 /** So wide is his table. */
 export const TABLE = metres(1.3);
 export const HOOK_UP = metres(0.86);
+/** The crown as it hangs, by the ring over its cross; its middle is so far behind the wire, which it hides none of. */
+export const CROWN_HUNG = { diameter: metres(0.26), height: metres(0.24), link: metres(0.012), behind: metres(0.15) } as const;
 export const CAMERA_UP = metres(1.02);
 /** The hook's wire is so thick, and goes from here to there across the picture. */
 export const WIRE = metres(0.011);

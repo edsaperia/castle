@@ -4,7 +4,8 @@
 // hook and the crown itself meanwhile.
 import { direction, distance, leftOf } from '../architecture/plan';
 import type { Point } from '../grid/grid';
-import { ACROSS, OUT, TABLE } from '../minigames/paw/measures';
+import { CROWN_HUNG, OUT, TABLE } from '../minigames/paw/measures';
+import { bentWire, onWire } from '../minigames/paw/wire';
 import { metres } from '../scale';
 import { away, type Footprint } from './footprint';
 import { FLOOR, HALF_WALL } from './measures';
@@ -58,8 +59,13 @@ function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
 
 /** A place by it: so far out from the wall, and so far to the right of whoever stands behind him. */
 export const byHook = ({ at: [x, y], out: [ox, oy] }: Pick<CrownHook, 'at' | 'out'>, far: number, right = 0): Point => [x + ox * far - oy * right, y + oy * far + ox * right];
-/** Under the crown, on the floor, as it hangs in the hook's first dip; and how high its foot is. */
-export const crownPlace = (own: CrownHook): Point => byHook(own, OUT.hook, ACROSS.from + metres(0.04));
+/** The hook that is crooked for this castle: the hardest round's, which the heist plays there. */
+export const HOOK_ROUND = 3;
+/** Under the crown, on the floor, as it hangs in the hook's first dip, which each castle's has elsewhere; and how high its foot is. */
+export function crownPlace(own: CrownHook, seed: number): Point {
+  const wire = bentWire(HOOK_ROUND, seed);
+  return byHook(own, OUT.hook - CROWN_HUNG.behind, onWire(wire, wire.dips[0]).x);
+}
 export const CROWN_UP = metres(0.54);
 /** What he sits at, with its stool, as the furniture has it: so wide, deep and high. */
 export const COUSINS_TABLE = { wide: TABLE, deep: metres(1), high: metres(0.96) } as const;

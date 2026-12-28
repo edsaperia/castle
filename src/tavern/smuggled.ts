@@ -53,8 +53,8 @@ export const SMUGGLED: Readonly<Partial<Record<TavernName, Readonly<Record<Piece
     skis: { at: [-2.0, 0, -1.3], turn: 0.6 },
     // Under the palm.
     lute: { at: [1.75, 0, -1.3], turn: -0.5 },
-    // In the ice bucket, before Dog's nose.
-    bottle: { at: [0.42, 0.8, -0.3], turn: 0 },
+    // On the cloth by Fox's sleeve, where it is before nobody's face: in the ice bucket it stood before Bat's.
+    bottle: { at: [-0.62, 0.8, 0.26], turn: 0 },
     line: { at: [2.3, 1.5, -1.7], turn: 0, isHung: true },
     umbrella: { at: [-2.35, 0, -0.7], turn: 0.3 },
   },

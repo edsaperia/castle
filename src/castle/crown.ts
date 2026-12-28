@@ -9,7 +9,7 @@ import { HOOK_UP, OUT, PAW, WIRE } from '../minigames/paw/measures';
 import { bentWire, onWire } from '../minigames/paw/wire';
 import { armTo, ARM_UP, CHAIR, chairBack, crookedWire, hangingCrown } from '../props/crookedHook';
 import { AFTER_GLOW, lootMaterial } from './lootGlow';
-import { CROWN_UP, type CrownHook } from './crownHook';
+import { CROWN_UP, HOOK_ROUND, type CrownHook } from './crownHook';
 
 /** Where the great prize is, on its floor; and `hung`, if it hangs from a hook there. */
 export type PrizePlace = readonly [x: number, y: number, z: number, how?: 'hung'];
@@ -51,9 +51,6 @@ export function standingPrize(library: MaterialLibrary, [x, y, z]: PrizePlace, k
   group.position.set(x, z, -y);
   return group;
 }
-
-/** The hook that is crooked for this castle: the hardest round's, which the heist plays there. */
-export const HOOK_ROUND = 3;
 
 /** Foxhall's: hung from a crooked hook that grows out of the chair of whoever sleeps before it. */
 export function hungPrize(library: MaterialLibrary, { at: [x, y], out: [ox, oy], base }: CrownHook, seed: number): THREE.Group {

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { ThingKind } from '../play/carry';
 import { isGreatPrize, THING_SIZES } from '../play/carry';
 
-export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean; /** Where it is in the paws that take it. */ readonly held?: { x: number; y: number; z: number } }
+export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean; /** It hangs before somebody. */ readonly isHung?: boolean; /** Where it is in the paws that take it. */ readonly held?: { x: number; y: number; z: number } }
 
 /** The things themselves are drawn at this order, over their glow, and are solid: whatever glows has to be. */
 export const AFTER_GLOW = 8;
@@ -28,6 +28,8 @@ export function lootMaterial(): THREE.MeshLambertMaterial {
 const MOST = 16;
 /** Seconds for it to go once a thing is taken. */
 const GOES = 0.7;
+/** The share of its halo, close to, that a thing goes without which hangs before somebody. */
+const HUNG = 0.8;
 /** How far the halo reaches from a thing's middle, in grid units: so much for any, and so many times its own size besides. A great prize's goes as far as this at least, further than any other thing's. */
 const REACH = { any: 0.1, own: 1.1, great: 0.376 } as const;
 
@@ -58,7 +60,7 @@ export function createLootGlow(): LootGlow {
   const place = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   /** How high its middle is over its foot, how far it has gone, which breath is its own, and how far its light on what it stands on goes. */
   const own = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
-  const radius = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
+  const radius = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2);
   square.setAttribute('place', place).setAttribute('own', own).setAttribute('radius', radius);
   square.instanceCount = 0;
   const material = new THREE.ShaderMaterial({
@@ -66,7 +68,7 @@ export function createLootGlow(): LootGlow {
     vertexShader: `
       attribute vec4 place;
       attribute vec4 own;
-      attribute float radius;
+      attribute vec2 radius;
       uniform float seconds;
       varying vec2 spot;
       varying vec2 at;
@@ -86,12 +88,14 @@ export function createLootGlow(): LootGlow {
         float far = -middle.z;
         // Stronger across a room, where it is small and has to tell.
         bright *= mix(1.0, 1.6, smoothstep(1.5, 4.0, far));
+        // And faint close to, where there is somebody behind it: on his pale brush it would be brighter than the thing.
+        bright *= mix(1.0 - radius.y, 1.0, smoothstep(1.5, 4.0, far));
         // A glint now and then, and always where it is far off.
         glints = max(pow(0.5 + 0.5 * sin(seconds * 0.9 + phase), 18.0), smoothstep(7.0, 16.0, far) * 0.8);
         // As wide and as high as the thing is, seen from here: from above, what is round shows its depth as height.
         float down = abs(dot((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, normalize(middle.xyz)));
         foot = 1.0;
-        half_ = vec2(radius, own.x * sqrt(max(0.0, 1.0 - down * down)) + radius * down) * ${WITHIN.toFixed(2)};
+        half_ = vec2(radius.x, own.x * sqrt(max(0.0, 1.0 - down * down)) + radius.x * down) * ${WITHIN.toFixed(2)};
         // How far it goes from there: never lost far off, nor all of the picture close to.
         wide = clamp(place.w * (0.94 + 0.06 * breath), ${LEAST.toFixed(3)} * far - min(half_.x, half_.y), ${MOST_OF_VIEW.toFixed(2)} * far) * (1.0 + 1.6 * own.y);
         at = position.xy * (half_ + wide);
@@ -164,7 +168,7 @@ export function createLootGlow(): LootGlow {
       let count = 0;
       things.forEach((thing, i) => {
         // By where it lies, which is the same all through a heist.
-        const { kind, at, isTaken, held } = thing;
+        const { kind, at, isTaken, held, isHung = false } = thing;
         const { x, y, z } = held ?? at;
         if (!isTaken) takenAt.delete(at);
         else if (!takenAt.has(at)) takenAt.set(at, known.has(at) ? seconds : -Infinity);
@@ -174,7 +178,7 @@ export function createLootGlow(): LootGlow {
         const size = THING_SIZES[kind];
         // How far it goes past the thing's outline.
         place.setXYZW(count, x, y, z, reachOf(kind) - Math.max(size.height / 2, size.radius));
-        radius.setX(count, size.radius);
+        radius.setXY(count, size.radius, isHung ? HUNG : 0);
         own.setXYZW(count++, size.height / 2, gone, (i * 0.618034) % 1, held ? 0 : isGreatPrize(kind) ? ON_STAND : reachOf(kind) * 1.4);
       });
       square.instanceCount = count;
