@@ -156,9 +156,20 @@ const hardness = campaign?.hardness ?? createHardness(deviceStore);
 const heistPlay = createHeistPlay(heistMode, element('#controls'), element('#copy-debug'), () => startAgain(), (who, spot) => {
   // Whoever's beat it is, where they are; without a heist, the one the player chose.
   // On the way in, over the wall, the opening has the player, as the fox, whoever's beat is first.
-  fox.become(animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs));
+  const next = animalNamed(who && opening.hasPlayer ? 'fox' : who ?? settings.playAs);
+  // Whoever is next is on their feet, whoever crept before them: a stranger did not know why Bat was so slow (#161).
+  if (next.name !== fox.animal.name) controls.stand();
+  fox.become(next);
   if (spot && !opening.hasPlayer) startWalk(placePlayer(spot.x, spot.y + 0.02, spot.z, spot.yaw));
 }, hardness, minigames);
+/** What the jump button is called while somebody walks: Bat leaps with it, and held on it opens his wings. */
+const jumpButton = element('#jump');
+function nameJump(words: string) {
+  if (jumpButton.dataset.walks === words) return;
+  jumpButton.dataset.walks = words;
+  jumpButton.setAttribute('aria-label', words);
+  if (!minigames.isPlaying) jumpButton.textContent = words;
+}
 /** What can be knocked over on the ways of a heist (src/clatter/). */
 const clatter = createClatterPlay(document.body);
 clatter.onCrash(({ at, carries }) => {
@@ -956,7 +967,9 @@ function walkAndDraw(now: number) {
     // A swipe goes on from what is seen, where the camera looks aside.
     if (!isCutting && left !== 0 && settings.view === 'third' && !minigames.isPlaying && !scenes.isPlaying) walk.look(follow?.takeAside() ?? 0, 0);
     if (!isCutting) walk.look(left, up);
-    const asked = { ...controls.wish(), jump: controls.takeJump() };
+    const hasWings = fox.animal.name === 'bat';
+    nameJump(hasWings ? 'Glide' : 'Jump');
+    const asked = { ...controls.wish(), jump: controls.takeJump(), ...(hasWings && controls.isJumpHeld && { wings: true }) };
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
@@ -1045,7 +1058,7 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? acts.doing;
+    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? (asked.wings && !isInMinigame && !walk.player.standing && walk.player.vy < 0 ? { ...acts.doing, play: 'glide' } : acts.doing);
     // Under the small door in the great ones, or to look in at a mousehole.
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });

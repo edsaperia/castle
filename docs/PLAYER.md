@@ -79,4 +79,5 @@ The cathedral sketch stands on the castle site, which is levelled for it. It has
 ## Known limits
 
 - **Jumping** leaves the ground at 3.13 m/s, which rises half a metre and is 0.64 s in the air: enough to get on to a box 0.6 m high. A head against something stops the rise. A jump pressed in a picture too short for a tick is kept for the next. There is no swimming. Crouching does not make the body any shorter: it collides as a standing one.
+- **Bat's wings** (`Wish.wings`, `GLIDE_FALL`): with the jump button or Space held down, whoever plays Bat comes down no faster than 1 m/s and goes on at his own pace, some 14 m from a storey up. They take him no higher than a jump does. His button says *Glide*, and Fox tells it once, two seconds into his first walk of a heist. His gliding is the movement of his minigames.
 - Moving things (doors, lifts) are not catered for: the level is fixed once built.
