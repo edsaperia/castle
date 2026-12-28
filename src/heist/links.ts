@@ -415,12 +415,12 @@ function insertBeats(plan: Plan, at: number, added: readonly Beat[]): Plan {
 
 /**
  * The way straight on to the end of beat `i` from somewhere else than it was to begin, if nothing on its own way is needed
- * and that is well shorter: not by way of where it was to begin. By rooms that nobody has walked, if it can be.
+ * and that is well shorter: not by way of where it was to begin. Never instead of the wall that Dog has broken. By rooms that nobody has walked, if it can be.
  */
 function straightOn(plan: Plan, graph: NavGraph, i: number, from: number, avoid: ReadonlySet<number>, round: PlanRoute): PlanRoute | undefined {
   const { route, hand, onStairs, game, dinner, water, comesIn, kind } = plan.beats[i];
   const isNeeded = [...(plan.windows ?? []), ...(plan.darks ?? []), ...(plan.rope ? [plan.rope] : [])].some((one) => one.for === i || one.by === i) || plan.places?.some(({ by }) => by.some(({ beat }) => beat === i));
-  if (route.stretches || hand !== undefined || onStairs || game || dinner || water || comesIn || isNeeded || LINK_KINDS.has(kind)) return undefined;
+  if (route.stretches || hand !== undefined || onStairs || game || dinner || water || comesIn || isNeeded || LINK_KINDS.has(kind) || route.path.includes(graph.walled ?? -1)) return undefined;
   const doors = plan.doors ?? [];
   // Nor through a door that is not open yet, nor the room of the great prize.
   const prize = plan.beats.at(-1)!.where.room;
