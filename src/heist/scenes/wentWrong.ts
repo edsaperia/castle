@@ -3,6 +3,8 @@
 // tavern's table, before any of it has happened: so a slip has its other line ready, and a plan that is blown is one that
 // was thought of, and not tried.
 
+/** As the time runs out, for as long as the chase lasts: which way is nobody's to say, for none lets them out. */
+export const RUN = 'Blown! Run!';
 /** Over the picture that has stopped, with a paw on somebody's collar. */
 export const WHY_NOT = '…and that’s why we didn’t try that.';
 /** And then at the table, with a new sheet. */
@@ -29,4 +31,4 @@ export function backupWords(seed: number, nth: number): string | undefined {
 }
 
 /** Every line there is here but `JUST_SO`, which is one of the way home, for whoever records them. */
-export const everyLineWrong = (): string[] => [WHY_NOT, INSTEAD, ...BACKUPS.flat(), ...SIGHS];
+export const everyLineWrong = (): string[] => [RUN, WHY_NOT, INSTEAD, ...BACKUPS.flat(), ...SIGHS];

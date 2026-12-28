@@ -11,6 +11,7 @@
 //   curl -s "localhost:4390/new?heist&castle=goosemere&seed=12&dogs&out=/tmp/a"    a heist, played by script up to Dog's push on
 //     the castle's own cells, which is then the tester's (a few minutes before the first picture)
 //   curl -s "localhost:4390/new?minigame=evade&seed=40&dark&out=/tmp/a"    the same with the lamps of its room put out
+//   curl -s "localhost:4390/new?heist&castle=belfry-crag&seed=2&watch&out=/tmp/a"    the same, up to its first scene past the guards
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { toDogsPush } from '../helpers/toDogsPush.ts';
+import { beginWatch } from '../helpers/toWatch.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const port = Number(process.argv[3] ?? 4390);
@@ -49,10 +51,18 @@ async function begin(own: URLSearchParams): Promise<string> {
   own.delete('dogs');
   const isDark = own.has('dark');
   own.delete('dark');
-  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs ? '&tavern=no&slack=36000' : ''}`);
-  if (isDogs) {
+  const isWatch = own.has('watch');
+  own.delete('watch');
+  // It begins at the beat that has the scene.
+  if (isWatch) own.set('try', 'evade');
+  await page.goto(`http://localhost:${port + 1}/castle/?${own}${isDogs || isWatch ? '&tavern=no&slack=36000' : ''}`);
+  if (isDogs || isWatch) {
     await page.waitForFunction(() => (window as any).castleChecks?.heist.clock && !document.body.classList.contains('making'), null, { timeout: 300_000 });
-    await toDogsPush(page);
+    if (isDogs) await toDogsPush(page);
+    else {
+      await page.waitForFunction(() => { const { heist } = (window as any).castleChecks; return heist.clock.state === 'running' && !heist.isCutting; }, null, { timeout: 120_000 });
+      await beginWatch(page);
+    }
   }
   await page.waitForFunction(() => (window as any).castleChecks?.minigames.playing && !document.body.classList.contains('making'), null, { timeout: 120_000 });
   if (isDark) await page.evaluate(() => {

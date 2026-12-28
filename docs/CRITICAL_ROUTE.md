@@ -68,7 +68,7 @@ In 60 castles of each: Goosemere had its crossing in 60, Bearbridge in 53, Owlsc
 
 In 20 castles of each with its grand feature, two of the crew stop in the feature in 10 of Belfry Crag's, 8 of Houndsmoor's and 5 of Goosemere's, and Goosemere has a room for a crossing besides in all 20. The walks are 361 m before and 337 after, 446 and 445, 664 and 618. Belfry Crag is small and pays for it: it loses three beats in its 20 castles, and in two of them a round has nothing to take.
 
-Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 7 in Owlscar and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
+Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 12 in Owlscar (7 before its stairwell and its climbing tower) and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
 
 ## Known limits
 
@@ -85,6 +85,7 @@ Each of the campaign's castles is to have one thing to be remembered by, with th
 |---|---|---|---|---|
 | `great hall` | Houndsmoor | the great hall, with the salt cellar to take | 15 to 21 cells, two storeys high, or three where a floor is left over it; a `greatHall` like any, so vaulted, furnished and lit as one | 20; two of the crew go through it in 6 |
 | `great tower` | Belfry Crag | the bell tower | three cells by three with a turret at each corner, open from the stop's floor to `towerRise` storeys over the castle's top floor, under a timber ceiling | 20, one of them with a small room in the tower's place; two of the crew in 2 |
+| `great kitchen` | Mousehold | the kitchen, with the silver ewer to take | on the ground floor, one storey high, up to four cells by three (12 cells in 18 castles of 20). It is laid first, and the great hall over it: over two cells of it or more in 18, with a wall that both have in the same 18. What the hall has no place for, or only one that nobody can reach, is on another of the kitchen's tables, and its scene there (4 of 20) | 20 |
 | `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
 | `stairwell` | Owlscar, 3 to 5 storeys; Foxhall, 5 to 7 | nobody: it is on a way | an open stairwell, three cells by three, on the path of one of the crew (`climbOfCrew` in `src/topology/createTopology.ts`) | 20 of each; walked by the beat itself in 19 and 18 |
 
