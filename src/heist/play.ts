@@ -380,7 +380,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** Somebody has been caught in it: how that goes, where the one who has come for them waited, and the guard who has them. */
   let asleep: readonly GuardBody[] = [];
   /** The beat in which the guard on the stairs has been met, and how long he has gone his rounds; whether he is set out, and whether a lift takes the player up past him. */
-  let [metOnStairs, stairTime, isOnStairs, isLifted]: [number | undefined, number, boolean, boolean] = [undefined, 0, false, false];
+  let metOnStairs: number | undefined;
+  /** How long he has gone his round for. */
+  let stairTime = 0;
+  /** Whether he is there now; and whether somebody is being taken up past him. */
+  let isOnStairs = false;
+  let isLifted = false;
   let taken: { caught: CrewName; rescuer: CrewName; /** His way with them. */ route: PlanRoute; rescue?: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
   /** How much further the beat that was broken off is from the jail than from where they were caught. */
   let onward = 0;
