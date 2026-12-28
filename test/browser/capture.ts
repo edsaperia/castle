@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
-import { backupWords } from '../../src/heist/scenes/wentWrong.ts';
+import { backupWords, everyLineWrong } from '../../src/heist/scenes/wentWrong.ts';
 import { openCell } from '../helpers/openCell.ts';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
 
@@ -189,9 +189,11 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   assert.ok(cry >= 0 && (isAlone ? task < 0 : task > cry), `the cry, and then the task: ${JSON.stringify(heard)}`);
   if (!isAlone) assert.deepEqual(heard.slice(cry + 1, task), [`Meanwhile, ${NAMES[rescuer]}…`]);
   assert.equal(thanks > cry, isBonked, JSON.stringify(heard));
-  // Those from before the tap were only not let out. The lines of a cell opened by a lock or on the wing are still to be recorded.
-  // So are Fox's for a slip, which `test/narratorRecordings.test.ts` lists.
-  if (isBonked) assert.deepEqual((await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); })).filter((line: string) => !BACKUPS.includes(line)), []);
+  // Those from before the tap were only not let out.
+  // For now, neither are the lines of a plan gone wrong (#286), which are shown and still to be recorded (#335, in batch 28): this goes as they come.
+  const mute = await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }) as string[];
+  // Nor are those of a cell opened by a lock or on the wing.
+  if (isBonked) assert.deepEqual(mute.filter((line) => !everyLineWrong().includes(line)), []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);
