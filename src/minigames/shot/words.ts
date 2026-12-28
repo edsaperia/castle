@@ -30,6 +30,9 @@ export function whyOf(range: Pick<Range, 'marks'>): string {
   return `${task}: we want ${wants.length > 1 ? `${wants.slice(0, -1).join(', ')}, and ${wants.at(-1)}` : wants[0]}.`;
 }
 
+/** In somebody else's scene (brought.ts). */
+export const BROUGHT = 'Old fox has brought the crossbow.';
+
 const SAID_FOR = 1.6;
 const HIT = { lantern: 'Out it goes.', bell: 'There goes the bell.', rope: 'Down comes the sack.' } as const;
 /** Off by less than this, in radians, is not worth a word. */

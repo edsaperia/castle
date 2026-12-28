@@ -26,7 +26,7 @@ import { byTheCollar, type Collar } from './collar';
 import type { Escape, Escapes } from './escapes';
 import { labelOf } from '../crewNames';
 import type { Answer } from '../offering';
-import type { Asks } from './offerButtons';
+import { canAnswer, type Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { downTheTower, type Tower } from './bellTower';
@@ -185,8 +185,7 @@ const [STEPS, LONGEST] = [0.75, 0.85];
 const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
-/** An offer can be answered as soon as both its ways are drawn; or, where a press hurried them, once they have been there for so long, or the next such press would choose. And the paw inks the one chosen in this, in seconds. */
-const READY_AFTER = 0.45;
+/** The paw inks the one of an offer's ways that is chosen in this, in seconds. */
 const INKING = 1.15;
 /** From one who is away to the next: each of a film's ways in turn. */
 const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
@@ -228,7 +227,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let isToAnswer = false;
   let isHurried = false;
   /** Since when it could be answered, and since when it has been, in seconds of the change that go on while the plan is held. */
-  let [heldFor, inking] = [0, 0];
+  let [heldFor, inking, shownFor] = [0, 0, 0];
   let chose: Answer | undefined;
   let followsAnswer = false;
   let left: FollowView | undefined;
@@ -307,7 +306,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
-    [isToAnswer, isHurried, answered, chose, heldFor, inking] = [false, false, undefined, undefined, 0, 0];
+    [isToAnswer, isHurried, answered, chose, heldFor, inking, shownFor] = [false, false, undefined, undefined, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -504,7 +503,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   }
   const drawnPage = phonePage();
   /** The offer can be answered: both ways are on the plan, and nobody is still pressing to hurry them. */
-  const isReady = () => isToAnswer && !answered && part === 'plan' && heldFor > (isHurried ? READY_AFTER : 0);
+  const isReady = () => isToAnswer && !answered && part === 'plan' && canAnswer({ heldFor, shownFor, isHurried });
   const press = () => { if (change && time > TOO_SOON && !isReady()) skip(); };
   window.addEventListener('pointerdown', press);
   // On the way itself, or its words: by a press that begins and ends there, as on a button.
@@ -610,6 +609,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (isToAnswer) {
         time = Math.min(time, asksAt());
         if (part === 'plan' && time >= asksAt() - 1e-6) heldFor += seconds;
+        if (part === 'plan' && planView.areBothShown) shownFor += seconds;
         planView.readyFor(isReady());
       }
       const now = timeline.at(time);

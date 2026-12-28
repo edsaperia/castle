@@ -6,6 +6,11 @@ import type { Answer } from '../offering';
 /** What leaving keeps, what going on is called (*Go deeper*, or *Try the vault*), what it is for and puts at stake, and the time in hand. */
 export interface Asks { readonly title: string; readonly held: string; readonly next: string; readonly time: string; readonly risk: string }
 
+/** Where a press hurried the drawing, the buttons have to be there for so long, or the next such press would choose; and where nobody did, both of them so long as they stay, though the paw is still at the plan. In seconds. */
+export const READY = { hurried: 0.45, seen: 0.6 } as const;
+/** Whether an offer can be answered: `heldFor` so long after all of it is drawn, `shownFor` so long after both buttons are. A stranger pressed one that stood there in full, and it did nothing (#553). */
+export const canAnswer = ({ heldFor, shownFor, isHurried }: { readonly heldFor: number; readonly shownFor: number; readonly isHurried: boolean }): boolean => (isHurried ? heldFor > READY.hurried : heldFor > 0 || shownFor > READY.seen);
+
 export interface OfferButtons {
   /** Shows them, *Leave* and then *Go deeper* each so strong, as its way is drawn. */
   show(asks: Asks, strengths: readonly number[], ink: string): void;

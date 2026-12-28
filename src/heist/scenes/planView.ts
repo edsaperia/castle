@@ -34,6 +34,8 @@ export interface PlanView {
   wayAt(x: number, y: number): Answer | undefined;
   /** Whether its buttons can be pressed. */
   readyFor(isReady: boolean): void;
+  /** Both of an offer's buttons are drawn as they stay. */
+  readonly areBothShown: boolean;
   /** The lines alone, over the real castle as a view has it, so strong. */
   drawOver(view: View, strength: number): void;
   hide(): void;
@@ -173,6 +175,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   /** Where an offer's words are, once for each showing: they stay while the paw draws. */
   let labels: { readonly wide: number; readonly high: number; readonly all: readonly Placed[] } | undefined;
   let [wide, high, dense] = [1, 1, 1];
+  let areBothShown = false;
   const buttons = createOfferButtons(box, answer);
   let asks: Asks | undefined;
   /** The offer's two ways as last drawn, on the picture. */
@@ -354,7 +357,11 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       pen.strokeText(words, left, (top + foot) / 2);
       pen.fillText(words, left, (top + foot) / 2);
     });
-    if (asks && !chosen) buttons.show(asks, both.map(([, , far]) => Math.min(1, far * 2)), ink);
+    if (asks && !chosen) {
+      const strengths = both.map(([, , far]) => Math.min(1, far * 2));
+      areBothShown = strengths.every((one) => one === 1);
+      buttons.show(asks, strengths, ink);
+    }
   }
   function whereLabels(at: At, all: readonly ToPlace[], pawns: readonly OnSheet[]): Placed[] {
     const { left, right, low, top } = blueprint!.extent;
@@ -621,6 +628,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     get isShown() { return !box.hidden; },
     tall: NEAR,
     show(next, how, asked) {
+      areBothShown = false;
       buttons.hide();
       asks = asked;
       if (blueprint !== next) [outer, floors] = [sketched(next.outline), new Map()];
@@ -680,6 +688,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       if (next && place) token(place, next.who, Math.max(15, Math.min(34, unit * 1.5)), 1, 0);
     },
     readyFor: (isReady) => buttons.readyFor(isReady),
+    get areBothShown() { return areBothShown; },
     wayAt(x, y) {
       if (!asks || !labels || drawn.length < 2) return undefined;
       const far = drawn.map((line, i) => {

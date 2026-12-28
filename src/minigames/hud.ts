@@ -161,7 +161,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       left.style.width = `${Math.round((playing.meter ?? 1) * 100)}%`;
       aim.classList.toggle('shown', playing.aim !== undefined);
       page.classList.toggle('minigame-aims', playing.aim !== undefined);
-      page.classList.toggle('minigame-flies', playing.who !== undefined && !playing.saysLow);
+      page.classList.toggle('minigame-flies', playing.who !== undefined && !playing.saysLow && !playing.aim);
       page.classList.toggle('minigame-by-touch', playing.isByTouch === true);
       if (playing.aim) {
         const { steady, isOn, ready } = playing.aim;

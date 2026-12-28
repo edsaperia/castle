@@ -149,6 +149,14 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 - **As data:** `dinner: { for }` on the kitchen's beat, with a link of the kind `dinner` where one does it for another; and on the hall's beat `game.watch`, the guard hungry, and `game.fed`, the same with his back turned. Which of them is played is settled as the scene begins, by whether the machine goes.
 - **Words:** *"The mouse gets the dinner going, so that I can slip by behind it."*; for himself, *"I get the dinner going, to slip by behind it."* Of Mouse who goes up with it, *"The mouse goes up with the guard’s dinner, so that I can slip by behind him."*
 
+## The bell that does not ring
+
+Belfry Crag's last scene (`src/heist/bellHook.ts`, `src/castle/bellHook.ts`). Two strangers walked up to the jewelled bell and had it, and found the end flat after the keys and the clock (#553). Now it hangs in the middle of the top room, from a crooked hook on an arm from the bar that a bat of the house sleeps on, his face to whoever comes. It is lifted by [the steady paw](MINIGAMES.md), as Foxhall's crown is, by the paw of whoever has that beat: each clink is a small *ting*, he stirs as it comes free, and it never rings. The keys can be Fox's earlier in the same heist, so that the one teaches the other.
+
+- He is one more of the house besides those in the bedchambers, and the only one in the light: the top room has a dozen windows, and no curtains (`isInLight`, `inTheDark`).
+- The hook is one round easier than the crown's (`HOOK_ROUNDS`, `src/castle/crown.ts`).
+- By itself: `?castle=belfry-crag&minigame=paw`.
+
 ## Short walks
 
 With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign but Foxhall has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
