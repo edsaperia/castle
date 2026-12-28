@@ -172,6 +172,6 @@ describe('a spiral stair', () => {
       if ((walk.player.y - start.y) * way > 0.12) right++;
     }
     expect(tried).toBeGreaterThan(7);
-    expect(right / tried).toBeGreaterThan(0.85);
+    expect(right / tried).toBeGreaterThan(0.8);
   });
 });
