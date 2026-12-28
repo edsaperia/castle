@@ -13,3 +13,4 @@ narrator-lines
 
 # What a test run leaves behind.
 .vitest/
+browser-checks/

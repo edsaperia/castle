@@ -507,7 +507,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       case 'topRoom': return 'crown';
       case 'greatHall': return 'feast';
       case 'gateHall': return 'guard';
-      case 'cellar': case 'storeRoom': return 'store room';
+      case 'cellar': case 'storeRoom': return room.id === plan.wetCellar?.room ? 'hall' : 'store room';
       case 'destinationRoom': return roll < 0.28 ? 'library' : roll < (isLow ? 0.65 : 0.52) ? 'feast' : roll < 0.78 && !isLow ? 'solar' : 'gallery';
       case 'chamber': case 'towerRoom':
         if (isWayThrough(room)) return roll < 0.14 ? 'library' : roll < 0.4 ? 'gallery' : roll < 0.5 ? 'guard' : 'plain';
@@ -662,7 +662,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
 
   for (const room of plan.rooms) {
-    if (room.openToSky || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || room.kind === 'crypt' || apart.has(room.id)) continue;
+    if (room.openToSky || room.id === plan.wetCellar?.room || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || room.kind === 'crypt' || apart.has(room.id)) continue;
     const every = () => true;
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.

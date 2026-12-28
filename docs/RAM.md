@@ -55,5 +55,6 @@ One on a phone held upright, two castles each, given only pictures (`test/browse
 
 ## Not yet
 
+- **Nobody before her** may have gone through that doorway, or they would find it shut (`isUsedBefore` in `src/heist/games.ts`): the room that each sets out from counts as well. It did not until a stranger’s Mouse was stopped by a wall in Owlscar 8 that Dog was to break a round later.
 - Guards walk their rounds as if it were open, as they do for all that stands for a game; only a wall that was none of the castle’s doorways they never go through.
 - In *Only walk* no doorway is shut for it: it would shut a way.

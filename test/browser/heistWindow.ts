@@ -2,7 +2,7 @@
 // the size of a phone held sideways:
 //   node test/browser/heistWindow.ts [folder for pictures, or -]
 // Castle 8 of the page's own wishes has it: the window that Bat glides in at is shut, with shutters across it inside,
-// until another of the crew comes up to it from inside, in a scene of their own just before his. CI does not run it; it
+// until another of the crew comes up to it from inside, in a scene of their own just before his. GitHub runs it (docs/CHECKS.md); it
 // needs a global Playwright, as `heist.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { castleWith } from '../helpers/castleWith.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
@@ -34,12 +35,12 @@ const heist = <T>(read: string) => page.evaluate((read: string) => new Function(
 const placeAt = (spot: { x: number; y: number; z: number }, yaw = 0) => page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, yaw), [spot.x, spot.y, spot.z, yaw]);
 const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
 
-await page.goto('http://localhost:4408/castle/?heist&tavern=no&seed=8&time=day&season=summer&weather=clear');
+const seed = await castleWith(page, (seed) => `http://localhost:4408/castle/?heist&tavern=no&seed=${seed}&time=day&season=summer&weather=clear`, [8, 6, 9, 12, 3, 17], 'heist.plan.windows?.length');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.beats.length, null, { timeout: 300_000 });
 const window_ = await heist<{ room: string; by: number; for: number; at: { x: number; y: number; z: number }; out: [number, number]; inside: { x: number; y: number; z: number }; words: string; who: string }>(
   '(heist.plan.windows ?? []).map(({ room, by, for: need, at, out, inside }) => ({ room, by, for: need, at, out, inside, words: heist.plan.beats[by].links.find(({ kind }) => kind === "window").words, who: heist.plan.beats[by].who }))[0]');
-assert.ok(window_, 'castle 8 has a window for Bat, opened from inside');
+assert.ok(window_, `castle ${seed} has a window for Bat, opened from inside`);
 assert.match(window_.words, /^(I open|(Mouse|Dog) opens) a window, so that Bat can come in\.$/);
 const name = (who: string) => (who === 'fox' ? 'Fox' : who === 'dachshund' ? 'Dog' : who[0].toUpperCase() + who.slice(1));
 
