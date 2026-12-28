@@ -57,8 +57,6 @@ export function startStopped(run: Pick<MachineRun, 'machine' | 'movedOf' | 'faul
   let phase: StoppedPhase = 'winds';
   let [since, lasts, seconds, stood, mistakes, times] = [0, 0, 0, 0, 0, 0];
   let [isHeld, hasLaid] = [false, false];
-  /** The button was down from before: it holds nothing till it has been let go. */
-  let isFresh = false;
   let left: StoppedPhase[] = [];
   /** How often he has still to try it before he pushes. */
   let tries = 0;
@@ -107,9 +105,8 @@ export function startStopped(run: Pick<MachineRun, 'machine' | 'movedOf' | 'faul
       if (phase === 'over') return;
       seconds += step;
       since += step;
-      if (!asked.isHeld) isFresh = true;
       const was = isHeld;
-      isHeld = asked.isHeld && isFresh && !isDown();
+      isHeld = asked.isHeld && !isDown();
       if (isHeld !== was && !isDown()) tell(isHeld ? 'holds' : 'lets go');
 
       if (phase === 'whips') { run.pace = WHIPS; stop(undefined); if (since >= lasts) to('runs'); return; }

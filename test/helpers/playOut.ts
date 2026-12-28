@@ -18,6 +18,8 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   }
   // Mouse at the lock of somebody's cell, which a beat with a game of its own on the way has too: left alone, it fills itself in the end.
   if (await page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.friend?.by === 'lock' && (!heist.plan.beats[heist.clock.beat].game?.isRough || /^Fill the lock/.test(minigames.playing.says?.task)) && minigames.playing.run.hitAt === undefined && minigames.playing.run.watch === undefined; })) return;
+  // Fox behind the gaoler, for the keys: with nothing done he rolls over in the end, and they are had all the same.
+  if (await page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.friend?.by === 'paw' && minigames.playing.run.wire !== undefined && Boolean(minigames.pace = 8); })) return keysInTheEnd(page);
   // One of those that are being tried: it waits for the player, so it is left as anybody can who has had enough, by *Leave it*.
   const isRough = await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.isRough === true; });
   if (isRough) return leave(page);
@@ -27,6 +29,11 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   if (await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.name === 'wheel'; })) return walkTheWheel(page);
   const isWatched = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined);
   await (isWatched ? playEvadeOut(page) : playShotOut(page));
+}
+
+async function keysInTheEnd(page: any): Promise<void> {
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 180_000 });
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
 }
 
 async function leave(page: any): Promise<void> {

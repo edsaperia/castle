@@ -12,7 +12,7 @@ import type { ClubKind } from './bonk/view';
 import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'stopped' | 'pipes' | 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'over' | 'brew' | 'tug' | 'sluice' | 'haul' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
+export type Name = 'hoist' | 'stopped' | 'pipes' | 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'over' | 'brew' | 'tug' | 'sluice' | 'haul' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -33,8 +33,13 @@ export interface Body extends Spot { readonly standing: boolean; readonly vy: nu
 /** Words for the player: the first is the task, and `now` is what matters at this moment, if anything does. */
 export interface Says { readonly task: string; readonly now?: string; /** What there is only so much of: "4 bolts". */ readonly left?: string }
 
+/** How the stick and the button are to be used, shown on the page's own. */
+export interface Shows { readonly right: number; readonly up: number; readonly isHeld: boolean }
+
 /** A minigame under way. */
 export interface Playing {
+  /** For as long as it shows how it is played: the page's stick leans so by itself, while no thumb is on it, and its button is pressed or not. */
+  readonly shows?: Shows;
   readonly round: Round;
   /** Which of the crew it takes, by name: one that only the bat can do. Without it, whoever the player is. */
   readonly who?: string;

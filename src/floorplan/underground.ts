@@ -33,8 +33,8 @@ const LEFT_OF_CHAMBER = 3;
 const LEFT_OF_WAY_ROOM = 4;
 /** And of a court that has a house for one: 100 m². */
 const LEFT_OF_COURT = 9;
-/** Where the mill's water stands: so many cells at the foot of its stair, which begins no further than this from the mill's room, in grid units. */
-const WET = { cells: 2, near: 14 } as const;
+/** Where the mill's water stands: so many cells at the foot of its stair, which begins near the mill's room, in grid units, or where there is no space near, no further than the furthest. */
+const WET = { cells: 2, near: 14, furthest: 25 } as const;
 /** The strongroom behind it: a stand, and chests round it. */
 const VAULT = { least: 2, most: 4 } as const;
 /** A sunken hall has at least so many walls to the open, for its high windows. */
@@ -156,7 +156,9 @@ class Digger {
       const shaft = foot && after ? { before, head, foot, after } : undefined;
       return shaft && this.canSinkIn(by, shaft, busy) ? [shaft] : [];
     }));
-    const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
+    const all = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.furthest && this.in(1, head)!.cells.length > 2);
+    // Further off only where there is no space for one near.
+    const [near, off] = [true, false].map((isNear) => all.filter(({ before }) => (far(before) < WET.near) === isNear).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before)));
     const [open, behind] = [true, false].map((isOpen) => inside.filter((shaft) => this.isComeTo(by, shaft, busy) === isOpen));
     // Nor where nobody comes: a chamber can lie behind the top room, with no other way to it from the gate, or a small court be
     // full of the steps up its wall.
@@ -164,7 +166,8 @@ class Digger {
     const walk = onFoot(plan);
     const cellsOf = (kind: RoomKind) => plan.rooms.filter((room) => room.kind === kind).flatMap(({ id }) => walk.cellsOf(id));
     const come = walk.far(cellsOf('gateHall'), new Set([...cellsOf('topRoom'), ...plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map(({ cell }) => `1 ${cell}`))]));
-    const shafts = [...open, ...beside, ...behind].filter(({ before }) => come.has(`1 ${before}`));
+    // Nor from where the works stand.
+    const shafts = [...open, ...near, ...behind, ...off].filter(({ before }) => come.has(`1 ${before}`) && !(own.has(before) && busy.has(before)));
     this.sinksIn = by.id;
     for (const shaft of shafts) {
       const taken = [shaft.head, shaft.foot];
@@ -335,6 +338,7 @@ class Digger {
   /** Whether a stair down could start here. On the ground floor it takes a corner of a chamber, or the whole of a small one, or for a route a stretch of its corridor. */
   private canSink(upper: number, { before, head, foot, after }: Shaft, isRoute = false): boolean {
     const [from, own] = [this.in(upper, before), this.in(upper, head)];
+    if (upper === 1 && this.isBehindOutsideStair(before, head)) return false;
     // Looked at already (`canSinkIn`).
     if (own && own.id === this.sinksIn) return true;
     if (!from || !this.isSquare(head) || !this.isSquare(foot) || ![head, foot, after].every((cell) => this.isFree(upper - 1, cell))) return false;
@@ -374,6 +378,13 @@ class Digger {
   private isByOutsideStair(cell: string): boolean {
     const stairs = new Set(this.plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map((side) => side.cell)));
     return stairs.has(cell) || this.beside.get(cell)!.some(({ id }) => stairs.has(id));
+  }
+
+  /** Whether a stair up a wall of a court stands against the wall between two cells: solid from the ground up, it would shut a door there. */
+  private isBehindOutsideStair(one: string, other: string): boolean {
+    const middleOf = ([[ax, ay], [bx, by]]: Opening['edge']) => [(ax + bx) / 2, (ay + by) / 2];
+    const [x, y] = middleOf(this.edgeOf(one, other));
+    return this.plan.walkways.some(({ kind, sides }) => kind === 'outsideStair' && sides.some(({ edge }) => { const [u, v] = middleOf(edge); return Math.hypot(u - x, v - y) < 1e-3; }));
   }
 
   private isSquare(cell: string): boolean {
@@ -647,7 +658,7 @@ class Digger {
     };
     // Into the corridor itself first.
     for (const cells of [stretch, [...own].filter((cell) => this.in(1, cell)!.kind === 'chamber' && !this.isSunken(cell))]) {
-      const doors = cells.flatMap((cell) => this.beside.get(cell)!.filter(({ id }) => isGood(id)).map(({ id }): [string, string] => [id, cell]));
+      const doors = cells.flatMap((cell) => this.beside.get(cell)!.filter(({ id }) => isGood(id) && !this.isBehindOutsideStair(id, cell)).map(({ id }): [string, string] => [id, cell]));
       if (doors.length > 0) return this.shuffled(doors)[0];
     }
     return undefined;

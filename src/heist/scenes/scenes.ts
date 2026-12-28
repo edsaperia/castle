@@ -26,7 +26,7 @@ import { byTheCollar, type Collar } from './collar';
 import type { Escape, Escapes } from './escapes';
 import { labelOf } from '../crewNames';
 import type { Answer } from '../offering';
-import type { Asks } from './offerButtons';
+import { canAnswer, wayMeant, type Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { downTheTower, type Tower } from './bellTower';
@@ -109,6 +109,8 @@ export interface ScenesPage {
   stops(): void;
   /** The player becomes the next of the crew, unseen under the plan. */
   goOn(): void;
+  /** Whether the next scene's minigame is still being placed: then the plan stays for it, but for no more than `PLACING_WAIT`. */
+  isPlacing?(): boolean;
   /** The picture opens on whoever goes on, and the first of their way is to be told. */
   opens(): void;
   /** The offer is answered. Whether this change goes on: else another begins at once. */
@@ -185,8 +187,9 @@ const [STEPS, LONGEST] = [0.75, 0.85];
 const GREETING = { back: [0.1, 0.9], comes: [0.6, 2], greets: 2.1 } as const;
 /** A press sooner than this is a thumb still walking, in seconds. */
 const TOO_SOON = 1;
-/** An offer can be answered as soon as both its ways are drawn; or, where a press hurried them, once they have been there for so long, or the next such press would choose. And the paw inks the one chosen in this, in seconds. */
-const READY_AFTER = 0.45;
+/** The longest that the plan stays for a minigame still being placed for the scene after it, in seconds (#267). */
+export const PLACING_WAIT = 3;
+/** The paw inks the one of an offer's ways that is chosen in this, in seconds. */
 const INKING = 1.15;
 /** From one who is away to the next: each of a film's ways in turn. */
 const AWAYS: readonly CutKind[] = ['iris', 'wipe', 'straight', 'wipe'];
@@ -227,8 +230,12 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   /** The offer has still to be answered; and whether the change that begins follows on from an answer, with the plan there already. */
   let isToAnswer = false;
   let isHurried = false;
+  /** Which of its buttons has been pressed, if one was before it could be had. */
+  let meant: Answer | undefined;
   /** Since when it could be answered, and since when it has been, in seconds of the change that go on while the plan is held. */
-  let [heldFor, inking] = [0, 0];
+  let [heldFor, inking, shownFor] = [0, 0, 0];
+  /** How long the plan has stayed for a minigame still being placed, in seconds. */
+  let waited = 0;
   let chose: Answer | undefined;
   let followsAnswer = false;
   let left: FollowView | undefined;
@@ -307,7 +314,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     if (collar) page.guard(undefined);
     [collar, before, tower, stake] = [undefined, undefined, undefined, undefined];
     [shots, isHeldAtEnd, index, cast] = [[], false, 0, undefined];
-    [isToAnswer, isHurried, answered, chose, heldFor, inking] = [false, false, undefined, undefined, 0, 0];
+    [isToAnswer, isHurried, answered, chose, meant, heldFor, inking, shownFor, waited] = [false, false, undefined, undefined, undefined, 0, 0, 0, 0];
     planView.hide();
     if (!says.hidden) hush();
     skipWords.hidden = true;
@@ -504,8 +511,13 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   }
   const drawnPage = phonePage();
   /** The offer can be answered: both ways are on the plan, and nobody is still pressing to hurry them. */
-  const isReady = () => isToAnswer && !answered && part === 'plan' && heldFor > (isHurried ? READY_AFTER : 0);
-  const press = () => { if (change && time > TOO_SOON && !isReady()) skip(); };
+  const isReady = () => isToAnswer && !answered && part === 'plan' && canAnswer({ heldFor, shownFor, isHurried });
+  const press = (event?: PointerEvent) => {
+    if (!change || time <= TOO_SOON || isReady()) return;
+    // On a button that can be read already, it is that one that is meant, as soon as it can be had.
+    if (isToAnswer && event) meant = wayMeant(document.elementFromPoint?.(event.clientX, event.clientY)) ?? meant;
+    skip();
+  };
   window.addEventListener('pointerdown', press);
   // On the way itself, or its words: by a press that begins and ends there, as on a button.
   window.addEventListener('click', (event) => {
@@ -610,7 +622,15 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (isToAnswer) {
         time = Math.min(time, asksAt());
         if (part === 'plan' && time >= asksAt() - 1e-6) heldFor += seconds;
+        if (part === 'plan' && planView.areBothShown) shownFor += seconds;
         planView.readyFor(isReady());
+        if (meant && isReady()) answered = meant;
+      }
+      // The plan stays while what is to be played next is still being placed, as it does for Fox's words, but not for long.
+      const planEnds = part === 'plan' ? timeline.startOf(index) + timeline.pieces[index].seconds : Infinity;
+      if (time >= planEnds && waited < PLACING_WAIT && page.isPlacing?.()) {
+        waited += time - Math.max(planEnds, time - seconds);
+        time = planEnds - 1e-3;
       }
       const now = timeline.at(time);
       if (!now) return finish();

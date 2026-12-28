@@ -101,7 +101,7 @@ export const heist = feature({
         const play = heistInPlay(dressed);
         // The crown's would be all there is to see while it is lifted off its hook.
         // It goes with the thing into the paws that lift it, and out as they put it away.
-        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
+        glow.show((play?.things ?? []).filter(({ kind }) => !isGreatPrize(kind) || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isHung: kind === 'Crown' && dressed.crown[3] === 'hung' && !carried, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
@@ -127,7 +127,12 @@ export const heist = feature({
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
         // The great prize is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
         // the prototypes' in the list, so this holds over their putting it back each picture.
-        if (play?.things.some(({ kind, isTaken }) => isGreatPrize(kind) && isTaken) && playStage.prizeOnStand) playStage.prizeOnStand.visible = false;
+        if (play?.things.some(({ kind, isTaken }) => isGreatPrize(kind) && isTaken) && playStage.prizeOnStand) {
+          playStage.prizeOnStand.visible = false;
+          // The bell's hook goes with it: its wire was across the face of whoever has just had it, as they are seen to.
+          const hook = dressed.crown[3] === 'from a bar' && (playStage.prizeOnStand as THREE.Object3D).parent;
+          if (hook) hook.visible = false;
+        }
       },
       dispose() {
         for (const mesh of meshes.values()) {

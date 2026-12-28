@@ -1,5 +1,6 @@
 // How far it is on foot through a floor plan, from its cells alone: through rooms, doors and stairs, and along galleries.
-// For whatever has to know how long a walk is before the castle is dressed.
+// For whatever has to know how long a walk is before the castle is dressed. It knows no stairs up courts' walls, which no way
+// of a heist goes by: a room that is `far` from nothing here may still be reached by one (docs/WALKWAYS.md, *Every room is reached*).
 import { distance } from '../architecture/plan';
 import { planCellsOf } from '../architecture/planCells';
 import type { FloorPlan } from './floorPlan';

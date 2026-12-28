@@ -1,5 +1,5 @@
 // Bearbridge's heist ends in the vault behind the mill's water (docs/STRONGROOM.md, *Bearbridge's, in a heist*): Dog stops the
-// mill first, somebody else goes down for the great prize, and if the sluice was left the mill has been stopped all the same.
+// mill first, somebody else goes down for the great prize, and if her scene there was left the mill has been stopped all the same.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { type DressedCastle } from '../src/castle/dressCastle';
@@ -60,14 +60,14 @@ describe.each([1, 13, 14])('Bearbridge %i', (seed) => {
     const { by, for: goesIn, opener } = vaultOf(plan)!;
     expect([opener, goesIn]).toEqual(['mill', plan.beats.length - 1]);
     expect(by).toBeLessThan(goesIn);
-    expect(plan.beats[by]).toMatchObject({ who: 'dachshund', game: { name: 'sluice', isRough: true, laid: { isBeforeVault: true } } });
-    expect(plan.beats.filter(({ game }) => game?.name === 'sluice')).toHaveLength(1);
+    expect(plan.beats[by]).toMatchObject({ who: 'dachshund', game: { name: seed === 13 ? 'sluice' : 'hoist', isRough: true, laid: { isBeforeVault: true } } });
+    expect(plan.beats.filter(({ game }) => game?.name === 'sluice' || game?.name === 'hoist')).toHaveLength(1);
     expect(goesBehindWater(plan.beats, dressed.plan)).toBe(true);
     expect(goalOf(plan, by, new Map()).does).toBe(STOPS_THE_MILL);
     expect(whoDoesWhat(plan).filter(({ words }) => words === LINES.table)).toHaveLength(1);
   });
 
-  describe('as it is played, the sluice left', () => {
+  describe('as it is played, her scene at the mill left', () => {
     let [mill, strong, heist]: [MachineRun, Strongroom, HeistNow] = [] as never;
     beforeAll(() => {
       mill = startMachine(dressed.machines.find(({ name }) => name === 'mill')!);
