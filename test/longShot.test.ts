@@ -1,3 +1,4 @@
+import { SMUGGLED } from '../src/tavern/smuggled';
 import * as THREE from 'three';
 import { PLAN, TABLE } from '../src/tavern/places';
 import { describe, expect, it } from 'vitest';
@@ -47,25 +48,37 @@ describe('the long shot put together, piece by piece', () => {
   });
 });
 
-describe('the five about the harbour beforehand', () => {
-  it('has all five there, each in a place of its own, on the floor, the table or the wall', async () => {
-    const { SMUGGLED } = await import('../src/tavern/smuggled');
-    const spots = SMUGGLED.harbour!;
+describe.each(Object.entries(SMUGGLED))('the five about the %s beforehand', (_, spots) => {
+  it('has all five there, each in a place of its own, on the floor, or a table, or the wall', () => {
     expect(Object.keys(spots).sort()).toEqual(['bottle', 'line', 'lute', 'skis', 'umbrella']);
     const places = Object.values(spots).map((s) => s.at);
-    // No two within 0.4 m of each other: the nearest pair, lute and umbrella, are √(0.45² + 0.3²) = 0.54 m apart.
+    // No two within 0.4 m of each other: the nearest pair, lute and umbrella in the harbour, are √(0.45² + 0.3²) = 0.54 m apart.
     for (let a = 0; a < places.length; a++)
       for (let b = a + 1; b < places.length; b++)
         expect(Math.hypot(places[a][0] - places[b][0], places[a][2] - places[b][2])).toBeGreaterThan(0.4);
-    // On the floor (0), the table top (0.74), or hung on the wall.
-    for (const s of Object.values(spots)) expect(s.isHung || s.at[1] === 0 || s.at[1] === 0.74).toBe(true);
-    // The bottle is on the table but off the plan, however the sheet is turned: further from the sheet's middle than
-    // its corners (half its diagonal, √(0.47² + 0.33²) = 0.574 m) and its own radius, 0.04 m; nearer the table's middle
-    // than its edge (0.8 m) less that radius.
+    // What leans stands on the floor; the line is hung; and the bottle is on something.
+    for (const piece of ['skis', 'lute', 'umbrella'] as const) expect(spots[piece].at[1]).toBe(0);
+    expect(spots.line.isHung).toBe(true);
+    expect(spots.bottle.at[1]).toBeGreaterThanOrEqual(0.74);
+  });
+  it('has the bottle, if it is on the crew’s table, on that and off the plan', () => {
     const bottle = spots.bottle.at;
+    if (Math.hypot(bottle[0], bottle[2]) > TABLE.radius) return expect(bottle[1]).toBeGreaterThan(1);
+    // However the sheet is turned: further from the sheet's middle than its corners (half its diagonal,
+    // √(0.47² + 0.33²) = 0.574 m) and its own radius, 0.04 m; nearer the table's middle than its edge (0.8 m) less that radius.
     expect(Math.hypot(bottle[0] - PLAN.at[0], bottle[2] - PLAN.at[1])).toBeGreaterThan(Math.hypot(PLAN.wide, PLAN.high) / 2 + 0.04);
     expect(Math.hypot(bottle[0], bottle[2])).toBeLessThan(TABLE.radius - 0.04);
   });
+});
+
+it('no two taverns have a piece of the five in the same place', () => {
+  const all = Object.values(SMUGGLED);
+  expect(all.length).toBeGreaterThanOrEqual(4);
+  for (const piece of ['skis', 'lute', 'bottle', 'line', 'umbrella'] as const)
+    all.forEach((one, i) => all.slice(i + 1).forEach((other) => {
+      const [a, b] = [one[piece].at, other[piece].at];
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), piece).toBeGreaterThan(0.25);
+    }));
 });
 
 describe('the umbrella that opens', () => {

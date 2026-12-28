@@ -2,6 +2,11 @@
 // them on, and whatever works them, sounds them or mends them finds them here.
 import type { MachineRun } from './run';
 
+/** How fast they go beside the clock on the wall: 0 while the page holds everything still, as it does for a playtest. */
+let pace = 1;
+export const setMachinesPace = (to: number): void => { pace = to; };
+export const machinesPace = (): number => pace;
+
 let current: { readonly dressed: object; readonly runs: readonly MachineRun[] } | undefined;
 export const setMachinesInPlay = (dressed: object, runs: readonly MachineRun[] | undefined): void => {
   if (runs) current = { dressed, runs };
