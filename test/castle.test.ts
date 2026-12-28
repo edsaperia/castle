@@ -11,6 +11,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 import { each, facesOf, look, flatGround } from './helpers/castleChecks';
 import { waypointsOf, walkTo, wayUp } from './helpers/walkRoutes';
+import { expectWithin } from './helpers/pace';
 
 /** Whole castles on their land, one on each kind of site. */
 const ON_LAND = ([['valley', 1], ['crag', 2], ['coast', 3]] as const).map(([siteKind, seed]) => createCastle({ ...DEMO_RECIPE, siteKind }, seed));
@@ -289,9 +290,7 @@ describe('making a castle', () => {
   });
 
   it('takes under 5 seconds, land and all [timed]', () => {
-    const start = performance.now();
-    createCastle(DEMO_RECIPE, 11);
-    expect(performance.now() - start).toBeLessThan(5000);
+    expectWithin('a castle, land and all', 5000, () => createCastle(DEMO_RECIPE, 11));
   });
 
   it('goes on to the next seed by itself when one is refused', () => {

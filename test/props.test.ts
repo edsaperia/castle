@@ -5,6 +5,7 @@ import { chandelier, createFlicker, floorCandelabrum, lantern, tableCandelabrum,
 import { banner, lectern, painting, woodenDoor } from '../src/props/furnishings';
 import { projectUVs, propBounds } from '../src/props/parts';
 import { pointedWindow, roseWindow, traceriedWindow } from '../src/props/windows';
+import { expectWithin } from './helpers/pace';
 
 const library = createMaterialLibrary(5);
 
@@ -83,11 +84,7 @@ describe('props', () => {
   });
 
   it('are all built in under 3 seconds, once their materials are made [timed]', () => {
-    const start = performance.now();
-    for (const [, make] of CASES) make(library);
-    const taken = performance.now() - start;
-    console.info(`${CASES.length} props built in ${Math.round(taken)} ms`);
-    expect(taken).toBeLessThan(3000);
+    expectWithin(`${CASES.length} props`, 3000, () => { for (const [, make] of CASES) make(library); });
   });
 });
 

@@ -62,6 +62,10 @@ export type LootChoice = 'chance' | 'everyRound';
 /** Whose loot a castle has (src/heist/loot.ts): a castle of the campaign's own, by its id, or things drawn from all of them. */
 export const HOARDS = ['mixed', 'mousehold', 'belfry-crag', 'houndsmoor', 'goosemere', 'bearbridge', 'owlscar', 'foxhall'] as const;
 export type Hoard = (typeof HOARDS)[number];
+/** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
+export const STRONGROOM_OPENERS = ['clock'] as const;
+export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
+export type StrongroomChoice = 'none' | StrongroomOpener;
 
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */
 export type ButtressChoice = 'none' | 'some' | 'many';
@@ -122,6 +126,8 @@ export interface CastleRecipe {
   rounds: number;
   /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
   frees: Captive | null;
+  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each. The plan is the same whatever it is. */
+  asleep: 'by day' | null;
   /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
   watches: number;
   /** At most so many rooms of a heist where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md). */
@@ -146,6 +152,8 @@ export interface CastleRecipe {
   grandFeature: GrandFeature;
   /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
   machine: MachineChoice;
+  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
+  strongroom: StrongroomChoice;
 }
 
 /** Those who can be locked up: the fox comes for them. */
@@ -186,6 +194,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   criticalRoute: null,
   rounds: 3,
   frees: null,
+  asleep: null,
   watches: 3,
   crossings: 0,
   overlooks: 0,
@@ -198,6 +207,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
+  strongroom: 'none',
 };
 
 type CountProperty = 'size' | 'rounds' | 'watches' | 'crossings' | 'overlooks' | 'shortWalks' | 'ownWays' | 'highBridges' | 'wetCellar' | 'floors' | 'otherDestinationRooms' | 'pathsToTopRoom' | 'greatTowers' | 'towerRise' | 'stairwells' | 'descents' | 'greatArches' | 'scales' | 'magic' | 'cloisters' | 'floorsBelow';
@@ -263,6 +273,7 @@ const CHOICES = {
   hoard: { name: 'hoard', values: HOARDS },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
+  strongroom: { name: 'strongroom', values: ['none', ...STRONGROOM_OPENERS] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
   buttresses: { name: 'buttresses', values: ['none', 'some', 'many'] },
@@ -407,6 +418,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
   if (refusals.length === 0) refusals.push(...sizeRefusals(recipe), ...grandRefusals(recipe), ...channelRefusals(recipe));
   if (recipe.frees !== null && !(CAPTIVES as readonly unknown[]).includes(recipe.frees)) refusals.push(`Whoever is locked up must be "mouse", "bat" or "dachshund", or nobody. This recipe asks for "${String(recipe.frees)}".`);
+  if (recipe.asleep !== null && recipe.asleep !== 'by day') refusals.push(`A house is asleep "by day", or not at all. This recipe asks for "${String(recipe.asleep)}".`);
   refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {

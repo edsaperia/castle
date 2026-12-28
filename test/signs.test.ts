@@ -110,9 +110,9 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
   it('are named in the words for the right way out, which then need no counting', () => {
     let named = 0;
     for (const { route } of plan.beats) {
-      for (const { room, floor, next, way, cameFrom, spot } of turningsOf(signed, route)) {
+      for (const { room, floor, next, way, cameFrom, from } of turningsOf(signed, route)) {
         const sign = signs.find((one) => isAt(one, room, floor, way));
-        const { words, isPlain } = wayOut(signed, { room, floor }, spot, spot.yaw, next, way, cameFrom);
+        const { words, isPlain } = wayOut(signed, { room, floor }, from, next, way, cameFrom);
         const colours = words.match(/by the (\w+) shield/g) ?? [];
         // Back by the way they came is said so.
         if (!sign || words.startsWith('Back ')) { expect(colours, words).toEqual([]); continue; }

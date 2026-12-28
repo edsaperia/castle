@@ -123,7 +123,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const floors = floorsFor(own, asked.ways, topology.floors);
     return own.map(({ id }, i) => [id, floors[i]] as const);
   }));
-  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell')].map(({ id }) => id));
+  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell' || purpose === 'strongroom')].map(({ id }) => id));
   const neighboursOf = (stop: CriticalStop) => {
     const own = asked.stops.filter(({ who }) => who === stop.who);
     const at = own.indexOf(stop);
@@ -149,6 +149,11 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
         found.set(stop.id, plan.rooms.find(({ id }) => id === under.room)!);
         taken.add(under.room);
       }
+      continue;
+    }
+    if (stop.purpose === 'strongroom') {
+      // A castle with none has what would be in it where every other has: in its top room.
+      found.set(stop.id, plan.rooms.find(({ id }) => id === plan.strongroom?.room) ?? topRoom);
       continue;
     }
     if (stop.purpose === 'dungeon') {
@@ -304,9 +309,9 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const lacking = without.length ? { without } : {};
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
-    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon is
-    // wherever the castle has it.
-    const isJail = [way.from, way.to].some((id) => asked.stops.find((stop) => stop.id === id)!.purpose === 'dungeon');
+    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon or
+    // a strongroom is wherever the castle has it.
+    const isJail = [way.from, way.to].some((id) => ['dungeon', 'strongroom'].includes(asked.stops.find((stop) => stop.id === id)!.purpose));
     if (!isJail && !['over the wall', 'underneath'].includes(asked.stops.find(({ id }) => id === way.from)!.wayIn ?? '') && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
       // Whoever goes on by a passage is told of it, and not of a door.
