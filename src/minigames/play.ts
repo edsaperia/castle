@@ -304,6 +304,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       playing = castle && laid(castle);
       [told, isHeld] = [done, true];
       beginAfresh();
+      // The picture it is cut to is drawn before any time passes in it: without this, whoever a guard has by the scruff hung there by himself.
+      if (isSeen && playing) drawGuards(playing.others);
     },
     get isHeld() { return isHeld; },
     set isHeld(next) {
@@ -340,7 +342,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
-      if (!asked) hud.tell(own.verdict ?? '');
+      if (!asked) { if (own.verdict) hud.tell(own.verdict); }
       else card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
     },
     get doing() { return guarded(() => playing?.body.doing, undefined) ?? {}; },

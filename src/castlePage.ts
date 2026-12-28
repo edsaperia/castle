@@ -313,6 +313,7 @@ const scenes = createScenes({
     sounds.quiet();
   },
   goOn: () => heistPlay.goOn(),
+  isPlacing: () => heistPlay.isPlacing,
   answer: (way) => heistPlay.answer(way),
   opens: () => heistPlay.opens(),
   over(isEnd) {
@@ -1010,7 +1011,7 @@ function walkAndDraw(now: number) {
     const isKeyInPaws = heistPlay.keys.some(({ toBelt }) => toBelt !== undefined);
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     atRest.look();
-    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0);
+    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0, opening.stage === 'air');
     const tookThing = heistPlay.taken.length > hadTaken;
     const took = tookThing || (!isKeyInPaws && heistPlay.keys.some(({ toBelt }) => toBelt !== undefined));
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
@@ -1046,6 +1047,11 @@ function walkAndDraw(now: number) {
     // that began and ended with no word of how it went), which its page shows the while.
     if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.told ?? minigames.playing?.intro));
     if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
+    // Back from one that another of them was needed for, to whoever's scene it is: a cut, as that one was.
+    if (!isInMinigame && lastGame?.who && heistPlay.isOn && !opening.hasPlayer && heistPlay.playing && heistPlay.playing !== fox.animal.name) {
+      fox.become(animalNamed(heistPlay.playing));
+      minigames.cutAway();
+    }
     lastGame = isInMinigame ? minigames.playing : undefined;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();

@@ -38,7 +38,7 @@ export function linesOfCastle(seed: number): string[] {
       const doors = [segments[at - 1]?.door, segment.door].filter((door) => door !== undefined);
       const say = (own: readonly Segment[], k: number, state: { cameFrom?: string; isWrong?: boolean; still?: number }, height: number) => {
         // From where a beat or a landing has them, whichever way they face; and from the door they come in by, one way.
-        const froms = [...some.flatMap(({ x, y }) => TURNS.flatMap((facing) => (['start', 'off'] as const).map((as): From => ({ x, y, facing, as })))), ...doors.map((door) => comingIn(guide, segment.room, segment.out, door))];
+        const froms = [...some.flatMap(({ x, y }) => TURNS.flatMap((facing): From[] => [{ x, y, facing }, { x, y, facing, isOff: true }])), ...doors.map((door) => comingIn(guide, segment.room, segment.out, door))];
         for (const from of froms) lines.add(lineFor(guide, { segments: own, at: k, from, isWrong: false, still: 0, visits: {}, ...state }, { room: segment.room, floor: Math.round(height / 2) + 1, x: from.x, y: from.y, yaw: from.facing, height }, act).words);
       };
       const ground = (segment.out - 1) * 2;

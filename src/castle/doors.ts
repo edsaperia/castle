@@ -130,6 +130,8 @@ const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, Lantern: 0.08, 
  * How far out from the wall its hinges may be, beyond the moulding: more where a shaft's base is in the way, or for a leaf to lie
  * back in front of a whole shaft. */
 const STAND_OFFS = [0, 0.04, 0.1];
+/** A way is looked for from another no further off than this. */
+const IN_SIGHT = 9;
 /** How far a leaf may be swung past straight in: as far as there is room for. */
 const LEANS = [90, 65, 50, 40, 30, 20, 12, 6, 0].map((degrees) => (degrees * Math.PI) / 180);
 
@@ -350,8 +352,45 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     });
   }
 
+  /** A doorway as a room's other ways see it: the lines to its middle that nothing of the room's own walls stops, worked out once. */
+  const sights = new Map<string, Footprint[]>();
+  function sightsOf(floor: number, room: Filling, edge: readonly [Point, Point]): Footprint[] {
+    if (!isRoom(room)) return [];
+    const to = middleOf(edge);
+    const key = `${floor} ${room.id} ${to}`;
+    let lines = sights.get(key);
+    if (!lines) {
+      const isIn = (cell: string) => storeys.at(floor, cell) === room;
+      const others = [...plan.openings.filter((one) => one.floor === floor && one.kind !== 'open' && one.between.filter(isIn).length === 1), ...plan.gates.filter((one) => one.floor === floor && isIn(one.cell))];
+      lines = others.flatMap((other) => {
+        const from = middleOf(other.edge);
+        const far = distance(from, to);
+        if (far < 0.5 || far > IN_SIGHT) return [];
+        const at = (t: number): Point => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        for (let d = 0.4; d < far - 0.4; d += 0.25) if (!isIn(storeys.cellAt(...at(d / far))!)) return [];
+        return [strip(at(0.15 / far), at(1 - 0.05 / far), 0.01)];
+      });
+      sights.set(key, lines);
+    }
+    return lines;
+  }
+  /** Whether a leaf that stands open there would hide its own doorway from another way: a player walked past a door twice for its own open leaf (#414). */
+  const hides = (leaves: readonly Footprint[], floor: number, room: Filling, edge: readonly [Point, Point]) =>
+    sightsOf(floor, room, edge).some((line) => leaves.some((leaf) => overlaps(leaf, line)));
+
+  /** The open sides between a room's own cells. */
+  const openSides = new Map<string, Footprint[]>();
+  /** Whether a leaf stands across one of them, where one would have less room to go by: it is not swung out so to be seen by. */
+  function isAcross(leaf: Footprint, floor: number, room: Filling): boolean {
+    if (!isRoom(room)) return false;
+    const key = `${floor} ${room.id}`;
+    let sides = openSides.get(key);
+    if (!sides) openSides.set(key, sides = plan.openings.filter((one) => one.floor === floor && one.kind === 'open' && storeys.at(floor, one.between[0]) === room).map(({ edge: [p, q] }) => strip(p, q, 0.01)));
+    return sides.some((side) => overlaps(leaf, side));
+  }
+
   /** Hangs a style's leaves on one side of a way, as far back as they will go. Not at all, if there is no room for them. */
-  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number] } = {}): boolean {
+  function hang(style: DoorStyle, floor: number, id: string, edge: readonly [Point, Point], name: string, { across, fixed, isSeen = false }: { across?: { side: Side; way: ArchedWay }; fixed?: readonly [lean: number, off: number]; isSeen?: boolean } = {}): boolean {
     const room = storeys.at(floor, id);
     const found = across ?? sideOf(floor, id, edge);
     if (!found) return false;
@@ -397,6 +436,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     for (const [isWide, lean, off] of (hasQuiet ? [true, false] : [true]).flatMap((first) => LEANS.flatMap((one) => STAND_OFFS.map((other) => [first, one, other] as const)))) {
       for (const hands of choices) {
         const leaves = hands.map((hand) => stand(hand, lean, off));
+        if (isSeen && (hides(leaves.map(({ leaf }) => leaf), floor, room, edge) || (lean < LEANS[0] && leaves.some(({ leaf }) => isAcross(leaf, floor, room))))) continue;
         if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
         for (const { hand, middle, front, leaf, open } of leaves) {
           // The right one of two has it, as it has the wicket.
@@ -482,7 +522,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const isSmall = [a, b].some((room) => isPlain(room) && room.cells.length <= 2);
     const styles: DoorStyle[] = isIron ? [isWide ? IRON_DOUBLE : IRON_SINGLE] : !isWide ? [grand ? GRAND_SINGLE : SINGLE]
       : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
-    if (order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
+    // So that the way itself is seen from the others there, if it can be: swung to the other side, or into the other room.
+    if ([true, false].some((isSeen) => order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name, { isSeen }))))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
   }
   // Tall gates across courts, well apart, wherever there is room for them to stand open.
   const crossed: Narrows[] = [];

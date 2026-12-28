@@ -12,6 +12,7 @@ export const NAMED = [
   { name: 'tug', label: 'The tug', words: 'The dog and a guard on the chain of a portcullis: dig in while he pulls, heave while he rests, and know when to let go.' },
   { name: 'ram', label: 'The ram', words: 'A doorway walled up, or a door that sticks: the dog knocks, winds up just so far, and makes a way for everybody.' },
   { name: 'sluice', label: 'The sluice', words: 'The dog and a river on the two ends of a chain: haul the mill’s sluice off its catch, and let it drop.' },
+  { name: 'hoist', label: 'The guard and the hoist', words: 'The dog stops the mill, and the guard who hangs on its rope to see why goes up with it.' },
   { name: 'haul', label: 'The vault', words: 'The dog and the great door of a vault, on the two ends of a chain: dig in as it swings to, heave as it hangs, and let go.' },
   { name: 'tray', label: 'The tray', words: 'The dog, a shield, the loot, and every stair between her and the way out.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },

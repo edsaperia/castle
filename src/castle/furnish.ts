@@ -49,12 +49,12 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | 'Stone beast' | NicheThing;
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | NicheThing;
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
   'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Altarpiece', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
-  'Stone beast', 'Niche candle', 'Oil lamp', 'Carved head', 'Jug',
+  'Niche candle', 'Oil lamp', 'Carved head', 'Jug',
   ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind) && !isFlat(kind)),
 ]);
 
@@ -99,7 +99,7 @@ export interface Model {
 const SMALL_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed']);
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
-const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner', 'Stone beast']);
+const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner']);
 
 /** What tells one model from another. */
 export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): string =>
@@ -1012,7 +1012,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     add({ kind: 'Stair runner', width: 1, length: 1, version: 0, stair: { octagon, landing: 0 } }, room, [...cell.centre, baseOf(bottom.floor)], turn);
   }
   // In each niche of a spiral stair, one thing (#213): mostly a candle or an oil lamp, which light the steps before them,
-  // else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
+  // else a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
   // and the shield is in at most one of any four.
   const inNiches = new Map<string, NicheKind[]>();
   const inTurns = new Map<string, NicheKind[]>();
@@ -1034,13 +1034,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const over = base - Math.floor(base / FLOOR + 1e-6) * FLOOR;
     const turnBefore = inTurns.get(turn) ?? [];
     const mustLight = turnBefore.length === ofTurn(turn) - 1 && !turnBefore.some(isLight);
-    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP, mustLight);
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, fit !== undefined && over + fit.height <= SHIELD_TOP, mustLight);
     inNiches.set(id, [...before, kind]);
     inTurns.set(turn, [...turnBefore, kind]);
-    if (kind === 'Stone beast') {
-      const size = width - 0.12;
-      add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);
-    } else if (kind === 'Shield') {
+    if (kind === 'Shield') {
       add({ kind, width: fit!.width, length: fit!.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
     } else {
       add({ kind, width: NICHE_SIZES[kind].width, length: NICHE_SIZES[kind].height, version: 0 }, room, [...middle, base], facing);
