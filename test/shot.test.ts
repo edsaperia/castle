@@ -151,11 +151,21 @@ describe('the shot', () => {
     expect(offMiddle(run)).toBeLessThan(0.01);
   });
 
+  it('turns by half as much at the sight as over the shoulder, for a thumb to settle it, and no less', () => {
+    // Two alike, held to the sight; one swiped by 0.1 in one tick: 0.4 of a swipe, and half that at the sight, 0.02 rad.
+    const [swiped, still] = [startShot(ahead(7), hall), startShot(ahead(7), hall)];
+    for (const run of [swiped, still]) pass(run, 0.6, HOLD);
+    expect(swiped.sight).toBe(1);
+    swiped.tick(TICK, { ...HOLD, turnLeft: 0.1 });
+    still.tick(TICK, HOLD);
+    expect(turnTo(still.yaw, swiped.yaw)).toBeCloseTo(0.4 * 0.5 * 0.1, 6);
+  });
+
   it('lets go just after the ring was gold, and the bolt goes where it was gold; later, where it points', () => {
     const fired = (late: number) => {
       const run = startShot(ahead(7), hall);
       onIt(run, 60);
-      // A swipe throws it off, still held: at the sight 0.4 × 0.3 of 0.3, 0.036 rad, which is 25 cm at 7 m, past the
+      // A swipe throws it off, still held: at the sight 0.4 × 0.5 of 0.3, 0.06 rad, which is 42 cm at 7 m, past the
       // lantern's 22 cm.
       run.tick(TICK, { ...HOLD, turnLeft: 0.3 });
       pass(run, late, HOLD);

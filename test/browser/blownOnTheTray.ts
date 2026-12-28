@@ -68,7 +68,10 @@ for (const isOff of [true, false]) {
   const over = await now();
   assert.equal(over.isRiding, false);
   const tolls = await page.evaluate(() => (window as any).tolls) as number;
-  assert.ok(tolls >= 5, `the bell was struck ${tolls} times`);
+  // Riding, the bell goes on until she is off, every 1.6 s of a ride of many seconds. On foot it is the 3 s scramble, and
+  // the bell is struck at its first moment and 1.6 s on: twice (#161).
+  const least = isOff ? 5 : 2;
+  assert.ok(tolls >= least, `the bell was struck ${tolls} times, and ${least} at least`);
   await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'stopped', null, limit);
   assert.deepEqual(errors, []);
   if (isOff) {
