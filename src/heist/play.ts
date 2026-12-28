@@ -27,7 +27,7 @@ import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
 import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { DOOR_LINES, LINK_KEY, WINDOW_LINES, withDarkLink, withLinks } from './links';
-import { barredNow, darken, DOOR_REACH, handKeys, keyLine, openDoors, openWindows, swingDoors, type LinksNow } from './linksInPlay';
+import { barredNow, beenHere, darken, DOOR_REACH, handKeys, keyLine, openDoors, openWindows, swingDoors, type LinksNow } from './linksInPlay';
 import { createLevers } from '../machines/levers';
 import { LEVERS, WINCH } from '../castle/drawnBridges';
 import { throwingLever } from './leverScene';
@@ -529,7 +529,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.things = (heist.plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     // The links' doors: shut and barred again, and solid (the castle's shut ways) until they are wholly open.
     for (const { door } of heist.doors) heist.castle?.shut.delete(door);
-    heist.doors = (heist.plan?.doors ?? []).map((door) => ({ door, share: 0 }));
+    // What Dog is to ram stands there by itself, and is solid until she is through (dogBreaks.ts).
+    heist.doors = (heist.plan?.doors ?? []).filter(({ lock }) => lock !== 'ram').map((door) => ({ door, share: 0 }));
     for (const { door } of heist.doors) heist.castle?.shut.add(door);
     heist.keys = (heist.plan?.keys ?? []).map((key) => ({ key, handed: 0 }));
     heist.windows = (heist.plan?.windows ?? []).map((window) => ({ window, share: 0 }));
@@ -1392,6 +1393,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const thing = item && heist.things.find(({ at }) => at === item.at);
       if (thing) thing.isTaken = true;
     }
+    // And whatever those beats open is open: the links' doors, with their keys handed on, and what stood to be played with.
+    for (const one of heist.doors) if (one.door.by < i) {
+      one.share = 1;
+      heist.castle?.shut.delete(one.door);
+    }
+    for (const one of heist.keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length;
+    for (const [beat, own] of heist.standing) if (beat < i) own.open();
     // A few steps before the room, or where the beat begins if that is nearer, facing along the way.
     const into = route.path.findIndex((id) => heist.graph!.room[id] === own.room);
     const at = shortOf(heist.graph, route.path, into);
@@ -1862,7 +1870,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           heist.names = nameRooms(heist.castle.dressed);
           heist.marks = marksOf(heist.castle.dressed, heist.made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed), heist.flight && !isByRope(heist.flight) ? heist.flight.glide.course.window : undefined), heist.flight, heist.castle.dressed, heist.graph);
+          if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed), heist.flight && !isByRope(heist.flight) ? heist.flight.glide.course.window : undefined, heist.castle), heist.flight, heist.castle.dressed, heist.graph);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (heist.made) heist.made = withRopeKept(heist.made, withLift(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
           heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
@@ -2103,6 +2111,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (door.by !== heist.clock.beat || share > 0 || door.lock === 'key') return [];
         return door.isMouses && heist.playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [DOOR_LINES.near] : [];
       })[0] ?? (heist.clock.state === 'running' && !heist.leaving?.isBlown && heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share === 0 && room === window.room) ? WINDOW_LINES.near : undefined);
+      // Whoever comes after her sees whose work the way is.
+      const broken = heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(linksNow(), player, room) : undefined;
       // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
       const cooks = cooksNow(heist.plan, heist.clock);
       const isToPull = !heist.leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(heist.castle.dressed));
@@ -2111,7 +2121,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // And near a link's key, what is done with it.
       const keyWords = heist.clock.state === 'running' && !heist.leaving ? keyLine(linksNow(), player, room) : undefined;
       heist.keyLineNow = keyWords;
-      const near = keyWords ?? lineAtDoor ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+      const near = keyWords ?? lineAtDoor ?? broken ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
       const words = heist.guiding && (near ?? read(heist.guiding, seconds));
       const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
       if (shown) heist.toSay = guided(shown, near ?? shown.words, player.y);
