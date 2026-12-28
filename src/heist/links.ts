@@ -22,8 +22,12 @@ import type { Beat, LinkDark, LinkDoor, LinkKey, LinkWindow, Plan, PlanLink, Pla
 import type { OpenWindow } from '../minigames/glide/course';
 import { isGathered } from './goingOn';
 import { relinked, renumbered } from './renumber';
+<<<<<<< HEAD
 import { routeTo } from './route';
 import { wordsFor } from './words';
+=======
+import { comeTo, routeTo } from './route';
+>>>>>>> 78309e0e
 
 /** The castle's own doors, to know which of them stand at a doorway. */
 type OwnDoors = Pick<Doors, 'models' | 'pieces'>;
@@ -280,8 +284,12 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors): Plan {
       const own = beats[next];
       const back = routeTo(graph, sent.to, [own.route.path[0]]);
       if (back) {
+<<<<<<< HEAD
         const path = onceThrough(own, [...back.path, ...own.route.path.slice(1)]);
         const route: PlanRoute = { path, length: pathLength(graph, path), through: throughOf(graph, path) };
+=======
+        const route = comeTo(graph, back.path, own.route);
+>>>>>>> 78309e0e
         const ownPlace = names.get(own.where.room);
         const act = ownPlace ? kindOf(own.kind).act(ownPlace, own.item) : 'go on';
         beats[next] = { ...own, ...toldAgain(guide, own, route), route, target: own.target + Math.round(Math.max(0, route.length - own.route.length) / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };
@@ -377,7 +385,11 @@ function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>)
     const own = beats[next];
     const back = routeTo(graph, at, [own.route.path[0]], avoid);
     if (back) {
+<<<<<<< HEAD
       const route = joined(graph, onceThrough(own, joined(graph, back.path, own.route.path).path));
+=======
+      const route = comeTo(graph, back.path, own.route);
+>>>>>>> 78309e0e
       const ownPlace = names.get(own.where.room);
       const act = ownPlace ? kindOf(own.kind).act(ownPlace, own.item) : 'go on';
       beats[next] = { ...own, ...toldAgain(guide, own, route), route, target: own.target + Math.round(Math.max(0, route.length - own.route.length) / HEIST.pace), stages: linesAlong(guide, route, act).map(({ room, words }) => ({ room, words })) };
