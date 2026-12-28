@@ -19,6 +19,10 @@ export interface Controls {
   readonly isCrouching: boolean;
   /** Whether a jump has been pressed since this was last asked: Space, or the jump button. */
   takeJump(): boolean;
+  /** Whether Space or the jump button is held down now. */
+  readonly isJumpHeld: boolean;
+  /** Up from a crouch, as for one of the crew who has only just begun. */
+  stand(): void;
   /** Lets something else decide whether a press of the jump button is a jump: false keeps it for itself. */
   gateJump(gate: () => boolean): void;
 }
@@ -126,11 +130,16 @@ function createPad(turn: (right: number, down: number) => void): Side {
 export function createControls(surface: HTMLElement, moveRing: HTMLElement, settings: Readonly<ControlSettings>, onLook: () => void = () => {}, crouchButton?: HTMLElement, jumpButton?: HTMLElement, page: DrawnPage = plainPage): Controls {
   const held = new Set<string>();
   let isJumpPressed = false;
+  let [isButtonHeld, heldBy] = [false, -1];
   let gate: () => boolean = () => true;
   jumpButton?.addEventListener('pointerdown', (event) => {
     event.preventDefault?.();
     if (gate()) isJumpPressed = true;
+    isButtonHeld = true;
+    heldBy = event.pointerId;
   });
+  // A thumb that slides off it holds it still, until it is lifted.
+  for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, (event) => { if ((event as PointerEvent).pointerId === heldBy) isButtonHeld = false; });
   let isCrouching = false;
   const crouch = (on: boolean) => {
     isCrouching = on;
@@ -171,6 +180,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
   // A key or thumb let go while the page is not looking is never heard of.
   const letGo = () => {
     held.clear();
+    isButtonHeld = false;
     for (const side of sides) side.release();
   };
   window.addEventListener('blur', letGo);
@@ -267,6 +277,8 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
   return {
     moveStick, lookPad, touches,
     get isCrouching() { return isCrouching; },
+    get isJumpHeld() { return isButtonHeld || held.has('Space'); },
+    stand() { if (isCrouching) crouch(false); },
     takeJump() {
       const was = isJumpPressed;
       isJumpPressed = false;

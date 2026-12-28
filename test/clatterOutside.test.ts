@@ -1,8 +1,7 @@
 // Pots of flowers and small statues under the sky (docs/CLATTER.md): on the wall-walks and in the courts of a heist's ways, by the rules that hold indoors, and never where somebody could be squeezed over a drop.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { carriesOf, createClatter, type Placed } from '../src/clatter/clatter';
 import { FALLS } from '../src/clatter/kinds';
@@ -14,12 +13,13 @@ import type { Level } from '../src/player/level';
 import { placedIn, roomBeside, waysOf } from './helpers/clatterCastles';
 import { WALKERS, walkWay } from './helpers/heistWalkers';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const OPEN = ['wallWalk', 'courtyard'];
 
 describe('the pots and statues of Houndsmoor 9', () => {
   let [dressed, level, graph, ways, plan, things] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Placed[]];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('houndsmoor')!.recipe, 9), 9, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed('houndsmoor')!.recipe, 9), 9, true, (own) => { dressed = own; });
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
   beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
   beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);

@@ -37,7 +37,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
 import type { Table } from '../minigames/paw/place';
-import { setTakenWords, withSet } from './sets';
+import { setSays, setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
 import { keysHeld, LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
@@ -81,7 +81,7 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, 
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
-import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
+import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, WINGS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, OFFER_RISK, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
 import type { OfferView, Told } from './hud';
@@ -255,8 +255,9 @@ const [IN_THE_WAY, SOON] = [0.35, 12];
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
 const LOOKING = { 'not yet': 'Looking for a place to try it.', 'no place': 'This castle has no place for it. Another is on its way.', nowhere: 'No place for it was found. Try another castle.' } as const;
 
-/** How long a line of theirs is on the screen, in seconds, as the page has it. */
-const LINE_SHOWN = 3;
+/** A line of theirs is on the screen for so many seconds, or so many for each of its words if it is a long one: to be read as one walks. */
+const [LINE_SHOWN, A_WORD] = [3, 0.42];
+export const secondsToRead = (words: string): number => Math.max(LINE_SHOWN, words.split(' ').length * A_WORD);
 
 /** How long a beat's place is said done, in seconds. */
 const ARRIVED = 2;
@@ -339,6 +340,8 @@ export interface HeistNow {
   litAt: Map<Gaoler, number>;
   isCurtainTold: boolean;
   isSunTold: boolean;
+  /** Seconds that Bat has been walked for, until it is told what his wings do. */
+  batFor: number;
   tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
@@ -493,6 +496,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.litAt = new Map();
   heist.isCurtainTold = false;
   heist.isSunTold = false;
+  heist.batFor = 0;
   const scramble = createScramble();
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
@@ -564,7 +568,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold] = [false, undefined, false, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold, heist.batFor] = [false, undefined, false, false, 0];
     heist.warnedOf.clear();
     heist.litAt.clear();
     sleepers.clear();
@@ -680,7 +684,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
+    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
       if (curtains) {
         const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
         if (light > 0) {
@@ -909,6 +913,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       cue('right');
       const had = pieces.filter(({ isTaken }) => isTaken).length;
       heist.arrived = { words: setTakenWords(had, set), left: ARRIVED * 1.5, pieces: { had, all: pieces.length } };
+      if (had === 1) speak('fox', setSays(set));
     }
   }
 
@@ -1684,7 +1689,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     takeLine() {
       if (heist.lineLeft > 0) return undefined;
       const said = heist.lines.shift();
-      if (said) heist.lineLeft = LINE_SHOWN;
+      if (said) heist.lineLeft = secondsToRead(said.words);
       return said;
     },
     open(next) {
@@ -1856,6 +1861,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (heist.clock.state === 'running') {
         passThePrize(player);
+        if (heist.playing === 'bat' && !minigames?.isPlaying) {
+          const before = heist.batFor;
+          heist.batFor += seconds;
+          if (before < WINGS.after && heist.batFor >= WINGS.after) speak('bat', WINGS.says);
+        }
         // Blown, all of them are up, and Fox says nothing of each.
         if (!heist.leaving?.isBlown) pastSleepers(player, room, seconds);
       }

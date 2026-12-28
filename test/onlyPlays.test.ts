@@ -2,10 +2,8 @@
 // nothing pressed then changes anything, and that every scene with no button has been thought of.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { hatchOf } from '../src/heist/dinner';
 import { throughMouseDoor } from '../src/heist/mouseDoor';
@@ -16,6 +14,7 @@ import { NOTHING_ASKED, type Asked } from '../src/minigames/frame';
 import type { Playing } from '../src/minigames/minigame';
 import { onlyPlays } from '../src/minigames/onlyPlays';
 import type { Level } from '../src/player/level';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 describe('whether a scene only plays', () => {
   it('is told by its button, but for one that is steered, walked or played on the picture', () => {
@@ -34,7 +33,7 @@ describe('whether a scene only plays', () => {
     expect(without.filter(({ text }) => text.includes('isSteered: true')).map(({ file }) => file).sort()).toEqual(['src/minigames/evade/onPage.ts', 'src/minigames/walls/onPage.ts']);
     // These only play whenever they have none. One more here is to be neither steered nor pressed then.
     expect(without.filter(({ text }) => !text.includes('isSteered: true')).map(({ file }) => file).sort())
-      .toEqual(['src/heist/keyScene.ts', 'src/heist/leverScene.ts', 'src/heist/mouseDoor.ts', 'src/heist/waiterScene.ts', 'src/minigames/longshot/laid.ts', 'src/minigames/longshot/scene.ts']);
+      .toEqual(['src/heist/keyScene.ts', 'src/heist/leverScene.ts', 'src/heist/mouseDoor.ts', 'src/heist/waiterScene.ts', 'src/minigames/longshot/laid.ts', 'src/minigames/longshot/scene.ts', 'src/minigames/stopped/onPage.ts']);
   });
 });
 
@@ -42,7 +41,7 @@ describe('nothing pressed or pushed changes a scene while it only plays', () => 
   const door: LinkDoor = { at: [0, 0, 0], out: [0, 1], half: 0.43, high: 1.56, thick: 0.12, room: 'in', other: 'out', isMouses: true, by: 0, for: 1 };
   const flat = { cast: () => undefined, surfaceBelow: (_x: number, _z: number, top: number) => top - 0.2, nearest: () => undefined } as unknown as Level;
   let hatch: NonNullable<ReturnType<typeof hatchOf>>;
-  beforeAll(() => { hatch = hatchOf(dressCastle(planFor(settle(castleNamed('mousehold')!.recipe, 60), 60, true).plan))!; }, 60_000);
+  dressedInHooks(settle(castleNamed('mousehold')!.recipe, 60), 60, true, (own) => { hatch = hatchOf(own)!; });
   const SCENES: Readonly<Record<string, () => Playing>> = {
     'Mouse at her own door': () => throughMouseDoor({ door, share: 0 }, {}, { x: 0, y: 0, z: 0.8 }, 'dachshund'),
     'Mouse up with the dinner': () => goingUp(hatch, startMachine(hatch.machine), flat, { x: hatch.part.at.x, y: 0, z: hatch.part.at.z + 1 }, 3),

@@ -2,13 +2,11 @@
 // steps under his feet, in Owlscar and in Foxhall, and seen by whoever rides the lift.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
 import { heightOf, withCarriers } from '../src/castle/carriers';
-import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { carriersIn, standLift } from '../src/castle/machines/lift';
 import { standBeside } from '../src/castle/rideShot';
-import { settle } from '../src/castle/wish';
 import { GUARDS } from '../src/guards/tuning';
 import { LIFT_GOES } from '../src/heist/liftLink';
 import type { Beat, Plan } from '../src/heist/plan';
@@ -21,31 +19,26 @@ import { taskOf } from '../src/minigames/evade/words';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import type { Level } from '../src/player/level';
 import { placePlayer } from '../src/player/movement';
-import { firstInHooks } from './helpers/firstCastle';
+import { sharedFirstCastles } from './helpers/firstCastle';
 import { pagePlan, standOn, waysIn } from './helpers/pagePlan';
 import { playEvade } from './helpers/playEvade';
 
 interface Made { dressed: DressedCastle; level: Level; plan: Plan }
 const meeting = ({ plan }: Made): Beat[] => plan.beats.filter(({ onStairs }) => onStairs);
-/** Each castle once, for all that look through them. */
-const looked = new Map<string, Made>();
-function madeOf(id: string, seed: number): Made {
-  const own = looked.get(`${id} ${seed}`);
-  if (own) return own;
-  const dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan);
+/** The very plan that a player has, for with another way in Mouse would be sent elsewhere. */
+function madeOf({ plan: floors }: { plan: FloorPlan }): Made {
+  const dressed = dressCastle(floors);
   const { level, graph } = standOn(dressed);
-  // The very plan that a player has, for with another way in Mouse would be sent elsewhere.
-  const made = { dressed, level, plan: pagePlan(dressed, level, graph, waysIn(dressed, level, graph)) };
-  looked.set(`${id} ${seed}`, made);
-  return made;
+  return { dressed, level, plan: pagePlan(dressed, level, graph, waysIn(dressed, level, graph)) };
 }
+const CASTLES = { owlscar: sharedFirstCastles({ id: 'owlscar' }, madeOf), foxhall: sharedFirstCastles({ id: 'foxhall' }, madeOf) } as const;
 /** Whom he is met by. By no castle's number (#386): twice in a day such a one became another castle, with nothing wrong. */
 const BY_BOTH = { what: 'him met by Mouse on her way to her clock and by whoever rides the lift', is: (made: Made) => meeting(made).some(({ kind }) => kind === 'mend') && meeting(made).some(({ needs }) => needs.includes(LIFT_GOES)) };
 const BY_ANY = { what: 'him met by somebody', is: (made: Made) => meeting(made).length > 0 && !BY_BOTH.is(made) };
 
 describe.each([['owlscar', BY_BOTH, 1], ['owlscar', BY_BOTH, 2], ['owlscar', BY_ANY, 1], ['owlscar', BY_ANY, 2], ['foxhall', BY_ANY, 1], ['foxhall', BY_ANY, 2]] as const)('the guard on the landing, %s (%#)', (id, { what, is }, nth) => {
   let [dressed, level, plan] = [] as unknown as [DressedCastle, Level, Plan];
-  firstInHooks({ what: `${what} (${id})`, least: nth, has: (seed) => { const made = madeOf(id, seed); return is(made) ? made : undefined; } }, (_, __, all) => { ({ dressed, level, plan } = all[nth - 1]); });
+  CASTLES[id]({ what, least: nth, has: (made) => (is(made) ? made : undefined) }, (all) => { ({ dressed, level, plan } = all[nth - 1]); });
   const passing = (): Beat[] => plan.beats.filter(({ onStairs }) => onStairs);
   const watch = () => passing()[0].onStairs!.watch;
   /** Whether he notices whoever goes straight up, so many seconds after it opens. */

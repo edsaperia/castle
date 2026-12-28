@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { byTheScarf, ledOff } from '../src/minigames/evade/caught';
 import { wayToLook } from '../src/minigames/wheel/comesBy';
@@ -14,6 +14,7 @@ import { byWheel } from '../src/machines/wheels';
 import type { Player } from '../src/player/movement';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const at = (x: number, z: number) => ({ x, y: 0, z });
 const her = { ...at(3, 0), yaw: 0, pitch: 0, vx: 0, vz: 0, vy: 0, standing: true } as Player;
@@ -91,7 +92,7 @@ describe('a crash at the great wheel', () => {
 
 describe.each([1, 5, 9])('in Houndsmoor %i', (seed) => {
   let [dressed, level] = [] as unknown as [DressedCastle, Level];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('houndsmoor')!.recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed('houndsmoor')!.recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   it('he has a way in to the wheel, on the hall’s floor', () => {
     const laid = wheelIn(dressed)!;

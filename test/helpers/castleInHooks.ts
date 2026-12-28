@@ -53,3 +53,15 @@ export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolea
   for (let i = 0; i < 6; i++) beforeAll(step);
   beforeAll(() => { done(planned!); });
 }
+
+/**
+ * What `dressCastle(planFor(...).plan)` makes, a step in each hook: planned as `planInHooks` plans it, dressed in a hook of
+ * its own after (or not again, where planning it dressed it already), and given to `done` in another. On GitHub's slow
+ * machines a castle planned and dressed in one hook took over the ten seconds that a hook has.
+ */
+export function dressedInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (dressed: DressedCastle, planned: Planned) => void) {
+  let [planned, dressed]: [Planned?, DressedCastle?] = [];
+  planInHooks(recipe, seed, isHeist, (own) => { planned = own; });
+  beforeAll(() => { dressed = planned!.dressed ?? dressCastle(planned!.plan); });
+  beforeAll(() => { done(dressed!, planned!); });
+}
