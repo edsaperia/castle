@@ -4,6 +4,7 @@ import type { Machine } from '../../machines/machine';
 import type { MachineChoice, MachineName } from '../../machines/names';
 import type { MachineRun } from '../../machines/run';
 import type { Building } from '../feature';
+import type { Storeys } from '../storeys';
 import { clock } from './clock';
 import { lift } from './lift';
 import { mill } from './mill';
@@ -19,6 +20,11 @@ export interface MachineMaker {
   readonly goesWith?: MachineName;
   /** The machine laid in this castle, or nothing where it has no space. It may add stone. */
   make(castle: Building): Machine | undefined;
+  /**
+   * Whether the plan has a place for it, told before the castle is dressed (#350): `make` finds it there unless what furnishes
+   * the castle stands in all of it. Planning a heist's castle asks this to keep its machine, which spares dressing it.
+   */
+  canBe?(storeys: Storeys): boolean;
   /** What it does by itself besides going round, such as striking the hour: asked once for each castle, and then told of the time that passes. */
   tends?(run: MachineRun): (seconds: number) => void;
 }
