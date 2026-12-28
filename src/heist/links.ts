@@ -150,7 +150,7 @@ export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => 
 export function everyLinkLine(): string[] {
   const crew = Object.keys(NAMES) as Beat['who'][];
   const each = (words: (by: Beat['who'], other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).map((other) => words(by, other)));
-  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), ...everyBreakLine(), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open];
+  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
