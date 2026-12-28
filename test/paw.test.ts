@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -8,6 +9,7 @@ import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
 import { BREATH, PAW, WHISKER } from '../src/minigames/paw/measures';
 import { parOf, startPaw, type PawRun } from '../src/minigames/paw/paw';
 import { findTable, placeAt, type Table } from '../src/minigames/paw/place';
+import type { MinigameStage } from '../src/minigames/stage';
 import { bentWire, onWire } from '../src/minigames/paw/wire';
 import { OUT } from '../src/minigames/paw/measures';
 import { fits } from '../src/play/body';
@@ -20,6 +22,9 @@ const pass = (run: PawRun, seconds: number, asked = NOTHING_ASKED) => { for (let
 const kinds = (run: PawRun) => run.happenings.map(({ kind }) => kind);
 
 describe('the steady paw', () => {
+  const table: Table = { round: 1, seed: 1, room: 'chamber-1', wall: { x: 0, y: 0, z: 0 }, out: { x: 0, z: 1 } };
+  const castle = { dressed: { plan: { seed: 1 } } } as unknown as OpenCastle;
+
   it('hangs quietly on the hook as he breathes, and clinks when it is held up through a breath', () => {
     const left = startPaw(1, 3);
     pass(left, PAW[1].still + BREATH.in + 0.2);
@@ -76,8 +81,6 @@ describe('the steady paw', () => {
   });
 
   it('leaves the keys with Fox only when the ring has come off the hook', () => {
-    const table: Table = { round: 1, seed: 1, room: 'chamber-1', wall: { x: 0, y: 0, z: 0 }, out: { x: 0, z: 1 } };
-    const castle = { dressed: { plan: { seed: 1 } } } as unknown as OpenCastle;
     const played = pawGame.beginLaid!(castle, table)! as Playing & { run: PawRun };
     expect(played.leaves).toBeUndefined();
     const who = paws('master', 1);
@@ -88,6 +91,26 @@ describe('the steady paw', () => {
     for (let i = 0; i < 60 * 120 && !idle.result; i++) idle.tick(TICK, NOTHING_ASKED);
     expect(idle.result).toBeDefined();
     expect(idle.leaves).toBeUndefined();
+  });
+
+  it('puts the hook, the ring and the paw away once it is over, however it went, and he sleeps on at his table', () => {
+    const group = new THREE.Group();
+    const stage: MinigameStage = { group, carried: { carriedAt: { value: new THREE.Vector3() }, carriedAhead: { value: new THREE.Vector3() }, carriedColour: { value: new THREE.Color() }, carriedNear: { value: 0 } }, leaf: () => undefined };
+    const drawn = () => { let count = 0; group.traverseVisible((one) => { if (one instanceof THREE.Mesh) count++; }); return count; };
+    for (const plays of [true, false]) {
+      const played = pawGame.beginLaid!(castle, table)! as Playing & { run: PawRun };
+      const who = paws('master', 1);
+      const draw = () => played.draw(stage, TICK, { x: 0, y: 0, z: 0 });
+      draw();
+      expect(drawn()).toBeGreaterThan(10);
+      for (let i = 0; i < 60 * 120 && !played.result; i++) played.tick(TICK, plays ? who(played.run) : NOTHING_ASKED);
+      expect(played.leaves !== undefined).toBe(plays);
+      draw();
+      expect(drawn()).toBe(0);
+      expect(played.stays).toHaveLength(1);
+      expect(played.stays![0]).toMatchObject({ x: played.others[0].x, z: played.others[0].z });
+      played.dispose();
+    }
   });
 
   it('ends by itself when nothing is done', () => {

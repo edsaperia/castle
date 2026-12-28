@@ -50,7 +50,7 @@ The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/p
 
 ## Crossings
 
-A **crossing** is a room where one of the crew has a stop and another of them comes on a later beat, so that what the first does there can matter to the second ([issue #94](https://github.com/edsaperia/castle/issues/94)). The heist asks for them only if its recipe has `crossings` (0, 1 or 2; `&crossings=1` in the address), and none is asked for by default or by a campaign castle.
+A **crossing** is a room where one of the crew has a stop and another of them comes on a later beat, so that what the first does there can matter to the second ([issue #94](https://github.com/edsaperia/castle/issues/94)). The heist asks for them only if its recipe has `crossings` (0, 1 or 2; `&crossings=1` in the address), and none is asked for by default; of the campaign's castles, the four large ones ask for one (Goosemere, Bearbridge, Owlscar and Foxhall), for Dog's push ([PUSH.md](PUSH.md)). A castle's own machine comes before its crossing: where a heist's castle with both has fewer machines than it asks for, it is planned again without crossings, and is so if that has more (`planFor`, `createCastle.ts`).
 
 - **Who and where** (`crossingsIn`, `src/heist/writeAsk.ts`). Dog is first and Mouse or Bat second where the turns allow it, and the order of turns after the first is chosen so that they mostly do. Best is one room for a stop of each, a **shared stop**, for it makes nobody's way longer; else a room of the first's that the second's way leads through. The room is what the second's stop is, and what there is to take there is theirs.
 - **Topology** (`crossingsOf`, `createTopology.ts`). The paths of the two are made neighbours. The room stands on the second's path, and a junction on the first's path has a door to it.
@@ -72,6 +72,14 @@ In 20 castles of each with its grand feature, two of the crew stop in the featur
 Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 12 in Owlscar (7 before its stairwell and its climbing tower) and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
 
 With Dog first and the room for a puzzle, counted over the 65 different castles that 20 seeds of each gave: a crossing in 17 of 17 in Goosemere, 16 of 18 in Bearbridge, 15 of 18 in Owlscar and 7 of 12 in Foxhall. Of those 55, 50 have 15 squares or more.
+
+## The mill
+
+A castle by a river whose recipe has `machine: 'mill'` (Bearbridge) is asked for a room for it: the place `mill`, at a stop of Dog's on the ground floor (`millFor` in `src/heist/writeAsk.ts`). If hers had something to take, or its round has little else, there is something on the miller's chest. No round has all that it has to take on the ground floor.
+
+`FEATURES.mill` in `layOut.ts` lays it on the bank that the gate is on, for on the ground there is no way over the river: up to three cells by three, and four at the least. One of its walls is on the water, whole, with floor two cells deep behind it for the stones and the hoist, and a cell to one side for the hand wheel. Before that wall three cells along the bank and two out stay open to the sky on every floor (`openRiverBefore`), whatever was to be built over them. Symmetry gives way there. With everybody's first stairs on that bank too, what else is on the ground is given up before the mill is (`isInMillsWay` in `createFloorPlan.ts`).
+
+Of seeds 1 to 80, 79 have it, all with the hoist and the hand wheel, and in each of 1 to 20 Dog can stop it.
 
 ## Known limits
 

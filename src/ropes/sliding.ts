@@ -21,6 +21,8 @@ export const SLIDE = {
   on: 0.7, off: 0.6,
   /** Seconds after the one before that the next sets off, and so far down it that one is, at the least, before the next does. */
   gap: 1.4, apart: metres(6),
+  /** Down, each but the last steps aside from the foot, by turns to its left and right, a little further on for each, in so long. */
+  aside: metres(1.1), onwards: metres(0.5), steps: 0.8,
 } as const;
 
 export type SlidePhase = 'gets on' | 'slides' | 'gets off' | 'down';
@@ -102,7 +104,17 @@ export interface RideDown {
   tick(seconds: number): void;
 }
 
-/** One after another down the same rope: each sets off a little after the one before, once that one is well down it. */
+/** Where the `i`th of `many` stands once down, out of the way of the next: the last at the foot itself. */
+export function standsAside({ stands, ends: [{ at: top }, { at: foot }] }: CastleRope, i: number, many: number): Vec {
+  const at = stands!.foot;
+  if (i >= many - 1) return at;
+  const down = unit(vec(foot.x - top.x, 0, foot.z - top.z));
+  const side = i % 2 === 0 ? 1 : -1;
+  const on = SLIDE.onwards * (1 + Math.floor(i / 2));
+  return vec(at.x - down.z * SLIDE.aside * side + down.x * on, at.y, at.z + down.x * SLIDE.aside * side + down.z * on);
+}
+
+/** One after another down the same rope: each sets off a little after the one before, once that one is well down it, and steps aside once down. */
 export function rideDown(rope: CastleRope, who: readonly string[]): RideDown | undefined {
   const first = who.map((one) => startSliding(rope, one));
   if (first.some((one) => !one)) return undefined;
@@ -110,9 +122,11 @@ export function rideDown(rope: CastleRope, who: readonly string[]): RideDown | u
   /** Seconds since the one before set off, for each. */
   let waited = 0;
   let going = 1;
+  const asides = who.map((_, i) => standsAside(rope, i, who.length));
+  const steppedAside = (one: Sliding, i: number): Sliding => (one.phase === 'down' ? { ...one, feet: between(one.feet, asides[i], one.since / SLIDE.steps) } : one);
   return {
-    get riders() { return riders; },
-    get isDone() { return riders.every(({ phase }) => phase === 'down'); },
+    get riders() { return riders.map(steppedAside); },
+    get isDone() { return riders.every(({ phase, since }) => phase === 'down' && since >= SLIDE.steps); },
     tick(seconds) {
       waited += seconds;
       const before = riders[going - 1];

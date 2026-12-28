@@ -84,7 +84,13 @@ export class Storeys {
   readonly lowest: number;
   /** The cells of sunken halls, by id. */
   readonly sunken: ReadonlyMap<string, SunkenCell>;
-  private readonly fillings = new Map<string, Filling>();
+  /** What fills each cell, by floor and then by cell: asked millions of times for a castle, so it makes no keys. */
+  private readonly fillings = new Map<number, Map<string, Filling>>();
+  private fill(floor: number, cell: string, filling: Filling): void {
+    let onFloor = this.fillings.get(floor);
+    if (!onFloor) this.fillings.set(floor, (onFloor = new Map()));
+    onFloor.set(cell, filling);
+  }
   private readonly openings = new Map<string, Opening>();
   private readonly cuts: CutMap;
   /** The cells over a river or a gorge, inside the walls and out, where there is no ground. */
@@ -101,13 +107,13 @@ export class Storeys {
     this.cells = planCellsOf(this.cuts);
     const { angle, halfWidth } = plan.channel ?? { angle: 0, halfWidth: 0 };
     this.channel = new Set([...this.cells.values()].filter(({ centre: [x, y] }) => Math.abs(y * Math.cos(angle) - x * Math.sin(angle)) < halfWidth).map(({ id }) => id));
-    for (const { floor, solid } of plan.floors) for (const cell of solid) this.fillings.set(`${floor} ${cell}`, 'solid');
-    for (const [floor, cell] of towers) this.fillings.set(`${floor} ${cell}`, 'solid');
+    for (const { floor, solid } of plan.floors) for (const cell of solid) this.fill(floor, cell, 'solid');
+    for (const [floor, cell] of towers) this.fill(floor, cell, 'solid');
     let highest = Math.max(plan.floors.length, ...towers.map(([floor]) => floor));
     for (const room of plan.rooms) {
       const floorsHigh = room.floorsHigh + (raised.get(room.id) ?? 0);
       highest = Math.max(highest, room.floor + floorsHigh - 1);
-      for (let i = 0; i < floorsHigh; i++) for (const cell of room.cells) this.fillings.set(`${room.floor + i} ${cell}`, room);
+      for (let i = 0; i < floorsHigh; i++) for (const cell of room.cells) this.fill(room.floor + i, cell, room);
     }
     this.highest = highest;
     this.lowest = plan.underground?.lowest ?? 1;
@@ -128,7 +134,7 @@ export class Storeys {
   at(floor: number, cell: string | undefined): Filling {
     if (cell === undefined) return undefined;
     // Below ground all else is earth, which is as good as stone, but for a river or a gorge.
-    return this.fillings.get(`${floor} ${cell}`) ?? (floor < 1 && this.lowest < 1 && this.cells.has(cell) && !this.channel.has(cell) ? 'solid' : undefined);
+    return this.fillings.get(floor)?.get(cell) ?? (floor < 1 && this.lowest < 1 && this.cells.has(cell) && !this.channel.has(cell) ? 'solid' : undefined);
   }
 
   /** Which floor someone is on, by the height of their feet over the plan's ground. The floor of a sunken hall is the ground floor's. */
@@ -162,7 +168,7 @@ export class Storeys {
 
   /** Whether there is a room right under the ground at a place, or within a little of it. */
   isOverRoom([x, y]: Point, near = 0.1): boolean {
-    return this.lowest < 1 && ROUND.some(([dx, dy]) => this.fillings.has(`0 ${this.cellAt(x + dx * near, y + dy * near)}`));
+    return this.lowest < 1 && ROUND.some(([dx, dy]) => this.fillings.get(0)?.has(`${this.cellAt(x + dx * near, y + dy * near)}`) === true);
   }
 
   /** The highest floor a room rises to here. */

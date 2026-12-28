@@ -7,7 +7,7 @@ import type { OpenCastle } from '../../castle/createCastle';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
-import { facing, yawTowards, type HowLit } from '../../guards/senses';
+import { facing, turnBetween, yawTowards, type HowLit } from '../../guards/senses';
 import { howLitIn } from '../../guards/howLit';
 import { createGuardEars } from '../../guards/sounds';
 import { houseOf } from '../../houses';
@@ -83,6 +83,12 @@ export function isDark({ places, room }: Pick<Watch, 'places' | 'room'>, howLit:
   return own.reduce((sum, at) => sum + howLit(at), 0) < DARK.under * own.length;
 }
 
+/** What a guard is heard doing, louder where he is behind whoever listens. */
+export function heardBehind(one: HeardAt, { x, z, yaw }: { readonly x: number; readonly z: number; readonly yaw: number }): HeardAt {
+  if (!one.at || Math.abs(turnBetween(yaw, yawTowards({ x, y: 0, z }, one.at))) < EVADE.behind.from) return one;
+  return { ...one, loud: one.loud * EVADE.behind.loud, near: Math.max(one.near ?? 0, EVADE.behind.near) };
+}
+
 /** A scene already found, as the page plays it. */
 export function evading(castle: OpenCastle, watch: Watch, company?: Company): Playing & { run: EvadeRun } {
   const { level } = castle;
@@ -112,13 +118,16 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   const to = beyond(castle, watch);
   /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
   let where = { words: 'straight ahead', at: -Infinity };
-  /** The look at the way out, from a little nearer as it goes on. */
+  /** The look at the way out, and at a guard, from a little nearer as it goes on. */
   function glance(): View {
     const { glance: from, exit } = watch;
     const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
     const far = Math.hypot(door.x - from.x, door.z - from.z);
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
-    return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };
+    // From him to the way out, where they are not in one picture.
+    const k = Math.min(1, Math.max(0, (run.time / EVADE.looksFor - EVADE.looksAtHim[0]) / (EVADE.looksAtHim[1] - EVADE.looksAtHim[0])));
+    const turned = k * k * (3 - 2 * k);
+    return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: from.from === undefined ? from.yaw : from.yaw + turnBetween(from.yaw, from.from) * (1 - turned), pitch: Math.atan2(door.y - from.y, far) - (from.hasGuard ? 0.1 : 0) };
   }
   const habit = habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
@@ -208,7 +217,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       listened = run.time;
       return [
         ...ears({ seconds, animal, at: { x, y, z }, steps: Math.floor(walked * STEPS), speed: Math.hypot(vx, vz), standing, crouching, vy, surface: underfoot(x, y, z).surface, doing: {} }),
-        ...guardEars(seconds, run.guards, { x, y, z }),
+        ...guardEars(seconds, run.guards, { x, y, z }).map((one) => heardBehind(one, run.player)),
       ];
     },
     draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking)).draw(run, seconds); },

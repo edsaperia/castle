@@ -5,7 +5,7 @@ import type { Level } from '../player/level';
 import { BODY_HEIGHT } from '../player/measures';
 
 /** The middle of its foot (in plan, and its height), the way through it in plan, of length 1, half its width, its height and how thick what shuts it is. */
-export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number }
+export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number; /** The camera goes through it, as through an open leaf: whatever is drawn there goes while it is between them. */ isSeenPast?: true }
 
 /** A level in which those ways are solid for as long as they are in `shut`. */
 export function withShutWays(level: Level, shut: Iterable<ShutWay>): Level {
@@ -13,7 +13,7 @@ export function withShutWays(level: Level, shut: Iterable<ShutWay>): Level {
   const inWay = ({ at: [ax, ay], out: [ox, oy] }: ShutWay, x: number, z: number): [number, number] => { const [dx, dy] = [x - ax, -z - ay]; return [dx * oy - dy * ox, dx * ox + dy * oy]; };
   return {
     ...(level.pieces && { pieces: level.pieces }),
-    ...(level.pastLeaves && { pastLeaves: withShutWays(level.pastLeaves, shut) }),
+    ...(level.pastLeaves && { pastLeaves: withShutWays(level.pastLeaves, { * [Symbol.iterator]() { for (const way of shut) if (!way.isSeenPast) yield way; } }) }),
     changing() {
       const below = level.changing ? level.changing() : [];
       return below && [...below, ...shut];
