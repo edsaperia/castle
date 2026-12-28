@@ -11,6 +11,7 @@ import { hasClock } from '../recipe/recipe';
 import { isAtLiftHead } from './machines/liftPlace';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
+import { GEESE } from './geese';
 import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
@@ -29,12 +30,13 @@ import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
 import { metres } from '../scale';
+import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
 import type { WorkRooms } from './workRooms';
 import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
-  | 'Altarpiece'
+  | 'Altarpiece' | 'Slippers'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
@@ -69,14 +71,16 @@ export interface Model {
   livery?: HouseName;
   /** For a painting: which of the castle's collection. Its kind says only whether it is wider than tall. */
   painting?: PaintingChoice;
+  /** For a table: how many it is laid for who are to come in to breakfast. */
+  breakfasts?: number;
 }
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
 const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery, breakfasts }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -124,6 +128,9 @@ const ROUND_CARPET = 0.18;
 /** The foot of a tapestry, over the floor. */
 const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
+/** What is left by a door is no further from it than this. */
+const BY_DOOR = 3;
+const BEFORE_SLIPPERS = 0.7;
 /** What is stored below the ground is of so many sorts. */
 const SORTS_BELOW = 4;
 /** A few candles on a table: less than a candelabrum. */
@@ -735,6 +742,36 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
+  if (plan.recipe.household === 'on the lake') leaveBehind(GEESE.tall.length);
+
+  /**
+   * What those have left who are out for their swim (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: a table
+   * laid for them to come in to, in a hall that most of the crew's ways go through, and their slippers in a row on a wall
+   * just inside a door to a court or out of the castle.
+   */
+  function leaveBehind(count: number): void {
+    const ways = (plan.critical?.ways ?? []).flatMap((way) => (way.given ? [new Set(way.rooms)] : []));
+    const passed = (room: string) => ways.filter((way) => way.has(room)).length;
+    const [table] = pieces.filter(({ model }) => models[model].kind === 'Trestle table')
+      .sort((a, b) => passed(b.room) - passed(a.room) || models[b.model].length - models[a.model].length);
+    if (table) {
+      models.push({ ...models[table.model], breakfasts: count });
+      table.model = models.length - 1;
+    }
+    const wide = rowOfSlippers(count);
+    const isOut = (cell: string) => plan.rooms.some((room) => room.floor === 1 && room.openToSky && room.cells.includes(cell));
+    const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
+    const [best] = plan.rooms.filter((room) => room.floor === 1 && !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room).flatMap((wall) => {
+      const { floor, length, middle: [x, y] } = wall;
+      // With nothing standing on them, nor before them.
+      const before = blockAt([x, y], wall.facing, { width: wide, from: 0, to: BEFORE_SLIPPERS });
+      if (floor !== 1 || length < wide || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
+      const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
+      return far < BY_DOOR ? [{ room, wall, far, passed: passed(room.id) }] : [];
+    })).sort((a, b) => b.passed - a.passed || a.far - b.far);
+    if (best) add({ kind: 'Slippers', width: wide, length: metres(SLIPPERS.longest), version: count }, best.room, [...best.wall.middle, baseOf(1)], best.wall.facing);
+  }
+
   // In a sunken hall all that is in its ground storey goes down with its floor.
   const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
   const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];

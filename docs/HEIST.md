@@ -301,6 +301,7 @@ Every castle has one reason for being mostly empty, and it is the countdown's re
 - **When the countdown runs out** they all look round at once, but for the last, who notices a moment later. The honk is heard through every wall, before any of them can be seen. They run along the water and are up, fly round outside the walls, never over them, and go in at the front gate, whose great doors are thrown open for them if they are shut. The first is there in 13 to 25 s and all of them in 15 to 28, where the scramble lasts 22.
 - **Until then** one of them says something along the line now and then, which is heard only out of doors.
 - **When the heist begins again** they are back on the lake.
+- **What they left** (`leaveBehind` in `src/castle/furnish.ts`): breakfast for eight, an egg each under a striped cosy, from the largest to the smallest, and one egg cup too many, whose egg is eaten (`src/props/tables.ts`); and eight pairs of slippers in a row just inside a door to a court or out of the castle (`src/props/slippers.ts`, sized in `src/slippersFitting.ts`). Both are where most of the crew's ways go by: the castle's own great hall is passed by one way in eight at most, so breakfast is in the hall that the heist asked for. Of 11 castles, 10 have the breakfast on somebody's way, and all have the slippers.
 
 ## Minigames
 
