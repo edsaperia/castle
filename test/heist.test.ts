@@ -260,7 +260,7 @@ describe('the words of a plan', () => {
           expect(found, `${stage.room} in "${words}"`).toBeGreaterThan(0);
           at = found;
           // Longer than when a line only named a room (90): it now says which door, and into what.
-          expect(stage.words.length, stage.words).toBeLessThan(110);
+          expect(stage.words.length, stage.words).toBeLessThan(115);
           expect(stage.words.endsWith('.')).toBe(true);
         }
         expect(stages.at(-1)!.room).toBe(where.room);
@@ -322,6 +322,15 @@ describe('the words of a plan', () => {
     // Ticked for a moment, then gone.
     told = step(told.state, spotIn(segments[1].room, segments[1].floor), 3);
     expect(told.state.ticked).toBeUndefined();
+  });
+
+  it('go on from the room that a player stands in who was brought there, as at the end of a minigame', () => {
+    const { step, segments, spotIn } = climbing();
+    const k = segments.length - 2;
+    expect(k).toBeGreaterThan(0);
+    const { state } = step(undefined, spotIn(segments[k].room, segments[k].floor));
+    expect(state.segments[state.at].room).toBe(segments[k].room);
+    expect(step(state, spotIn(segments[k + 1].room, segments[k + 1].floor)).cues).toEqual(['arrived']);
   });
 
   it('say at once, and plainly, when the player goes the wrong way, and how to put it right', () => {

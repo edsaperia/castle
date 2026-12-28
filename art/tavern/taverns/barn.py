@@ -1,5 +1,5 @@
 """The barn: where they begin. Boards with the night coming through them, hay, a leak in the roof, a cartwheel on a crate for a
-table, the candle in a turnip, and a cow who would like to know what they are planning."""
+table, the candle in a turnip, and a stall with nobody in it."""
 from kit import *
 
 BOARD = stuff('old boards', 0x1f1a16, 0x7b6c58, 0.9, scale=5, stretch=(9, 9, 1), bump=0.6, accent=0x4c4236)
@@ -15,14 +15,9 @@ PURPLE = stuff('turnip top', 0x7c3b6d, 0xb86aa0, 0.5, scale=4, bump=0.1)
 LEAF = stuff('leaves', 0x1f3d14, 0x5c8a35, 0.6, scale=8, bump=0.2)
 CARROT = stuff('carrot', 0xb5470f, 0xf08a2c, 0.5, scale=9, bump=0.2)
 SHELL = stuff('eggs', 0xd8b48c, 0xf3dfc4, 0.5, scale=6, bump=0.03)
-HIDE = stuff('cow', 0x4a2715, 0x8d5530, 0.85, scale=7, bump=0.35)
 BLAZE = stuff('cow, white', 0xcdbba2, 0xf2e8d8, 0.85, scale=8, bump=0.25)
-MUZZLE = stuff('muzzle', 0xb87a6c, 0xe6b1a2, 0.35, scale=8, bump=0.15)
-HORN = stuff('horn', 0x8a7656, 0xe8dbbc, 0.4, scale=6, stretch=(1, 1, 5), bump=0.1)
-HEN = stuff('hen', 0xb06a2c, 0xe9b878, 0.85, scale=14, bump=0.5)
-COMB = stuff('comb', 0x9c1a16, 0xdf4634, 0.5, scale=9, bump=0.1)
-EYE_WHITE = stuff('eye', 0xf2ead9, 0xfffaf0, 0.15, scale=3, bump=0, coat=1)
 EYE_DARK = stuff('pupil', 0x0a0604, 0x1a0e08, 0.08, scale=3, bump=0, coat=1)
+COLLAR = stuff('collar leather', 0x0d0704, 0x35200f, 0.85, scale=9, bump=0.5, accent=0x1d1008)
 WATER = stuff('water', 0x2b3a44, 0x6b8896, 0.05, scale=2, bump=0.02, coat=1)
 SACK = stuff('sacking', 0x6d5636, 0xb79a6a, 0.95, scale=24, bump=0.5)
 
@@ -97,54 +92,35 @@ def hay():
     joined('tines', tines, IRON, smooth=True)
 
 
-def cow():
-    """In her stall to the right, with her chin on the rail, and a hen asleep on her head."""
-    # The stall.
+def stall():
+    """To the right, with nobody in it: a horse's collar over the post, a bridle over the rail, and what is left of the hay."""
     for k, (z, dz) in enumerate(((0.5, 0.0), (0.86, 0.02))):
         put(f'stall rail {k}', tube([(1.12, 0.98, z), (2.3, 0.95, z + dz), (RIGHT, 0.98, z)], 0.05, 9), POLE, wobble=0.02, subdivide=2)
     put('stall post', turned([(0.075, 0), (0.07, 0.6), (0.078, 1.22), (0.05, 1.27)], (1.16, 1.02, 0), 10), POLE_UP, wobble=0.02, subdivide=2)
-    head = Vector((1.86, 0.82, 1.22))
-    # She looks at the plan, a little down and to her right.
-    way = (Vector((0.35, -0.9, 0.98)) - head).normalized()
-    side = way.cross(Vector((0, 0, 1))).normalized()
-    turn = Matrix((side, -way, side.cross(way) * 1.0)).transposed()
-    if turn.determinant() < 0:
-        turn = Matrix((-side, -way, side.cross(way))).transposed()
-    # Of her head: x to the side, -y to the nose, z up.
-    at = lambda x, y, z: head + turn @ Vector((x, y, z))
-    put('cow body', ball((0.42, 0.75, 0.42), (2.32, 1.55, 1.02), None, 20, 12), HIDE, smooth=True, wobble=0.03, subdivide=1)
-    put('cow neck', tube([at(0, 0.62, -0.08), at(0, 0.32, -0.02), at(0, 0.1, 0.0)], [0.27, 0.2, 0.15], 16), HIDE, smooth=True)
-    skull = [(0.02, 0.2, 0.06), (0.09, 0.17, 0.05), (0.158, 0.09, 0.02), (0.15, -0.03, 0.0), (0.118, -0.16, -0.035), (0.105, -0.28, -0.06), (0.112, -0.36, -0.075), (0.08, -0.43, -0.085), (0.01, -0.45, -0.088)]
-    vertices, faces, sides = [], [], 18
-    for r, y, z in skull:
-        for i in range(sides):
-            a = 2 * math.pi * i / sides
-            vertices.append(at(r * math.cos(a), y, z + r * 1.12 * math.sin(a)))
-    for ring in range(len(skull) - 1):
-        for i in range(sides):
-            a, b = ring * sides + i, ring * sides + (i + 1) % sides
-            faces.append((a, b, b + sides, a + sides))
-    put('cow head', shape(vertices, faces), HIDE, smooth=True, subdivide=1)
-    put('cow blaze', ball((0.062, 0.22, 0.03), at(0, -0.08, 0.125), turn @ Matrix.Rotation(math.radians(17), 3, 'X'), 14, 9), BLAZE, smooth=True)
-    put('cow muzzle', ball((0.128, 0.1, 0.098), at(0, -0.39, -0.08), turn, 18, 12), MUZZLE, smooth=True)
+    # The collar: a long ring, stuffed, and its two wooden hames.
+    ring = lambda a, wide, high: Vector((1.2 + wide * math.sin(a) * (1 - 0.22 * math.cos(a)), 0.9 + 0.09 * math.cos(a), 0.98 + high * math.cos(a)))
+    put('collar', tube([ring(k * math.pi / 12, 0.18, 0.26) for k in range(25)], [0.05 + 0.034 * (1 - math.cos(k * math.pi / 12)) / 2 for k in range(25)], 12), COLLAR, smooth=True)
+    # It is stuffed with straw, and has burst along its seam.
+    own, burst = random.Random(6), []
+    for k in range(70):
+        a = own.choice((own.uniform(2.2, 4.4), own.uniform(0.7, 5.6)))
+        o = ring(a, 0.18, 0.26) + Vector((0, -0.055 - 0.02 * (1 - math.cos(a)) / 2, 0))
+        way = Vector((own.uniform(-1, 1), own.uniform(-1.1, -0.2), own.uniform(-0.9, 0.7))).normalized() * own.uniform(0.03, 0.085)
+        burst.append(tube([o, o + way * 0.6, o + way + Vector((0, 0, -0.012))], 0.0028, 4))
+    joined('collar straw', burst, STALK, exported=False)
     for s in (-1, 1):
-        put(f'cow nostril {s}', ball((0.022, 0.014, 0.016), at(0.052 * s, -0.476, -0.05), turn, 10, 7), EYE_DARK, smooth=True)
-        put(f'cow eye {s}', ball((0.06, 0.046, 0.064), at(0.118 * s, -0.09, 0.056), turn, 14, 10), EYE_WHITE, smooth=True)
-        put(f'cow pupil {s}', ball((0.036, 0.02, 0.043), at(0.128 * s - 0.016, -0.127, 0.044), turn, 12, 9), EYE_DARK, smooth=True)
-        put(f'cow lid {s}', ball((0.067, 0.053, 0.032), at(0.118 * s, -0.088, 0.102), turn @ Matrix.Rotation(0.25 * s, 3, 'Y'), 14, 9), HIDE, smooth=True)
-        put(f'cow ear {s}', ball((0.135, 0.028, 0.06), at(0.265 * s, 0.09, 0.075), turn @ Matrix.Rotation(0.22 * s, 3, 'Y') @ Matrix.Rotation(0.3 * s, 3, 'Z'), 14, 9), HIDE, smooth=True)
-        put(f'cow inner ear {s}', ball((0.095, 0.016, 0.036), at(0.268 * s, 0.069, 0.072), turn @ Matrix.Rotation(0.22 * s, 3, 'Y') @ Matrix.Rotation(0.3 * s, 3, 'Z'), 12, 8), MUZZLE, smooth=True, exported=False)
-        put(f'cow horn {s}', tube([at(0.1 * s, 0.1, 0.15), at(0.19 * s, 0.09, 0.2), at(0.235 * s, 0.05, 0.29), at(0.215 * s, 0.02, 0.36)], [0.032, 0.028, 0.02, 0.005], 10), HORN, smooth=True)
-    # What she is chewing.
-    straw('cud', 6, [(*at(0.1, -0.44, -0.12), 0.01, 0.1)], STALK, (0.12, 0.24), thick=0.004)
-    # The hen, quite comfortable.
-    nest = at(0.0, 0.12, 0.2) + Vector((0, 0, 0.055))
-    put('hen', ball((0.125, 0.1, 0.092), nest, spin(0.5), 16, 11), HEN, smooth=True, wobble=0.012, subdivide=1)
-    put('hen tail', ball((0.075, 0.03, 0.075), nest + Vector((0.125, 0.045, 0.06)), spin(0.5, 0, -0.5), 12, 8), HEN, smooth=True)
-    put('hen head', ball((0.046, 0.044, 0.048), nest + Vector((-0.095, -0.065, 0.062)), None, 12, 9), HEN, smooth=True)
-    put('hen beak', turned([(0.014, 0), (0.001, 0.034)], nest + Vector((-0.13, -0.095, 0.05)), 8, spin(0.5) @ Matrix.Rotation(math.radians(-100), 3, 'Y')), CARROT)
-    joined('hen comb', [ball((0.012, 0.007, 0.017), nest + Vector((-0.105 + k * 0.02, -0.072 + k * 0.012, 0.112 - 0.006 * k)), None, 8, 6) for k in range(3)], COMB, smooth=True)
-    put('hen lid', tube([nest + Vector((-0.118, -0.103, 0.068)), nest + Vector((-0.104, -0.109, 0.062)), nest + Vector((-0.09, -0.107, 0.068))], 0.0028, 5), EYE_DARK, exported=False)
+        put(f'hame {s}', tube([ring(s * a, 0.19, 0.3) + Vector((0, -0.075, 0)) for a in (0.16, 0.6, 1.2, 1.9, 2.7)], [0.012, 0.022, 0.026, 0.022, 0.014], 8), BOARD_ACROSS, smooth=True)
+        put(f'hame knob {s}', ball((0.024,) * 3, ring(s * 0.12, 0.19, 0.33) + Vector((0, -0.075, 0.02)), None, 10, 7), BRASS, smooth=True)
+    # The bridle: a loop over the rail, the cheek straps down from it, a noseband, a bit with its rings, and the reins.
+    o = Vector((1.72, 0.9, 0.93))
+    p = lambda x, z, out=0.0: o + Vector((x, -out, z * 0.86))
+    straps = [[p(-0.085, -0.2), p(-0.05, -0.04), p(0, 0.02), p(0.05, -0.04), p(0.085, -0.2)], [p(-0.085, -0.2), p(-0.08, -0.42)], [p(0.085, -0.2), p(0.08, -0.42)],
+              [p(-0.09, -0.2), p(0, -0.185, 0.03), p(0.09, -0.2)], [p(-0.085, -0.34), p(0, -0.36, 0.035), p(0.085, -0.34)],
+              [p(-0.08, -0.45), p(-0.1, -0.62, 0.01), p(-0.02, -0.72, 0.02), p(0.07, -0.63, 0.01), p(0.08, -0.45)]]
+    joined('bridle', [tube(way, [(0.017, 0.006)] * len(way), 6) for way in straps], LEATHER, smooth=True)
+    bit = [tube([p(s * 0.08 + 0.026 * math.cos(a), -0.44 + 0.026 * math.sin(a)) for a in [k * math.pi / 6 for k in range(13)]], 0.005, 6) for s in (-1, 1)]
+    joined('bit', bit + [tube([p(-0.06, -0.44), p(0.06, -0.44)], 0.006, 6)], BRASS, smooth=True)
+    straw('hay in the stall', 150, [(1.7, 1.45, 0.05, 0.5, 0.35), (2.35, 1.3, 0.04, 0.5, 0.3)], STALK, (0.12, 0.3))
 
 
 def leak():
@@ -179,7 +155,7 @@ def lights(made, lamp, aimed):
     # And through the boards and the thatch, all over: it is a clear night, indoors too.
     made['moon'][1].data.energy = 26
     made['moon'].append(aimed(lamp('through the thatch', 'AREA', (-0.5, 0.9, 2.5), 30, (0.5, 0.7, 1.0), shape='RECTANGLE', size=4.6, size_y=1.4), (0.2, 0.9, 0)))
-    made['moon'].append(aimed(lamp('on the cow', 'SPOT', (0.9, -1.4, 2.6), 60, (0.6, 0.78, 1.0), spot_size=0.5, spot_blend=0.8, shadow_soft_size=0.3), (1.9, 0.8, 1.2)))
+    made['moon'].append(aimed(lamp('on the stall', 'SPOT', (0.9, -1.4, 2.6), 17, (0.6, 0.78, 1.0), spot_size=0.6, spot_blend=0.9, shadow_soft_size=0.3), (1.6, 0.95, 0.9)))
 
 
 def seats():
@@ -235,7 +211,7 @@ def table():
     for k in range(6):
         a = 3.3 + k * 0.17
         put(f'carrot leaf {k}', tube([at + Vector((0, 0, 0.024)), at + Vector((math.cos(a) * 0.09, math.sin(a) * 0.09, 0.05)), at + Vector((math.cos(a) * 0.17, math.sin(a) * 0.17, 0.02))], [0.004, 0.012, 0.002], 6), LEAF, 'front', smooth=True)
-    # Three eggs in a nest of straw, by courtesy of the hen; and a bottle of milk, by courtesy of the cow.
+    # Three eggs in a nest of straw, and a bottle of milk.
     for k, (dx, dy) in enumerate(((0, 0), (0.062, 0.018), (0.024, 0.06))):
         put(f'egg {k}', ball((0.026, 0.026, 0.034), (0.33 + dx, 0.16 + dy, top + 0.028), spin(k, 1.2, 0.3), 12, 9), SHELL, 'front', smooth=True)
     straw('nest', 46, [(0.36, 0.19, top + 0.004, 0.11, 0.25)], STALK, (0.05, 0.12), 'front', 0.0018)
@@ -252,7 +228,7 @@ def table():
 def build():
     walls()
     hay()
-    cow()
+    stall()
     leak()
     lantern()
     seats()

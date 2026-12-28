@@ -45,6 +45,8 @@ const LANTERN_HEIGHT = { gatehouse: 1.5, porch: 1.6 } as const;
 const OVER_DOORS = 1.78;
 /** Round the front of a gatehouse's towers, from straight out towards the gate between them, in radians. */
 const ON_DRUM = 0.35;
+/** Under a vine's lowest arm, beside its trunk, to shine up into its leaves. */
+const BY_VINE = { aside: 0.45, height: 0.88 } as const;
 /** Beside an open window, clear of its casement, which is folded back; and its flame is so high over the sill. */
 const BY_WINDOW = { aside: 0.95, up: 0.75 } as const;
 
@@ -64,6 +66,14 @@ const TORCH_HEIGHT = 0.9;
 const WARM: ReadonlySet<RoomPurpose> = new Set(['great hall', 'games room', 'bath room']);
 /** Two torches of one room are at least so far apart: 5 m. */
 const TORCHES_APART = 2.5;
+/** A doorway with no lamp nearer than this, 5 m, is hard to make out at night, and so is one further than this from the torch that is hung for it. */
+const NEAR_DOOR = 2.5;
+/** In a spiral stair the torch is on a wall next to the doorway, and so much higher, for the steps go up past it. */
+const ON_SPIRAL = { near: 1.1, up: 0.25 } as const;
+/** By the doorway at the foot of a straight flight, whose first cell rises by 2 m, it is over the middle steps. */
+const UP_FLIGHT = 0.5;
+/** Rooms with sky or water over or under them, and the cells of the dungeon, stay as dark as they are. */
+const LEFT_DARK: ReadonlySet<Room['kind']> = new Set(['bridge', 'wallWalk']);
 /** From a corner's two walls to the middle of a candelabrum. */
 const FROM_WALLS = 0.24;
 /** Candelabra on a stand are met as a post this thick. */
@@ -76,6 +86,9 @@ const lamp = (kind: LampKind, room: string | null, at: Place, facing: number, ch
   return { kind, room, at, chain, facing, light: [at[0] + Math.cos(facing) * out, at[1] + Math.sin(facing) * out, at[2] + up], strength, reach };
 };
 
+/** A candelabrum on the floor of a room. */
+export const standing = (room: string, at: Place, facing: number): Lamp => lamp('Floor candelabrum', room, at, facing);
+
 export interface LampOptions {
   storeys: Storeys;
   chance(name: string): number;
@@ -86,11 +99,13 @@ export interface LampOptions {
   hasWindow(floor: number, cell: string, side: number): boolean;
   workRooms: WorkRooms;
   windows: readonly CastleWindow[];
+  /** The wall with a plant that needs a lantern to be seen by, on the darkest of castles. */
+  plantWall?: Pick<Side, 'from' | 'to'>;
   /** The window that a heist's climber comes in by. */
   climbTo?: ClimbWindow;
 }
 
-export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo, plantWall }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
@@ -200,6 +215,37 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     ];
   }
 
+  /** Where the ways that are walked leave a room by a doorway or an arch. */
+  const waysOut = (room: Room): { at: Point; floor: number; cell: string }[] => plan.openings.flatMap(({ floor, between, edge: [p, q] }) => {
+    const [own, others] = [0, 1].map((k) => between.filter((cell) => (storeys.at(floor, cell) === room) === (k === 0)));
+    return own.length === 1 && [...own, ...others].every((cell) => routes.has(`${floor} ${cell}`)) ? [{ at: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], floor, cell: own[0] }] : [];
+  });
+
+  /**
+   * With a torch by each doorway that a way goes through and no lamp is near, for nobody is to look for the way on in the
+   * dark. The rest of the room keeps its dark corners.
+   */
+  function withWaysLit(room: Room, own: readonly Lamp[]): readonly Lamp[] {
+    if (room.openToSky || LEFT_DARK.has(room.kind) || room.purpose === 'dungeon cell') return own;
+    // A room that was asked for, a kitchen and a stable want their walls for what they are.
+    if (own.length && (room.purpose || workRooms.get(room.id))) return own;
+    const ways = waysOut(room);
+    if (!ways.length) return own;
+    const lamps = [...own];
+    const isSpiral = room.kind === 'stairTower';
+    for (const { at: [x, y], floor, cell } of ways) {
+      const isFoot = plan.stairs.some(({ kind, bottom }) => kind === 'straight' && bottom.floor === floor && bottom.cell === cell);
+      const height = (floor - 1) * FLOOR + TORCH_HEIGHT + (isSpiral ? ON_SPIRAL.up : isFoot ? UP_FLIGHT : 0);
+      if (lamps.length >= MOST_LAMPS || lamps.some(({ light }) => Math.hypot(light[0] - x, light[1] - y, light[2] - height) < NEAR_DOOR)) continue;
+      const [nearest] = room.cells.flatMap((id) => plainWalls(floor, storeys.cells.get(id)!))
+        .map((side) => ({ side, far: Math.hypot((side.from[0] + side.to[0]) / 2 - x, (side.from[1] + side.to[1]) / 2 - y) }))
+        .filter(({ far }) => far < (isSpiral ? ON_SPIRAL.near : NEAR_DOOR)).sort((a, b) => a.far - b.far);
+      if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height));
+    }
+    if (lamps.length || room.kind === 'straightStair') return lamps;
+    return isSpiral ? torches(room, room.cells.length, room.floor + 1) : byTheWay(room, []).slice(0, 1);
+  }
+
   const lampsOf = (room: Room): Lamp[] => {
     const isLit = (share: number) => chance(`lit ${room.id}`) < share;
     // A sunken hall is lit as a hall, whatever it was before: its windows are high and few.
@@ -230,6 +276,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       case 'gateHall':
         return [...chandeliers(room, 3), ...torches(room, 5, room.floor)];
       case 'destinationRoom':
+        // Up a bell tower nothing hangs before its bells: torches by its floor, and two by the bells.
+        if (room.rises) return [...torches(room, 2, room.floor).slice(0, 4), ...torches(room, 4, room.floor + Math.ceil((room.floorsHigh + room.rises) / 2)).slice(0, 2)];
         // One that a heist's plan asked for keeps its walls and corners for what it is.
         if (room.purpose && !WARM.has(room.purpose)) return chandeliers(room, 2);
         return [...(room.cells.length >= 4 ? chandeliers(room, 2) : []), ...(!hasVault(room) || room.cells.length >= 6 ? fire(room) : []), ...candelabra(room, 2)];
@@ -300,10 +348,21 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return [lamp('Lantern', null, [middle[0] + along[0] * aside - inwards[0] * HALF_WALL, middle[1] + along[1] * aside - inwards[1] * HALF_WALL, window.foot + BY_WINDOW.up - LANTERN.light], Math.atan2(-inwards[1], -inwards[0]))];
   }
 
+  /** A lantern beside the vine nearest the front gate, for its leaves are lost in the dark otherwise. */
+  function plantLantern(): Lamp[] {
+    if (!plantWall) return [];
+    const { from, to } = plantWall;
+    const [along, middle]: [Point, Point] = [direction(from, to), [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]];
+    // The open is on the left of the way along it.
+    const out = leftOf(along);
+    const [aside, far] = [Math.min(BY_VINE.aside, distance(from, to) / 2 - 0.25), HALF_WALL];
+    return [lamp('Lantern', null, [middle[0] + along[0] * aside + out[0] * far, middle[1] + along[1] * aside + out[1] * far, BY_VINE.height], Math.atan2(out[1], out[0]))];
+  }
+
   /** The lamps in the open. Where the lanterns leave too few for two torches at every other gate, each has one. */
   function outdoorLamps(): Lamp[] {
     if (!plan.gates.length) return windowLantern();
-    const front = [...gateLanterns(), ...(entrancesOf(plan)[0].kind === 'plain' ? [] : gateTorches(0)), ...windowLantern()];
+    const front = [...gateLanterns(), ...(entrancesOf(plan)[0].kind === 'plain' ? [] : gateTorches(0)), ...windowLantern(), ...plantLantern()];
     const others = plan.gates.slice(1).map((_, i) => gateTorches(i + 1));
     const each = front.length + 2 * others.length > MOST_LAMPS_OUTSIDE ? 1 : 2;
     return [...front, ...others.flatMap((torches) => torches.slice(0, each))];
@@ -315,5 +374,5 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return drop === 0 || one.kind === 'Chandelier' ? one : { ...one, at: down(one.at), light: down(one.light) };
   };
 
-  return [...plan.rooms.flatMap((room) => lampsOf(room).slice(0, MOST_LAMPS).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
+  return [...plan.rooms.flatMap((room) => withWaysLit(room, lampsOf(room).slice(0, MOST_LAMPS)).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
 }

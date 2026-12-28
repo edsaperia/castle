@@ -1,0 +1,40 @@
+# Machines
+
+Castles have working machinery (Ed, 2026-12-27, [#263](https://github.com/edsaperia/castle/issues/263): "clocktowers, water mills, machinery that drives things like drawbridges, plumbing, chimneys, etc"). A machine is a list of **parts**, and which of them drives which, from a source (a weight, water, a fire) to what it works. It is there whether or not anybody plays with it, and one can follow it from room to room by eye.
+
+Ed's rule holds for every part: "A game is elegant when features or mechanics are re-used, and inelegant when there's a feature or mechanic that's only used once." A kind of part is used in at least two castles, and what a machine works is what the castle has already.
+
+## A part (`src/machines/machine.ts`)
+
+| | |
+|---|---|
+| `id`, `kind` | its name in its machine, and one of `PART_KINDS`, each of which **gives** one thing: turning, pulling, water, heat, smoke or sound |
+| `room`, `at`, `yaw`, `size` | its room (null in the open), its middle, the way it faces and how large it is, in the drawing's coordinates |
+| `by`, `needs` | the parts that drive it, and what it wants of them. It goes only while **all** of them go |
+| `after` | seconds until it answers: so a change runs along the machine, and can be followed |
+| `rate` | how far it moves in a second: radians, one way or the other |
+| `ends`, `back` | it moves from 0 to 1 and stays: a bridge, a basin. With `back` it goes back when nothing drives it |
+| `fault` | why it does not go: *missing*, *broken*, *jammed* or *shut* |
+
+`machineRefusals` says what is wrong with a machine as written; a castle is not made with one that it refuses.
+
+## Going (`src/machines/run.ts`)
+
+`startMachine` gives a machine as one finds it: all that nothing stops has been going all along. Then `mend(id)`, `fail(id, fault)` and `tick(seconds)`, and to read: `stateOf` (*going*, *still*, *broken*, *shut*), `movedOf`, `speedOf` and `happenings` (*goes*, *rests*, *mended*, *fails*, *there*, *back*), numbered, for sounds.
+
+- **A puzzle** finds the castle's machines with `machinesInPlay(castle.dressed)` (`live.ts`), and what is wrong with them with `outOfOrder(runs)`: the part, its room and its fault. It plays its own game there and calls `mend`. The machine does the rest.
+- **What a machine works** is a part of the kind `works`, whose `what` names it. Whoever draws that thing reads `movedOf`, from 0 to 1.
+
+## In a castle
+
+The recipe's `machine` asks for one by name, or for `all` (`&machine=clock` in the address). The feature `machines` lays it as the castle is dressed (`dressed.machines`), and its view keeps it going and draws it.
+
+**A new machine:** a file in `src/castle/machines/` with a `MachineMaker`, whose `make` gets the castle as every feature does and gives the parts, or nothing where there is no space; and one line in `makers.ts`.
+
+**A new kind of part's shape:** its geometry in `src/props/`, and one line in `src/castle/machines/drawn.ts`: an object about the part's middle, and `show(moved)`, which is called only while it moves and can be seen.
+
+It is made after the doors, the entrances, the furniture and the garden, so it can read where all those are (`castle.made`).
+
+## Tests
+
+`test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.

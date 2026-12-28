@@ -26,6 +26,7 @@ import { MeshMaker, placed, type CastleMaterial, type MeshData } from './meshDat
 import { isPaved } from './paving';
 import { railedWalls } from './railings';
 import { layOutRoofs, PINNACLE, pinnacle, pitchedRoof, raiseTowers, spire, spireShape, type RoofCell } from './roofs';
+import { plantOf } from '../materials/housePlants';
 import { shadeOutside } from './skyShade';
 import { CELL_REACH, entrancesOf, groundFall, isUnderEntrance, moatDepth, moatOf, outerStone, wallCoveredTo } from './entrances';
 import { heightOver, undersideOf, type Facet } from './greatVaults';
@@ -143,7 +144,7 @@ class Dresser {
     const plan = this.plan = withOpenWells(whole);
     this.chance = chanceOf(plan.seed);
     // The top room is as high as two floors: nothing stands over it, and it is where the crown is.
-    const raised = new Map(plan.rooms.filter(({ kind }) => kind === 'topRoom').map(({ id }) => [id, 1]));
+    const raised = new Map(plan.rooms.flatMap(({ id, kind, rises = kind === 'topRoom' ? 1 : 0 }) => (rises ? [[id, rises] as const] : [])));
     const towers = raiseTowers(new Storeys(plan, raised), plan, this.chance);
     const bare = new Storeys(plan, raised, towers);
     this.along = alongWalkways(plan);
@@ -255,7 +256,8 @@ class Dresser {
 
   private hasVault(room: Room): boolean {
     // A four-poster bed is too high to stand under one.
-    if (room.purpose === 'best bedchamber') return false;
+    // Nor is there one over a bell tower, whose floor is to be open right up to the bells: a vault would need its piers.
+    if (room.purpose === 'best bedchamber' || room.rises) return false;
     return room.kind !== 'chamber' || this.chance(`ceiling ${room.id}`) < 0.4;
   }
 
@@ -534,7 +536,8 @@ class Dresser {
       growTuft(maker, plant, frame.at(along, HALF_WALL + 0.01, FLOOR - 0.01), 0.28 + 0.34 * roll('ledge size'), roll('ledge turn'));
       if (roll('hanging') < 0.35 && !hasHole) {
         const [wide, high] = [Math.min(length * 0.8, 1), 0.9 + 0.6 * roll('hanging long')];
-        hangIvy(maker, frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
+        // A house's castle has its own plant on its walls, and no other.
+        if (!plantOf(this.plan.recipe.house)) hangIvy(maker, frame, length / 2, HALF_WALL + LEDGE.proud + 0.015, FLOOR + 0.02, wide, high, roll('hanging'));
         this.takeWall(frame, wide, floor * FLOOR - high, floor * FLOOR);
       }
     }

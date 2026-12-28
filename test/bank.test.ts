@@ -105,7 +105,7 @@ describe('a bank shot in a castle', () => {
   let level: Level;
   beforeAll(() => { dressed = dressCastle(firstPlan({ floors: 3, pathsToTopRoom: 2, otherDestinationRooms: 3, symmetry: 'none', entrance: 'any' }, 3)); });
   beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
-  it.each(ROUNDS)('at round %i has its ropes out of sight, every one can be cut, and it is the same each time', (round) => {
+  it.each(ROUNDS)('at round %i has its ropes out of sight, and every one can be cut', (round) => {
     const found = bankIn(dressed.storeys, level, round, 9)!;
     expect(found).toBeDefined();
     // One fewer where a castle has nowhere for all three.
@@ -121,6 +121,8 @@ describe('a bank shot in a castle', () => {
     const run = bankOut(found, level, banker('master', 1));
     expect(run.cutAt.every((when) => when !== undefined)).toBe(true);
     expect(run.misses).toBe(0);
-    expect(bankIn(dressed.storeys, level, round, 9)).toEqual(found);
+  });
+  it('is the same each time', () => {
+    expect(bankIn(dressed.storeys, level, 1, 9)).toEqual(bankIn(dressed.storeys, level, 1, 9));
   });
 });

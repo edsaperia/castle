@@ -73,13 +73,13 @@ function talker(out: Float32Array, pitch: number, size: number, rate: number, rn
   }
 }
 
-/** A few people talking across a room: several voices at once, softened by the distance. */
+/** A few people talking in the next room: several voices at once, dulled by the wall between, for the crew's own room is empty. */
 export function voices(seconds: number, rate: number, seed: number): Float32Array {
   const rng = createRng(seed);
   return goesRound(seconds, rate, (length) => {
     const out = new Float32Array(length);
     for (const pitch of [98, 112, 121, 134, 188, 205]) talker(out, pitch * (1 + 0.05 * noise(rng)), 0.7 + 0.6 * rng(), rate, rng);
-    const far = chain(lowPass(rate, 1000), lowPass(rate, 1500), highPass(rate, 130));
+    const far = chain(lowPass(rate, 800), lowPass(rate, 1200), highPass(rate, 130));
     return out.map(far);
   });
 }

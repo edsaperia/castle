@@ -148,12 +148,14 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   }, 0);
   const effort = { left: searches };
   let spare: FloorPlan | undefined;
+  // First with all the places that were asked for. Without those that were only a wish it is all just as it is for an ask that has none of them.
+  let places = asked.places ?? [];
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
     const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must'));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
-    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)) } };
+    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places: places.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };
     const topology = createTopology(own, seed);
     try {
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
@@ -169,6 +171,11 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     } catch (error) {
       if (!(error instanceof OutOfEffort)) throw error;
     }
+    if (places.some(({ rank }) => rank !== 'must')) {
+      places = places.filter(({ rank }) => rank === 'must');
+      [spare, round, effort.left] = [undefined, -1, searches];
+      continue;
+    }
     if (spare) return spare;
     if (effort.left <= 0) break;
     for (const { id, purpose } of leastFirst.filter(({ rank }) => rank === leastFirst[0].rank).slice(0, GIVEN_UP[Math.min(round, GIVEN_UP.length - 1)])) drop(id, `The castle had no space for the ${purpose} with all the rest.`);
@@ -182,13 +189,13 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const critical = answerCritical(plan, asked, topology, dropped);
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answered: FloorPlan = { ...plan, recipe, critical: { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) } };
-    return recipe.climbingTower === 'one' ? withClimbingTower(answered) : answered;
+    return recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
   }
 }
 
 /** Stops that every castle has, and those that are found on a finished one. */
 const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
-const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route
@@ -333,13 +340,17 @@ class Writer {
     const rooms: Room[] = [];
     const purposes = new Map(this.topology.places.flatMap((one) => (one.stop ? [[one.id, one.stop.purpose] as const] : [])));
     /** Each draft room's id. */
-    const names = building.rooms.map(({ kind, floor, floorsHigh, cells, place, connection }): string => {
+    const halls = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great hall' ? [id] : [])));
+    const towers = new Set(this.topology.places.flatMap(({ id, stop }) => (stop?.is === 'great tower' ? [id] : [])));
+    const names = building.rooms.map(({ kind: drafted, floor, floorsHigh, cells, place, connection }): string => {
       if (cells.length === 0) return '';
+      // A stop's room that is the castle's feasting hall is a great hall like any, but that a route goes to it.
+      const kind = drafted === 'destinationRoom' && place !== null && halls.has(place) && floorsHigh > 1 ? 'greatHall' : drafted;
       counts.set(kind, (counts.get(kind) ?? 0) + 1);
       const name = `${kind}-${counts.get(kind)}`;
       const asked = place === null ? undefined : purposes.get(place);
       const purpose = !this.topology.crew && asked === 'chapel' && (cells.length < SMALLEST_CHAPEL || floorsHigh < 2) ? undefined : asked;
-      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection, ...(purpose ? { purpose } : {}) });
+      rooms.push({ id: name, kind, floor, floorsHigh, openToSky: OPEN_KINDS.has(kind), cells: cells.map(id), place, connection, ...(purpose ? { purpose } : {}), ...(place !== null && towers.has(place) && floorsHigh > 1 && floor + floorsHigh - 1 === building.mainFloors ? { rises: this.recipe.towerRise } : {}) });
       return name;
     });
 

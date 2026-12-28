@@ -2,7 +2,7 @@ import { DEFAULT_RECIPE, type RecipeRequest } from '../recipe/recipe';
 import { hourOf, pickSkySettings, SEASONS, TIMES_OF_DAY, WEATHERS, type Season, type SkySettings, type TimeOfDay, type Weather } from '../sky/settings';
 import { settle, type Wish } from './wish';
 
-/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2&size=14&rounds=2&watches=1&loot=everyRound&frees=mouse&ground=green`; and `&house=crumb`, whose castle it is, which the form doesn't have. */
+/** What the page's address asks for: `?seed=12&floors=5&paths=3&rooms=6&symmetry=mirror&degree=core&wall=octagonal&site=crag&entrance=porch&season=winter&weather=snow&time=dusk`, and `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2&size=14&rounds=2&watches=1&crossings=1&loot=everyRound&frees=mouse&ground=green`; and `&house=crumb`, whose castle it is, which the form doesn't have. */
 export interface Address {
   /** Only what it names. The rest is settled for each castle, by its seed (`settle`). A wrong value is passed on, for the recipe to refuse and say why. */
   recipe: Wish;
@@ -19,8 +19,8 @@ export const COUNT_NAMES = [
   ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'], ['below', 'floorsBelow'],
 ] as const;
 /** What only an address names, and the form does not. */
-const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds'], ['watches', 'watches']] as const;
-const UNFORMED_CHOICES = [['loot', 'loot'], ['frees', 'frees'], ['ground', 'ground'], ['house', 'house'], ['climb', 'climbingTower']] as const;
+const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds'], ['watches', 'watches'], ['crossings', 'crossings']] as const;
+const UNFORMED_CHOICES = [['loot', 'loot'], ['frees', 'frees'], ['ground', 'ground'], ['house', 'house'], ['climb', 'climbingTower'], ['feature', 'grandFeature'], ['machine', 'machine']] as const;
 export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['chapel', 'chapel'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
 
 export function readAddress(search: string): Address {
