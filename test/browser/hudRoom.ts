@@ -67,17 +67,18 @@ const boxesNow = (selectors: readonly string[], isWorst: boolean) => page.evalua
   }
   return found;
 }, { selectors, isWorst }) as Promise<Box[]>;
-/** Has the game say the longest line, from now on, as it would itself: its introduction too. */
-const sayLong = (long: string) => page.evaluate((long: string) => {
+/** Has the game say this line, or none, from now on, as it would itself: its introduction too. */
+const say = (words: string | undefined) => page.evaluate((long: string | undefined) => {
   const playing = (window as any).castleChecks.minigames.playing;
   if (!playing) return false;
+  playing.itsOwn ??= { says: Object.getOwnPropertyDescriptor(playing, 'says'), intro: Object.getOwnPropertyDescriptor(playing, 'intro') };
   let says: PropertyDescriptor | undefined;
   for (let at = playing; at && !says; at = Object.getPrototypeOf(at)) says = Object.getOwnPropertyDescriptor(at, 'says');
   const own = says?.get ? says.get.bind(playing) : () => says?.value;
   Object.defineProperty(playing, 'says', { configurable: true, get: () => ({ ...own(), now: long }) });
   Object.defineProperty(playing, 'intro', { configurable: true, value: long });
   return true;
-}, long) as Promise<boolean>;
+}, words) as Promise<boolean>;
 
 const overlapsOf = (boxes: readonly Box[]) => boxes.flatMap((one, i) => boxes.slice(i + 1).flatMap((other) => {
   const [wide, high] = [Math.min(one.right, other.right) - Math.max(one.left, other.left), Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top)];
@@ -112,7 +113,7 @@ for (const { seed, address } of visits) {
       await page.waitForTimeout(250);
       for (const isWorst of [false, true]) {
         if (isWorst) {
-          if (!(await sayLong(LONG))) {
+          if (!(await say(LONG))) {
             faults.push(`${name}, ${size.name}: over before it could be looked at its worst`);
             continue;
           }
@@ -121,6 +122,17 @@ for (const { seed, address } of visits) {
         const found = overlapsOf(await boxesNow(BOXES, isWorst));
         if (found.length) faults.push(`${name}, ${size.name}${isWorst ? ', at its worst' : ''}: ${found.join('; ')}`);
       }
+      // As its line fades, which has to stay where it was read until it is gone: slowly, for a machine that draws slowly.
+      await page.evaluate(() => { document.querySelector<HTMLElement>('#minigame-now')!.style.transitionDuration = '20s'; });
+      await say(undefined);
+      await page.evaluate(() => new Promise((drawn) => { requestAnimationFrame(() => requestAnimationFrame(drawn)); }));
+      const fading = overlapsOf(await boxesNow(BOXES, true));
+      if (fading.length) faults.push(`${name}, ${size.name}, as its line fades: ${fading.join('; ')}`);
+      await page.evaluate(() => {
+        document.querySelector<HTMLElement>('#minigame-now')!.style.transitionDuration = '';
+        const { playing } = (window as any).castleChecks.minigames;
+        if (playing) for (const [name, own] of Object.entries(playing.itsOwn as Record<string, PropertyDescriptor | undefined>)) { if (own) Object.defineProperty(playing, name, own); else delete playing[name]; }
+      });
       if (pictures) await page.screenshot({ path: join(pictures, `hud-${name}-${size.width}x${size.height}.jpg`), type: 'jpeg', quality: 80 });
     }
     await page.setViewportSize(SIZES[0]);

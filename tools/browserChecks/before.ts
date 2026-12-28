@@ -1,6 +1,6 @@
 // Put before a browser check by `run.ts` (node --import). The castle is drawn less sharply, for a machine with no graphics
 // card draws it three times as fast so, and what a check looks at is what happens and where things lie on the page, which
-// is all as it was: only the pictures are coarse (SHARP=1 has them sharp). And when it fails, a picture of every page that is open is kept, with
+// is all as it was: only the pictures are coarse (SHARP=1 has them sharp). BROWSER=<file> has it in another browser. And when it fails, a picture of every page that is open is kept, with
 // its address, what it said in its console, and where its heist was. The check itself knows nothing of it.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,8 +28,8 @@ async function keep() {
 }
 
 const launch = chromium.launch.bind(chromium);
-chromium.launch = async (...asked: unknown[]) => {
-  const browser = await launch(...asked);
+chromium.launch = async (asked?: object) => {
+  const browser = await launch({ ...asked, ...(process.env.BROWSER && { executablePath: process.env.BROWSER }) });
   const [newContext, close] = [browser.newContext.bind(browser), browser.close.bind(browser)];
   browser.newContext = async (...own: unknown[]) => {
     const context = await newContext(...own);

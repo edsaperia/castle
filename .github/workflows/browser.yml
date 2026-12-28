@@ -11,6 +11,8 @@ permissions:
 
 env:
   PLAYWRIGHT: 1.63.0
+  # The whole browser, of the version that the builders' machines have: the smaller one that Playwright brings differs from it.
+  CHROME: 159.0.8154.112
 
 jobs:
   part:
@@ -33,10 +35,15 @@ jobs:
           npm install --global playwright@$PLAYWRIGHT
           echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
+        id: chrome
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ env.PLAYWRIGHT }}
-      - run: playwright install --with-deps --only-shell chromium
+          path: ~/chrome-linux64
+          key: chrome-${{ env.CHROME }}
+      - if: steps.chrome.outputs.cache-hit != 'true'
+        run: |
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/chrome.zip" https://storage.googleapis.com/chrome-for-testing-public/$CHROME/linux64/chrome-linux64.zip
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d ~
+      - run: echo "BROWSER=$HOME/chrome-linux64/chrome" >> "$GITHUB_ENV"
       - run: npm run browser -- --part=${{ matrix.part }}/16
       - uses: actions/upload-artifact@v4
         if: always()

@@ -77,8 +77,8 @@ await page.evaluate(() => {
 });
 await page.keyboard.down('ShiftLeft');
 await page.keyboard.down('KeyW');
-// Held still as soon as it goes over, so that a slow picture misses nothing.
-await page.waitForFunction(() => (window as any).castleChecks.clatter.broken.length > 0 && ((window as any).castleChecks.hold(true), true), null, limit);
+// Held still as soon as it goes over and the clock has been drawn since, so that a slow picture misses nothing.
+await page.waitForFunction(() => (window as any).castleChecks.clatter.broken.length > 0 && document.querySelector('#heist-countdown .heist-added')!.textContent && ((window as any).castleChecks.hold(true), true), null, limit);
 await page.keyboard.up('KeyW');
 await page.keyboard.up('ShiftLeft');
 await picture('falling');

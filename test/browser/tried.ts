@@ -34,14 +34,17 @@ step(`the heist begins without its table, as the ${beat.who}, just before the ${
 // They walk all the way, along the plan's way and only turned by the check: there may be a stair with a turn before the room.
 await page.evaluate(() => {
   const { heist, player, face } = (window as any).castleChecks;
-  const { x, y } = heist.graph;
+  const { x, y, height } = heist.graph;
   const { path } = heist.plan.beats[heist.clock.beat].route as { path: number[] };
   const far = (id: number) => { const at = player(); return Math.hypot(x[id] - at.x, -y[id] - at.z); };
-  // A long way can come by one place twice, or over it a floor up: they are put down the last time that it does, before the room.
+  // The steps of a spiral stair have no height of their own.
+  const isLevel = (id: number) => Number.isNaN(height[id]) || Math.abs(height[id] - player().y) < 1;
+  // A long way can come by one place twice: they are put down the last time that it does, before the room. And it can come by
+  // over it, or under it, a floor up or down, as where the room is the one below.
   const into = path.findIndex((id) => heist.graph.room[id] === heist.plan.beats[heist.clock.beat].game.room);
-  let next = path.reduce((best, id, i) => (i <= into && far(id) <= far(path[best]) + 0.01 ? i : best), 0);
+  let next = path.reduce((best, id, i) => (i <= into && isLevel(id) && (!isLevel(path[best]) || far(id) <= far(path[best]) + 0.01) ? i : best), 0);
   (window as any).steering = setInterval(() => {
-    while (next < path.length - 1 && far(path[next]) < 0.3) next++;
+    while (next < path.length - 1 && far(path[next]) < 0.3 && isLevel(path[next])) next++;
     const at = player();
     face(Math.atan2(-(x[path[next]] - at.x), y[path[next]] + at.z));
   }, 50);
