@@ -186,7 +186,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
     return { x, y: y + metres(0.78) * lifted, z, yaw, tilts: 0.22 * Math.min(1, lifted) * side };
   }
   function cheese(): Lies | undefined {
-    if (isHis || (doing === 'starts' && lidOff() < 0.4)) return undefined;
+    if (isHis || (is('lifts', 'starts') && lidOff() < 0.25)) return undefined;
     // Along the tray and the ledge before it, by her nose; and once it is over the edge it falls into his right paw by itself.
     const [lies, edge, paw] = [place(0, 0.62, tray() + metres(0.1)), place(0.08, EDGE, tray() + metres(0.08)), place(0.12, HE_STANDS - 0.4, at.y + metres(0.66))];
     return doing === 'takes' ? { ...mix(edge, paw, Math.min(1, k() / 0.4) ** 2), tilts: 0 } : { ...mix(lies, edge, given), tilts: 0 };
@@ -211,7 +211,7 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
 
   const sees = (isUnder: boolean): Seen => (isUnder ? (belowSeat ??= seatAt(true).seat) : is('turns', 'peeks', 'out', 'creeps') ? seatAfter : seatAbove.seat);
   /** Under the cover there is nothing of her to see. */
-  const isHidden = () => is('rises', 'waits', 'rings', 'turns') || (doing === 'covers' && k() > 0.8) || (doing === 'lifts' && k() < 0.12) || (doing === 'starts' && since > 0.13) || (doing === 'shuts' && k() > 0.85) || (doing === 'peeks' && k() < 0.45);
+  const isHidden = () => is('rises', 'waits', 'rings', 'turns') || (doing === 'covers' && k() > 0.8) || (doing === 'lifts' && k() < 0.32) || (doing === 'starts' && since > 0.13) || (doing === 'shuts' && k() > 0.7) || (doing === 'peeks' && k() < 0.45);
 
   hold();
   return {
