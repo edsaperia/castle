@@ -173,6 +173,18 @@ describe.each([['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the
   });
 });
 
+// The roof of a lower room stands up against the end of its wall.
+describe('the open window of Foxhall 16 as the campaign has it, with its crossing', () => {
+  let [planned, dressed, level] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle, Level];
+  beforeAll(() => { planned = planFor(settle(castleNamed('foxhall')!.recipe, 16), 16, true); });
+  beforeAll(() => { dressed = dressCastle(planned.plan); });
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+
+  it('can be climbed to, from over that roof', () => {
+    expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
+  });
+});
+
 describe('a castle with no heist', () => {
   let plan: FloorPlan;
   beforeAll(() => { plan = planFor(settle({}, SEED), SEED).plan; });
