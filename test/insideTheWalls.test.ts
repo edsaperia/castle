@@ -68,6 +68,9 @@ describe('the boots outside', () => {
     // A cupboard in the middle: only the longer part, beyond it.
     const [part] = bootsBeside(maze, { ...open, nearest: (_, z) => (Math.abs(-z - 2) < 0.4 ? { distance: 0, dx: 0, dz: 0 } : undefined) });
     expect(part.to[1]).toBeGreaterThan(2.4);
+    // Nor where she could not see him, for a cupboard between the wall and his way.
+    const hidden = { ...open, cast: (_x: number, _y: number, z: number) => (Math.abs(-z - 2) < 0.4 ? { distance: 0.1 } as never : undefined) };
+    expect(bootsBeside(maze, hidden)[0].to[1]).toBeGreaterThan(2.4);
     expect(bootsBeside(maze, { ...open, nearest: () => ({ distance: 0, dx: 0, dz: 0 }) })).toEqual([]);
   });
 

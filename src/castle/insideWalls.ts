@@ -83,6 +83,20 @@ export function* waysInside<Hole extends { readonly at: Point; readonly wall: st
   }
 }
 
+/** The same, but along one wall that has to be gone by on the way: to its middle first, and on from its other end by corners not yet come to. */
+export function* waysPast<Hole extends { readonly at: Point; readonly wall: string }>({ walls, at }: Pick<WallsOfFloor, 'walls' | 'at'>, hole: Pick<Hole, 'at' | 'wall'>, by: HollowWall, holes: readonly Hole[], most: number): Generator<{ hole: Hole; corners: Point[]; along: HollowWall[]; long: number }> {
+  const middle = { at: [(by.from[0] + by.to[0]) / 2, (by.from[1] + by.to[1]) / 2] as Point, wall: by.key };
+  for (const there of waysInside({ walls, at }, hole, [middle], most)) {
+    const used = new Set(there.corners.map(pointKey));
+    const first = walls.get(hole.wall)!;
+    const isLeft = (wall: HollowWall) => wall === by || (wall !== first && !used.has(pointKey(wall.from)) && !used.has(pointKey(wall.to)));
+    const left = { walls: new Map([...walls].filter(([, wall]) => isLeft(wall))), at: new Map([...at].map(([key, all]) => [key, used.has(key) ? [] : all.filter(isLeft)])) };
+    for (const on of waysInside(left, middle, holes, most - there.long)) {
+      yield { hole: on.hole, corners: [...there.corners, ...on.corners], along: [...there.along, ...on.along.slice(1)], long: there.long + on.long };
+    }
+  }
+}
+
 export type Turn = 'left' | 'right' | 'straight on' | 'sharp left' | 'sharp right';
 /** How far to the left one turns at a place, between two others: from -π to π. */
 export function turnAt(from: Point, at: Point, to: Point): number {

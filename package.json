@@ -9,7 +9,7 @@
     "preview": "vite preview --host",
     "test": "npm run test:part && npm run test:timed",
     "test:part": "vitest run -t '^(?!.*\\[(timed|to be recorded)\\])'",
-    "test:timed": "vitest run --no-file-parallelism -t '\\[timed\\]' $(grep -l '\\[timed\\]' test/*.test.ts)",
+    "test:timed": "vitest run --no-file-parallelism --testTimeout=30000 -t '\\[timed\\]' $(grep -l '\\[timed\\]' test/*.test.ts)",
     "browser": "node tools/browserChecks/run.ts",
     "test:recorded": "vitest run -t '\\[to be recorded\\]' test/narratorRecordings.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.worker.json",

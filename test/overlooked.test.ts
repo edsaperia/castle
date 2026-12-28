@@ -49,7 +49,7 @@ const isOverlooked = ({ critical }: FloorPlan) => critical!.places?.some((place)
 
 describe.each(['goosemere', 'bearbridge', 'owlscar'])('a room that Fox looks down into, in the first castle of %s that has one', (id) => {
   let { made, dressed, graph, plan } = {} as ToldCastle;
-  firstCastleInHooks({ what: 'a room that Fox looks down into', id, wish: { crossings: 1, overlooks: 1, machine: 'none' }, has: (planned) => (isOverlooked(planned.plan) ? toldIn(planned, ({ places }) => places!.some(({ overlooked }) => overlooked)) : undefined) }, (found) => { ({ made, dressed, graph, plan } = found); });
+  firstCastleInHooks({ what: 'a room that Fox looks down into', id, wish: { crossings: 1, overlooks: 1, highBridges: 0, machine: 'none' }, has: (planned) => (isOverlooked(planned.plan) ? toldIn(planned, ({ places }) => places!.some(({ overlooked }) => overlooked)) : undefined) }, (found) => { ({ made, dressed, graph, plan } = found); });
   const place = () => plan.places!.find(({ overlooked }) => overlooked)!;
 
   it('is two storeys high, and has a gallery with a door from a room of Fox’s a floor above', () => {

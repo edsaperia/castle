@@ -123,7 +123,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const floors = floorsFor(own, asked.ways, topology.floors);
     return own.map(({ id }, i) => [id, floors[i]] as const);
   }));
-  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell')].map(({ id }) => id));
+  const taken = new Set([...stopRooms.values(), ...plan.rooms.filter(({ purpose }) => purpose === 'dungeon' || purpose === 'dungeon cell' || purpose === 'strongroom')].map(({ id }) => id));
   const neighboursOf = (stop: CriticalStop) => {
     const own = asked.stops.filter(({ who }) => who === stop.who);
     const at = own.indexOf(stop);
@@ -149,6 +149,11 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
         found.set(stop.id, plan.rooms.find(({ id }) => id === under.room)!);
         taken.add(under.room);
       }
+      continue;
+    }
+    if (stop.purpose === 'strongroom') {
+      // A castle with none has what would be in it where every other has: in its top room.
+      found.set(stop.id, plan.rooms.find(({ id }) => id === plan.strongroom?.room) ?? topRoom);
       continue;
     }
     if (stop.purpose === 'dungeon') {
@@ -217,6 +222,25 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     return null;
   }
 
+  /** The high bridges with a cell that one goes straight over, with nothing built under it: there is one for a way that wishes for it. */
+  const highBridges = !asked.ways.some(({ hasBridge }) => hasBridge) ? [] : plan.rooms.filter(({ kind, floor, cells }) => kind === 'bridge' && floor > 1 && cells.some((cell) => {
+    if (octagons.has(cell) || isTaken.has(`${floor - 1} ${cell}`)) return false;
+    const [u, v] = cornerOf(cell);
+    const beyond = new Set(plan.openings.flatMap(({ floor: on, between: [one, other] }) => (on !== floor ? [] : one === cell ? [cornerOf(other).join()] : other === cell ? [cornerOf(one).join()] : [])));
+    return [...beyond].some((one) => { const [a, b] = one.split(',').map(Number); return beyond.has([2 * u - a, 2 * v - b].join()); });
+  }));
+  /** The way that passes the fewest things over one of those, never through any room twice. */
+  function overBridge({ mostRooms }: CriticalWay, from: string, to: string, guarded: ReadonlySet<string>): { rooms: string[]; passed: number } | null {
+    let best: { rooms: string[]; passed: number } | null = null;
+    for (const { id } of highBridges) {
+      const into = graph.way(from, id, new Set([...guarded, to]));
+      const on = into && graph.way(id, to, new Set([...guarded, ...into.rooms.slice(0, -1)]));
+      const passed = into && on ? into.passed + 1 + on.passed : Infinity;
+      if (into && on && passed <= mostRooms && passed < (best?.passed ?? Infinity)) best = { rooms: [...into.rooms, ...on.rooms.slice(1)], passed };
+    }
+    return best;
+  }
+
   /**
    * The shortest way by passages of the kinds it asks for, in that order, through no room twice; and the kinds that it goes
    * without. A passage counts as one thing passed.
@@ -279,14 +303,15 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     // Asked to lead through a crossing, it does, wherever that is no longer than was asked.
     const through = throughCrossing(way, from.id, to.id, guarded);
     // Nor is a way by the passages asked for one that is longer than was asked.
-    const { way: passing, without } = byPassages(way, from.id, to.id, guarded);
-    const first = passing ?? (through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id));
+    const bridge = way.hasBridge && !through ? overBridge(way, from.id, to.id, guarded) : null;
+    const { way: passing, without } = bridge ? { way: null, without: (way.kinds ?? []).map((kind) => ({ kind, why: 'It goes over a high bridge instead.' })) } : byPassages(way, from.id, to.id, guarded);
+    const first = bridge ?? passing ?? (through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id));
     const lacking = without.length ? { without } : {};
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
-    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon is
-    // wherever the castle has it.
-    const isJail = [way.from, way.to].some((id) => asked.stops.find((stop) => stop.id === id)!.purpose === 'dungeon');
+    // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon or
+    // a strongroom is wherever the castle has it.
+    const isJail = [way.from, way.to].some((id) => ['dungeon', 'strongroom'].includes(asked.stops.find((stop) => stop.id === id)!.purpose));
     if (!isJail && !['over the wall', 'underneath'].includes(asked.stops.find(({ id }) => id === way.from)!.wayIn ?? '') && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
       // Whoever goes on by a passage is told of it, and not of a door.

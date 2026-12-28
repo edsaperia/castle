@@ -2,14 +2,13 @@
 // Dog's, and laid out on the bank with nothing over the river before it.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { millWallOf } from '../src/castle/machines/millPlace';
 import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
 import type { HeistStop } from '../src/heist/ask';
-import { planInHooks } from './helpers/castleInHooks';
+import { castlesInHooks, inMost, type Made } from './helpers/firstCastle';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 
@@ -47,13 +46,13 @@ describe('a heist that asks for a mill', () => {
   });
 });
 
+/** The first castles of Bearbridge, planned once for all that is asked of them. */
+let plans: readonly Made<FloorPlan>[];
+castlesInHooks(16, { id: 'bearbridge' }, (all) => { plans = all; });
+
 describe('Bearbridge’s plan', () => {
-  const { recipe } = castleNamed('bearbridge')!;
-  // Planned in hooks, a step in each: with a crossing asked for, a castle is dressed as well to see that it has its mill.
-  describe.each([1, 2, 4, 8, 9, 11, 12, 13, 15, 19, 20, 21, 22, 28, 34])('castle %i', (seed) => {
-    let plan: FloorPlan;
-    planInHooks(settle(recipe, seed), seed, true, (planned) => { plan = planned.plan; });
-    it('has the mill, on the bank that the gate is on, with a wall for its wheel', () => {
+  it('has the mill, on the bank that the gate is on, with a wall for its wheel', () => {
+    inMost(plans, 15, (plan) => {
       const place = plan.critical!.places!.find(({ asked: { is } }) => is === 'mill')!;
       if (!place.given) throw new Error(place.why);
       // Across the river is where the two numbers of a cell's name add up to more than nothing.
@@ -66,20 +65,21 @@ describe('Bearbridge’s plan', () => {
     });
   });
 
-  describe.each([1, 2, 4, 8])('castle %i, its spiral stairs', (seed) => {
-    let plan: FloorPlan;
-    planInHooks(settle(recipe, seed), seed, true, (planned) => { plan = planned.plan; });
-    it('have a doorway at each end', () => {
+  it('has a doorway at each end of every spiral stair', () => {
+    inMost(plans, plans.length, (plan) => {
       const spirals = plan.stairs.filter(({ kind }) => kind === 'spiral').flatMap(({ bottom, top }) => [bottom, top]);
       expect(spirals.filter(({ floor, cell }) => !plan.openings.some((one) => one.floor === floor && one.between.includes(cell)))).toEqual([]);
     });
   });
 });
 
-describe.each([5, 7, 10, 14, 20])('the mill of Bearbridge, seed %i', (seed) => {
+describe.each([0, 1, 2, 3, 4])('the mill of Bearbridge, in the castle %i after the first that has it', (nth) => {
   let [plan, dressed, room] = [] as unknown as [FloorPlan, DressedCastle, Room];
-  beforeAll(() => { plan = planFor(settle(castleNamed('bearbridge')!.recipe, seed), seed, true).plan; });
-  beforeAll(() => { dressed = dressCastle(plan); room = plan.rooms.find(({ purpose }) => purpose === 'mill')!; });
+  beforeAll(() => {
+    ({ made: plan } = plans.filter(({ made }) => made.rooms.some(({ purpose }) => purpose === 'mill'))[nth]);
+    dressed = dressCastle(plan);
+    room = plan.rooms.find(({ purpose }) => purpose === 'mill')!;
+  });
 
   it('has a room of its own on the bank, of four cells or more, where Dog has a stop', () => {
     const place = plan.critical!.places!.find(({ asked: { is } }) => is === 'mill')!;

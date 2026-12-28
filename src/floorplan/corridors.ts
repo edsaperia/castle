@@ -11,6 +11,8 @@ export interface Net {
   isEnd?: (cell: number) => boolean;
   /** Whether it needs cells of its own even between groups that are side by side. */
   ownCells?: boolean;
+  /** It is to go straight over one of these cells, if that is not much longer. */
+  over?: (cell: number) => boolean;
 }
 
 /** How much searching a castle may still have. It counts searches, not time, so a castle comes out the same on any machine. */
@@ -24,6 +26,8 @@ export class OutOfEffort extends Error {}
 const ROUNDS = 24;
 /** What a turn costs, against 1 for a cell. */
 const TURN = 0.6;
+/** One that is to go over certain cells may cost so much more than the cheapest: some eight cells, and is mostly shorter on foot all the same. */
+const OVER = 16;
 /** What it costs to run beside another corridor, which leaves no space between for rooms to hang from either. */
 const BESIDE = 0.7;
 
@@ -76,7 +80,8 @@ export function findCorridors(lattice: Lattice, nets: readonly Net[], costOf: (c
       if (effort.left-- <= 0) throw new OutOfEffort();
       mark(found[i], -1);
       for (let cell = 0; cell < count; cell++) cost[cell] = (own[cell] + history[cell] + BESIDE * beside[cell]) * (1 + crowding * users[cell]);
-      const path = search(nets[i], allowed[i]);
+      const cheapest = search(nets[i], allowed[i]);
+      const path = cheapest && nets[i].over ? searchOver(lattice, cost, nets[i], allowed[i], costOfPath(lattice, cost, cheapest) + OVER) ?? cheapest : cheapest;
       if (!path) return null;
       mark(path, 1);
       found[i] = path;
@@ -137,6 +142,56 @@ function makeSearch(lattice: Lattice, cost: Float64Array) {
     }
     return null;
   };
+}
+
+/** What a corridor costs as `makeSearch` counts it. */
+function costOfPath({ neighbours }: Lattice, cost: Float64Array, path: readonly number[]): number {
+  const way = (i: number) => neighbours[path[i - 1]].indexOf(path[i]);
+  return path.reduce((sum, cell, i) => sum + cost[cell] + (i > 1 && way(i) !== way(i - 1) ? TURN : 0), 0);
+}
+
+/**
+ * The cheapest way for one corridor that goes straight over one of the cells in `net.over`: in on one side and out on the
+ * one across. The same search, with three layers: before that cell, on it, and after it. Null if there is none for `most`.
+ */
+function searchOver({ neighbours, besides, count }: Lattice, cost: Float64Array, net: Net, allowed: Uint8Array, most: number): number[] | null {
+  const best = new Float64Array(count * 12).fill(Infinity);
+  const cameFrom = new Int32Array(count * 12);
+  const heap = new Heap();
+  const isEnd = (cell: number, way: number, layer: number) => {
+    if (layer === 0) return false;
+    if (!net.to) return layer === 2 && net.isEnd !== undefined && net.isEnd(cell);
+    return layer === 2 ? neighbours[cell].some((n) => net.to!.includes(n)) : net.to.includes(besides[cell * 4 + way]);
+  };
+  const reach = (cell: number, way: number, layer: number, sum: number, from: number) => {
+    const state = (cell * 4 + way) * 3 + layer;
+    if (sum > most || sum >= best[state]) return;
+    [best[state], cameFrom[state]] = [sum, from];
+    heap.push(sum, state);
+  };
+  const into = (cell: number, way: number, layer: number, sum: number, from: number) => {
+    reach(cell, way, layer, sum, from);
+    if (layer === 0 && net.over!(cell)) reach(cell, way, 1, sum, from);
+  };
+  for (const cell of net.from) neighbours[cell].forEach((n, way) => { if (n >= 0 && allowed[n]) into(n, way, 0, cost[n], -1); });
+  while (heap.size > 0) {
+    const sum = heap.leastKey;
+    const state = heap.pop();
+    if (sum > best[state]) continue;
+    const layer = state % 3;
+    const [cell, way] = [Math.floor(state / 12), Math.floor(state / 3) % 4];
+    if (isEnd(cell, way, layer)) {
+      const path: number[] = [];
+      for (let s = state; s >= 0; s = cameFrom[s]) path.push(Math.floor(s / 12));
+      return new Set(path).size === path.length ? path.reverse() : null;
+    }
+    for (let turn = 0; turn < 4; turn++) {
+      const n = besides[cell * 4 + turn];
+      if (n < 0 || !allowed[n] || (layer === 1 && turn !== way)) continue;
+      into(n, turn, layer === 0 ? 0 : 2, sum + cost[n] + (turn === way ? 0 : TURN), state);
+    }
+  }
+  return null;
 }
 
 /** A binary heap: the smallest key first. Which of two equal keys comes first decides between corridors, so it must not change. */

@@ -38,8 +38,8 @@ export function standInHooks(request: RecipeRequest, seed: number, done: (castle
 }
 
 /**
- * What `planFor` plans, a step in each of four hooks: a heist's castle that asks for a machine and crossings may be planned
- * twice and dressed each time, to keep its machine.
+ * What `planFor` plans, a step in each of six hooks: a heist's castle that asks for a machine, a high bridge and crossings may
+ * be planned three times and dressed each time, to keep its machine.
  */
 export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolean, done: (planned: Planned) => void) {
   let steps: Generator<Planned, Planned> | undefined;
@@ -50,6 +50,6 @@ export function planInHooks(recipe: RecipeRequest, seed: number, isHeist: boolea
     const next = steps.next();
     if (next.done) planned = next.value;
   };
-  for (let i = 0; i < 4; i++) beforeAll(step);
+  for (let i = 0; i < 6; i++) beforeAll(step);
   beforeAll(() => { done(planned!); });
 }
