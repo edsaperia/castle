@@ -76,6 +76,8 @@ The dressing leaves out its glass, and any window right under it, buttresses, fl
 
 **Its camera** is up to 8.4 m out and turned up to 35° along the wall, to whichever side shows the most beyond it (`seenFrom` in `wall.ts`). It is well over the climber at first, so that the window is in the picture from the start or soon after; at the end it follows them in. Looking down past them at the ground instead was tried: three fresh players felt no higher for it, and could not see where they were going.
 
+**The clean spring is shown first** (`showing.ts`, #287): in round 1, before any press counts, the climber leaps by itself, and again just as the ring closes, at less than half the pace, with the button lit as it is to be pressed: *Watch. Press Leap…*, *…and again, just as the ring closes.* and *Now you.* It takes some 3 s, and is shown until somebody has made a clean spring of their own on that device. Two new players had understood it only on their second and fourth try.
+
 **What helps whoever climbs for the first time:** every hold that a leap goes to from here has a light behind it, and more of them while a press would be a clean spring. In round 1 the ring is on the next hold of the way whenever the stick is let go, and a leap where nothing is in reach goes to what is, further round to a side. The words count the metres down, and say what a fall came of.
 
 **Fresh players** (five, in stopped steps from still pictures): three before those helps took 31, 44 and 73 s, with one to several falls, and marked the opening 3, 3 and 2.5 of 5; two after them took 28 and 32 s, with one fall between them, and marked it 3 and 3.5. All liked the lit window and going in at it. Nobody felt very high up, and the moment for a clean spring cannot be judged from stills.
