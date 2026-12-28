@@ -100,7 +100,8 @@ export function startMachine(machine: Machine): MachineRun {
       if (!own.fault) tell('fails', id);
       own.fault = fault;
     },
-    put(id, moved) { of(id).moved = moved; },
+    // What goes to and fro sets out from there again.
+    put(id, moved) { Object.assign(of(id), { moved, isBack: false, rests: 0 }); },
     ring(id) { of(id).rung = 0; tell('rings', id); },
     rungAgo: (id) => of(id).rung,
     tick(seconds) {

@@ -88,12 +88,13 @@ export function isBySpit(storeys: Storeys, floor: number, cell: string, side: nu
   return isIt(waiter) && (floor === kitchen.floor || floor === kitchen.floor + 1) || isIt(hearth) && floor === kitchen.floor;
 }
 
-/** The floor that the hearth and the waiter's shaft take in a room. */
-export function spitBodiesIn(storeys: Storeys, room: string): Footprint[] {
+/** The floor that the hearth and the waiter's shaft take in a room; or with `isBefore`, that with the floor before them, where somebody stands to use them. */
+export function spitBodiesIn(storeys: Storeys, room: string, isBefore = false): Footprint[] {
   const walls = spitWallsOf(storeys);
   if (!walls) return [];
   const { kitchen, hall, hearth, waiter } = walls;
-  return [...(room === kitchen.id ? [hearthOn(hearth)] : []), ...(waiter && (room === kitchen.id || room === hall?.id) ? [waiterOn(waiter)] : [])];
+  const more = isBefore ? BEFORE : 0;
+  return [...(room === kitchen.id ? [hearthOn(hearth, more)] : []), ...(waiter && (room === kitchen.id || room === hall?.id) ? [waiterOn(waiter, more)] : [])];
 }
 
 /** Whether the hearth, the waiter or the rope between them is in a cell: no chandelier hangs there, before what one is to see. */
