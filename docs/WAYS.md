@@ -18,12 +18,12 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 
 ## Inside the walls (`crawled`)
 
-The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives the shortest way through them, for each two rooms of a floor that have no door from one to the other, that is 7 to 28 m long and has two corners or more where Mouse can go wrong. There are 100 to 550 in a castle, found in about 50 ms, and only those that somebody's way goes by matter to the rest (`crawlsOf`):
+The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives the shortest way through them, for each two rooms of a floor that have no door from one to the other, that is 7 to 28 m long and has two corners or more where Mouse can go wrong. There are 80 to 550 in a castle, found in about 50 ms, and only those that somebody's way goes by matter to the rest (`crawlsOf`):
 
 - **The dressing** leaves their walls whole: no grille and no blind door is set into them. The mouseholes of the two rooms are in the walls that the way begins and ends in, as near their middle as can be, and furniture keeps off the floor before them.
 - **The minigame** *Inside the walls* is played along it, from the one hole to the other.
 
-Mouse has one in 16 of 20 castles in Goosemere, 17 in Bearbridge, 16 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
+Mouse has one in 16 of 20 castles in Goosemere, 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
 
 ## From the ask to the words
 
