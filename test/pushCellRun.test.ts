@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SIZE, type CellBoard, type CellState } from '../src/minigames/push/cells';
+import { blockedWay, SIZE, type CellBoard, type CellState } from '../src/minigames/push/cells';
 import { startCellRun, type CellRun } from '../src/minigames/push/cellRun';
 import { PROUD } from '../src/minigames/push/run';
 import type { Asked } from '../src/minigames/frame';
@@ -190,5 +190,19 @@ describe('the ways the board’s camera may face', () => {
   });
   it('is any way where as many lie each way', () => {
     expect(squareYaws(linked([[0, 0], [1, 0], [2, 1]]))).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+});
+
+// Told that something stood in the dog's way on, a stranger saw only its far cell dashed, and had to guess which sack (#466).
+describe('the dog’s way on, while something stands in it', () => {
+  // Cells 0 to 3 in a row, the way on at 0, the dog at 2; cell 4 is beside 1 and 2.
+  const board = { ...row(4, { plates: [3], round: [1, 2] }), exit: 0 };
+  it('is the shortest way there as though nothing stood in it, from the cell after the dog’s', () => {
+    // From 2: through 1 to 0, two steps, rather than through 4 and 1, three.
+    expect(blockedWay(board, at(2, [3], [1]))).toEqual([1, 0]);
+  });
+  it('is nothing where the dog can walk there', () => {
+    expect(blockedWay(board, at(2, [3], []))).toBeUndefined();
+    expect(blockedWay(row(4, { plates: [3] }), at(2, [3], [1]))).toBeUndefined();
   });
 });

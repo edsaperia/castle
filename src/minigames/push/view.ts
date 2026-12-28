@@ -12,6 +12,7 @@ import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
 import { GRILLE_RISES, GRILLE_WAITS, grilleRise, grilleUp, type PushRun } from './run';
 import type { CellRun } from './cellRun';
+import { blockedWay } from './cells';
 import type { CellFloor } from './cellsOnPage';
 import type { DogsThings } from '../../heist/dogsThings';
 
@@ -289,6 +290,25 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 4)),
     new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
   outlines.frustumCulled = false;
+  // While something stands in the dog's way on, the cells of its way there dashed as the way on is, so that what stands in
+  // it is seen: a stranger was told of it, and saw only the far cell dashed (#466).
+  const wayMaterial = new THREE.MeshBasicMaterial({ color: EXIT.tint, transparent: true, opacity: EXIT.alpha * 0.8, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const wayMarks = board.cells.map(({ x, z, rim = [] }, i) => {
+    const places: number[] = [];
+    const y = floor.floors[i] + LIFT * 1.5;
+    rim.forEach((_, k) => {
+      const [[ax, az], [bx, bz]] = [rim[k], rim[(k + 1) % rim.length]];
+      const at = (along: number, share: number) => [x + (ax + (bx - ax) * along - x) * share, y, z + (az + (bz - az) * along - z) * share];
+      for (const [from, to] of EXIT.dashes) places.push(...at(from, EXIT.outer), ...at(to, EXIT.outer), ...at(to, EXIT.inner), ...at(from, EXIT.outer), ...at(to, EXIT.inner), ...at(from, EXIT.inner));
+    });
+    const mark = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3)), wayMaterial);
+    mark.frustumCulled = false;
+    mark.visible = false;
+    return mark;
+  });
+  const wayOn = new THREE.Group();
+  wayOn.add(...wayMarks);
+  group.add(wayOn);
   // A wall inside the board stands up as a low ridge, for drawn flat it was taken for a line on the floor, and walked into (#466).
   const ridgePlaces: number[] = [];
   const ridgeTints: number[] = [];
@@ -356,7 +376,10 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
       if (floor.grille) grille.position.y = floor.grille.at.y + grilleRise(floor.grille.way) * grilleShare * grilleShare * (3 - 2 * grilleShare);
       // Once it is over, the castle draws the things where Dog left them, and this draws nothing.
       const isOver = own.result !== undefined;
-      for (const one of [grille, lamp, outlines, ridges, ...plates, crates, sacks, here, held, aim, paws, beside]) one.visible = !isOver;
+      for (const one of [grille, lamp, outlines, ridges, ...plates, crates, sacks, here, held, aim, paws, beside, wayOn]) one.visible = !isOver;
+      const isClear = board.clear.every((cell) => !state.crates.includes(cell) && !state.sacks.includes(cell));
+      const way = new Set(isHeld && isClear && own.took >= own.time && !moving ? blockedWay(board, state) ?? [] : []);
+      wayMarks.forEach((mark, i) => { mark.visible = way.has(i) && i !== board.exit; });
       if (isOver) {
         setLid(undefined);
         onGrille.intensity = 0;
@@ -400,7 +423,9 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
     dispose() {
       setLid(undefined);
       grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
-      group.remove(beside, ridges, onGrille);
+      group.remove(beside, ridges, onGrille, wayOn);
+      for (const mark of wayMarks) mark.geometry.dispose();
+      wayMaterial.dispose();
       onGrille.dispose();
       beside.geometry.dispose();
       besideMaterial.dispose();
