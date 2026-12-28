@@ -152,7 +152,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   doorways, too narrow for a thing, so `npm run dog-arches` (`tools/dogArches/`) finds, for a campaign castle and a run of
   seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
   seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
-  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=10` (for Mouse), `goosemere&seed=1` (for Bat).
+  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=2` (for Mouse), `goosemere&seed=14` (for Bat).
 - **On crossings** (#227): a heist that asks for crossings (`&crossings=1`, which the campaign's castles take from the
   address for now) has Dog's work wherever it lays, with no table and no arches, a crossing's room first. In ten seeds
   each, it laid in 4 of Goosemere's (1 at the crossing), 3 of Bearbridge's (3), 7 of Owlscar's (3) and 7 of Foxhall's (5).
@@ -221,9 +221,9 @@ both once, at the start.
   castle changes some of them, and one that has lost its work only goes without the push, so it says which keep it and
   fails only when fewer than two do; then `npm run dog-arches` makes the table again. Finding the arches as the heist is
   planned would build each castle twice, some seconds more for every castle, so they are found beforehand.
-- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:10` for another castle in the table): Bearbridge at
-  seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
-  the cells and Mouse through after; with `push`, only as far as the push.
+- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=bearbridge:16` for another castle in the table): Goosemere at
+  seed 14 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
+  the cells and Bat through after; with `push`, only as far as the push.
 - `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=16&dogs&out=…`: the heist played by script
   up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push

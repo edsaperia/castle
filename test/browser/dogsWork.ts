@@ -1,10 +1,10 @@
 // Dog's push on the castle's own cells in a whole heist (#94), on `vite preview` of the build, at the size of a phone held
-// sideways: Goosemere at seed 10, found for it (src/heist/dogArches.ts), from the start to home. (Bearbridge 16 had it until
+// sideways: Goosemere at seed 14, found for it (src/heist/dogArches.ts), from the start to home. (Bearbridge 16 had it until
 // Mouse got a beat to unbar a door there, from which her way goes round the sacks.)
 //   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
 // With `push`, it stops once the push is over, for its pictures.
-// On the heist's own site, by its address (`?castle=goosemere&seed=10`, or DOGS=bearbridge:16 for another in the table, and DOGS_MORE=&crossings=1 to ask for crossings), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
-// where their ways meet; played out, the things stay where Dog left them and the grille is up; Mouse comes through after;
+// On the heist's own site, by its address (`?castle=goosemere&seed=14`, or DOGS=bearbridge:16 for another in the table, and DOGS_MORE=&crossings=1 to ask for crossings), from the tavern's table, through the opening. The sacks stand across Bat's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
+// where their ways meet; played out, the things stay where Dog left them and the grille is up; Bat comes through after;
 // and the heist goes on to home. Other minigames are left out. CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
@@ -68,7 +68,7 @@ async function doBeat(i: number) {
   assert.fail(`beat ${i} is never over`);
 }
 
-const [castleId, seedText] = (process.env.DOGS ?? 'goosemere:10').split(':');
+const [castleId, seedText] = (process.env.DOGS ?? 'goosemere:14').split(':');
 await page.goto(`http://localhost:4395/heist/?castle=${castleId}&seed=${seedText}${process.env.DOGS_MORE ?? ''}`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 300_000 });
 assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), Number(seedText));
