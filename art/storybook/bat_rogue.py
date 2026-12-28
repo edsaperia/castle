@@ -3,6 +3,7 @@ amber eyes, a burgundy scarf held by a ring, a mantle and a cloak cut in a wing'
 his wings. `make(F, step)` gives the shape's `make` for that outfit.
 """
 import math
+import os
 import numpy as np
 from crewkit import *
 import faces
@@ -19,7 +20,8 @@ STUFFS.update({WINE, WINE_D, WINE_L, EDGE, *WINGS.values(), *(c for p in PLUMS.v
 FUR_ = dict(FURC='#5a404c', FURC_D='#42303a', FURC_L='#b4713f', SKIN='#d4797a', SKIN_D='#a9565c')
 GLOVE = '#3a2c31'
 HEAD = .92
-REST = dict(up=-6, low=-44, tilt=3, browL=17, browR=-2, browtilt=-3, cock=4, browbend=6, look=(.46, 0), smile=-.05, skew=-.3)     # bored: he has seen better castles
+EYES = os.environ.get('BAT_EYES', 'sleepy')
+REST = dict(up={'sleepy': 8, 'dozing': 2}[EYES], low=-38, tilt=1, browL=17, browR=-2, browtilt=-3, cock=4, browbend=6, look=(.46, 0), smile=-.05, skew=-.3)     # bored: he has seen better castles
 SKIN = dict(fur='#523c49', deep='#332530', light='#604752', tan='#c06a28', tan_l='#c98745', nose='#d9807c', nose_d='#8f4a48', lid='#3f2d39')
 ROWS = [(.255, .108, .092, .100), (.31, .136, .120, .124), (.38, .140, .120, .122), (.46, .132, .112, .114), (.54, .142, .114, .118), (.62, .120, .100, .104), (.70, .080, .070, .075)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
@@ -43,7 +45,7 @@ def make(F, step):
             if step == 4:
                 hard(F, M, G)
             mid = A(0, -.012, .71 + .148 * HEAD)
-            skull = painted.bat(M, mid, HEAD, f, SKIN)
+            skull = painted.bat(M, mid, HEAD, f, SKIN, EYES)
             ears(F, M, mid, HEAD)
         finally:
             for k, v in kept.items():

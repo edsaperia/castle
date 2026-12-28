@@ -136,7 +136,7 @@ class Eye:
 
 
 def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), lid='#8f3f1c', brow=INK, white='#fbf3df', iris_r=.44, pupil_r=.24, low=.9, high=.95,
-         brow_t=.34, brow_gap=.0, brow_long=(-1.22, .98), lash=.15, wing=.16, spikes=0, tall=1., roll=0., skew=.18, crease=INK, peep=.22):
+         brow_t=.34, brow_gap=.0, brow_long=(-1.22, .98), lash=.15, wing=.16, spikes=0, tall=1., roll=0., skew=.18, crease=INK, peep=.22, droop=0.):
     """Both of them, as the face `f` has them: `up` and `low` are the lids, `tilt` how far the lid comes down to the nose, `look` where the iris is."""
     for side, S in ((1, 'L'), (-1, 'R')):
         e = Eye(h, side, at, size, aside, bulge=bulge, roll=roll)
@@ -148,7 +148,7 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), l
         top = lambda u: high * round_(u, .55)
         foot = lambda u: (-low * max(-lo_, 0) * round_(np.clip(u - skew * (1 - u * u), -1, 1), .55)) if lo_ <= 0 else .5 * (1 - u * u)
         shut = pick('up') <= pick('low') + 4 or lo_ > 0
-        cut = (lambda u: foot(u)) if shut else (lambda u: np.maximum(np.minimum(up + tilt * u, top(u)), foot(u)))
+        cut = (lambda u: foot(u)) if shut else (lambda u: np.maximum(np.minimum(up + tilt * u + droop * (.3 - u * u), top(u)), foot(u)))
         lo, hi = foot(U), cut(U)
         # Below it only a warm shadow, and no line. The white goes to a warm grey towards its corners, and is in the shade of the lid.
         soft, shade_ = blend(lid, INK, .20), '#8d7468'
@@ -164,7 +164,7 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), l
         cx = float(np.clip(lx * side, -.62, .62))
         reach = max(.1, .95 - iris_r * f['iris'] * 1.13)
         cx = float(np.clip(cx, -reach, reach))        # all of it within the eye, across
-        line = float(up + tilt * cx) if not shut else float(foot(np.array(cx)))
+        line = float(up + tilt * cx + droop * (.3 - cx * cx)) if not shut else float(foot(np.array(cx)))
         r = iris_r * f['iris'] * (.55 + .45 * min(1, f['iris']))
         # As far under the lid on both sides, however the lid slants, so that the two are of a size from straight before it.
         cy = max(line - r * peep / ratio, -low * max(-lo_, .3) + r * .5 / ratio) + lz
@@ -290,11 +290,15 @@ def mouse(M, o, k, f, C):
     return h
 
 
-def bat(M, o, k, f, C):
-    """Bored: a broad flat face, burnt orange below, the lids all but shut over white half-moons, and one brow that has gone up at something."""
+BAT_EYES = {'sleepy': dict(at=(.077, -.006), size=(.056, .050), iris_r=.70, pupil_r=.46, droop=.34),
+            'dozing': dict(at=(.074, -.010), size=(.044, .040), iris_r=.80, pupil_r=.60, droop=.40)}
+
+
+def bat(M, o, k, f, C, eyes_='sleepy'):
+    """Bored, and small and soft with it: a round face, a fluffy bib of burnt orange, sleepy eyes that are nearly all iris, and one brow that has gone up at something."""
     sm, sk, puff = f['smile'], f.get('skew', 0), f['puff']
-    rings = [(-.200, -.058, .034, .024, .028, 1, 1), (-.194, -.056, .078, .052, .052, .95, .9), (-.176, -.046, .122, .090, .078, .92, .9), (-.144, -.030, .162, .128, .102, .94, .9), (-.098, -.014, .190, .156, .120, .95, .92),
-             (-.040, -.002, .204, .174, .130, .95, .92), (.020, .002, .204, .176, .134, .95, .9), (.075, .002, .180, .162, .126, .95, .9), (.125, .0, .130, .126, .102, .9, .9)]
+    rings = [(-.198, -.050, .032, .026, .026, 1, 1), (-.192, -.048, .070, .054, .046, 1, 1), (-.174, -.040, .112, .092, .070, .98, .98), (-.144, -.028, .150, .130, .094, .97, .96), (-.098, -.014, .182, .158, .116, .97, .95),
+             (-.040, -.002, .200, .176, .130, .96, .94), (.020, .002, .202, .178, .136, .95, .92), (.075, .002, .180, .162, .128, .95, .9), (.125, .0, .130, .126, .102, .9, .9)]
 
     def push(P):
         for r in range(2, 6):
@@ -305,21 +309,24 @@ def bat(M, o, k, f, C):
     h.cap(-.202, -.060, C['tan'])
     h.cap(.165, .0, C['deep'], True)
     for sd in (1, -1):
-        h.mark(sd, [(0, 5.6), (1, 5.0), (2, 4.75), (3, 4.7), (4.2, 5.1), (5.4, 5.0), (6.6, 4.2)], C['tan'], .26)
-    p = A(*o) + A(0, -.209, -.026 + f['nose'] * .01) * k
-    M.ball(p, A(.0185, .012, .013) * k, 'head', C['nose'], n=7, rows=4, soft=1)
-    M.ball(p + A(0, .001, -.010) * k, A(.009, .010, .011) * k, 'head', C['nose_d'], n=5, rows=3, soft=1)
+        # A bib of fluff, in two layers: down from the nose, out under the eyes, and away beneath the cheeks.
+        h.mark(sd, [(0, 5.2), (1, 4.3), (2, 3.9), (3, 3.8), (4.2, 3.9), (5.4, 3.5), (6.6, 2.8)], C['tan'], .44)
+        h.mark(sd, [(0, 4.0), (1, 3.1), (2, 2.7), (3, 2.6), (4.2, 2.5), (5.4, 1.9)], C['tan_l'], .40, lift=.0028)
+    p = A(*o) + A(0, -.209, -.022 + f['nose'] * .01) * k
+    M.ball(p, A(.0235, .014, .0165) * k, 'head', C['nose'], n=7, rows=4, soft=1)
+    M.ball(p + A(0, .001, -.013) * k, A(.010, .010, .011) * k, 'head', C['nose_d'], n=5, rows=3, soft=1)
     jaw(M, A(*o) + A(0, -.085, -.110) * k, [(x * k, w * k, d * k, u * k) for x, w, d, u in ((-.01, .062, .010, 0), (.04, .054, .014, .006), (.08, .040, .012, .014), (.105, .022, .007, .020))], f['jaw'] - 3, C['tan'], '#5c1f28', '#c9686c', .006 * k, cols=5)
     for sd in (1, -1):
         up = sm + sk * sd
-        h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in ((.62, .05), (.95, .75), (1.3, 1.15 + .2 * up), (1.6, 1.4 + .6 * up), (1.8, 1.5 + 1.0 * up))], .0038, INK)
+        h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in ((.62, .05), (.84, .55), (1.05, .95 + .2 * up), (1.22, 1.15 + .5 * up), (1.34, 1.2 + .9 * up))], .0036, INK)
     # One fang, on the side that he smiles with when he does.
     b = h.at(1.15, 19.0, .001)
     v = [M.vert(b + A(*q) * k, 'head') for q in ((-.006, 0, .002), (.006, 0, .002), (0, .009, .002), (-.001, -.004, -.019))]
     for t in ((0, 1, 3), (1, 2, 3), (2, 0, 3)):
         M.tri(v[t[0]], v[t[2]], v[t[1]], '#efe6cf', EYE, .2)
     shade(h, C['deep'], r0=4.6, low=6.6)
-    eyes(h, f, (.092, .012), (.078, .052), aside=.30, iris=('#d98422', '#7a3b12'), iris_r=.36, pupil_r=.18, lid=C['lid'], roll=5, brow_t=.26, brow_long=(-.95, .95), lash=.17, wing=.22)
+    e = dict(BAT_EYES[eyes_])
+    eyes(h, f, e.pop('at'), e.pop('size'), aside=.30, iris=('#d98422', '#7a3b12'), lid=C['lid'], roll=3, brow_t=.24, brow_long=(-.80, .90), lash=.17, wing=.12, **e)
     return h
 
 
@@ -348,5 +355,5 @@ def dog(M, o, k, f, C):
         up = sm + sk * sd
         way = [(.4, .6), (1.1, 1.7), (2., 2.35), (2.9, 2.7 + .15 * up), (3.7, 2.95 + .7 * up), (4.3, 3.1 + 1.35 * up), (4.55, 3.15 + 1.8 * up)]
         h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0052, INK, taper=False)
-    eyes(h, f, (.082, .040), (.060, .058), aside=.34, iris=('#7d431b', '#2b120a'), iris_r=.56, pupil_r=.34, lid=C['lid'], roll=4, brow=tan, brow_t=.42, brow_gap=.10, brow_long=(-.98, .80), lash=.17)
+    eyes(h, f, (.082, .040), (.060, .058), aside=.34, iris=('#7d431b', '#2b120a'), iris_r=.60, pupil_r=.38, peep=.62, lid=C['lid'], roll=4, brow=tan, brow_t=.42, brow_gap=.10, brow_long=(-.98, .80), lash=.17)
     return h

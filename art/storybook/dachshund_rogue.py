@@ -17,7 +17,7 @@ BAND, BAND_D = '#cbbfa8', '#a89b84'
 STUFFS.update({RED, RED_D, RED_L, HIDE, HIDE_L, EDGE, BAND, BAND_D})
 FUR_ = dict(CHOC='#3b2b30', CHOC_D='#2c2025', CHOC_L='#4d383a', TAN='#c67f3c', TAN_L='#d8944a', GRIZ='#d59a58')
 HEAD = 1.05
-REST = dict(up=20, low=-50, tilt=10, browL=2, browR=6, browtilt=-13, browbend=0, look=(.42, .04), smile=.32, skew=-.55)      # game for it, whatever it is
+REST = dict(up=33, low=-46, tilt=2, browL=4, browR=11, browtilt=1, browbend=5, look=(.42, .04), smile=.32, skew=-.55)      # game for it, whatever it is
 SKIN = dict(fur='#43313a', deep='#2c2025', light='#523c3d', tan='#d0822f', tan_l='#d99a52', lid='#33242b')
 ROWS = [(.150, .146, .136, .146), (.220, .178, .164, .170), (.320, .176, .164, .160), (.420, .160, .150, .148), (.520, .154, .146, .142), (.620, .158, .146, .144), (.715, .160, .144, .146),
         (.790, .148, .130, .138), (.865, .118, .108, .116), (.925, .086, .080, .082)]
@@ -185,12 +185,17 @@ def vest(M, G, col, off):
 
 
 def ears(F, M):
-    """Broad, soft and hung low, tan round the edge."""
+    """Soft, and heavy at the tips: from high on her head, over in a fold and down beside her face, tan round the edge."""
     for sd, b, t in ((1, 'earL', 'tipL'), (-1, 'earR', 'tipR')):
-        o = F.RIG0.at(b) + A(-sd * .004, .010, .034)
-        rows = [(0, .040, .010), (.050, .066, .026), (.13, .086, .030), (.24, .098, .022), (.33, .086, .010), (.385, .046, .0)]
+        o = F.RIG0.at(b) + A(-sd * .040, -.004, .016)
+        rows = [(0, .020, .0), (.040, .040, .006), (.10, .052, .010), (.175, .066, .010), (.25, .080, .008), (.310, .076, .004), (.350, .044, .0)]
+        n = len(M.V)
         # Flat to the side of her face, their outsides to be seen from before her as well as from beside.
-        ear(M, sd, o, (sd * .20, .0, -1), (-sd * .62, .78, -.05), rows, [{b: .8, 'head': .2}, {b: 1}, {b: .7, t: .3}, {b: .2, t: .8}, {t: 1}, {t: 1}], FUR_['CHOC_D'], FUR_['CHOC_L'], rim=SKIN['fur'], dish=.6, soft=.9, thick=.026)
+        ear(M, sd, o, (sd * .22, .0, -1), (-sd * .52, .85, -.05), rows, [{b: .8, 'head': .2}, {b: 1}, {b: .7, t: .3}, {b: .4, t: .6}, {b: .15, t: .85}, {t: 1}, {t: 1}], FUR_['CHOC_D'], FUR_['CHOC_L'], rim=SKIN['fur'], dish=.6, soft=1, thick=.022)
+        # They do not hang straight: out over the side of her head, and in again under her cheek, where the weight is.
+        for i in range(n, len(M.V)):
+            d = max(0., o[2] - M.V[i][2]) / .36
+            M.V[i] = A(*M.V[i]) + A(sd * (.046 * math.sin(min(1., d * 1.6) * math.pi) - .034 * d * d), -.030 * d * d, 0)
 
 
 def tail(F, M):
