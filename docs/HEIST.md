@@ -150,6 +150,14 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 - **As data:** `dinner: { for }` on the kitchen's beat, with a link of the kind `dinner` where one does it for another; and on the hall's beat `game.watch`, the guard hungry, and `game.fed`, the same with his back turned. Which of them is played is settled as the scene begins, by whether the machine goes.
 - **Words:** *"The mouse gets the dinner going, so that I can slip by behind it."*; for himself, *"I get the dinner going, to slip by behind it."* Of Mouse who goes up with it, *"The mouse goes up with the guard’s dinner, so that I can slip by behind him."*
 
+## The bell that does not ring
+
+Belfry Crag's last scene (`src/heist/bellHook.ts`, `src/castle/bellHook.ts`). Two strangers walked up to the jewelled bell and had it, and found the end flat after the keys and the clock (#553). Now it hangs in the middle of the top room, from a crooked hook on an arm from the bar that a bat of the house sleeps on, his face to whoever comes. It is lifted by [the steady paw](MINIGAMES.md), as Foxhall's crown is, by the paw of whoever has that beat: each clink is a small *ting*, he stirs as it comes free, and it never rings. The keys can be Fox's earlier in the same heist, so that the one teaches the other.
+
+- He is one more of the house besides those in the bedchambers, and the only one in the light: the top room has a dozen windows, and no curtains (`isInLight`, `inTheDark`).
+- The hook is one round easier than the crown's (`HOOK_ROUNDS`, `src/castle/crown.ts`).
+- By itself: `?castle=belfry-crag&minigame=paw`.
+
 ## Short walks
 
 With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign but Foxhall has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
@@ -363,7 +371,7 @@ One beat of a heist at most has a shot ([MINIGAMES.md](MINIGAMES.md)) on its way
 
 - **It begins as the player comes into the room,** and the heist's words go away. The clock stands, and then goes on by what the shot took, and 3 s more for each bolt gone wide (`HEIST.hush`). The beat's target has the shot's own time added.
 - **Then the same beat goes on,** from where the shot was taken. However badly it goes, the heist does. One who gets there without coming through the room has no shot.
-- **They are placed while the player walks,** a few milliseconds in each picture, for the search takes up to two seconds in all on a computer. A beat already begun is left as it is.
+- **They are placed while the player walks,** a few milliseconds in each picture, for the search takes up to two seconds in all on a computer, and the best part of a minute on a slow phone. At the tavern's table, in the flight, and anywhere before the plan is made, nothing can be played: there the plan has all of each picture but what the rest of the page took of the last, so that it still comes 20 a second, and where the rest alone takes longer than that, as long again, up to 250 ms (`planningShare` in `measures.ts`). A beat still to be played has its minigame as soon as one is placed for it: `placeScenes` gives the plan as it stands after each of its steps, and `placeBetween` after each beat. The beat being played is given its minigame too, by the same way, until its rooms have been come to; a beat begun without one is left as it is. And the plan between two scenes stays up to 3 s more (`PLACING_WAIT` in `scenes/scenes.ts`) while either of the first two is still without its minigame. Over the campaign's seven castles with seeds 1 and 2, played straight through (*Let's go*, *Skip*, the climb, and away) with the page's main thread at a quarter of its speed, the first two beats begun before their minigame was placed went from 13, in 11 castles, to 3, in 3 (#267). Those three are Goosemere's and Bearbridge 1's first, Fox's own, which has no plan before it to stay: short walks have their minigames after the long ones, for every long walk to have one, and the first walk of each is short.
 
 Of 16 castles, as the page rolls them, 15 have at least one, and most have two.
 

@@ -17,7 +17,7 @@ import type { HeistPlay } from '../heist/play';
 import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
-import { crownHookIn } from '../castle/crownHook';
+import { prizeHookIn } from '../castle/bellHook';
 import { shotOfLake } from '../castle/geese';
 import { LINE, WAY } from '../castle/blueprintView';
 import { byHand, drawPencil, drawWay } from '../castle/drawnByHand';
@@ -494,7 +494,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         const bars = friend && dungeon && atTheBars(dungeon, friend.cell, level);
         if (!friend || !bars) {
           const seen = { ...seenIn(dressed.storeys, at!, room), ...(kind && page.aboutThing?.(kind, at!, turn)) };
-          const hook = isPrize && dressed.crown[3] ? crownHookIn(dressed.storeys) : undefined;
+          const hook = isPrize && dressed.crown[3] ? prizeHookIn(dressed.storeys) : undefined;
           const shot = (hook && shotOfHung(level, seen, Math.atan2(-hook.out[0], hook.out[1]))) ?? shotOfThing(level, seen, i, isPrize);
           return { line, at: shot, thing: { kind, share: () => Math.min(...[0, 0.5, 1].map((share) => shareSeen(seen, shot(share)))) } };
         }

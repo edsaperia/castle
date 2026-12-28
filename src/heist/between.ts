@@ -9,6 +9,7 @@ import { isUsedBefore, roomsOf, roundsFor, withGame } from './games';
 import type { HeistGame } from './games/game';
 import { gamesIn } from './friend';
 import { HEIST_GAMES } from './games/list';
+import { isPrizes, type Table } from '../minigames/paw/place';
 import type { NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
 
@@ -65,20 +66,22 @@ export function* placeFirstOfFreed(plan: Plan, dressed: DressedCastle, level: Le
   return { ...plan, beats };
 }
 
-/** It stops every few milliseconds, for a page that has pictures to draw meanwhile. `seen` is how often each of the rough ones has been seen on this device: the least first. */
-export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, { seen = {}, games = HEIST_GAMES }: { seen?: Readonly<Record<string, number>>; games?: readonly HeistGame[] } = {}): Generator<void, Plan> {
+/** It stops every few milliseconds, for a page that has pictures to draw meanwhile, and gives the plan as it stands each time a beat has its minigame (#267). `seen` is how often each of the rough ones has been seen on this device: the least first. */
+export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, { seen = {}, games = HEIST_GAMES }: { seen?: Readonly<Record<string, number>>; games?: readonly HeistGame[] } = {}): Generator<Plan | void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);
   const beats = [...plan.beats];
   // The settled ones before those that are being tried.
   const order = games.map((game) => ({ game, times: game.isRough ? 1 + (seen[game.name] ?? 0) : 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
-  // The settled ones have their places before any other: each in the scene where it is most in the middle.
+  // The settled ones have their places before any other: each in the scene where it is most in the middle. The longest
+  // first, for every long walk to have one, though on a slow phone a short one played first then has its own later (#267).
   const longest = beats.map((beat, i) => ({ beat, i })).filter(({ beat }) => beat.round !== undefined && beat.kind !== 'out' && !beat.game).sort((a, b) => b.beat.route.length - a.beat.route.length);
   // And at last a long way that is still without one is looked over again, from other places in its rooms.
   const passes = [{ own: order.filter(({ isRough }) => !isRough), least: 0, looks: 0 }, { own: order, least: SHORT, looks: 0 }, ...Array.from({ length: LOOKS }, (_, k) => ({ own: order, least: LONG, looks: k + 1 }))];
   for (const { own, least, looks } of passes) for (const { beat, i } of longest) {
     if (beats[i].game || beat.route.length < least) continue;
     const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
-    const had = new Set(beats.flatMap(gamesIn));
+    // The keys first, where the great prize is lifted at the end as they are.
+    const had = new Set(beats.flatMap((one) => (isPrizes(one.game?.laid as Table | undefined) ? [] : gamesIn(one))));
     place: for (const { room } of middlesOf(beat, graph)) {
       if (taken.has(room)) continue;
       for (const game of own) {
@@ -89,6 +92,7 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
             const found = yield* game.place({ dressed, level, graph }, { room, round, seed, beat, beats });
             if (!found) continue;
             beats[i] = withGame(beat, game, room, round, seed, found, names.get(room), game.isRough, plan.beats);
+            yield { ...plan, beats: [...beats] };
             break place;
           } catch (error) {
             console.warn(`The minigame “${game.name}” could not be placed:`, error);

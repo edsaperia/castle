@@ -5,11 +5,12 @@ import { metres } from '../../scale';
 import type { Vec } from '../../play/vec';
 import type { HeardAt } from '../../sounds/ears';
 import type { PawRun } from './paw';
+import type { Table } from './place';
 
 /** The heart is heard once he is this near to stirring, and beats this often. */
 const HEART = { from: 0.45, every: 0.55 } as const;
 
-export function createPawEars(run: PawRun, hook: Vec): () => HeardAt[] {
+export function createPawEars(run: PawRun, hook: Vec, takes?: Table['takes']): () => HeardAt[] {
   const rng = createRng(run.round * 97 + 5);
   const there = { at: hook, near: metres(3) };
   let [told, beat] = [0, 0];
@@ -24,7 +25,11 @@ export function createPawEars(run: PawRun, hook: Vec): () => HeardAt[] {
       } else if (kind === 'lifted') add('armour clinks', 0.25, 2);
       else if (kind === 'new dip') add('put down', 0.8, 1.6);
       else if (kind === 'whisker') add('clean spring', 1, 1.2);
-      else if (kind === 'clinked') add('armour clinks', 1.4, 1.5);
+      else if (kind === 'clinked') {
+        add(takes === 'bell' ? 'bell rings' : 'armour clinks', takes === 'bell' ? 0.16 : 1.4, takes === 'bell' ? 2.6 : 1.5);
+        // And he is heard to mind.
+        if (takes === 'bell') add('guard grumbles', 0.5, 1, { ...there, after: 0.3 });
+      }
       else if (kind === 'stirred') add('guard mutters', 1);
       else if (kind === 'free') {
         add('taken', 1.2, 1.1);

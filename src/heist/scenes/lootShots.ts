@@ -116,6 +116,8 @@ export function shareSeen({ at, size, around }: Pick<Seen, 'at' | 'size' | 'arou
 
 /** The crown on its hook: how far round from straight behind the chair, the best first; how high, and how far off, as it draws back; and how far over the crown's foot it looks. */
 const HUNG = { aside: [-0.98, -0.85, -1.12, -0.7, -1.25], high: 0.15, far: [metres(0.94), metres(1.2)], turns: 0.16, over: metres(0.2), lens: 1.25 } as const;
+/** The prize hangs so high over its floor at the most. The camera is so near that floor that it would else be taken for somebody's eye on the one below, and that one drawn. */
+const LOW = metres(0.55);
 
 /**
  * The last shot, and the greatest, where the crown hangs behind the chair of somebody asleep: it in the middle of the picture,
@@ -127,7 +129,7 @@ export function shotOfHung(level: Level, { at, isIn = () => true }: Seen, behind
   for (const aside of HUNG.aside) {
     const shot: LootShot = (share) => {
       const k = Math.min(1, Math.max(0, share));
-      return { ...viewOf({ about, round: behind + aside + (k - 0.5) * HUNG.turns, high: HUNG.high, far: mix(...HUNG.far, k) }), zoom: HUNG.lens };
+      return { ...viewOf({ about, round: behind + aside + (k - 0.5) * HUNG.turns, high: HUNG.high, far: mix(...HUNG.far, k) }), zoom: HUNG.lens, over: at.y - LOW };
     };
     if ([0, 0.5, 1].every((share) => { const { x, y, z } = shot(share); return isIn(x, z) && !level.nearest(x, z, y - AIR, y + AIR, AIR); })) return shot;
   }
@@ -176,13 +178,18 @@ const BED = { far: [2.5, 2.2, 1.9].map((far) => metres(far)), aside: [0.12, -0.1
 const HANGING_HIGH = 0.05;
 /** A shot of somebody asleep, whose face is there and that way, as a yaw. None where there is no room for it. */
 export function shotOfSleeper(level: Level, { at, isIn = () => true }: Seen, facing: number, how: 'inBed' | 'hanging' = 'inBed'): LootShot | undefined {
-  // One who hangs is seen from about as high as he is.
+  // One who hangs is seen from about as high as he is, and not through the canopy of his bed, which one in bed is under.
+  const isHidden = (view: View) => {
+    const [dx, dy, dz] = [view.x - about.x, view.y - about.y, view.z - about.z];
+    const long = Math.hypot(dx, dy, dz);
+    return how === 'hanging' && level.cast?.(about.x, about.y, about.z, dx / long, dy / long, dz / long, long) !== undefined;
+  };
   const high = how === 'hanging' ? HANGING_HIGH : BED.high;
   // The bed is a plain box in the level, posts and canopy and all, so only the air round the camera is asked for.
   const about = { x: at.x, y: at.y + metres(0.15), z: at.z };
   for (const far of BED.far) for (const aside of BED.aside) {
     const shot = (at: number) => { const share = Math.min(1, Math.max(0, at)); return { ...viewOf({ about, round: facing + aside + (share - 0.5) * BED.turns, high, far: far * (1 - share * BED.comes) }), zoom: LENS }; };
-    if ([0, 0.5, 1].every((share) => { const { x, y, z } = shot(share); return isIn(x, z) && !level.nearest(x, z, y - AIR, y + AIR, AIR); })) return shot;
+    if ([0, 0.5, 1].every((share) => { const { x, y, z } = shot(share); return isIn(x, z) && !level.nearest(x, z, y - AIR, y + AIR, AIR) && !isHidden(shot(share)); })) return shot;
   }
   return undefined;
 }

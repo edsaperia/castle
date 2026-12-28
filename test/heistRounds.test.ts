@@ -160,8 +160,12 @@ describe('making the plan', () => {
     expect([16, 32, 64, 200, 480, 5000].map((since) => planningShare(since))).toEqual([4, 4, 8, 25, 60, 60]);
   });
 
-  it('is given half of each picture, at least 16 ms, while nothing can be played', () => {
-    // Half of 16 and 32 is less than 16; half of 64 is 32; half of 200 and 480 is more than 60.
-    expect([16, 32, 64, 200, 480].map((since) => planningShare(since, true))).toEqual([16, 16, 32, 60, 60]);
+  it('is given all of each picture but what the rest of the page took, while nothing can be played', () => {
+    // The rest took 2, 10, 30 and 45 ms of the last picture: of 50 that leaves 48, 40, 20 and 5 (8 at least).
+    expect([2, 10, 30, 45].map((rest) => planningShare(rest + 40, true, rest))).toEqual([48, 40, 20, 8]);
+  });
+
+  it('is given as long as the rest of the page, up to 250 ms, where that alone is longer than a twentieth of a second', () => {
+    expect([50, 80, 250, 400].map((rest) => planningShare(rest + 40, true, rest))).toEqual([50, 80, 250, 250]);
   });
 });

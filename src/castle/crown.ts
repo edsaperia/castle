@@ -7,14 +7,18 @@ import { orreryParts } from '../props/lootThings';
 import { thingShape } from '../props/playThings';
 import { HOOK_UP, OUT, PAW, WIRE } from '../minigames/paw/measures';
 import { bentWire, onWire } from '../minigames/paw/wire';
-import { armTo, ARM_UP, CHAIR, chairBack, crookedWire, hangingCrown } from '../props/crookedHook';
+import { ARMS, armTo, chairBack, crookedWire, hangingBell, hangingCrown } from '../props/crookedHook';
 import { AFTER_GLOW, lootMaterial } from './lootGlow';
-import { CROWN_UP, HOOK_ROUND, type CrownHook } from './crownHook';
+import { BELL_HUNG, CROWN_UP, HOOK_ROUNDS, type CrownHook, type Hangs } from './crownHook';
+import { metres } from '../scale';
 
-/** Where the great prize is, on its floor; and `hung`, if it hangs from a hook there. */
-export type PrizePlace = readonly [x: number, y: number, z: number, how?: 'hung'];
+/** Where the great prize is, on its floor. */
+export type PrizePlace = readonly [x: number, y: number, z: number, how?: Hangs];
 /** And the foot of it over that floor. */
-export const prizeUp = (place: PrizePlace): number => (place[3] ? CROWN_UP : STAND.height);
+export const prizeUp = (place: PrizePlace): number => (place[3] === 'hung' ? CROWN_UP : place[3] ? BELL_UP : STAND.height);
+
+/** The bell's foot, as it hangs in the hook's first dip. */
+const BELL_UP = HOOK_UP - metres(0.04) - BELL_HUNG.link - BELL_HUNG.height;
 
 export const STAND = { radius: 0.21, height: 0.5 };
 export const CROWN = { diameter: 0.22, height: 0.22 };
@@ -52,30 +56,31 @@ export function standingPrize(library: MaterialLibrary, [x, y, z]: PrizePlace, k
   return group;
 }
 
-/** Foxhall's: hung from a crooked hook that grows out of the chair of whoever sleeps before it. */
-export function hungPrize(library: MaterialLibrary, { at: [x, y], out: [ox, oy], base }: CrownHook, seed: number): THREE.Group {
+/** Hung from a crooked hook, that grows out of the chair of whoever sleeps before it, or comes down from his bar. */
+export function hungPrize(library: MaterialLibrary, { at: [x, y], out: [ox, oy], base }: CrownHook, seed: number, how: Hangs = 'hung'): THREE.Group {
   const group = new THREE.Group();
   const hook = new THREE.Group();
   hook.name = 'Crooked hook';
-  const own = bentWire(HOOK_ROUND, seed);
+  const own = bentWire(HOOK_ROUNDS[how], seed);
   const { points } = own;
   const steel = new THREE.MeshStandardMaterial({ color: 0xc4ccd6, roughness: 0.35, metalness: 0.7, name: 'Steel' });
   const gold = new THREE.MeshStandardMaterial({ color: 0xe0a94a, roughness: 0.35, metalness: 0.7, name: 'Gold' });
   const wire = new THREE.Mesh(crookedWire(points, WIRE), steel);
   wire.position.set(0, HOOK_UP, OUT.hook);
   const root = new THREE.Vector3(points[0].x, points[0].y + HOOK_UP, OUT.hook);
-  const arm = new THREE.Mesh(armTo(root, new THREE.Vector3(-CHAIR.aside, ARM_UP, CHAIR.out)), steel);
+  const arm = new THREE.Mesh(armTo(root, new THREE.Vector3(...ARMS[how])), steel);
   // In its first dip.
   const hung = onWire(own, own.dips[0]);
-  const { gap } = PAW[HOOK_ROUND];
+  const { gap } = PAW[HOOK_ROUNDS[how]];
   const prize = new THREE.Group();
   prize.name = 'Great prize';
   prize.position.set(hung.x, HOOK_UP + hung.y - gap, OUT.hook);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(gap * 1.13 + WIRE / 2, gap * 0.13, 8, 30), gold);
   ring.rotation.y = 0.78;
-  prize.add(ring, hangingCrown(library, gap));
+  prize.add(ring, how === 'hung' ? hangingCrown(library, gap) : hangingBell(gap));
   hook.add(wire, arm, prize);
-  group.add(chairBack(library), hook);
+  if (how === 'hung') group.add(chairBack(library));
+  group.add(hook);
   group.position.set(x, base, -y);
   group.rotation.y = Math.atan2(ox, -oy);
   return group;
