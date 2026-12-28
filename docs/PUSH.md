@@ -180,7 +180,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   under the words at the top of the picture, more than half its height (#466). What is in sight is worked out from inside every
   room the board reaches into (`View.alsoFrom`, read by `castleView.ts`), so all of them are drawn, floors and all, and the
   cells round them are darkened, those of the board's own rooms off the board too. Each cell's sides are outlined: gold where a thing goes through, orange where only the dog
-  does; a wall is a low dark ridge, for a dark line read as a line on the floor; the plate's cell is ringed in gold and the other's way edged in blue. A sack walked into says that it is dragged, not pushed.
+  does; a wall is a low dark ridge, for a dark line read as a line on the floor; the plate's cell is ringed in gold and the other's way edged in blue. A sack walked into says that it is dragged, not pushed. With every plate held and still not done, it says what is left: something on the other's way, or on the dog's own way on, which nothing marks.
   The grille only stirs while the plate is held. Once all is done, Undo, *Again*, *Take hold* and the stick are gone (`Playing.isDone`);
   half a second on, the picture cuts to the grille from in the room at a head's height, with the lid on again, and it goes
   up over 1.4 s as far as a portcullis drawn up, its spikes under the arch (`grilleRise` in `run.ts`): it went up the whole
