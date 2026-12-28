@@ -54,10 +54,10 @@ describe('what there is to take, counted off', () => {
 
   it('has whoever is locked up in their place among it, as an old friend', () => {
     const cell = (round: number, who: string) => ({ ...beat(round, 'hall'), friend: { who } }) as Beat;
-    expect(words([cell(1, 'mouse'), ...FEW])[0]).toBe('First, we check in on an old friend. They have Mouse in the dungeon.');
-    expect(words([FEW[0], cell(1, 'bat'), FEW[2]])[1]).toBe('Second, an old friend. They have Bat in the dungeon.');
+    expect(words([cell(1, 'mouse'), ...FEW])[0]).toBe('First, we check in on an old friend. They have our mouse in the dungeon.');
+    expect(words([FEW[0], cell(1, 'bat'), FEW[2]])[1]).toBe('Second, an old friend. They have our bat in the dungeon.');
     // And never left out for want of time.
-    expect(words([...MANY.slice(0, 2), cell(1, 'dachshund'), ...MANY.slice(2)])).toContain('Second, an old friend. They have Dog in the dungeon.');
+    expect(words([...MANY.slice(0, 2), cell(1, 'dachshund'), ...MANY.slice(2)])).toContain('Second, an old friend. They have our dog in the dungeon.');
   });
 
   it('has words for all the loot there is, none longer than a breath, and orders nobody', () => {
