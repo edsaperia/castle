@@ -8,7 +8,12 @@ export const FOR_US = 'Dog lets the bridge down, for our way out.';
 /** From this pace on she is told to ease off. */
 const FAST = 1.45;
 
-export function saysNow({ phase, share, isTreading, pace, awayFor, landed }: WheelWalk): string | undefined {
+export function saysNow({ phase, share, isTreading, pace, awayFor, landed, visit }: WheelWalk): string | undefined {
+  if (phase === 'keeps still' && visit) {
+    if (visit.phase === 'has her') return 'And there he has her.';
+    if (visit.heard > 0 && visit.phase !== 'goes') return 'It creaked, and he heard. Not a paw, now.';
+    return visit.phase === 'comes' ? 'Somebody’s coming to look. Not a paw.' : visit.phase === 'looks' ? 'Still. A wheel, with nobody in it.' : 'And off he goes. Still, till he’s gone.';
+  }
   if (phase === 'there') return landed === 'softly' ? 'Like a feather. That’s our way out.' : landed === 'heavily' ? 'Down, with a thump. That’s our way out.' : 'They heard that in the next valley. Still, that’s our way out.';
   if (phase !== 'walks') return undefined;
   if (awayFor !== undefined) return 'It’s running away with her!';

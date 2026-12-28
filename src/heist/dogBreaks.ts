@@ -21,7 +21,7 @@ import { routeTo } from './route';
  * it within 40 m of where their scene begins, so as to see what was done for them: a stranger who came to one three floors on
  * called it a broken promise.
  */
-export const BREAK = { walks: metres(90), farthest: metres(180), longest: metres(40), soon: metres(40), slower: 30 } as const;
+export const BREAK = { walks: metres(90), farthest: metres(180), longest: metres(40), soon: metres(40), slower: 30, tries: 5 } as const;
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
 
 export interface Break {
@@ -60,9 +60,9 @@ const isLost = ({ places }: Plan, graph: NavGraph, need: number, whole: PlanRout
 
 /**
  * The nearest doorway to her that another of the crew goes through in a later scene, that nobody has gone through before,
- * and that has a place for her ram. It stops as it looks.
+ * and that has a place for her ram; but none of the ways that are in `not`. It stops as it looks.
  */
-export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Level): Generator<void, Break | undefined> {
+export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Level, not: ReadonlySet<number> = new Set()): Generator<void, Break | undefined> {
   if (!plan.crew.includes('dachshund')) return undefined;
   const barred = (way: number) => plan.doors?.some(({ at: [x, y, z] }) => Math.hypot(graph.x[way] - x, graph.y[way] - y) < 0.01 && Math.abs((graph.floor[way] - 1) * 2 - z) < 1) ?? false;
   const found: (Omit<Break, 'laid'> & { way: number; round: number; far: number })[] = [];
@@ -76,7 +76,7 @@ export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, 
       // The wall that is hers to break on her own way (walledUp.ts) is no doorway to be sent to.
       const [near, way, beyond] = [path[k - 1], path[k], path[k + 1]];
       const [from, to] = [graph.room[near], graph.room[beyond]];
-      if (graph.kind[way] !== 'way' || way === graph.walled || gone.has(way) || barred(way) || pathLength(graph, path.slice(0, k + 1)) > BREAK.soon || !from || !to || from === to || STAIRS.has(graph.roomKind[near]) || STAIRS.has(graph.roomKind[beyond])) continue;
+      if (graph.kind[way] !== 'way' || way === graph.walled || not.has(way) || gone.has(way) || barred(way) || pathLength(graph, path.slice(0, k + 1)) > BREAK.soon || !from || !to || from === to || STAIRS.has(graph.roomKind[near]) || STAIRS.has(graph.roomKind[beyond])) continue;
       const upTo = routeTo(graph, here, [near], new Set([way]), true);
       if (!upTo || upTo.length > BREAK.farthest) continue;
       const whole = [...upTo.path, way, beyond];
