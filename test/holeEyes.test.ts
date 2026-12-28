@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { createHoleEyes, HOLE_EYES, holeSpots, type HoleSpot } from '../src/castle/holeEyes';
+import { createHoleEyes, HOLE_EYES, holeSpots, peepFrom, type HoleSpot } from '../src/castle/holeEyes';
 import { HALF_WALL } from '../src/castle/measures';
+import type { Level } from '../src/player/level';
 
 // A hole at the middle, which looks along +z.
 const SPOT: HoleSpot = { room: 'study', x: 0, y: 0, z: 0, out: [0, 1] };
 /** Somebody stands there for so long, or goes at that pace without getting anywhere, and what comes of it. */
-function stands(z: number, seconds: number, who = 'fox', { pace = 0, y = 0, eyes = createHoleEyes([SPOT]) } = {}) {
+function stands(z: number, seconds: number, who = 'fox', { pace = 0, y = 0, yaw = 0, eyes = createHoleEyes([SPOT]) } = {}) {
   const heard = [];
   let [widest, stooped] = [0, 0];
   for (let i = 0; i < Math.round(seconds * 60); i++) {
-    heard.push(...eyes.advance(1 / 60, { x: 0, y, z, vx: pace, vz: 0 }, who));
+    heard.push(...eyes.advance(1 / 60, { x: 0, y, z, vx: pace, vz: 0, yaw }, who));
     widest = Math.max(widest, eyes.open[0]?.open ?? 0);
-    if (eyes.isStooping) stooped += 1 / 60;
+    if (eyes.stoopsTo) stooped += 1 / 60;
   }
   return { eyes, heard, widest, stooped, now: eyes.open[0]?.open ?? 0 };
 }
@@ -41,16 +42,29 @@ describe('the eyes in a mousehole', () => {
     }
   });
 
-  it('let Mouse stoop and look for 2.6 seconds, and then are gone', () => {
+  it('let Mouse stoop and look for 3.4 seconds, and then are gone', () => {
     const { eyes, stooped, heard, widest, now } = stands(0.4, 5, 'mouse');
-    expect(stooped).toBeCloseTo(2.6, 1);
+    expect(stooped).toBeCloseTo(3.4, 1);
     expect([widest, now, heard.length]).toEqual([1, 0, 1]);
     expect(stands(0.4, 1, 'mouse', { eyes }).stooped).toBe(0);
-    // Not while she walks by.
+    // Not with her back to it, nor while she walks by.
+    expect(stands(0.4, 1, 'mouse', { yaw: Math.PI }).stooped).toBe(0);
     expect(stands(0.4, 1, 'mouse', { pace: 0.7 }).stooped).toBe(0);
   });
 
   it('are on the face of the wall that the hole is in', () => {
     expect(holeSpots([{ room: 'study', floor: 2, wall: 'w', at: [3, 5], out: [0, 1] }])).toEqual([{ room: 'study', x: 3, y: 2, z: -(5 + HALF_WALL), out: [0, -1] }]);
+  });
+
+  it('are seen from low beside the hole, on whichever side is clear, and what is drawn from the height of an eye', () => {
+    // Something stands on the side of +x.
+    const open: Level = { surfaceBelow: () => 0, nearest: () => undefined, cast: () => undefined };
+    const blocked: Level = { ...open, nearest: (x) => (x > 0 ? { distance: 0, dx: 0, dz: 0 } : undefined) };
+    const [one, other] = [peepFrom(open, SPOT)!, peepFrom(blocked, { ...SPOT })!];
+    // 1.1 m out, 1.1 m aside and 0.5 m up.
+    expect([one.stand.x, one.stand.y, one.stand.z]).toEqual([expect.closeTo(0.55, 9), expect.closeTo(0.25, 9), expect.closeTo(0.55, 9)]);
+    expect(other.stand.x).toBeCloseTo(-0.55, 9);
+    expect(one.sightFrom.y).toBeCloseTo(0.8, 9);
+    expect(peepFrom({ ...open, nearest: () => ({ distance: 0, dx: 0, dz: 0 }) }, { ...SPOT })).toBeUndefined();
   });
 });

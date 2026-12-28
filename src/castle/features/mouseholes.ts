@@ -10,7 +10,7 @@ declare module '../feature' {
   interface Made { mouseholes: Mouseholes }
 }
 
-const EYE = { radius: metres(0.036), apart: metres(0.062) } as const;
+const EYE = { radius: metres(0.05), apart: metres(0.08) } as const;
 
 export const mouseholes = feature({
   name: 'mouseholes',
