@@ -19,6 +19,7 @@ import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist
 import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
 import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
 import { createTelling, timelineOf } from '../src/heist/scenes/timeline';
+import { byTheCollar } from '../src/heist/scenes/collar';
 import { doneWords, homeWords } from '../src/heist/scenes/words';
 import type { Level } from '../src/player/level';
 import { createFollowCamera } from '../src/player/followCamera';
@@ -111,7 +112,7 @@ describe('what is said', () => {
     expect(doneWords(PLAN, 1, names)).toMatch(/guard room, as planned\.$/);
   });
   it('at the end is never of more than was carried out', () => {
-    expect([homeWords('left', 1), homeWords('left', 0), homeWords('blown', 0)]).toEqual(['Enough for one night. Home.', 'Not a night for it. Home.', 'Home. Quietly.']);
+    expect([homeWords('crown', 4), homeWords('left', 1), homeWords('left', 0)]).toEqual(['And that is exactly how it went.', 'Enough for one night. Home.', 'Not a night for it. Home.']);
   });
 });
 
@@ -208,6 +209,31 @@ describe('in a real castle', () => {
     }
     expect(count).toBeGreaterThan(15);
     expect(Math.min(...near), 'the nearest').toBeGreaterThan(0.27);
+  });
+
+  it('blown, a guard has them by the collar in any room: he comes out of no wall, both are seen, and it is over in a second', () => {
+    const { level } = castle;
+    let count = 0;
+    for (const room of castle.plan.rooms.filter((one, i) => i % 5 === 0 && one.kind !== 'stairTower')) {
+      const [x, y] = castle.dressed.storeys.cells.get(room.cells[0])!.centre;
+      const floor = level.surfaceBelow(x, -y, (room.floor - 1) * 2 + 0.6, (room.floor - 1) * 2 - 0.6);
+      if (floor === undefined || level.nearest(x, -y, floor + 0.2, floor + 0.9, 0.3)) continue;
+      const who = CREW_NAMES[count % 4];
+      const player = { ...placePlayer(x, floor, -y, count++ * 1.3), standing: true };
+      const { at, shot } = byTheCollar(level, who, player);
+      const said = `the ${who} in ${room.id}`;
+      const first = at(0).guard;
+      expect(level.nearest(first.x, first.z, first.y + 0.2, first.y + 0.8, 0.1), said).toBeUndefined();
+      const { player: held, guard } = at(0.95);
+      // Up off the floor by a hand or two, and he within arm's reach: 0.75 m.
+      expect(held.y - floor, said).toBeGreaterThan(0.15);
+      expect(Math.hypot(guard.x - x, guard.z + y), said).toBeLessThan(0.41);
+      expect(guard.act, said).toEqual({ clip: 'hold up' });
+      const view = shot(1);
+      expect(isInAir(level, view), said).toBe(true);
+      expect(sees(level, view, { x: held.x, y: held.y + 0.4, z: held.z }), said).toBe(true);
+    }
+    expect(count).toBeGreaterThan(15);
   });
 });
 
