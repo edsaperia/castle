@@ -30,6 +30,11 @@ try {
   const names = ['heist', 'minigames', 'scenes', 'castle', 'player', 'machines', 'placePlayer'];
   const read = <T>(words: string) => page.evaluate(([words, names]: [string, string[]]) => new Function(...names, `return ${words}`)(...names.map((name) => (window as any).castleChecks[name])), [words, names]) as Promise<T>;
   const until = (words: string, timeout = 120_000) => page.waitForFunction(([words, names]: [string, string[]]) => { const own = (window as any).castleChecks; return own && new Function(...names, `return ${words}`)(...names.map((name) => own[name])); }, [words, names], { timeout, polling: 100 });
+  /** The page goes on when it can no longer draw, and only says so. */
+  const isDrawn = async () => {
+    assert.doesNotMatch(await page.evaluate(() => document.body.innerText), /cannot be drawn/);
+    assert.deepEqual(errors, []);
+  };
   const beat = 'heist.plan.beats[heist.clock.beat]';
 
   await page.goto(`http://localhost:4404/heist/?castle=owlscar&seed=${seed}&tavern=no&try=cogs&slack=900&time=noon`);
@@ -44,6 +49,7 @@ try {
   // Without a graphics card it goes slower than the clock.
   await until('!minigames.isPlaying', 400_000);
   assert.equal(await read('minigames.playing.run.timesCaught'), 0);
+  await isDrawn();
   step('Mouse is past the guard on the landing, unseen');
 
   await read(`(({ x, y, z, yaw }) => placePlayer(x, y + 0.02, z, yaw))(heist.endOf(heist.clock.beat))`);
@@ -53,6 +59,7 @@ try {
   await until(`heist.clock.beat > ${mends}`, 300_000);
   await read('(minigames.pace = 1, 0)');
   assert.equal(await read('machines().find(({ machine }) => machine.name === "star clock").stateOf("lift shaft")'), 'going');
+  await isDrawn();
   step('her clock is set going once, and the next scene comes');
 
   await page.waitForFunction(() => { const { scenes, heist } = (window as any).castleChecks; if (scenes.isAsking) scenes.answer('deeper'); else if (scenes.isPlaying) scenes.skip(); return !scenes.isPlaying && !heist.isCutting; }, null, { timeout: 120_000, polling: 200 });
@@ -68,8 +75,8 @@ try {
   const [guard, rider] = await read<[number, number]>(`[${beat}.onStairs.watch.guards[0].posts[0].y, player().y]`);
   assert.ok(rider > guard + 1.5, `${rider} is over ${guard}`);
   assert.equal(await read('minigames.isPlaying && minigames.playing.run.watch !== undefined && minigames.playing.run.watch.isOnStair === true'), false);
+  await isDrawn();
   step('the lift takes the next of them up past him, and he is not met from it');
-  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
   await server.close();
