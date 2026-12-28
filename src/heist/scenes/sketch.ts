@@ -66,13 +66,14 @@ export const sketched = (lines: readonly (readonly OnSheet[])[]): Piece[] =>
   joined(lines).flatMap((run) => [...pencilled(run), ...(chance(run[0][0], run[1][1], 9) < 0.45 ? pencilled(run, 20, OVER * 1.5).map((piece) => ({ ...piece, press: 0 as const })) : [])]);
 
 /** A way by hand: one line that goes round its corners, a little unsteady. */
-export function wandering(line: readonly OnSheet[]): OnSheet[] {
+export function wandering(whole: readonly OnSheet[]): OnSheet[] {
+  // A place told twice is one place, or the last of it would not be its end.
+  const line = whole.filter(([u, v], i) => i === 0 || Math.hypot(u - whole[i - 1][0], v - whole[i - 1][1]) > 1e-6);
   const points: OnSheet[] = [];
   line.forEach((to, i) => {
     if (i === 0) return void points.push(to);
     const from = line[i - 1];
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    if (long < 1e-6) return;
     const [du, dv] = direction([from, to]);
     const steps = Math.max(1, Math.round(long / 0.6));
     for (let k = 1; k <= steps; k++) {
