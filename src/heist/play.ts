@@ -52,7 +52,7 @@ import { setStanding, type Standing } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, clearOf, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
-import { bearing, guideOn, sideFrom, type Cue, type Guiding } from './guide';
+import { bearing, guideOn, sideFrom, type Cue, type Guide, type Guiding } from './guide';
 import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, wipeFrom, type CutChoice, type CutKind } from './cuts';
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
@@ -336,6 +336,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const dark = new Set<string>();
   /** The line about a link's key given in place of the way's, in the last picture, if any. */
   let keyLineNow: string | undefined;
+  /** The door that whoever is played came into this room by: a minigame there does not make them forget it. */
+  let cameIn: Guide['cameIn'];
   /** Where the star clock is, as it was first told on the landing: it stays so, however she turns. */
   let saidAtClock: string | undefined;
   /** What a lever opens is found shut, until whoever is played comes up to it. */
@@ -1007,6 +1009,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** The next beat is somebody else's: the one before stays where they are, and the player goes on as the other. */
   function goOnAs(who: CrewName, { x, y, z, yaw }: Player) {
+    if (who !== playing) cameIn = undefined;
     if (playing) spots.set(playing, { x, y, z, yaw });
     playing = who;
     playAs(who, spots.get(who));
@@ -1888,7 +1891,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (changing.isOpening && beat && clock.state === 'running') {
           const floor = Math.floor(player.y / 2 + 0.2) + 1;
           const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
-          guiding = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks }, guiding, clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds).state;
+          guiding = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks, cameIn }, guiding, clock.beat, beat.route, act, { room: roomOf(player), floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds).state;
           toSay = guided(guiding, guiding.words, player.y);
           hud.show(plan, clock, { words: guiding.words, mood: guiding.mood });
           return showCountdown();
@@ -2084,8 +2087,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const beat = plan.beats[clock.beat];
         const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
-        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks, onward: (from) => onwardFrom(graph!, beat, from, isGameToCome(beat, room)) }, clock.state === 'running' ? guiding : undefined, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks, cameIn, onward: (from) => onwardFrom(graph!, beat, from, isGameToCome(beat, room)) }, clock.state === 'running' ? guiding : undefined, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
         if (clock.state === 'running') guiding = told.state;
+        if (guiding?.room && guiding.from.as === 'in') cameIn = { room: guiding.room, from: guiding.from };
         else setting = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.
         if (clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);

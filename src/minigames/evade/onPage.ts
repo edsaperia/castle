@@ -47,7 +47,7 @@ function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight
   const { storeys, windows } = dressed;
   return [
     // The heist's signs too: where the way out has one, that is what tells it from the other doorways.
-    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
+    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).filter(({ words }) => words).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
     ...windows.filter((window) => window.room === room).map(({ cell, side }) => {
       const { from, to } = storeys.cells.get(cell)!.sides[side];
       return { words: 'the window', x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };

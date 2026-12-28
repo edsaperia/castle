@@ -134,6 +134,8 @@ export interface Doors extends Furnishings {
   blind: ReadonlyMap<string, BlindWay>;
   /** Where gates stand open across a court. Their posts are with the railings. */
   crossed: readonly Narrows[];
+  /** What stands open in each way that has a door at all, by the middle of the way. Many have none. */
+  hung: readonly { readonly floor: number; readonly at: Point; readonly kind: 'door' | 'iron gate' }[];
 }
 
 /** What a piece takes up in plan, as `hangDoors` counts it. */
@@ -158,6 +160,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   const models: Model[] = [];
   const numbers = new Map<string, number>();
   const pieces: Furnishing[] = [];
+  const hung: Doors['hung'][number][] = [];
   /** What the leaves hung so far take up, by floor. */
   const taken = new Map<number, Footprint[]>();
 
@@ -460,7 +463,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const isSmall = [a, b].some((room) => isPlain(room) && room.cells.length <= 2);
     const styles: DoorStyle[] = isIron ? [isWide ? IRON_DOUBLE : IRON_SINGLE] : !isWide ? [grand ? GRAND_SINGLE : SINGLE]
       : grand ? [GRAND_DOUBLE] : isSmall ? [SINGLE, DOUBLE] : [DOUBLE, SINGLE];
-    order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)));
+    if (order(opening, name).some((id) => styles.some((style) => hang(style, floor, id, edge, name)))) hung.push({ floor, at: middleOf(edge), kind: isIron ? 'iron gate' : 'door' });
   }
   // Tall gates across courts, well apart, wherever there is room for them to stand open.
   const crossed: Narrows[] = [];
@@ -472,7 +475,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const sides = [[one.cell, one.side], [one.side.beyond!, beyond]] as const;
     if (sides.some(([cell, side]) => hang(IRON_DOUBLE, 1, cell, [side.from, side.to], `across ${cell}`, { across: { side, way: COURT_WAY } }))) crossed.push(one);
   }
-  return { models, pieces, blind, crossed };
+  return { models, pieces, blind, crossed, hung };
 }
 
 /** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */

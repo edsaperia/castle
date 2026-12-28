@@ -9,6 +9,7 @@ import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { LampKind } from '../castle/lamps';
 import type { Room } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
+import type { PaintingSubject } from '../paintingFitting';
 import { spotOn } from './loot';
 import type { Sign } from './signs';
 
@@ -94,7 +95,7 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Trophy', 'a trophy of arms'], ['Shield', 'a shield on the wall'], ['Crossed weapons', 'crossed weapons on the wall'], ['Banner', 'a banner'], ['Wardrobe', 'a wardrobe'], ['Dresser', 'a dresser'],
   ['Desk', 'a desk'], ['Reading table', 'a reading table'], ['Lectern', 'a lectern'], ['Folding screen', 'a folding screen'], ['Vanity', 'a dressing table'], ['Washstand', 'a washstand'],
   ['Bottle rack', 'a bottle rack'], ['Sacks', 'sacks'], ['Firewood', 'firewood'], ['Ropes', 'coils of rope'], ['Large rug', 'a large rug'], ['Runner', 'a long rug'], ['Chest', 'a chest'],
-  ['Console table', 'a side table'], ['Portrait painting', 'a portrait'], ['Landscape painting', 'a painting'],
+  ['Console table', 'a side table'],
 ];
 /** And by its lamps, after its furniture. */
 const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'an iron candelabrum'], ['Wall torch', 'a torch']];
@@ -102,8 +103,8 @@ const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelie
 /** Every name and landmark a room can have, every thing it can be known by, and every mark by a way out: what Fox has to have recorded (tools/narrator/). */
 export const EVERY_WORD = {
   rooms: [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].map(({ name, landmark }) => ({ name, landmark })),
-  sights: [...SIGHTS, ...LIT].map(([, words]) => words).concat('a window'),
-  get marks() { return Object.values(MARKS); },
+  get sights() { return [...[...SIGHTS, ...LIT].map(([, words]) => words), ...Object.values(PAINTED), 'a window']; },
+  get marks() { return [...Object.values(MARKS), ...Object.values(PAINTED)]; },
   /** Each thing that may be taken, and from what. */
   get takes(): { kind: ThingKind; on: string }[] {
     return [{ kind: 'Crown', on: 'its stand' }, ...[...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ take }) => (take ? take.from.map((piece, i) => ({ kind: take.kind, on: i ? `the ${piece.toLowerCase()}` : take.on })) : []))];
@@ -129,17 +130,25 @@ export interface Mark {
   words: string;
   x: number;
   y: number;
-  /** For a sign (signs.ts), which is named wherever it is by the way out: the room beyond the way out it hangs by. */
+  /** For a sign (signs.ts), which is named wherever it is by the way out. */
   isSign?: true;
+  /** For a sign or a door: the room beyond the way out it hangs by, or in. */
   to?: string;
+  /** What stands open in a way out: nothing to tell it by from the rest, but what it is called. A way with none is an arch. */
+  hangs?: 'door' | 'iron gate';
   /** A door that leads nowhere, or out by a gate: nothing to tell a way by, but one that players see, and count. */
   isNoWay?: true;
   /** And the floor it is on. */
   floor?: number;
 }
 const MARKS: Partial<Record<FurnishingKind, string>> = {
-  Tapestry: 'a tapestry', 'Suit of armour': 'a suit of armour', Banner: 'a banner', 'Portrait painting': 'a portrait', 'Landscape painting': 'a painting',
-  Trophy: 'a trophy of arms', 'Weapon rack': 'a weapon rack', Bookshelf: 'a bookshelf', 'Kitchen hearth': 'the hearth', Lectern: 'a lectern', Altar: 'the altar',
+  Tapestry: 'a tapestry', 'Suit of armour': 'a suit of armour', Banner: 'a banner', Trophy: 'a trophy of arms', 'Weapon rack': 'a weapon rack', Bookshelf: 'a bookshelf', 'Kitchen hearth': 'the hearth', Lectern: 'a lectern', Altar: 'the altar',
+};
+
+/** What is painted: any two of them are told apart at a glance, where "a painting" is any of a dozen. */
+const PAINTED: Record<PaintingSubject, string> = {
+  Portrait: 'a portrait', Landscape: 'a landscape', Seascape: 'a picture of the sea', 'Still life': 'a still life', Hunt: 'a picture of a hunt',
+  Battle: 'a picture of a battle', Devotional: 'a holy picture', 'Castle view': 'a picture of a castle',
 };
 
 /** The things to see in each room that a way out can be told by, by room, with the heist's signs if it has some. */
@@ -147,9 +156,10 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
   const marks = new Map<string, Mark[]>();
   for (const { props: { models, pieces } } of propsOf(dressed)) {
     for (const piece of pieces) {
-      const words = MARKS[models[piece.model].kind];
+      const { kind, painting } = models[piece.model];
+      const words = painting ? PAINTED[painting.subject] : MARKS[kind];
       // What can be knocked over may be in pieces by then.
-      if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1] }]);
+      if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1], floor: Math.floor(piece.at[2] / 2 + 0.01) + 1 }]);
     }
   }
   const { plan, storeys } = dressed;
@@ -160,6 +170,11 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
   for (const { floor, cell, side } of dressed.doors.blind.values()) {
     const { from, to } = storeys.cells.get(cell)!.sides[side];
     noWay(floor, cell, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
+  }
+  for (const { floor, at: [x, y], kind } of dressed.doors.hung) {
+    const opening = storeys.plan.openings.find(({ floor: own, edge: [p, q] }) => own === floor && Math.hypot((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y) < 0.01);
+    const [a, b] = (opening?.between ?? []).map((cell) => storeys.at(floor, cell));
+    if (isRoom(a) && isRoom(b)) for (const [room, to] of [[a.id, b.id], [b.id, a.id]]) marks.set(room, [...marks.get(room) ?? [], { words: '', x, y, hangs: kind, to, floor }]);
   }
   for (const { floor, cell, edge: [p, q] } of plan.gates) noWay(floor, cell, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
   for (const { room, floor, to, colour, door } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, to, floor }]);
@@ -184,6 +199,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     const windows = dressed.windows.filter((window) => window.room === room.id);
     const seen = [
       ...SIGHTS.map(([kind, words]) => ({ words, at: own.filter(({ model }) => model.kind === kind).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
+      ...Object.entries(PAINTED).map(([subject, words]) => ({ words, at: own.filter(({ model }) => model.painting?.subject === subject).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
       ...LIT.map(([kind, words]) => ({ words, at: lamps.filter((lamp) => lamp.kind === kind).map(({ at: [x, y] }) => ({ x, y })) })),
       { words: 'a window', at: windows.map(({ cell, side }) => { const { from, to } = dressed.storeys.cells.get(cell)!.sides[side]; return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 }; }) },
     ].filter(({ at }) => at.length);

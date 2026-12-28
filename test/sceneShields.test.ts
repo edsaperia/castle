@@ -37,7 +37,7 @@ describe.each([['belfry-crag', 7], ['goosemere', 10], ['owlscar', 6]] as const)(
       const right = signs.find(isRight)!;
       expect(signs.some((sign) => !isRight(sign))).toBe(true);
       signs.forEach((a, i) => signs.slice(i + 1).forEach((b) => expect(areUnlike(a.colour, b.colour)).toBe(true)));
-      expect(besideOf({ exit, ...watch }, marksOf(dressed, plan.signs).get(watch.room)!)).toBe(`the ${right.colour} shield`);
+      expect(besideOf({ exit, ...watch }, marksOf(dressed, plan.signs).get(watch.room)!.filter(({ words }) => words))).toBe(`the ${right.colour} shield`);
     }
   });
 
