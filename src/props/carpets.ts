@@ -52,8 +52,23 @@ export function carpet(library: MaterialLibrary, floor: Floor, options: CarpetOp
   const border = CARPET_BORDER[kind];
 
   const { livery } = options;
-  const field = carpetWool(library, design, livery);
-  const edge = carpetEdgeWool(library, design, kind, livery);
+  const plainField = shared(library, `carpet field ${design}`, () => {
+    const { surface, ...sheet } = carpetField(design, library.seed);
+    return { sheet, surface, material: wool(surface, 'Carpet field') };
+  });
+  const plainEdge = shared(library, `carpet border ${design} ${kind}`, () => {
+    const { strip: { surface, ...sheet }, corner } = carpetBorder(design, library.seed, kind);
+    const strip = wool(surface, 'Carpet border');
+    // The strip repeats along the border but not across it.
+    for (const map of [strip.map!, strip.normalMap!]) map.wrapT = THREE.ClampToEdgeWrapping;
+    return { sheet, strip, corner: wool(corner, 'Carpet corner'), surfaces: { strip: surface, corner } };
+  });
+  // Painted once in the library's dyes, and dyed again for each house that asks (#213).
+  const dyed = (material: THREE.MeshStandardMaterial, surface: Surface) => (livery ? withColours(material, redye({ ...surface, colour: surface.colour.slice() }, dyesOf(library.seed), liveryDyes(livery)).colour, surface) : material);
+  const field = livery ? shared(library, `carpet field ${design} ${livery}`, () => ({ sheet: plainField.sheet, material: dyed(plainField.material, plainField.surface) })) : plainField;
+  const edge = livery ? shared(library, `carpet border ${design} ${kind} ${livery}`, () => ({
+    sheet: plainEdge.sheet, strip: dyed(plainEdge.strip, plainEdge.surfaces.strip), corner: dyed(plainEdge.corner, plainEdge.surfaces.corner),
+  })) : plainEdge;
 
   const tone = slowTone(seed, 0.72);
   const [middle, strips, corners] = [new Rectangles(tone), new Rectangles(tone), new Rectangles(tone)];
@@ -80,48 +95,15 @@ export function carpet(library: MaterialLibrary, floor: Floor, options: CarpetOp
     group.add(mesh);
   }
   const { isFringed = floor.length - length >= FRINGE.long * 2 } = options;
-  const binding = carpetBinding(library, livery);
-  const edging = new THREE.Mesh(carpetEdge(width, length, CARPET_RAISE, isFringed), binding);
-  edging.receiveShadow = true;
-  group.add(edging);
-  group.userData.contact = { on: 'floor', width, height: length, middle: [0, 0], spread: SHADOW } satisfies Contact;
-  return group;
-}
-
-/** Painted once in the library's dyes, and dyed again for each house that asks (#213). */
-function dyedIn(library: MaterialLibrary, livery: HouseName | undefined, material: THREE.MeshStandardMaterial, surface: Surface): THREE.MeshStandardMaterial {
-  return livery ? withColours(material, redye({ ...surface, colour: surface.colour.slice() }, dyesOf(library.seed), liveryDyes(livery)).colour, surface) : material;
-}
-
-/** The wool of a carpet's field, in a house's livery or the library's own dyes: its sheet of versions, and its material. */
-export function carpetWool(library: MaterialLibrary, design: CarpetDesign, livery?: HouseName): { sheet: { across: number; up: number }; material: THREE.MeshStandardMaterial } {
-  const plain = shared(library, `carpet field ${design}`, () => {
-    const { surface, ...sheet } = carpetField(design, library.seed);
-    return { sheet, surface, material: wool(surface, 'Carpet field') };
-  });
-  return livery ? shared(library, `carpet field ${design} ${livery}`, () => ({ sheet: plain.sheet, material: dyedIn(library, livery, plain.material, plain.surface) })) : plain;
-}
-
-/** The dark binding round a carpet's edge, in the darker of its colours. */
-export function carpetBinding(library: MaterialLibrary, livery?: HouseName): THREE.MeshStandardMaterial {
-  return shared(library, `carpet edge${livery ? ` ${livery}` : ''}`, () => {
+  const binding = shared(library, `carpet edge${livery ? ` ${livery}` : ''}`, () => {
     const [r, g, b] = (livery ? liveryDyes(livery) : dyesOf(library.seed)).figure;
     const material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace).multiplyScalar(0.42), roughness: 1 });
     material.name = 'Carpet edge';
     return material;
   });
-}
-
-/** The wool of a carpet's border, in a house's livery or the library's own dyes: the strip that repeats along it, and its corners. */
-export function carpetEdgeWool(library: MaterialLibrary, design: CarpetDesign, kind: CarpetKind, livery?: HouseName): { sheet: { across: number; up: number }; strip: THREE.MeshStandardMaterial; corner: THREE.MeshStandardMaterial } {
-  const plain = shared(library, `carpet border ${design} ${kind}`, () => {
-    const { strip: { surface, ...sheet }, corner } = carpetBorder(design, library.seed, kind);
-    const strip = wool(surface, 'Carpet border');
-    // The strip repeats along the border but not across it.
-    for (const map of [strip.map!, strip.normalMap!]) map.wrapT = THREE.ClampToEdgeWrapping;
-    return { sheet, strip, corner: wool(corner, 'Carpet corner'), surfaces: { strip: surface, corner } };
-  });
-  return livery ? shared(library, `carpet border ${design} ${kind} ${livery}`, () => ({
-    sheet: plain.sheet, strip: dyedIn(library, livery, plain.strip, plain.surfaces.strip), corner: dyedIn(library, livery, plain.corner, plain.surfaces.corner),
-  })) : plain;
+  const edging = new THREE.Mesh(carpetEdge(width, length, CARPET_RAISE, isFringed), binding);
+  edging.receiveShadow = true;
+  group.add(edging);
+  group.userData.contact = { on: 'floor', width, height: length, middle: [0, 0], spread: SHADOW } satisfies Contact;
+  return group;
 }

@@ -12,6 +12,7 @@ import { metres } from '../scale';
 import type { Sky } from '../sky/sky';
 import type { Point } from '../grid/grid';
 import type { Storeys } from './storeys';
+import { stepBefore } from './stairs';
 
 /** The most shafts there are at once, on a computer and on a phone. */
 export const MOST_SHAFTS = 6;
@@ -37,7 +38,9 @@ export function paneOf({ cell, side, foot, top, width }: CastleWindow, storeys: 
  */
 export function landingSides(window: CastleWindow, storeys: Storeys, travel: { x: number; y: number; z: number }): LandingSide[] {
   const room = storeys.plan.rooms.find(({ id }) => id === window.room)!;
-  const floor = (room.floor - 1) * FLOOR - storeys.dropOf(room);
+  // Through a spiral stair's clear window the light lies on the step before it (#213), not on the tower's floor far below.
+  const step = window.isClear ? stepBefore(storeys.plan, storeys.cells.get(window.cell)!, window.floor, storeys.cells.get(window.cell)!.sides[window.side]) : undefined;
+  const floor = step !== undefined ? (window.floor - 1) * FLOOR + step : (room.floor - 1) * FLOOR - storeys.dropOf(room);
   const ceiling = storeys.topFloorOf(room, window.cell) * FLOOR;
   const [sx, sy] = storeys.cells.get(window.cell)!.centre;
   const reach = 20;
@@ -105,7 +108,8 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
   let shown: Lit[] = [];
 
   function make(one: Lit): WindowLights {
-    const lights = createWindowLights([{ pane: one.pane, picture: pictureOf(one.window.tile), sides: landingSides(one.window, storeys, one.shaft.travel) }], { motes: MOTES, hasPools: false, haze: HAZE });
+    // Clear glass, or none, brings in the light as it is.
+    const lights = createWindowLights([{ pane: one.pane, picture: one.window.isClear ? clearLight() : pictureOf(one.window.tile), sides: landingSides(one.window, storeys, one.shaft.travel) }], { motes: MOTES, hasPools: false, haze: HAZE });
     lights.show(sky);
     return lights;
   }
@@ -136,4 +140,14 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
     draw(seconds, camera) { for (const one of shown) made.get(one)!.draw(seconds, camera); },
     dispose() { for (const lights of made.values()) lights.dispose(); },
   };
+}
+
+let clear: THREE.DataTexture | undefined;
+/** The picture of a pane of clear glass: white. */
+function clearLight(): THREE.DataTexture {
+  if (!clear) {
+    clear = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    clear.needsUpdate = true;
+  }
+  return clear;
 }

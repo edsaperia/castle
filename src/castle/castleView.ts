@@ -320,7 +320,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep === 'by day');
       toFree.push(sheet, glass.inside, glass.outside);
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
-      const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen }) => isOpen), dressed.peeps);
+      const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen, isClear }) => isOpen || isClear), dressed.peeps);
       const rooms = new Map([...dressed.rooms.keys()].map((id) => [id, new THREE.Group()]));
       const sheets = darkDoors(sightlines.doors, darkMaterial);
       const stone = createStoneView(dressed.rooms, [...dressed.outside, stoneOnLand].flat(), (name) => (name === 'Stained glass' || name === 'Stained glass from outside' ? own[name] : materials.get(name)));

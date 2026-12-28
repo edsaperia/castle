@@ -2,6 +2,7 @@
 // the slow painting, so it runs on another thread.
 import * as THREE from 'three';
 import { stairRunner } from '../props/stairRunner';
+import { stoneBeast } from '../props/stoneBeast';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FurnitureKind } from '../furnitureFitting';
 import type { MaterialLibrary } from '../materials/library';
@@ -84,7 +85,8 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   }
   switch (kind) {
     // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
-    case 'Stair runner': return stair ? stairRunner(library, { ...stair, design: (['Medallion', 'Floral'] as const)[version], ...(livery && { livery }) }) : undefined;
+    case 'Stone beast': return livery ? stoneBeast(library, livery, width) : undefined;
+    case 'Stair runner': return stair ? stairRunner(library, { ...stair, ...(livery && { livery }) }) : undefined;
     case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1, ...(livery && { livery }) });
     case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1, breakfasts, isPutUp });
     case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1, ...(house && { house }), ...(livery && { livery }) });
