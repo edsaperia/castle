@@ -76,6 +76,12 @@ body.minigame-flies #minigame-now {
   transform: none;
 }
 
+/* In a heist its clock is there too, left of the cog: the words end before it, on the narrowest of phones as well. */
+body.minigame-flies:has(#heist-countdown:not([hidden])) #minigame-now {
+  max-width: calc(var(--drawn-wide) - 484px - var(--safe-left) - var(--safe-right));
+  font-size: 15px;
+}
+
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
 /* A line is drawn on the picture: the breath that is left is under the words. */
 body.minigame-by-touch.minigame-flies #minigame-meter {

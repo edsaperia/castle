@@ -15,7 +15,7 @@ describe('the line for the eye of one on the move', () => {
     ['Nearly there: off at the next landing, on the second floor, by the door on your right as you come to it.', 'Off at the next landing: the door on your right.'],
     ['Off here, on the first floor. Just here on your left: the door, into a room with a tall bookcase.', 'Off here. The door on your left.'],
     ['Turn left and go to the end, then left: the door by the green shield, into the dungeon.', 'Turn left and go to the end.'],
-    ['Not that way. Back through the arch you came in by, into a corridor with the long rug.', 'Not that way. Back through the arch.'],
+    ['Not that way. Back through the arch you came in by, into a corridor with the long rug.', 'Not that way. Back through the arch you came in by.'],
     ['Straight on to the end, then left: the door, into a great hall. Look for the long tables.', 'Straight on to the end.'],
   ])('%s', (whole, short) => expect(forTheEye(whole)).toBe(short));
 

@@ -37,7 +37,7 @@ export const READS = { after: 0.9, stays: 1.1 } as const;
  */
 export function forTheEye(line: string): string {
   return line
-    .replace(/^Not that way\. Back through the ([^,.]+?)(?: you came in by)?, [^.]*\./, 'Not that way. Back through the $1.')
+    .replace(/^Not that way\. Back through the ([^,.]+?)(, | you came in by, )[^.]*\./, (_, way: string, by: string) => `Not that way. Back through the ${way}${by.replace(', ', '')}.`)
     .replace(/^Off here, on the [^.]*\./, 'Off here.')
     .replace(/^Nearly there: off at the next landing, on the [^,.]+, by the ([^,.]+?) as you come to it\./, 'Off at the next landing: the $1.')
     .replace(/^(Up|Down) [^:]+: ([^,.]+ floors?), to the [^.]*\.(?: (The steps begin [^,.]+), and wind [^.]*\.)?/, (_, way: string, far: string, begins?: string) => `${way} ${far}.${begins ? ` ${begins}.` : ''}`)
