@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
 import { chain } from '../../props/chain';
-import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, weight } from '../../props/machineParts';
+import { bell } from '../../props/bell';
+import { bellBracket, clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, starPlate, weight } from '../../props/machineParts';
 import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
 import { metres } from '../../scale';
 import { liftCage } from '../../props/liftCage';
@@ -103,11 +104,23 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   },
 
   /** A clock's face with its two hands, which have moved so many hours. */
-  hands({ size }) {
+  hands({ size, what }) {
     const object = new THREE.Group();
-    mesh(clockDial(size), object);
-    const [hour, minute] = [0.52, 0.8].map((long, k) => { const hand = mesh(clockHand(size * long, k === 0), object); hand.position.z = metres(0.125 + 0.03 * k); return hand; });
-    return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; minute.rotation.z = -moved * 2 * Math.PI; } };
+    const isStars = what === 'stars';
+    mesh(clockDial(size, isStars), object);
+    // Once round in twelve hours, as the hour's hand goes: the stars that are up are at the top.
+    const stars = isStars ? mesh(starPlate(size * 0.6), object) : undefined;
+    const [hour, minute] = [0.52, 0.8].map((long, k) => { const hand = mesh(clockHand(size * long, k === 0, isStars ? METAL.gilt : METAL.ink), object); hand.position.z = metres(0.125 + 0.03 * k); return hand; });
+    return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; if (stars) stars.rotation.z = hour.rotation.z; minute.rotation.z = -moved * 2 * Math.PI; } };
+  },
+
+  /** One on a wall, on its bracket. A tower's bells draw themselves (`features/bells.ts`). */
+  bell({ size, what }) {
+    if (what !== 'on a wall') return undefined;
+    const object = new THREE.Group();
+    mesh(bell(size), object);
+    mesh(bellBracket(size), object);
+    return { object };
   },
 
   treadwheel: (_, { library }) => { const { object, turn } = treadwheel(library); return { object, show: turn }; },

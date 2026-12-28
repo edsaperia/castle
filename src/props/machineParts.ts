@@ -6,7 +6,7 @@ import { metres } from '../scale';
 import { wheel } from './lockWorks';
 import { box } from './parts';
 
-export const METAL = { iron: 0x4a4a50, steel: 0x8b929c, brass: 0xc79a45, lead: 0x6d7078, oak: 0x6b4a2e, hemp: 0x9a8258, stone: 0xb9b0a0, enamel: 0xf1e8d2, ink: 0x1f1c22, gilt: 0xd8a848 } as const;
+export const METAL = { iron: 0x4a4a50, steel: 0x8b929c, brass: 0xc79a45, lead: 0x6d7078, oak: 0x6b4a2e, hemp: 0x9a8258, stone: 0xb9b0a0, enamel: 0xf1e8d2, ink: 0x1f1c22, gilt: 0xd8a848, night: 0x1d2c55 } as const;
 
 export function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
   const loose = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -74,8 +74,8 @@ export const shaft = (long: number): THREE.BufferGeometry => joined([
   ...[-1, 1].map((side) => tinted(new THREE.CylinderGeometry(metres(0.06), metres(0.11), metres(0.05), 12).rotateX((side * Math.PI) / 2).translate(0, 0, side * (long / 2 - metres(0.03))), METAL.brass)),
 ]);
 
-/** A clock's face, its back on the wall at 0 and its front towards z: a ring of stone, cream enamel, and the hours as strokes. */
-export function clockDial(radius: number): THREE.BufferGeometry {
+/** A clock's face, its back on the wall at 0 and its front towards z: a ring of stone, cream enamel, and the hours as strokes. One for stars is the same, with a plate of them in its middle. */
+export function clockDial(radius: number, isStars = false): THREE.BufferGeometry {
   const front = metres(0.1);
   const stroke = (angle: number, wide: number, from: number, to: number, aside = 0) => tinted(box(wide * radius, (to - from) * radius, metres(0.015), aside * radius, ((from + to) / 2) * radius, front).rotateZ(angle), METAL.ink);
   const hours = Array.from({ length: 12 }, (_, k) => {
@@ -86,13 +86,38 @@ export function clockDial(radius: number): THREE.BufferGeometry {
   return joined([
     tinted(new THREE.CylinderGeometry(radius * 0.98, radius * 0.98, front, 40).rotateX(Math.PI / 2).translate(0, 0, front / 2), METAL.enamel),
     tinted(new THREE.TorusGeometry(radius * 0.96, radius * 0.045, 8, 48).translate(0, 0, front), METAL.gilt),
-    tinted(new THREE.TorusGeometry(radius * 0.55, radius * 0.012, 5, 40).translate(0, 0, front), METAL.gilt),
+    tinted(new THREE.TorusGeometry(radius * (isStars ? 0.6 : 0.55), radius * (isStars ? 0.02 : 0.012), 5, 40).translate(0, 0, front), METAL.gilt),
     ...hours, ...minutes,
   ]);
 }
 /** One of its hands, pointing up from the origin: long and slim for the minutes, and short with a broad head for the hours. */
-export function clockHand(long: number, isHour: boolean): THREE.BufferGeometry {
+export function clockHand(long: number, isHour: boolean, colour: number = METAL.ink): THREE.BufferGeometry {
   const wide = long * (isHour ? 0.1 : 0.055);
   const shape = new THREE.Shape(([[-wide, -long * 0.22], [wide, -long * 0.22], [wide * 0.6, 0], [wide * 0.6, long * 0.55], [wide * (isHour ? 2.3 : 1.7), long * 0.72], [0, long], [-wide * (isHour ? 2.3 : 1.7), long * 0.72], [-wide * 0.6, long * 0.55], [-wide * 0.6, 0]] as const).map(([x, y]) => new THREE.Vector2(x, y)));
-  return joined([tinted(new THREE.ExtrudeGeometry(shape, { depth: metres(0.02), bevelEnabled: false }), METAL.ink), tinted(round(wide * 1.6, metres(0.05), 16), METAL.gilt)]);
+  return joined([tinted(new THREE.ExtrudeGeometry(shape, { depth: metres(0.02), bevelEnabled: false }), colour), tinted(round(wide * 1.6, metres(0.05), 16), METAL.gilt)]);
 }
+
+/** The night in the middle of a star clock's dial, its back on the wall: a moon, and stars as the Plough and the Pole Star are. */
+export function starPlate(radius: number): THREE.BufferGeometry {
+  const front = metres(0.108);
+  const star = ([x, y, size]: readonly [number, number, number]) => {
+    const points = Array.from({ length: 10 }, (_, k) => { const [angle, out] = [(k * Math.PI) / 5, size * (k % 2 ? 0.42 : 1)]; return new THREE.Vector2((x + Math.sin(angle) * out) * radius, (y + Math.cos(angle) * out) * radius); });
+    return tinted(new THREE.ShapeGeometry(new THREE.Shape(points)).translate(0, 0, front + metres(0.002)), METAL.gilt);
+  };
+  const moon = new THREE.Shape().absarc(0, 0, radius * 0.2, 0.9, Math.PI * 2 - 0.9, false).absarc(radius * 0.12, 0, radius * 0.163, Math.PI * 2 - 1.3, 1.3, true) as THREE.Shape;
+  return joined([
+    tinted(new THREE.CircleGeometry(radius, 36).translate(0, 0, front), METAL.night),
+    tinted(new THREE.ShapeGeometry(moon).translate(-radius * 0.05, -radius * 0.62, front + metres(0.002)), METAL.enamel),
+    ...PLOUGH.map(star),
+  ]);
+}
+const PLOUGH = [
+  [-0.78, 0.2, 0.09], [-0.6, 0.38, 0.09], [-0.42, 0.42, 0.09], [-0.24, 0.4, 0.08], [-0.16, 0.2, 0.09], [0.12, 0.2, 0.09], [0.16, 0.44, 0.1], [0.3, 0.82, 0.13],
+  [0.62, 0.3, 0.06], [0.76, -0.12, 0.07], [0.5, -0.4, 0.06], [-0.66, -0.3, 0.07], [-0.4, -0.16, 0.05], [0.4, 0.02, 0.05],
+] as const;
+
+/** What a small bell so large hangs by, from the wall behind it: an iron arm over it. */
+export const bellBracket = (radius: number): THREE.BufferGeometry => joined([
+  tinted(box(metres(0.025), metres(0.025), metres(0.2), 0, radius * 1.06 + metres(0.012), -metres(0.1)), METAL.iron),
+  tinted(box(metres(0.05), metres(0.12), metres(0.02), 0, radius * 1.06, -metres(0.19)), METAL.iron),
+]);

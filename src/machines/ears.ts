@@ -1,6 +1,6 @@
 // What is heard of a castle's machines, from what happens to them: a pendulum's tick in its room, and a bell all over the
 // castle; a treadwheel's creak, the steps of whoever walks in it and the clack of its catch; a chain, a bridge and a grille;
-// a mill's creaks and clack. All but the bell are sounds that the castle has already, played lower or slower. What goes on
+// a mill's creaks and clack; a lift's rope, and its floor as it comes to an end. All but the bell are sounds that the castle has already, played lower or slower. What goes on
 // without a break, as millstones do, is a loop (`src/castle/toHear.ts`). Plain data, with no browser.
 import { TREADWHEEL_FLOOR } from './wheels';
 import { metres } from '../scale';
@@ -29,6 +29,9 @@ const [CLINKS, GROANS] = [14, 6] as const;
 
 /** A mill's wheel, whose axle groans; the shoe that knocks against its shaft three times a turn; and its hoist. */
 const MILL = { wheel: { near: metres(3), far: metres(30) }, shoe: { near: metres(2), far: metres(20) }, hoist: { near: metres(2), far: metres(18) } } as const;
+
+/** A lift, whose rope creaks so often on its way, heard in its stairwell and a little beyond. */
+const LIFT = { creaks: 8, near: metres(2.5), far: metres(20) } as const;
 
 /** Tells how many of something a movement has gone past since it was last asked: none at first, nor after a leap. */
 function counter() {
@@ -60,6 +63,19 @@ function goingEars(run: MachineRun, part: Part): (() => HeardAt[]) | undefined {
   // One for the whole chain, where it goes over the wall.
   if (kind === 'pulley' && part.to && run.part(part.by?.[0] ?? id).kind === 'drum') { const clinks = counter(); return () => (clinks(run.movedOf(id), 1 / CLINKS) ? [{ name: 'armour clinks', loud: 0.8, pitch: 0.7, ...own, ...CHAIN }] : []); }
   if (kind === 'works' && what === 'drawbridge') { const groans = counter(); return () => (groans(run.movedOf(id), 1 / GROANS) ? [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...own, ...GATE }] : []); }
+  if (what === 'lift') {
+    // It is put where its floor is, and so has no happenings of its own at its ends.
+    const creaks = counter();
+    let last = run.movedOf(id);
+    return () => {
+      const moved = run.movedOf(id);
+      const isThere = moved !== last && (moved === 0 || moved === 1);
+      last = moved;
+      const creaking = creaks(moved, 1 / LIFT.creaks);
+      if (isThere) return [{ name: 'put down', loud: 0.9, pitch: 0.5, ...own, near: LIFT.near, far: LIFT.far }];
+      return creaking ? [{ name: 'rope creaks', loud: 0.8, pitch: 0.6, ...own, near: LIFT.near, far: LIFT.far }] : [];
+    };
+  }
   if (kind === 'water wheel') { const groans = counter(); return () => (groans(Math.abs(run.movedOf(id)), Math.PI / 2) ? [{ name: 'rope creaks', loud: 1, pitch: 0.45, ...own, ...MILL.wheel }] : []); }
   if (what === 'millstones') { const knocks = counter(); return () => (knocks(Math.abs(run.movedOf(id)), (2 * Math.PI) / 3) ? [{ name: 'bow is ready', loud: 0.6, pitch: 0.6, ...own, ...MILL.shoe }] : []); }
   if (what === 'sack hoist') {

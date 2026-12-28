@@ -5,10 +5,15 @@ import { withCarriers, type Carrier } from '../src/castle/carriers';
 import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, moveCarriers } from '../src/castle/machines/lift';
+import { MAKERS } from '../src/castle/machines/makers';
 import { liftPlaceOf } from '../src/castle/machines/liftPlace';
 import { settle } from '../src/castle/wish';
 import { machineRefusals } from '../src/machines/machine';
 import { setMachinesInPlay } from '../src/machines/live';
+import { CLOCK_BELLS, clockAmong, hastenTo, untilItStrikes } from '../src/machines/clock';
+import { COVER, carriesUnder } from '../src/machines/cover';
+import { createMachineEars } from '../src/machines/ears';
+import { teethOf } from '../src/props/machineParts';
 import { startMachine, type MachineRun } from '../src/machines/run';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -44,6 +49,12 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
   it('is a machine as it should be, whose cage, wheel and weight go together', () => {
     expect(machineRefusals(run.machine)).toEqual([]);
     expect(run.machine.parts.map(({ id }) => id)).toEqual(['weight', 'far wheel', 'wheel', 'lift']);
+    // Its wheels turn under the vault, which is 1.9 over the topmost floor, and over the cage, which is some 1.3 high with its irons.
+    const high = (placeOf().well.to - 1) * 2;
+    for (const id of ['far wheel', 'wheel']) {
+      const { at, size } = run.part(id);
+      expect([at.y + size < high + 1.9, at.y - size > high + 1.35]).toEqual([true, true]);
+    }
     expect(dressed.lamps.filter(({ room, kind }) => room === run.part('lift').room && kind === 'Chandelier')).toEqual([]);
   });
 
@@ -67,15 +78,52 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     expect(Math.hypot(player.x - middleOf(foot).x, player.z - middleOf(foot).z)).toBeLessThan(0.1);
   });
 
+  it('is heard as it goes: its rope, and once as it comes to its end', () => {
+    const { foot, shaft } = placeOf();
+    let player = go(placePlayer(middleOf(foot).x, (placeOf().well.from - 1) * 2 + 0.02, middleOf(foot).z), middleOf(shaft), 6);
+    const hears = createMachineEars([run]);
+    const heard: string[] = [];
+    player = go(player, undefined, 25, () => { heard.push(...hears().map(({ name }) => name)); });
+    expect([heard.filter((name) => name === 'rope creaks').length, heard.filter((name) => name === 'put down').length, heard.at(-1)]).toEqual([7, 1, 'put down']);
+  });
+
+  it('has the star clock at its head: on a wall with nothing else on it, going, and its bells hide a noise', () => {
+    const { well } = placeOf();
+    const clock = dressed.machines.find(({ name }) => name === 'star clock')!;
+    expect(machineRefusals(clock)).toEqual([]);
+    const own = startMachine(clock);
+    const tend = MAKERS.find(({ name }) => name === 'star clock')!.tends!(own);
+    expect(clockAmong([run, own])).toBe(own);
+    expect(['pendulum', 'hands', 'second wheel'].map((id) => own.stateOf(id))).toEqual(['going', 'going', 'going']);
+    // Each wheel turns the other way from the last, as fast as their teeth ask.
+    const [great, second, crown] = ['great wheel', 'second wheel', 'crown wheel'].map((id) => own.part(id));
+    expect(great.rate * teethOf(great.size) + second.rate * teethOf(second.size)).toBeCloseTo(0, 9);
+    expect(second.rate * teethOf(second.size) + crown.rate * teethOf(crown.size)).toBeCloseTo(0, 9);
+    expect(Math.hypot(second.at.x - great.at.x, second.at.z - great.at.z)).toBeCloseTo(great.size + second.size, 6);
+
+    const { at, size } = own.part('hands');
+    const [low, high] = [(well.to - 1) * 2, well.to * 2];
+    expect([at.y - size > low, at.y + size < high]).toEqual([true, true]);
+    for (const { at: [x, y, z] } of [...dressed.lamps, ...dressed.furnishings.pieces, ...dressed.doors.pieces]) if (z > low && z < high) expect(Math.hypot(x - at.x, -y - at.z)).toBeGreaterThan(0.6);
+
+    hastenTo(own, 3);
+    expect(untilItStrikes(own)).toBeCloseTo(3, 1);
+    expect(carriesUnder([own])).toBe(1);
+    for (let t = 0; t < 3.5; t += 0.1) { own.tick(0.1); tend(0.1); }
+    expect(own.rungAgo(CLOCK_BELLS.quarters[0])).toBeLessThan(1);
+    expect(carriesUnder([own])).toBe(COVER.carries);
+  });
+
   it('meets no stone on its way, and nor does its weight', () => {
     const solid = createMeshLevel(castleSolids(dressed));
     const { at, half, rises, along: [ax, az] } = carrier;
     const weight = run.part('weight');
+    // All round its edge, for stone is known by its faces: a point well inside a pier would be near none.
+    // The deck's sill comes all but up to it, on the side that one gets out by.
+    const edge = Array.from({ length: 25 }, (_, k) => (k / 12 - 1) * half).flatMap((t) => [[half, t], [-half, t], [t, half], [t, -half]]);
     for (let up = 0.1; up < rises - 0.2; up += 0.25) {
-      for (const [u, v] of [[0, 0], [half, 0], [-half, 0], [0, half], [0, -half], [half, half], [-half, half], [half, -half], [-half, -half]]) {
-        const [x, z] = [at.x + u * ax - v * az, at.z + u * az + v * ax];
-        expect(solid.nearest(x, z, at.y + up, at.y + up + 0.2, 0.005), `${up.toFixed(2)} up, at ${u}, ${v}`).toBeUndefined();
-      }
+      const met = edge.filter(([u, v]) => solid.nearest(at.x + u * ax - v * az, at.z + u * az + v * ax, at.y + up, at.y + up + 0.2, u === half ? 0.005 : 0.03));
+      expect(met, `${up.toFixed(2)} up`).toEqual([]);
       expect(solid.nearest(weight.at.x, weight.at.z, at.y + up, at.y + up + 0.2, weight.size), `the weight, ${up.toFixed(2)} up`).toBeUndefined();
     }
   });

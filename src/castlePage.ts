@@ -556,7 +556,7 @@ async function build(seed: number) {
     const machines = machinesInPlay(castle.dressed);
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky), machines));
     // Its clock tells the hour that its sky does.
-    for (const run of machines) if (run.machine.name === 'clock') run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
+    for (const run of machines) if (run.machine.parts.some(({ kind }) => kind === 'hands')) run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
     machineEars = machines.length ? createMachineEars(machines) : undefined;
     opening.ready(castle, heistPlay.spotOf('fox'));
     // Fox's recordings are fetched only now that the castle can be walked in, so as not to keep anybody from it.
