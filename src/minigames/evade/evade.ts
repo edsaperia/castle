@@ -64,7 +64,8 @@ export interface EvadeRun {
   joins(player: Pick<Player, 'x' | 'y' | 'z'>): void;
 }
 
-export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf): EvadeRun {
+/** `isUnderNoise` is whether something louder hides what they do, such as the castle's bells: then nobody hears them walk or run. */
+export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, isUnderNoise: () => boolean = () => false): EvadeRun {
   const tuning = tuningOf(watch.round);
   const low = crouchedTuning(tuning);
   const isClear = isClearIn(level);
@@ -139,7 +140,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
       const sight = sightOf(looker, player, 1, isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
-      const hearing = sight > 0 ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const hearing = sight > 0 || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
       const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
       minds[i] = mind;

@@ -45,14 +45,20 @@ export const HELD = '“Got you!” By the scarf, too.';
 const NABBED = 1.5;
 export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? NAMES[who] : 'One of us'} has`} been nabbed.`;
 
-/** `who` is whoever plays it, where that is known. Fox is the one who tells it. */
-export function saysNow(run: EvadeRun, who?: CrewName): string | undefined {
+/** Of the castle's clock: that it is about to strike, for so long before; and that it does. */
+const BEFORE = 4;
+export const STRIKES = { soon: 'The clock is about to strike.', now: 'It’s striking. Nobody hears a thing.' } as const;
+
+/** `who` is whoever plays it, where that is known. Fox is the one who tells it. `bells` is what the castle's clock does, if it has one: whether it is striking, and in how many seconds it will. */
+export function saysNow(run: EvadeRun, who?: CrewName, bells?: { readonly isStriking: boolean; readonly until?: number }): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
   if (run.isLooking) return 'That’s the way out.';
   if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
   if (guards.some(({ state }) => state !== 'patrolling')) return 'He’s seen something. Out of his light!';
+  if (bells?.isStriking) return STRIKES.now;
+  if (bells?.until !== undefined && bells.until < BEFORE) return STRIKES.soon;
   if (latest('calm')) return 'He thinks it was a draught.';
   // The first times, what he goes by.
   if (watch.round <= 2 && !happenings.some(({ kind }) => kind === 'hidden')) return time < 7.5 ? 'He sees as far as his light falls. Crouched, less far.' : time < 12 ? undefined : time < 17 ? 'Running is heard. Walking is not, unless you are close.' : undefined;

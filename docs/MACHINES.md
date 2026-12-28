@@ -42,7 +42,7 @@ It is made after the doors, the entrances, the furniture and the garden, so it c
 
 **What stands on the floor** is best a piece of furniture, as the clock's frame is (`src/furnitureFitting.ts`, and `wantsOf` in `src/castle/chambers.ts`): then the room keeps clear of it, people walk round it, and it is lit like the rest. The machine reads where it was put.
 
-**What is heard:** `src/machines/ears.ts`: a pendulum in its room, and a bell all over the castle. **What a bell hides:** for 2 s after each stroke a noise carries a quarter as far (`cover.ts`): the gaoler and the guards of a scene hear by that.
+**What is heard:** `src/machines/ears.ts`: a pendulum in its room, and a bell all over the castle. **What a bell hides:** for 2 s after each stroke a noise carries a quarter as far (`cover.ts`): the gaoler and the guards of a scene hear by that. In a scene past the guards nobody hears whoever walks or runs meanwhile.
 
 ## The clock
 
@@ -52,11 +52,12 @@ Belfry Crag has it (`machine: 'clock'`), and any castle with a great tower as it
 
 - **The face** is chosen before the windows (`src/castle/clockFace.ts`): on the tower's highest two storeys, on the side that whoever comes to the gate sees best. There is no window behind it.
 - **The hour** is that of the castle's sky as one comes, and goes four times as fast as a watch: an hour of the clock is 15 minutes. So in a heist one sees the minute hand move and hears a quarter every 3¾ minutes: two small bells for each quarter gone, and the great bell for the hours.
-- **`untilItStrikes`** says how many seconds until then.
+- **`untilItStrikes`** says how many seconds until then, and `hastenTo` puts the clock on to strike the hour in so many. The first scene past the guards does so, to give the chance ([MINIGAMES.md](MINIGAMES.md)).
 - **Blown,** it is the great bell that tolls, where the castle has a clock.
 - **For Mouse:** the three wheels on the plate, at the height of the clockwork's bench: *first wheel*, *going wheel*, *last wheel*. With one of them `missing` the hands and the bells stand still, and the pendulum goes on. `FRAME` (`src/props/clockFrame.ts`) has the plate's place.
 - **For Bat:** `dressed.bells` has the bells, their beams and their ropes; `ring` swings a bell, sounds it and hides a noise.
 - **For Fox:** `dressed.clockFace` has the middle, the way it faces and the radius; `movedOf('hands')` is the hour, so the minute hand is at that share of a turn.
+- **The bells** are cast in `src/props/bell.ts`, the shot's small one too.
 - Of seeds 1 to 40, 36 have it. Three have no great tower, and one has no wall free for the frame.
 
 ## The treadwheel (`treadwheel`)

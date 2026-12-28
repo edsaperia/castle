@@ -1,6 +1,8 @@
 // The scene past the guards as the page plays it: the player's own walk and the camera behind them, with the guards on
 // their rounds, their light on the floor, and words.
-import { underBells } from '../../machines/cover';
+import { hastenTo, untilItStrikes } from '../../machines/clock';
+import { isCovered, underBells } from '../../machines/cover';
+import { machinesInPlay } from '../../machines/live';
 import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
@@ -59,10 +61,23 @@ function beyond({ dressed }: Pick<OpenCastle, 'dressed'>, { room, exit }: Watch)
 /** In a heist, who plays it, and whether somebody could come for them if they were caught now. */
 export interface Company { readonly who: CrewName; canCome(): boolean }
 
+/** The castle's clock strikes so many seconds after the scene begins: time to look about, and to see where one would run. */
+const STRIKES_IN = 11;
+/** The clocks that have been put on for a scene. */
+const hastened = new WeakSet<object>();
+
 /** A scene already found, as the page plays it. */
 export function evading(castle: OpenCastle, watch: Watch, company?: Company): Playing & { run: EvadeRun } {
   const { level } = castle;
-  const run = startEvade(watch, level, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at));
+  const machines = machinesInPlay(castle.dressed);
+  const clock = machines.find(({ machine }) => machine.name === 'clock');
+  const isStriking = () => isCovered(machines);
+  // Once in a castle, its clock strikes the hour while they are at it: a few seconds in which nobody hears them.
+  if (clock && !hastened.has(clock)) {
+    hastened.add(clock);
+    hastenTo(clock, STRIKES_IN);
+  }
+  const run = startEvade(watch, level, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at), isStriking);
   const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
   /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
   function isBehind({ x, z }: { x: number; z: number }) {
@@ -123,7 +138,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return isFirstPerson ? { ...at, distance: 0 } : at;
     },
     get says() {
-      const now = saysNow(run, company?.who) ?? (run.time < HABIT ? habit : undefined);
+      const now = saysNow(run, company?.who, clock && { isStriking: isStriking(), until: untilItStrikes(clock) }) ?? (run.time < HABIT ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },

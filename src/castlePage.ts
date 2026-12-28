@@ -78,7 +78,7 @@ import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
 import { CLOCK_BELLS } from './machines/clock';
 import { createMachineEars } from './machines/ears';
-import { machinesInPlay } from './machines/live';
+import { machinesInPlay, setMachinesPace } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
@@ -798,6 +798,7 @@ function walkAndDraw(now: number) {
   const shown = Math.min(1, Math.max(0, now - before) / 1000);
   const seconds = isHeld ? 0 : shown;
   before = now;
+  setMachinesPace(isHeld ? 0 : minigames.isPlaying ? minigames.pace : 1);
   sayTheirOwn();
   if (opening.advance(shown, seconds)) {
     // The heist's plan is made while the crew talk.

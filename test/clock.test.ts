@@ -6,7 +6,7 @@ import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { CLOCK_BELLS, HOUR, strikes, strokesAt, untilItStrikes } from '../src/machines/clock';
+import { CLOCK_BELLS, hastenTo, HOUR, strikes, strokesAt, untilItStrikes } from '../src/machines/clock';
 import { COVER, underBells } from '../src/machines/cover';
 import { createMachineEars } from '../src/machines/ears';
 import { machineRefusals, type Machine, type Part } from '../src/machines/machine';
@@ -67,6 +67,22 @@ describe('what a clock strikes', () => {
     run.fail('pendulum', 'broken');
     run.tick(1);
     expect(untilItStrikes(run)).toBeUndefined();
+  });
+
+  it('can be put on to strike the hour in a few seconds, and is never put back', () => {
+    const run = startMachine(small);
+    const tend = strikes(run);
+    run.put('hands', 17.2);
+    tend(0.1);
+    hastenTo(run, 11);
+    expect(untilItStrikes(run)).toBeCloseTo(11, 6);
+    hastenTo(run, 20);
+    expect(untilItStrikes(run)).toBeCloseTo(11, 6);
+    // Six strokes at six, and nothing before them for the quarters it was put past.
+    let first: number | undefined;
+    for (let t = 0; t < 24; t += 0.1) { tend(0); run.tick(0.1); tend(0.1); if (run.happenings.some(({ kind }) => kind === 'rings')) first ??= t; }
+    expect(first).toBeCloseTo(11, 0);
+    expect(run.happenings.filter(({ kind }) => kind === 'rings').map(({ part: id }) => id)).toEqual(Array(6).fill('great bell'));
   });
 
   it('is heard as a bell, the larger the lower, and the pendulum at the end of each swing', () => {
@@ -162,10 +178,9 @@ describe.each([1, 2, 3, 4, 7, 9, 12, 20])('the clock of Belfry Crag, seed %i', (
     const { storeys, bells } = castle;
     for (const { id, kind, what, at, yaw, size } of own.values()) {
       if (kind !== 'shaft' || what) continue;
-      for (let t = -0.48; t < 0.45; t += 0.02) {
+      for (let t = -0.49; t < 0.5; t += 0.02) {
         const [x, y] = [at.x + Math.sin(yaw) * size * t, -at.z - Math.cos(yaw) * size * t];
-        // Its last hand's breadth is in the wall.
-        if (Math.hypot(x - castle.clockFace!.at[0], y - castle.clockFace!.at[1]) > 0.25) expect(storeys.at(castle.clockFace!.floor, storeys.cellAt(x, y)), `${id} at ${t.toFixed(2)}`).toMatchObject({ id: bells!.room });
+        expect(storeys.at(castle.clockFace!.floor, storeys.cellAt(x, y)), `${id} at ${t.toFixed(2)}`).toMatchObject({ id: bells!.room });
       }
     }
   });
