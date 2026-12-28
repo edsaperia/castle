@@ -3,10 +3,10 @@
 // she rams what is ahead. From there it runs by itself.
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import { FORCES, SPEED, WINDS, type Force } from '../barge/measures';
-import { next, WAYS, type Way } from '../push/puzzle';
+import { backOf, next, WAYS, type Way } from '../push/puzzle';
 import { wayOf } from '../push/run';
 import type { LaidTopple } from './lay';
-import { FALLS, HELP_AFTER, PIECES, PROUD, RECOVERS, REPEAT, STEP, TURN } from './measures';
+import { FALLS, HELP_AFTER, PROUD, RECOVERS, REPEAT, STEP, TAKES, TAP, TURN } from './measures';
 import { cascade, solve, standsAt, type Cascade, type Piece, type Plan } from './rules';
 
 export type ToppleKind = 'walk' | 'turn' | 'nothing to turn' | 'winds' | 'wound up' | 'goes' | 'rocks' | 'strikes' | 'lands' | 'face' | 'short' | 'held' | 'barricade' | 'thud' | 'burst' | 'again' | 'undo' | 'help' | 'done';
@@ -25,6 +25,9 @@ export interface ToppleRun {
   readonly force: Force;
   /** The thing she would turn or ram now. */
   readonly beside: number | undefined;
+  /** Winding up, past a tap; and whether what she would ram faces her, and so would only rock. */
+  readonly isRamming: boolean;
+  readonly isFaced: boolean;
   /** A turn under way: which piece, from which way, and how far through. */
   readonly turning: { readonly piece: number; readonly from: Way; readonly done: number } | undefined;
   /** What comes down, and when each of it begins to; the last run, too, once it is over. */
@@ -125,7 +128,6 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
       if (ahead < 0 || !hall.open[ahead] || standsAt(pieces, ahead) >= 0 || (at === hall.door.square && facing === hall.door.way)) break;
       [at, of] = [ahead, of + 1];
     }
-    rams++;
     before.push({ pieces, dog, facing });
     moving = { from: dog, way: facing, along: 0, of, isRam: true, force };
     count = 0;
@@ -142,12 +144,14 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
       else tell('thud');
       return;
     }
-    if (force < PIECES[pieces[own].kind].takes) {
+    if (force < TAKES) {
       rocked = { piece: own, at: time };
       tell('rocks');
       return;
     }
     const done = cascade(hall, pieces, own, facing);
+    // Only what brings something down is counted against her.
+    if (done.falls.length > 0) rams++;
     if (done.falls.length === 0) {
       rocked = { piece: own, at: time };
       tell('face');
@@ -196,7 +200,9 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     get moving() { return moving; },
     get wound() { return wound; },
     get force() { return forceNow(); },
-    get beside() { return moving || falling?.isOver === false || burstAt !== undefined ? undefined : (wound !== undefined && forceNow() > 1 ? aimedAt() : besideNow())?.piece; },
+    get beside() { return moving || falling?.isOver === false || burstAt !== undefined ? undefined : (wound !== undefined && wound >= TAP ? aimedAt() : besideNow())?.piece; },
+    get isRamming() { return wound !== undefined && wound >= TAP; },
+    get isFaced() { const own = aimedAt(); return own !== undefined && pieces[own.piece].way === backOf(own.way); },
     get turning() { return turning; },
     get falling() { return falling; },
     get count() { return count; },
@@ -249,9 +255,9 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
         // Wound up, the stick only points her.
         if (way !== undefined) facing = way;
         if (!asked.isHeld) {
-          const force = forceNow();
+          const [force, isTap] = [forceNow(), wound < TAP];
           wound = undefined;
-          if (force === 1) tap();
+          if (isTap) tap();
           else ram(force);
           if (isHelped && !moving) helpNow();
           return;

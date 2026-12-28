@@ -6,6 +6,7 @@
 // - Lamps, worked out for each pixel from the few in its own room. They are looked up in a small picture by the room's
 //   number, so that the number of lamps in the castle costs nothing, and no lamp shines through a wall.
 // - The player's own light (`carriedLight.ts`), where there is little other.
+import type { CornerLight } from './copies';
 import * as THREE from 'three';
 import { eyesUsedTo } from '../lighting/shaft';
 import type { View } from '../player/walk';
@@ -244,6 +245,29 @@ export function lightByCorner<T extends THREE.Material>(material: T, { uniforms 
       .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', `(vCornerLight.r + vCornerLight.g > 0.0 ? ${INDOOR_FOG} : 1.0)`));
   };
   material.customProgramCacheKey = () => 'light by corner';
+  return material;
+}
+
+/** Lights a material as all of what it is on would be at one place, instanced or not: `corner` is the light there, as `cornerLight` has it. */
+export function lightAsAt<T extends THREE.Material>(material: T, { uniforms }: CastleLight, corner: CornerLight): T {
+  const [room, spill, sky] = [Math.round(corner[0] * 255) + 256 * Math.round(corner[1] * 255), corner[2], corner[3]];
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { ownRoomNumber: { value: room }, ownSpill: { value: spill }, ownSkyShare: { value: sky } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vPlace = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+        #else
+          vPlace = (modelMatrix * vec4(position, 1.0)).xyz;
+        #endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform int ownRoomNumber;\nuniform float ownSpill, ownSkyShare;')
+      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lightCorner('ownRoomNumber', 'ownSpill', 'ownSkyShare')}`)
+      .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', String(INDOOR_FOG)));
+  };
+  material.customProgramCacheKey = () => 'light as at';
   return material;
 }
 

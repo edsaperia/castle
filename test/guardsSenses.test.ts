@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CALM, think, type Mind, type Percept } from '../src/guards/brain';
-import { crouchedTuning, daylightOf, hearingOf, lightOnPlayer, rayHitsBody, sightOf, turnBetween, yawTowards } from '../src/guards/senses';
+import { coneOf, crouchedTuning, daylightOf, hearingOf, lightBefore, rayHitsBody, sightOf, turnBetween, yawTowards } from '../src/guards/senses';
 import { GUARDS, type GuardTuning } from '../src/guards/tuning';
 
 /** Round numbers, so that every expected value can be worked out by hand. */
 const T: GuardTuning = {
   ...GUARDS,
   sightRange: 10, sightHalfAngle: Math.PI / 4, eyeHeight: 0.8, chestHeight: 0.6, catchReach: 0.5,
-  light: { dayOutside: 1, nightOutside: 0.2, dayInside: 0.6, nightInside: 0.4 }, carriedLight: 0.5, lanternReach: 2, darkest: 0.1,
+  inDark: { reach: 0.4, angle: 0.6 },
   hearRunning: 6, hearWalking: 2, crouchedSight: 0.5, crouchedChest: 0.3, hearCreeping: 1,
   noticeRate: 1, forgetRate: 0.5, suspicious: 0.3, hearRate: 1, loseAfter: 2, searchFor: 3, stunnedFor: 4,
 };
@@ -17,17 +17,35 @@ const guard = { x: 0, y: 0, z: 0, yaw: 0 };
 
 describe('a guard’s sight', () => {
   it('sees ahead within the reach the light gives, more weakly further off', () => {
-    // Reach 10 × (0.35 + 0.65) = 10; at 5, (1 − 0.5) × 1 × 1.15.
+    // Reach 10; at 5, (1 − 0.5) × 1 × 1.15.
     expect(sightOf(guard, { x: 0, y: 0, z: -5 }, 1, CLEAR, T)).toBeCloseTo(0.575, 6);
     // At 2: (1 − 0.2) × 1.15 = 0.92.
     expect(sightOf(guard, { x: 0, y: 0, z: -2 }, 1, CLEAR, T)).toBeCloseTo(0.92, 6);
     expect(sightOf(guard, { x: 0, y: 0, z: -10.5 }, 1, CLEAR, T)).toBe(0);
   });
 
-  it('sees less far in the dark: at light 0.2 the reach is 4.8', () => {
-    expect(sightOf(guard, { x: 0, y: 0, z: -5 }, 0.2, CLEAR, T)).toBe(0);
-    // At 4: (1 − 4 / 4.8) × (0.5 + 0.1) × 1.15 = 0.115.
-    expect(sightOf(guard, { x: 0, y: 0, z: -4 }, 0.2, CLEAR, T)).toBeCloseTo(0.115, 6);
+  it('has a much smaller cone in the dark, two fifths as long and three fifths as wide, and between the two in between', () => {
+    expect(coneOf(1, T)).toEqual({ reach: 10, halfAngle: Math.PI / 4 });
+    expect(coneOf(0, T).reach).toBeCloseTo(4, 9);
+    expect(coneOf(0, T).halfAngle).toBeCloseTo((0.6 * Math.PI) / 4, 9);
+    // 0.4 + 0.6 × 0.5 = 0.7 of its length; 0.6 + 0.4 × 0.5 = 0.8 of its width.
+    expect(coneOf(0.5, T).reach).toBeCloseTo(7, 9);
+    expect(coneOf(0.5, T).halfAngle).toBeCloseTo((0.8 * Math.PI) / 4, 9);
+  });
+
+  it('sees nobody beyond that cone in the dark, and whoever is in it by how far into it they are', () => {
+    // At light 0.2 the reach is 10 × (0.4 + 0.6 × 0.2) = 5.2.
+    expect(sightOf(guard, { x: 0, y: 0, z: -5.3 }, 0.2, CLEAR, T)).toBe(0);
+    // At 2.6: half of the way, × 1.15 = 0.575.
+    expect(sightOf(guard, { x: 0, y: 0, z: -2.6 }, 0.2, CLEAR, T)).toBeCloseTo(0.575, 6);
+    // 35° aside is in the cone of 45° each way, and not in that of 27° in full dark.
+    const aside = { x: -Math.sin(0.61) * 2, y: 0, z: -Math.cos(0.61) * 2 };
+    expect(sightOf(guard, aside, 1, CLEAR, T)).toBeGreaterThan(0);
+    expect(sightOf(guard, aside, 0, CLEAR, T)).toBe(0);
+  });
+
+  it('still knows who is right beside it in the dark', () => {
+    expect(sightOf(guard, { x: 0, y: 0, z: 0.4 }, 0, CLEAR, T)).toBe(1);
   });
 
   it('sees only in its cone, but knows who is right beside it', () => {
@@ -71,19 +89,22 @@ describe('a crouched player', () => {
   });
 });
 
-describe('the light on the player', () => {
-  it('is the sky’s or the room’s, with their own candle, and a guard’s lantern near by', () => {
-    // Night outside: 0.2, and the candle adds 0.5 of the rest, 0.4: 0.6.
-    expect(lightOnPlayer(0, false, 99, T)).toBeCloseTo(0.6, 9);
-    expect(lightOnPlayer(1, false, 99, T)).toBe(1);
-    // Day inside: 0.6 + 0.5 × 0.4 = 0.8. Half day inside: 0.5 + 0.25 = 0.75.
-    expect(lightOnPlayer(1, true, 99, T)).toBeCloseTo(0.8, 9);
-    expect(lightOnPlayer(0.5, true, 99, T)).toBeCloseTo(0.75, 9);
-    // A lantern at 1 of its 2: 0.85 × 0.5 + 0.15 = 0.575, less than the 0.6 already there; at 0.4 it is 0.83.
-    expect(lightOnPlayer(0, false, 1, T)).toBeCloseTo(0.6, 9);
-    expect(lightOnPlayer(0, false, 0.4, T)).toBeCloseTo(0.83, 9);
+describe('the light where a guard looks', () => {
+  it('is what there is there on the whole: all of it in the light, none in the dark, and some of it at the edge', () => {
+    expect(lightBefore(guard, () => 1, CLEAR, T)).toBe(1);
+    expect(lightBefore(guard, () => 0, CLEAR, T)).toBe(0);
+    // Light from 3 on ahead, along -z: he himself and the nearest three of nine places are nearer than that.
+    expect(lightBefore(guard, ({ z }) => (z < -3 ? 1 : 0), CLEAR, T)).toBeCloseTo(0.6, 9);
+    // And turned about, he looks into the dark.
+    expect(lightBefore({ ...guard, yaw: Math.PI }, ({ z }) => (z < -3 ? 1 : 0), CLEAR, T)).toBe(0);
   });
 
+  it('takes no light from behind a wall', () => {
+    expect(lightBefore(guard, ({ z }) => (z < -3 ? 1 : 0), (_, to) => to.z > -3, T)).toBe(0);
+  });
+});
+
+describe('the light of day', () => {
   it('comes from the sun, or from the sky at large under cloud', () => {
     expect(daylightOf({ direct: { source: 'moon', direction: { x: 0, y: 1, z: 0 }, colour: 0, strength: 0.6 }, ambient: { sky: 0, ground: 0, strength: 0.9 } })).toBe(0);
     expect(daylightOf({ direct: { source: 'sun', direction: { x: 0, y: 1, z: 0 }, colour: 0, strength: 3.2 }, ambient: { sky: 0, ground: 0, strength: 2.3 } })).toBe(1);
