@@ -92,6 +92,7 @@ A lift, a sack hoist and a waiter have one floor between them, which takes whoev
 - **`createRide(seconds)`** (`src/machines/ride.ts`) says when it goes, as plain data. Step on, and after 1.1 s it goes to its other end. Wait 0.8 s at a door of it, and it comes. There is nothing to press. It stops over somebody's head, and wherever its drive is out of order.
 - **`withCarriers(level, carriers)`** (`src/castle/carriers.ts`) puts such floors in a level: the boards, their underside, rails on the closed sides, a door at each end that is open only while the floor is there, and a gate at the head while it is not. The player's movement knows nothing of them: a paw is lifted by what rises under it, as on a step.
 - **A machine that has one** gives a `Carrier` (where, how far up, half its side, its doors) in `carriersIn`, and moves its parts with it in `moveCarriers` (both in `src/castle/machines/lift.ts`), which the page calls before the player's own step.
+- **The camera** (`src/castle/rideShot.ts`) stands beside the way while such a floor takes the player along it: in one place, about half way up, that sees them for most of it, turning after them. It goes out there and back in 1.3 s. Where no place sees enough, it stays behind them, as it does in first person and while aiming.
 
 ## The lift (`lift`)
 
