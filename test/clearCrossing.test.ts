@@ -50,7 +50,8 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the 
   beforeAll(() => {
     firstCastle(id, { crossings: 1 }, (made: FloorPlan) => {
       const given = made.critical!.places?.find((one) => one.asked.is === 'crossing' && one.asked.wants);
-      if (!given?.given || given.offers.cells < 15) return false;
+      // One that the second of them stops in: where they only walk through, it is whatever Dog's stop is for.
+      if (!given?.given || !('at' in given.asked.by[1]) || given.offers.cells < 15) return false;
       dressed = dressCastle(made);
       graph = buildNavGraph(dressed.storeys);
       plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
