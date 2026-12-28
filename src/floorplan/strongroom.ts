@@ -26,7 +26,8 @@ const HIGHEST = 2;
 const WORTH = { lower: 12, walkedBy: 8, wide: 7, cell: 1, wall: 0.7, near: 0.35, chance: 1 };
 
 export function withStrongroom(plan: FloorPlan): FloorPlan {
-  const own = plan.recipe.strongroom === 'none' ? undefined : findStrongroom(plan);
+  // Bearbridge's lies behind the mill's water, and is dug with it (`digWetCellar`).
+  const own = plan.recipe.strongroom === 'none' || plan.recipe.strongroom === 'mill' ? undefined : findStrongroom(plan);
   return own ? { ...plan, rooms: plan.rooms.map((room): Room => (room.id === own.room ? { ...room, purpose: 'strongroom' } : room)), strongroom: own } : plan;
 }
 

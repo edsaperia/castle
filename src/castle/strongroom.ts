@@ -9,6 +9,7 @@ import { distance } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 import type { DressedCastle } from './dressCastle';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
+import { isDry, STANDING_WATER } from './wetCellar';
 import { ownLeavesAt, type ShutDoorway } from './ownLeaves';
 import type { ShutWay } from './shutWays';
 import type { Storeys } from './storeys';
@@ -63,6 +64,8 @@ const middleOf = ([[ax, ay], [bx, by]]: readonly [Point, Point]): Point => [(ax 
 export const OPENS: Readonly<Record<StrongroomOpener, (castle: { readonly dressed: DressedCastle }) => boolean>> = {
   // For as long as the star clock strikes: until a little after its last stroke, for they are 1.9 s apart.
   clock: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.name === 'star clock' && [CLOCK_BELLS.hour, ...CLOCK_BELLS.quarters].some((bell) => run.rungAgo(bell) < STRIKES)),
+  // Once the mill is stopped and the last of its water has run off from before the door.
+  mill: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.parts.some(({ id }) => id === STANDING_WATER) && isDry(run.movedOf(STANDING_WATER))),
 };
 const STRIKES = 2.6;
 

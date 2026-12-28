@@ -23,6 +23,12 @@ It has no window, no fire and no mousehole, and nobody breaks through its walls.
 - **What opens it** is a line in `OPENS`, asked in every picture: whether the door is to stand open now. When that ends it shuts again, but on nobody who is in the doorway.
 - **Once somebody has been in** it stands open for good (`isEntered`), until the heist begins again (`put(false)`).
 
+## Bearbridge's, behind the water
+
+`strongroom: 'mill'`. It is dug with the mill's wet cellar ([MACHINES.md](MACHINES.md), *The wet cellar*; `digWetCellar`), as a room of 4 cells behind it with no other way in, and not chosen among the plan's own rooms. While the mill goes, the river stands in the cellar and the door is under water. Once Dog has hauled the sluice shut and the last of it has run off, the door opens; if the river is let in again before anybody has been in, it shuts.
+
+Of the page's Bearbridges 1 to 20, 19 have it, its stair no more than 28 m from the mill and as near as there is space for; seed 20 has neither the cellar nor the vault, for water that hides nothing is a promise broken. In 10 the great door is straight ahead of one who comes down the stair, in 6 more 1.7 m to a side of that, and in 3 round the corner. No blind door is in either room, for it would be taken for the vault’s. **It is dug after the heist's route is answered,** so a stop there (`purpose: 'strongroom'`) is not found yet: whoever sends the last scene to it digs it before the answer.
+
 ## Another castle's
 
 1. A name for what opens it in `STRONGROOM_OPENERS` (`src/recipe/recipe.ts`) and its line in `OPENS`.
