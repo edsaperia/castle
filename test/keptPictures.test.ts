@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { bytesOf, toKeep, type Kept } from '../src/castle/keptPictures';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bytesOf, keptPictures, toKeep, WAITS, type Kept } from '../src/castle/keptPictures';
 
 const kept = (key: string, version: string, used: number, bytes: number): Kept => ({ key, version, used, bytes });
 
@@ -20,5 +20,15 @@ describe('the walls kept on the device', () => {
     const all = [kept('a', 'v1', 3, 40), kept('b', 'v1', 1, 40), kept('c', 'v0', 5, 10)];
     expect(toKeep(all, kept('d', 'v1', 9, 120), 100)).toEqual({ gone: ['c'], isKept: false });
     expect(toKeep([...all, kept('d', 'v1', 2, 30)], kept('d', 'v1', 9, 30), 100)).toEqual({ gone: ['b', 'c'], isKept: true });
+  });
+
+  // The castle waits for them, and Safari's store has been known never to answer once it is opened.
+  afterEach(() => { vi.useRealTimers(); });
+  it.each([['never answers', () => ({})], ['cannot be opened', () => { throw new Error('refused'); }]])('is done without where the browser\'s store %s', async (_, open) => {
+    vi.useFakeTimers();
+    const got = keptPictures('v1', { open } as unknown as IDBFactory).get('Mousehold');
+    await vi.advanceTimersByTimeAsync(WAITS + 1);
+    expect(await Promise.race([got, Promise.resolve('waiting')])).not.toBe('waiting');
+    expect(await got).toBeUndefined();
   });
 });

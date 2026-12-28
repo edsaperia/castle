@@ -8,6 +8,8 @@ export type Pictures = ReadonlyMap<MaterialName, SurfacePicture>;
 
 /** The most that is kept, in bytes: about three houses' walls. */
 export const KEPT_BYTES = 64 * 1048576;
+/** So long, in milliseconds, is waited for them: reading them takes some 200 on a slow phone, and Safari's store has been known never to answer. */
+export const WAITS = 1000;
 /** The pictures, and apart from them, small to read, what is known of each. */
 const [BASE, WALLS, ABOUT] = ['castle pictures', 'walls', 'about'];
 
@@ -61,19 +63,19 @@ export function keptPictures(version: string | undefined, database: IDBFactory |
   opened.catch(() => {});
   const keyOf = (house: string) => `${version} ${house}`;
   return {
-    async get(house) {
-      try {
+    get(house) {
+      const read = async () => {
         const both = (await opened).transaction([WALLS, ABOUT], 'readwrite');
         const key = keyOf(house);
-        return await new Promise<Pictures | undefined>((done, fail) => {
+        return new Promise<Pictures | undefined>((done, fail) => {
           const [walls, about] = [both.objectStore(WALLS).get(key), both.objectStore(ABOUT).get(key)];
           walls.onsuccess = () => done(walls.result as Pictures | undefined);
           about.onsuccess = () => { if (about.result) both.objectStore(ABOUT).put({ ...about.result, used: Date.now() }); };
           both.onerror = () => fail(both.error);
         });
-      } catch {
-        return undefined;
-      }
+      };
+      // Whoever waits for them is making the castle, and has it made without them if they do not come.
+      return Promise.race([read().catch(() => undefined), new Promise<undefined>((done) => { setTimeout(() => done(undefined), WAITS); })]);
     },
     async keep(house, pictures) {
       try {
