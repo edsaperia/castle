@@ -62,6 +62,7 @@ import type { Change } from './scenes/scenes';
 import { isAnother, onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
 import { CROWNED, NAMES } from './crewNames';
+import { towerOf } from './scenes/bellTower';
 import { awayWords, caughtWords, doneWords, homeWords, LATER, OVER_THE_WALL } from './scenes/words';
 import type { Blueprint } from '../castle/blueprint';
 
@@ -1232,7 +1233,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Their pawn goes over to where they begin.
       const came = cameFrom?.who === to ? onSheet(cameFrom.at.x, -cameFrom.at.z) : undefined;
       cameFrom = undefined;
+      // The first time that somebody is on their way to the bells, those are seen first.
+      const tower = !leaving && plan.beats.findIndex(({ where }) => where.room === castle!.dressed.bells?.room) === beat + 1 ? towerOf(castle!.dressed.bells!, plan.beats[beat + 1], graph) : undefined;
       return {
+        ...(tower && { tower }),
         from: playing, to, side: at ? wipeFrom(wayFrom(to, beat + 1) - at.yaw) : 'right', isLate: countdown.left < HURRIED, before: changes,
         // Leaving, straight on to the next who is still inside.
         kind: choice !== 'moment' ? choice : leaving ? 'straight' : chooseCut({ to, isFirstMeeting: !met.has(to), left: countdown.left, isSudden: false }),
