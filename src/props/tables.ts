@@ -22,6 +22,7 @@ const FRUIT = plain('Fruit', 0x9c2a22, 0.5);
 const LINEN = plain('Linen', 0xd8d0bc, 1);
 const EGG = plain('Egg', 0xf3ead8, 0.6);
 const YOLK = plain('Yolk', 0xf0a51e, 0.5);
+const SHEET = Object.assign(plain('Dust sheet', 0xcfc8b8, 1), { side: THREE.DoubleSide });
 const COSY = plain('Egg cosy', 0xb3262e, 1);
 
 /** A beam of timber lying along z, its grain along it, by its middle. */
@@ -174,6 +175,30 @@ function addBreakfast(parts: Parts, rng: Rng, count: number, width: number, half
   }
 }
 
+/** A dust sheet over a table that nobody will sit at until spring: it hangs down all round in folds, and lies over whatever was left standing. */
+function addSheet(parts: Parts, rng: Rng, width: number, half: number): void {
+  const [w, drop] = [width / 2 + metres(0.02), metres(0.46)];
+  const l = half + metres(0.02);
+  const lumps = Math.max(2, Math.round(half / 0.45));
+  const under = Array.from({ length: lumps }, (_, k) => ({ x: (rng() - 0.5) * width * 0.35, z: (((k + 0.5) / lumps) * 2 - 1) * half * 0.86, high: metres(0.09 + rng() * 0.14), wide: metres(0.1 + rng() * 0.07) }));
+  const [across, along] = [20, Math.max(24, Math.ceil((l + drop) * 26))];
+  const cloth = new THREE.PlaneGeometry(1, 1, across, along);
+  const place = cloth.getAttribute('position');
+  for (let i = 0; i < place.count; i++) {
+    const [s, t] = [place.getX(i) * 2 * (w + drop), place.getY(i) * 2 * (l + drop)];
+    const [overX, overZ] = [Math.max(0, Math.abs(s) - w), Math.max(0, Math.abs(t) - l)];
+    const down = Math.max(overX, overZ);
+    // Further out the lower it hangs, in folds.
+    const out = down * (0.1 + 0.12 * Math.sin((overX > overZ ? t : s) * 21 + 1.3));
+    const lump = down > 0 ? 0 : under.reduce((most, { x, z, high, wide }) => Math.max(most, high * Math.exp(-((s - x) ** 2 + (t - z) ** 2) / (2 * wide * wide))), 0);
+    place.setXYZ(i, Math.sign(s) * (Math.min(Math.abs(s), w) + (overX > 0 ? out : 0)), TABLE_HEIGHT + metres(0.012) + lump - down, Math.sign(t) * (Math.min(Math.abs(t), l) + (overZ > 0 ? out : 0)));
+  }
+  cloth.computeVertexNormals();
+  // It is laid with its face up.
+  if (cloth.getAttribute('normal').getY(Math.floor(place.count / 2)) < 0) { cloth.index!.array.reverse(); cloth.computeVertexNormals(); }
+  parts.addWith(SHEET, cloth);
+}
+
 /** What stands in the middle of the table between two candles. */
 function addDish(parts: Parts, rng: Rng, x: number, z: number, isBreakfast = false): void {
   const y = TABLE_HEIGHT + metres(0.004);
@@ -242,6 +267,8 @@ export interface TableOptions {
   seed?: number;
   /** Laid for so many to come in to breakfast, in place of a dinner. */
   breakfasts?: number;
+  /** Under a dust sheet, with nothing laid. */
+  isPutUp?: boolean;
 }
 
 /**
@@ -249,13 +276,14 @@ export interface TableOptions {
  * length along z, with a bench along each side.
  */
 export function banquetTable(library: MaterialLibrary, floor: Floor, options: TableOptions = {}): THREE.Group | undefined {
-  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed, breakfasts } = options;
+  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed, breakfasts, isPutUp = false } = options;
   const fit = fitBanquetTable(floor, kind);
   if (!fit) return undefined;
   const parts = new Parts(library);
   addTable(parts, kind, fit.middles);
   if (hasBenches) for (const side of [-1, 1]) addBench(parts, fit.middles, side * (fit.width / 2 + BENCH.gap + BENCH.width / 2));
-  const flames = isDressed ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts) : [];
+  if (isPutUp) addSheet(parts, createRng(deriveSeed(seed, 'sheet')), TABLE_WIDTH[kind], TABLE.end + (fit.middles * TABLE.middle) / 2);
+  const flames = isDressed && !isPutUp ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts) : [];
   const group = parts.build(kind);
   addFlames(group, flames, isLamp);
   return group;

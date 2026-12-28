@@ -20,7 +20,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
+import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, wakeAll } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -248,6 +248,8 @@ let rideShot: RideShot | undefined;
 const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
 /** The change from one scene of the heist to the next (src/heist/scenes/). */
+/** A guard of a house that was asleep a moment ago: with no helmet, and nothing in his hands but the lantern. */
+const JUST_UP = { isBareheaded: true, isUnarmed: true } as const;
 const scenes = createScenes({
   table: planTableOf(table.at),
   level: () => castle?.level,
@@ -278,7 +280,7 @@ const scenes = createScenes({
   },
   prop: (kind, at) => escapeProps.show(kind, at),
   strikes: () => { if (castle) clockAmong(machinesInPlay(castle.dressed))?.ring(CLOCK_BELLS.hour); },
-  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [body], lightOf: () => 1 }); },
+  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [{ ...body, ...(castle!.plan.recipe.asleep && JUST_UP) }], lightOf: () => 1 }); },
   stops() {
     heistMusic.stopDead();
     sounds.quiet();
@@ -950,6 +952,8 @@ function walkAndDraw(now: number) {
     const clock = heistPlay.tolls && castle && (atHome?.heard.name ?? 'bell rings') === 'bell rings' ? clockAmong(machinesInPlay(castle.dressed)) : undefined;
     if (clock) clock.ring(CLOCK_BELLS.hour);
     else if (heistPlay.tolls && (heistPlay.tolls - 1) % (atHome?.heard.every ?? 1) === 0) theyComeHome(1);
+    // Whoever is asleep in the castle is up as the plan is blown.
+    if (castle && heistPlay.scramble !== undefined) wakeAll(castle.dressed);
     // Those who are out on the lake come home when the plan is blown, and are home until the next begins.
     const flock = castle && geeseInPlay(castle.dressed);
     if (flock) sounds.hear(flock.advance(seconds, heistPlay.scramble !== undefined || (flock.isComing && heistPlay.clock.state !== 'waiting')));

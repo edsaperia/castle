@@ -113,3 +113,10 @@ export const GOOSE_SAYS = {
   wakes: 'She’s awake! And she’s a goose.',
   sees: 'She has seen us. A dream, she decides. It took a while.',
 } as const satisfies SleeperSays;
+/** And of a bear, asleep until spring. */
+export const BEAR_SAYS = {
+  near: 'Asleep until spring, this one. Unless somebody runs.',
+  stirs: 'He turns over. That’s one. We go softly.',
+  wakes: 'He’s awake! It isn’t spring.',
+  sees: 'He has seen us. A dream, he decides. He has had longer ones.',
+} as const satisfies SleeperSays;

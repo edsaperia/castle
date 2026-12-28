@@ -1,0 +1,106 @@
+// Bearbridge, asleep until spring (docs/ASLEEP.md, *Until spring*): its bears on their own beds behind drawn curtains, the
+// castle put up for the winter, and all of them up as the plan is blown.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
+import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
+import { ASLEEP, faceOf } from '../src/castle/sleepers';
+import { settle } from '../src/castle/wish';
+import { createGaoler, HOW_ASLEEP } from '../src/guards/gaoler';
+import { asleepIn, setAsleep, wakeAll } from '../src/guards/live';
+import { SLEEPER } from '../src/heist/lightSleeper';
+import { shotOfSleeper } from '../src/heist/scenes/lootShots';
+import type { Level } from '../src/player/level';
+import { metres } from '../src/scale';
+
+const { recipe: asked, sky } = castleNamed('bearbridge')!;
+const BEDS = ['Four-poster bed', 'Canopy bed', 'Single bed'];
+const AT = { x: 1, y: 2, z: 3, yaw: 0.5 };
+const inBed = () => createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HOW_ASLEEP.inBed });
+
+it('Bearbridge is in winter, and asleep until spring', () => {
+  expect([sky.season, asked.asleep]).toEqual(['winter', 'until spring']);
+});
+
+describe('one who sleeps in bed', () => {
+  it('sits up as he wakes, his legs under the covers, and lies down again after', () => {
+    const own = inBed();
+    const wait = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) own.tick(1 / 30); };
+    expect(own.body.y).toBe(AT.y);
+    own.hears(1);
+    own.hears(1);
+    expect([own.state, own.body.y]).toEqual(['awake', AT.y]);
+    wait(1);
+    expect(own.body.y).toBeCloseTo(AT.y - metres(HOW_ASLEEP.inBed.sinks), 5);
+    wait(9);
+    expect([own.state, own.body.y]).toEqual(['asleep', AT.y]);
+  });
+  it('is up as the plan is blown, wherever he is, with everybody else of the house', () => {
+    const [castle, other] = [{}, {}];
+    const all = [inBed(), inBed()].map((own, i) => ({ room: `room-${i}`, own }));
+    setAsleep(castle, all);
+    wakeAll(other);
+    expect(all.map(({ own }) => own.state)).toEqual(['asleep', 'asleep']);
+    // It is called in every picture until they are caught.
+    for (let k = 0; k < 10; k++) { wakeAll(castle); for (const { own } of asleepIn(castle)) own.tick(1 / 30); }
+    expect(all.map(({ own }) => own.state)).toEqual(['awake', 'awake']);
+    setAsleep(castle, undefined);
+  });
+});
+
+describe('the shot of him asleep', () => {
+  const free = { nearest: () => undefined } as unknown as Level;
+  const at = { x: 0, y: 0, z: 0 };
+  it('is from before his face, looking at it', () => {
+    const { x, z, yaw } = shotOfSleeper(free, { at }, 0)!(0.5);
+    // Forward is (-sin, -cos) of a yaw: before him is -z.
+    expect(z).toBeLessThan(-metres(1.5));
+    expect(Math.abs(x)).toBeLessThan(metres(1));
+    expect(-Math.cos(yaw) * -z + -Math.sin(yaw) * -x).toBeGreaterThan(0);
+  });
+  it('is not taken from another room, or from inside a wall', () => {
+    expect(shotOfSleeper(free, { at, isIn: () => false }, 0)).toBeUndefined();
+    expect(shotOfSleeper({ nearest: () => ({}) } as unknown as Level, { at }, 0)).toBeUndefined();
+  });
+});
+
+describe.each([0, 1, 2])('Bearbridge put up for the winter (%i)', (which) => {
+  let castle: Stone;
+  const seed = which * 7 + 1;
+  beforeAll(() => { const recipe = settle(asked, seed); castle = buildStone(recipe, seed, planFor(recipe, seed, true)); }, 60_000);
+
+  it('has as many bears as it should, each in a bed of a room of their own, face over its foot', () => {
+    const { sleepers: { asleep }, furnishings: { models, pieces } } = castle.dressed;
+    expect(asleep.length).toBeGreaterThanOrEqual(ASLEEP.least);
+    expect(asleep.length).toBeLessThanOrEqual(ASLEEP.most);
+    expect(new Set(asleep.map(({ room }) => room)).size).toBe(asleep.length);
+    for (const one of asleep) {
+      expect(one.how).toBe('inBed');
+      const beds = pieces.filter(({ room, model }) => room === one.room && BEDS.includes(models[model].kind));
+      const on = beds.find(({ model, at: [x, y], facing }) => {
+        const [dx, dy] = [one.at[0] - x, one.at[1] - y];
+        const [out, aside] = [dx * Math.cos(facing) + dy * Math.sin(facing), -dx * Math.sin(facing) + dy * Math.cos(facing)];
+        return out > 0 && out < models[model].furniture!.depth && Math.abs(aside) < models[model].width / 2;
+      });
+      expect(on, one.room).toBeDefined();
+      expect(one.at[2]).toBeGreaterThan(on!.at[2] + metres(0.4));
+      // Before the face is the way the bed faces: out into the room.
+      const { yaw } = faceOf(one);
+      expect(-Math.sin(yaw) * Math.cos(on!.facing) + Math.cos(yaw) * Math.sin(on!.facing)).toBeCloseTo(1, 5);
+    }
+  });
+  it('has their curtains drawn, and an empty pot by each bed', () => {
+    const { sleepers: { asleep, models, pieces }, windows } = castle.dressed;
+    const rooms = new Set(asleep.map(({ room }) => room));
+    for (const { room, isCurtained } of windows) expect(isCurtained ?? false, room).toBe(rooms.has(room));
+    const pots = pieces.filter(({ model }) => models[model].isEmpty);
+    expect(pots.map(({ room }) => room).sort()).toEqual([...rooms].sort());
+  });
+  it('has every table under a dust sheet, and honey in rows where the crew goes by', () => {
+    const { furnishings: { models, pieces }, plan } = castle.dressed;
+    const of = (kind: string) => pieces.filter(({ model }) => models[model].kind === kind);
+    expect(of('Trestle table').length).toBeGreaterThan(0);
+    for (const { model } of of('Trestle table')) expect(models[model].isPutUp).toBe(true);
+    const passed = new Set(plan.critical!.ways.flatMap((way) => (way.given ? way.rooms : [])));
+    expect(of('Honey pots').filter(({ room }) => passed.has(room!)).length).toBeGreaterThan(0);
+  });
+});

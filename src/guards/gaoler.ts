@@ -3,6 +3,7 @@
 // is the scene's to say.
 import type { Spot } from '../castle/dungeon';
 import type { GuardBody } from './guards';
+import { metres } from '../scale';
 
 export type GaolerState = 'asleep' | 'stirring' | 'awake' | 'up' | 'down';
 
@@ -37,18 +38,22 @@ export interface GaolerSetting {
 }
 
 /** How one of a house sleeps, by the names of his movements: asleep, disturbed, woken, and off again. */
-export interface HowAsleep { readonly asleep: string; readonly stirs: string; readonly wakes: string; readonly nods: string; /** How far he turns to and fro as he is disturbed, where no movement of his shows that. */ readonly sways?: number; readonly isAtTable?: true }
+export interface HowAsleep { readonly asleep: string; readonly stirs: string; readonly wakes: string; readonly nods: string; /** How far he turns to and fro as he is disturbed, where no movement of his shows that. */ readonly sways?: number; readonly isAtTable?: true; /** Awake he sits, for which his feet are so far below what he lies on, in metres. */ readonly sinks?: number }
 export const HOW_ASLEEP = {
   /** On a stool, his head on the table. */
   seated: { asleep: 'seated asleep', stirs: 'stirs', wakes: 'snorts', nods: 'nods off', isAtTable: true },
   /** Flat on his back, on a floor or a bed. Woken, he is on his feet beside himself. */
   lying: { asleep: 'asleep', stirs: 'asleep', wakes: 'get up', nods: 'fall', sways: 0.12 },
+  /** In a bed, on their front and the wrong way round. Woken they sit up in it, their legs under the covers. */
+  inBed: { asleep: 'asleep', stirs: 'asleep', wakes: 'snorts', nods: 'asleep', sways: 0.1, sinks: 0.42 },
   /** The bats, upside down from a bar. */
   hanging: { asleep: 'asleep hanging', stirs: 'asleep hanging', wakes: 'habit', nods: 'asleep hanging', sways: 0.35 },
   /** A goose on a cushion, her head back under her wing. She has no movements of these names: they are for her voice (docs/SOUNDS.md), and she is drawn by herself. */
   curled: { asleep: 'seated asleep', stirs: 'stirs', wakes: 'snorts', nods: 'nods off', sways: 0.1 },
 } as const satisfies Record<string, HowAsleep>;
 
+/** Sitting up, or lying down again, takes so long. */
+const SITS_UP = 0.35;
 /** He stirs at half of what wakes him. */
 const STIRS_AT = 0.5;
 /** How much of a noise he forgets in a second. */
@@ -71,6 +76,8 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
   let state: GaolerState = 'asleep';
   let clip: string = how.asleep;
   let [roused, since, hasKeys] = [0, 0, carries];
+  /** How far he has sat up, 0 to 1. */
+  let sat = 0;
   const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
   return {
     get state() { return state; },
@@ -79,7 +86,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     get hasKeys() { return hasKeys; },
     get body(): GuardBody {
       return {
-        x: at.x, y: at.y, z: at.z, yaw: at.yaw + (state === 'stirring' ? (how.sways ?? 0) * Math.sin(since * 7) * (1 - since / GAOLER_TAKES.stirs) : 0), state: state === 'down' ? 'stunned' : 'patrolling', awareness: roused, stride: 0, speed: 0, down: 0,
+        x: at.x, y: at.y - metres(how.sinks ?? 0) * sat, z: at.z, yaw: at.yaw + (state === 'stirring' ? (how.sways ?? 0) * Math.sin(since * 7) * (1 - since / GAOLER_TAKES.stirs) : 0), state: state === 'down' ? 'stunned' : 'patrolling', awareness: roused, stride: 0, speed: 0, down: 0,
         hasLantern: false, isByCandle: how.isAtTable ?? false, isBareheaded: true, ...(!how.isAtTable && { isUnarmed: true }), hasKeys, act: { clip },
       };
     },
@@ -97,6 +104,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     rise() { if (state === 'awake') go('up', 'rises'); },
     tick(seconds) {
       since += seconds;
+      sat = Math.min(1, Math.max(0, sat + (state === 'awake' ? seconds : -seconds) / SITS_UP));
       if (state === 'asleep' || state === 'stirring') roused = Math.max(0, roused - FORGETS * seconds);
       // Stirred, he is asleep again; if the noise goes on he wakes the next time.
       if (state === 'stirring' && since >= GAOLER_TAKES.stirs) go('asleep', how.asleep);
@@ -104,6 +112,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     },
     reset() {
       go('asleep', how.asleep);
+      sat = 0;
       [roused, hasKeys] = [0, carries];
     },
   };
