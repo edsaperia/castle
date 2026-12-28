@@ -96,7 +96,7 @@ import { createSky, timeOfDayAt } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
-import { campaignHeist, offerMap } from './campaign/onCastlePage';
+import { campaignHeist, offerMap, PANEL_CLOSED } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -131,8 +131,9 @@ let seenDoing: Watch = NOTHING_SEEN;
 const heistMode = createHeistMode(location.search, (() => { try { return localStorage; } catch { return undefined; } })(), SITE);
 const guardsPlay = createGuardsPlay(prototypes, document.body, heistMode);
 /** A castle of the campaign, which the map leads to by `?castle=` (src/campaign/). */
-const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay });
-if (!campaign) offerMap(element('#controls'));
+const underWay = { isRunning: () => heistPlay.isOn && heistPlay.clock.state === 'running', stay: () => openPanel(false) };
+const campaign = campaignHeist(location.search, deviceStore, { panel: element('#controls'), heist: () => heistPlay, underWay });
+if (!campaign) offerMap(element('#controls'), underWay);
 /** The tavern near it, who is there and what the crew wear. */
 const table = tableAt(campaign?.castle.id);
 wearOutfit(table.outfit);
@@ -649,6 +650,7 @@ async function makeFurnishings(models: readonly Model[]) {
 const [cog, panel] = [element<HTMLButtonElement>('#cog'), element('#controls')];
 function openPanel(isOpen: boolean) {
   panel.hidden = !isOpen;
+  if (!isOpen) panel.dispatchEvent(new Event(PANEL_CLOSED));
   cog.setAttribute('aria-expanded', String(isOpen));
 }
 cog.addEventListener('click', () => {
@@ -772,6 +774,8 @@ function endSceneCut() {
 let pictures = 0;
 /** For the playtests (test/browser/heistPlaytest.ts): while held, the castle is drawn but nothing walks and no clock runs. */
 let isHeld = false;
+/** A menu is a pause (#333): while the cog's panel is open in a heist that is under way, nothing walks and no clock runs. */
+const isPaused = () => !panel.hidden && opening.stage === 'over' && underWay.isRunning();
 function frame(now: number) {
   // Asked for first, so that one picture that fails is not the last.
   requestAnimationFrame(frame);
@@ -839,9 +843,12 @@ function walkAndDraw(now: number) {
   // Held, the fox still turns to where it faces and the camera comes round behind it: only the walk and the clocks stop.
   // A phone that was locked, or a page out of sight, comes back with one picture long after the last: only a second of that is played.
   const shown = Math.min(1, Math.max(0, now - before) / 1000);
-  const seconds = isHeld ? 0 : shown;
+  const isPause = isPaused();
+  const seconds = isHeld || isPause ? 0 : shown;
+  // The scenes go by the picture's time, which only a pause stops.
+  const told = isPause ? 0 : shown;
   before = now;
-  setMachinesPace(isHeld ? 0 : minigames.isPlaying ? minigames.pace : 1);
+  setMachinesPace(isHeld || isPause ? 0 : minigames.isPlaying ? minigames.pace : 1);
   sayTheirOwn();
   if (opening.advance(shown, seconds)) {
     // The heist's plan is made while the crew talk.
@@ -849,7 +856,7 @@ function walkAndDraw(now: number) {
     return;
   }
   // The picture has stopped, with a paw on somebody's collar: it stays as it is, and nothing goes on but Fox's voice.
-  if (scenes.isStopped) return scenes.advance(shown, () => walk!);
+  if (scenes.isStopped) return scenes.advance(told, () => walk!);
   // Under the blueprint nothing is drawn or walked, which leaves the time to the making.
   if (walk && view && !isDrawing()) {
     const { left, up } = controls.takeLook();
@@ -857,7 +864,7 @@ function walkAndDraw(now: number) {
     const isCutting = heistPlay.isCutting;
     if (!isCutting) walk.look(left, up);
     const asked = { ...controls.wish(), jump: controls.takeJump() };
-    const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting ? { ...asked, right: 0, forward: 0, jump: false } : asked];
+    const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];
     // The opening's climb, a minigame or the walk: one of them has the player.
     const isClimbing = opening.climb(walk, seconds, wish);
     // One that begins under the plan, held, waits there for it.
@@ -866,7 +873,7 @@ function walkAndDraw(now: number) {
     if (flier && fox.animal.name !== flier) fox.become(animalNamed(flier));
     if (castle) moveCarriers(castle.dressed, walk.player, seconds);
     if (isInMinigame) minigames.advance(walk, seconds, wish, wish.jump, { left, up });
-    else if (scenes.isPlaying) scenes.advance(shown, () => walk!);
+    else if (scenes.isPlaying) scenes.advance(told, () => walk!);
     else if (!isClimbing) {
       // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
       windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
