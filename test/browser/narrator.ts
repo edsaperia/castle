@@ -59,6 +59,8 @@ try {
   await shot('voice-and-words');
 
   // Not said again for standing there a moment; but at a press on the words, the whole of it.
+  // Once he has said it again by himself, at five seconds and at fourteen, so that what is heard next is the press's.
+  await until('checks.heist.toSay.still > 16 && !checks.narrator.voice.isSpeaking');
   const whole = await checks<string>('checks.heist.toSay.words');
   await words().tap();
   await until('checks.narrator.voice.isSpeaking', 5000);
