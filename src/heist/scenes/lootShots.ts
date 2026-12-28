@@ -114,6 +114,26 @@ export function shareSeen({ at, size, around }: Pick<Seen, 'at' | 'size' | 'arou
   return left.length / all;
 }
 
+/** The crown on its hook: how far round from straight behind the chair, the best first; how high, and how far off, as it draws back; and how far over the crown's foot it looks. */
+const HUNG = { aside: [-0.98, -0.85, -1.12, -0.7, -1.25], high: 0.15, far: [metres(0.94), metres(1.2)], turns: 0.16, over: metres(0.2), lens: 1.25 } as const;
+
+/**
+ * The last shot, and the greatest, where the crown hangs behind the chair of somebody asleep: it in the middle of the picture,
+ * and him behind it, his cheek on the table. `behind` is the way from him to straight behind his chair, as a yaw round the
+ * crown. None where there is no room for it.
+ */
+export function shotOfHung(level: Level, { at, isIn = () => true }: Seen, behind: number): LootShot | undefined {
+  const about = { x: at.x, y: at.y + HUNG.over, z: at.z };
+  for (const aside of HUNG.aside) {
+    const shot: LootShot = (share) => {
+      const k = Math.min(1, Math.max(0, share));
+      return { ...viewOf({ about, round: behind + aside + (k - 0.5) * HUNG.turns, high: HUNG.high, far: mix(...HUNG.far, k) }), zoom: HUNG.lens };
+    };
+    if ([0, 0.5, 1].every((share) => { const { x, y, z } = shot(share); return isIn(x, z) && !level.nearest(x, z, y - AIR, y + AIR, AIR); })) return shot;
+  }
+  return undefined;
+}
+
 /** A shot of a thing, the `nth` of its film; `isLast` is the crown's, which draws back to show the room. */
 export function shotOfThing(level: Level, seen: Seen, nth = 0, isLast = false): LootShot {
   const { at, isIn = () => true, friend, size } = seen;

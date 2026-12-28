@@ -12,6 +12,8 @@ export const spring: BeatKind = {
     // Fox tells it, and says "my" of Fox.
     const their = friend.who === 'fox' ? 'my' : `${the(friend.who)}’s`;
     if (friend.by === 'lock') return `our mouse picks the lock on ${their} door${door ? `, ${door}` : ''}`;
+    // Behind the gaoler, a side "as we come in" sent two strangers of two to the wrong cell or back: who is in it can be seen.
+    if (door && friend.by === 'paw') return `we have the keys. Now ${their} door, the one with paws at the bars`;
     if (door) return `we have the keys. Now ${their} door, ${door}`;
     return friend.by === 'snatch' ? `the bat flies for the keys, and then ${their} door` : `the keys first, and then ${their} door`;
   },

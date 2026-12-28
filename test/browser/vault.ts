@@ -60,7 +60,7 @@ try {
   await before(0.8);
   await page.waitForTimeout(900);
   await picture('waits');
-  await says('as the clock strikes');
+  await says('our mouse’s clock strikes twelve');
   await isDrawn();
   step('the great door is shut, and one is told what opens it');
 

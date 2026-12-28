@@ -36,3 +36,16 @@ export function walkable(edges: Edges, start: string): Set<string> {
 export function gather(edges: Edges, name: (key: string) => string): Edges {
   return edges.map(([a, b]) => [name(a), name(b)] as const).filter(([a, b]) => a !== b);
 }
+
+/** The rooms that nothing leads to from the gate: by doors and stairs, and by the galleries and the stairs up courts' walls, which are the only way to what they lead to. Not a dungeon's cells, whose locked doors are kept with them (`plan.dungeon`). */
+export function unreachedIn(plan: FloorPlan): string[] {
+  const roomOf = (floor: number, cell: string) => spotKey({ floor, cell });
+  const joined = plan.walkways.flatMap(({ kind, over, doors }) => {
+    const ends = doors.map(({ floor, between }) => roomOf(floor, between[0]));
+    const foot = kind === 'outsideStair' ? [[roomOf(1, plan.rooms.find(({ id }) => id === over)!.cells[0]), ends[0]] as const] : [];
+    return [...foot, ...ends.slice(1).map((end) => [ends[0], end] as const)];
+  });
+  const found = walkable([...walks(plan), ...joined], spotKey(plan.gate));
+  const landings = new Set(plan.stairwells.flatMap(({ cells }) => cells));
+  return plan.rooms.filter(({ floor, cells, kind, purpose }) => kind !== 'stairwell' && purpose !== 'dungeon cell' && !cells.some((cell) => found.has(roomOf(floor, cell)) || landings.has(cell))).map(({ id }) => id);
+}

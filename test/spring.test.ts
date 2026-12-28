@@ -104,9 +104,9 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     expect(beat.words).toContain(the(frees!));
   });
 
-  it('is opened by whoever comes in their own way: Fox has the keys, Mouse the lock, and Bat both on the wing', () => {
+  it('is opened by whoever comes in their own way: Fox has the keys off the gaoler’s hook, Mouse the lock, and Bat both on the wing', () => {
     // In seed 32 two cells are all there is of the jail, and the air is too little for him: he has the keys as Fox does.
-    expect([beat.who, beat.friend!.by]).toEqual([['fox', 'keys'], ['mouse', 'lock'], ['bat', seed === 32 ? 'keys' : 'snatch']][which]);
+    expect([beat.who, beat.friend!.by]).toEqual([['fox', 'paw'], ['mouse', 'lock'], ['bat', seed === 32 ? 'keys' : 'snatch']][which]);
   });
 
   it('has nothing standing in the ways into its jail and across it', () => {
@@ -313,6 +313,7 @@ describe('the words of it', () => {
     expect(act()).toBe('the keys first, and then the bat’s door');
     expect(act(sideFrom({ x: 0, y: 0, facing: 0, as: 'in' }, { x: -3, y: 0 }))).toBe('we have the keys. Now the bat’s door, on the left as we come in');
     expect(act(sideFrom({ x: 0, y: 0, facing: 0, as: 'in' }, { x: 0, y: -3 }))).toBe('we have the keys. Now the bat’s door, behind us as we come in');
+    expect(kindOf('spring').act({} as NamedRoom, undefined, { ...friend, who: 'mouse', by: 'paw' }, 'on the left as we come in')).toBe('we have the keys. Now the mouse’s door, the one with paws at the bars');
   });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;

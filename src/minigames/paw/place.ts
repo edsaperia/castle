@@ -19,8 +19,8 @@ export interface Table {
   /** The foot of the wall behind the table's middle, and the level way out of it. */
   readonly wall: Vec;
   readonly out: { readonly x: number; readonly z: number };
-  /** What hangs on the hook: the ring of keys, unless it is Foxhall's crown (#407). */
-  readonly takes?: 'crown';
+  /** What hangs on the hook: a ring of keys on some sleeper's, unless it is Foxhall's crown (#407), or those of the jail on its gaoler's. */
+  readonly takes?: 'crown' | 'the jail’s keys';
 }
 /** So much is clear to each side of its middle and out from the wall. */
 const CLEAR = { side: metres(0.8), out: metres(2.75) } as const;

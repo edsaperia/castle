@@ -279,6 +279,11 @@ body.minigame-all-button #move-stick {
   display: none;
 }
 
+/* The stick leans by itself, as it is to be pushed, until a thumb is on it (`shows`). */
+body.minigame-shows #move-stick:not(.held) > * {
+  transform: translate(calc(var(--shows-right) * var(--reach) * 0.8), calc(var(--shows-down) * var(--reach) * 0.8)) !important;
+}
+
 /* It only plays, and asks for nothing: nothing to press, until there is something to do again (onlyPlays.ts). */
 body.minigame-plays #move-stick,
 body.minigame-plays #look-hint,
