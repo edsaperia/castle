@@ -146,7 +146,7 @@ const BEFORE_ROW = 0.7;
 /** The honey put up for the winter: so many rows besides the larder's, each seen from within so far, this near to straight ahead and on a wall this square to them, by whoever goes by. */
 const HONEY = { rows: 4, seen: 5, ahead: 0.75, square: 0.35 } as const;
 /** What can go under a sheet where it stands: nothing that there is ever something to take on, or that a room is named by. */
-const TO_COVER: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Globe', 'Dresser', 'Wardrobe', 'Washstand', 'Folding screen', 'Day bed', 'Card table', 'Portrait painting', 'Landscape painting']);
+const TO_COVER: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Globe', 'Dresser', 'Wardrobe', 'Washstand', 'Folding screen', 'Day bed', 'Card table', 'Cart', 'Tack rail', 'Portrait painting', 'Landscape painting']);
 /** A chair under a dust sheet, and how far from its wall it stands. */
 const SHEETED_CHAIR = { chair: { kind: 'High-backed chair', width: 0.36, length: 0.32, version: 0, isPutUp: true }, out: 0.24 } as const satisfies { chair: Model; out: number };
 interface Step { readonly x: number; readonly y: number; readonly way: number }
@@ -916,7 +916,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       standRow(chair, (room, [x, y], facing) => {
         const at = [x + Math.cos(facing) * out, y + Math.sin(facing) * out];
         if (!isKept(chair, room.id, { at, facing, block: null })) return undefined;
-        const seen = room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) ? [] : comesIn.filter((one) => one.room === room.id && isSeen(one, at));
+        // Nobody has a chair among the stalls.
+        const seen = room.purpose === 'strongroom' || purposeOf.get(room.id) === 'stables' || purposes.get(room.id) === 'stable' || ON_THE_WAY.has(room.kind) ? [] : comesIn.filter((one) => one.room === room.id && isSeen(one, at));
         return seen.length ? Math.min(...seen.map(({ at: [u, v] }) => Math.hypot(at[0] - u, at[1] - v))) : undefined;
       }, { width: chair.width, from: -chair.length / 2, to: chair.length / 2, height: 0.75 }, out);
     }

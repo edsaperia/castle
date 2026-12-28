@@ -228,8 +228,11 @@ function addChairSheet(parts: Parts, isHigh: boolean): void {
   const [seat, back] = [metres(isHigh ? 0.72 : 0.5), metres(isHigh ? 1.53 : 1.04)];
   addSheet(parts, {
     half: [metres(isHigh ? 0.33 : 0.27), metres(0.27)], drop: seat - metres(0.03), along: 24,
-    // The back is behind, at -z.
-    high: (_, z) => seat + (back - seat) * (1 - THREE.MathUtils.smoothstep(z, metres(-0.2), metres(-0.02))),
+    // The back is behind, at -z, and a tall one comes to a point.
+    high: (x, z) => {
+      const top = back + (isHigh ? metres(0.25) * Math.max(0, 1 - Math.abs(x) / metres(0.26)) : 0);
+      return seat + (top - seat) * (1 - THREE.MathUtils.smoothstep(z, metres(-0.17), metres(0.02)));
+    },
   });
 }
 
