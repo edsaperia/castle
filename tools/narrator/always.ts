@@ -64,7 +64,7 @@ export const ALWAYS: readonly string[] = [
   'Then: out by the gate; or deeper.', 'Out over the wall: the way we came.', 'Out the way we came.', 'Deeper.',
   // Springing a friend (`beats/`), and home with them.
   ...['my', ...CREW_NAMES.filter((who) => who !== 'fox').map((who) => `${the(who)}’s`)].flatMap((their) => [`The keys first, and then ${their} door.`, `We have the keys. Now ${their} door.`, `Our mouse picks the lock on ${their} door, on the left.`, `The bat flies for the keys, and then ${their} door.`]),
-  ...CREW_NAMES.flatMap((who) => [`These are in ${our(who)}’s way. And then the dog is in theirs.`, `Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
+  ...CREW_NAMES.flatMap((who) => [`Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
   // As a minigame begins.
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
   ...Object.values(WARNINGS),
