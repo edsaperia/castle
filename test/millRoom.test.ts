@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { millWallOf } from '../src/castle/machines/millPlace';
 import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
@@ -47,7 +48,7 @@ describe('a heist that asks for a mill', () => {
 
 describe('Bearbridge’s plan', () => {
   const { recipe } = castleNamed('bearbridge')!;
-  it.each([1, 2, 4, 8, 9, 11, 12, 13, 15, 19, 20, 21, 22, 28, 34])('has the mill in castle %i, on the bank that the gate is on, with one whole wall on the water', (seed) => {
+  it.each([1, 2, 4, 8, 9, 11, 12, 13, 15, 19, 20, 21, 22, 28, 34])('has the mill in castle %i, on the bank that the gate is on, with a wall for its wheel', (seed) => {
     const { plan } = planFor(settle(recipe, seed), seed, true);
     const place = plan.critical!.places!.find(({ asked: { is } }) => is === 'mill')!;
     if (!place.given) throw new Error(place.why);
@@ -55,9 +56,9 @@ describe('Bearbridge’s plan', () => {
     const across = (cell: string) => cell.split(':')[1].split(',').map(Number).reduce((sum, one) => sum + one, 0);
     const room = plan.rooms.find(({ id }) => id === place.rooms[0])!;
     expect(Math.max(...room.cells.map(across))).toBe(-6);
-    const storeys = new Storeys(plan);
-    const walls = room.cells.flatMap((cell) => storeys.cells.get(cell)!.sides.filter(({ beyond, length }) => beyond !== undefined && storeys.isOverChannel(beyond) && length > 1.7));
-    expect(walls.length).toBeGreaterThan(0);
+    // And that is where the machine finds its wall, with floor for the hoist and the hand wheel.
+    const wall = millWallOf(new Storeys(plan))!;
+    expect([wall.room.id, wall.hasHoist, wall.handSides.length > 0]).toEqual([room.id, true, true]);
   });
 
   it.each([1, 2, 4, 8])('has a doorway at each end of every spiral stair, in castle %i', (seed) => {
