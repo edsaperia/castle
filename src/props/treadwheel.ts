@@ -1,12 +1,15 @@
 // A treadwheel, for somebody to walk in (docs/MACHINES.md): two rims with a floor of boards inside, spokes on one side alone,
-// so that one sees in and gets in from the other, and an axle to that side on two trestles, with a drum on it. It turns about x.
+// so that one sees in and gets in from the other, and an axle to that side on two trestles, with a drum loose on it. It turns about x.
 import * as THREE from 'three';
 import type { MaterialLibrary } from '../materials/library';
+import { TREADWHEEL_FLOOR } from '../machines/wheels';
 import { metres } from '../scale';
 import { box, Parts } from './parts';
 
 /** Metres. `floor` is from its middle to the boards one treads on, `lip` how high those are over the ground at the lowest, and the drum's middle so far along the axle. */
-export const TREADWHEEL = { rim: 1.52, floor: 1.42, wide: 1, lip: 0.22, axle: 0.09, drum: { at: 1.15, half: 0.36, radius: 0.27 }, trestles: [0.68, 1.64], boards: 26 } as const;
+export const TREADWHEEL = { rim: 1.52, floor: TREADWHEEL_FLOOR, wide: 1, lip: 0.22, axle: 0.09, drum: { at: 1.15, half: 0.36, radius: 0.27 }, trestles: [0.68, 1.64], boards: 26 } as const;
+/** So much chain goes over the pulleys as the bridge comes down, in grid units. */
+export const CHAIN_DRAWN = metres(2.6);
 /** Its middle over the ground it stands on. */
 export const TREADWHEEL_HIGH = metres(TREADWHEEL.floor + TREADWHEEL.lip);
 
@@ -42,10 +45,6 @@ export function treadwheel(library: MaterialLibrary): Treadwheel {
   iron(new THREE.SphereGeometry(0.11, 12, 6).scale(0.6, 1, 1).translate(spokes - 0.12, 0, 0));
   wood(roller(axle, spokes, trestles[1] + 0.16));
   for (const x of trestles) iron(roller(axle + 0.012, x - 0.07, x + 0.07));
-  // The drum, with the chain's turns round it between two flanges.
-  wood(roller(drum.radius, drum.at - drum.half, drum.at + drum.half, 18));
-  for (const side of [-1, 1]) wood(roller(drum.radius + 0.11, drum.at + side * drum.half - 0.03, drum.at + side * drum.half + 0.03, 18));
-  for (let i = 0; i < 7; i++) iron(new THREE.TorusGeometry(drum.radius + 0.03, 0.03, 4, 18).rotateY(Math.PI / 2).translate(drum.at + (i - 3) * 0.075, 0, 0));
   // A ratchet beside it, for the catch.
   for (let i = 0; i < 12; i++) iron(box(0.05, 0.09, 0.07, trestles[1] - 0.16, 0.2, 0), about((i * Math.PI) / 6));
   iron(roller(0.19, trestles[1] - 0.185, trestles[1] - 0.135, 16));
@@ -77,6 +76,21 @@ export function treadwheel(library: MaterialLibrary): Treadwheel {
   const wheel = turns.build('Wheel');
   object.add(wheel, stands.build('Trestles'));
   return { object, turn: (angle) => { wheel.rotation.x = angle; } };
+}
+
+/** The drum that is loose on its axle, about its own middle, with the chain's turns round it between two flanges. It turns about x. */
+export function chainDrum(library: MaterialLibrary): Treadwheel {
+  const turns = new Parts(library);
+  const { half, radius } = drum;
+  turns.add('Rough timber', small(roller(radius, -half, half, 18)));
+  for (const side of [-1, 1]) turns.add('Rough timber', small(roller(radius + 0.11, side * half - 0.03, side * half + 0.03, 18)));
+  for (let i = 0; i < 7; i++) turns.add('Wrought iron', small(new THREE.TorusGeometry(radius + 0.03, 0.03, 4, 18).rotateY(Math.PI / 2).translate((i - 3) * 0.075, 0, 0)));
+  // A cross on its face, by which one sees it turn.
+  for (const turn of [0, Math.PI / 2]) turns.add('Wrought iron', small(box(0.02, radius * 2, 0.05, -half - 0.035, 0, 0)), about(turn));
+  const object = new THREE.Group();
+  const own = turns.build('Drum');
+  object.add(own);
+  return { object, turn: (angle) => { own.rotation.x = angle; } };
 }
 
 /** An iron pulley in a bracket on a wall behind it, at -z: it turns about x. */
