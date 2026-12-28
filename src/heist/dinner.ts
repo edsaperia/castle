@@ -32,6 +32,8 @@ export function hatchOf({ machines }: Pick<DressedCastle, 'machines'>): Hatch | 
 
 /** Seconds he eats for: longer than anybody takes to go by. */
 const EATS = 1800;
+/** What standing still for his one look round takes them (evade's `halfTurn`), in seconds. */
+const WAITS = 5;
 /** How far out from the wall he stands at the hatch, in metres. */
 const AT_HATCH = 1.55;
 /** And as he eats, right up at it, with room to go by behind him. */
@@ -95,7 +97,7 @@ function lookAtHim({ glance, exit, places }: Watch, him: Post, level: Level): Wa
   return { x, y, z, yaw: yawTowards({ x, y, z }, door), ...(best && { from: yawTowards(best, him), hasGuard: true }) };
 }
 
-/** The same scene once dinner is up: he stands at the hatch, his back to their way through, for as long as it lasts, and hears nothing but himself. */
+/** The same scene once dinner is up: he stands at the hatch, his back to their way through, and hears nothing but himself. Once, as they go by, he half turns with his mouth full (evade.ts). */
 export function fedWatch(watch: Watch, hatch: Hatch, level: Level): Watch {
   // A round has two ends: he never comes to leave the first for the other, which is hardly a step away.
   const own = before(hatch, 0, EATS_AT);
@@ -106,7 +108,7 @@ export function fedWatch(watch: Watch, hatch: Hatch, level: Level): Watch {
   const yaw = facing + (ASIDE.find((turn) => isBlind(facing + turn)) ?? 0);
   const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw, stands: EATS };
   const beside: Post = { ...at, x: at.x + 0.01 };
-  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, dinner: 'fed', glance: lookAtHim(watch, at, level) };
+  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk + WAITS, dinner: 'fed', glance: lookAtHim(watch, at, level) };
 }
 
 /** Whether what brings the dinner up is going: then whoever waits for it has it. */
