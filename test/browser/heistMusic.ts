@@ -3,7 +3,7 @@
 // Nothing sounds before a tap, or without a heist; the road, the gate, being ahead, the crown room and the end are each
 // heard; the tune goes over to another of the crew; the cog turns it down and off, and it is kept; it stops while the
 // page is hidden; it takes next to nothing of the picture's time. Then, unless `short`, standing still until the plan is
-// blown, which takes some two minutes. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// blown, which takes some two minutes. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';

@@ -23,6 +23,8 @@ export const HEIST = {
   inHand: 30,
   /** A thing is picked up within this reach of the feet, on the same floor: 1.4 m, for a book lies in the middle of a table 1.6 m deep. */
   reach: 0.7,
+  /** And past the edge of what it stands on, 1.9 m, with no wall between (inReach.ts). The plan has them stand nearer. */
+  reachOver: 0.95,
   /** What each bolt gone wide costs in a minigame, or each time a guard hears: the crew keep still until it is quiet again. */
   hush: 3,
   /** The hour the first beat is set at, and how long each takes in the story, in hours. */

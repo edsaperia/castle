@@ -25,6 +25,7 @@ import { placeFountain } from './fountain';
 import { kindOf } from './beats';
 import { linesAlong, turningsOf } from './guide';
 import { called, marksOf, type NamedRoom } from './places';
+import { placeStairGuards } from './stairGuard';
 import { signsAt, type Sign } from './signs';
 import type { Beat, Plan } from './plan';
 
@@ -71,7 +72,10 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   yield;
   // The pipes are one of the rough ones, and stay where the story has them.
   const own: Plan = { ...bare, beats: bare.beats.map((beat, i) => (settled.beats[i].game?.name === 'pipes' ? { ...beat, game: settled.beats[i].game } : beat)) };
-  return isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
+  const played = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
+  yield;
+  // The guard on a stairwell's landing is besides all those.
+  return yield* placeStairGuards(played, dressed, level, graph);
 }
 
 /** The same all at once, for a page that has nothing else to do. */

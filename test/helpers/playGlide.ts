@@ -15,11 +15,19 @@ export const playGlideOut = (page: { evaluate(script: (wide: number) => void, wi
   };
 }, wide);
 
-/** In a heist: once no cut is playing, the bat's flight in is played to its end, twice as fast, if its first scene has just begun. Says whether it had. */
+/** Over the roofs, from high on the castle to the window and the rope across from it, by its own practised player. */
+export const playOverOut = (page: { evaluate(script: () => void): Promise<void> }): Promise<void> => page.evaluate(() => {
+  const { playing } = (window as any).castleChecks.minigames;
+  const tick = playing.tick;
+  playing.tick = (seconds: number) => { for (let left = seconds; left > 1e-6 && !playing.result; left -= 1 / 60) tick.call(playing, Math.min(left, 1 / 60), playing.practised()); };
+});
+
+/** In a heist: once no cut is playing, Bat's way in, by the glide or over the roofs, is played to its end, twice as fast, if his first scene has just begun. Says whether it had. */
 export async function letBatIn(page: any): Promise<boolean> {
   await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, { timeout: 60_000 });
-  if (!await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing?.run?.glide !== undefined; })) return false;
-  await playGlideOut(page);
+  const way = await page.evaluate(() => { const { isPlaying, playing } = (window as any).castleChecks.minigames; return !isPlaying ? undefined : playing.run?.glide ? 'glide' : playing.practised && playing.over ? 'over' : undefined; });
+  if (!way) return false;
+  await (way === 'glide' ? playGlideOut(page) : playOverOut(page));
   await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
   await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 120_000 });
   await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
