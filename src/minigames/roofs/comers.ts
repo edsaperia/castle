@@ -5,7 +5,7 @@ import { STEP_HEIGHT } from '../../player/measures';
 import { fits } from '../../play/body';
 import { sub, unit, vec, type Vec } from '../../play/vec';
 import { goOnRope, onRope, type OnRope } from '../../ropes/climbing';
-import type { Ropes } from '../../ropes/ropes';
+import { lieOf, type Ropes } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Friend } from '../minigame';
 
@@ -25,7 +25,7 @@ export interface Comers {
 
 export function createComers(level: Level, ropes: Pick<Ropes, 'all'>): Comers {
   const come: Comer[] = [];
-  const last = () => ropes.all.filter(({ stands }) => stands).at(-1);
+  const last = () => ropes.all.filter((rope) => rope.stands && lieOf(rope) === 'hangs').at(-1);
   const isUsed = () => come.some(({ on }) => on);
   const facing = (way: Vec) => Math.atan2(-way.x, -way.z);
   /** Out of the way of whoever comes next, where there is a floor to stand on. */
