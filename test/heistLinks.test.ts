@@ -135,6 +135,13 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
     expect(walk(level, graph, linked.beats[door.for].route, door).isThrough).toBe(true);
   }, 30_000);
 
+  it('leaves nobody walking out and back: no scene but a link’s own passes a place twice (#295, the gate’s builder)', () => {
+    for (const [i, beat] of linked.beats.entries()) {
+      if (beat.route.stretches || beat.hand !== undefined || ['unbar', 'key', 'pass', 'unlatch', 'mend'].includes(beat.kind)) continue;
+      expect(new Set(beat.route.path).size, `beat ${i}, ${beat.who}'s ${beat.kind}`).toBe(beat.route.path.length);
+    }
+  });
+
   it('goes on the plan as a link and a fact, which the plan’s check finds in order', () => {
     if (!door) return;
     const fact = doorFact(door);
