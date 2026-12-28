@@ -34,6 +34,8 @@ const HOLDS_UP = 1;
 /** Whoever is walking already goes on from where they are, if that is so near to the start. */
 export const JOINS = metres(4);
 const STEP = 1 / 60;
+/** Nose and tail are so far aside of their middle, and his light on one of them for so long, in seconds, is a near thing too. */
+const [ASIDE, GRAZED] = [metres(0.35), 0.4];
 /** How light it is before the guards is looked at once in so many steps. */
 const LOOKS_EVERY = 4;
 
@@ -93,6 +95,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   let isOnlyHeard = false;
   /** Who of them has all but noticed, and is still on his round. */
   let almost = watch.guards.map(() => false);
+  /** For how long his light has been on their nose or tail, and not on their middle, by which he sees them. */
+  let grazed = watch.guards.map(() => 0);
   const happenings: Happening<EvadeKind>[] = [];
   const happens = (kind: EvadeKind) => { happenings.push({ kind, number: ++number, at: time }); };
 
@@ -110,6 +114,14 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   function paceOf({ vx, vz, crouching }: Player): Pace {
     const speed = Math.hypot(vx, vz);
     return speed < metres(0.15) ? 'still' : crouching ? 'creeping' : speed > WALK_SPEED * 1.3 ? 'running' : 'walking';
+  }
+
+  /** Whether his light falls on either side of them, as seen from him. */
+  function isGrazed(looker: Spot & { yaw: number }, i: number, own: typeof tuning): boolean {
+    const [dx, dz] = [player.x - looker.x, player.z - looker.z];
+    const far = Math.hypot(dx, dz);
+    if (far < 1e-6 || far > own.sightRange) return false;
+    return [-1, 1].some((side) => sightOf(looker, { ...player, x: player.x - (dz / far) * ASIDE * side, z: player.z + (dx / far) * ASIDE * side }, lights[i], isClear, own) > 0);
   }
 
   function end(isRound: boolean) {
@@ -141,6 +153,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       player = { ...placePlayer(hide.x, hide.y, hide.z, yawTowards(hide, exit)), standing: true };
       minds = watch.guards.map(() => CALM);
       almost = watch.guards.map(() => false);
+      grazed = watch.guards.map(() => 0);
       aside = aside.map(() => 0);
       held = undefined;
       happens('put back');
@@ -167,8 +180,8 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       } else if (before.state !== 'patrolling' && mind.state === 'patrolling') happens('calm');
       // So near to a ? and yet none: it is told once it has passed.
       if (mind.state !== 'patrolling') almost[i] = false;
-      else if (mind.awareness >= NEARLY) almost[i] = true;
-      else if (almost[i] && mind.awareness === 0) {
+      else if (mind.awareness >= NEARLY || (grazed[i] = sight === 0 && isGrazed(looker, i, own) ? grazed[i] + STEP : 0) > GRAZED) almost[i] = true;
+      else if (almost[i] && mind.awareness === 0 && grazed[i] === 0) {
         almost[i] = false;
         happens('nearly');
       }

@@ -13,6 +13,9 @@ const FAR = 7;
 /** What is before the camera and nearer than 60 cm fills the picture with nothing. */
 const NEAR = 0.3;
 
+/** The storybook animals' heads, ears and all, are wider than their bodies: 32 cm to each side. */
+const HEAD = 0.16;
+
 export interface Shown {
   /** Of what the player's own eyes have of the nearest guard and of the way out, the share that the picture does not show: off it, behind stone or a door, behind the animal. Undefined where there is nothing to see of it. */
   readonly guard?: readonly [number, number, number];
@@ -51,7 +54,7 @@ function missing(level: Level, eye: readonly number[], seen: View, points: reado
   for (const point of owed) {
     if (!inPicture(camera, point)) lost[0]++;
     else if (!isSeenPast(level, camera, point, eye)) lost[1]++;
-    else if (body > 0 && bodyHides(camera, point, feet)) lost[2] += body;
+    else if (body > 0 && bodyHides(camera, point, feet, HEAD)) lost[2] += body;
   }
   return lost.map((one) => one / owed.length) as unknown as [number, number, number];
 }

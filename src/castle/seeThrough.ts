@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { metres } from '../scale';
 
-/** A leaf is thin within the first of the line from the camera to the player's shoulders, and whole from the second on. */
-export const THIN = { within: metres(0.9), whole: metres(1.4), most: 0.85 } as const;
+/** A leaf is cut away within the first of the line from the camera to the player's shoulders, and whole from the second on: only its edge is a pattern, for players took a leaf all of dots for a fault. */
+export const THIN = { within: metres(1.15), whole: metres(1.3), most: 1 } as const;
 
 /** How thin a leaf is at a place, 0 for whole to 1. */
 export function thinOf(at: readonly number[], camera: readonly number[], player: readonly number[]): number {

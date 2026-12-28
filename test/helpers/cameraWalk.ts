@@ -36,6 +36,8 @@ export interface Picture {
   /** Metres the camera is to the right of the player's line, and whether this is under a roof. */
   readonly aside: number;
   readonly isRoofed: boolean;
+  /** Whether the player is on the way down a stair, where it may look further down. */
+  readonly isDownhill?: boolean;
   /** Whether a wall is close behind: under a roof, with less than 1.9 m clear on the usual line out behind the shoulder. */
   readonly isTight: boolean;
   /** The camera's own place, if it says, and how much of the animal it draws. */
@@ -83,11 +85,11 @@ export function isSeenPast(level: Level, from: readonly number[], to: readonly n
 }
 
 /** Whether the line from `from` to `to` passes through the animal standing with its feet at `feet`. */
-export function bodyHides(from: readonly number[], to: readonly number[], feet: readonly number[]): boolean {
+export function bodyHides(from: readonly number[], to: readonly number[], feet: readonly number[], radius = BODY.radius): boolean {
   for (let k = 1; k < 24; k++) {
     const t = k / 24;
     const [x, y, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
-    if (y >= feet[1] && y <= feet[1] + BODY.height && Math.hypot(x - feet[0], z - feet[2]) <= BODY.radius) return true;
+    if (y >= feet[1] && y <= feet[1] + BODY.height && Math.hypot(x - feet[0], z - feet[2]) <= radius) return true;
   }
   return false;
 }
@@ -144,6 +146,8 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
   if (points.length < 2) return pictures;
   let [x, y, z] = points[0];
   let yaw = Math.atan2(-(points[1][0] - x), -(points[1][2] - z));
+  /** The feet's height, and a metre before: going down more than 20 cm in it is down a stair. */
+  const heights: number[] = [];
   let before: { look: number; pitch: number; ox: number; oy: number; oz: number; yaw: number } | undefined;
   for (let k = 1; k < points.length; k++) {
     const [tx, ty, tz] = points[k];
@@ -159,6 +163,8 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
       const eye = { x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 };
       const seen = camera.follow(eye, TICK);
       const shown = measure(level, eye, seen);
+      heights.push(y);
+      const isDownhill = heights.slice(-Math.round(2 / PACE / TICK)).some((one) => one - y > 0.1);
       const now = { look: seen.yaw, pitch: seen.pitch, ox: seen.x - x, oy: seen.y - eye.y, oz: seen.z - z, yaw };
       const turned = before ? Math.hypot(Math.atan2(Math.sin(now.look - before.look - (now.yaw - before.yaw)), Math.cos(now.look - before.look - (now.yaw - before.yaw))), now.pitch - before.pitch) : 0;
       // The slide about the player: how its offset moves, less what the player's own turning swings it by.
@@ -169,7 +175,7 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
         const [sx, sz] = [before.ox * c + before.oz * s, -before.ox * s + before.oz * c];
         slide = (Math.hypot(now.ox - sx, now.oy - before.oy, now.oz - sz) * 2) / TICK;
       }
-      pictures.push({ ...shown, turn: (turned * 180) / Math.PI / TICK, slide, at: [x, y, z, yaw], place: seen.place, body: seen.body });
+      pictures.push({ ...shown, isDownhill, turn: (turned * 180) / Math.PI / TICK, slide, at: [x, y, z, yaw], place: seen.place, body: seen.body });
       before = now;
     }
   }
@@ -184,6 +190,8 @@ export interface Figures {
   /** Under a roof, a wall close behind: pictures more than 25° down, and the most; the mean share of ahead hidden, and pictures with more than half of it hidden. */
   steep: number;
   steepest: number;
+  /** And the most down a stair. */
+  steepestDownhill: number;
   meanHidden: number;
   /** Of it: off the picture, behind stone, behind the animal. */
   hiddenBy: [number, number, number];
@@ -222,8 +230,9 @@ export function figuresOf(walks: readonly Picture[][]): Figures {
     pictures: all.length,
     roofed: roofed.length,
     tight: tight.length,
-    steep: tight.filter(({ down }) => down > 25).length,
-    steepest: most(tight.map(({ down }) => down)),
+    steep: tight.filter(({ down, isDownhill }) => down > 25 && !isDownhill).length,
+    steepest: most(tight.filter(({ isDownhill }) => !isDownhill).map(({ down }) => down)),
+    steepestDownhill: most(tight.map(({ down }) => down)),
     meanHidden: tight.reduce((sum, { hidden }) => sum + hidden, 0) / Math.max(1, tight.length),
     hiddenBy: [0, 1, 2].map((k) => tight.reduce((sum, { why }) => sum + why[k], 0) / Math.max(1, tight.length)) as [number, number, number],
     mostlyHidden: tight.filter(({ hidden }) => hidden > 0.5).length,
