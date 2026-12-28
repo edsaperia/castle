@@ -15,6 +15,9 @@ const HANGINGS = ['Red', 'Blue', 'Green'] as const;
  * back; all in metres. `depth` and `height` are of all there is of it, with the seat drawn up to it. `front` is the floor to
  * keep clear before it, and `sides` beside it, to use it; or all round it, if it stands out on the floor.
  */
+/** How much of its size a bed is where all the beds are very small (Mousehold's, docs/ASLEEP.md). */
+export const SMALL_BED = 0.6;
+
 interface Making { designs: readonly string[]; widths: readonly number[]; depth: number; height: number; /** Of the designs that are lower than the rest. */ lower?: Record<string, number>; /** Of those that stand further out. */ deeper?: Record<string, number>; front: number; sides?: number; /** One side is enough: the other may be to a wall. */ isOneSided?: boolean; /** It stands out on the floor, to be walked round. */ isFree?: boolean; /** It lies flat, and is walked on. */ isFlat?: boolean; /** It hangs on the wall, so high over the floor. */ foot?: number }
 const MAKINGS = {
   'Four-poster bed': { designs: HANGINGS, widths: [1.9, 1.5], depth: 2.2, height: 2.3, front: 0.55, sides: 0.5 },

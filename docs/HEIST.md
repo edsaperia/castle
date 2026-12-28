@@ -351,7 +351,7 @@ Every castle has one reason for being mostly empty, and it is the countdown's re
 - **The boot rack** (`src/props/bootRack.ts`, sized in `src/bootsFitting.ts`), just inside a door to a court or out of the castle: places for seven pairs, or five or four on a shorter wall, with the mud that they left; and one boot, one lead and one glove. A room is known by it: *a room with an empty boot rack*.
 - It is as light indoors by day as where the house is asleep (`DAY_INDOORS`).
 
-**Asleep: Belfry Crag's bats by day and Bearbridge's bears until spring** ([ASLEEP.md](ASLEEP.md)). As the countdown runs out all of them wake at once.
+**Asleep: Belfry Crag's bats and Owlscar's owls by day, Bearbridge's bears until spring, and Mousehold's mice by night** ([ASLEEP.md](ASLEEP.md)). As the countdown runs out all of them wake at once, but for the mice, who only turn over.
 
 ## Minigames
 

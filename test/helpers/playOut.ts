@@ -7,6 +7,12 @@ interface Page { evaluate<T, A = undefined>(act: (asked: A) => T, asked?: A): Pr
 export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & Parameters<typeof playEvadeOut>[0]): Promise<void> {
   // A barred door, before all, whatever the beat's own minigame is, by Mouse's own or from its barred side: the bar is lifted for as long as the button is held.
   if (await page.evaluate(() => (window as any).castleChecks.minigames.playing?.meterName === 'Bar')) return walkTheWheel(page);
+  // One that asks nothing, as a key given from paw to paw (keyScene.ts): it is watched to its end, or until there is something to do.
+  const onlyPlays = () => { const { playing } = (window as any).castleChecks.minigames; return playing !== undefined && (window as any).castleChecks.minigames.isPlaying && playing.run === undefined && playing.button === ''; };
+  if (await page.evaluate(onlyPlays)) {
+    for (let i = 0; i < 1200 && await page.evaluate(onlyPlays); i++) await new Promise((rest) => { setTimeout(rest, 100); });
+    if (!(await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying))) return;
+  }
   // Mouse at the lock of somebody's cell, which a beat with a game of its own on the way has too: left alone, it fills itself in the end.
   if (await page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.friend?.by === 'lock' && (!heist.plan.beats[heist.clock.beat].game?.isRough || /^Fill the lock/.test(minigames.playing.says?.task)) && minigames.playing.run.hitAt === undefined && minigames.playing.run.watch === undefined; })) return;
   // One of those that are being tried: it waits for the player, so it is left as anybody can who has had enough, by *Leave it*.
