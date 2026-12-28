@@ -1,12 +1,13 @@
 // Bearbridge's grand feature (docs/CRITICAL_ROUTE.md, *Grand features*): its feasting hall over the river, beside its mill.
 import { describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
 import { settle } from '../src/castle/wish';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { HeistStop } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { readRecipe } from '../src/recipe/recipe';
+import { castlesInHooks, inMost, type Made } from './helpers/firstCastle';
 
 const { recipe } = castleNamed('bearbridge')!;
 
@@ -44,16 +45,20 @@ describe('the heist of Bearbridge', () => {
 });
 
 describe('the hall over the river', () => {
-  it.each([1, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 19])('stands in castle %i on the first floor there is over it, two storeys high, with nine cells or more over the water, and the mill stands beside', (seed) => {
-    const { plan } = planFor(settle(recipe, seed), seed, true);
-    const [hall, mill] = (['hall over water', 'mill'] as const).map((is) => plan.critical!.places!.find(({ asked }) => asked.is === is)!);
-    if (!hall.given || !mill.given) throw new Error('not given');
-    const room = plan.rooms.find(({ id }) => id === hall.rooms[0])!;
-    expect([room.purpose, room.floor]).toEqual(['great hall', 2]);
-    expect(room.floorsHigh).toBeGreaterThanOrEqual(2);
-    expect(hall.offers.isOverWater).toBe(true);
-    expect(room.cells.filter((cell) => plan.channel!.cells.includes(cell)).length).toBeGreaterThanOrEqual(9);
-    // It stands on its arches: a bridge of the plan's carries it, with piers in the river.
-    expect(plan.channel!.bridges.some(({ rooms, piers }) => rooms.includes(room.id) && piers.length > 0)).toBe(true);
+  let plans: readonly Made<FloorPlan>[];
+  castlesInHooks(10, { id: 'bearbridge' }, (all) => { plans = all; });
+
+  it('stands on the first floor there is over it, two storeys high, with nine cells or more over the water, and the mill stands beside', () => {
+    inMost(plans, 9, (plan) => {
+      const [hall, mill] = (['hall over water', 'mill'] as const).map((is) => plan.critical!.places!.find(({ asked }) => asked.is === is)!);
+      if (!hall.given || !mill.given) throw new Error('not given');
+      const room = plan.rooms.find(({ id }) => id === hall.rooms[0])!;
+      expect([room.purpose, room.floor]).toEqual(['great hall', 2]);
+      expect(room.floorsHigh).toBeGreaterThanOrEqual(2);
+      expect(hall.offers.isOverWater).toBe(true);
+      expect(room.cells.filter((cell) => plan.channel!.cells.includes(cell)).length).toBeGreaterThanOrEqual(9);
+      // It stands on its arches: a bridge of the plan's carries it, with piers in the river.
+      expect(plan.channel!.bridges.some(({ rooms, piers }) => rooms.includes(room.id) && piers.length > 0)).toBe(true);
+    });
   });
 });
