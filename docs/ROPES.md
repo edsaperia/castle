@@ -20,7 +20,7 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
 ## In a heist
 
-*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&castle=bearbridge&seed=11&try=over` over a bridge and `?heist&try=over&seed=3` from window to window, and Fox's halves with `try=balance`.
+*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&castle=bearbridge&seed=8&try=over` over a bridge and `?heist&try=over&seed=3` from window to window, and Fox's halves with `try=balance`.
 
 Bat has one rope, so a heist has one of these, the bridge first:
 
@@ -32,7 +32,7 @@ Bat has one rope, so a heist has one of these, the bridge first:
 3. **The plan** (`byRope`, `src/heist/fromAnswer.ts`) sends Fox by it if that is much the shorter way, after a beat of Bat's. Bat's beat has a link of the kind `rope` for Fox's. If nobody's way would go by it, Bat flies in as ever.
 4. **Fox's walk** (`withWindowRope`, `src/heist/games/balance.ts`) is the balance on that rope, from the moment that he comes up to the window.
 
-**How many heists have Bat's scene** (2026-12-28, with the crossings on): of seeds 1 to 28 five, four of them over a bridge; Goosemere none of 12, Bearbridge 3 of 12 (one over a bridge), Owlscar 2 of 12 (none), Foxhall 1 of 8 (one). Of 9 heists with a bridge let down, 6 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 1 s beside the flight's own search, and up to 2.6 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
+**How many heists have Bat's scene** (2026-12-28, with the crossings on): of seeds 1 to 28 five, four of them over a bridge; and of seeds 1 to 12, Bearbridge 3 (two over a bridge), Owlscar 2 (none), Goosemere 1 and Foxhall 1 (over a bridge, both). Of 11 heists with a bridge let down, 8 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 0.8 s beside the flight's own search, and up to 3.2 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
 
 **Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across; and Fox, with the long shot. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
 
@@ -42,8 +42,8 @@ Coordinator, 2026-12-28, on #276: the long shot's ride down "is the zip line tha
 
 - **Down one that slopes** (`src/ropes/sliding.ts`), for any of the crew: from where one stands at its top, hanging from it by the paws 0.9 m in from the end, the whole body under it; down it as the slope pulls and the air holds back, some 50 km/h at most down a slope of one in three; slowing with the paws as late as will bring one to the end at 2.5 m a second; and off onto where one stands at its foot. `startSliding` begins (none for a rope that does not slope), and `slide` is one tick of it. It gives under the paws, 0.4 m at its middle (`pawsAt`), and `bend` tells the drawing so. A rope ridden down is checked clear for that much more under it (`ropeAcross`).
 - **One after another:** `rideDown(rope, who)` sets each off once the one before is 6 m down it, and never less than 1.4 s after: each goes the same way as the one before, later, so nobody comes onto anybody. Down, each but the last steps aside from the foot (`standsAside`), by turns to its left and right, a little further on for each, and the last stays at the foot.
-- **Who slides one now:** Bat, in his kit, down one he has pulled tight that slopes (*Rope down* at its top); and Fox, Mouse and Dog down the long shot's, after a hit ([LONG_SHOT.md](LONG_SHOT.md)).
+- **Who slides one now:** Bat, in his kit, down one he has pulled tight that slopes (*Rope down* at its top); and Fox, Mouse and Dog down the long shot's after a hit, in its scene and as a heist's way out ([LONG_SHOT.md](LONG_SHOT.md), *In a heist*).
 
 **On the plan at the table** it is drawn as he strung it, from the end that he threw from to the other, and is there still when it is Fox's turn (`till`, `ropeTight`).
 
-**Not there yet:** a heist whose plan leaves a hanging rope and later has somebody climb it; somebody the player walks as climbing one outside the kit; and sliding down the long shot's as a heist's way out.
+**Not there yet:** a heist whose plan leaves a hanging rope and later has somebody climb it; and somebody the player walks as climbing one outside the kit.

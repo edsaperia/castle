@@ -37,9 +37,13 @@ const AWAY: Readonly<Record<CrewName, string>> = {
   fox: 'I go out the way I came.', mouse: 'Mouse leaves by the road, as luggage.', bat: 'Bat has never used a door.', dachshund: 'And Dog, from below.',
 };
 export const awayWords = (who: CrewName): string => AWAY[who];
+/** The same, for those who go down the long shot's rope after a hit (zipLine.ts). */
+export const AWAY_BY_ROPE: Readonly<Partial<Record<CrewName, string>>> = {
+  fox: 'I go down our own rope.', mouse: 'Mouse goes down it after me.', dachshund: 'And Dog, last, under the umbrella.',
+};
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, ANOTHER_WAY, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['crown', 'left'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)]), ...everyLineWrong()];
+export const everyLastLine = (): string[] => [...Object.values(AWAY), ...Object.values(AWAY_BY_ROPE) as string[], ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, ANOTHER_WAY, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['crown', 'left'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)]), ...everyLineWrong()];
 /** Of the crown, by whoever passes it before its time. */
 export const LATER = 'The crown. That one is for last.';
 /** And when the wall is climbed, and the first beat is somebody else's. */

@@ -84,7 +84,15 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   const isClear = isClearIn(level);
   const par = parOf(watch);
   const { start, exit } = watch;
-  let player = placePlayer(start.x, start.y, start.z, yawTowards(start, middleOf(watch.guards)));
+  /** Which way they face as it begins: to the guards. But one who has his dinner stands elsewhere than on his round, maybe behind a wall: then as far along the way as can be seen. */
+  function facesFrom(from: Spot): number {
+    const eye = (at: Spot) => ({ x: at.x, y: at.y + tuning.eyeHeight, z: at.z });
+    const middle = middleOf(watch.guards);
+    if (watch.dinner !== 'fed' || isClear(eye(from), eye(middle))) return yawTowards(from, middle);
+    const ahead = [...watch.straight, exit].filter((at) => Math.hypot(at.x - from.x, at.z - from.z) > metres(1) && isClear(eye(from), eye(at))).at(-1);
+    return yawTowards(from, ahead ?? exit);
+  }
+  let player = placePlayer(start.x, start.y, start.z, facesFrom(start));
   let [time, cost, rounds, left] = [0, 0, watch.begins, 0];
   let minds: Mind[] = watch.guards.map(() => CALM);
   /** How far each has turned from his round to look at something. */
@@ -275,7 +283,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       });
     },
     joins({ x, y, z }) {
-      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
+      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: facesFrom({ x, y, z }) };
     },
   };
 }

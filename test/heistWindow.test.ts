@@ -9,8 +9,8 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer, startsOf } from '../src/heist/fromAnswer';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../src/heist/openingClimb';
-import { findBatsWayIn, isByRope, startsIn, withWayIn } from '../src/heist/batRope';
-import type { BatFlight } from '../src/heist/batFlight';
+import { startsIn, withWayIn } from '../src/heist/batRope';
+import { findBatFlight, type BatFlight } from '../src/heist/batFlight';
 import { LINK_WINDOW, windowFact, windowWords, withLinks } from '../src/heist/links';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';
@@ -20,7 +20,7 @@ import { flatGround } from './helpers/castleChecks';
 
 const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while (!next.done) next = made.next(); return next.value; };
 
-// Seeds whose Bat glides in: in 2 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog.
+// Seeds whose Bat can glide in: in 2 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog.
 describe.each([2, 8, 12])('the window in castle %i of the page’s own wishes', (seed) => {
   let [dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [DressedCastle, Level, NavGraph, Start[], BatFlight, Plan, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle({}, seed), seed, true).plan); });
@@ -32,8 +32,9 @@ describe.each([2, 8, 12])('the window in castle %i of the page’s own wishes', 
     starts = climb ? startsOver(own, climb, graph) : own;
   });
   beforeAll(() => {
-    const found = run(findBatsWayIn({ dressed, level }, graph, starts, dressed.plan.seed));
-    if (!found || isByRope(found)) throw new Error(`castle ${seed} has no flight in`);
+    // His glide, whether or not he has a way over the roofs as well: in castle 2 he goes by that.
+    const found = run(findBatFlight({ dressed, level }, graph, starts.find(({ who }) => who === 'bat'), dressed.plan.seed));
+    if (!found) throw new Error(`castle ${seed} has no flight in`);
     flight = found;
   });
   beforeAll(() => { plan = withWayIn(planFromAnswer(dressed, graph, level, startsIn(starts, flight, graph), 'bat', false)!.plan, flight); });

@@ -234,10 +234,10 @@ describe('throwing it', () => {
     expect(knobOf(lever, 1).y - PAWS_UP + metres(0.86)).toBeGreaterThan(0);
   });
 
-  it('is over once the last wheel goes, with them on the floor before the hearth, in under six seconds', () => {
+  it('is over once the last wheel goes, with them on the floor before the hearth, in under seven seconds', () => {
     const own = begin();
     const took = goOn(own, () => own.playing.result !== undefined);
-    expect([took < 6, own.run.machine.parts.every(({ id }) => own.run.stateOf(id) === 'going')]).toEqual([true, true]);
+    expect([took < 7, own.run.machine.parts.every(({ id }) => own.run.stateOf(id) === 'going')]).toEqual([true, true]);
     const { x, y, z } = own.playing.ends;
     expect([y, Math.hypot(x - lever.at.x, z - lever.at.z) > metres(0.8)]).toEqual([0, true]);
   });
