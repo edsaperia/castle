@@ -55,5 +55,8 @@ export function asksForCell(search: string): boolean {
   return name === 'snatch' || name === 'over' || name === 'fit' && new URLSearchParams(search).has('cell');
 }
 
+/** Whether the crown on its hook is asked for: the steady paw, in a castle whose vault is the family's (#407), which only one built round a heist has (`?castle=foxhall&minigame=paw`). */
+export const asksForCrown = (search: string, { strongroom }: { readonly strongroom?: string }): boolean => strongroom === 'family' && askedFor(search)?.name === 'paw';
+
 /** Whether the lock's rules are asked for on the long shot's pieces instead (`?minigame=fit&crossbow`, #276): Mouse puts the great crossbow together. */
 export const asksForCrossbow = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('crossbow');

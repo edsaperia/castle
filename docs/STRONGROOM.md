@@ -2,7 +2,7 @@
 
 A vault in the last three castles, behind a great door that nobody opens alone ([issue #407](https://github.com/edsaperia/castle/issues/407)). In the code it is the **strongroom**, for a `vault` there is a ribbed ceiling; a player reads *vault*.
 
-**As it is now:** the room, its door, and Owlscar's way to open it. The heist does not go there yet.
+**As it is now:** the room, its door, Owlscar's way to open it, and the crown inside Foxhall's. The heist does not go there yet.
 
 ## The room
 
@@ -22,6 +22,14 @@ It has no window, no fire and no mousehole, and nobody breaks through its walls.
 - **It is the castle's own.** `castle.strongroom` has it, and it is solid while it is shut, before a heist and after it and in *Only walk*.
 - **What opens it** is a line in `OPENS`, asked in every picture: whether the door is to stand open now. When that ends it shuts again, but on nobody who is in the doorway.
 - **Once somebody has been in** it stands open for good (`isEntered`), until the heist begins again (`put(false)`).
+
+## Foxhall's
+
+Its opener is `family`: all four of the crew are to open it, Bat with the key, Mouse at the lock, Dog hauling the wheel on the door, and Fox goes in. **So far there is what is inside:** the crown on its hook, over a sleeping cousin, which is the steady paw ([MINIGAMES.md](MINIGAMES.md)). Nothing opens the door yet but beginning that by itself.
+
+- **His wall** (`src/castle/crownHook.ts`): the one furthest from the door with 1.6 m for his table and 2.75 m of floor before it. It is chosen from the plan, before the room is furnished, so that the chests stand elsewhere: all 17 of the different castles of seeds 3 to 23 have one, where only 12 had when it was looked for afterwards.
+- **Never a sunken room** (`findStrongroom`): that has a ledge along its walls, where the table would be.
+- **`standIn` is not where the crown is.** The two other castles' prizes are on a stand there; Foxhall's hangs at `crownHookIn`.
 
 ## Another castle's
 

@@ -64,7 +64,7 @@ import { createOpening, overTheWall } from './tavern/opening';
 import { planTableOf } from './tavern/files';
 import { tableAt } from './tavern/tables';
 import { climbing } from './minigames/climb/onPage';
-import { asksForCell } from './minigames/names';
+import { asksForCell, asksForCrown } from './minigames/names';
 import { createClub } from './minigames/bonk/view';
 import { createGlobes, globesInPlay, globesOf, setGlobesInPlay } from './clatter/globes';
 import { createClatterPlay } from './clatter/play';
@@ -515,7 +515,7 @@ async function build(seed: number) {
   // What is not asked for is left to the seed.
   const recipe = settle(wanted, seed);
   const isHeist = heistMode.isOn();
-  const isRoundHeist = isHeist || asksForCell(location.search);
+  const isRoundHeist = isHeist || asksForCell(location.search) || asksForCrown(location.search, recipe);
   const own = ++latest;
   seedNow = seed;
   const began = performance.now();

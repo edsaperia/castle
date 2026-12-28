@@ -63,6 +63,8 @@ const middleOf = ([[ax, ay], [bx, by]]: readonly [Point, Point]): Point => [(ax 
 export const OPENS: Readonly<Record<StrongroomOpener, (castle: { readonly dressed: DressedCastle }) => boolean>> = {
   // For as long as the star clock strikes: until a little after its last stroke, for they are 1.9 s apart.
   clock: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.name === 'star clock' && [CLOCK_BELLS.hour, ...CLOCK_BELLS.quarters].some((bell) => run.rungAgo(bell) < STRIKES)),
+  // Nothing yet: it is to be Mouse's lock with Bat's key, and then Dog's haul on the wheel (#407). The crown tried by itself has it open already (src/minigames/paw/).
+  family: () => false,
 };
 const STRIKES = 2.6;
 

@@ -628,7 +628,7 @@ def taking(t, h):
     kick = .02 * math.sin(t * 60) * max(hop, 0)
     a.foot('L', .068, -.022 + .075 * max(hop, 0) + kick, off * .92, 26 * k.lean + 22 * max(hop, 0), 12).foot('R', .064, .020 + .070 * max(hop, 0) - kick, off * .92, 28 * k.lean + 22 * max(hop, 0), 10)
     a.level_head((-4 * k.lean * high + 17 * k.up + 4 * sniff, 7 * k.look, 0), .9)
-    a.take(k, (.045, -.165, .395 + F.LIFT), (.080, -m(.31), m(h + .062)), HELD, rest_d=((-.6, -.3, .7), (-.3, .8, 0)), held_d=((-.25, -1, .30), (-1, .10, .25)))
+    a.take(k, (.045, -.165, .395 + F.LIFT), (.080, -m(.31), m(h + .042)), HELD, rest_d=((-.6, -.3, .7), (-.3, .8, 0)), held_d=((-.25, -1, .30), (-1, .10, .25)))
     a.curl(.2 + .4 * k.grip)
     a.ears(-6 * k.lean + 6 * k.up + 5 * sniff, 3)
     pricked(a, k.lean)

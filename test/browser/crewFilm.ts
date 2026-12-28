@@ -7,7 +7,9 @@ import { createRequire } from 'node:module';
 import { createServer } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [out, who = 'fox', turn = '3.64', frames = '8', ...poses] = process.argv.slice(2);
+const [out, asked = 'fox', turn = '3.64', frames = '8', ...poses] = process.argv.slice(2);
+// `fox5` is the fox in its fifth outfit.
+const [, who, outfit] = /^([a-z]*)([1-5]?)$/.exec(asked)!;
 const films = poses.map((asked) => {
   const [name, times = ''] = asked.split('@');
   const [from, step] = times.split('/').map(Number);
@@ -20,7 +22,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
 page.on('pageerror', (error: Error) => console.log('error', error.message));
 page.on('console', (said: { type(): string; text(): string }) => { if (said.type() !== 'debug' && !said.text().includes('GPU stall')) console.log(said.type(), said.text()); });
-await page.goto(`${server.resolvedUrls!.local[0]}crew.html#who=${who}`);
+await page.goto(`${server.resolvedUrls!.local[0]}crew.html#who=${who}${outfit && `&outfit=${outfit}`}`);
 await page.waitForFunction(() => document.documentElement.dataset.models === 'here', null, { timeout: 60_000 });
 // The painted cloth is read by the browser in its own time.
 await page.waitForTimeout(500);

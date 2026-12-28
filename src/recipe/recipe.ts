@@ -63,7 +63,7 @@ export type LootChoice = 'chance' | 'everyRound';
 export const HOARDS = ['mixed', 'mousehold', 'belfry-crag', 'houndsmoor', 'goosemere', 'bearbridge', 'owlscar', 'foxhall'] as const;
 export type Hoard = (typeof HOARDS)[number];
 /** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
-export const STRONGROOM_OPENERS = ['clock'] as const;
+export const STRONGROOM_OPENERS = ['clock', 'family'] as const;
 export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
 export type StrongroomChoice = 'none' | StrongroomOpener;
 
@@ -154,7 +154,7 @@ export interface CastleRecipe {
   machine: MachineChoice;
   /** Where those whose castle it is are for the length of a heist (docs/HEIST.md, *Who is at home*). The plan is the same whatever it is. */
   household: HouseholdChoice;
-  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
+  /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes, or all four of the crew, where it is the fox's own family's. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
   strongroom: StrongroomChoice;
 }
 
