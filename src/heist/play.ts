@@ -11,7 +11,7 @@ import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
 import { kindOf } from './beats';
 import { atTheGate, startClock, tick, type Clock } from './clock';
-import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, takenOn, warningBetween, type Countdown } from './countdown';
+import { beginScene, loseTime, runDown, sceneSeconds, startCountdown, takenOn, warningBetween, type Countdown, sceneStart } from './countdown';
 import { createHeistHud } from './hud';
 import { heistInPlay, setHeistInPlay, type DoorInPlay, type ThingToTake } from './live';
 import type { ShutWay } from '../castle/shutWays';
@@ -1096,8 +1096,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const moved = (one: number) => (one >= i ? one + 1 : one);
     slips.putIn(i);
     standing = new Map([...standing].map(([one, own]) => [moved(one), own]));
-    // Both scenes have their time already: the one broken off had it as it began, and this one has only half of its own.
-    countdown = { ...countdown, scenes: [...countdown.scenes, i, i + 1] };
+    // Both scenes have their time already, whoever played the one before: the one broken off had it as it began, and this one has only half of its own.
+    countdown = { ...countdown, scenes: [...countdown.scenes, sceneStart(plan, i), i + 1] };
     give(Math.max(springSeconds(beat), leastFor(beat) - Math.floor(countdown.left)));
     [game, guiding, arrived] = [undefined, undefined, undefined];
     // The keys that shut them in are on their hook again, whoever had them before.
