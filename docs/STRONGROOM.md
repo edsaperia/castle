@@ -54,6 +54,7 @@ Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`sr
 - **The offer before it** is by its name (`vaultNext` in `rounds.ts`): *We leave now with the astrolabe, or we try the vault for the orrery.* On its button and on the plan: *Try the vault*.
 - **At the table** it is the last thing told before the time there is: *The vault is last. It will open when the clock strikes twelve, and shut when it stops.*
 - **What is said of it** is in `src/heist/vaultWords.ts`, by what opens it.
+- **It is seen as one comes to it:** the camera leans over the shoulder within 8 m of it, in any castle's room for its great prize (`src/heist/beforePrize.ts`), by the same lean as for what can fall ([CLATTER.md](CLATTER.md)). Straight behind, Bat's head hid the orrery all the way there.
 
 **Owlscar's** (`src/heist/vault.ts`): Mouse sets the star clock going with her cogs, as the lift needs too, and the door's `by` is that scene. In the last scene the clock is put on to strike twelve (`strikeTwelveIn`) some 7 s after they would be there at a walk, once anything that is to be played on the way is over. The strokes are heard all over the castle (`strongroomEars`), and the door stands open for as long as they last, some 21 s. Whoever misses it has the next quarter 18 s later, and the ones after that, which are shorter; nobody is stuck. If the clock was left standing, it has been seen to since.
 

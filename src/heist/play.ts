@@ -54,6 +54,7 @@ import { goingUp, WAITER_TRY } from './waiterScene';
 import { cooksNow, hatchOf, isDinnerUp, keepDown } from './dinner';
 import { machinesInPlay } from '../machines/live';
 import { MOUSE_DOOR_TRY } from './mouseDoor';
+import { isBeforePrize } from './beforePrize';
 import { VAULT_TRY, vaultOf } from './vault';
 import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
@@ -216,6 +217,8 @@ export interface HeistPlay {
   /** Seconds left of the scramble out of a plan that is blown, while there is one; and whether the castle's bell is struck now. */
   readonly scramble: number | undefined;
   readonly tolls: number;
+  /** Whether whoever is played walks up to the great prize that their beat is for: the camera leans to show it. */
+  isBeforePrize(player: Player): boolean;
   /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
   readonly story: { ending: string; headline: string; carried: readonly ThingKind[]; deeds: readonly string[]; left: number; /** Whether whoever was locked up here is out. Undefined where nobody was. */ freed?: boolean; /** Nobody got home: it was only thought of, and not tried. */ isBlown?: boolean } | undefined;
   /** Once it is over, for the escapes: which end it was, and how each of the crew got out, from where, with what. */
@@ -1593,6 +1596,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get isBlown() { return heist.leaving?.isBlown === true; },
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },
     get tolls() { return heist.tolls; },
+    isBeforePrize: (player) => heist.clock.state === 'running' && !heist.leaving && !!heist.castle && isBeforePrize(heist.plan?.beats[heist.clock.beat], player, heist.castle.level),
     get end() {
       if (!heist.plan || heist.clock.state !== 'done') return undefined;
       const rounds = heist.leaving?.rounds ?? new Set(heist.plan.beats.map(roundOf)).size;
