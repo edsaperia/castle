@@ -1,12 +1,12 @@
 // The guard who waits for his dinner in a hall that a dumb waiter comes up to (docs/HEIST.md, *The plan's parts, linked*): he
 // goes to and fro between the hatch and the room, and is to be got past. Once somebody in the kitchen has set the machine
-// going, dinner comes up, and he stands with his back to the room and eats. Plain data.
+// going, dinner comes up, and he stands with his back to their way and eats. Plain data.
 import type { DressedCastle } from '../castle/dressCastle';
-import { yawTowards } from '../guards/senses';
+import { turnBetween, yawTowards } from '../guards/senses';
 import { metres } from '../scale';
 import type { Machine, Part } from '../machines/machine';
 import type { GuardRound, Post, Spot } from '../minigames/evade/round';
-import { WATCHING } from '../minigames/evade/measures';
+import { EVADE, WATCHING } from '../minigames/evade/measures';
 import type { Watch } from '../minigames/evade/place';
 import type { Round } from '../minigames/frame';
 import { parOf } from '../minigames/evade/evade';
@@ -35,6 +35,9 @@ const EATS = 1800;
 const AT_HATCH = 1.55;
 /** And as he eats, right up at it, with room to go by behind him. */
 const EATS_AT = 1.22;
+/** So far to one side of it he turns, in radians, as far as he can be; and so much is kept between what he sees and the way by. */
+const ASIDE = [1.5, -1.5, 1.2, -1.2, 0.9, -0.9, 0.6, -0.6] as const;
+const SPARE = 0.15;
 /** From there he goes so far into the room, in metres, and so many radians to a side. */
 const [FAR, TURNS] = [[3, 2.2, 4.2], [0, 0.5, -0.5, 1, -1]] as const;
 
@@ -75,11 +78,16 @@ export function hungryRounds(hatch: Hatch, round: Round, { from, to }: Pick<Thro
   })))];
 }
 
-/** The same scene once dinner is up: he stands at the hatch, his back to the room, for as long as it lasts, and hears nothing but himself. */
+/** The same scene once dinner is up: he stands at the hatch, his back to their way through, for as long as it lasts, and hears nothing but himself. */
 export function fedWatch(watch: Watch, hatch: Hatch): Watch {
   // A round has two ends: he never comes to leave the first for the other, which is hardly a step away.
   const own = before(hatch, 0, EATS_AT);
-  const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw: yawTowards(own, hatch.part.at), stands: EATS };
+  const facing = yawTowards(own, hatch.part.at);
+  // Turned to one side, so that it is seen that he eats, and what; but never so that he could see whoever goes by, however he turns his head.
+  const sees = WATCHING[watch.round].halfAngle + EVADE.headTurn + SPARE;
+  const isBlind = (yaw: number) => watch.straight.every((spot) => Math.hypot(spot.x - own.x, spot.z - own.z) > WATCHING[watch.round].reach + metres(1) || Math.abs(turnBetween(yaw, yawTowards(own, spot))) > sees);
+  const yaw = facing + (ASIDE.find((turn) => isBlind(facing + turn)) ?? 0);
+  const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw, stands: EATS };
   const beside: Post = { ...at, x: at.x + 0.01 };
   return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, dinner: 'fed' };
 }

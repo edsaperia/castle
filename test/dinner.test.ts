@@ -25,6 +25,7 @@ import { evading } from '../src/minigames/evade/onPage';
 import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { metres } from '../src/scale';
 import { BODY_RADIUS } from '../src/player/measures';
 import { playEvade } from './helpers/playEvade';
 
@@ -97,6 +98,10 @@ describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinn
   it('has floor beside the hatch, where Mouse climbs out behind him, clear of where he stands', () => {
     const hatch = hatchOf(dressed)!;
     const scene = goingUp(hatch, startMachine(hatch.machine), level, { x: 0, y: 0, z: 0 }, 1);
+    // And in the hall there is room for the camera: never his head and nothing else.
+    for (let t = 0; t < 20 && scene.doing !== 'looks'; t += 1 / 30) scene.tick(1 / 30, NOTHING_ASKED);
+    const [eye, he] = [scene.camera(0), scene.others[0]];
+    expect(Math.hypot(eye.x - he.x, eye.z - he.z)).toBeGreaterThan(metres(1.6));
     const { x, y, z } = scene.ends;
     expect(level.nearest(x, z, y + 0.15, y + 0.8, BODY_RADIUS)).toBeUndefined();
     expect(level.surfaceBelow(x, z, y + 0.2, y - 0.2)).toBeCloseTo(hatch.part.at.y, 1);
