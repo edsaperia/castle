@@ -1,19 +1,17 @@
 // A room where Dog has a stop, and Fox looks down into it from a gallery (docs/CRITICAL_ROUTE.md, *Crossings*).
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
-import { planFromAnswer } from '../src/heist/fromAnswer';
-import type { Plan } from '../src/heist/plan';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { firstCastleInHooks } from './helpers/firstCastle';
+import { toldIn, type ToldCastle } from './helpers/heistCastles';
 
 const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, crossings: 1, overlooks }, seed);
-const askOf = (seed: number, overlooks: number) => heistRecipe(recipeOf('bearbridge', seed, overlooks), seed).criticalRoute!;
+// Without its mill, which has a stop of Dog's of its own, so that fewer of its crossings are hers.
+const askOf = (seed: number, overlooks: number) => heistRecipe({ ...recipeOf('bearbridge', seed, overlooks), machine: 'none' }, seed).criticalRoute!;
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 describe('a heist that asks for Fox to look down into Dog’s room', () => {
@@ -44,14 +42,8 @@ const isOverlooked = ({ critical }: FloorPlan) => critical!.places?.some((place)
   && critical!.stops.some((stop) => stop.given && stop.asked.who === place.asked.overlookedBy && place.offers.overlookedFrom.includes(stop.room))) === true;
 
 describe.each(['goosemere', 'bearbridge', 'owlscar'])('a room that Fox looks down into, in the first castle of %s that has one', (id) => {
-  let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  // Without its mill, which has a stop of Dog's of its own.
-  firstCastleInHooks(id, { crossings: 1, overlooks: 1, machine: 'none' }, isOverlooked, (plan) => { made = plan; });
-  beforeAll(() => { dressed = dressCastle(made); }, 60_000);
-  beforeAll(() => {
-    graph = buildNavGraph(dressed.storeys);
-    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
-  }, 60_000);
+  let { made, dressed, graph, plan } = {} as ToldCastle;
+  firstCastleInHooks({ what: 'a room that Fox looks down into', id, wish: { crossings: 1, overlooks: 1, machine: 'none' }, has: (planned) => (isOverlooked(planned.plan) ? toldIn(planned, ({ places }) => places!.some(({ overlooked }) => overlooked)) : undefined) }, (found) => { ({ made, dressed, graph, plan } = found); });
   const place = () => plan.places!.find(({ overlooked }) => overlooked)!;
 
   it('is two storeys high, and has a gallery with a door from a room of Fox’s a floor above', () => {
