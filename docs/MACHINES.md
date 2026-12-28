@@ -112,15 +112,27 @@ Owlscar has it, up the open middle of its stairwell: *weight → far wheel → w
 
 - **Where** (`liftPlace.ts`, from the plan alone): one gets in on the bottom floor, on the side away from the first steps, and out by a deck laid beside the topmost landing. The stairs, the lamps and the machine all read it there. No chandelier hangs in such a stairwell: it has torches in its place.
 - **At most 0.2 m a picture,** so that on a page that stutters nobody is left standing under a floor that went too far at once.
-- **Out of order,** it stands where it is: `run.fail('wheel', 'jammed')`, and `mend`. No puzzle does that yet.
-- **The heist's ways do not go by it.** Whoever finds it can ride it, and it saves the stairs.
+- **Out of order,** it stands where it is: `run.fail('wheel', 'jammed')`, and `mend`.
+- **The star clock turns its wheel** (`isDriven`): while that stands, so does the lift.
 - In 20 of 20 heists' Owlscars.
+
+### The lift found stuck
+
+In a heist the star clock has stopped, and the lift stands at its head and comes to nobody. Mouse sets it going, and it comes down for whoever is next: that is the link (`src/heist/liftLink.ts`).
+
+- **The ask** (`stairwellFor`, `writeAsk.ts`): with a lift, the way up the stairwell is Dog's, or else Fox's, never Mouse's, and does not begin a round.
+- **Mouse's scene** (a beat of the kind `mend`) is put in before that one, between two scenes of others where there is such a place (`comesBefore`). It begins no more than 40 m from the clock (`endOfWay`), for a long walk with nothing on it is dull; where she goes on from a scene of her own she walks all of it, by the shortest stair. On the deck she plays the clockwork, round 3, on the clock's own shelf. Then the picture goes to the lift as it sinks (`callLift`).
+- **The clock strikes** as whoever it was sent for comes up.
+- **For whoever rides,** the plan's way is still by the stairs, for the graph knows no lift. The words send them to it once it goes (`lineAtLift`), and the guide picks up the way at the top.
+- **Left undone,** the lift stays where it is, and there are the stairs. Nobody guards those yet.
+- **How often:** 18 of heists 1 to 20. In the other two, which are one castle, the rider's own room had nothing to tell it by, and so the lift goes as ever. It costs the plan some 30 ms.
 
 ## The star clock (`star clock`)
 
-At the head of the lift, on the wall that is best seen from it, and it comes with the lift. Any castle with a stairwell can ask for it by itself.
+At the head of the lift, on the wall of the deck there, which is kept free of windows, torches and paintings for it (`isAtLiftHead`); and it comes with the lift. Any castle with a stairwell can ask for it by itself, and then it hangs on the wall that is best seen.
 
 - **It is the tower clock again, small:** *weight → drum → great wheel → second wheel → crown wheel → pendulum*, and from the second wheel the *hands*, with the shapes that the tower's has. New is only the plate of stars in its dial, which goes round once in twelve hours.
+- **Beside a lift it has Mouse's train** on a shelf under it, as the tower's has on its frame, and from there shafts go up and across to the lift's wheel. The hands go by that train too.
 - **It strikes as the tower's does,** by the same rule (`strikes`), on three small bells like the kitchen's dinner bell: they swing as that does, and hide only a noise made within 10 m.
 - The scenes past the guards and the toll of a blown heist go by a clock that all the castle hears, which is the tower's (`clockAmong`).
 - In 20 of 20 heists' Owlscars.
@@ -156,6 +168,8 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/machines.test.ts`: what is refused; a change that runs along a machine part by part, and back; the same on a slow phone; and that a castle which asks for none has none.
 
 `test/clock.test.ts`: what is struck and when, heard and hidden; and in eight castles, that the clock is whole and goes, its teeth meet, its shafts stay inside the tower and clear of the beams, and its face is on a clear wall with no window behind.
+
+`test/liftLink.test.ts`: who is asked to go up the lift's stairwell, at 200 seeds; and in five castles, Mouse's scene and all that moves one later for it, that the lift comes to nobody until she has been, comes down then and takes them up, and is still stuck if she leaves it.
 
 `test/clockTrain.test.ts`: that Mouse is in the tower in the first round at 200 seeds; and in five castles, that its train is hers to mend once, before anybody goes past the guards, that the clock stands still from the heist's start until she has, and that it strikes then.
 

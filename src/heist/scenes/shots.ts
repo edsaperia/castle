@@ -136,9 +136,10 @@ const [OF_TWO, TOO_NEAR] = [metres(2.7), metres(1.1)];
  * Two who stand before each other, from wherever both faces are seen best: from the side, one on the left and one on the
  * right, as low and as far off as the room lets it. Somebody else's cell may be at the end of a passage no wider than
  * its door, so it may have to look down on them. `better` is the side of them with nothing in the way that `level` does
- * not know of, as an open door. It moves in on them a little, and round.
+ * not know of, as an open door; and `cell`, a place just within the cell that `other` came out of, for whoever looks from
+ * in there sees them between bars. It moves in on them a little, and round.
  */
-export function shotOfTwo(level: Level, one: Subject, other: Subject, better: readonly [x: number, z: number]): Shot {
+export function shotOfTwo(level: Level, one: Subject, other: Subject, better: readonly [x: number, z: number], cell?: { readonly x: number; readonly z: number }): Shot {
   const [a, b] = [faceOf(one), faceOf(other)];
   const about = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - metres(0.12), z: (a.z + b.z) / 2 };
   const across = Math.atan2(-(b.x - a.x), -(b.z - a.z));
@@ -147,6 +148,8 @@ export function shotOfTwo(level: Level, one: Subject, other: Subject, better: re
     const long = Math.hypot(dx, dy, dz);
     return !level.cast || (level.cast(from.x, from.y, from.z, dx / long, dy / long, dz / long, long)?.distance ?? long) > long - metres(0.1);
   };
+  /** How far out from the cell a place is, the way that `other` came. */
+  const out = (at: { x: number; z: number }) => (cell ? (at.x - cell.x) * (a.x - b.x) + (at.z - cell.z) * (a.z - b.z) : 1);
   // A little from the shorter one's side: from the other, the taller one hides them as they hug.
   const shorter = Math.sign(FACE[one.who] - FACE[other.who]);
   let best = { round: across + Math.PI / 2, high: 0.2 };
@@ -159,7 +162,7 @@ export function shotOfTwo(level: Level, one: Subject, other: Subject, better: re
       const far = Math.min(...views.map(({ free }) => free));
       const { at } = views[1];
       const isSeen = (face: Spot) => views.every((view) => sees(view.at, face));
-      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.45 * shorter * Math.cos(round - across) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 2) - (isSeen(b) ? 0 : 2) - (far < TOO_NEAR ? 1.5 : 0);
+      const worth = far / OF_TWO + 1.6 * Math.abs(Math.sin(round - across)) + 0.45 * shorter * Math.cos(round - across) + 0.5 * Math.sign(better[0] * (at.x - about.x) + better[1] * (at.z - about.z)) - 0.7 * high - (isSeen(a) ? 0 : 2) - (isSeen(b) ? 0 : 2) - (far < TOO_NEAR ? 1.5 : 0) - (views.every((view) => out(view.at) > 0) ? 0 : 3);
       if (worth > most) [best, most] = [{ round, high }, worth];
     }
   }

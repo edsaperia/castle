@@ -10,12 +10,13 @@ import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
-import { withLinks } from './heist/links';
+import { withLift } from './heist/liftLink';
+import { withDarkLink, withLinks } from './heist/links';
 import { withScenes } from './heist/watches';
 import { findBatsWayIn, isByRope, startsIn, withWayIn } from './heist/batRope';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './heist/openingClimb';
 import { markHeist } from './heist/mode';
-import { called, floorName, marksOf, nameRooms } from './heist/places';
+import { called, clearOf, floorName, marksOf, nameRooms } from './heist/places';
 import { linesAlong } from './heist/guide';
 import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
@@ -54,8 +55,9 @@ function show(seed: number) {
     const told = withWayIn(walked, flight.value);
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors);
-    const plan = withScenes(linked, dressed, level, names, graph);
+    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors, clearOf(dressed));
+    const lifted = withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level);
+    const plan = withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps);
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);
