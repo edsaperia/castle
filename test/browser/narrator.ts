@@ -134,9 +134,12 @@ try {
   assert.ok(plans.length >= 2);
   assert.ok(said.some((line) => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test(line)), `nobody but Fox: ${JSON.stringify(said)}`);
   // The offer is said without its sums.
-  for (const words of plans) assert.ok(said.includes(words) || (words.startsWith('We leave now') && said.some((line) => line.startsWith('We leave now, or we go deeper'))), `not said: “${words}”, but ${JSON.stringify(said)}`);
+  // New words come before their recordings (`npm run test:recorded`): those are shown, and not said.
+  const toRecord = await page.evaluate((plans: string[]) => plans.filter((words) => !words.startsWith('We leave now') && !(window as any).castleChecks.narrator.voice.has(words)), plans) as string[];
+  for (const words of plans.filter((words) => !toRecord.includes(words))) assert.ok(said.includes(words) || (words.startsWith('We leave now') && said.some((line) => line.startsWith('We leave now, or we go deeper'))), `not said: “${words}”, but ${JSON.stringify(said)}`);
   assert.ok(!plans.includes(said.at(-1)!) && !said.at(-1)!.startsWith('We leave now'), `nothing after the plan: ${JSON.stringify(said)}`);
-  assert.deepEqual(await checks('checks.narrator.voice.unsaid'), []);
+  assert.deepEqual((await checks<string[]>('checks.narrator.voice.unsaid')).filter((words) => !toRecord.includes(words)), []);
+  if (toRecord.length) console.log(`    still to be recorded: ${toRecord.join(' ')}`);
   step(`two scenes, with the plan between them: ${said.map((line) => `“${line}”`).join(' ')}`);
   // One of the crew cries out in their own voice, when a guard has them.
   await until('!(checks.narrator.isTelling && checks.narrator.voice.isSpeaking)');
