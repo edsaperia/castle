@@ -50,6 +50,20 @@ const AMPLE: readonly Shape[] = [rect(2, 3), rect(3, 2)];
 const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
   chapel: [...APSED, ...LONG], 'great hall': [rect(3, 4), rect(4, 3), rect(3, 3), ...LONG], 'bath room': [rect(2, 2), rect(2, 3), rect(3, 2)],
 };
+/**
+ * In a castle of grand rooms (`roomSizes: 'grand'`), the rooms of state that its stops are first tried in, larger than any
+ * other castle's: a great hall, a long gallery for the portraits, a library, the best bedchamber. Where there is no space,
+ * they are the same as anywhere else.
+ */
+const GRAND_STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
+  'great hall': [rect(4, 5), rect(5, 4), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)],
+  'portrait gallery': [rect(2, 6), rect(6, 2), rect(2, 5), rect(5, 2)],
+  library: [rect(3, 4), rect(4, 3)],
+  'best bedchamber': [rect(3, 3)],
+  'guard room': [rect(3, 3)],
+  'games room': [rect(3, 3), rect(2, 4), rect(4, 2)],
+  study: [rect(3, 3), rect(2, 4), rect(4, 2)],
+};
 /** The rooms that are a castle's grand feature, the largest first, and the most storeys that each rises. */
 const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: number }>> = {
   'great hall': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)], high: 3 },
@@ -732,7 +746,11 @@ export class LayoutMaker {
     const hall = below && below.floorsHigh > 1 ? new Set(below.cells) : null;
     const isBeside = (cells: readonly number[]) => hall !== null && cells.reduce((sum, cell) => sum + lattice.neighbours[cell].filter((n) => hall.has(n)).length, 0) >= 2;
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
-    const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
+    // A grand castle's rooms of state are larger than any other's, and no smaller than the largest of those until it is
+    // cramped; then they are as large as any other's are at first.
+    const grand = this.request.grand.roomSizes === 'grand' ? GRAND_STOP_SHAPES[purpose] : undefined;
+    const usual = grand ? shapes.filter(({ cells }) => cells.length >= Math.max(...shapes.map((one) => one.cells.length))) : shapes;
+    const wanted = this.request.cramped ? (grand ? shapes : shapes.slice(Math.floor(shapes.length / 2))) : [...(grand ?? []), ...usual];
     // Where two of the crew cross, whole squares, as many as were asked for: else a room like that of any other stop.
     const squares = this.crossings.get(place);
     const crossing: readonly Shape[] = squares ? [rect(...squares), ...(squares[0] === squares[1] ? [] : [rect(squares[1], squares[0])])] : [];

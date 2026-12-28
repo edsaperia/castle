@@ -258,7 +258,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const onWall = topology.crew?.find(({ isOverWall }) => isOverWall);
     const fromWall = onWall && new Set(topology.paths[onWall.path].slice(1, -1));
     const fillWhole = () => {
-      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, besides: recipe.criticalRoute && recipe.roomSizes === 'grand' ? 'large' as const : recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
       const undo = building.remember();
       for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
         try {
