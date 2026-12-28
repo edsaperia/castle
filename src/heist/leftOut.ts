@@ -4,25 +4,29 @@
 import { begunFrom, isGathered } from './goingOn';
 import { linesAlong, type Guide } from './guide';
 import { kindOf } from './beats';
+import { LINK_KINDS } from './links';
 import { HEIST } from './measures';
-import type { Beat, Plan } from './plan';
+import { endsWith, type Beat, type Plan } from './plan';
 import { relinked, renumbered } from './renumber';
 import { routeTo } from './route';
 import { isEmptyScene } from './sets';
+import { wordsFor } from './words';
 
-/** Whether beat `i` can go: one with nothing in it that nothing else tells of, neither the first of the heist or of a round nor the last of one, and that nobody else goes on from. */
+/** Whether beat `i` can go: one with nothing in it that nothing else tells of, not the first of the heist or of a round, but for the first half of a walk. */
 function canGo(plan: Plan, i: number): boolean {
   const { beats } = plan;
   const beat = beats[i];
-  if (i === 0 || i === beats.length - 1 || !isEmptyScene(beat) || beat.isHalfway || beat.game || beat.water || beat.needs.length || beat.leaves.length) return false;
-  if (isGathered(plan, i) || beats[i + 1].round !== beat.round || plan.set?.pieces.some(({ room }) => room === beat.where.room)) return false;
+  if (i === beats.length - 1 || !isEmptyScene(beat) || beat.game || beat.water || beat.needs.length || beat.leaves.length) return false;
+  // The first half of a walk in two is one walk again with the second, wherever it is in its round.
+  const isHalf = beat.isHalfway && endsWith(plan, i) !== i;
+  // A round keeps its first scene, which goes on from where the last one ended, and so one at least.
+  if (!isHalf && (i === 0 || beat.isHalfway || isGathered(plan, i))) return false;
+  if (plan.set?.pieces.some(({ room }) => room === beat.where.room)) return false;
   // The first half of a walk ends in the second, which has to be there.
-  if (beats.some((one, k) => k < i && one.isHalfway && one.who === beat.who && !beats.slice(k + 1, i).some(({ who }) => who === beat.who))) return false;
+  if (beats.some((one, k) => k < i && one.isHalfway && !isHalf && one.who === beat.who && !beats.slice(k + 1, i).some(({ who }) => who === beat.who))) return false;
   const isTold = [...(plan.doors ?? []), ...(plan.windows ?? []), ...(plan.darks ?? []), ...(plan.rope ? [plan.rope] : [])].some((one) => one.by === i || one.for === i)
     || plan.keys?.some(({ hands }) => hands.some((one) => one.beat === i)) || plan.places?.some(({ by, overlooked }) => overlooked?.beat === i || by.some((one) => one.beat === i)) || beats.some(({ links }) => links?.some((one) => one.beat === i));
-  const end = beat.route.path.at(-1);
-  const next = beats.findIndex(({ who }, k) => k > i && who === beat.who);
-  return !isTold && !beats.some(({ route }, k) => k > i && k !== next && route.path[0] === end);
+  return !isTold;
 }
 
 function without(plan: Plan, i: number, guide: Guide): Plan {
@@ -32,10 +36,30 @@ function without(plan: Plan, i: number, guide: Guide): Plan {
   const moved = (k: number) => (k > i ? k - 1 : k);
   const beats = plan.beats.filter((_, k) => k !== i).map((beat): Beat => (beat.links ? { ...beat, links: relinked(beat.links, moved) } : beat));
   const next = beats.findIndex(({ who }, k) => k >= i && who === gone.who);
-  if (next >= 0 && beats[next].route.path[0] === end) {
-    const beat = begunFrom(graph, beats[next], from);
+  // Whoever comes next goes on from where the last one is, in a new round and where they keep together: that is the one before now.
+  const after = i > 0 ? beats.findIndex(({ kind }, k) => k >= i && !LINK_KINDS.has(kind)) : -1;
+  const follows: (readonly [number, number])[] = after >= 0 && after !== next ? [[after, (isGathered({ beats }, after) ? beats[after - 1] : beats.slice(0, i).reverse().find(({ kind }) => !LINK_KINDS.has(kind)) ?? beats[i - 1]).route.path.at(-1)!]] : [];
+  const begin = (k: number, start: number) => {
+    const beat = begunFrom(graph, beats[k], start);
     const place = names.get(beat.where.room);
-    beats[next] = place ? { ...beat, stages: linesAlong(guide, beat.route, kindOf(beat.kind).act(place, beat.item, beat.friend)).map(({ room, words }) => ({ room, words })) } : beat;
+    if (!place) return void (beats[k] = beat);
+    const act = kindOf(beat.kind).act(place, beat.item, beat.friend);
+    // The way in one sentence, said anew for the way it is now, with what follows it; or, for a link's own scene, as it was.
+    const [was, now] = [beats[k].route, beat.route].map((route) => wordsFor(graph, route, place, act, names));
+    const isOwn = beat.words.startsWith(was.words);
+    beats[k] = {
+      ...beat, words: isOwn ? now.words + beat.words.slice(was.words.length) : beat.words, named: { ...beat.named, rooms: isOwn ? now.named : beat.route.through },
+      stages: linesAlong(guide, beat.route, act).map(({ room, words }) => ({ room, words })),
+    };
+  };
+  for (const [k, start] of [[next, from] as const, ...follows]) if (k >= 0 && beats[k].route.path[0] === end) begin(k, start);
+  // Who begins a later scene further on does so where somebody has walked: if nobody has now, they begin where they are.
+  const isWalked = (by: readonly Beat[], start: number) => by.some(({ route }) => route.path.includes(start));
+  for (let k = i; k < beats.length; k++) {
+    const { who, route: { path: [start] } } = beats[k];
+    if (isWalked(beats.slice(0, k), start) || !isWalked(plan.beats.slice(0, k + 1), start)) continue;
+    const own = beats.slice(0, k).reverse().find((beat) => beat.who === who)?.route.path.at(-1) ?? plan.starts?.find((one) => one.who === who)?.node;
+    if (own !== undefined && own !== start) begin(k, own);
   }
   const waysOut = plan.waysOut?.map((way) => {
     if (way.who !== gone.who || way.route.path[0] !== end) return way;
@@ -47,6 +71,6 @@ function without(plan: Plan, i: number, guide: Guide): Plan {
 
 /** The plan without them. The same plan, if it has none. */
 export function withoutEmpty(plan: Plan, guide: Guide): Plan {
-  for (let i = plan.beats.length - 1; i > 0; i--) if (i < plan.beats.length && canGo(plan, i)) plan = without(plan, i, guide);
+  for (let i = plan.beats.length - 1; i >= 0; i--) if (canGo(plan, i)) plan = without(plan, i, guide);
   return plan;
 }
