@@ -79,7 +79,7 @@ body.minigame-flies #minigame-now {
 }
 
 /* In a heist its clock is there too, left of the cog: the words end before it, on the narrowest of phones as well. */
-body.minigame-flies:has(#heist-countdown:not([hidden])) #minigame-now {
+body.minigame-flies.heist-counts #minigame-now {
   max-width: calc(var(--drawn-wide) - 484px - var(--safe-left) - var(--safe-right));
   font-size: 15px;
 }
@@ -132,7 +132,7 @@ body.minigame-flies #minigame-meter {
 }
 
 /* In a heist its clock is at the right of it, and larger at each beat of its last seconds: on the narrowest of phones there is less left between that and the task. */
-body:has(#heist-countdown:not([hidden])):not(.minigame-flies) #minigame-meter {
+body.heist-counts:not(.minigame-flies) #minigame-meter {
   width: clamp(90px, calc(var(--drawn-wide) - 562px - 2 * var(--safe-right)), 150px);
 }
 

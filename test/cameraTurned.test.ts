@@ -17,21 +17,24 @@ describe.each([0, 1])('the camera behind one who stops along the ways of the hei
   let castle: HeistCastle;
   beforeAll(() => { castle = castles()[nth]; });
 
-  it('has the animal in the picture a second later, but in a tight corner', () => {
+  // Every fourth place of each way, turned each way by a quarter: each way in a hook of its own, for a slow machine.
+  let [stopped, missed] = [0, 0];
+  for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) beforeAll(() => {
     const { graph, level, plan } = castle;
-    // Before the camera looked aside, it was in a third of them that it was not. Every fourth place of each way, turned each way by a quarter.
     const stops = plan.beats.flatMap(({ route }) => pointsOf(graph, route.path, level).filter((_, i) => i % 4 === 1)).slice(0, 16);
-    let [tried, missing] = [0, 0];
-    for (const [x, y, z] of stops) for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    for (const [x, y, z] of stops) {
       const camera = createFollowCamera(level);
       let seen: FollowView | undefined;
       for (let k = 0; k < 75; k++) seen = camera.follow({ x, y: y + EYE_HEIGHT, z, yaw: turn * Math.min(1, k / 15), pitch: 0 }, TICK);
-      tried++;
-      if (seen!.isFirstPerson || (seen!.body ?? 1) < 0.5) missing++;
+      stopped++;
+      if (seen!.isFirstPerson || (seen!.body ?? 1) < 0.5) missed++;
     }
-    console.log(`camera turned, castle ${nth}: ${tried} stops, the animal missing or faint in ${((missing / tried) * 100).toFixed(1)}%`);
-    expect(tried).toBeGreaterThan(50);
-    expect(missing / tried).toBeLessThan(0.15);
+  });
+  it('has the animal in the picture a second later, but in a tight corner', () => {
+    // Before the camera looked aside, it was in a third of them that it was not.
+    console.log(`camera turned, castle ${nth}: ${stopped} stops, the animal missing or faint in ${((missed / stopped) * 100).toFixed(1)}%`);
+    expect(stopped).toBeGreaterThan(50);
+    expect(missed / stopped).toBeLessThan(0.15);
   });
 
   it('has the animal in the picture of one who stands in a doorway and turns to its side, and not only a wall', () => {
