@@ -873,6 +873,8 @@ function walkAndDraw(now: number) {
     const { left, up } = controls.takeLook();
     // While the picture cuts to another of the crew, the controls are let go: nobody walks into a wall in the dark.
     const isCutting = heistPlay.isCutting;
+    // A swipe goes on from what is seen, where the camera looks aside.
+    if (!isCutting && left !== 0 && settings.view === 'third' && !minigames.isPlaying && !scenes.isPlaying) walk.look(follow?.takeAside() ?? 0, 0);
     if (!isCutting) walk.look(left, up);
     const asked = { ...controls.wish(), jump: controls.takeJump() };
     const [{ x: fromX, z: fromZ }, wish] = [walk.player, isCutting || isPause ? { ...asked, right: 0, forward: 0, jump: false } : asked];

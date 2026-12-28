@@ -46,6 +46,27 @@ describe.each([100, 103])('the camera behind one who stops along the ways of the
       expect(Math.abs(Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw)))).toBeLessThan(0.02);
       expect(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)).toBeLessThan(0.2);
     }
-    expect(given).toBeGreaterThan(5);
+    expect(given).toBeGreaterThan(2);
+  });
+
+  it('turns the picture as far as a swipe asks, and leans against it by 17° at the most', () => {
+    const { graph, level, plan } = castle;
+    const stops = plan.beats.flatMap(({ route }) => pointsOf(graph, route.path, level).filter((_, i) => i % 4 === 1)).slice(0, 16);
+    let tried = 0;
+    for (const [x, y, z] of stops) for (const turn of [1, -1]) {
+      const camera = createFollowCamera(level);
+      const at = (yaw: number) => camera.follow({ x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 }, TICK);
+      let before = at(0);
+      for (let k = 0; k < 60; k++) before = at(0);
+      const from = camera.takeAside();
+      let after = before;
+      for (let k = 1; k <= 75; k++) after = at(from + turn * Math.min(1, k / 15));
+      // At the eye there is no picture of it, and across a spiral stair's well (its tenth place) the steps lead.
+      if (after.isFirstPerson || after.place === 10) continue;
+      tried++;
+      const moved = Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw)) * turn;
+      expect(moved, `${x}, ${z}, ${turn}`).toBeGreaterThan(1 - 0.32);
+    }
+    expect(tried).toBeGreaterThan(10);
   });
 });

@@ -149,7 +149,7 @@ export const FOLLOW = {
    * picture, which is 51° wide to each side. It looks straight again once the usual line has `enough`. Tried so
    * often, in seconds, and only once it has been short for `after`, or for `walking` while the player walks on: a pillar passed at a walk swings nothing, nor does anything while another of its places has the room. In the open, only where it would be at the eye.
    */
-  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6, 0.75], tryEvery: 0.08, after: 0.3, walking: 0.9 },
+  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, tryEvery: 0.08, after: 0.3, walking: 0.9 },
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second. */
   swings: { eases: Math.exp(-5), fastest: 2.2 },
   /** There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the animal, who hides nothing but the wall, is drawn whole from so near. */
@@ -337,7 +337,9 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     // The side it is on already first, so that it does not go to and fro.
     const side = Math.sign(aside || rather) || turnedTo;
     if (aside !== rather && roomAt(aside) >= FOLLOW.aside.short) return aside;
-    for (const by of FOLLOW.aside.by) for (const way of [side, -side]) if (roomAt(by * way) >= FOLLOW.aside.room) return by * way;
+    for (const by of FOLLOW.aside.by) if (roomAt(by * side) >= FOLLOW.aside.room) return by * side;
+    // Against a turn hardly at all: a swipe of 60 degrees moved the picture by 17.
+    for (const by of FOLLOW.aside.by) if ((by <= FOLLOW.aside.against || rather !== 0) && roomAt(-by * side) >= FOLLOW.aside.room) return -by * side;
     return rather;
   }
 
