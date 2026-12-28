@@ -924,6 +924,8 @@ function walkAndDraw(now: number) {
     const ownView = opening.view(isThird && !isAiming && !isInMinigame && !isClimbing && !scenes.isPlaying ? rideShot!.view(behind, walk.player, shown, peeps && peepFrom(castle!.level, peeps)) : behind);
     // Into the bat's flight the picture goes from over the castle, where the change has left it, and not from the room before.
     const inCut = !isClimbing && !scenes.isPlaying && heistPlay.cut && !heistPlay.cut.isPlaying ? scenes.over : undefined;
+    // Or the picture after the scenes would begin to come back from a minigame that ended before them.
+    if (scenes.isPlaying) minigames.cutAway();
     const seen = isClimbing ? ownView : scenes.isPlaying ? scenes.view(ownView) : inCut || minigames.view(ownView, seconds);
     seenFrom = seen;
     bodyEye = { ...own, yaw: motion!.facing, pitch: 0 };
