@@ -19,7 +19,7 @@ function played<Found>(search: Generator<void, Found>): { found: Found; longest:
   }
 }
 
-for (const seed of [1, 2, 3, 5, 9]) {
+for (const seed of [2, 3, 4, 5, 9]) {
   describe(`a barge on Dog’s way through the heist’s castle ${seed}`, () => {
     let castle: HeistCastle;
     const places: { room: string; next: string; laid: LaidBarge; par: number }[] = [];
@@ -30,7 +30,7 @@ for (const seed of [1, 2, 3, 5, 9]) {
         const way = [...beat.route.through, beat.where.room];
         way.forEach((room, i) => {
           const { found, longest, took } = played(barge.place(castle, { room, round: (beat.round ?? 1) as Round, seed: seed * 31 + i, beat }));
-          said.push(`${room} r${beat.round} ${took.toFixed(0)} ms (${longest.toFixed(0)}) ${found ? (({ floor, laid, round }) => `${floor.width}x${floor.height} round ${round} way ${floor.door.way} gap ${floor.door.gap.toFixed(2)} through ${floor.door.through} best ${laid.best.length} jars ${laid.start.jars.length}`)(found.laid as LaidBarge) : '-'}`);
+          said.push(`${room} r${beat.round} ${took.toFixed(0)} ms (${longest.toFixed(0)}) ${found ? (({ floor, laid }) => `${floor.width}x${floor.height} ${floor.open.reduce((a, b) => a + b, 0)} tiles  way ${floor.door.way} gap ${floor.door.gap.toFixed(2)} through ${floor.door.through} best ${laid.best.length} jars ${laid.start.jars.length}`)(found.laid as LaidBarge) : '-'}`);
           if (found) places.push({ room, next: way[i + 1], laid: found.laid as LaidBarge, par: found.par });
         });
       }

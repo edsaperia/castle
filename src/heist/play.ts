@@ -20,6 +20,7 @@ import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME, fallen, laden, RIDER, rideFrom, seekRide, type RideSought } from './ride';
 import { beginsAt, placeScenes } from './watches';
+import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { cellPushing } from '../minigames/push/cellsOnPage';
 import { canTakeOff } from '../minigames/snatch/lay';
@@ -32,6 +33,8 @@ import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFli
 import { gliding } from '../minigames/glide/onPage';
 import { findOpeningClimb, OPENING_ROUND, startsOver, type OpeningClimb } from './openingClimb';
 import type { MinigamePlay } from '../minigames/play';
+import { minigameNamed } from '../minigames/minigames';
+import { setStanding, type Standing } from '../minigames/standing';
 import { HARDNESS, paced, type HardnessChoice } from './hardness';
 import { HEIST, planningShare } from './measures';
 import { called, marksOf, nameRooms, type Mark, type NamedRoom } from './places';
@@ -276,6 +279,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let placing: ReturnType<typeof placeScenes> | undefined;
   /** Leaving: Dog's ride down on her way out, being looked for. */
   let seekingRide: RideSought | undefined;
+  let filmingRide: LaidTray['film'] | undefined;
   /** For `?try=`: whether the heist has gone to the beat with the minigame that is asked for, or its castle has no place for it. */
   let gone: 'not yet' | 'there' | 'no place' | 'nowhere' = 'not yet';
   /** As it was made, and as it is played, by how hard it is to be. */
@@ -300,6 +304,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let here: string | undefined;
   /** The beat whose minigame has begun, and whether it is over. */
   let game: { beat: number; isOver: boolean } | undefined;
+  /** What the plan's minigames are played with, by their beats, and what of it is shut now. */
+  let standing = new Map<number, Standing>();
+  let shutNow: readonly ShutWay[] = [];
   /** Where Dog left the things on the castle's own cells, once the push is played; and the ways they shut now. */
   let dogsLeft: CellState | undefined;
   let dogsShut: ShutWay[] = [];
@@ -367,7 +374,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     scramble.stop();
     tolls = false;
     forgetCapture();
-    seekingRide = undefined;
+    [seekingRide, filmingRide] = [undefined, undefined];
     clock = startClock();
     [countdown, isCounting] = [startCountdown(SLACK ?? HARDNESS[hardness.now].inHand), false];
     plan = made && paced(made, HARDNESS[hardness.now].times);
@@ -382,6 +389,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (castle?.dungeon) for (const { friend } of plan?.beats ?? []) if (friend) prisoners.set(friend.who, friend.cell);
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [] });
+    standThings();
     dogsLeft = undefined;
     layDogs();
     toTheStart(isAgain);
@@ -585,6 +593,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // Whoever came to the rescue leaves from there.
     if (taken) taken.home = undefined;
     leaving = { round, rounds: new Set(plan.beats.map(roundOf)).size, isBlown, left: furtherIn(plan, clock.beat - 1).filter((kind) => !held().includes(kind)) };
+    // Whoever has yet to be played with what stands in a way is not to be, and the ways out may go by it.
+    for (const own of standing.values()) own.open();
     const from = whereEach();
     if (playing && end !== undefined) from.set(playing, end);
     const all = leavingBeats(plan, round, playing, { graph, storeys: castle!.dressed.storeys, names, marks }, plan.beats[done]?.hour ?? HEIST.firstHour, from);
@@ -760,9 +770,34 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const given = scene === undefined ? 0 : sceneSeconds(plan, scene);
     // Leaving, the beats still to come are the ways out, which have no minigames.
     plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])) };
+    standThings();
     layDogs(dogsLeft);
     // A scene that has had its time already is given that of a minigame placed in it since.
     if (scene !== undefined) countdown = { ...countdown, left: countdown.left + sceneSeconds(plan, scene) - given };
+  }
+
+  /** Dog's ride keeps so far from what stands on either side, 1.1 m. */
+  const RIDE_WIDE = 0.55;
+  /** What the plan's minigames are played with stands in the castle from now on, as it was laid; but not round somebody who is there already. */
+  function standThings() {
+    standing = new Map();
+    const here = seen && isCounting ? roomOf(seen) : undefined;
+    plan?.beats.forEach(({ game: asked }, i) => {
+      if (!asked?.laid || (clock.state !== 'waiting' && i < clock.beat) || asked.room === here) return;
+      const own = minigameNamed(asked.name)?.stand?.(asked.laid);
+      if (own) standing.set(i, own);
+    });
+    if (castle) setStanding(castle.dressed, [...standing.values()]);
+    shutThings();
+  }
+
+  /** Nobody walks through what stands to be played with, unless it is being played. */
+  function shutThings() {
+    const now = [...standing.values()].flatMap((own) => (own.isPlayed ? [] : own.shut()));
+    if (!castle || (now.length === shutNow.length && now.every((way, i) => way === shutNow[i]))) return;
+    for (const way of shutNow) castle.shut.delete(way);
+    for (const way of now) castle.shut.add(way);
+    shutNow = now;
   }
 
   /** Whether Dog is on her shield, or winding up to it. */
@@ -785,6 +820,16 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** Dog's ride down, once it is found: in her beat out, if that has not been gone too far with. */
   function placeRide(share: number) {
+    if (!seekingRide && !filmingRide) return;
+    // What stands to be played with is no hindrance to it: whatever she would come through is taken away before she does.
+    for (const way of shutNow) castle?.shut.delete(way);
+    seekOn(share);
+    for (const way of shutNow) castle?.shut.add(way);
+  }
+
+  function seekOn(share: number) {
+    // The camera's line down it is worked out while she walks there.
+    if (filmingRide?.work(share)) filmingRide = undefined;
     if (!seekingRide || !plan) return;
     const until = performance.now() + share;
     let now = seekingRide.search.next();
@@ -794,6 +839,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // One who has walked on meanwhile takes it from where they are.
     const found = now.value && i === clock.beat && playing === RIDER && seen ? rideFrom(now.value, seen, roomOf(seen)) : now.value;
     seekingRide = undefined;
+    const laid = found?.laid as LaidTray | undefined;
+    filmingRide = laid?.film;
+    if (laid) for (const own of standing.values()) own.clear?.(({ x, y, z }) => laid.course.points.some((point) => Math.abs(point.y - y) < 0.5 && Math.hypot(point.x - x, point.z - z) < RIDE_WIDE));
     if (found && i >= clock.beat) plan = { ...plan, beats: plan.beats.map((beat, k) => (k === i ? { ...beat, game: laden(found, held()) } : beat)) };
     else if (tried.wants === RIDE_NAME) gone = tried.another() ? 'no place' : 'nowhere';
   }
@@ -830,6 +878,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const { work } = asked;
     const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : work ? (own) => (pushed = cellPushing(own, work, asked.round, NAMES[work.forWho])) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
+      // However it went, the way on is open.
+      standing.get(own.beat)?.open();
       if (isMissed) missed.add(own.beat);
       if (pushed) {
         dogsLeft = pushed.run.state;
@@ -1060,6 +1110,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     gone = 'not yet';
     [seekingRide, graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     setHeistInPlay(undefined);
+    standThings();
     layDogs();
     hud.hide();
     // A castle that was not built round a heist has none: with the switch just turned on, the page is making one that is.
@@ -1379,6 +1430,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (!plan) return;
       placeMore(share);
+      shutThings();
       placeRide(share);
       isCounting = false;
       // To the beat with the minigame that the address asks for, once it is placed; nobody sets out before.

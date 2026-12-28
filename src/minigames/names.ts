@@ -9,7 +9,7 @@ export const NAMED = [
   { name: 'push', label: 'The push', words: 'Dog shifts crates over a store room’s floor, pushing and pulling, until every plate is held down.' },
   { name: 'barge', label: 'The barge', words: 'Dog winds up, lets go, and slides over a polished floor through whatever is in the way, until the barricade is down.' },
   { name: 'topple', label: 'The topple', words: 'Dog turns armour, bookcases and columns to fall one on another, and then rams the first of them.' },
-  { name: 'tug', label: 'The tug', words: 'Dog on one end of a ham, a guard on the other: dig in while he pulls, heave while he rests, and know when to let go.' },
+  { name: 'tug', label: 'The tug', words: 'Dog and a guard on the chain of a portcullis: dig in while he pulls, heave while he rests, and know when to let go.' },
   { name: 'tray', label: 'The tray', words: 'Dog, a shield, the loot, and every stair between her and the way out.' },
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },

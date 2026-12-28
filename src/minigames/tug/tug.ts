@@ -1,5 +1,5 @@
-// Dog's tug played, tick by tick, as plain numbers, so that a script can play it (docs/TUG.md). A ham, with Dog on one end and
-// a guard on the other. Held, the button digs her in and winds her up; let go, she heaves. He rests, shows that he is about
+// Dog's tug played, tick by tick, as plain numbers, so that a script can play it (docs/TUG.md). The chain of a
+// portcullis, with Dog on its end and a guard before her. Held, the button digs her in and winds her up; let go, she heaves. He rests, shows that he is about
 // to pull, and pulls: dug in she hardly moves, and loose she is dragged. So it goes by turns, till he is over the line. Then
 // he pulls with all he has, and she lets go of it.
 import { createRng } from '../../rng';
@@ -12,7 +12,7 @@ export type Phase = 'rests' | 'tells' | 'pulls' | 'rages' | 'heaves all' | 'flie
 
 export interface TugRun {
   readonly round: Round;
-  /** Where the ham is: 0 in the middle, 1 with him over the line, -1 with her at his feet. */
+  /** Where the two of them are: 0 in the middle, 1 with him over the line, -1 with her at his feet. */
   readonly at: number;
   readonly phase: Phase;
   /** How far through that he is, from 0 to 1. */
@@ -53,7 +53,7 @@ export function startTug(round: Round, seed: number): TugRun {
   let mustLetGo = false;
   let flungAt: number | undefined;
   let result: MinigameResult | undefined;
-  /** The ham goes to where it should be smoothly. */
+  /** They go to where they should be smoothly. */
   let goal = 0;
   const happenings: Happening<TugKind>[] = [];
   let number = 0;
