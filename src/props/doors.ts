@@ -1,7 +1,7 @@
 // Leaves of doors and iron gates, and portcullises, each made to fill an arched way (docs/DOORS.md).
 import * as THREE from 'three';
 import {
-  archedWay, DOOR, fitIronGate, fitLeaves, fitMouseDoor, fitPortcullis, fitWicket, MOUSE_DOOR, heightIn, IRON_GATE, LEAF, openLeaf, PORTCULLIS, type ArchedWay,
+  archedWay, DOOR, fitIronGate, fitLeaves, fitMouseDoor, fitPortcullis, fitWicket, MOUSE_DOOR, heightIn, IRON_GATE, LEAF, openLeaf, PORTCULLIS, type ArchedWay, type WicketFit,
 } from '../doorFitting';
 import type { Wall } from '../fitting';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
@@ -18,7 +18,8 @@ export interface DoorLeafOptions {
   hand?: Hand;
   /** A third strap, scrolls on the straps, and rows of studs. */
   isGrand?: boolean;
-  hasWicket?: boolean;
+  /** `open` leaves its hole empty, for a small door that stands open in it (`wicketLeaf`). */
+  hasWicket?: boolean | 'open';
   /** A mouse door at its foot; `open` leaves its hole empty, for a flap that swings (`mouseFlap`). Not with a wicket. */
   mouseDoor?: 'shut' | 'open';
 }
@@ -132,6 +133,34 @@ function handle(leaf: LeafParts, x: number, y: number, z: number, side: 1 | -1 =
 /** The pin that a strap turns on. */
 const pintle = (x: number, y: number) => new THREE.CylinderGeometry(metres(0.018), metres(0.018), metres(0.12), 6).translate(x - metres(0.004), y, metres(0.02));
 
+/** The small door in a big leaf, hinged at `near`: thinner planks a little way back in its frame, two straps and a ring on each side. */
+function wicketOn(leaf: LeafParts, near: number, wicket: WicketFit, way: ArchedWay) {
+  const far = near + wicket.width;
+  const head = archedWay({ width: wicket.width, height: wicket.height });
+  const hold = Math.min(metres(1.05), (heightIn(way, DOOR.gap) - DOOR.gap) * 0.7);
+  const [small, gap] = [2 * Math.round(wicket.width / DOOR.plank / 2), metres(0.012)];
+  planking(leaf, [near + gap, far - gap], small, () => () => wicket.step + gap, (x) => wicket.step + heightIn(head, x - near) - gap, [metres(0.012), FRONT - metres(0.025)], { uneven: 0.4 });
+  const own = FRONT - metres(0.025);
+  const xs = Array.from({ length: 13 }, (_, k) => ((1 - Math.cos((k / 12) * Math.PI)) / 2) * wicket.width);
+  leaf.add('Wrought iron', slab([at(near, wicket.step), at(far, wicket.step), ...reversed(xs).map((x) => at(near + x, wicket.step + heightIn(head, x)))], metres(0.006)).translate(0, 0, metres(0.024)));
+  for (const y of [wicket.step + wicket.height * 0.16, wicket.step + wicket.height * 0.6]) {
+    strap(leaf, near + gap, far - metres(0.12), y, { z: own, size: 0.8, rivets: 3 });
+    leaf.across(near + gap * 2, far - gap * 2, y, 0, metres(0.09), metres(0.024));
+  }
+  handle(leaf, far - metres(0.09), hold, own, 1, 0.85);
+  handle(leaf, far - metres(0.09), hold, 0, -1, 0.85);
+}
+
+/** That small door by itself, its hinge at x = 0, for one that stands open. */
+export function wicketLeaf(library: MaterialLibrary, way: ArchedWay, hand: Hand): THREE.Group | undefined {
+  const fit = fitLeaves(way, 2);
+  const wicket = fit && fitWicket(way, fit);
+  if (!wicket) return undefined;
+  const leaf = new LeafParts(library, hand);
+  wicketOn(leaf, 0, wicket, way);
+  return leaf.build('Small door');
+}
+
 /** The mouse door's own small leaf, hinged at `x`, its foot at `y`: thin planks, two straps and a ring. */
 function flapOn(leaf: LeafParts, x: number, y: number) {
   const { width, height } = MOUSE_DOOR;
@@ -235,16 +264,7 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
       if (mouseDoor === 'shut') flapOn(leaf, near, wicket.step);
       return leaf.build('Door leaf');
     }
-    const [small, gap] = [2 * Math.round(wicket.width / DOOR.plank / 2), metres(0.012)];
-    planking(leaf, [near + gap, far - gap], small, () => () => wicket.step + gap, (x) => overWicket(x) - gap, [metres(0.012), FRONT - metres(0.025)], { uneven: 0.4 });
-    const own = FRONT - metres(0.025);
-    leaf.add('Wrought iron', slab(round(0.0005), metres(0.006)).translate(0, 0, metres(0.024)));
-    for (const y of [wicket.step + wicket.height * 0.16, wicket.step + wicket.height * 0.6]) {
-      strap(leaf, near + gap, far - metres(0.12), y, { z: own, size: 0.8, rivets: 3 });
-      leaf.across(near + gap * 2, far - gap * 2, y, 0, metres(0.09), metres(0.024));
-    }
-    handle(leaf, far - metres(0.09), hold, own, 1, 0.85);
-    handle(leaf, far - metres(0.09), hold, 0, -1, 0.85);
+    if (hasWicket === true) wicketOn(leaf, near, wicket, way);
   }
   return leaf.build('Door leaf');
 }
