@@ -163,34 +163,40 @@ describe('the lever of the great spit, in a heist', () => {
     const [run, levers] = [startMachine(machine), createLevers()];
     // It had been going a while, with the waiter on its way down.
     run.tick(15);
-    expect(levers.come([run], away)).toBeUndefined();
+    expect(levers.come([run], away, true)).toBeUndefined();
     run.tick(8);
     expect([run.faultOf('flue'), going(run), run.movedOf('dumb waiter'), run.movedOf('waiter in the hall')]).toEqual(['shut', ['kitchen fire'], 0, 0]);
-    const found = levers.come([run], by)!;
+    const found = levers.come([run], by, true)!;
     expect([found.run, found.lever.id, run.faultOf('flue'), run.movedOf('lever')]).toEqual([run, 'lever', 'shut', 0]);
     found.throws();
-    expect([levers.come([run], by), run.movedOf('lever')]).toEqual([undefined, 1]);
+    expect([levers.come([run], by, true), run.movedOf('lever')]).toEqual([undefined, 1]);
     run.tick(14);
     expect([run.faultOf('flue'), run.movedOf('waiter in the hall')]).toEqual([undefined, 1]);
   });
 
   it('is not thrown from the floor above, is shut again for another go, and open where there is no heist', () => {
     const [run, levers] = [startMachine(machine), createLevers()];
-    levers.come([run], away);
-    expect(levers.come([run], { ...by, y: 2 })).toBeUndefined();
-    levers.come([run], by)!.throws();
+    levers.come([run], away, true);
+    expect(levers.come([run], { ...by, y: 2 }, true)).toBeUndefined();
+    levers.come([run], by, true)!.throws();
     levers.reset();
-    levers.come([run], away);
+    levers.come([run], away, true);
     expect([run.faultOf('flue'), run.movedOf('lever')]).toEqual(['shut', 0]);
     levers.open();
     expect(run.faultOf('flue')).toBeUndefined();
+  });
+
+  it('is not thrown by somebody who only goes past it, but by whoever goes right up to it', () => {
+    const [run, levers] = [startMachine(machine), createLevers()];
+    expect(levers.come([run], by, false)).toBeUndefined();
+    expect(levers.come([run], { ...by, z: lever.z + metres(0.8) }, false)?.run).toBe(run);
   });
 
   it('leaves a fault of another kind as it is, and a machine without a lever alone', () => {
     const broken = startMachine({ ...machine, parts: machine.parts.map((one) => (one.id === 'flue' ? { ...one, fault: 'broken' as const } : one)) });
     const bare = startMachine({ ...machine, parts: machine.parts.filter(({ kind }) => kind !== 'lever') });
     const levers = createLevers();
-    expect([levers.come([broken, bare], by), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
+    expect([levers.come([broken, bare], by, true), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
   });
 });
 
@@ -199,7 +205,7 @@ describe('throwing it', () => {
   const start = { x: lever.at.x + Math.sin(lever.yaw) * metres(1.2), y: 0, z: lever.at.z + Math.cos(lever.yaw) * metres(1.2) };
   const begin = () => {
     const [run, levers] = [startMachine(machine), createLevers()];
-    const found = levers.come([run], start)!;
+    const found = levers.come([run], start, true)!;
     return { run, found, playing: throwingLever(found, {}, start) };
   };
   /** Goes on until `until`, with the machine going too, as on the page. */

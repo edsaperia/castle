@@ -3,6 +3,7 @@
 // and points up each stair, as the castle's own route checks walk them (test/helpers/walkRoutes.ts). Two places are joined
 // only where a straight walk between them stays inside one cell, through one way or up one stair, so no join crosses a
 // wall, a railing or a closed grille: those are none of the plan's openings.
+import { joinRound } from './wayRound';
 import type { Storeys } from '../castle/storeys';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
@@ -29,6 +30,8 @@ export interface NavGraph {
   readonly roomKind: (Room['kind'] | '')[];
   /** Each place's neighbours. */
   readonly next: number[][];
+  /** The place at the castle's gate and those of its jail, which has to be walked to from there (wayRound.ts). */
+  readonly jail?: { gate: number; places: readonly number[] };
   /** The castle's passages (docs/WAYS.md): the places along each, and the cells' places at its ends. Nobody's `next` has them: `withPassages` in `src/heist/route.ts` gives them to whoever goes by one. */
   readonly passages?: readonly { id: string; kind: PassageKind; places: readonly number[]; ends: readonly [number, number] }[];
 }
@@ -210,7 +213,10 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
       for (const head of heads) b.join(ring[8], head.way);
     }
   }
-  if (!plan.passages?.length) return b.graph;
+  const { dungeon, gate } = plan;
+  const [atGate, inJail] = [b.cells.get(`${gate.floor} ${gate.cell}`), dungeon ? b.graph.room.flatMap((room, id) => (room === dungeon.room ? [id] : [])) : []];
+  const jail = atGate !== undefined && inJail.length ? { jail: { gate: atGate, places: inJail } } : {};
+  if (!plan.passages?.length) return { ...b.graph, ...jail };
   // The places along each passage are joined to nothing here: nobody walks there who is not told to.
   const passages = plan.passages.flatMap(({ id, kind, from, to, line }) => {
     const ends = [from, to].map(({ floor, cell }) => b.cells.get(`${floor} ${cell}`));
@@ -218,7 +224,7 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
     const places = line.map(([x, y, height]) => b.add([x, y], height, Math.max(1, Math.round(height / 2) + 1), 'passage'));
     return [{ id, kind, places, ends: [ends[0], ends[1]] as const }];
   });
-  return { ...b.graph, passages };
+  return { ...b.graph, ...jail, passages };
 }
 
 /** The places joined to `from`, it among them: those a guard can get to. */
@@ -326,7 +332,11 @@ export function distancesFrom(graph: NavGraph, from: number, limit = Infinity): 
 }
 
 /** What is met: the player's level answers this. */
-export interface Solid { nearest(x: number, z: number, bottom: number, top: number, radius: number): unknown }
+export interface Solid {
+  nearest(x: number, z: number, bottom: number, top: number, radius: number): unknown;
+  /** The height of the floor there, between two heights, if the level can say. */
+  surfaceBelow?(x: number, z: number, from: number, to: number): number | undefined;
+}
 
 /** Whether something solid stands on the level join a-b: a guard's body, 0.2 m round, from over a step to its head. */
 export function isBlocked(graph: NavGraph, level: Solid, a: number, b: number): boolean {
@@ -344,19 +354,26 @@ export function isBlocked(graph: NavGraph, level: Solid, a: number, b: number): 
 
 /**
  * Takes away every join that furniture, a fountain or the crown stands on, a few at a time so that a phone's page never
- * stops for it. Each call works for about `ms` milliseconds and says whether it is done.
+ * stops for it. Each call works for about `ms` milliseconds and says whether it is done. If that would cut the jail off
+ * from the gate, what stands on the way there is walked round, last of all and in one go.
  */
 export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boolean {
   let a = 0;
+  const cut: [number, number][] = [];
   return (ms) => {
     const until = performance.now() + ms;
     for (; a < graph.next.length; a++) {
       if (performance.now() > until) return false;
       for (const b of [...graph.next[a]]) {
         if (b < a || !isBlocked(graph, level, a, b)) continue;
+        cut.push([a, b]);
         graph.next[a].splice(graph.next[a].indexOf(b), 1);
         graph.next[b].splice(graph.next[b].indexOf(a), 1);
       }
+    }
+    if (graph.jail && cut.length) {
+      const seen = reachable(graph, graph.jail.gate);
+      if (!graph.jail.places.some((id) => seen.has(id) && graph.kind[id] === 'cell')) joinRound(graph, level, cut.splice(0), graph.jail.gate, graph.jail.places);
     }
     return true;
   };

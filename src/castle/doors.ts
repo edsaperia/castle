@@ -1,6 +1,8 @@
 // The castle's doors, gates and portcullises, as plain data (docs/DOORS.md). In the ways that people walk they stand
 // open, wholly beside the way. Closed ones of wood stand in blind arches: shallow recesses in walls that lead nowhere. Closed
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
+import { crawlsOf } from './crawled';
+import { wallKey } from './insideWalls';
 import { isGateWound } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
@@ -60,6 +62,8 @@ export interface BlindOptions { storeys: Storeys; chance(name: string): number }
 export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, BlindWay> {
   const { plan } = storeys;
   const chosen = new Map<string, BlindWay>();
+  // Nor where somebody crawls inside the wall.
+  const crawls = crawlsOf(storeys);
   const add = (floor: number, cell: string, side: number, style: DoorStyle) => {
     const { length } = storeys.cells.get(cell)!.sides[side];
     chosen.set(blindKey(floor, cell, side), { floor, cell, side, style, hole: wayThrough(style.hasWicket ? 'gate' : 'doorway', length) });
@@ -67,7 +71,7 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
   /** The long plain walls of a cell on a floor, with square corners at both ends. */
   const plainWalls = (floor: number, id: string) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
     const stand = storeys.standing(floor, id, side);
-    return stand.kind === 'wall' && !stand.opening && side.length > 1.5 && !storeys.opening(floor, id, side.beyond) && !storeys.hasSharpEnd(id, side) ? [{ side, i }] : [];
+    return stand.kind === 'wall' && !stand.opening && side.length > 1.5 && !crawls.walls.has(`${floor} ${wallKey(side.from, side.to)}`) && !storeys.opening(floor, id, side.beyond) && !storeys.hasSharpEnd(id, side) ? [{ side, i }] : [];
   });
   const waysOf = (room: Room) => [...plan.openings, ...plan.gates.map(({ floor, cell, edge }) => ({ floor, kind: 'doorway' as const, between: [cell, cell], edge }))]
     .filter(({ floor, kind, between }) => kind !== 'open' && floor === room.floor && between.some((cell) => room.cells.includes(cell)));
@@ -144,8 +148,8 @@ export interface HangOptions extends BlindOptions { hasVault(room: Room): boolea
   /** Where gates could stand across a court. */
   narrows: readonly Narrows[];
   workRooms: WorkRooms;
-  /** The ledges outside: no leaf stands before the windows that one goes out to them by. */
-  ledges?: readonly CastleLedge[];
+  /** The ledges outside, and Bat's rope: no leaf stands before the windows that one goes out to them by. */
+  ledges?: readonly Pick<CastleLedge, 'floor' | 'ends'>[];
 }
 
 export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges = [] }: HangOptions): Doors {
