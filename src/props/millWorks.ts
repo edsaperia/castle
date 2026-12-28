@@ -118,7 +118,7 @@ function sack(high: number): THREE.BufferGeometry {
  * A beam out from the frame with a pulley at its end, whose rope the upright shaft winds: it takes a sack up from the floor
  * and lets it down again. About the floor under the pulley, whose middle is at `high`. A whole trip up is a move of 1.
  */
-export function sackHoist(library: MaterialLibrary, high: number): Turning {
+export function sackHoist(library: MaterialLibrary, high: number): Turning & { /** The sack is off its hook, and stands further in, for somebody else to go up. */ bare(isBare: boolean): void } {
   const still = new Parts(library);
   const back = -(hoist.deep - stones.deep);
   const [post, wheel] = [back + FRAME.deep, 0.1];
@@ -136,17 +136,27 @@ export function sackHoist(library: MaterialLibrary, high: number): Turning {
   const tall = 0.46;
   const load = new THREE.Mesh(sack(tall).translate(wheel, 0, 0), plain(SACKCLOTH, 'Sackcloth'));
   load.castShadow = load.receiveShadow = rope.castShadow = rope.receiveShadow = true;
-  object.add(still.build('Hoist'), turns, rope, load);
+  // On the rope's end, where the sack's neck is.
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.009, 5, 12, 4.4).rotateZ(-1).translate(wheel, 0, 0), new THREE.MeshStandardMaterial({ color: 0x3a3a3e, roughness: 0.6, metalness: 0.5 }));
+  hook.visible = false;
+  object.add(still.build('Hoist'), turns, rope, load, hook);
+  let isBare = false;
   const [low, most] = [0.01, high - tall - 0.24];
   return {
     object,
+    bare(is) {
+      [isBare, hook.visible] = [is, is];
+      if (is) load.position.set(0.75, low, 0); else load.position.set(0, load.position.y, 0);
+    },
     turn(moved) {
       // Up, and down again, slower at each end.
       const share = (1 - Math.cos(moved * Math.PI)) / 2;
-      load.position.y = low + (most - low) * share;
+      const by = low + (most - low) * share;
+      if (!isBare) load.position.y = by;
+      hook.position.y = by + tall * 0.93 - 0.03;
       rope.position.y = high;
-      rope.scale.y = high - load.position.y - tall * 0.93;
-      turns.rotation.z = -(load.position.y / wheel);
+      rope.scale.y = high - by - tall * 0.93;
+      turns.rotation.z = -(by / wheel);
     },
   };
 }
