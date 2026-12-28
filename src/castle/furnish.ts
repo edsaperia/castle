@@ -2,6 +2,7 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
+import { landingOf, stepBefore } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
@@ -30,7 +31,7 @@ import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
-import type { Side, Storeys } from './storeys';
+import { isIndoors, type Side, type Storeys } from './storeys';
 import { metres } from '../scale';
 import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
 import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
@@ -43,7 +44,7 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -66,6 +67,8 @@ export interface Model {
   door?: DoorPart;
   railing?: RailingPart;
   arms?: ArmsPart;
+  /** For a runner up a spiral stair (#213): its octagon round its middle, and the side its landing is on. */
+  stair?: { octagon: readonly Point[]; landing: number };
   /** For a chamber's furniture: its `length` is its height. */
   furniture?: { design: string; timber: Timber; depth: number };
   /** For a tapestry of arms: whose. */
@@ -82,11 +85,11 @@ export interface Model {
 }
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
-const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
+const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery, breakfasts, isPutUp, isEmpty }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery, breakfasts, isPutUp, isEmpty, stair }: Model): string =>
+  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -854,12 +857,39 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
 
+  // A runner up every spiral stair, in the house's livery; and on some of each turn's walls with a room behind them, which
+  // have no window, the house's shield over the step before it, none of them as on the turn before (#213).
+  for (const { kind, room: id, bottom } of plan.stairs) {
+    const room = plan.rooms.find((one) => one.id === id);
+    if (kind !== 'spiral' || !room) continue;
+    const cell = storeys.cells.get(bottom.cell)!;
+    const octagon = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
+    add({ kind: 'Stair runner', width: 1, length: 1, version: version(`stair runner ${room.id}`, 2), stair: { octagon, landing: landingOf(plan, bottom.floor, cell) } }, room, [...cell.centre, baseOf(bottom.floor)], 0);
+    const display: Display = { kind: 'Shield', shield: 'Heater shield' };
+    const fit = fitDisplay({ width: 1, height: 1 }, display)!;
+    cell.sides.forEach((side, i) => {
+      const stand = storeys.standing(bottom.floor, cell.id, side);
+      if (stand.kind !== 'wall' || stand.opening || hasWindow(bottom.floor, cell.id, i) || !isIndoors(storeys.at(bottom.floor, side.beyond))) return;
+      const step = stepBefore(plan, cell, bottom.floor, side);
+      if (step === undefined || chance(`stair shield ${room.id} ${bottom.floor} ${i}`) > STAIR_SHIELDS) return;
+      // Over the turn's last steps, only where the tower goes on up.
+      if (step + STAIR_SHIELD_OVER + fit.height > FLOOR - 0.1 && storeys.at(bottom.floor + 1, cell.id) !== room) return;
+      const [nx, ny] = leftOf(direction(side.from, side.to));
+      const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * HALF_WALL, (side.from[1] + side.to[1]) / 2 + ny * HALF_WALL];
+      add({ kind: 'Shield', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, baseOf(bottom.floor) + step + STAIR_SHIELD_OVER], Math.atan2(ny, nx));
+    });
+  }
+
   // In a sunken hall all that is in its ground storey goes down with its floor.
   const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
   const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];
   const sunk = (lights: readonly RoomLamp[]) => lights.map((one) => ({ ...one, light: down(one.room, one.light) }));
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }
+
+/** On so many of a spiral stair's walls with a room behind them, the house's shield, so high over the step before it (#213). */
+const STAIR_SHIELDS = 0.4;
+const STAIR_SHIELD_OVER = 0.55;
 
 /** So many portraits make a room a portrait gallery (`src/heist/places.ts`). */
 const FEWER_THAN_GALLERY = 5;

@@ -45,6 +45,7 @@ import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { alongWalkways, hasBalustrade } from './walkways';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
+import { stepBefore } from './stairs';
 import { ASLEEP } from './sleepers';
 import { hasPier, wallsAt, type WallsAt } from './wallEnds';
 import { buildUnderside } from './undersides';
@@ -391,6 +392,7 @@ class Dresser {
       if (room.openToSky || room.kind === 'cloister' || room.purpose === 'strongroom') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
+      const isSpiral = room.kind === 'stairTower';
       const kept = new Set(this.wallsToKeep(room));
       // All of it: the wall between two cells can be in three pieces.
       if (hearth?.wall && hearth.rooms.includes(room.id)) storeys.cells.get(hearth.wall.cell)!.sides.forEach(({ beyond }, i) => { if (beyond === hearth.wall!.beyond) kept.add(`${hearth.wall!.cell} ${i}`); });
@@ -404,7 +406,8 @@ class Dresser {
         storeys.cells.get(id)!.sides.forEach((side, i) => {
           const isClimbedTo = this.climbTo?.room === room.id && this.climbTo.cell === id && this.climbTo.side === i;
           const isOpen: CastleWindow['isOpen'] = isClimbedTo ? 'climb' : [...this.ledges, ...(this.ropeway ? [this.ropeway] : [])].some(({ ends }) => ends.some((end) => end.room === room.id && end.cell === id && end.side === i)) ? 'ledge' : undefined;
-          if (side.length < 0.99 || [0, 1].some((up) => isBySpit(storeys, room.floor + up, id, i)) || !isOpen && (kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share))) return;
+          // A spiral stair's windows are chosen for each turn, so that none is like the last (#213).
+          if (side.length < 0.99 || [0, 1].some((up) => isBySpit(storeys, room.floor + up, id, i)) || !isOpen && (kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!isSpiral && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share))) return;
           const covered = (floor: number) => (this.climbTo && isUnderIt(storeys, this.climbTo, floor, side) || this.clockFace && isBehindFace(this.clockFace, floor, id, i) || isAtLiftHead(storeys.plan, floor, id) || steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;
@@ -440,6 +443,12 @@ class Dresser {
             if (!isStair && !isWell && floor < top && covered(floor + 1) === 0 && !this.along.isAlong(storeys, floor + 1, id, i)) {
               add(floor, 2, isSunken ? JUST_OVER_GROUND : 1, 1.62);
               floor++;
+            } else if (isSpiral) {
+              // Narrow windows climbing with the steps, each a little over the step before it, on some of a turn's walls.
+              if (this.chance(`window ${room.id} ${id} ${i} ${floor}`) > SPIRAL_WINDOWS.share) continue;
+              const step = stepBefore(plan, storeys.cells.get(id)!, floor, side);
+              const foot = Math.min(SPIRAL_WINDOWS.highestFoot, Math.max(low, SPIRAL_WINDOWS.lowestFoot, (step ?? 0.45) + SPIRAL_WINDOWS.over));
+              add(floor, 1, foot, Math.min(SPIRAL_WINDOWS.top, foot + SPIRAL_WINDOWS.tall));
             } else if (isStair) add(floor, 1, 0.95, 1.6);
             else add(floor, 1, Math.max(low, floor > room.floor ? 0.25 : isSunken ? JUST_OVER_GROUND : 0.55), 1.6);
           }
@@ -1023,3 +1032,6 @@ class Dresser {
     });
   }
 }
+
+/** A spiral stair's windows (#213): on so many of a turn's walls, so far over the step before the wall, as tall, and within these. */
+const SPIRAL_WINDOWS = { share: 0.5, over: 0.5, tall: 0.72, lowestFoot: 0.3, highestFoot: 1.18, top: 1.92 } as const;
