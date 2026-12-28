@@ -1,0 +1,175 @@
+// Leaving a heist, in play: the offer after a round, to leave or go deeper; leaving, and blown, the scramble out, with
+// Dog's ride down on her way; and the end, with what was got away with (#386: moved out of play.ts as it was).
+// `createHeistPlay` gives it the heist as it is now.
+import type { MinigamePlay } from '../minigames/play';
+import type { LaidTray } from '../minigames/tray/onPage';
+import type { ThingKind } from '../play/carry';
+import type { Player } from '../player/movement';
+import type { CrewName } from './ask';
+import type { Scramble } from './blown';
+import { takenOn } from './countdown';
+import { HEIST } from './measures';
+import { called } from './places';
+import type { HeistNow } from './play';
+import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from './ride';
+import { routeTo } from './route';
+import { endingWords, furtherIn, inHandWords, leavingBeats, nextRoundThings, offerHeld, offerNext, offerWords, outByWords, roundOf, springerOf } from './rounds';
+import type { Tried } from './tried';
+import { outByRope, zipLineOf } from './zipLine';
+
+/** Dog's ride keeps so far from what stands on either side, 1.1 m. */
+const RIDE_WIDE = 0.55;
+
+/** What leaving needs of the rest of the heist's play, besides the heist itself. */
+export interface LeavingTools {
+  minigames: Pick<MinigamePlay, 'begin' | 'stop' | 'hold' | 'isHeld' | 'playing'>;
+  tried: Tried;
+  scramble: Scramble;
+  held(): ThingKind[];
+  sprung(): CrewName | undefined;
+  keptNow(): number;
+  placeOf(player: { x: number; y: number; z: number }, room?: string): number | undefined;
+  whereEach(): Map<CrewName, number>;
+  roomOf(player: Player): string | undefined;
+}
+
+export function createLeaving(heist: HeistNow, { minigames, tried, scramble, held, sprung, keptNow, placeOf, whereEach, roomOf }: LeavingTools) {
+  /**
+   * After the last beat of a round, `done`: the offer to the crew as a whole, made by the one played, by walking (Ed): their
+   * way out, or the way towards the next round's first place. Undefined if either cannot be walked.
+   */
+  function offerAfter(done: number, player: Player): typeof heist.offer {
+    if (!heist.plan || !heist.graph || !heist.playing) return undefined;
+    const round = roundOf(heist.plan.beats[done]);
+    // Whoever was sprung goes out with the one who let them out.
+    const own = heist.playing === heist.plan.friend ? springerOf(heist.plan) : heist.playing;
+    const way = (heist.plan.waysOut ?? []).filter((one) => one.who === own && one.round <= round).at(-1);
+    const from = placeOf(player, heist.here) ?? placeOf(player);
+    const next = heist.plan.beats[done + 1];
+    const deeper = from !== undefined && next ? routeTo(heist.graph, from, [next.route.path.at(-1)!]) : undefined;
+    const out = from !== undefined && way ? routeTo(heist.graph, from, [way.route.path.at(-1)!]) : undefined;
+    if (!out || !deeper) return undefined;
+    // Each way named by where it goes, for the two may start through the same door.
+    const outBy = outByWords(way!);
+    const place = heist.names?.get(next.where.room);
+    const [now, further, inHand] = [held(), nextRoundThings(heist.plan, done), takenOn(heist.countdown.left, keptNow())];
+    const view = { held: offerHeld(now, sprung()), next: offerNext(further), time: inHandWords(inHand) };
+    return { words: offerWords(now, further, inHand, sprung()), view, out, outBy, deeper, deeperTo: place ? called(place) : 'the next room' };
+  }
+
+  /** Leaving: the beats from here are each of the crew getting out, after this round; blown, as a scramble. `end` is where the way out ends of the one played, if they are out by it already. */
+  function leave(isBlown: boolean, end?: number) {
+    if (!heist.plan || !heist.graph || !heist.names) return;
+    // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
+    heist.castle?.greatDoors.open();
+    for (const one of heist.doors) {
+      one.share = 1;
+      heist.castle?.shut.delete(one.door);
+    }
+    for (const one of heist.windows) one.share = 1;
+    // Taken, the clock has moved on to the next round's first beat; blown, it is on the beat that was being played.
+    const done = isBlown ? Math.min(heist.clock.beat, heist.plan.beats.length - 1) : Math.max(0, heist.clock.beat - 1);
+    const round = roundOf(heist.plan.beats[done]);
+    // Whoever came to the rescue leaves from there.
+    if (heist.taken) heist.taken.home = undefined;
+    heist.leaving = { round, rounds: new Set(heist.plan.beats.map(roundOf)).size, isBlown, left: furtherIn(heist.plan, heist.clock.beat - 1).filter((kind) => !held().includes(kind)) };
+    // Whoever has yet to be played with what stands in a way is not to be, and the ways out may go by it.
+    for (const own of heist.standing.values()) own.open();
+    const from = whereEach();
+    if (heist.playing && end !== undefined) from.set(heist.playing, end);
+    const guide = { graph: heist.graph, storeys: heist.castle!.dressed.storeys, names: heist.names, marks: heist.marks };
+    const ways = leavingBeats(heist.plan, round, heist.playing, guide, heist.plan.beats[done]?.hour ?? HEIST.firstHour, from);
+    // After a hit with the long shot, down its rope, one after another; blown, or after a miss, the way there was before.
+    const zip = isBlown ? undefined : zipLineOf(heist.plan, heist.castle!.ropes);
+    const all = zip ? outByRope(ways, zip, guide, from, heist.plan.seed) : ways;
+    // Blown, whoever is played runs for it, and the rest are seen to get away after them.
+    const outs = isBlown ? all.filter(({ who }) => who === heist.playing) : all;
+    if (isBlown) scramble.begin();
+    // Blown part way through a beat, that beat is over, as long as it took: what came before still counts against the plan.
+    if (isBlown && heist.clock.elapsed > 0 && heist.clock.beat < heist.plan.beats.length) heist.leaving.blownOn = heist.clock.beat;
+    if (isBlown && heist.clock.elapsed > 0 && heist.clock.beat < heist.plan.beats.length) heist.clock = { ...heist.clock, beat: heist.clock.beat + 1, took: [...heist.clock.took, heist.clock.elapsed], elapsed: 0 };
+    heist.plan = { ...heist.plan, beats: [...heist.plan.beats.slice(0, heist.clock.beat), ...outs] };
+    heist.seekingRide = seekRide(heist.plan, heist.graph, heist.castle!.level, heist.clock.beat);
+    // Everyone still at their way out (blown before anyone has gone far) is out at once.
+    if (!outs.length) heist.clock = { ...heist.clock, state: 'done' };
+    else if (isBlown) heist.clock = { ...heist.clock, state: 'running', elapsed: 0 };
+    [heist.offer, heist.guiding] = [undefined, undefined];
+  }
+
+  /** Deeper it is: the offer is over, and whoever is next begins where it was taken. */
+  function goDeeper() {
+    [heist.offer, heist.guiding] = [undefined, undefined];
+    heist.hasOffered = heist.playing !== undefined && heist.plan?.beats[heist.clock.beat]?.who !== heist.playing;
+  }
+
+  /** The end of the heist, after a beat: each who is still inside is seen to get away. */
+  function getAway(beat: number, player: Player) {
+    // They are seen on the road from the gate.
+    heist.castle?.greatDoors.open(true);
+    if (!heist.playing) return;
+    const others = [...heist.spots.keys()].filter((who) => who !== heist.playing && !heist.away.has(who) && !heist.prisoners.has(who));
+    heist.changing = { beat, player, isOn: false, end: { who: heist.leaving ? [heist.playing, ...others] : [...others, heist.playing], isOver: false } };
+    heist.arrived = undefined;
+  }
+
+  /** Where a blown plan ran out of time, for whoever makes the next. */
+  function ranOut(): string {
+    const place = heist.leaving?.blownOn === undefined ? undefined : heist.names?.get(heist.plan!.beats[heist.leaving.blownOn].where.room);
+    return place ? `That one ran out of time round about ${called(place)}.` : 'That one ran out of time on the way out.';
+  }
+
+  /** At the end, what was got away with and what was left. */
+  function ending(): string | undefined {
+    if (!heist.plan || heist.clock.state !== 'done') return undefined;
+    const rounds = heist.leaving?.rounds ?? new Set(heist.plan.beats.map(roundOf)).size;
+    return endingWords(held(), heist.leaving?.left ?? [], heist.leaving?.isBlown ?? false, heist.leaving?.round ?? rounds, rounds, sprung());
+  }
+
+  /** Whether Dog is on her shield, or winding up to it. */
+  const isRiding = () => heist.game !== undefined && !heist.game.isOver && heist.leaving !== undefined && heist.plan?.beats[heist.game.beat]?.game?.name === RIDE_NAME;
+
+  /** A picture of the scramble. `isRidden`: she has come down on her shield, and that was her run. Whether it is over, and the film has them out. */
+  function scrambleOn(seconds: number, player: Player, isRidden = false): boolean {
+    const now = scramble.tick(seconds, minigames.playing?.isUnstoppable);
+    heist.tolls = now.tolls;
+    // Wherever they have got to: once they are down, if they are in the air.
+    if (!(scramble.left === 0 || isRidden) || !player.standing) return false;
+    if (heist.game && !heist.game.isOver) {
+      minigames.stop();
+      heist.game = { ...heist.game, isOver: true };
+    }
+    heist.clock = { ...heist.clock, state: 'done', took: [...heist.clock.took, heist.clock.elapsed] };
+    getAway(heist.clock.beat, player);
+    return true;
+  }
+
+  /** Dog's ride down, once it is found: in her beat out, if that has not been gone too far with. */
+  function placeRide(share: number) {
+    if (!heist.seekingRide && !heist.filmingRide) return;
+    // What stands to be played with is no hindrance to it: whatever she would come through is taken away before she does.
+    for (const way of heist.shutNow) heist.castle?.shut.delete(way);
+    seekOn(share);
+    for (const way of heist.shutNow) heist.castle?.shut.add(way);
+  }
+
+  function seekOn(share: number) {
+    // The camera's line down it is worked out while she walks there.
+    if (heist.filmingRide?.work(share)) heist.filmingRide = undefined;
+    if (!heist.seekingRide || !heist.plan) return;
+    const until = performance.now() + share;
+    let now = heist.seekingRide.search.next();
+    while (!now.done && performance.now() < until) now = heist.seekingRide.search.next();
+    if (!now.done) return;
+    const { beat: i } = heist.seekingRide;
+    // One who has walked on meanwhile takes it from where they are.
+    const found = now.value && i === heist.clock.beat && heist.playing === RIDER && heist.seen ? rideFrom(now.value, heist.seen, roomOf(heist.seen)) : now.value;
+    heist.seekingRide = undefined;
+    const laid = found?.laid as LaidTray | undefined;
+    heist.filmingRide = laid?.film;
+    if (laid) for (const own of heist.standing.values()) own.clear?.(({ x, y, z }) => laid.course.points.some((point) => Math.abs(point.y - y) < 0.5 && Math.hypot(point.x - x, point.z - z) < RIDE_WIDE));
+    if (found && i >= heist.clock.beat) heist.plan = { ...heist.plan, beats: heist.plan.beats.map((beat, k) => (k === i ? { ...beat, game: laden(found, held()) } : beat)) };
+    else if (tried.wants === RIDE_NAME) heist.gone = tried.another() ? 'no place' : 'nowhere';
+  }
+
+  return { offerAfter, leave, goDeeper, getAway, ranOut, ending, isRiding, scrambleOn, placeRide };
+}
