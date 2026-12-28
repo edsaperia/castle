@@ -310,6 +310,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       playing = castle && laid(castle);
       [told, isHeld] = [done, true];
       beginAfresh();
+      // The picture it is cut to is drawn before any time passes in it: without this, whoever a guard has by the scruff hung there by himself.
+      if (isSeen && playing) drawGuards(playing.others);
     },
     get isHeld() { return isHeld; },
     set isHeld(next) {
