@@ -16,8 +16,8 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { firstCastleInHooks } from './helpers/firstCastle';
 
 interface Guarded { dressed: DressedCastle; level: Level; graph: NavGraph; before: Plan; plan: Plan }
-/** The scenes that have more ways out than the right one and the way in, with the shields in their rooms. */
-const scenesOf = ({ plan }: Pick<Guarded, 'plan'>) => plan.beats.flatMap(({ game }) => (game?.watch ? [{ ...game.watch, signs: plan.signs!.filter(({ room }) => room === game.watch!.room) }] : [])).filter(({ signs }) => signs.length);
+/** The scenes that shields were hung for, with those of their rooms. A room with only the way's own, from before, has none for the scene. */
+const scenesOf = ({ before, plan }: Pick<Guarded, 'before' | 'plan'>) => plan.beats.flatMap(({ game }) => (game?.watch ? [{ ...game.watch, signs: plan.signs!.filter(({ room }) => room === game.watch!.room) }] : [])).filter(({ room }) => plan.signs!.slice(before.signs!.length).some((one) => one.room === room));
 
 /** The shield by the way out, which another door can stand close to. */
 const rightOf = (signs: NonNullable<Plan['signs']>, { x, z }: { x: number; z: number }) => signs.reduce((best, one) => (Math.hypot(one.door.x - x, one.door.y + z) < Math.hypot(best.door.x - x, best.door.y + z) ? one : best));
@@ -31,11 +31,11 @@ describe('past the guards, in the first three castles that have a scene with shi
     while (!clearJoins(graph, level)(1000));
     const before = planFromAnswer(dressed, graph, level)!.plan;
     const plan = withScenes(before, dressed, level, nameRooms(dressed), graph);
-    return scenesOf({ plan }).length && plan.signs!.length > before.signs!.length ? { dressed, level, graph, before, plan } : undefined;
+    return scenesOf({ before, plan }).length ? { dressed, level, graph, before, plan } : undefined;
   } }, (_, __, all) => { castles = all; });
 
   it('has a shield by the way out and one by a wrong way, unlike each other, and the words name the right one', () => {
-    for (const { dressed, plan } of castles) for (const { signs, exit, ...watch } of scenesOf({ plan })) {
+    for (const { dressed, before, plan } of castles) for (const { signs, exit, ...watch } of scenesOf({ before, plan })) {
       const right = rightOf(signs, exit);
       expect(Math.hypot(right.door.x - exit.x, right.door.y + exit.z)).toBeLessThan(1);
       expect(signs.length).toBeGreaterThan(1);
@@ -55,8 +55,8 @@ describe('past the guards, in the first three castles that have a scene with shi
   });
 
   it('tells the ways by them', () => {
-    for (const { plan } of castles) {
-      const colours = scenesOf({ plan }).map(({ signs, exit }) => rightOf(signs, exit).colour);
+    for (const { before, plan } of castles) {
+      const colours = scenesOf({ before, plan }).map(({ signs, exit }) => rightOf(signs, exit).colour);
       for (const colour of colours) expect(plan.beats.some(({ stages }) => stages?.some(({ words }) => words.includes(`the ${colour} shield`)))).toBe(true);
     }
   });
