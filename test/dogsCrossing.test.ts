@@ -35,3 +35,22 @@ describe('Dog’s push on a crossing', () => {
     expect(work.moves).toBeLessThanOrEqual(DOG_MOVES[1]);
   }, 30_000);
 });
+
+// Where Dog's way ends at one end of the crossing and the other's goes through the far end, out of reach of each other's
+// cells: the board is still on the crossing (#350). These three had it elsewhere, or not at all.
+describe.each([['bearbridge', 12], ['owlscar', 6], ['owlscar', 7]] as const)('Dog’s push on a wide crossing: %s %i', (id, seed) => {
+  let [dressed, level, graph, heist] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
+  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
+  beforeAll(() => { heist = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
+
+  it('lays its board on the crossing, for the two who cross there', () => {
+    const crossing = heist.places!.find(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund')!;
+    expect(crossing).toBeDefined();
+    const work = dogsWorkIn(heist, dressed.storeys, graph)!;
+    expect(work).toBeDefined();
+    expect([work.dogBeat, work.forBeat]).toEqual([crossing.by[0].beat, crossing.by[1].beat]);
+    expect(work.board.cells.some(({ id: cell }) => { const room = dressed.storeys.at(work.floor, cell); return isRoom(room) && room.id === crossing.room; })).toBe(true);
+  }, 30_000);
+});
