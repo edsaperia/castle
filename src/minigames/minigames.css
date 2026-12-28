@@ -59,8 +59,10 @@
 }
 
 /* With something to aim, the task is longer: this goes under it. */
+/* Aiming, what there is to aim at is in the top half and the middle: this is at the foot, between the stick and the button. */
 body.minigame-aims #minigame-now {
-  top: calc(94px + var(--safe-top));
+  top: auto;
+  bottom: calc(22px + var(--safe-bottom));
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
