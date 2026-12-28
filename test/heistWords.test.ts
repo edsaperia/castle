@@ -141,12 +141,12 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
       const [, count, side] = (exit === entry ? '' : wayOut(guide, { room, floor }, from, exit.to, exit).words).match(/^The (first|second|third|fourth|last) .* on the (left|right) as we come in(?!, round the corner)/) ?? [];
       if (!count) continue;
-      const shut = [...dressed.doors.blind.values()].flatMap((one) => { const at = dressed.storeys.at(one.floor, one.cell); const { from: [ax, ay], to: [bx, by] } = dressed.storeys.cells.get(one.cell)!.sides[one.side]; return one.floor === floor && typeof at === 'object' && at.id === room && nameOf(exit) === 'door' ? [{ x: (ax + bx) / 2, y: (ay + by) / 2 }] : []; });
+      const shut = [...dressed.doors.blind.values()].flatMap((one) => { const at = dressed.storeys.at(one.floor, one.cell); const { from: [ax, ay], to: [bx, by] } = dressed.storeys.cells.get(one.cell)!.sides[one.side]; return one.floor === floor && typeof at === 'object' && at.id === room && nameOf(exit) === 'door' ? [{ to: '', kind: 'doorway' as const, x: (ax + bx) / 2, y: (ay + by) / 2 }] : []; });
       // Those in sight on that side, the nearer the sooner.
       const [hand, far] = [side === 'left' ? 1 : -1, (one: { x: number; y: number }) => Math.hypot(one.x - from.x, one.y - from.y)];
       const before = [...exits.filter((one) => one !== exit && one !== entry && nameOf(one) === nameOf(exit)), ...shut].filter((one) => {
         const off = bearing(from, from.facing, one) * hand;
-        return !bendTo(guide, { room, floor }, from, one) && (off > 0.5 ? off < 2.5 : off > -0.5 && 'kind' in one && sideOfEdgeOn(dressed.storeys, { room, floor }, from, from.facing, one) === side) && far(one) < far(exit);
+        return !bendTo(guide, { room, floor }, from, one) && (off > 0.5 ? off < 2.5 : off > -0.5 && sideOfEdgeOn(dressed.storeys, { room, floor }, from, from.facing, one) === side) && far(one) < far(exit);
       });
       if (count === 'first') expect(before.length, room).toBe(0);
       else if (count !== 'last') expect(before.length, `${room}: ${count}`).toBe(['first', 'second', 'third', 'fourth'].indexOf(count));
