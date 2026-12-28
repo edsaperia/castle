@@ -1,0 +1,38 @@
+// Every number of Mouse's way inside the walls (docs/WALLS.md). First guesses, to be tuned by playing; none ruled on by Ed.
+import { metres } from '../../scale';
+import type { Round } from '../frame';
+
+export interface WallsRound {
+  /** How many corners have more than one way on, where the way told has to be remembered. */
+  readonly choices: number;
+  /** How many walls long a wrong way is before it is blocked. */
+  readonly deep: number;
+  /** Whether the way stays written up all the time. */
+  readonly isKept: boolean;
+}
+export const WALLS: Readonly<Record<Round, WallsRound>> = {
+  1: { choices: 2, deep: 1, isKept: true },
+  2: { choices: 3, deep: 1, isKept: false },
+  3: { choices: 4, deep: 1, isKept: false },
+  4: { choices: 5, deep: 2, isKept: false },
+  5: { choices: 6, deep: 2, isKept: false },
+};
+/** The shortest way through the walls that is worth it, and the longest for each choice. */
+export const LONG = { least: metres(7), most: metres(14), each: metres(7) } as const;
+
+/** Half as wide as the way is, how high it is, and how high her eyes are on all fours. */
+export const BORE = { half: metres(0.2), high: metres(0.8), eye: metres(0.36) } as const;
+/** Grid units a second along a wall, and how quickly she gets to that pace. */
+export const PACE = { goes: metres(2.1), quickens: 7, each: metres(0.42) } as const;
+/** She stops so far before a corner where she has to choose, and before what blocks a way. */
+export const STOPS = { choice: metres(0.62), blocked: metres(0.55) } as const;
+/** How far the stick is pushed for it to count, and for how long it has to have been let go first. */
+export const STICK = { counts: 0.45, rests: 0.3 } as const;
+/** Seconds that she takes to turn about, to go in at the hole, and to come out of the other. */
+export const TAKES = { turn: 0.45, in: 1.5, out: 1.7 } as const;
+/** After so much of the par, and so many seconds stood still, the right way shines. */
+export const HELP = { after: 1.2, quiet: 5 } as const;
+/** The par: a pace a little under hers, and so long for each choice. */
+export const PAR = { pace: metres(1.6), each: 2.5, both: 4 } as const;
+/** She stands so far before the hole, and gets up so far before the other. */
+export const STANDS = metres(0.85);
