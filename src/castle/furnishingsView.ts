@@ -1,6 +1,6 @@
 // The rooms' furnishings, drawn. Pieces that are the same are drawn at once, and only those in the rooms in sight; what is
 // small on them only when it is close by.
-import type { Snuffed } from './snuffed';
+import { EMBERS, type Snuffed } from './snuffed';
 import * as THREE from 'three';
 import type { MaterialName } from '../materials/library';
 import { contactShadows, type Contact } from '../props/contactShadow';
@@ -150,7 +150,7 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
   const spot = new THREE.Vector3();
   const showFlames = () => flames.show(inSight.flatMap(({ model, matrix, room, place }) => {
     const share = snuffed?.shareOf(room, place.x, -place.z) ?? 1;
-    return share === 0 ? [] : kinds[model].open.flames.map(({ at, height }): Flame => {
+    return share <= EMBERS ? [] : kinds[model].open.flames.map(({ at, height }): Flame => {
       spot.copy(at).applyMatrix4(matrix);
       return [spot.x, spot.y, spot.z, height * share];
     });

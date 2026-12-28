@@ -182,7 +182,8 @@ describe('light shafts', () => {
       }
       const tree = new MeshBVH(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(index));
       const [same, all, cutShort] = [[] as string[], [] as string[], [] as string[]];
-      for (const window of castle.windows) {
+      // A spiral stair's clear window has no shaft: the sky's light shows on its steps.
+      for (const window of castle.windows.filter(({ isClear }) => !isClear)) {
         const pane = paneOf(window, castle.storeys);
         const shaft = shaftThrough(pane, sky.direct);
         if (!shaft) continue;

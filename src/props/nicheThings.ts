@@ -24,7 +24,7 @@ export function nicheThing(library: MaterialLibrary, kind: NicheThing): THREE.Gr
     // Its handle is behind it, so it stands a little further out.
     const z = NICHE_THING.out + metres(0.02);
     parts.add('Carved stone', turned([[0, 0], [0.05, 0], [0.05, 0.012], [0.03, 0.02], [0.03, 0.035], [0.045, 0.04], [0, 0.04]].map(([r, h]) => [metres(r), metres(h)] as const), 0, 0, z, 10));
-    parts.addWith(CLAY, new THREE.SphereGeometry(metres(0.055), 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).rotateX(Math.PI).scale(1, 0.55, 1.25).translate(0, metres(0.07), z));
+    parts.addWith(CLAY, new THREE.SphereGeometry(metres(0.055), 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.55, 1.25).translate(0, metres(0.07), z));
     parts.addWith(CLAY, new THREE.CylinderGeometry(metres(0.012), metres(0.016), metres(0.06), 8).rotateX(Math.PI / 2 - 0.25).translate(0, metres(0.072), z + metres(0.07)));
     parts.addWith(CLAY, new THREE.TorusGeometry(metres(0.022), metres(0.006), 5, 10, Math.PI).rotateY(Math.PI / 2).translate(0, metres(0.07), z - metres(0.065)));
     flames.push(at(0, NICHE_THING.lampFlame, z + metres(0.1)));

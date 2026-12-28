@@ -5,10 +5,12 @@ import { AT_HOME } from '../src/campaign/atHome';
 import { castleNamed } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
 import { ASLEEP, faceOf } from '../src/castle/sleepers';
+import { tracesOf, waysOf, waysWithout } from '../src/castle/winterSeen';
 import { settle } from '../src/castle/wish';
 import { createGaoler, HOW_ASLEEP } from '../src/guards/gaoler';
 import { asleepIn, setAsleep, stirAll, wakeAll } from '../src/guards/live';
 import { BEAR_SAYS, createLightSleeper, SLEEPER } from '../src/heist/lightSleeper';
+import { nameRooms } from '../src/heist/places';
 import { shotOfSleeper } from '../src/heist/scenes/lootShots';
 import type { Level } from '../src/player/level';
 import { POTS_IN_ROW, rowOfPots } from '../src/potsFitting';
@@ -130,6 +132,20 @@ describe.each([0, 1, 2])('Bearbridge put up for the winter (%i)', (which) => {
     for (const { room, isCurtained } of windows) expect(isCurtained ?? false, room).toBe(rooms.has(room));
     const pots = pieces.filter(({ model }) => models[model].isEmpty);
     expect(pots.map(({ room }) => room).sort()).toEqual([...rooms].sort());
+  });
+  it('says so on every way of the heist’s: with honey, or something under a sheet, before whoever goes in', () => {
+    const { storeys, furnishings, plan } = castle.dressed;
+    expect(waysOf(plan).length).toBeGreaterThan(0);
+    expect(waysWithout(storeys, tracesOf(furnishings))).toEqual([]);
+    // With nothing of it, none does.
+    expect(waysWithout(storeys, [])).toEqual(waysOf(plan));
+  });
+  it('names no room by what is under a sheet', () => {
+    const { dressed } = castle;
+    const said = (isPutUp: boolean) => JSON.stringify([...nameRooms({ ...dressed, furnishings: { ...dressed.furnishings, models: dressed.furnishings.models.map((model) => ({ ...model, isPutUp: isPutUp || undefined })) } }).values()]);
+    // A cell's plank bed is of the cell, and no furnishing.
+    expect(said(false)).toMatch(/four-poster|canopy bed|\ba bed\b/);
+    expect(said(true)).not.toMatch(/four-poster|canopy bed|\ba bed\b/);
   });
   it('has every table under a dust sheet', () => {
     const { furnishings: { models, pieces } } = castle.dressed;
