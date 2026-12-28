@@ -63,7 +63,7 @@ function shutsOf({ at: [x, y, z], out, half }: Pick<ShutDoorway, 'at' | 'out' | 
     const place = (u: number, v: number): Point => [x + along[0] * u + out[0] * v, y + along[1] * u + out[1] * v];
     const [mx, my] = place((near + far) / 2, (v0 + v1) / 2);
     const [ax, ay, bx, by] = [...place(near, v0), ...place(far, v1)];
-    return [{ at: [mx, my, z], out: [-(by - ay) / whole, (bx - ax) / whole], half: whole / 2, high: HIGH, thick: THIN }];
+    return [{ at: [mx, my, z], out: [-(by - ay) / whole, (bx - ax) / whole], half: whole / 2, high: HIGH, thick: THIN, isSeenPast: true }];
   }));
 }
 
@@ -110,6 +110,9 @@ export function createGreatDoors(all: readonly GreatDoor[], shut: Set<ShutWay>):
 
 /** Fox stands 1.88 m to his ears, and the small door's top is 1.82 m up: he ducks. The others are 1.58 m at the most. */
 const TALLER_THAN_IT: ReadonlySet<string> = new Set(['fox']);
+/** The camera this near to them sees nothing else. */
+const TOO_NEAR = 0.2;
+interface Place { readonly x: number; readonly z: number }
 /** They are down for this far each side of the doors, and a little aside of the small one. */
 const DUCKS = 0.4;
 /** Whether whoever stands there, in the drawing's coordinates, is going through a small door that is too low for them. */
@@ -119,6 +122,17 @@ export const ducksAt = ({ all, share }: GreatDoors, who: string, { x, y, z }: { 
     const u = dx * along[0] + dy * along[1];
     return Math.abs(dx * out[0] + dy * out[1]) < DUCKS && u > from - BODY_RADIUS && u < to + BODY_RADIUS && Math.abs(y - at[2]) < 0.5;
   });
+
+/** Whether the great doors, shut, are between the camera and the player: then they are not drawn, or there is nothing but wood to see as one goes in by the small one. */
+export function areBetween({ doorway: { at: [ax, ay], out: [ox, oy], half } }: GreatDoor, camera: Place, player: Place): boolean {
+  const place = ({ x, z }: Place) => { const [dx, dy] = [x - ax, -z - ay]; return [dx * ox + dy * oy, dx * oy - dy * ox] as const; };
+  const [[c, cAlong], [p, pAlong]] = [place(camera), place(player)];
+  // Right up against them, the camera is as good as past them.
+  const isAcross = c * p < 0 || (Math.abs(c) < TOO_NEAR && Math.abs(cAlong) < half);
+  if (!isAcross) return false;
+  const k = Math.min(1, Math.max(0, Math.abs(c) / Math.max(1e-6, Math.abs(c) + Math.abs(p))));
+  return Math.abs(cAlong + (pAlong - cAlong) * k) < half + 0.1;
+}
 
 let current: { castle: object; doors: GreatDoors } | undefined;
 /** Those of the castle that the page has, for their drawing to find. */

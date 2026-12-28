@@ -69,9 +69,12 @@ describe('a crossing where somebody is sprung', () => {
   });
 });
 
+/** Its crossing, which may not be its first place: Bearbridge's mill comes before it. */
+const crossingOf = ({ critical }: FloorPlan) => critical!.places?.find(({ asked: { is } }) => is === 'crossing');
+
 describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where the crew cross, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', crossings: 1 }, ({ critical }) => critical!.places?.[0]?.given === true); }, 60_000);
+  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
@@ -79,7 +82,7 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where t
   }, 60_000);
 
   it('is tilted squares, three by three or more, open to each other', () => {
-    const [place] = made.critical!.places!;
+    const place = crossingOf(made)!;
     if (!place.given) throw new Error(place.why);
     expect(place.rooms).toHaveLength(1);
     const [wide, long] = place.offers.squares;
@@ -94,14 +97,14 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where t
     const crossings = plan.places!.filter(({ is }) => is === 'crossing');
     expect(crossings).toHaveLength(1);
     const [{ room, by }] = crossings;
-    expect(by.map(({ who }) => who)).toEqual(made.critical!.places![0].asked.by.map(({ who }) => who));
+    expect(by.map(({ who }) => who)).toEqual(crossingOf(made)!.asked.by.map(({ who }) => who));
     expect(by[1].beat).toBeGreaterThan(by[0].beat);
     for (const { beat } of by) expect(plan.beats[beat].route.path.some((node) => graph.room[node] === room)).toBe(true);
     expect(checkPlan(plan, dressed, graph)).toEqual([]);
   });
 
   it('is said to be wrong by the check, where a beat is not one that goes there', () => {
-    const [place] = plan.places!;
+    const place = plan.places!.find(({ is }) => is === 'crossing')!;
     const elsewhere = plan.beats.findIndex(({ who, route }) => who !== place.by[0].who && !route.path.some((node) => graph.room[node] === place.room));
     const wrong = { ...plan, places: [{ ...place, by: [{ ...place.by[0], who: plan.beats[elsewhere].who, beat: elsewhere, endsThere: false }] }] };
     expect(checkPlan(wrong, dressed, graph)).toEqual([`beat ${elsewhere + 1} does not go to the place ${place.id}`]);
