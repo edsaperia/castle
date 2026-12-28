@@ -338,6 +338,7 @@ class Digger {
   /** Whether a stair down could start here. On the ground floor it takes a corner of a chamber, or the whole of a small one, or for a route a stretch of its corridor. */
   private canSink(upper: number, { before, head, foot, after }: Shaft, isRoute = false): boolean {
     const [from, own] = [this.in(upper, before), this.in(upper, head)];
+    if (upper === 1 && this.isBehindOutsideStair(before, head)) return false;
     // Looked at already (`canSinkIn`).
     if (own && own.id === this.sinksIn) return true;
     if (!from || !this.isSquare(head) || !this.isSquare(foot) || ![head, foot, after].every((cell) => this.isFree(upper - 1, cell))) return false;
@@ -377,6 +378,13 @@ class Digger {
   private isByOutsideStair(cell: string): boolean {
     const stairs = new Set(this.plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map((side) => side.cell)));
     return stairs.has(cell) || this.beside.get(cell)!.some(({ id }) => stairs.has(id));
+  }
+
+  /** Whether a stair up a wall of a court stands against the wall between two cells: solid from the ground up, it would shut a door there. */
+  private isBehindOutsideStair(one: string, other: string): boolean {
+    const middleOf = ([[ax, ay], [bx, by]]: Opening['edge']) => [(ax + bx) / 2, (ay + by) / 2];
+    const [x, y] = middleOf(this.edgeOf(one, other));
+    return this.plan.walkways.some(({ kind, sides }) => kind === 'outsideStair' && sides.some(({ edge }) => { const [u, v] = middleOf(edge); return Math.hypot(u - x, v - y) < 1e-3; }));
   }
 
   private isSquare(cell: string): boolean {
@@ -650,7 +658,7 @@ class Digger {
     };
     // Into the corridor itself first.
     for (const cells of [stretch, [...own].filter((cell) => this.in(1, cell)!.kind === 'chamber' && !this.isSunken(cell))]) {
-      const doors = cells.flatMap((cell) => this.beside.get(cell)!.filter(({ id }) => isGood(id)).map(({ id }): [string, string] => [id, cell]));
+      const doors = cells.flatMap((cell) => this.beside.get(cell)!.filter(({ id }) => isGood(id) && !this.isBehindOutsideStair(id, cell)).map(({ id }): [string, string] => [id, cell]));
       if (doors.length > 0) return this.shuffled(doors)[0];
     }
     return undefined;

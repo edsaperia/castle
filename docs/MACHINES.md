@@ -72,9 +72,22 @@ Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its wi
 - **The hand wheel** stands on the floor beside the stones, on the sluice's side where there is floor for it and else on the other. Its chain goes up over a pulley and out through the wall, down to the sluice. In all of the 8 castles that have a mill there is floor for it, and for whoever hauls on it; the mill keeps that clear.
 - **The wet cellar** (`src/castle/wetCellar.ts`; `wetCellar: 1`, `&wet=1`): what stands before Bearbridge's vault ([STRONGROOM.md](STRONGROOM.md), *Bearbridge's, behind the water*; [#407](https://github.com/edsaperia/castle/issues/407)). A straight stair goes down from the mill's own room, or from a chamber near it that gives up a corner (`digWetCellar`, `underground.ts`), to a bare cellar of two cells, 4 m down. While the sluice lets the river in, its water stands there as high as the river, half way up the stair, and nobody wades: from the stair's head, by torchlight, one sees the top of a drowned doorway over it. It is a part of the mill, `standing water`. With the sluice shut it runs off in 14 s, a step at a time, and one can go down; `mend` lets it in again. As Dog stops the mill the picture goes on from the stones to that. `strongroom: 'mill'` asks for it and the vault behind it together, as Bearbridge does. Of its seeds 1 to 20, 19 have space, 7 of them with the stair in the mill itself, 6 within 15 m of it and 6 within 28 m.
 - **A mill's room has a timber ceiling,** for a vault's pillars would stand in the frame.
+- **The hoist's hook can be bare** (`run.bare('sack hoist', true)`): the sack then stands further in, for somebody else to go up.
 - **The still wheel is a way up:** `wheelHolds(run)` (`src/castle/machines/wheelHolds.ts`) gives its paddles as holds for a climb, the lowest first, from the water to 4.1 m over the floor inside; none while it turns.
 
 **The rooms they want,** to be asked for in the plan: a cloister with a garden of 3 cells by 3; and beside its walk, under it, a sluice room of 4 cells by the moat with nothing stored in it. The mill has its own (below).
+
+### The guard goes up with the hoist
+
+The second use of [the wheel that stopped](#the-wheel-that-stopped): a guard goes to see why something has stopped, and it takes him along. `src/minigames/hoist/`, `hoist` in the heist's list. **Rough.** Nobody can lean on the millstones, 2.3 m up on their frame; so it is the hoist's rope that he hangs on.
+
+- **The button** hauls the hand wheel in, and lets it go. While it is let go the sluice is down and the mill stands; hauled in, the river turns it all. Either takes the machine's own two seconds to reach the hoist.
+- **What he does** (`hoist.ts`, plain data): he wonders, comes, and looks up, looks round or steps up to it, in an order that is never the same. Then his lantern and halberd go down on the floor and he hangs on the rope with all his weight (`hauls`), always longer than the river takes to come (`HAULS_FOR`).
+- **Up he goes** (`dangles`) if it goes while he has hold of it; what counts is the machine, not the button, so she can haul a little before. **Let go while he is high** (`HIGH`), and it leaves him there. The river takes its two seconds to stop, too, and the hoist turns faster each round.
+- **Otherwise:** hauled too soon, it only goes again, he thinks. Let go too low, he drops off and sits there. Never let go, it lets him down again. Nobody is caught.
+- **After it** he hangs there for as long as the mill stands, which it does: the fact is the sluice's, `mill stopped`.
+- **Where** (`place.ts`): where the sluice has a place for her, he has floor by the rope, and somewhere sees them both, him from the floor to the top. 15 of Bearbridge's heists 1 to 22 have it, the rest the sluice.
+- **To play:** `?minigame=hoist&castle=bearbridge&seed=1&heist&tavern=no`.
 
 ## The treadwheel (`treadwheel`)
 
@@ -181,6 +194,8 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/gateShut.test.ts`: the gate found shut, in two of Houndsmoor's heists. `test/browser/gateShut.ts` plays one of them up to it on the built page.
 
 `test/greatSpit.test.ts`: that its teeth meet and its wheels are between the piers; what stops when the flue is shut or a cog is gone; the waiter's way up and down, with one stroke of the bell for each; and in six castles, that nothing else is where it stands.
+
+`test/hoist.test.ts`: the guard and the hoist, in two of Bearbridge's heists: that he goes up only as he hangs on it, and is left up there, half a second late too.
 
 `test/fountain.test.ts`: the pipes turned on the castle's own wall, and what they do to the fountain. `test/castleWater.test.ts`: the water's way from part to part, the wheel's place in the river, the mill's gearing, what is heard of it, what it hides, and that shutting the sluice ends all of that.
 

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { planCellsOf, type PlanCell } from '../src/architecture/planCells';
-import { DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
+import { castleNamed } from '../src/campaign/castles';
+import { DEMO_RECIPE, firstPlan, planFor } from '../src/castle/createCastle';
 import { settle } from '../src/castle/wish';
 import { findCrossings } from '../src/floorplan/crossings';
 import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
@@ -282,5 +283,25 @@ describe('floors below ground', () => {
     count(3, ({ underground }) => underground!.sunkenHalls.length);
     count(3, ({ underground }) => underground!.lightWells.length);
     count(3, ({ underground }) => underground!.dips.length);
+  });
+});
+
+describe('a stair up a wall of a court, solid from the ground up', () => {
+  const asked = castleNamed('goosemere')!.recipe;
+  /** Goosemere has such stairs in three castles of four. In its 61st the stair down to the cellar, with the jail beyond it, had its door behind one. */
+  const SEEDS = [1, 4, 8, 61, 62, 63] as const;
+  const plans = new Map<number, FloorPlan>();
+  for (const seed of SEEDS) beforeAll(() => { plans.set(seed, planFor(settle(asked, seed), seed, true).plan); }, 60_000);
+  it('has no door of the ground floor behind it', () => {
+    const middle = ([[ax, ay], [bx, by]]: readonly [Point, Point]) => [(ax + bx) / 2, (ay + by) / 2];
+    const stairs = SEEDS.flatMap((seed) => plans.get(seed)!.walkways.flatMap(({ kind, sides }) => (kind === 'outsideStair' ? sides.map(({ edge }) => ({ seed, at: middle(edge) })) : [])));
+    expect(stairs.length).toBeGreaterThan(6);
+    for (const { seed, at: [x, y] } of stairs) for (const { floor, edge, between } of plans.get(seed)!.openings) {
+      const [u, v] = middle(edge);
+      if (floor === 1) expect(Math.hypot(u - x, v - y), `seed ${seed}, ${between.join(' to ')}`).toBeGreaterThan(0.1);
+    }
+  });
+  it('leaves the castle its jail and the way down to it', () => {
+    for (const seed of SEEDS) expect(plans.get(seed)!.dungeon, `seed ${seed}`).toBeTruthy();
   });
 });

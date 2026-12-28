@@ -140,7 +140,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.kind === 'lock' ? PICKS_THE_VAULT
     : beat.kind === 'haul' ? HAULS_IT_OPEN
     // Before what she takes from the mill's chest, for without a word of why nobody knows what the mill is to them.
-    : beat.game?.name === 'sluice' && (beat.game.laid as LaidSluice | undefined)?.isBeforeVault && !isPrize(beat) ? STOPS_THE_MILL
+    : (beat.game?.name === 'sluice' || beat.game?.name === 'hoist') && (beat.game.laid as Pick<LaidSluice, 'isBeforeVault'> | undefined)?.isBeforeVault && !isPrize(beat) ? STOPS_THE_MILL
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
     : beat.water ? waterDoes(beat.water.for)

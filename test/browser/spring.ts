@@ -51,25 +51,34 @@ for (const [castle, seed, who, name] of CASTLES) {
     }
   };
   const put = (at: { x: number; y: number; z: number; yaw: number }) => page.evaluate((to: typeof at) => (window as any).castleChecks.placePlayer(to.x, to.y + 0.02, to.z, to.yaw), at);
-  const says = () => page.evaluate(() => { const own = document.querySelector<HTMLElement>('#heist-says'); return own && !own.hidden ? own.textContent : ''; });
 
-  /** Which beat it is now: on a slow machine the plan is still being settled as the heist begins, and a beat before it can go. */
-  const jailBeat = (): Promise<number> => page.evaluate(() => (window as any).castleChecks.heist.plan.beats.findIndex((beat: any) => beat.friend));
+  /**
+   * Beat by beat to the jail. Which beat that is is asked anew each time: the plan is made again some seconds after it is
+   * first there, as its minigames are placed, and two of its beats may have become one, which on a slow machine is later than this.
+   */
   const toTheJail = async () => {
-    for (let beat = 0; beat < await jailBeat(); beat++) {
-      for (let again = 0; ; again++) {
-        assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
-        await settle();
-        if (beat >= await jailBeat()) break;
-        // Bat's way in, by the glide or over the roofs, if it began before his beats' minigames were taken out.
-        await letBatIn(page);
-        // One that was placed only after they were taken out of the plan, as on a slow machine, is left as a player leaves it.
-        if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run?.glide === undefined; })) await playOut(page);
-        if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
-        await page.evaluate((one: number) => { const c = (window as any).castleChecks; for (const own of c.heist.plan.beats) delete own.game; const to = c.heist.endOf(one); c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0); }, beat);
-        await page.waitForTimeout(1200);
-      }
+    let [beat, again] = [-1, 0];
+    for (;;) {
+      assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
+      await settle();
+      // Bat's way in, by the glide or over the roofs, if it began before his beats' minigames were taken out.
+      await letBatIn(page);
+      // One that was placed only after they were taken out of the plan, as on a slow machine, is left as a player leaves it.
+      if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run?.glide === undefined; })) await playOut(page);
+      const now: number | undefined = await page.evaluate(() => {
+        const c = (window as any).castleChecks;
+        const [{ beats }, { beat: at }] = [c.heist.plan, c.heist.clock];
+        if (at >= beats.findIndex((one: any) => one.friend)) return undefined;
+        for (const own of beats) delete own.game;
+        const to = c.heist.endOf(at);
+        c.placePlayer(to.x + 0.02, to.y + 0.02, to.z, 0);
+        return at;
+      });
+      if (now === undefined) break;
+      [beat, again] = [now, now === beat ? again + 1 : 0];
+      await page.waitForTimeout(1200);
     }
+    assert.equal(await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan.beats[heist.clock.beat].friend !== undefined; }), true, 'the beat in the jail is not passed by');
   };
   await toTheJail();
 
@@ -96,13 +105,29 @@ for (const [castle, seed, who, name] of CASTLES) {
     return { seen, keys: { ...ahead(dungeon.keys, 0.4), y }, door: ahead({ x, y, z, yaw }, 0.6) };
   });
   assert(places.seen, 'there is a place that their door is seen from');
+  // The words are up for three seconds by the clock, and a wave is shorter: a picture or two of a slow machine, so that either
+  // could be over before it was asked for. Every line is written down as it is put up, and whether they have waved, picture by
+  // picture. Another line may be before the whisper, for each waits its turn.
+  await page.evaluate((one: string) => {
+    const own = document.querySelector<HTMLElement>('#heist-says')!;
+    const seen = { lines: [] as string[], hasWaved: false };
+    new MutationObserver(() => { if (!own.hidden) seen.lines.push(own.textContent ?? ''); }).observe(own, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    const look = () => {
+      seen.hasWaved ||= (window as any).castleChecks.heist.others().find(({ who: other }: any) => other === one)?.doing?.play === 'waves through';
+      if (!seen.hasWaved) requestAnimationFrame(look);
+    };
+    Object.assign(window, { seen });
+    look();
+  }, who);
   await put(places.seen);
-  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.others().find(({ who: own }: any) => own === one)?.doing?.play === 'waves through', who, limit);
   const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
   // Before Fox has the keys off the gaoler's hook they only wave: the whisper is for after, when it says where to go.
-  const whispers = new RegExp(`whispers ${name.replace('our', 'the')}`);
-  if (by === 'paw') assert.doesNotMatch(await says() ?? '', whispers);
-  else assert.match(await says(), whispers);
+  const whisper = by === 'paw' ? undefined : `whispers ${name.replace('our', 'the')}`;
+  await page.waitForFunction((whisper: string | undefined) => (window as any).seen.hasWaved && (whisper === undefined || (window as any).seen.lines.some((line: string) => line.includes(whisper))), whisper, limit).catch(async (error: unknown) => {
+    console.log(`no wave, or no “${whisper}”:`, JSON.stringify(await page.evaluate(() => (window as any).seen)));
+    throw error;
+  });
+  if (by === 'paw') assert.equal(await page.evaluate(() => (window as any).seen.lines.some((line: string) => line.includes('whispers'))), false);
   await page.waitForTimeout(700);
   await picture('1-wave');
   step(`${castle}: ${name} waves through the bars${by === 'paw' ? '' : ', and whispers'}`);

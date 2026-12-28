@@ -84,12 +84,16 @@ try {
     await skipChange(page);
     const at = await read<number>('heist.clock.beat');
     if (await read(`heist.plan.beats[${at}].kind === 'spring'`)) await spring();
+    // The button is down from before her beat's minigame begins, and is not let go: a thumb that is too soon has hold of the wheel all the same.
+    if (at === beat) await page.keyboard.down('Space');
     if (await playBeat(page, at) !== 'minigame') continue;
     if (await read(`heist.plan.beats[heist.clock.beat].game?.name === 'stopped' && minigames.playing.doing !== undefined`)) break;
     await (await read('minigames.playing.run?.glide !== undefined') ? playGlideOut(page) : playOut(page));
     await until('!minigames.isPlaying', 300_000);
   }
   assert.equal(await read('heist.clock.beat'), beat);
+  await until(`minigames.playing.body.doing?.play === 'pull'`);
+  step('held from before it began, she has hold of the wheel');
   // It is shut a picture or two after her scene's first: within two seconds, on a machine that draws slowly.
   for (let tries = 0; tries < 20 && !await isShut(); tries++) await page.waitForTimeout(100);
   assert.equal(await isShut(), true);
