@@ -6,7 +6,12 @@ import { planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { Machine } from '../src/machines/machine';
+import { COVER, underMachines } from '../src/machines/cover';
+import { createMachineEars } from '../src/machines/ears';
+import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine } from '../src/machines/run';
+import { metres } from '../src/scale';
+import { toHear } from '../src/castle/toHear';
 
 const recipeOf = (id: string) => CASTLES.find((one) => one.id === id)!.recipe;
 /** Makes a castle of the campaign as its heist has it, a step in each hook. */
@@ -77,6 +82,40 @@ describe('the mill of Bearbridge', () => {
     expect(Math.abs(run.movedOf('millstones') / run.movedOf('wheel'))).toBeCloseTo(24 / 9, 6);
     // Facing in from the wall, it is seen to go the other way round from the wheel, which faces out.
     expect(run.movedOf('pit wheel')).toBeCloseTo(-run.movedOf('wheel'), 6);
+  });
+
+  it('hides a noise near its stones, and none further off, until the sluice is shut', () => {
+    const run = startMachine(castle.machines[0]);
+    const own = {};
+    setMachinesInPlay(own, [run]);
+    const { x, y, z } = partOf(castle.machines[0], 'millstones').at;
+    const crash = (away: number) => underMachines(own, { at: { x: x + metres(away), y, z }, carries: 8 }).carries;
+    expect([crash(1), crash(13), crash(15)]).toEqual([8 * COVER.carries, 8 * COVER.carries, 8]);
+    run.fail('sluice', 'shut');
+    run.tick(6);
+    expect(crash(1)).toBe(8);
+    run.mend('sluice');
+    run.tick(8);
+    expect(crash(1)).toBe(8 * COVER.carries);
+    setMachinesInPlay(own, undefined);
+  });
+
+  it('clacks, groans and splashes while it goes, and is silent once the sluice is shut', () => {
+    const run = startMachine(castle.machines[0]);
+    const ears = createMachineEars([run]);
+    const heardIn = (seconds: number) => Array.from({ length: seconds * 20 }, () => { run.tick(0.05); return ears(); }).flat();
+    const { waters: { fountain: [splash] }, stones } = toHear({ ...castle, dressed: castle, onLand: {}, waters: { river: [], still: [], sea: [] } } as never, { hour: 12, season: 'summer', weather: 'clear' }, [run]);
+    const loud = () => [splash.loud!(), stones![0].loud!()];
+    expect(loud()).toEqual([1, 1]);
+    // In 20 s the stones go round 5.9 times, and the wheel 2.2.
+    const names = heardIn(20).filter(({ at }) => at !== castle.machines[0].parts.find(({ id }) => id === 'sack hoist')?.at).map(({ name }) => name);
+    expect(names.filter((name) => name === 'bow is ready').length).toBeCloseTo(17.8, -0.5);
+    expect(names.filter((name) => name === 'rope creaks').length).toBeCloseTo(8.9, -0.5);
+    run.fail('sluice', 'shut');
+    run.tick(8);
+    ears();
+    expect(loud()).toEqual([0, 0]);
+    expect(heardIn(20)).toEqual([]);
   });
 
   it('has nothing of the furniture where its works are', () => {
