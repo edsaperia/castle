@@ -14,6 +14,8 @@ import { placesIn } from './route';
 
 /** No walk from the window to the first beat is shorter than this, 10 m, if any is longer: it is a scene, not a hop. */
 const LEAST_WALK = 5;
+/** With its walks to be short: 24 m. */
+const NEAR = 12;
 /** A walk longer than the planned one by more than this, 80 m, is left out. */
 const TOO_FAR = 40;
 /** A narrow window is chosen where it saves a walk of so much, 16 m. */
@@ -38,7 +40,8 @@ export function* findBatFlight(castle: Pick<OpenCastle, 'dressed' | 'level'>, gr
   if (goal === undefined) return undefined;
   const far = distancesFrom(graph, goal);
   yield;
-  const asPlanned = Math.max(LEAST_WALK, far.get(from.node) ?? LEAST_WALK);
+  // With its walks to be short, near what he comes for, however far the plan has him begin.
+  const asPlanned = Math.min(Math.max(LEAST_WALK, far.get(from.node) ?? LEAST_WALK), dressed.storeys.plan.recipe.shortWalks > 0 ? NEAR : Infinity);
   const found: { window: OpenWindow; node: number; walk: number; off: number }[] = [];
   for (const window of openingsOf(dressed, level, seed)) {
     yield;

@@ -22,7 +22,7 @@ import type { ShutWay } from '../castle/shutWays';
 import { planFromAnswer, startsOf } from './fromAnswer';
 import { triedOn, type Tried } from './tried';
 import { RIDE_NAME, fallen, RIDER, type RideSought } from './ride';
-import { beginsAt, placeScenes } from './watches';
+import { beginsAt } from './watches';
 import { awayByRope, zipLineOf } from './zipLine';
 import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
@@ -32,7 +32,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
-import { withDarkLink, withLinks } from './links';
+import { withLinks } from './links';
 import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
 import { isInReach } from './inReach';
 import { SLEEPS_IN, createCaught } from './caughtInPlay';
@@ -76,7 +76,7 @@ import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, worth } from './rounds';
 import type { OfferView } from './hud';
 import { roundShut } from './walledUp';
-import { withoutEmpty } from './leftOut';
+import { placeAll } from './farPart';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
@@ -280,7 +280,7 @@ export interface HeistNow {
   flown: 'not yet' | 'flying' | 'done';
   owed: number;
   isOver: boolean;
-  placing: ReturnType<typeof placeScenes> | undefined;
+  placing: ReturnType<typeof placeAll> | undefined;
   seekingRide: RideSought | undefined;
   filmingRide: LaidTray['film'] | undefined;
   gone: 'not yet' | 'there' | 'no place' | 'nowhere';
@@ -1005,17 +1005,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     while (!now.done && performance.now() < until) now = heist.placing.next();
     if (!now.done) return;
     heist.placing = undefined;
-    // With its shots placed, a room whose lamps one shoots out for another to cross (links.ts).
-    heist.made = heist.graph && heist.castle ? withDarkLink(now.value, heist.graph, heist.castle.dressed.lamps) : now.value;
-    // A scene that came to nothing is left out, for as long as nobody has set out: from then on the plan has the scenes it has.
-    if (heist.clock.state === 'waiting' && heist.castle && heist.graph && heist.names && !tried.wants && !heist.game && !minigames.playing) {
-      const left = withoutEmpty(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: marksOf(heist.castle.dressed, heist.made.signs) });
-      if (left !== heist.made) {
-        heist.made = left;
-        heist.marks = marksOf(heist.castle.dressed, left.signs);
-        return reset(false);
-      }
+    const { same, plan } = now.value;
+    // Long ways cut in two and empty scenes left out: from when somebody has set out, the plan has the scenes it has.
+    if (plan.beats !== same.beats && heist.clock.state === 'waiting' && heist.castle && !tried.wants && !heist.game && !minigames.playing) {
+      heist.made = plan;
+      heist.marks = marksOf(heist.castle.dressed, plan.signs);
+      return reset(false);
     }
+    heist.made = same;
     const { beats } = paced(heist.made, HARDNESS[hardness.now].times);
     const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
     const darks = heist.made.darks?.filter(({ by }) => !isBegun(by));
@@ -1662,7 +1659,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (heist.made) heist.made = withRopeKept(heist.made, withLift(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
           // A set over a floor in the last round of a larger castle (sets.ts).
           if (heist.made) heist.made = withSet(heist.made, heist.castle.dressed, heist.graph);
-          heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
+          heist.placing = heist.made && placeAll(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.
           const isOnTheWay = before === undefined && hasSetOut(player);

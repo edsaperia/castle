@@ -14,6 +14,7 @@ import { placesIn } from './route';
 
 /** A walk from the window to his first beat longer than this, 90 m, is left out, and the picture cuts to where the plan has him. */
 const TOO_FAR = 45;
+const SHORT = 20;
 
 export interface BatRope {
   readonly over: Over;
@@ -34,7 +35,9 @@ function* comeTo({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, grap
   const walks = ends.map((end) => { const node = placeNear(graph, end.inside); return { end, node, walk: (node === undefined ? undefined : far?.get(node)) ?? Infinity }; });
   for (const { end, node, walk } of walks.sort((a, b) => (a.walk === b.walk ? 0 : a.walk - b.walk))) {
     const over = yield* layOver(dressed, level, end, seed);
-    if (over) return { over, seed, node: walk > TOO_FAR ? undefined : node };
+    // With its walks to be short, it is left out if the plan has him nearer.
+    const most = dressed.storeys.plan.recipe.shortWalks > 0 ? Math.min(TOO_FAR, Math.max(SHORT, far?.get(from.node) ?? Infinity)) : TOO_FAR;
+    if (over) return { over, seed, node: walk > most ? undefined : node };
   }
   return undefined;
 }
