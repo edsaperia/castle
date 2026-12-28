@@ -92,7 +92,7 @@ await page.evaluate(() => {
 const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
-await page.waitForFunction(() => /\b(door|arch|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
+await page.waitForFunction(() => /\b(door|arch|gate|stair|way out)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
 await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
 assert.match(await page.textContent('#heist .heist-clock') as string, /· To /);
 await picture('heist-1-setting-out');
@@ -747,16 +747,15 @@ const openSeed = async (seed: number) => {
 };
 await openSeed(19);
 // Before they set out: the fox faces into the castle, and the door to take is off to one side, some 60 degrees to the
-// right by the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
-// edge-on, and nobody finds such a door by "straight ahead" (#371).
+// right by the plan: told by its shield, for a side is soon forgotten there. The line holds still however they turn (#366).
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
-assert.match(asTheyStand, /^The door [^,.:]*on the right/);
+assert.match(asTheyStand, /^The door by the green shield/);
 await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
 const asTheyTurn = await firstLine();
-assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
-step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
+assert.equal(asTheyTurn, asTheyStand);
+step(`before they set out, the first line is as the player first faces, and stays so as they turn: "${asTheyStand}"`);
 // Another castle, whose first beat's way passes signs.
 await openSeed(SIGNED);
 await signed.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y + 0.02, z, 0); });
