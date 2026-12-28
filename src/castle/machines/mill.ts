@@ -7,6 +7,7 @@ import { HALF_WALL } from '../measures';
 import type { MachineMaker } from './makers';
 import { handSide, millWallOf, SLUICE, sluiceSide, WHEEL_OUT, type MillWall } from './millPlace';
 import { before, facing } from './walls';
+import { standingWater } from '../wetCellar';
 
 /** The wheel's radius. It dips so far into the river, whose water is a unit down. */
 const WHEEL = { radius: 1.75 } as const;
@@ -60,6 +61,7 @@ export const mill: MachineMaker = {
       { id: 'millstones', kind: 'works', what: 'millstones', ...inside, at: before(wall, 0, MILL.stones.deep, 0), size: MILL.stones.radius, rate: -speed * MILL.pit.gain, ...driven('upright shaft'), after: 0.3 },
       ...(wall.hasHoist ? [{ id: 'sack hoist', kind: 'works', what: 'sack hoist', ...inside, at: before(wall, 0, MILL.hoist.deep, 0), size: MILL.hoist.high, rate: 0.09, ...driven('upright shaft'), after: 0.3 } satisfies Part] : []),
     );
+    if (side) parts.push(...standingWater(storeys));
     return { name: 'mill', parts };
   },
 };

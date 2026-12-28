@@ -5,6 +5,7 @@ import { addCopper, gooseHead, ROUND_EDGE } from '../../props/copperWork';
 import { basinWater } from '../../props/garden';
 import { handWheel, MILL, millstones, pitWheel, sackHoist, uprightShaft, type Turning } from '../../props/millWorks';
 import { Parts } from '../../props/parts';
+import { stillWater } from '../../props/water';
 import { lit, pipePanel, pouringGoose, sluice, tank, uprightPipe, waterWheel } from '../../props/waterWorks';
 import { BANK, LARGE_RIVER } from '../../terrain/channel';
 import type { CastleMaterials } from '../castleMaterials';
@@ -12,8 +13,10 @@ import { flowOf } from '../../minigames/pipes/course';
 import type { MachineRun } from '../../machines/run';
 import type { DrawnPart } from './drawn';
 import { pipeWallOf } from './pipeWall';
+import type { FloorPlan } from '../../floorplan/floorPlan';
+import { STANDING_WATER, wetCells } from '../wetCellar';
 
-type DrawWet = (part: Part, materials: CastleMaterials) => DrawnPart;
+type DrawWet = (part: Part, materials: CastleMaterials, plan?: FloorPlan) => DrawnPart;
 
 /** The goose on a fountain, as a share of its basin's width. */
 const GOOSE_HIGH = 0.36;
@@ -36,13 +39,34 @@ function fountain({ size }: Part, materials: CastleMaterials): DrawnPart {
   return { object, show(moved) { pool.position.y = (moved - 1) * size * DRAINS; falls.visible = moved > 0.02; falls.scale.set(0.35 + 0.65 * moved, 0.45 + 0.55 * moved, 0.35 + 0.65 * moved); } };
 }
 
+/** Water that stands in a cellar and on its stair, level from wall to wall, and goes down and comes up. */
+function standing({ at, size }: Part, plan: FloorPlan): DrawnPart {
+  const corners = wetCells(plan).flatMap((outline) => outline.slice(2).flatMap((p, i) => [outline[0], outline[i + 1], p]));
+  const shape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(corners.flatMap(([x, y]) => [x - at.x, 0, -y - at.z]), 3))
+    .setAttribute('normal', new THREE.Float32BufferAttribute(corners.flatMap(() => [0, 1, 0]), 3)).setAttribute('uv', new THREE.Float32BufferAttribute(corners.flat(), 2));
+  const { material, drift } = stillWater();
+  const [object, water] = [new THREE.Group(), new THREE.Mesh(lit(shape, 1), material)];
+  object.add(water);
+  let seconds = 0;
+  return {
+    object,
+    // Its ripples go on while it stands.
+    follows: (run) => `${run.movedOf(STANDING_WATER).toFixed(4)} ${(seconds = performance.now() / 1000).toFixed(1)}`,
+    show(moved) { drift(seconds); water.position.y = moved * size; water.visible = moved > 0.005; },
+  };
+}
+
 export const WATER_PARTS = {
   'water wheel': (part, { library }) => {
     const { object, turning } = waterWheel(library, part.size, depthUnder(part));
     return { object, show(moved) { turning.rotation.x = moved; } };
   },
   sluice: ({ size }, { library }) => { const { object, lift } = sluice(library, size); return { object, show: lift }; },
-  basin: ({ size }, materials) => { const { object, fill } = tank(materials.library, size, materials.get('Water')); return { object, show: fill }; },
+  basin(part, materials, plan) {
+    if (part.what === STANDING_WATER) return standing(part, plan!);
+    const { size } = part;
+    const { object, fill } = tank(materials.library, size, materials.get('Water')); return { object, show: fill };
+  },
   pipe(part, { library }) {
     if (part.what !== 'panel') return { object: uprightPipe(library, part.size) };
     const own = pipeWallOf(part);
