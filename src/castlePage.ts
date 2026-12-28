@@ -889,6 +889,8 @@ function walkAndDraw(now: number) {
       // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
       windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
       if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds, offAt()), 0);
+      // Where the camera looks aside for want of room, a push goes the way the picture looks.
+      if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
       abilities.advance(walk, seconds, wish);
     }
     // Caught by a guard: back to the start.
@@ -896,7 +898,7 @@ function walkAndDraw(now: number) {
     const hadTaken = heistPlay.taken.length;
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     atRest.look();
-    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
+    heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0);
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);

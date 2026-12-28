@@ -27,4 +27,25 @@ describe.each([100, 103])('the camera behind one who stops along the ways of the
     expect(tried).toBeGreaterThan(50);
     expect(missing / tried).toBeLessThan(0.15);
   });
+
+  it('gives the way it looks to whoever pushes the stick, and the picture stays as it was', () => {
+    const { graph, level, plan } = castle;
+    const stops = plan.beats.flatMap(({ route }) => pointsOf(graph, route.path, level).filter((_, i) => i % 4 === 1)).slice(0, 16);
+    let given = 0;
+    for (const [x, y, z] of stops) for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const camera = createFollowCamera(level);
+      const eye = { x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 };
+      let before = camera.follow(eye, TICK);
+      for (let k = 0; k < 90; k++) before = camera.follow(eye, TICK);
+      const by = camera.takeAside();
+      if (by === 0) continue;
+      given++;
+      expect(camera.looksAside).toBe(0);
+      let after = before;
+      for (let k = 0; k < 60; k++) after = camera.follow({ ...eye, yaw: yaw + by }, TICK);
+      expect(Math.abs(Math.atan2(Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw)))).toBeLessThan(0.02);
+      expect(Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z)).toBeLessThan(0.2);
+    }
+    expect(given).toBeGreaterThan(5);
+  });
 });

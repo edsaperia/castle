@@ -105,7 +105,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const howLit = howLitIn(castle);
   const run = startEvade(watch, level, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at), howLit, isStriking);
-  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
+  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)), true);
   /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
   function isBehind({ x, z }: { x: number; z: number }) {
     const { player } = run;
