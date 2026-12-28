@@ -2,7 +2,7 @@
 
 The narrator is Fox, telling his own plan (Ed, 2026-12-27: "Actual spoken instructions would be easier than text", and "Northern friend is the voice of the fox"). One voice carries all the directions, whoever of the crew is played, and the lines of the plan at the table and between scenes. The words are the ones the page shows ([HEIST.md](HEIST.md), [TAVERN.md](TAVERN.md)).
 
-Two switches in the cog, kept on the device and both on at first: *Old fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap, and none with its silent switch on.
+Two switches in the cog, kept on the device and both on at first: *Old fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap; after it, he is heard in silent mode too.
 
 **He tells the plan, and gives no orders** (Ed, 2026-12-27: "it was in the plan all along"). *We* and *ours*, and each of the crew spoken of and never spoken to: *"This is our floor."*, *"There's a lock. That's what our mouse is for."* The words that teach the hands (the glide's, the drop's) are on the page and not said. New lines are written so too.
 

@@ -46,7 +46,7 @@ export interface CellFloor extends StickWays {
   readonly grille?: PushGrille;
   /** On the board's side of the grille, facing it, to see it go up at the end. */
   readonly seen?: View;
-  /** The cells round the board that are not in its rooms, each its outline in the drawing's x and z: darkened from above. */
+  /** The cells round the board that are not on it, each its outline in the drawing's x and z: darkened from above. In its own rooms too, for a stranger took the floor there for the board's (#350). */
   readonly beside: readonly (readonly (readonly [number, number])[])[];
 }
 
@@ -105,7 +105,8 @@ export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
   const sightFrom = eyeIn(work.entry);
   const alsoFrom = [...rooms.values()].filter((i) => roomOf(cells[i].id) !== roomOf(cells[work.entry].id)).map(eyeIn);
   const near = Math.max(...cells.map(({ x, z }) => Math.hypot(x - middle.x, z - middle.z))) + BESIDE;
-  const beside = [...storeys.cells.values()].filter(({ id, centre: [x, y] }) => Math.hypot(x - middle.x, -y - middle.z) < near && !rooms.has(roomOf(id) ?? ''))
+  const onBoard = new Set(cells.map(({ id }) => id));
+  const beside = [...storeys.cells.values()].filter(({ id, centre: [x, y] }) => Math.hypot(x - middle.x, -y - middle.z) < near && !onBoard.has(id))
     .map(({ sides }) => sides.map(({ from: [x, y] }) => [x, -y] as const));
   const found = best?.view ?? { x: middle.x, y: middle.y + 40, z: middle.z + 20, yaw: 0, pitch: -DOWN, zoom: NARROW };
   const view: View = { ...found, sightFrom, alsoFrom };
@@ -169,6 +170,7 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
     : recent === 'nothing to hold' ? 'Nothing here to take hold of.'
     : recent === 'wall' ? 'A wall that way.'
     : recent === 'narrow' ? 'Too narrow for that: only the dog goes through there.'
+    : recent === 'sack' ? 'Sacks don’t push: take hold, and drag it.'
     : recent === 'blocked' ? (run.holding !== undefined ? 'No room to drag it that way.' : 'Something in the way beyond it.')
     : recent === 'plate' && floor.grille ? 'On the plate: the grille is up.'
     : run.holding !== undefined ? 'It follows wherever you walk. Let go to leave it.' : undefined;
@@ -241,7 +243,7 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid:
       const { moving, holding } = run;
       const isDone = run.took < run.time;
       const last = run.happenings.at(-1);
-      const isLeaning = !moving && last?.kind === 'blocked' && run.time - last.at < 0.7;
+      const isLeaning = !moving && (last?.kind === 'blocked' || last?.kind === 'sack') && run.time - last.at < 0.7;
       return {
         ...spot(), standing: true, vy: 0,
         doing: isDone ? { feels: 'delighted' as const, play: 'proud' }

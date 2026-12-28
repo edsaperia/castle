@@ -59,6 +59,8 @@ describe('Dog’s push on cells, played', () => {
     // Walking at it does nothing.
     hold(run, stick(-1, 0), 0.05);
     expect(run.state).toEqual(at(2, [], [1]));
+    // And says so, as a sack and not as something beyond it, which a stranger took it for (#350).
+    expect(run.happenings.at(-1)?.kind).toBe('sack');
     expect(run.wouldTake).toBe(1);
     hold(run, stick(-1, 0, true), 0.02);
     expect(run.holding).toBe(1);

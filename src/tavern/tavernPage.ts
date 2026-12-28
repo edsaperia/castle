@@ -73,7 +73,7 @@ async function open() {
   }
   planned.catch(tell);
   // The band in the corner, from the first tap.
-  const speaker = createSpeaker({ onSilent: 'quiet' });
+  const speaker = createSpeaker();
   const [air, sounds] = [createTavernAir(speaker), createWorldSounds(deviceStore, speaker)];
   sounds.onVolume((volume) => air.setVolume(volume));
   const music = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), air);

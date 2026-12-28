@@ -48,6 +48,9 @@ try {
   assert.equal(await checks('checks.narrator.voice.last'), undefined);
   step('nothing is said before a tap');
 
+  // Named at once, and not waited for: a line that he has no recording of is only shown.
+  const unsaid = await checks<string[]>('((toSay) => { const own = [toSay.brief, toSay.words].filter(Boolean); return own.some((line) => checks.narrator.voice.has(line)) ? [] : own; })(checks.heist.toSay)');
+  assert.deepEqual(unsaid, [], 'his first line has no recording yet');
   await page.touchscreen.tap(422, 200);
   await until('checks.narrator.voice.last');
   const first = await checks<string>('checks.narrator.voice.last');
