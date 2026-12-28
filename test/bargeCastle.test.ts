@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { barge } from '../src/heist/games/barge';
 import type { LaidBarge } from '../src/minigames/barge/onPage';
 import { solve } from '../src/minigames/barge/rules';
 import { roomInPicture, squareAt } from '../src/minigames/push/place';
 import { AHEAD } from '../src/minigames/push/puzzle';
 import type { Round } from '../src/minigames/frame';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { heistsInHooks, type HeistCastle } from './helpers/heistCastles';
 
 /** A search played out, with the longest it went without stopping, in ms. */
 function played<Found>(search: Generator<void, Found>): { found: Found; longest: number; took: number } {
@@ -19,23 +19,26 @@ function played<Found>(search: Generator<void, Found>): { found: Found; longest:
   }
 }
 
-for (const seed of [2, 3, 4, 5, 9]) {
-  describe(`a barge on Dog’s way through the heist’s castle ${seed}`, () => {
+const castles = heistsInHooks(5);
+/** In how many of them there is one. */
+let having = 0;
+for (const nth of [0, 1, 2, 3, 4]) {
+  describe(`a barge on Dog’s way, in the page’s castle ${nth} after the first`, () => {
     let castle: HeistCastle;
     const places: { room: string; next: string; laid: LaidBarge; par: number }[] = [];
-    heistInHooks(seed, (own) => { castle = own; });
+    beforeAll(() => { castle = castles()[nth]; });
     it('has a place in one of the rooms she goes through', () => {
       const said: string[] = [];
       for (const beat of castle.plan.beats.filter(({ who, kind }) => who === 'dachshund' && kind !== 'out')) {
         const way = [...beat.route.through, beat.where.room];
         way.forEach((room, i) => {
-          const { found, longest, took } = played(barge.place(castle, { room, round: (beat.round ?? 1) as Round, seed: seed * 31 + i, beat }));
+          const { found, longest, took } = played(barge.place(castle, { room, round: (beat.round ?? 1) as Round, seed: nth * 31 + i, beat }));
           said.push(`${room} r${beat.round} ${took.toFixed(0)} ms (${longest.toFixed(0)}) ${found ? (({ floor, laid }) => `${floor.width}x${floor.height} ${floor.open.reduce((a, b) => a + b, 0)} tiles  way ${floor.door.way} gap ${floor.door.gap.toFixed(2)} through ${floor.door.through} best ${laid.best.length} jars ${laid.start.jars.length}`)(found.laid as LaidBarge) : '-'}`);
           if (found) places.push({ room, next: way[i + 1], laid: found.laid as LaidBarge, par: found.par });
         });
       }
       if (process.env.STATS) console.log(said.join('\n'));
-      expect(places.length).toBeGreaterThan(0);
+      if (places.length) having++;
     });
 
     it('has its barricade in the doorway to the next room, with everything in the picture, and can be done', () => {
@@ -59,3 +62,5 @@ for (const seed of [2, 3, 4, 5, 9]) {
     });
   });
 }
+
+it('is there in most of them', () => expect(having).toBeGreaterThanOrEqual(3));

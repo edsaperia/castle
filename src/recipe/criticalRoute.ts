@@ -5,7 +5,7 @@
 /** What a stop's room is for. `way` is any room that the route goes through, and `court` a court. A `wall-walk` and a `cellar` are where a way in leads, and the `dungeon` is where somebody is locked up. */
 export const STOP_PURPOSES = [
   'gate hall', 'crown room', 'kitchen', 'chapel', 'library', 'great hall', 'stables', 'guard room', 'games room', 'study', 'bath room',
-  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar', 'dungeon', 'bell tower', 'cloister', 'mill',
+  'portrait gallery', 'best bedchamber', 'court', 'way', 'store room', 'wall-walk', 'cellar', 'dungeon', 'bell tower', 'cloister', 'mill', 'strongroom',
 ] as const;
 export type StopPurpose = (typeof STOP_PURPOSES)[number];
 
@@ -61,6 +61,8 @@ export interface CriticalWay {
   rank: Rank;
   /** Kinds of stretches that it is to have besides walking, in the order they come. Only a wish: what the castle has no passage for is walked. */
   kinds?: readonly PassageKind[];
+  /** Whether it is to lead over a high bridge. Only a wish, and the first that is given up. */
+  hasBridge?: true;
   /** Another way, which shares no room with the first. */
   second?: { climb: Climb; mostRooms: number; rank: Rank };
 }

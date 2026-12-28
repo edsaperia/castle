@@ -1,35 +1,192 @@
-// What there is to take in a heist: a prize for each sort of room, worth more the deeper the round that asks for it, and
-// where on a piece of furniture it stands. The worths and weights are for the offer between rounds, and to be tuned.
+// What there is to take in a heist: each castle's own few things and its great prize, how they are dealt to the rooms that
+// a heist asks for, and where on a piece of furniture one stands. The weights are for what may have to be dropped, and to be tuned.
 import type { Model } from '../castle/furnish';
-import type { ThingKind } from '../play/carry';
+import type { FloorPlan } from '../floorplan/floorPlan';
+import { GREAT_PRIZES, isGreatPrize, type GreatPrize, type ThingKind } from '../play/carry';
+import type { StopPurpose } from '../recipe/criticalRoute';
+import type { Hoard } from '../recipe/recipe';
+import { createRng } from '../rng';
+import type { HeistAsk, HeistStop } from './ask';
 
 export interface Loot {
   /** What the words call it. */
-  name: string;
-  /** What it is worth on the tavern's table, the crown being 200. */
-  worth: number;
+  readonly name: string;
   /** In kilograms: what is heavy may have to be dropped. */
-  weight: number;
+  readonly weight: number;
+  /** The castle whose it is. */
+  readonly of: Exclude<Hoard, 'mixed'>;
+  /** The rooms that it is most at home in. */
+  readonly rooms?: readonly StopPurpose[];
+  /** It is nothing to anybody else, and is dealt only beside something that is. */
+  readonly isKeepsake?: true;
+  /** What is said as it is taken, where that is not only that it is ours. */
+  readonly says?: string;
 }
 
-export const LOOT: Partial<Record<ThingKind, Loot>> = {
-  // The first round's, near the outside.
-  'Silver ewer': { name: 'silver jug', worth: 10, weight: 1.5 },
-  'Salt cellar': { name: 'golden salt cellar', worth: 15, weight: 1 },
-  // The second's.
-  Reliquary: { name: 'reliquary', worth: 35, weight: 3 },
-  'Jewelled book': { name: 'jewelled book', worth: 30, weight: 2.5 },
-  'Golden king': { name: 'golden chess king', worth: 25, weight: 0.8 },
-  // The third's.
-  Astrolabe: { name: 'astrolabe', worth: 60, weight: 1.5 },
-  'Scent bottle': { name: 'scent bottle', worth: 45, weight: 0.3 },
-  'Jewel casket': { name: 'jewel casket', worth: 80, weight: 4 },
-  // Instead of the casket in some heists: nearly its worth, and it goes on a wrist.
-  'Jewelled bracelet': { name: 'jewelled bracelet', worth: 70, weight: 0.2 },
-  Crown: { name: 'crown', worth: 200, weight: 2 },
-  // A set's pieces, each worth a little, all of them more (sets.ts).
-  'Gold candlestick': { name: 'gold candlestick', worth: 15, weight: 2 },
+/**
+ * Each castle's loot is its own, and grows as the game goes on (Ed, 2026-12-28, #410: "I think all castles should have
+ * different loots. So just one crown in the game."): a few things in its rooms, the least first, and its great prize. No
+ * thing has a number (Ed, 2026-12-28: "I don't think the number value of loot should be in the game"): only which is the greater.
+ */
+const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readonly [ThingKind, Omit<Loot, 'of'>])[]; prize: readonly [GreatPrize, Omit<Loot, 'of'>]; set?: readonly [ThingKind, Omit<Loot, 'of'>] }>> = {
+  mousehold: {
+    things: [
+      ['Silver thimble', { name: 'silver thimble', weight: 0.05, rooms: ['best bedchamber'] }],
+      ['Bracelet', { name: 'jewelled bracelet', weight: 0.2, rooms: ['great hall'] }],
+      ['Golden teapot', { name: 'tiny gold teapot', weight: 0.4, rooms: ['kitchen'] }],
+    ],
+    prize: ['Golden cheese', { name: 'golden cheese', weight: 1 }],
+  },
+  'belfry-crag': {
+    things: [
+      ['Moonstone earrings', { name: 'moonstone earrings', weight: 0.05, rooms: ['great hall'] }],
+      ['Silver hand bell', { name: 'silver hand bell', weight: 0.4, rooms: ['bell tower'] }],
+      ['Reliquary', { name: 'reliquary', weight: 3, rooms: ['chapel'] }],
+    ],
+    prize: ['Jewelled bell', { name: 'jewelled bell', weight: 3 }],
+  },
+  houndsmoor: {
+    things: [
+      ['Hunting horn', { name: 'silver hunting horn', weight: 0.8, rooms: ['library'] }],
+      ['Salt cellar', { name: 'golden salt cellar', weight: 1, rooms: ['great hall'] }],
+      ['Ruby collar', { name: 'collar of rubies', weight: 0.5, rooms: ['chapel', 'games room'] }],
+    ],
+    prize: ['Hunting cup', { name: 'golden hunting cup', weight: 5 }],
+  },
+  goosemere: {
+    things: [
+      ['Silver ewer', { name: 'swan-necked jug', weight: 1.5, rooms: ['great hall', 'kitchen'] }],
+      ['Silver frog', { name: 'silver frog', weight: 0.9, rooms: ['games room', 'bath room'] }],
+      ['Jewelled book', { name: 'jewelled book', weight: 2.5, rooms: ['library', 'chapel', 'cloister'] }],
+      ['Pearl fan', { name: 'fan of pearl', weight: 0.2, rooms: ['best bedchamber', 'bath room'] }],
+    ],
+    prize: ['Golden egg', { name: 'golden egg', weight: 7 }],
+    set: ['Scent bottle', { name: 'peacock-blue scent bottle', weight: 0.3 }],
+  },
+  bearbridge: {
+    things: [
+      ['Golden king', { name: 'carved chess king', weight: 0.8, rooms: ['games room', 'study'] }],
+      ['Silver trout', { name: 'silver trout', weight: 1.2, rooms: ['mill', 'kitchen'] }],
+      ['Golden beehive', { name: 'little golden beehive', weight: 2, rooms: ['chapel'] }],
+      ['Golden scales', { name: 'tollkeeper’s golden scales', weight: 2.5, rooms: ['mill', 'games room'] }],
+    ],
+    prize: ['Honey pot', { name: 'golden honey pot', weight: 20 }],
+    set: ['Amber necklace', { name: 'amber necklace', weight: 0.3 }],
+  },
+  owlscar: {
+    things: [
+      ['Emerald spectacles', { name: 'emerald spectacles', weight: 0.1, rooms: ['library', 'study'] }],
+      ['Jet owl', { name: 'jet owl', weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
+      ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
+      ['Astrolabe', { name: 'astrolabe', weight: 1.5, rooms: ['study', 'library'] }],
+    ],
+    prize: ['Orrery', { name: 'orrery', weight: 30 }],
+    set: ['Star globe', { name: 'silver star globe', weight: 3 }],
+  },
+  foxhall: {
+    things: [
+      ['Fox cub portrait', { name: 'portrait of a fox cub', isKeepsake: true, weight: 0.6, says: 'That one’s not for selling.' }],
+      ['Ruby goblet', { name: 'ruby goblet', weight: 0.8, rooms: ['kitchen', 'games room'] }],
+      ['Golden hen', { name: 'golden hen', weight: 4, rooms: ['kitchen', 'library'] }],
+      ['Jewel casket', { name: 'jewel casket', weight: 4, rooms: ['best bedchamber', 'bath room'] }],
+    ],
+    prize: ['Crown', { name: 'crown', weight: 12 }],
+    set: ['Gold candlestick', { name: 'gold candlestick', weight: 2 }],
+  },
 };
+
+type Own = Exclude<Hoard, 'mixed'>;
+const OWNERS = Object.keys(HOARD) as Own[];
+
+export const LOOT: Readonly<Partial<Record<ThingKind, Loot>>> = Object.fromEntries(
+  OWNERS.flatMap((of) => [...HOARD[of].things, HOARD[of].prize, ...(HOARD[of].set ? [HOARD[of].set] : [])].map(([kind, one]) => [kind, { ...one, of }])));
+
+/** What a castle's heist is about: its own great prize, or in a castle that is nobody's any but the crown, by its seed. */
+export function greatPrizeOf(hoard: Hoard, seed: number): GreatPrize {
+  if (hoard !== 'mixed') return HOARD[hoard].prize[0];
+  const rng = createRng((seed * 7_919) ^ 0x10_07);
+  rng();
+  return HOARD[OWNERS[Math.floor(rng() * (OWNERS.length - 1))]].prize[0];
+}
+/** The one on the stand in a castle's top room. */
+export const prizeOf = ({ recipe, seed }: Pick<FloorPlan, 'recipe' | 'seed'>): GreatPrize => greatPrizeOf(recipe.hoard, seed);
+
+/** What the pieces of a castle's set are (sets.ts), if its loot has one; a castle that is nobody's has the candlesticks, once it is large enough for a set. */
+export const setKindOf = (hoard: Hoard): ThingKind | undefined => HOARD[hoard === 'mixed' ? 'foxhall' : hoard].set?.[0];
+
+/** The great prize among these things, if it is there. */
+export const prizeAmong = (kinds: readonly ThingKind[]): GreatPrize | undefined => kinds.find(isGreatPrize);
+
+/** From the least to the greatest: a piece of a set, then by how far down its castle's list, then by how late the castle is, and the great prizes after everything. */
+const ORDER = new Map([
+  ...OWNERS.flatMap((of) => HOARD[of].set?.[0] ?? []),
+  ...OWNERS.flatMap((of, castle) => HOARD[of].things.map(([kind], i, { length }) => ({ kind, at: i / length, castle }))).sort((a, b) => a.at - b.at || a.castle - b.castle).map(({ kind }) => kind),
+  ...GREAT_PRIZES,
+].map((kind, i) => [kind, i] as const));
+/** For sorting things, the greatest first. */
+export const byGreatness = (a: ThingKind, b: ThingKind): number => (ORDER.get(b) ?? -1) - (ORDER.get(a) ?? -1);
+
+/**
+ * An ask with the castle's own things in it. What it asks for in a room is only the sort of thing that is found there:
+ * here each becomes one of the castle's, greater in each round than in the one before, and in each round where it is most
+ * at home. Where the castle has fewer things than that, the rounds with most go without, and none is left with nothing.
+ */
+export function dealLoot<Ask extends Pick<HeistAsk, 'stops' | 'places'>>(ask: Ask, hoard: Hoard, seed: number): Ask {
+  const rng = createRng((seed * 15_485_863) ^ 0x1007);
+  const prize = greatPrizeOf(hoard, seed);
+  const last = Math.max(...ask.stops.map(({ round = 1 }) => round));
+  const having = ask.stops.filter(({ thing }) => thing && !isGreatPrize(thing));
+  const all = (hoard === 'mixed' ? OWNERS.flatMap((of) => HOARD[of].things) : HOARD[hoard].things).map(([kind]) => kind);
+  const [keepsakes, dear] = [true, false].map((isOne) => all.filter((kind) => (LOOT[kind]!.isKeepsake ?? false) === isOne));
+
+  const rounds = new Map<number, HeistStop[]>();
+  for (const stop of having) rounds.set(stop.round ?? 1, [...rounds.get(stop.round ?? 1) ?? [], stop]);
+  const kept = [...rounds.entries()].sort(([a], [b]) => a - b).map(([round, stops]) => ({ round, stops: [...stops] }));
+  const count = () => kept.reduce((sum, { stops }) => sum + stops.length, 0);
+  let keepsake = hoard !== 'mixed' && kept.at(-1)?.round === last && kept.at(-1)!.stops.length > 1 ? keepsakes[0] : undefined;
+  // A place that the castle makes for the heist has its thing whatever else goes without: somebody crosses a floor for it.
+  const isMeant = ({ id }: HeistStop) => ask.places?.some(({ by }) => by.some((use) => 'at' in use && use.at === id)) ?? false;
+  const spareOne = () => {
+    const { stops } = kept.reduce((most, one) => (one.stops.length >= most.stops.length ? one : most));
+    const spare = stops.filter((stop) => !isMeant(stop)).at(-1) ?? stops.at(-1)!;
+    stops.splice(stops.indexOf(spare), 1);
+  };
+  while (count() > dear.length + (keepsake ? 1 : 0)) spareOne();
+  // And not if nothing but that would be left there.
+  if (keepsake && kept.at(-1)!.stops.length < 2) {
+    keepsake = undefined;
+    while (count() > dear.length) spareOne();
+  }
+
+  // So many of them as there are places, the least of them first.
+  const left = [...dear];
+  while (left.length > count() - (keepsake ? 1 : 0)) left.splice(Math.floor(rng() * left.length), 1);
+  left.sort((a, b) => byGreatness(b, a));
+  const dealt = new Map<string, ThingKind>();
+  for (const { round, stops } of kept) {
+    const own = [...left.splice(0, stops.length - (keepsake && round === last ? 1 : 0)), ...(keepsake && round === last ? [keepsake] : [])];
+    const open = [...stops];
+    const take = (kind: ThingKind, stop: HeistStop) => {
+      dealt.set(stop.id, kind);
+      own.splice(own.indexOf(kind), 1);
+      open.splice(open.indexOf(stop), 1);
+    };
+    for (const kind of [...own]) {
+      const home = open.find(({ purpose }) => LOOT[kind]?.rooms?.includes(purpose));
+      if (home) take(kind, home);
+    }
+    for (const kind of [...own]) take(kind, open[0]);
+  }
+  return {
+    ...ask,
+    stops: ask.stops.map((stop) => {
+      if (!stop.thing) return stop;
+      const { thing: sort, ...rest } = stop;
+      const thing = isGreatPrize(sort) ? prize : dealt.get(stop.id);
+      return thing ? { ...rest, thing, sort } : rest;
+    }),
+  };
+}
 
 /** A bare place on top of a piece: how far to its left as it faces out, how far out from its back, or along it from its middle, and how high. */
 interface Spot { left: number; out: number; height: number }

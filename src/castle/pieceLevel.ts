@@ -56,7 +56,7 @@ export function piecesOf(castle: DressedCastle): Pieces {
         const length = block.width;
         const side = leaf.hingeOnLeft ? 1 : -1;
         const middle = [x + front[0] * ((block.from + block.to) / 2), -y + front[1] * ((block.from + block.to) / 2)];
-        leaves.push({ hinge: [middle[0] + left[0] * side * (length / 2), middle[1] + left[1] * side * (length / 2)], run: [-left[0] * side, -left[1] * side], length, wall: leaf.wallOnFront ? front : [-front[0], -front[1]], base });
+        leaves.push({ hinge: [middle[0] + left[0] * side * (length / 2), middle[1] + left[1] * side * (length / 2)], run: [-left[0] * side, -left[1] * side], length, wall: leaf.wallOnFront ? front : [-front[0], -front[1]], shuts: [leaf.shuts[0], -leaf.shuts[1]], base });
         continue;
       }
       if (isLoose || !HOPPED.has(name)) continue;

@@ -243,7 +243,10 @@ export function outOfCorner(pieces: Pieces | undefined, { x, y, z }: Player, wan
     // into the corner towards its hinge; past its end on the doorway's side, coming back over its line round the end.
     const [onwards, over] = [(wantX * run[0] + wantZ * run[1]) / want, -(wantX * wall[0] + wantZ * wall[1]) / want];
     const meets = over > 0 ? along + (behind / over) * onwards : Infinity;
-    const isCaught = behind > 0 ? (over > 0 ? meets <= length : onwards < -CORNER.towards) : over < 0 && along - (behind / over) * onwards > length;
+    // Whoever goes by its end, clear of the corner, is let go by: at the slant of their way they are past the corner before they are as far in as the leaf's end.
+    const isIntoCorner = (from: number, deep: number) => over >= 0 || from + (deep / -over) * onwards < length;
+    const back = along - (behind / over) * onwards;
+    const isCaught = behind > 0 ? (over > 0 ? meets <= length : onwards < -CORNER.towards && isIntoCorner(along, CORNER.deep - behind)) : over < 0 && back > length && isIntoCorner(back, CORNER.deep);
     if (!isCaught) continue;
     // Out along it until the body is clear of its end, then across; over its line, only across.
     const out = behind <= 0 ? 0 : Math.min(1, Math.max(0, (length + BODY_RADIUS - along) / BODY_RADIUS));

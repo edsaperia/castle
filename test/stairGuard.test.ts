@@ -58,7 +58,7 @@ describe.each([['owlscar', 6, 2], ['owlscar', 14, 2], ['owlscar', 15, 2], ['owls
       expect(round).toBeGreaterThan(1);
     }
     // Mouse first, where the lift is hers to set going, and whoever rides it after her.
-    if (times === 2) expect(passing().map(({ who, needs }) => [who === 'mouse', needs.includes(LIFT_GOES)])).toEqual([[true, false], [false, true]]);
+    if (times >= 2) expect(passing().slice(0, 2).map(({ who, needs }) => [who === 'mouse', needs.includes(LIFT_GOES)])).toEqual([[true, false], [false, true]]);
   });
 
   it('walks from the landing out through its door, and is waited for under his feet, on the steps', () => {

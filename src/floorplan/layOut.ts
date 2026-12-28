@@ -185,6 +185,8 @@ export class LayoutMaker {
   private readonly seenFromAbove: ReadonlySet<string>;
   private readonly looksDownOn: ReadonlyMap<string, string>;
   private readonly fromAbove: ReadonlySet<string>;
+  /** The places that are come to by a corridor over open air, if there can be one. */
+  private readonly overAir: ReadonlySet<string>;
   /** The stops whose rooms are a grand feature, and which. */
   private readonly featureOf: ReadonlyMap<string, PlaceKind>;
   /** How often more a place is looked for all over a floor for a chapel that is only a wish. */
@@ -230,6 +232,7 @@ export class LayoutMaker {
     this.seenFromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isSeenFromAbove ? [id] : [])));
     this.looksDownOn = new Map(overlooks(topology).map(({ from, over }) => [from, over]));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
+    this.overAir = new Set((topology.overAir ?? []).flatMap(({ places }) => places));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
     const apart = new Set((topology.descents ?? []).flatMap(({ upper, lower }) => [...upper, ...lower]));
@@ -1498,6 +1501,7 @@ export class LayoutMaker {
           nets.push({
             from: building.rooms[from].cells, to: building.rooms[to].cells, ownCells: waiting.length > 0,
             allowed: path === line ? onLine : besideLine,
+            ...(floor > 1 && [...waiting, next].some((id) => this.overAir.has(id)) ? { over: (cell: number) => !building.isBuilt(floor, cell) && !building.isBuilt(floor - 1, cell) && !building.curtain[cell] } : {}),
           });
         }
         [from, waiting] = [to, []];

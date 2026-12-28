@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -58,6 +59,8 @@ for (const [castle, seed, who, name] of CASTLES) {
       for (let again = 0; ; again++) {
         assert(again < 30, `beat ${beat + 1} of ${castle} is never done`);
         await settle();
+        // Bat's way in, by the glide or over the roofs, if it began before his beats' minigames were taken out.
+        await letBatIn(page);
         // One that was placed only after they were taken out of the plan, as on a slow machine, is left as a player leaves it.
         if (await page.evaluate(() => { const { minigames } = (window as any).castleChecks; return minigames.isPlaying && minigames.playing.run?.glide === undefined; })) await playOut(page);
         if (await page.evaluate((one: number) => (window as any).castleChecks.heist.clock.beat > one, beat)) break;
@@ -147,6 +150,8 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`We leave now with ${one}`), name, limit);
   await page.waitForTimeout(600);
   await picture('4-offer');
+  // Its two ways are found a little at a time, after the words are up.
+  await page.waitForFunction(() => { const ways = (window as any).castleChecks.heist.offerWays; return ways?.out && ways.deeper; }, null, limit);
   step(`${castle}: the offer begins with ${name}`);
 
   // Leaving: into the first room that is only on the way out, and from there to each one's own way out.

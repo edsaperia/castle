@@ -39,3 +39,12 @@ export const setWheelLeft = (dressed: object, isLeft: boolean): void => {
   else if (leftIn === dressed) leftIn = undefined;
 };
 export const isWheelLeft = (dressed: object): boolean => leftIn === dressed;
+
+/** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
+export interface AsleepIn { readonly room: string; readonly own: Gaoler }
+let others: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
+export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {
+  if (asleep) others = { dressed, asleep };
+  else if (others?.dressed === dressed) others = undefined;
+};
+export const asleepIn = (dressed: object): readonly AsleepIn[] => (others?.dressed === dressed ? others.asleep : []);

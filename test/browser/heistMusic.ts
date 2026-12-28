@@ -198,15 +198,19 @@ try {
   if (!isShort) {
     await intoTheGateHall();
     const order: string[] = [];
-    for (const name of ['On plan', 'Slipping', 'Nearly blown', 'It all falls down', 'Blown']) {
+    // Blown, it is over in some four seconds, by the collar (#161): the two bars in which it all falls down go on through
+    // the scramble and the guard's hand, and the band stops dead as the picture does. There is no chase to play under.
+    for (const name of ['On plan', 'Slipping', 'Nearly blown', 'It all falls down']) {
       await heard(name, 180_000);
       // A scene has minutes, in which nothing changes: all but the last of them pass in one go, and those are stood through.
       if (name === 'On plan') await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(Math.max(0, heist.left - 50), heist.player); });
       order.push(`${name} (${(await checks<number>('checks.heist.clock.elapsed')).toFixed(0)} s)`);
     }
     step(`standing still: ${order.join(', ')}, with the first beat's target at ${await checks('checks.heist.plan.beats[0].target')} s`);
-    await page.waitForFunction(() => (window as any).castleChecks.music.heard === undefined, null, { timeout: 60_000 });
-    step('the chase goes round and is over');
+    await page.waitForFunction(() => (window as any).castleChecks.music.heard === undefined, null, { timeout: 15_000 });
+    const stoppedAt = await checks<{ state: string; isCutting: boolean }>('({ state: checks.heist.clock.state, isCutting: checks.heist.isCutting })');
+    assert.deepEqual(stoppedAt, { state: 'done', isCutting: true }, 'the band stops with the picture, in the scene of the collar');
+    step('it all falls down through the scramble and the collar, and stops dead with the picture');
   }
   assert.deepEqual(errors, []);
   step('no errors');

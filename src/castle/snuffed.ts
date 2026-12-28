@@ -22,14 +22,20 @@ export interface Snuffed {
 /** A fire takes up so much of its hearth, from the middle of its light, in grid units. */
 const HEARTH = 0.5;
 
-/** `fires` are the castle's fires on hearths: they burn on when their room is put out. */
-export function createSnuffed(fires: readonly { readonly room: string | null; readonly light: readonly [number, number, number] }[] = []): Snuffed {
+/** What is left of a fire in a room where somebody sleeps. */
+const BANKED = 0.3;
+
+/**
+ * `fires` are the castle's fires on hearths: they burn on when their room is put out. In the rooms `asleep` nothing burns
+ * from the start, nor once all is lit again, and a fire is banked: somebody sleeps there (sleepers.ts).
+ */
+export function createSnuffed(fires: readonly { readonly room: string | null; readonly light: readonly [number, number, number] }[] = [], asleep: ReadonlySet<string> = new Set()): Snuffed {
   const dark = new Set<string>();
   const isFire = (room: string, x: number, y: number) => fires.some((one) => one.room === room && Math.hypot(one.light[0] - x, one.light[1] - y) < HEARTH);
   const spots = new Map<string, { x: number; y: number; reach: number }[]>();
   const lows = new Map<string, { x: number; y: number; reach: number; share: number }>();
   let version = 0;
-  const has = (room: string | null, x: number, y: number) => room !== null && (dark.has(room) && !isFire(room, x, y) || (spots.get(room) ?? []).some((one) => Math.hypot(one.x - x, one.y - y) < one.reach));
+  const has = (room: string | null, x: number, y: number) => room !== null && ((dark.has(room) || asleep.has(room)) && !isFire(room, x, y) || (spots.get(room) ?? []).some((one) => Math.hypot(one.x - x, one.y - y) < one.reach));
   return {
     get version() { return version; },
     put(room, x, y, reach) {
@@ -51,7 +57,7 @@ export function createSnuffed(fires: readonly { readonly room: string | null; re
     shareOf(room, x, y) {
       if (has(room, x, y)) return 0;
       for (const [key, one] of lows) if (key.startsWith(`${room} `) && Math.hypot(one.x - x, one.y - y) < one.reach) return one.share;
-      return 1;
+      return room !== null && asleep.has(room) ? BANKED : 1;
     },
     countIn: (room) => spots.get(room)?.length ?? 0,
     clear(room) {

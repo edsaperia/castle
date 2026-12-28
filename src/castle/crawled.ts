@@ -61,7 +61,7 @@ export function crawlsInside(plan: FloorPlan): Passage[] {
 }
 
 /** How many corners of a way have another wall to go along by mistake: one that would not be told by the same word as the right one, and is not sharply back. */
-const choicesOn = ({ at }: WallsOfFloor, points: readonly Point[], along: readonly HollowWall[]): number => points.slice(1, -1).filter((corner, i) => {
+export const choicesOn = ({ at }: WallsOfFloor, points: readonly Point[], along: readonly HollowWall[]): number => points.slice(1, -1).filter((corner, i) => {
   const right = nameOf(turnAt(points[i], corner, points[i + 2]));
   return (at.get(pointKey(corner)) ?? []).some((wall) => {
     if (along.includes(wall)) return false;

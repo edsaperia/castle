@@ -285,6 +285,8 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     // One lamp for the gaoler, and none for whoever is locked up.
     if (room.purpose === 'dungeon') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
     if (room.purpose === 'dungeon cell') return [];
+    // Nobody sits by a fire in there.
+    if (room.purpose === 'strongroom') return [...torches(room, 3, room.floor), ...chandeliers(room, 1)].slice(0, 1);
     // A mill's works are to be seen.
     const lantern = millLantern(storeys, room.id);
     if (lantern) return [lamp('Lantern', room.id, lantern.at, lantern.facing), ...torches(room, 2, room.floor), ...candelabra(room, 1)];

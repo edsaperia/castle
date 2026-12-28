@@ -21,7 +21,7 @@ import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
-export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister', 'mill'] as const;
+export const PURPOSES = ['bedchamber', 'dressing room', 'study', 'bath room', 'games room', 'parlour', 'store room', 'kitchen', 'library', 'stable', 'dungeon', 'dungeon cell', 'bell tower', 'cloister', 'mill', 'strongroom'] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** A plain wall that furniture may stand against. */
@@ -485,6 +485,8 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
       ...Array.from({ length: Math.round(area * 0.8) }, () => 'Tall bookcase' as const)];
     case 'dungeon': return ['Gaoler table', 'Key board', 'Turned portrait', 'Barrels', 'Sacks'];
     case 'dungeon cell': return [['Cell bench', 'Wall chain'], 'Wall chain'];
+    // What has been put by, round the stand in the middle.
+    case 'strongroom': return ['Chest', 'Dresser', 'Chest', 'Console table', 'Chest', 'Crates', 'Chest'];
     case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
   }
 }

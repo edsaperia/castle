@@ -3,7 +3,7 @@
 // It is one draw for them all and no lamp, and nothing of it is known to the guards. As a thing is taken it swells and goes.
 import * as THREE from 'three';
 import type { ThingKind } from '../play/carry';
-import { THING_SIZES } from '../play/carry';
+import { isGreatPrize, THING_SIZES } from '../play/carry';
 
 export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean }
 
@@ -13,16 +13,16 @@ export const AFTER_GLOW = 8;
 const MOST = 16;
 /** Seconds for it to go once a thing is taken. */
 const GOES = 0.7;
-/** How far the halo reaches from a thing's middle, in grid units: so much for any, and so many times its own size besides. The crown's is the largest. */
-const REACH = { any: 0.1, own: 1.1, crown: 1.7 } as const;
+/** How far the halo reaches from a thing's middle, in grid units: so much for any, and so many times its own size besides. A great prize's goes as far as this at least, further than any other thing's. */
+const REACH = { any: 0.1, own: 1.1, great: 0.376 } as const;
 
-/** The crown's light on its stand goes no further than that does (`STAND` in crown.ts). */
+/** A great prize's light on its stand goes no further than that does (`STAND` in crown.ts). */
 const ON_STAND = 0.2;
 
 /** How far the glow of a kind of thing reaches. */
 export function reachOf(kind: ThingKind): number {
   const { height, radius } = THING_SIZES[kind];
-  return (REACH.any + REACH.own * Math.max(height / 2, radius)) * (kind === 'Crown' ? REACH.crown : 1);
+  return Math.max(REACH.any + REACH.own * Math.max(height / 2, radius), isGreatPrize(kind) ? REACH.great : 0);
 }
 
 export interface LootGlow {
@@ -120,7 +120,7 @@ export function createLootGlow(): LootGlow {
         const gone = isTaken ? (seconds - takenAt.get(at)!) / GOES : 0;
         if (gone >= 1 || count >= MOST || !isSeen(at)) return;
         place.setXYZW(count, at.x, at.y, at.z, reachOf(kind));
-        own.setXYZW(count++, THING_SIZES[kind].height / 2, gone, (i * 0.618034) % 1, kind === 'Crown' ? ON_STAND : reachOf(kind) * 1.4);
+        own.setXYZW(count++, THING_SIZES[kind].height / 2, gone, (i * 0.618034) % 1, isGreatPrize(kind) ? ON_STAND : reachOf(kind) * 1.4);
       });
       square.instanceCount = count;
       object.visible = count > 0;
