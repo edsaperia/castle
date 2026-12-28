@@ -3,6 +3,7 @@
 // and Mouse is through it in four seconds. So where that room has a thing that this heist does not take yet, they take it.
 // And a scene that is short still has a minigame of its own (games.ts `placeRough`).
 import type { NavGraph, Solid } from '../guards/navigation';
+import { isGreatPrize } from '../play/carry';
 import { metres } from '../scale';
 import { beatIn } from './beatMaker';
 import { isGathered } from './goingOn';
@@ -18,9 +19,9 @@ const SHORT = metres(45);
 export const isNothing = ({ kind, item, friend, game, comesIn, dinner, isHalfway, route }: Beat): boolean =>
   kind === 'walk' && !item && !friend && !game && !comesIn && !dinner && !isHalfway && !route.stretches && route.length < SHORT;
 
-/** Whether a beat is so short that a minigame is put in it besides its round's (games.ts `placeRough`): a walk, or one that takes a thing, but not the crown, which the heist ends with. */
+/** Whether a beat is so short that a minigame is put in it besides its round's (games.ts `placeRough`): a walk, or one that takes a thing, but not the great prize, which the heist ends with. */
 export const isShortScene = ({ kind, item, friend, game, comesIn, dinner, isHalfway, route }: Beat): boolean =>
-  (kind === 'walk' || (kind === 'pick up' && item?.kind !== 'Crown')) && !friend && !game && !comesIn && !dinner && !isHalfway && !route.stretches && route.length < SHORT;
+  (kind === 'walk' || (kind === 'pick up' && item !== undefined && !isGreatPrize(item.kind))) && !friend && !game && !comesIn && !dinner && !isHalfway && !route.stretches && route.length < SHORT;
 
 /** The plan with something to take in each such scene, where its room has it and it can be walked up to. */
 export function withSomething(plan: Plan, guide: Guide, level: Solid): Plan {
@@ -29,7 +30,7 @@ export function withSomething(plan: Plan, guide: Guide, level: Solid): Plan {
   for (let i = 0; i < now.beats.length; i++) {
     const own = now.beats[i];
     const place = names.get(own.where.room);
-    if (!isNothing(own) || !place?.source || place.source.kind === 'Crown' || now.beats.some(({ item }) => item?.kind === place.source!.kind)) continue;
+    if (!isNothing(own) || !place?.source || isGreatPrize(place.source.kind) || now.beats.some(({ item }) => item?.kind === place.source!.kind)) continue;
     const end = own.route.path.at(-1)!;
     // On from where the way ends now, and not out of the room again.
     const outside = new Set(graph.room.flatMap((room, id) => (room === own.where.room ? [] : [id])));
