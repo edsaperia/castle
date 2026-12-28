@@ -20,7 +20,7 @@ export const isLaidPart = (laid: unknown): laid is LaidLongShot => typeof laid =
 
 /** What a beat of the heist's does on the roof, and then the player is where they were. */
 export function partOfHeist(castle: Pick<OpenCastle, 'ropes'>, { part, roof, round, seed }: LaidLongShot): Playing {
-  const own: Playing = part === 'together' ? puttingTogether(roof.place, round, seed) : play(rangeOn(roof, round, seed));
+  const own: Playing = part === 'together' ? puttingTogether(roof.place, round, seed) : play(rangeOn(roof, round, seed), true);
   let back: Spot | undefined;
   let isLeft = false;
   const shot = part === 'shot' ? (own as ReturnType<typeof play>) : undefined;
