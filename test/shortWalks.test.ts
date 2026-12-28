@@ -82,7 +82,7 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
   });
 });
 
-describe.each([['houndsmoor', 1], ['belfry-crag', 101], ['owlscar', 1]] as const)('a heist of short walks in a larger castle, %s %i', (id, seed) => {
+describe.each([['houndsmoor', 1], ['belfry-crag', 12], ['owlscar', 1]] as const)('a heist of short walks in a larger castle, %s %i', (id, seed) => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
