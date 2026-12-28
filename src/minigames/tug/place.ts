@@ -12,6 +12,7 @@ import type { View } from '../../player/walk';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { OnTheWay } from '../barge/place';
+import { measuredFact } from '../roomFacts';
 import { LANE, STANDS } from './measures';
 
 export interface TugPlace {
@@ -35,7 +36,11 @@ const SEEN = { most: metres(6.4), least: metres(2.4), highs: [metres(1.35), metr
 
 export const inFrom = ({ at, out }: Pick<TugPlace, 'at' | 'out'>, far: number, aside = 0): Vec => ({ x: at.x - out.x * far - out.z * aside, y: at.y, z: at.z - out.z * far + out.x * aside });
 
-export function* findTugPlace(storeys: Storeys, level: Level, room: Room, { from, to }: OnTheWay = {}): Generator<void, TugPlace | undefined> {
+/** The place for it in a room, for the way that goes on through it: measured once for each room and way, for every round asks for it. */
+export const findTugPlace = (storeys: Storeys, level: Level, room: Room, way: OnTheWay = {}): Generator<void, TugPlace | undefined> =>
+  measuredFact(storeys, level, room.id, `portcullis from ${way.from ?? ''} to ${way.to ?? ''}`, () => measurePlace(storeys, level, room, way));
+
+function* measurePlace(storeys: Storeys, level: Level, room: Room, { from, to }: OnTheWay): Generator<void, TugPlace | undefined> {
   if (!isIndoors(room) || !level.cast || room.kind === 'stairTower' || room.kind === 'straightStair') return undefined;
   const own = new Set(room.cells);
   const cellsOf = (id: string | undefined) => (id === undefined ? undefined : new Set(storeys.plan.rooms.find((one) => one.id === id)?.cells));
