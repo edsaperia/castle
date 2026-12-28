@@ -75,9 +75,19 @@ export interface CastleWindow {
   isCurtained?: true;
 }
 
+/** An opening from a spiral stair into the room beside it: its side of the stair's cell, the floor, and how wide and high it is, over the ground; and the same side as the room beyond has it. Too narrow for anybody (#213). */
+export interface Peep { room: string; cell: string; side: number; floor: number; width: number; foot: number; top: number; beyond: { room: string; cell: string; side: number } }
+
+/** A niche in a spiral stair's wall, as deep as its half of the wall: its side, the floor, and how wide and high it is, over the ground (#213). */
+export interface Niche { room: string; cell: string; side: number; floor: number; width: number; foot: number; top: number }
+
 /** What the castle's own walls and roofs tell of themselves, once they stand. */
 export interface Shell {
   readonly windows: readonly CastleWindow[];
+  /** The openings from a spiral stair down into the room beside it (#213), through a wall that both have. */
+  readonly peeps: readonly Peep[];
+  /** The niches in a spiral stair's walls (#213), where there is neither a window nor a room beside it. */
+  readonly niches: readonly Niche[];
   readonly roofs: ReadonlyMap<string, RoofCell>;
   /** How high the vaults of the widest halls are over the middle of each cell, by `room cell`. */
   readonly wideCeilings: ReadonlyMap<string, number>;
@@ -169,6 +179,11 @@ class Dresser {
   private readonly along: ReturnType<typeof alongWalkways>;
   /** The part of each window in one storey, by `floor cell side`, for the wall's two halves. */
   private readonly windowHoles = new Map<string, { hole: Hole; window: CastleWindow }>();
+  private readonly peeps: Peep[] = [];
+  /** The holes of the peeps, by `floor cell side`, on both of their sides. */
+  private readonly peepHoles = new Map<string, Hole>();
+  private readonly niches: Niche[] = [];
+  private readonly nicheHoles = new Map<string, Hole>();
   private readonly glass = new Map<string, { index: number; tile: GlassTile }>();
   private readonly plan: FloorPlan;
   readonly climbTo: ClimbWindow | undefined;
@@ -239,6 +254,7 @@ class Dresser {
     if (this.climbTo) for (const way of plan.climbingTower ? roundStops(this.storeys, this.climbTo.way) : [[...this.climbTo.way]]) walkToo(this.storeys.plan, way);
     this.clockFace = chooseClockFace(this.storeys, this.climbTo);
     this.chooseWindows();
+    this.choosePeeps();
     this.castle = this.building();
     // No banner hangs over the wall that is climbed.
     if (this.climbTo) {
@@ -274,9 +290,9 @@ class Dresser {
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
     bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made), new Map(this.made.sleepers.asleep.map(({ room }) => [room, ASLEEP.dark])));
-    const { windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace } = this.castle;
+    const { windows, peeps, niches, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace } = this.castle;
     return {
-      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace,
+      ...this.made, windows, peeps, niches, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace,
       plan: this.whole, storeys, rooms, roomNumbers, outside,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       heads: this.heads,
@@ -293,7 +309,7 @@ class Dresser {
       const over = this.vaultOver(room, floor, cell);
       return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
     };
-    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side) || isBySpit(storeys, floor, cell, side) || isByMill(storeys, floor, cell, side);
+    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.peepHoles.has(`${floor} ${cell} ${side}`) || this.nicheHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side) || isBySpit(storeys, floor, cell, side) || isByMill(storeys, floor, cell, side);
     return {
       plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver, hasWindow, workRooms: chooseWorkRooms({ storeys, hasWindow }),
       hasVault: (room) => this.hasVault(room),
@@ -303,7 +319,7 @@ class Dresser {
       addOutside: (name, maker) => { this.patches.set(name, maker); },
       takeWall: (stretch) => { this.onWalls.push(stretch); },
       standOnGround: (at) => { this.standing.push(at); },
-      windows: this.windows, roofs: this.roofs, blind: this.blind, climbTo: this.climbTo, ledges: this.ledges, ropeway: this.ropeway, drawnBridges: this.drawnBridges, clockFace: this.clockFace, standing: this.standing, onWalls: this.onWalls,
+      windows: this.windows, peeps: this.peeps, niches: this.niches, roofs: this.roofs, blind: this.blind, climbTo: this.climbTo, ledges: this.ledges, ropeway: this.ropeway, drawnBridges: this.drawnBridges, clockFace: this.clockFace, standing: this.standing, onWalls: this.onWalls,
       wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
     };
   }
@@ -457,6 +473,58 @@ class Dresser {
     }
   }
 
+  /**
+   * Openings from each turn of a spiral stair down into the room beside it, where there is one and the wall has no window,
+   * over the step before the wall, low in the turn, so that one sees where one has been and is going (#213). They are
+   * chosen for each turn, as its windows are.
+   */
+  private choosePeeps() {
+    const { storeys, plan } = this;
+    for (const { kind, room, bottom: { floor: from, cell: id } } of plan.stairs) {
+      if (kind !== 'spiral') continue;
+      const cell = storeys.cells.get(id)!;
+      cell.sides.forEach((side, i) => {
+        const step = stepBefore(plan, cell, from, side);
+        if (step === undefined || side.beyond === undefined) return;
+        // Over the turn's higher steps, in the wall of the floor above, where the stair goes on up.
+        const isUpper = step >= FLOOR - NICHES.tall / 2;
+        const floor = isUpper ? from + 1 : from;
+        const over = isUpper ? step - FLOOR : step;
+        const own = storeys.at(floor, id);
+        if (!isRoom(own) || own.id !== room) return;
+        const stand = storeys.standing(floor, id, side);
+        if (stand.kind !== 'wall' || stand.opening || this.windowHoles.has(`${floor} ${id} ${i}`) || this.blind.has(blindKey(floor, id, i))) return;
+        const there = storeys.at(floor, side.beyond);
+        if (!isIndoors(there) || there.kind === 'stairTower' || there.kind === 'straightStair' || there.kind === 'stairwell' || storeys.dropOf(there) > 0) {
+          this.niche(room, cell, floor, i, over);
+          return;
+        }
+        if (this.chance(`peep ${room} ${floor} ${i}`) > PEEPS.share) return;
+        // Lower over its step where there is not the height, but never below it.
+        const sill = Math.max(PEEPS.lowest, Math.min(over + PEEPS.over, FLOOR - PEEPS.under - PEEPS.tall));
+        const point = sill + PEEPS.tall;
+        if (sill < over) return;
+        const back = storeys.cells.get(side.beyond)!.sides.findIndex((one) => one.beyond === id && pointKey(one.to) === pointKey(side.from));
+        if (back < 0 || this.windowHoles.has(`${floor} ${side.beyond} ${back}`) || this.blind.has(blindKey(floor, side.beyond, back))) return;
+        const hole: Hole = { width: PEEPS.width, springing: point - (PEEPS.width * Math.sqrt(3)) / 2, top: point, sill };
+        this.peepHoles.set(`${floor} ${id} ${i}`, hole);
+        this.peepHoles.set(`${floor} ${side.beyond} ${back}`, hole);
+        const base = (floor - 1) * FLOOR;
+        this.peeps.push({ room, cell: id, side: i, floor, width: PEEPS.width, foot: base + sill, top: base + point, beyond: { room: there.id, cell: side.beyond, side: back } });
+      });
+    }
+  }
+
+  /** A niche over the step before a wall of a spiral stair, on some of a turn's walls: `over` is the step's height over this floor. */
+  private niche(room: string, cell: PlanCell, floor: number, i: number, over: number) {
+    const sill = Math.max(NICHES.lowest, Math.min(over + NICHES.over, FLOOR - NICHES.under - NICHES.tall));
+    const point = sill + NICHES.tall;
+    if (sill < over || this.chance(`niche ${room} ${floor} ${i}`) > NICHES.share) return;
+    this.nicheHoles.set(`${floor} ${cell.id} ${i}`, { width: NICHES.width, springing: point - (NICHES.width * Math.sqrt(3)) / 2, top: point, sill });
+    const base = (floor - 1) * FLOOR;
+    this.niches.push({ room, cell: cell.id, side: i, floor, width: NICHES.width, foot: base + sill, top: base + point });
+  }
+
   // Walls.
 
   private dressCell(floor: number, cell: PlanCell, walls: WallsAt) {
@@ -506,7 +574,11 @@ class Dresser {
       const window = indoors ? this.windowHoles.get(`${floor} ${id} ${i}`) : this.windowFromOutside(floor, id, side);
       const blind = stand.opening ? undefined : this.blind.get(blindKey(floor, id, i));
       const isSlit = !indoors && !blind && !window && !stand.opening && this.hasSlit(floor, id, i, side);
-      const hole = stand.opening ? wayThrough(stand.opening, side.length) : blind?.hole ?? window?.hole ?? (isSlit ? SLIT : undefined);
+      const peep = stand.opening ? undefined : this.peepHoles.get(`${floor} ${id} ${i}`);
+      const niche = stand.opening || !indoors ? undefined : this.nicheHoles.get(`${floor} ${id} ${i}`);
+      const hole = stand.opening ? wayThrough(stand.opening, side.length) : blind?.hole ?? window?.hole ?? peep ?? niche ?? (isSlit ? SLIT : undefined);
+      // A niche's back is the other half of the wall.
+      if (niche) panel(maker, 'Carved stone', frame, (side.length - niche.width) / 2 - 0.01, (side.length + niche.width) / 2 + 0.01, 0.004, niche.sill, niche.top + 0.01);
       if (blind) this.blindBack(maker, frame, blind);
       if (isSlit) this.takeWall(frame, SLIT.width, base + SLIT.sill, base + SLIT.top);
       if (isSlit) panel(maker, 'Wrought iron', frame, (side.length - SLIT.width) / 2 - 0.01, (side.length + SLIT.width) / 2 + 0.01, 0.004, SLIT.sill, SLIT.top);
@@ -1032,6 +1104,12 @@ class Dresser {
     });
   }
 }
+
+/** A spiral stair's openings into the room beside it (#213): on so many of a turn's walls, so far over the step, as tall, no nearer the floor above, and too narrow for anybody (`BODY_RADIUS`). */
+const PEEPS = { share: 0.45, over: 0.55, tall: 0.55, under: 0.12, width: 0.2, lowest: 0.1 } as const;
+
+/** A spiral stair's niches (#213): on so many of a turn's walls with neither a window nor a room behind, so far over the step, as tall, no nearer the floor above, and as wide. */
+const NICHES = { share: 0.5, over: 0.4, tall: 0.75, under: 0.12, width: 0.46, lowest: 0.1 } as const;
 
 /** A spiral stair's windows (#213): on so many of a turn's walls, so far over the step before the wall, as tall, and within these. */
 const SPIRAL_WINDOWS = { share: 0.5, over: 0.5, tall: 0.72, lowestFoot: 0.3, highestFoot: 1.18, top: 1.92 } as const;

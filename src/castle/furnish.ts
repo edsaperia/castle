@@ -2,7 +2,7 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
-import { landingOf, stepBefore } from './stairs';
+import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
@@ -31,7 +31,8 @@ import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
-import { isIndoors, type Side, type Storeys } from './storeys';
+import type { Side, Storeys } from './storeys';
+import type { Niche } from './dressCastle';
 import { metres } from '../scale';
 import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
 import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
@@ -132,6 +133,8 @@ export interface FurnishOptions {
   atLevers?: readonly { room: string; own: Footprint }[];
   /** Rooms furnished by something else, such as the chapel: left alone here. */
   apart?: ReadonlySet<string>;
+  /** The niches in the spiral stairs' walls (#213): the house's shield hangs in each. */
+  niches?: readonly Niche[];
 }
 
 /** Clear floor left round a carpet, and between a run's walls and a table's space. */
@@ -166,7 +169,7 @@ const LEVELS = { banner: { width: 0.5, height: 1.05 } };
 const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
 const GREAT_ROOM = 0.2;
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set() }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set(), niches = [] }: FurnishOptions): RoomFurnishings {
   const leavesIn = (room: string) => [...leavesOnly(room), ...atLevers.flatMap((one) => (one.room === room ? [one.own] : []))];
   const { plan } = storeys;
   const only = onlyPurposes(plan);
@@ -857,27 +860,26 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
 
-  // A runner up every spiral stair, in the house's livery; and on some of each turn's walls with a room behind them, which
-  // have no window, the house's shield over the step before it, none of them as on the turn before (#213).
+  // A runner up every spiral stair, in the house's livery (#213).
   for (const { kind, room: id, bottom } of plan.stairs) {
     const room = plan.rooms.find((one) => one.id === id);
     if (kind !== 'spiral' || !room) continue;
     const cell = storeys.cells.get(bottom.cell)!;
     const octagon = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
     add({ kind: 'Stair runner', width: 1, length: 1, version: version(`stair runner ${room.id}`, 2), stair: { octagon, landing: landingOf(plan, bottom.floor, cell) } }, room, [...cell.centre, baseOf(bottom.floor)], 0);
+  }
+  // In each niche of a spiral stair, the house's shield (#213).
+  for (const { room: id, cell: own, side: i, foot, width } of niches) {
+    const room = plan.rooms.find((one) => one.id === id);
+    if (!room) continue;
+    const side = storeys.cells.get(own)!.sides[i];
     const display: Display = { kind: 'Shield', shield: 'Heater shield' };
-    const fit = fitDisplay({ width: 1, height: 1 }, display)!;
-    cell.sides.forEach((side, i) => {
-      const stand = storeys.standing(bottom.floor, cell.id, side);
-      if (stand.kind !== 'wall' || stand.opening || hasWindow(bottom.floor, cell.id, i) || !isIndoors(storeys.at(bottom.floor, side.beyond))) return;
-      const step = stepBefore(plan, cell, bottom.floor, side);
-      if (step === undefined || chance(`stair shield ${room.id} ${bottom.floor} ${i}`) > STAIR_SHIELDS) return;
-      // Over the turn's last steps, only where the tower goes on up.
-      if (step + STAIR_SHIELD_OVER + fit.height > FLOOR - 0.1 && storeys.at(bottom.floor + 1, cell.id) !== room) return;
-      const [nx, ny] = leftOf(direction(side.from, side.to));
-      const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * HALF_WALL, (side.from[1] + side.to[1]) / 2 + ny * HALF_WALL];
-      add({ kind: 'Shield', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, baseOf(bottom.floor) + step + STAIR_SHIELD_OVER], Math.atan2(ny, nx));
-    });
+    const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
+    if (!fit) continue;
+    const [nx, ny] = leftOf(direction(side.from, side.to));
+    // Against the niche's back, at the middle of the wall.
+    const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * 0.01, (side.from[1] + side.to[1]) / 2 + ny * 0.01];
+    add({ kind: 'Shield', width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, foot + NICHE_SHIELD_FOOT], Math.atan2(ny, nx));
   }
 
   // In a sunken hall all that is in its ground storey goes down with its floor.
@@ -887,9 +889,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }
 
-/** On so many of a spiral stair's walls with a room behind them, the house's shield, so high over the step before it (#213). */
-const STAIR_SHIELDS = 0.4;
-const STAIR_SHIELD_OVER = 0.55;
+/** A shield in a spiral stair's niche stands so high over the niche's sill. */
+const NICHE_SHIELD_FOOT = 0.12;
 
 /** So many portraits make a room a portrait gallery (`src/heist/places.ts`). */
 const FEWER_THAN_GALLERY = 5;
