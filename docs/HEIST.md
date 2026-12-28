@@ -179,13 +179,13 @@ That is Mousehold: 21 heists before, and 40 with it at other seeds. At the playe
 | The longest walk of a heist with nothing on it | In the middle one | In the worst |
 |---|---|---|
 | Mousehold | 40 → 40 s | 55 → 50 s |
-| Belfry Crag | 65 → 48 s | 107 → 98 s |
+| Belfry Crag | 50 → 50 s | 112 → 108 s |
 | Houndsmoor | 68 → 56 s | 153 → 107 s |
 | Goosemere | 102 → 67 s | 191 → 132 s |
-| Bearbridge | 100 → 72 s | 249 → 128 s |
+| Bearbridge | 100 → 75 s | 249 → 128 s |
 | Owlscar | 145 → 108 s | 232 → 148 s |
-| Foxhall (which had no `shortWalks` before) | 224 → 96 s | 360 → 154 s |
-| All 56 | 94 → 67 s | 360 → 154 s |
+| Foxhall (which had no `shortWalks` before) | 202 → 94 s | 348 → 139 s |
+| All 56 | 97 → 67 s | 348 → 148 s |
 
 The figures for the larger castles that stood here before were too good: they left out how Fox and Bat come in, and counted Foxhall as if it had `shortWalks`, which it had not.
 

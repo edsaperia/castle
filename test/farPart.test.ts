@@ -12,7 +12,7 @@ import { endsWith, type Beat } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { linkedPlan, standOn, waysIn } from './helpers/pagePlan';
 
-describe.each([['goosemere', 9], ['foxhall', 40]] as const)('the long ways of %s %i', (id, seed) => {
+describe.each([['goosemere', 9], ['foxhall', 33]] as const)('the long ways of %s %i', (id, seed) => {
   let [dressed, level, graph, placed] = [] as unknown as [DressedCastle, Level, NavGraph, Placed];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
