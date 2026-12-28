@@ -6,7 +6,7 @@ import { propsOf } from '../src/castle/features';
 import { fitBanquetTable } from '../src/fitting';
 import { designsOf, sizesOf, type FurnitureKind } from '../src/furnitureFitting';
 import type { HeistStop } from '../src/heist/ask';
-import { byGreatness, dealLoot, greatPrizeOf, LOOT, PLACES_FOR_LOOT, spotOn } from '../src/heist/loot';
+import { byGreatness, dealLoot, greatPrizeOf, LOOT, PLACES_FOR_LOOT, setKindOf, spotOn } from '../src/heist/loot';
 import { nameRooms } from '../src/heist/places';
 import { writeAsk } from '../src/heist/writeAsk';
 import { createMaterialLibrary } from '../src/materials/library';
@@ -37,6 +37,12 @@ describe('a heist’s loot', () => {
       for (const kind of kinds) expect(LOOT[kind]!.of, `${kind} in ${hoard}`).toBe(hoard);
       expect(kinds.size, hoard).toBeGreaterThanOrEqual(4);
     }
+  });
+
+  it('has a set of its own in each of the four larger castles, which is never dealt as a single thing', () => {
+    expect(CASTLES_OWN.map(setKindOf)).toEqual([undefined, undefined, undefined, 'Scent bottle', 'Amber necklace', 'Star globe', 'Gold candlestick']);
+    const sets = CASTLES_OWN.flatMap((hoard) => setKindOf(hoard) ?? []);
+    for (const hoard of HOARDS) for (const stops of dealt(hoard)) expect(stops.some(({ thing }) => thing && sets.includes(thing)), hoard).toBe(false);
   });
 
   it('grows from castle to castle, by what each great prize weighs and the space it takes, and no thing has a number', () => {

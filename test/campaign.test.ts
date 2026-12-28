@@ -122,6 +122,14 @@ describe('what a heist came to', () => {
     const beat = (kind: ThingKind | undefined, round: number) => ({ round, item: kind && { kind } });
     expect(setOutOf({ crew: ['fox'], beats: [beat('Silver ewer', 1), beat(undefined, 1), beat('Crown', 2)] } as never)).toEqual({ crew: ['fox'], loot: [{ kind: 'Silver ewer', round: 1 }, { kind: 'Crown', round: 2 }] });
   });
+
+  it('wants every piece of a set for three stars', () => {
+    const plan = { crew: setOut.crew, beats: [{ round: 1, item: { kind: 'Silver ewer' } }], set: { kind: 'Silver frog', round: 2, pieces: [{}, {}, {}] } };
+    const wanted = setOutOf(plan as never);
+    expect(wanted.loot.map(({ kind }) => kind)).toEqual(['Silver ewer', 'Silver frog', 'Silver frog', 'Silver frog']);
+    expect(verdictOn(wanted, end('left early', ['Silver ewer', 'Silver frog'], ['Silver frog'])).stars).toBe(2);
+    expect(verdictOn(wanted, end('left early', ['Silver ewer', 'Silver frog'], ['Silver frog', 'Silver frog'])).stars).toBe(3);
+  });
 });
 
 describe('what is kept', () => {

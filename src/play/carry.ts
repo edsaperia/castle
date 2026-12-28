@@ -37,6 +37,7 @@ export const THING_SIZES: Readonly<Record<ThingKind, { readonly height: number; 
   Astrolabe: { height: metres(0.24), radius: metres(0.09) },
   'Scent bottle': { height: metres(0.14), radius: metres(0.045) },
   'Jewel casket': { height: metres(0.13), radius: metres(0.12) },
+  'Gold candlestick': { height: metres(0.36), radius: metres(0.07) },
   // As the castle draws it on its stand (src/castle/crown.ts).
   Crown: { height: 0.22, radius: 0.11 },
   // The loot that src/props/lootThings.ts makes.
@@ -63,7 +64,6 @@ export const THING_SIZES: Readonly<Record<ThingKind, { readonly height: number; 
   'Star globe': { height: metres(0.222), radius: metres(0.078) },
   'Diamond hourglass': { height: metres(0.203), radius: metres(0.046) },
   Orrery: { height: metres(0.375), radius: metres(0.570) },
-  'Gold candlestick': { height: metres(0.300), radius: metres(0.066) },
   'Ruby goblet': { height: metres(0.171), radius: metres(0.046) },
   'Golden hen': { height: metres(0.168), radius: metres(0.089) },
   'Fox cub portrait': { height: metres(0.215), radius: metres(0.079) },

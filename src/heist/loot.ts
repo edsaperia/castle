@@ -28,7 +28,7 @@ export interface Loot {
  * different loots. So just one crown in the game."): a few things in its rooms, the least first, and its great prize. No
  * thing has a number (Ed, 2026-12-28: "I don't think the number value of loot should be in the game"): only which is the greater.
  */
-const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readonly [ThingKind, Omit<Loot, 'of'>])[]; prize: readonly [GreatPrize, Omit<Loot, 'of'>] }>> = {
+const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readonly [ThingKind, Omit<Loot, 'of'>])[]; prize: readonly [GreatPrize, Omit<Loot, 'of'>]; set?: readonly [ThingKind, Omit<Loot, 'of'>] }>> = {
   mousehold: {
     things: [
       ['Silver thimble', { name: 'silver thimble', weight: 0.05, rooms: ['best bedchamber'] }],
@@ -56,42 +56,42 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
   goosemere: {
     things: [
       ['Silver ewer', { name: 'swan-necked jug', weight: 1.5, rooms: ['great hall', 'kitchen'] }],
-      ['Scent bottle', { name: 'peacock-blue scent bottle', weight: 0.3, rooms: ['bath room', 'best bedchamber'] }],
       ['Silver frog', { name: 'silver frog', weight: 0.9, rooms: ['games room', 'bath room'] }],
       ['Jewelled book', { name: 'jewelled book', weight: 2.5, rooms: ['library', 'chapel', 'cloister'] }],
       ['Pearl fan', { name: 'fan of pearl', weight: 0.2, rooms: ['best bedchamber', 'bath room'] }],
     ],
     prize: ['Golden egg', { name: 'golden egg', weight: 7 }],
+    set: ['Scent bottle', { name: 'peacock-blue scent bottle', weight: 0.3 }],
   },
   bearbridge: {
     things: [
       ['Golden king', { name: 'carved chess king', weight: 0.8, rooms: ['games room', 'study'] }],
       ['Silver trout', { name: 'silver trout', weight: 1.2, rooms: ['mill', 'kitchen'] }],
-      ['Amber necklace', { name: 'amber necklace', weight: 0.3, rooms: ['best bedchamber', 'bath room'] }],
       ['Golden beehive', { name: 'little golden beehive', weight: 2, rooms: ['chapel'] }],
       ['Golden scales', { name: 'tollkeeper’s golden scales', weight: 2.5, rooms: ['mill', 'games room'] }],
     ],
     prize: ['Honey pot', { name: 'golden honey pot', weight: 20 }],
+    set: ['Amber necklace', { name: 'amber necklace', weight: 0.3 }],
   },
   owlscar: {
     things: [
       ['Emerald spectacles', { name: 'emerald spectacles', weight: 0.1, rooms: ['library', 'study'] }],
       ['Jet owl', { name: 'jet owl', weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
-      ['Star globe', { name: 'silver star globe', weight: 3, rooms: ['study', 'library'] }],
       ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
       ['Astrolabe', { name: 'astrolabe', weight: 1.5, rooms: ['study', 'library'] }],
     ],
     prize: ['Orrery', { name: 'orrery', weight: 30 }],
+    set: ['Star globe', { name: 'silver star globe', weight: 3 }],
   },
   foxhall: {
     things: [
       ['Fox cub portrait', { name: 'portrait of a fox cub', isKeepsake: true, weight: 0.6, says: 'That one’s not for selling.' }],
-      ['Gold candlestick', { name: 'solid gold candlestick', weight: 3, rooms: ['great hall', 'chapel'] }],
       ['Ruby goblet', { name: 'ruby goblet', weight: 0.8, rooms: ['kitchen', 'games room'] }],
       ['Golden hen', { name: 'golden hen', weight: 4, rooms: ['kitchen', 'library'] }],
       ['Jewel casket', { name: 'jewel casket', weight: 4, rooms: ['best bedchamber', 'bath room'] }],
     ],
     prize: ['Crown', { name: 'crown', weight: 12 }],
+    set: ['Gold candlestick', { name: 'gold candlestick', weight: 2 }],
   },
 };
 
@@ -99,7 +99,7 @@ type Own = Exclude<Hoard, 'mixed'>;
 const OWNERS = Object.keys(HOARD) as Own[];
 
 export const LOOT: Readonly<Partial<Record<ThingKind, Loot>>> = Object.fromEntries(
-  OWNERS.flatMap((of) => [...HOARD[of].things, HOARD[of].prize].map(([kind, one]) => [kind, { ...one, of }])));
+  OWNERS.flatMap((of) => [...HOARD[of].things, HOARD[of].prize, ...(HOARD[of].set ? [HOARD[of].set] : [])].map(([kind, one]) => [kind, { ...one, of }])));
 
 /** What a castle's heist is about: its own great prize, or in a castle that is nobody's any but the crown, by its seed. */
 export function greatPrizeOf(hoard: Hoard, seed: number): GreatPrize {
@@ -111,11 +111,15 @@ export function greatPrizeOf(hoard: Hoard, seed: number): GreatPrize {
 /** The one on the stand in a castle's top room. */
 export const prizeOf = ({ recipe, seed }: Pick<FloorPlan, 'recipe' | 'seed'>): GreatPrize => greatPrizeOf(recipe.hoard, seed);
 
+/** What the pieces of a castle's set are (sets.ts), if its loot has one; a castle that is nobody's has the candlesticks, once it is large enough for a set. */
+export const setKindOf = (hoard: Hoard): ThingKind | undefined => HOARD[hoard === 'mixed' ? 'foxhall' : hoard].set?.[0];
+
 /** The great prize among these things, if it is there. */
 export const prizeAmong = (kinds: readonly ThingKind[]): GreatPrize | undefined => kinds.find(isGreatPrize);
 
-/** From the least to the greatest: by how far down its castle's list, then by how late the castle is, and the great prizes after everything. */
+/** From the least to the greatest: a piece of a set, then by how far down its castle's list, then by how late the castle is, and the great prizes after everything. */
 const ORDER = new Map([
+  ...OWNERS.flatMap((of) => HOARD[of].set?.[0] ?? []),
   ...OWNERS.flatMap((of, castle) => HOARD[of].things.map(([kind], i, { length }) => ({ kind, at: i / length, castle }))).sort((a, b) => a.at - b.at || a.castle - b.castle).map(({ kind }) => kind),
   ...GREAT_PRIZES,
 ].map((kind, i) => [kind, i] as const));

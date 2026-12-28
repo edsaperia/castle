@@ -25,19 +25,29 @@ export function isRoundEnd(plan: Plan, i: number): boolean {
   return beat !== undefined && next !== undefined && beat.kind !== 'out' && next.kind !== 'out' && roundOf(next) > roundOf(beat);
 }
 
-/** "the goblet and the candlestick", "the book". */
+/** "the goblet and the candlestick", "the book"; several of a kind (a set's pieces) counted: "the book and four gold candlesticks". */
 export function listed(things: readonly ThingKind[]): string {
-  const named = things.map((kind) => `the ${thingName(kind)}`);
+  const kinds = [...new Set(things)];
+  const many = ['', '', 'two', 'three', 'four', 'five', 'six'];
+  const named = kinds.map((kind) => {
+    const count = things.filter((one) => one === kind).length;
+    return count > 1 ? `${many[count] ?? count} ${thingName(kind)}s` : `the ${thingName(kind)}`;
+  });
   return named.length <= 1 ? named.join('') : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
 }
 
 /** The things still to be had after beat `i`, in the rounds further in. */
-export const furtherIn = (plan: Plan, i: number): ThingKind[] => plan.beats.slice(i + 1).filter(({ kind }) => kind !== 'out').flatMap(({ item }) => (item ? [item.kind] : []));
+export const furtherIn = (plan: Plan, i: number): ThingKind[] => [
+  ...plan.beats.slice(i + 1).filter(({ kind }) => kind !== 'out').flatMap(({ item }) => (item ? [item.kind] : [])),
+  // And a set's pieces, where its round is still to come.
+  ...(plan.set && plan.beats.slice(i + 1).some((beat) => beat.kind !== 'out' && roundOf(beat) === plan.set!.round) ? plan.set.pieces.map(() => plan.set!.kind) : []),
+];
 
 /** The things the next round asks for. */
 export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
   const round = roundOf(plan.beats[i + 1]);
-  return plan.beats.slice(i + 1).filter((beat) => roundOf(beat) === round && beat.kind !== 'out').flatMap(({ item }) => (item ? [item.kind] : []));
+  const set = plan.set?.round === round ? plan.set.pieces.map(() => plan.set!.kind) : [];
+  return [...plan.beats.slice(i + 1).filter((beat) => roundOf(beat) === round && beat.kind !== 'out').flatMap(({ item }) => (item ? [item.kind] : [])), ...set];
 }
 
 /**

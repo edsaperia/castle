@@ -182,6 +182,20 @@ In fourteen castles of the page's own wishes whose Bat glides in (seeds 1 to 16;
 
 In the four castles of the tests (batch 27), all four have the lamps out: the gate hall in two, a room with lamps in the other two.
 
+## Sets: one prize in several pieces
+
+Ed, 2026-12-28 (#408): *"Okay, [castle], this is the big one. Six solid gold candlesticks spread throughout the sixth floor."* (`src/heist/sets.ts`)
+- **Empty scenes first** (the coordinator, on #411): a scene with nothing in it (a walk with no thing, friend, link or way in of its own, `isEmptyScene`) gets a piece in its room first, of whatever round, and the floor chosen is the one where those count most.
+- **Whose:** each castle's own loot says what its set is of (`setKindOf` in `loot.ts`): Goosemere's scent bottles, Bearbridge's amber necklaces, Owlscar's star globes and Foxhall's gold candlesticks. The first three have none (too small), and a castle that is nobody's has the candlesticks once it is large enough. A piece can stand in any room, so it is of a kind that looks like nothing on any table (`test/doubles.test.ts`). A set's kind is not dealt out as a single thing as well.
+- **Where:** in the last round of a castle of size 22 or more (`SET.fromSize`). The rooms are those that the round's ways go through, in the order they are first come to. The floor with most such rooms is taken, and the floor beside it as well if that one has fewer than three. A piece goes in each room, up to six, on a bare place on its furniture (`standingPlaces` in `places.ts`, the same places a thing to take stands on), 0.6 or more from any thing a beat takes. With fewer than three, there is no set.
+- **What:** the gold candlestick, *Gold candlestick* among the things (`carry.ts`, `loot.ts`, drawn by `thingShape`): taller than an iron one, with rubies round its knop.
+- **In play:** nothing new to do. Whoever passes within reach of a piece, in any scene, takes it, as a thing is taken by walking up to it, and it is said for a moment how many of how many are had: "Two of five.", "That's all five." (`setTakenWords`).
+- **At the offer and the end** the pieces are counted among what is still to be had in their round (`furtherIn`, `nextRoundThings`) and among what is had, and a list counts several of a kind: "the jewelled book and three gold candlesticks". What is left is what is still to be had less what is held, a piece for a piece (`notHeld`).
+- **As data:** `set` on the plan: its kind, round, and each piece's place, turn, room and floor. `HeistPlay.things` gives every thing to take and whether it has been.
+- **For the briefing** (the taverns' builder): `setWords` counts it and says where: "Six gold candlesticks, all over the sixth floor."
+- In twelve plans of the four larger castles of the campaign (seeds 3, 5 and 9), each has a set of three to six. Houndsmoor, size 18, has none.
+- **Scenes still empty**, over the campaign's 21 heists (seven castles, seeds 3, 5 and 9), with minigames placed: 3 have a scene with nothing at all (Mousehold's study, which has no set). 9 have one if a minigame on trial does not count; in the castles with a set it is on another floor than the set.
+
 **The fountain stopped** (`fountain.ts`, with the waterworks of [MACHINES.md](MACHINES.md)): the dinner's story over again, in Goosemere's cloister. A guard looks after its fountain. He goes to and fro between the basin and the garden or its walk, and whoever comes for what is on the cloister's desk has to get past him. Mouse has been there before them, and turned the water off ([MINIGAMES.md](MINIGAMES.md), *The pipes*). Then he stands at the basin with his back turned and hears nothing. *"He looks after the fountain. He’s fond of it."* or *"His fountain has stopped. Slip by behind him."*
 - **The ask** (`writeAsk.ts`): in a castle with a cloister and its waterworks, Mouse has a stop in the cloister, and after her, from the second round on, another of them has one there. Never one who begins a round where Mouse ended the last: they would be in the room already.
 - **The castle:** its garden has to be of 4 cells or more for its fountain, or the next seed's castle is taken (`firstHeistPlan`).
@@ -436,10 +450,10 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 | Mousehold | silver thimble, jewelled bracelet, tiny gold teapot | the golden cheese (1 kg) |
 | Belfry Crag | moonstone earrings, silver hand bell, reliquary | the jewelled bell (3 kg) |
 | Houndsmoor | silver hunting horn, golden salt cellar, collar of rubies | the golden hunting cup (5 kg) |
-| Goosemere | swan-necked jug, peacock-blue scent bottle, silver frog, jewelled book, fan of pearl | the golden egg (7 kg) |
-| Bearbridge | carved chess king, silver trout, amber necklace, little golden beehive, tollkeeper’s golden scales | the golden honey pot (20 kg) |
-| Owlscar | emerald spectacles, jet owl, silver star globe, hourglass of diamond dust, astrolabe | the orrery (30 kg) |
-| Foxhall | portrait of a fox cub, solid gold candlestick, ruby goblet, golden hen, jewel casket | the crown (12 kg) |
+| Goosemere | swan-necked jug, silver frog, jewelled book, fan of pearl; its set, peacock-blue scent bottles | the golden egg (7 kg) |
+| Bearbridge | carved chess king, silver trout, little golden beehive, tollkeeper’s golden scales; its set, amber necklaces | the golden honey pot (20 kg) |
+| Owlscar | emerald spectacles, jet owl, hourglass of diamond dust, astrolabe; its set, silver star globes | the orrery (30 kg) |
+| Foxhall | portrait of a fox cub, ruby goblet, golden hen, jewel casket; its set, gold candlesticks | the crown (12 kg) |
 
 - **No thing has a number**, seen or unseen (Ed, 2026-12-28: "I don't think the number value of loot should be in the game. It just gives you stars."). Which is the greater, for what is shown or dropped first, is its place in its castle's list (`byGreatness`).
 - **Whose loot a castle has** is its recipe's `hoard`: a castle's id, or `mixed`, the usual one, for a castle of free play. That has things from all of them, and by its seed a great prize that is never the crown. The castle itself is the same whichever it is.

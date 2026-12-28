@@ -12,8 +12,8 @@ export interface SetOut {
   readonly crew: readonly CrewName[];
   readonly loot: readonly { readonly kind: ThingKind; readonly round: number }[];
 }
-export const setOutOf = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>): SetOut => ({
-  crew, loot: beats.flatMap(({ item, round = 1 }) => (item ? [{ kind: item.kind, round }] : [])),
+export const setOutOf = ({ crew, beats, set }: Pick<Plan, 'crew' | 'beats' | 'set'>): SetOut => ({
+  crew, loot: [...beats.flatMap(({ item, round = 1 }) => (item ? [{ kind: item.kind, round }] : [])), ...(set?.pieces.map(() => ({ kind: set.kind, round: set.round })) ?? [])],
 });
 
 export interface Verdict {
@@ -35,15 +35,16 @@ export const NEXT_STAR: Readonly<Record<Stars, string>> = {
 /**
  * **Won**, and one star: everybody is home, however early they left (Ed, 2026-12-27: "Winning a castle is the lowest level of
  * not pushing your luck"). Nobody is while the plan is blown, or with one of them left behind. **Two**: with something from
- * deeper than the first round. **Three**: with everything there was to take. `freed` is whether the friend who is locked up
+ * deeper than the first round. **Three**: with everything there was to take, each piece of a set. `freed` is whether the friend who is locked up
  * there was sprung, where the heist can tell: without them it is not won.
  */
 export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
   if (kind === 'blown') return { isWon: false, stars: 0, why: 'Leave while there is time, and the castle is won.' };
   if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, why: 'Somebody was left behind. Everybody home, and it is won.' };
   if (freed === false) return { isWon: false, stars: 0, why: 'Your friend is still behind bars. Bring them home, and it is won.' };
-  const out = new Set(escapes.flatMap(({ carrying }) => carrying));
-  const carried = loot.filter((one) => out.has(one.kind));
+  const out = escapes.flatMap(({ carrying }) => carrying);
+  // A thing for a thing: of a set, as many as came out.
+  const carried = loot.filter(({ kind: one }, i) => out.filter((had) => had === one).length > loot.slice(0, i).filter((before) => before.kind === one).length);
   if (!carried.some(({ round }) => round > 1)) return { isWon: true, stars: 1 };
   return { isWon: true, stars: carried.length === loot.length ? 3 : 2 };
 }

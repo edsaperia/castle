@@ -23,6 +23,8 @@ export interface Over {
   readonly sill: Vec;
   /** A place in the air on the way, where the window is seen from and not from where he begins. */
   readonly by?: Vec;
+  /** Where the scene opens, to one side of the place, with both ends of the rope in sight if they can be, and air from there on to his way. */
+  readonly shownFrom?: Vec;
   /** It is a bridge that is let down, and no window. */
   readonly isBridge?: true;
   readonly along: number;
@@ -98,6 +100,44 @@ function seatFor(level: Level, sill: Vec, out: { x: number; z: number }, other: 
     if (!best || worth > best.worth) best = { view: { ...at, yaw: yawTo(goal) + off / 2, pitch: (pitchTo(him) + pitchTo(goal)) / 2 }, worth };
   }
   return best?.view;
+}
+
+/** Round the place, so far off and so steeply over it. */
+const SHOWN = [4, 5.5, 7, 9, 11, 14].flatMap((far) => [0.12, 0.3, 0.5, 0.75, 1].flatMap((up) => Array.from({ length: 16 }, (_, k) => ({ far: metres(far), up, turn: (k * Math.PI) / 8 }))));
+/** What is looked at as the scene opens: the middle of the gap, or the window. */
+export const shownAt = ({ window, sill, rope: { ends: [{ at: a }, { at: b }] }, isBridge }: Pick<Over, 'window' | 'sill' | 'rope' | 'isBridge'>): Vec => (isBridge ? { x: (a.x + b.x) / 2, y: sill.y + metres(0.9), z: (a.z + b.z) / 2 } : { x: window.x, y: window.y + metres(0.6), z: window.z });
+/** The best place for that, from which there is air to `next`, the first place on the way back. */
+function shownFrom(level: Level, own: Pick<Over, 'window' | 'sill' | 'rope' | 'isBridge'>, next: Vec): Vec | undefined {
+  const goal = shownAt(own);
+  const isClear = (from: Vec, to: Vec) => {
+    const [dx, dy, dz] = [to.x - from.x, to.y - from.y, to.z - from.z];
+    const far = Math.hypot(dx, dy, dz);
+    return far < 1e-6 || !level.cast!(from.x, from.y, from.z, dx / far, dy / far, dz / far, Math.max(0, far - metres(0.3)));
+  };
+  const [{ at: a }, { at: b }] = own.rope.ends;
+  const across = Math.atan2(b.x - a.x, b.z - a.z);
+  let best: { at: Vec; worth: number } | undefined;
+  for (const { far, up, turn } of SHOWN) {
+    const at = { x: goal.x + Math.sin(turn) * Math.cos(up) * far, y: goal.y + Math.sin(up) * far, z: goal.z + Math.cos(turn) * Math.cos(up) * far };
+    // From the side of a gap; from before a window.
+    const isAside = own.isBridge ? Math.abs(Math.sin(turn - across)) : Math.sin(turn) * own.window.out.x + Math.cos(turn) * own.window.out.z;
+    if (isAside < 0.25) continue;
+    const worth = isAside * 2 - Math.abs(far - metres(10)) * 0.2 - up;
+    if (best && worth <= best.worth) continue;
+    if (level.nearest(at.x, at.z, at.y - metres(0.4), at.y + metres(0.4), metres(0.4)) || !isClear(at, goal) || !isClear(at, next) || !isClear(next, at)) continue;
+    // Each end of the gap, at the height of its lamps: one is far better than none, and both than one.
+    const seen = own.isBridge ? [a, b].filter(({ x, y, z }) => isClear(at, { x, y: y + metres(1.3), z })).length : 2;
+    if (!seen) continue;
+    // With nothing close before the eye to either side, or over or under it, such as another bridge's post.
+    const [rx, rz] = [Math.cos(turn), -Math.sin(turn)];
+    const shut = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].filter(([aside, up]) => {
+      const by = { x: rx * metres(0.6) * aside, y: metres(0.6) * up, z: rz * metres(0.6) * aside };
+      return !isClear({ x: at.x + by.x, y: at.y + by.y, z: at.z + by.z }, { x: goal.x + by.x, y: goal.y + by.y, z: goal.z + by.z });
+    }).length;
+    const whole = worth - (2 - seen) * 3 - shut * 0.5;
+    if (!best || whole > best.worth) best = { at, worth: whole };
+  }
+  return best?.at;
 }
 
 /** Whether he has come to the window. */
@@ -194,10 +234,12 @@ export function* layOver({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
     // However one times it, and not by one lucky press.
     let isSure = true;
     for (const late of OVER.late) if (!(yield* isFlown(level, over, late))) { isSure = false; break; }
-    if (isSure) return over;
+    if (!isSure) continue;
+    const shown = shownFrom(level, own, by ?? { x: begins.x, y: begins.y + metres(2.2), z: begins.z });
+    return { ...over, ...(shown && { shownFrom: shown }) };
   }
   return undefined;
 }
 
-/** The seconds it is meant to take: a run and a leap, the way through the air, and the rope. */
-export const parOfOver = ({ long }: Pick<Over, 'long'>): number => Math.round(6 + long / metres(7) + 9);
+/** The seconds it is meant to take: the look back from there, a run and a leap, the way through the air, and the rope. */
+export const parOfOver = ({ long }: Pick<Over, 'long'>): number => Math.round(9 + long / metres(7) + 9);

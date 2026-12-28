@@ -103,8 +103,8 @@ describe('nothing on a table can be taken for a thing to take', () => {
   /** Each prize, and every kind of piece that has been seen in a room with it. */
   const beside = new Map<Prize, Set<string>>();
   beforeAll(() => {
-    // Where it is most at home: elsewhere it is only where its castle has nothing better for the room.
-    for (const kind of Object.keys(PRIZES) as Prize[]) beside.set(kind, new Set(LOOT[kind]!.rooms!.flatMap((room) => TABLES_IN[room])));
+    // A set's piece can stand in any room. Another thing, where it is most at home: elsewhere it is only where its castle has nothing better for the room.
+    for (const kind of Object.keys(PRIZES) as Prize[]) beside.set(kind, new Set((LOOT[kind]!.rooms ?? Object.keys(TABLES_IN) as (keyof typeof TABLES_IN)[]).flatMap((room) => TABLES_IN[room])));
     for (const seed of [3, 8, 21, 34, 55, 89]) {
       const dressed = dressCastle(firstHeistPlan(DEMO_RECIPE, seed));
       const sources = nameRooms(dressed);
