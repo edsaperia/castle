@@ -13,7 +13,9 @@ import type { Beat, CrewMember } from '../plan';
 export interface GameCastle { readonly dressed: DressedCastle; readonly level: Level; /** The ways through it, as the plan has them. */ readonly graph?: NavGraph }
 
 /** Where one is asked for: a room that a beat goes through or ends in, how hard, and from which seed. */
-export interface AskedPlace { readonly room: string; readonly round: Round; readonly seed: number; readonly beat: Beat; /** The passage that it is to go along, from which of its rooms to which, if the way has one of its kind (`goesBy`). */ readonly along?: { readonly passage: Passage; readonly from: string; readonly to: string } }
+export interface AskedPlace { readonly room: string; readonly round: Round; readonly seed: number; readonly beat: Beat; /** The passage that it is to go along, from which of its rooms to which, if the way has one of its kind (`goesBy`). */ readonly along?: { readonly passage: Passage; readonly from: string; readonly to: string }
+  /** The plan's beats, with the minigames placed so far, `beat` among them: for one that comes of another, as the long shot's shot of its putting together. */
+  readonly beats?: readonly Beat[] }
 
 /** A place for it: the seconds it is meant to take, its task in a sentence, and, if it is to begin just as it was found, all of that, for its `beginLaid`. */
 export interface GamePlace { readonly par: number; readonly task: string; readonly laid?: unknown; /** What it makes so for everybody's way out, for the plan on the table: its words, and where. */ readonly opens?: { readonly words: string; readonly at: { readonly x: number; readonly y: number; readonly z: number } } }

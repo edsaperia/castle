@@ -1,5 +1,6 @@
 // The lift up a castle's stairwell (docs/MACHINES.md, *The lift*): a cage on a rope over a wheel, with a weight on the
 // rope's other end that goes down as it goes up. It takes whoever steps on (`src/castle/carriers.ts`).
+import { hastenOn } from '../../machines/clock';
 import { machinesInPlay } from '../../machines/live';
 import type { Machine, Part } from '../../machines/machine';
 import { createRide } from '../../machines/ride';
@@ -19,7 +20,9 @@ const SPEED = 0.55;
 /** At most so long at once, in seconds, however long a picture took: it goes less far than a step is high, so that nobody is left under it. */
 const AT_ONCE = STEP_HEIGHT / 2 / SPEED;
 /** The middles of its two wheels are so far under the ceiling. */
-const UNDER = 0.24;
+export const UNDER = 0.24;
+/** The shaft that comes to its wheel from the star clock, which is a machine of its own: while that stands, so does the lift. */
+export const LIFT_DRIVE = 'lift shaft';
 
 /** The side its weight hangs down: one that nobody goes in or out by. */
 export const weightAt = (enters: number) => ([1, 3, 2] as const).find((side) => side !== enters)!;
@@ -74,11 +77,39 @@ function ridingIn(dressed: { readonly machines: readonly Machine[]; readonly sto
 }
 export const carriersIn = (dressed: Parameters<typeof ridingIn>[0]): readonly Carrier[] => ridingIn(dressed).map(({ carrier }) => carrier);
 
+const driveOf = (dressed: object) => machinesInPlay(dressed).find(({ machine }) => machine.parts.some(({ id }) => id === LIFT_DRIVE));
+/** Whether the lift has what turns its wheel: a castle's star clock, if it has one, and with that all it needs to go. */
+export function isDriven(dressed: object): boolean {
+  const run = driveOf(dressed);
+  return !run || run.stateOf(LIFT_DRIVE) === 'going';
+}
+
+/** Those whose lift has been sent for from its foot. */
+const called = new WeakSet<object>();
+/** Those whose clock is to strike as the next one is brought up. */
+const greeting = new WeakSet<object>();
+export const callLift = (dressed: object): void => { called.add(dressed); greeting.add(dressed); };
+/** Puts the lift at one of its ends, with nobody having sent for it: at its head for a heist that finds it stuck there. */
+export function standLift(dressed: Parameters<typeof ridingIn>[0], end: 0 | 1): void {
+  called.delete(dressed);
+  greeting.delete(dressed);
+  for (const { carrier } of ridingIn(dressed)) carrier.ride.stand(end);
+}
+
 /** Moves them on, by where the player is; and the parts of their machines with them, for whoever draws and hears those. */
 export function moveCarriers(dressed: Parameters<typeof ridingIn>[0], player: Vec, seconds: number): void {
   for (const { carrier, machine, part } of ridingIn(dressed)) {
     const run = machinesInPlay(dressed).find((one) => one.machine.name === machine);
-    carrier.ride.tick(Math.min(seconds, AT_ONCE), aboutOf(carrier, player), !run || run.stateOf(part.id) === 'going');
+    const about = aboutOf(carrier, player);
+    // Sent for, it comes to its foot for whoever is to have it, unless somebody is at it already.
+    if (called.has(dressed) && (carrier.ride.moved === 0 || about.isOn || about.waitsAt !== undefined)) called.delete(dressed);
+    carrier.ride.tick(Math.min(seconds, AT_ONCE), called.has(dressed) ? { ...about, waitsAt: 0 } : about, (!run || run.stateOf(part.id) === 'going') && isDriven(dressed));
+    // The clock that drives it strikes as whoever it was sent for comes up.
+    if (greeting.has(dressed) && about.isOn && carrier.ride.moved === 1) {
+      greeting.delete(dressed);
+      const clock = driveOf(dressed);
+      if (clock) hastenOn(clock, 0.2);
+    }
     if (!run) continue;
     run.put(part.id, carrier.ride.moved);
     run.put('weight', carrier.ride.moved);

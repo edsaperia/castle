@@ -8,7 +8,7 @@ export const HEIST = {
   /** Target times are worked out at the player's walking pace, 1.4 m/s: a player who runs has time in hand. */
   pace: WALK_SPEED,
   /** On top of the walk, for each kind of beat: to find the place, and to do what is asked there. */
-  allowance: { walk: 12, 'pick up': 18, out: 6, spring: 20, unbar: 10 } as Record<string, number>,
+  allowance: { walk: 12, 'pick up': 18, out: 6, spring: 20, unbar: 10, mend: 10, key: 10, pass: 6 } as Record<string, number>,
   /** With its walks to be short: one longer than this is two beats, with a room in its middle, of which neither half is more than such a share of it. 50 m. */
   longWalk: metres(36),
   half: 0.8,
