@@ -18,6 +18,7 @@ import { crown } from './features/crown';
 import { crypts } from './features/crypts';
 import { dentils } from './features/dentils';
 import { doors } from './features/doors';
+import { dozers } from './features/dozers';
 import { dungeon } from './features/dungeon';
 import { floorLevers } from './features/floorLevers';
 import { greatDoors } from './features/greatDoors';
@@ -85,6 +86,7 @@ export const FEATURES: readonly AnyFeature[] = [
   crypts,
   furnishings,
   sleepers,
+  dozers,
   doorLantern,
   candlelit,
   dungeon,

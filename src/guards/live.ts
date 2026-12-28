@@ -56,4 +56,20 @@ export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefin
 export const wakeAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.hears(1); };
 /** The time is running out, and each of them that sleeps stirs, but nobody wakes of it. */
 export const stirAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.stirs(); };
-export const asleepIn = (dressed: object): readonly AsleepIn[] => (others?.dressed === dressed ? others.asleep : []);
+/** All of them: those the house has, and those who have nodded off since. */
+export const asleepIn = (dressed: object): readonly AsleepIn[] => [...(others?.dressed === dressed ? others.asleep : []), ...(dozers?.dressed === dressed ? dozers.asleep : [])];
+
+/** A guard who has nodded off on the floor by the last round (src/heist/dozing.ts): the page says where, and their drawing who. */
+export interface Dozer { readonly room: string; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } }
+let dozing: { readonly dressed: object; readonly where: readonly Dozer[] } | undefined;
+export const setDozing = (dressed: object, where: readonly Dozer[] | undefined): void => {
+  if (where) dozing = { dressed, where };
+  else if (dozing?.dressed === dressed) dozing = undefined;
+};
+const NOBODY: readonly Dozer[] = [];
+export const dozingIn = (dressed: object): readonly Dozer[] => (dozing?.dressed === dressed ? dozing.where : NOBODY);
+let dozers: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
+export const setDozers = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {
+  if (asleep) dozers = { dressed, asleep };
+  else if (dozers?.dressed === dressed) dozers = undefined;
+};

@@ -18,12 +18,12 @@ import type { Level } from '../src/player/level';
 import { firstInHooks } from './helpers/firstCastle';
 
 let [dressed, guide, level, told, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan, Plan];
-// The first of Bearbridge's heists where a walk came to nothing and is kept all the same (#386: not one castle by its
+// The first of Goosemere's heists where a walk came to nothing and is kept all the same (#386: not one castle by its
 // number, for a change to the castles makes it another). A heist in each hook.
 firstInHooks({
   what: 'a walk that came to nothing and stays',
   has: (seed) => {
-    const own = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, seed), seed, true).plan);
+    const own = dressCastle(planFor(settle(castleNamed('goosemere')!.recipe, seed), seed, true).plan);
     const graph = buildNavGraph(own.storeys);
     const solid = createMeshLevel(castleSolids(own));
     while (!clearJoins(graph, solid)(1000));
