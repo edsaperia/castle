@@ -38,7 +38,7 @@ The par is 4 s, 1.35 m a second and 2.5 s for each choice. The numbers are in `m
 
 ## In a heist
 
-`src/heist/games/walls.ts`: in at the hole of a room on Mouse's way, and out in one that the way comes to later, so it is a way and not a detour. 18 of castles 1 to 24 have one for her.
+`src/heist/games/walls.ts`: in at the hole of a room on Mouse's way, and out in one that the way comes to later, so it is a way and not a detour. 16 of castles 1 to 24 have one for her.
 
 ## Not there yet
 
