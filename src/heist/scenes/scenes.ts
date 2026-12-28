@@ -579,7 +579,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       start = { player, facing: faced };
       stand = next.thing && standBy(level, player, next.thing);
       const at = { x: stand?.x ?? player.x, y: player.y, z: stand?.z ?? player.z };
-      closing = next.friend ? shotOfTwo(level, { who: next.from, at: next.friend.stands, facing: next.friend.stands.yaw }, { who: next.friend.who, at: next.friend.to, facing: next.friend.to.yaw }, next.friend.side, next.friend.from) : closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
+      closing = next.friend ? shotOfTwo(level, { who: next.from, at: next.friend.stands, facing: next.friend.stands.yaw }, { who: next.friend.who, at: next.friend.to, facing: next.friend.to.yaw }, next.friend.side, next.friend.from) : closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at, next.thing && isWorn(next.thing.kind) ? [TAKING.lifts[1] / TAKING.all, TAKING.crowns[1] / TAKING.all] : undefined);
       body.classList.add('in-change');
       if (next.isStopped) collar = byTheCollar(level, next.from, player);
       // Straight on to the plan from the middle of a scene, or to whoever is next: the picture as it is has still to be copied.

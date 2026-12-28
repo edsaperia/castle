@@ -37,13 +37,14 @@ import { waysLooksOf, type Look } from './waysLooks';
 import type { Niche } from './dressCastle';
 import { metres } from '../scale';
 import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
+import { PAIRS, RACK, rackFor } from '../bootsFitting';
 import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
 import type { WorkRooms } from './workRooms';
 import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
-  | 'Altarpiece' | 'Slippers' | 'Honey pots'
+  | 'Altarpiece' | 'Slippers' | 'Boot rack' | 'Honey pots'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
@@ -85,6 +86,8 @@ export interface Model {
   painting?: PaintingChoice;
   /** For a table: how many it is laid for who are to come in to breakfast. */
   breakfasts?: number;
+  /** Or who have got up from it in haste, with half of it eaten. */
+  isLeft?: true;
   /** A table under a dust sheet; or a honey pot that is empty. */
   isPutUp?: true;
   isEmpty?: true;
@@ -94,8 +97,8 @@ export interface Model {
 const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner', 'Stone beast']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isPutUp, isEmpty, stair }: Model): string =>
-  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isLeft, isPutUp, isEmpty, stair }: Model): string =>
+  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isLeft ? ' left' : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -815,28 +818,34 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
-  if (plan.recipe.household === 'on the lake') leaveBehind(GEESE.tall.length);
+  if (plan.recipe.household === 'on the lake') {
+    layBreakfast(GEESE.tall.length);
+    standByDoor([{ kind: 'Slippers', width: rowOfSlippers(GEESE.tall.length), length: metres(SLIPPERS.longest), version: GEESE.tall.length }]);
+  }
+  if (plan.recipe.household === 'out hunting') {
+    layBreakfast(PAIRS[0], { isLeft: true });
+    standByDoor(PAIRS.map((pairs) => ({ kind: 'Boot rack', width: rackFor(pairs), length: metres(RACK.high), version: pairs })), { from: 0, to: metres(RACK.wall + RACK.deep), height: metres(RACK.high) });
+  }
   if (plan.recipe.household === 'asleep until spring') putUpForWinter();
 
   /**
-   * What those have left who are out for their swim (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: a table
-   * laid for them to come in to, in a hall that most of the crew's ways go through, and their slippers in a row on a wall
-   * just inside a door to a court or out of the castle.
+   * What those have left who are out (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: breakfast, laid for them
+   * to come in to or left half eaten, in a hall that most of the crew's ways go through; and what they took off or put on
+   * in a row on a wall just inside a door to a court or out of the castle, the first of such rows that there is a wall for.
    */
-  function leaveBehind(count: number): void {
+  function layBreakfast(count: number, how: Pick<Model, 'isLeft'> = {}): void {
     const [table] = pieces.filter(({ model }) => models[model].kind === 'Trestle table')
       .sort((a, b) => passed(b.room) - passed(a.room) || models[b.model].length - models[a.model].length);
-    if (table) {
-      models.push({ ...models[table.model], breakfasts: count });
-      table.model = models.length - 1;
-    }
+    if (table) table.model = models.push({ ...models[table.model], breakfasts: count, ...how }) - 1;
+  }
+  function standByDoor(rows: readonly Model[], solid?: Omit<Block, 'width'>): void {
     const isOut = (cell: string) => plan.rooms.some((room) => room.floor === 1 && room.openToSky && room.cells.includes(cell));
     const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
-    standRow({ kind: 'Slippers', width: rowOfSlippers(count), length: metres(SLIPPERS.longest), version: count }, (room, [x, y]) => {
+    rows.some((row) => standRow(row, (room, [x, y]) => {
       const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
       // Where most of the crew's ways go by, and of those the nearest.
-      return room.floor === 1 && far < BY_DOOR ? far - passed(room.id) * 100 : undefined;
-    });
+      return room.floor === 1 && far < BY_DOOR && !(solid && ON_THE_WAY.has(room.kind)) ? far - passed(room.id) * 100 : undefined;
+    }, solid && { ...solid, width: row.width }));
   }
 
   /** By how many of a heist's ways a room is gone through. */
