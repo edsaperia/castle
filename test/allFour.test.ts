@@ -31,14 +31,15 @@ import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
 const wishOf = (seed: number) => settle(castleNamed('foxhall')!.recipe, seed);
 
-it('is asked for of Bat, who comes to the door for the others', () => {
+it('asks no other castle than it did: its last stop is the crown room, and its heist is turned to the vault as it is told', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const { stops } = heistRecipe(wishOf(seed), seed).criticalRoute!;
-    expect([seed, stops.at(-1)!.purpose, stops.at(-1)!.who]).toEqual([seed, 'strongroom', 'bat']);
+    expect([seed, stops.at(-1)!.purpose, stops.some(({ purpose }) => purpose === 'strongroom')]).toEqual([seed, 'crown room', false]);
   }
 });
 
-describe.each([4, 7])('Foxhall %i', (seed) => {
+// In the last of them crates stood just within the door, and no way that a plan goes by led to the crown.
+describe.each([4, 7, 18])('Foxhall %i', (seed) => {
   let [dressed, level, graph, ways, plan, strong] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Strongroom];
   const shut = new Set<ShutWay>();
   beforeAll(() => { dressed = dressCastle(planFor(wishOf(seed), seed, true).plan); }, 60_000);

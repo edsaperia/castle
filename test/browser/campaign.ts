@@ -150,7 +150,7 @@ try {
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.story?.freed), true, 'Mouse is out of the jail');
-  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
+  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 }, last: { mousehold: { seed: firstSeed, isBlown: false } } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
   assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
@@ -188,7 +188,7 @@ try {
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^(So\. Instead…|Right\. A clean sheet\.|So here’s what we do instead\.)$/);
   // The blown try is kept, for the castle where the game is learnt gives more time after each (src/campaign/castles.ts).
-  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 }, blown: { 'belfry-crag': 1 } });
+  assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 }, blown: { 'belfry-crag': 1 }, last: { mousehold: { seed: firstSeed, isBlown: false }, 'belfry-crag': { seed: secondSeed, isBlown: true } } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
   assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
@@ -218,6 +218,13 @@ try {
   await page.tap('#cog');
   await page.tap('#to-map');
   if (await page.isVisible('.leave-ask button:has-text("Leave the heist")')) await page.tap('.leave-ask button:has-text("Leave the heist")');
+  await page.waitForSelector('#map svg', limit);
+  // From the map too, a castle whose last try came home blown is tried again from inside (#161).
+  await page.tap('a[data-castle=belfry-crag]');
+  await page.waitForSelector('.tavern-go', limit);
+  await page.waitForSelector('.tavern-whole', limit);
+  step('and from the map, Belfry Crag, blown last time, is tried again from inside, with the whole plan for whoever asks');
+  await page.tap('.tavern-words.by-plan');
   await page.waitForSelector('#map svg', limit);
   await page.tap('#free');
   await page.waitForSelector('.tavern-go', limit);

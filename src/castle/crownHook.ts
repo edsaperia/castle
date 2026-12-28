@@ -75,5 +75,17 @@ let played: object | undefined;
 export const setCrownPlayed = (dressed: object, isPlayed: boolean): void => { if (isPlayed) played = dressed; else if (played === dressed) played = undefined; };
 export const isCrownPlayed = (dressed: object): boolean => played === dressed;
 
+/** Half as wide as the way from the door to there that is kept clear. */
+const LANE = metres(0.36);
+/** The way in from the door, by the middle of the cell within it, to where Fox stands behind him. */
+export function wayToHook({ plan, cells }: Pick<Storeys, 'plan' | 'cells'>, hook: CrownHook): Footprint[] {
+  const { edge: [[ax, ay], [bx, by]], between: [inside] } = plan.strongroom!;
+  const through: Point[] = [[(ax + bx) / 2, (ay + by) / 2], cells.get(inside)!.centre, byHook(hook, CLEAR.out - CLEAR.body)];
+  return through.slice(1).flatMap((to, i) => {
+    const from = through[i];
+    const long = distance(from, to);
+    return long < 0.01 ? [] : [{ at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], run: direction(from, to), long: long / 2, wide: LANE }];
+  });
+}
 /** The floor that is his and Fox's. */
 export const keptFor = ({ at: [x, y], out }: CrownHook): Footprint => ({ at: [x + (out[0] * CLEAR.out) / 2, y + (out[1] * CLEAR.out) / 2], run: out, long: CLEAR.out / 2, wide: CLEAR.side });

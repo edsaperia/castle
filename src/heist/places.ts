@@ -240,7 +240,8 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
     // The house's arms over every doorway of a grand castle's ways tell no room from another.
-    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    // Nor does what is under a dust sheet, of which nobody can tell what it is; but a long table is one all the same.
+    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway && (!models[piece.model].isPutUp || models[piece.model].kind === 'Trestle table')) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
   const isGrand = plan.recipe.roomSizes === 'grand';

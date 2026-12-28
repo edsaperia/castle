@@ -187,13 +187,12 @@ function overEdge(share: number, points: number, half: number, drop: number): nu
 /** So many of its rows of points hang down at each side. */
 const HANGS = 4;
 
-/** A dust sheet over a table that nobody will sit at until spring: it hangs down all round in folds, and lies over whatever was left standing. */
-function addSheet(parts: Parts, rng: Rng, width: number, half: number): void {
-  const [w, drop] = [width / 2 + metres(0.02), metres(0.46)];
-  const l = half + metres(0.02);
-  const lumps = Math.max(2, Math.round(half / 0.45));
-  const under = Array.from({ length: lumps }, (_, k) => ({ x: (rng() - 0.5) * width * 0.35, z: (((k + 0.5) / lumps) * 2 - 1) * half * 0.86, high: metres(0.09 + rng() * 0.14), wide: metres(0.1 + rng() * 0.07) }));
-  const [across, along] = [20, 2 * Math.max(12, Math.ceil((l + drop) * 13))];
+/** What a dust sheet lies over: half as wide and as long, how high at each place, and how far it hangs down at the sides. */
+interface Sheeted { readonly half: readonly [number, number]; readonly high: (x: number, z: number) => number; readonly drop: number; readonly along: number }
+
+/** A dust sheet over what nobody will sit at until spring: it hangs down all round in folds. */
+function addSheet(parts: Parts, { half: [w, l], high, drop, along }: Sheeted): void {
+  const across = 20;
   const cloth = new THREE.PlaneGeometry(1, 1, across, along);
   const place = cloth.getAttribute('position');
   for (let i = 0; i < place.count; i++) {
@@ -201,14 +200,43 @@ function addSheet(parts: Parts, rng: Rng, width: number, half: number): void {
     const [overX, overZ] = [Math.max(0, Math.abs(s) - w), Math.max(0, Math.abs(t) - l)];
     const down = Math.max(overX, overZ);
     // Further out the lower it hangs, in folds.
-    const out = down * (0.1 + 0.12 * Math.sin((overX > overZ ? t : s) * 21 + 1.3));
-    const lump = down > 0 ? 0 : under.reduce((most, { x, z, high, wide }) => Math.max(most, high * Math.exp(-((s - x) ** 2 + (t - z) ** 2) / (2 * wide * wide))), 0);
-    place.setXYZ(i, Math.sign(s) * (Math.min(Math.abs(s), w) + (overX > 0 ? out : 0)), TABLE_HEIGHT + metres(0.012) + lump - down, Math.sign(t) * (Math.min(Math.abs(t), l) + (overZ > 0 ? out : 0)));
+    // Round a corner it goes in one curve, with no fold in its middle: two there would lie on each other.
+    const corner = down > 0 ? Math.min(overX, overZ) / down : 0;
+    const out = down * (0.1 + 0.12 * (1 - corner) * Math.sin((overX > overZ ? t : s) * 21 + 1.3));
+    const [x, z] = [Math.sign(s) * Math.min(Math.abs(s), w), Math.sign(t) * Math.min(Math.abs(t), l)];
+    // From wherever it goes over the edge it comes down to the same height.
+    const [top, foot] = [high(x, z), high(w, l) - drop];
+    place.setXYZ(i, x + (overX > 0 ? (Math.sign(s) * out * overX) / down : 0), top - (down / drop) * (top - foot), z + (overZ > 0 ? (Math.sign(t) * out * overZ) / down : 0));
   }
   cloth.computeVertexNormals();
   // It is laid with its face up.
   if (cloth.getAttribute('normal').getY(Math.floor(place.count / 2)) < 0) { cloth.index!.array.reverse(); cloth.computeVertexNormals(); }
   parts.addWith(SHEET, cloth);
+}
+
+/** Over a table, and over whatever was left standing on it. */
+function addTableSheet(parts: Parts, rng: Rng, width: number, half: number): void {
+  const lumps = Math.max(2, Math.round(half / 0.45));
+  const under = Array.from({ length: lumps }, (_, k) => ({ x: (rng() - 0.5) * width * 0.35, z: (((k + 0.5) / lumps) * 2 - 1) * half * 0.86, high: metres(0.09 + rng() * 0.14), wide: metres(0.1 + rng() * 0.07) }));
+  const [w, l, drop] = [width / 2 + metres(0.02), half + metres(0.02), metres(0.46)];
+  const isOver = (x: number, z: number) => Math.abs(x) >= w - 1e-6 || Math.abs(z) >= l - 1e-6;
+  addSheet(parts, {
+    half: [w, l], drop, along: 2 * Math.max(12, Math.ceil((l + drop) * 13)),
+    high: (x, z) => TABLE_HEIGHT + metres(0.012) + (isOver(x, z) ? 0 : under.reduce((most, one) => Math.max(most, one.high * Math.exp(-((x - one.x) ** 2 + (z - one.z) ** 2) / (2 * one.wide * one.wide))), 0)),
+  });
+}
+
+/** Over a chair: from its back down over the seat, and to the floor all round. */
+function addChairSheet(parts: Parts, isHigh: boolean): void {
+  const [seat, back] = [metres(isHigh ? 0.72 : 0.5), metres(isHigh ? 1.53 : 1.04)];
+  addSheet(parts, {
+    half: [metres(isHigh ? 0.33 : 0.27), metres(0.27)], drop: seat - metres(0.03), along: 24,
+    // The back is behind, at -z, and a tall one comes to a point.
+    high: (x, z) => {
+      const top = back + (isHigh ? metres(0.25) * Math.max(0, 1 - Math.abs(x) / metres(0.26)) : 0);
+      return seat + (top - seat) * (1 - THREE.MathUtils.smoothstep(z, metres(-0.17), metres(0.02)));
+    },
+  });
 }
 
 /**
@@ -343,7 +371,7 @@ export function banquetTable(library: MaterialLibrary, floor: Floor, options: Ta
   const parts = new Parts(library);
   addTable(parts, kind, fit.middles);
   if (hasBenches) for (const side of [-1, 1]) addBench(parts, fit.middles, side * (fit.width / 2 + BENCH.gap + BENCH.width / 2));
-  if (isPutUp) addSheet(parts, createRng(deriveSeed(seed, 'sheet')), TABLE_WIDTH[kind], TABLE.end + (fit.middles * TABLE.middle) / 2);
+  if (isPutUp) addTableSheet(parts, createRng(deriveSeed(seed, 'sheet')), TABLE_WIDTH[kind], TABLE.end + (fit.middles * TABLE.middle) / 2);
   const flames = isDressed && !isPutUp ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts, isLeft) : [];
   const group = parts.build(kind);
   addFlames(group, flames, isLamp);
@@ -376,10 +404,22 @@ function addChair(parts: Parts, isHigh: boolean, x: number, y: number, z: number
   }
 }
 
-export function chair(library: MaterialLibrary, { isHigh = false }: { isHigh?: boolean } = {}): THREE.Group {
+export function chair(library: MaterialLibrary, { isHigh = false, isPutUp = false }: { isHigh?: boolean; isPutUp?: boolean } = {}): THREE.Group {
   const parts = new Parts(library);
   addChair(parts, isHigh, 0, 0, 0);
+  if (isPutUp) addChairSheet(parts, isHigh);
   return parts.build(isHigh ? 'High-backed chair' : 'Oak chair');
+}
+
+/** Any piece of furniture under its dust sheet, of which no more is seen than how large it is. Its back is at z = 0. */
+export function sheetedPiece(library: MaterialLibrary, width: number, depth: number, height: number): THREE.Group {
+  const parts = new Parts(library);
+  const [w, l] = [width / 2 - metres(0.07), Math.max(metres(0.015), depth / 2 - metres(0.07))];
+  // Lower to the front, and hollow between its corners.
+  addSheet(parts, { half: [w, l], drop: height - metres(0.03), along: 24, high: (x, z) => height - metres(0.05) - height * 0.05 * (z / l + 1) * 0.5 - metres(0.03) * (1 - (x / w) ** 2) });
+  const group = parts.build('Under a dust sheet');
+  for (const { geometry } of group.children as THREE.Mesh[]) geometry.translate(0, 0, depth / 2);
+  return group;
 }
 
 /** The high table's place on its dais, out from the wall. */

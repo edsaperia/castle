@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { ThingKind } from '../play/carry';
 import { isGreatPrize, THING_SIZES } from '../play/carry';
 
-export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean; /** It hangs before somebody. */ readonly isHung?: boolean; /** Where it is in the paws that take it. */ readonly held?: { x: number; y: number; z: number } }
+export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean; /** It hangs before somebody. */ readonly isHung?: boolean; /** Where it is in the paws that take it. */ readonly held?: { x: number; y: number; z: number; /** As a share of its own size: a crown is smaller on a head than on its stand. */ size?: number } }
 
 /** The things themselves are drawn at this order, over their glow, and are solid: whatever glows has to be. */
 export const AFTER_GLOW = 8;
@@ -78,6 +78,7 @@ export function createLootGlow(): LootGlow {
       varying float bright;
       varying float glints;
       varying float foot;
+      varying float fades;
       void main() {
         spot = position.xy;
         isFlat = position.z;
@@ -95,6 +96,8 @@ export function createLootGlow(): LootGlow {
         // As wide and as high as the thing is, seen from here: from above, what is round shows its depth as height.
         float down = abs(dot((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, normalize(middle.xyz)));
         foot = 1.0;
+        // Up in the paws there is only the dark behind it, against which a light that falls off evenly to its end shows a rim there.
+        fades = own.w > 0.0 ? 2.2 : 4.4;
         half_ = vec2(radius.x, own.x * sqrt(max(0.0, 1.0 - down * down)) + radius.x * down) * ${WITHIN.toFixed(2)};
         // How far it goes from there: never lost far off, nor all of the picture close to.
         wide = clamp(place.w * (0.94 + 0.06 * breath), ${LEAST.toFixed(3)} * far - min(half_.x, half_.y), ${MOST_OF_VIEW.toFixed(2)} * far) * (1.0 + 1.6 * own.y);
@@ -125,6 +128,7 @@ export function createLootGlow(): LootGlow {
       varying float bright;
       varying float glints;
       varying float foot;
+      varying float fades;
       void main() {
         float halo;
         float star = 0.0;
@@ -137,7 +141,7 @@ export function createLootGlow(): LootGlow {
           vec2 beyond = abs(at) - half_ + corner;
           float off = length(max(beyond, 0.0)) + min(max(beyond.x, beyond.y), 0.0) - corner;
           float edge = clamp(1.0 - off / wide, 0.0, 1.0);
-          halo = 0.6 * pow(edge, 2.2) * smoothstep(0.0, 1.0, foot);
+          halo = 0.6 * pow(edge, fades) * smoothstep(0.0, 1.0, foot);
           // Four fine rays.
           vec2 ray = abs(at) / (half_ + wide);
           star = (0.02 / (ray.x + 0.02) * max(0.0, 1.0 - ray.y * 1.15) + 0.02 / (ray.y + 0.02) * max(0.0, 1.0 - ray.x * 1.15)) * edge * smoothstep(0.0, 1.0, foot);
@@ -175,11 +179,12 @@ export function createLootGlow(): LootGlow {
         known.add(at);
         const gone = isTaken ? (seconds - takenAt.get(at)!) / GOES : 0;
         if (gone >= 1 || count >= MOST || !isSeen(at)) return;
-        const size = THING_SIZES[kind];
-        // How far it goes past the thing's outline.
-        place.setXYZW(count, x, y, z, reachOf(kind) - Math.max(size.height / 2, size.radius));
-        radius.setXY(count, size.radius, isHung ? HUNG : 0);
-        own.setXYZW(count++, size.height / 2, gone, (i * 0.618034) % 1, held ? 0 : isGreatPrize(kind) ? ON_STAND : reachOf(kind) * 1.4);
+        // It begins at the outline of the thing as it is drawn: from a larger one's, there is a bright plate round it.
+        const [size, share] = [THING_SIZES[kind], held?.size ?? 1];
+        // How far it goes past that.
+        place.setXYZW(count, x, y, z, (reachOf(kind) - Math.max(size.height / 2, size.radius)) * share);
+        radius.setXY(count, size.radius * share, isHung && !held ? HUNG : 0);
+        own.setXYZW(count++, (size.height / 2) * share, gone, (i * 0.618034) % 1, held ? 0 : isGreatPrize(kind) ? ON_STAND : reachOf(kind) * 1.4);
       });
       square.instanceCount = count;
       object.visible = count > 0;

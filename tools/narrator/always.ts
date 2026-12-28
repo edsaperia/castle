@@ -21,7 +21,7 @@ import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
-import { everyIntro } from './intros';
+import { everyEnding, everyIntro } from './intros';
 import { LOOT } from '../../src/heist/loot';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
@@ -61,6 +61,8 @@ export const ALWAYS: readonly string[] = [
   ...CREW_NAMES.flatMap((who) => [`These are in ${our(who)}’s way. And then the dog is in theirs.`, `Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
   // As a minigame begins.
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
+  // And as one is over.
+  ...everyEnding(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,

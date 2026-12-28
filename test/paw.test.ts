@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { INTRO, resultWords } from '../src/minigames/paw/words';
+import type { MinigameResult } from '../src/minigames/frame';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -144,5 +146,16 @@ describe('a sleeper in a castle', () => {
       expect(find(seed)).toEqual(table);
       for (const far of [OUT.guard, OUT.feet]) expect(fits(level, placeAt(table, far))).toBe(true);
     }
+  });
+});
+
+describe('what Fox says of the steady paw, before and after (#161)', () => {
+  const result = (grade: MinigameResult['grade'], mistakes: number, clean: number): MinigameResult => ({ quality: 1, grade, seconds: 9, par: 9, noises: 0, mistakes, clean });
+  it('says first what is to be done and what for, and after, that the keys are ours, or what became of them', () => {
+    expect(INTRO).toBe('Fast asleep, with our keys on his hook. Off they come, for the door ahead.');
+    expect(resultWords(result('well', 0, 1), true, 0)).toBe('The keys are ours: not a clink, and by a whisker.');
+    expect(resultWords(result('slowly', 1, 0), true, 2)).toBe('The keys are ours. He will say he dreamed it.');
+    expect(resultWords(result('well', 0, 0), true, 0, true)).toBe('The crown is ours: not a clink.');
+    expect(resultWords(result('badly', 2, 0), false, 3)).toBe('He has rolled over on them. We’ll find another way.');
   });
 });
