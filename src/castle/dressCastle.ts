@@ -272,7 +272,7 @@ class Dresser {
     const props = propsOf(this.made).map(({ name, props: own }) => ({ name, ...litProps(own) }));
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
-    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
+    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made), new Map(this.made.sleepers.asleep.map(({ room }) => [room, ASLEEP.dark])));
     const { windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace } = this.castle;
     return {
       ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace,

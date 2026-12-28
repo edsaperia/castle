@@ -10,13 +10,15 @@ import type { Footprint } from './footprint';
 import { frameOf } from './halfWall';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Lamp } from './lamps';
-import type { Storeys } from './storeys';
+import { isBuilt, type Storeys } from './storeys';
 
 export const ASLEEP = {
   /** So many rooms of a castle have somebody asleep in them. */
   most: 3,
   /** How much of the day still gets in where the curtains are drawn. */
   letsIn: 0.05,
+  /** And how much of all the light that gets in there, by the doors too, is left: the day is so much lighter everywhere else (`DAY_INDOORS`). */
+  dark: 0.22,
   /** Clear of walls and of what is taller than `under` round where one hangs: their ears are over the rest. */
   clear: metres(0.62),
   under: metres(1),
@@ -82,6 +84,8 @@ export function sleepersIn(own: Within): Sleeper[] {
   const beds = new Set(furnishings.pieces.flatMap((piece) => (BEDS.has(furnishings.models[piece.model].kind) ? [piece.room] : [])));
   return storeys.plan.rooms
     .filter(({ id }) => beds.has(id) && windows.some(({ room }) => room === id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))
+    // Not with a way straight into the open, where no curtain keeps the day out.
+    .filter(({ floor, cells }) => !storeys.plan.openings.some((way) => way.floor === floor && way.between.some((cell, k) => cells.includes(cell) && !isBuilt(storeys.at(floor, way.between[1 - k])))))
     .map((room) => ({ room, by: (visited.has(room.id) ? 0 : 1) + chance(`asleep ${room.id}`) }))
     .sort((a, b) => a.by - b.by)
     .flatMap(({ room }) => placeIn(own, room) ?? [])
