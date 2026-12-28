@@ -1,6 +1,7 @@
 // A heist's plan for any castle, as a timeline, to check plans at a glance: each beat's kind, place, target, the length
 // of its way and its words, and anything the plan's check finds wrong. The castle comes from the address, as the castle
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
+import { roomsWithHoles } from './castle/mouseholes';
 import { NAMES } from './heist/crewNames';
 import * as THREE from 'three';
 import { readAddress, writeAddress } from './castle/address';
@@ -56,7 +57,7 @@ function show(seed: number) {
     const told = withWayIn(walked, flight.value);
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors, clearOf(dressed));
+    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed));
     const lifted = withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level);
     const plan = withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps);
     const marks = marksOf(dressed, plan.signs);

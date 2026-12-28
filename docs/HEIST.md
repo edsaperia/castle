@@ -101,7 +101,7 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 - **Words:**
   - On the plan, and said after the opener's scene, as one of the crew says it (Fox is "I"): "I unbar a door, so that Dog can come through." or "Mouse unbars a door, so that I can come through."
   - The goal of an `unbar` scene says the same in the change's form.
-  - Near the door, on the screen: "Unbar the door.", or for Mouse "In at the mouse door."
+  - Near the door, on the screen: "Unbar the door.", or for Mouse "In at the tiny door in the big one."
   - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
 
 In the four castles of the tests, there is a door to link in all four, with Mouse to send and without her.
