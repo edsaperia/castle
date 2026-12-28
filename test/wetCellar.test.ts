@@ -22,13 +22,23 @@ import { sightFrom } from '../src/minigames/tug/place';
 import type { TugRun } from '../src/minigames/tug/tug';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { firstCastleInHooks } from './helpers/firstCastle';
 
-const recipe = (seed: number, wetCellar: number) => settle({ ...castleNamed('bearbridge')!.recipe, strongroom: 'none', wetCellar }, seed);
+const WISH = { strongroom: 'none', wetCellar: 1 } as const;
+const isDugInMill = (plan: FloorPlan) => millWallOf(new Storeys(plan))!.room.cells.includes(plan.wetCellar!.from);
+/** The first two castles whose cellar is gone down to from the mill's own room, and the first where that is from another beside it. */
+const found = { mill: [], beside: [] } as Record<'mill' | 'beside', { seed: number; plan: FloorPlan }[]>;
+for (const [from, least] of [['mill', 2], ['beside', 1]] as const) {
+  firstCastleInHooks({ what: `a wet cellar gone down to from ${from === 'mill' ? 'the mill' : 'a room beside the mill'}`, id: 'bearbridge', wish: WISH, least, among: 40, has: ({ plan }, seed) => (plan.wetCellar && isDugInMill(plan) === (from === 'mill') ? { seed, plan } : undefined) }, (_, __, all) => { found[from] = [...all]; });
+}
 
-describe.each([[1, true], [7, true], [6, false]] as const)('the wet cellar of Bearbridge, seed %i', (seed, isInMill) => {
+describe.each([['mill', 0], ['mill', 1], ['beside', 0]] as const)('the wet cellar of a Bearbridge, gone down to from the %s: %i', (from, nth) => {
   let [plan, without, dressed, level, run] = [] as unknown as [FloorPlan, FloorPlan, DressedCastle, Level, MachineRun];
-  beforeAll(() => { plan = planFor(recipe(seed, 1), seed, true).plan; }, 60_000);
-  beforeAll(() => { without = planFor(recipe(seed, 0), seed, true).plan; }, 60_000);
+  beforeAll(() => {
+    const own = found[from][nth];
+    ({ plan } = own);
+    without = planFor(settle({ ...castleNamed('bearbridge')!.recipe, ...WISH, wetCellar: 0 }, own.seed), own.seed, true).plan;
+  }, 60_000);
   beforeAll(() => { dressed = dressCastle(plan); }, 60_000);
   beforeAll(() => {
     run = startMachine(dressed.machines.find(({ name }) => name === 'mill')!);
@@ -48,13 +58,12 @@ describe.each([[1, true], [7, true], [6, false]] as const)('the wet cellar of Be
   const isShut = (far: number) => { const { x, z } = down(far, 0); const y = level.surfaceBelow(x, z, 0.4, -2.5)!; return level.nearest(x, z, y + 0.3, y + 0.8, 0.12) !== undefined; };
 
   it('is dug by the mill, which keeps its wall and its works, and changes nothing else over the ground', () => {
-    const { stair, room, from } = plan.wetCellar!;
+    const { stair, room } = plan.wetCellar!;
     expect(without.wetCellar).toBeUndefined();
     const own = (id: string) => plan.rooms.find((one) => one.id === id)!;
     expect([own(stair), own(room)].map(({ kind, floor, cells }) => [kind, floor, cells.length])).toEqual([['straightStair', 0, 2], ['cellar', 0, 2]]);
     const [mine, before] = [plan, without].map((one) => millWallOf(new Storeys(one))!);
     expect([mine.middle, mine.hasHoist, mine.handSides]).toEqual([before.middle, before.hasHoist, before.handSides]);
-    expect(mine.room.cells.includes(from)).toBe(isInMill);
     // One room gives the stair its two cells, and every other is as it was.
     const changed = without.rooms.filter((one) => own(one.id)?.cells.join() !== one.cells.join());
     expect(changed.map((one) => one.cells.length - own(one.id).cells.length)).toEqual([2]);

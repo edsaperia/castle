@@ -1,5 +1,5 @@
 // Dog's push on the castle's own cells in a whole heist (#94), on `vite preview` of the build, at the size of a phone held
-// sideways: in Bearbridge at seed 6, from the start to home.
+// sideways: in the first Bearbridge that has it, from the start to home.
 //   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
 // With `push`, it stops once the push is over, for its pictures.
 // On the heist's own site, by its address (`?castle=bearbridge&seed=7`, or DOGS=owlscar:2 for another of the four large castles, which have crossings), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
@@ -69,7 +69,7 @@ async function doBeat(i: number) {
 }
 
 const [castleId, seedText] = (process.env.DOGS ?? 'bearbridge:').split(':');
-const seed = await castleWith(page, (seed) => `http://localhost:4395/heist/?castle=${castleId}&seed=${seed}${process.env.DOGS_MORE ?? ''}`, seedText ? [Number(seedText)] : [7, 6, 5, 2, 1, 3, 4], 'heist.plan.beats.some((beat) => beat.game?.work)');
+const seed = await castleWith(page, (seed) => `http://localhost:4395/heist/?castle=${castleId}&seed=${seed}${process.env.DOGS_MORE ?? ''}`, seedText ? [Number(seedText)] : [10, 9, 12, 14, 19, 1], 'heist.plan.beats.some((beat) => beat.game?.work)');
 assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), seed);
 // Every minigame but Dog's push is left out, as a playtest of the walking alone leaves them out: the heist goes on past one
 // that does not begin. The bat's flight in and the opening climb are not begun so, and are played.

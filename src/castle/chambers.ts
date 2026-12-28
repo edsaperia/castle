@@ -486,7 +486,7 @@ function wantsOf(purpose: Purpose, area: number, chance: (name: string) => numbe
     case 'dungeon': return ['Gaoler table', 'Key board', 'Turned portrait', 'Barrels', 'Sacks'];
     case 'dungeon cell': return [['Cell bench', 'Wall chain'], 'Wall chain'];
     // What has been put by, round the stand in the middle.
-    case 'strongroom': return ['Chest', 'Dresser', 'Chest', 'Console table', 'Chest', 'Crates', 'Chest'];
+    case 'strongroom': return ['Chest', 'Console table', 'Chest', 'Globe', 'Chest', 'Console table', 'Chest'];
     case 'stable': return ['Stalls', 'Stalls', ...(isLarge ? ['Cart'] as const : []), 'Tack rail', 'Hay heap', 'Stalls', 'Water trough', ...(isLarge ? ['Stalls', 'Tack rail', 'Sacks', 'Stalls', 'Barrels'] as const : [])];
   }
 }

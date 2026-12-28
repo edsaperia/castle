@@ -51,6 +51,15 @@ describe('the glow of what there is to take', () => {
     glow.dispose();
   });
 
+  it('is held back close to, round what hangs before somebody, and round nothing else', () => {
+    const glow = createLootGlow();
+    glow.show([{ ...thing('Crown', 0), isHung: true }, thing('Crown', 5)], () => true, 1);
+    const radius = (glow.object as THREE.Mesh<THREE.InstancedBufferGeometry>).geometry.getAttribute('radius');
+    expect(radius.getY(0)).toBeGreaterThan(0.5);
+    expect([radius.getX(0), radius.getY(1)]).toEqual([radius.getX(1), 0]);
+    glow.dispose();
+  });
+
   it('goes with a thing into the paws that take it, with no light left on the table', () => {
     const glow = createLootGlow();
     const own = thing('Ruby collar', 0);

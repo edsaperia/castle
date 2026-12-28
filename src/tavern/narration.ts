@@ -14,7 +14,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 /** A press sooner than this after a line has come, in milliseconds, is the end of the one before. */
 const TOO_SOON = 250;
 /** One that goes on by itself waits no longer than this for the voice, in seconds. */
-const HEARD_OUT = 3;
+const HEARD_OUT = 6;
 
 export interface Narration { remove(): void }
 

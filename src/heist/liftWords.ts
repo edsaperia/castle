@@ -6,6 +6,8 @@ import { doer, doing, everyForm, spokenOf } from './crewNames';
 export const ridesLift = (who: CrewName): boolean => who === 'fox' || who === 'dachshund';
 /** What Mouse does, for a goal: "sets the lift going, so that our dog can ride up". */
 export const liftDoes = (forWho: CrewName): string => `sets the lift going, so that ${doer(forWho)} can ride up`;
+/** And where the clock that drives it opens the vault too: that first, or nobody knows it. Of the lift she is told at the clock, and the player as it goes. */
+export const CLOCK_DOES = 'starts the clock that opens the vault';
 /** The link in one short sentence. */
 export const liftWords = (by: CrewName, forWho: CrewName, turn = 0): string => spokenOf(`${doing(by, liftDoes(forWho))}.`, turn);
 /** Said to whoever is at its foot once it goes: while it is on its way, if it has stopped for them because they stand under it, once it is there, as it goes up, and as it goes by the guard on a landing (stairGuard.ts). */

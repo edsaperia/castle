@@ -116,7 +116,9 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [22,
     expect(next.route).toEqual(before.beats[rides0()].route);
     expect([own.leaves, next.needs]).toEqual([[LIFT_GOES], expect.arrayContaining([LIFT_GOES])]);
     expect(own.links).toEqual([expect.objectContaining({ words: anyTurn((turn) => liftWords('mouse', rides, turn)), kind: 'lift', for: rides, beat: rides0() + 1 })]);
-    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that {dachshund} can ride up');
+    // Owlscar's clock opens its vault too, wherever that scene comes before the vault's.
+    const isVaults = plan.doors?.some(({ lock, by }) => lock === 'strongroom' && by === at());
+    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(isVaults ? 'starts the clock that opens the vault' : rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that {dachshund} can ride up');
     // On from where she was, or where that is far, from 40 m short of its end: never a long walk after a cut. Up to the topmost landing.
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
     const last = plan.beats.slice(0, at()).filter(({ who }) => who === 'mouse').at(-1);

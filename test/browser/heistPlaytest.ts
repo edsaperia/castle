@@ -4,7 +4,7 @@
 //   curl -s "localhost:4800/new?heist&try=ram&seed=1&out=/tmp/a"     begins, from the beat that has the ram, and gives a picture.
 //     `&upright` is a phone held upright whose rotation is locked: its picture is shown as it is held
 //   curl -s "localhost:4800/do?out=/tmp/a&stick=0,1&for=1.5"     walks on for 1.5 s, and gives four pictures of it in one
-//     `swipe=100,0` looks round, `button=0-0.9` holds the round button, `tap=420,150` taps, in a picture of 844 by 390
+//     `swipe=100,0` looks round, and with `from=690,120` drags what is there, `button=0-0.9` holds the round button, `tap=420,150` taps, in a picture of 844 by 390
 // It asserts nothing.
 import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -65,7 +65,7 @@ async function move(q: URLSearchParams): Promise<string> {
   if (stick) { events.push([0, async () => { down.set(1, [78, 306]); await send('touchStart'); }], [0.03, async () => { down.set(1, [78 + stick[0] * 60, 306 - stick[1] * 60]); await send('touchMove'); }], [long - 0.02, async () => { down.delete(1); await lift(); }]); }
   if (button) { const own = [777, 324]; events.push([button[0], async () => { down.set(2, own); await send('touchStart'); }], [Math.min(long - 0.01, Math.max(button[1], button[0] + 0.05)), async () => { down.delete(2); await lift(); }]); }
   if (tap) events.push([0, async () => { down.set(3, tap); await send('touchStart'); }], [0.08, async () => { down.delete(3); await lift(); }]);
-  if (swipe) { const from = [600 - Math.sign(swipe[0]) * 60, 160]; const n = 8; events.push([0, async () => { down.set(4, from); await send('touchStart'); }]); for (let i = 1; i <= n; i++) events.push([0.05 * i, async () => { down.set(4, [from[0] + (swipe[0] * i) / n, from[1] + (swipe[1] * i) / n]); await send('touchMove'); }]); events.push([0.05 * n + 0.05, async () => { down.delete(4); await lift(); }]); }
+  if (swipe) { const from = pair('from') ?? [600 - Math.sign(swipe[0]) * 60, 160]; const n = 8; events.push([0, async () => { down.set(4, from); await send('touchStart'); }]); for (let i = 1; i <= n; i++) events.push([0.05 * i, async () => { down.set(4, [from[0] + (swipe[0] * i) / n, from[1] + (swipe[1] * i) / n]); await send('touchMove'); }]); events.push([0.05 * n + 0.05, async () => { down.delete(4); await lift(); }]); }
   const count = 4, taken: Taken[] = [];
   for (let i = 1; i <= count; i++) events.push([(long * i) / count, async () => { taken.push({ ...(await picture(s)), at: (long * i) / count }); }]);
   events.sort((a, b) => a[0] - b[0]);
