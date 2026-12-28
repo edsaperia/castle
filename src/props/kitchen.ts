@@ -60,7 +60,7 @@ function greatHearth({ width, height }: Order): Joinery {
   mouth.lineTo(inside / 2, 0).lineTo(width / 2, 0).lineTo(width / 2, height).lineTo(-width / 2, height).closePath();
   work.solid('stone', new THREE.ExtrudeGeometry(mouth, { depth: thick, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, front - thick));
   for (const side of [-1, 1]) work.solid('stone', box(jamb, height, front - thick, side * (width - jamb) / 2, height / 2, (front - thick) / 2));
-  work.solid('stone', box(width + 0.12, 0.1, 0.14, 0, 1.86, front + 0.02));
+  work.solid('stone', box(width + 0.06, 0.1, 0.14, 0, 1.86, front + 0.02));
   work.solid('stone', box(width, 0.08, 1.36, 0, 0.04, 0.68));
   work.solid('soot', box(inside, lintel + 0.1, 0.03, 0, lintel / 2 + 0.05, 0.015)).solid('soot', box(inside, 0.03, front - thick, 0, lintel + 0.12, (front - thick) / 2));
   // Large logs across two irons.
