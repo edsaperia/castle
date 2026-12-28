@@ -10,6 +10,7 @@ import type { GamePlace, HeistGame } from './games/game';
 import { HEIST_GAMES, heistGameNamed } from './games/list';
 import type { Beat, Plan } from './plan';
 import { called, type NamedRoom } from './places';
+import { roomsOf as roomsAlong } from './stages';
 
 /** `castle` is the plan's own, with its furniture. The same plan always gets the same minigames. */
 export function withGames(...asked: Parameters<typeof placeGames>): Plan {
@@ -23,8 +24,9 @@ export function withGames(...asked: Parameters<typeof placeGames>): Plan {
 /** The rooms that a beat goes through, and the one it ends in, but where somebody is let out of a cell. */
 export const roomsOf = ({ route, friend, where }: Pick<Beat, 'route' | 'friend' | 'where'>) => [...route.through, ...(friend ? [] : [where.room])];
 /** Whether a beat before this one goes through the doorway that it goes on from a room by, either way: shut, it would stop them. */
-export function isUsedBefore(beats: readonly Beat[], i: number, room: string): boolean {
-  const wayOf = ({ route, where }: Beat) => [...route.through, where.room];
+export function isUsedBefore(beats: readonly Beat[], i: number, room: string, graph?: NavGraph): boolean {
+  // With the room that each sets out from, which `through` leaves out: that first doorway is gone through as well.
+  const wayOf = ({ route, where }: Beat) => (graph ? roomsAlong(graph, route) : [...route.through, where.room]);
   const own = wayOf(beats[i]);
   const on = own[own.indexOf(room) + 1];
   if (on === undefined) return false;
@@ -89,7 +91,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     const places = bare.beats.flatMap((beat, i) => {
       if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace) || beats[i].game?.fed) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
-      return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
+      return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room, graph))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
     let kept: (() => void) | undefined;
     for (const { beat, i, room, round } of places) for (const own of roundsFor(game, round)) {

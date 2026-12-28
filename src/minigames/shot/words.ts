@@ -45,12 +45,18 @@ function ofMiss({ right, up }: { right: number; up: number }, isFirst: boolean):
   return up > 4 * NEAR ? 'High.' : 'A little high.';
 }
 
+/** What there is only so much of: the bolts, and in the last third of its time, the seconds, for it ends when they are gone, whatever is still to hit. */
+export function leftOf({ bolts, time, par, result }: Pick<ShotRun, 'bolts' | 'time' | 'par' | 'result'>): string {
+  const own = bolts === 1 ? 'one bolt' : bolts ? `${bolts} bolts` : 'no bolts';
+  return time > par * 2 && result === undefined ? `${own} · ${Math.max(0, Math.ceil(par * 3 - time))} s left` : own;
+}
+
 export function saysNow(run: ShotRun): string | undefined {
   const { happenings, time, range, bolts, lastMiss, hitAt } = run;
   /** Whether this was the last thing to come of a bolt or a breath, a moment ago. */
   const outcome = happenings.filter(({ kind }) => kind !== 'wound' && kind !== 'loosed').at(-1);
   const latest = (kind: string) => outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (latest('empty')) return 'No bolts left.';
+  if (latest('empty')) return run.bolts > 0 ? 'Out of time.' : 'No bolts left.';
   if (latest('missed') && lastMiss) return ofMiss(lastMiss, run.misses === 1);
   const struck = range.marks[hitAt.indexOf(Math.max(...hitAt.map((at) => at ?? -1)))];
   if (struck && (latest('centre') || latest('hit'))) return `${latest('centre') ? 'Dead centre. ' : ''}${HIT[struck.kind]}`;

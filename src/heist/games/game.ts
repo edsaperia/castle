@@ -32,6 +32,8 @@ export interface HeistGame {
    * error in it ends it and not the heist, and its noises cost nothing.
    */
   readonly isRough?: boolean;
+  /** What a castle is for, where it has a place for it: before anything else, in a heist whose walks are to be short too. */
+  readonly isItsOwn?: boolean;
   /** It shuts the way its beat goes on by until it is done, from the heist's start: so nobody may go that way in a beat before. */
   readonly isInTheWay?: boolean;
   /** Some of its places are better than others: having found one, a heist goes on looking for a better, over all of its rounds. */

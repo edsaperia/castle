@@ -5,7 +5,7 @@ import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
 import { cameraAt, rangeIn, type Mark, type Range } from '../src/minigames/shot/place';
 import { turnTo } from '../src/sums';
 import { startShot, type ShotRun } from '../src/minigames/shot/shot';
-import { resultWords, saysNow, taskOf, whyOf } from '../src/minigames/shot/words';
+import { leftOf, resultWords, saysNow, taskOf, whyOf } from '../src/minigames/shot/words';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -167,6 +167,36 @@ describe('the shot', () => {
     // Within a quarter of a second of gold, for a hand is no quicker: it hits. Half a second on, it is where it points.
     expect(fired(0.1)).toBe(true);
     expect(fired(0.5)).toBe(false);
+  });
+
+  it('looses nothing when the finger that held begins to swipe: it is looking round, and its letting go is none', () => {
+    const run = startShot({ ...ahead(7), yaw: -Math.PI / 2 - 0.6 }, hall);
+    // Held long enough for the eye to be at the sight, and then the finger swipes: the page says so, and it holds no more.
+    pass(run, 0.5, HOLD);
+    run.tick(TICK, { ...NOTHING_ASKED, isLook: true, turnLeft: 0.05 });
+    pass(run, 0.3, { ...NOTHING_ASKED, turnLeft: 0.02 });
+    expect([run.bolts, kinds(run).includes('loosed')]).toEqual([4, false]);
+    // The same let go without a swipe looses one.
+    pass(run, 0.5, HOLD);
+    run.tick(TICK, NOTHING_ASKED);
+    expect(run.bolts).toBe(3);
+  });
+
+  it('says it is out of time when it is, and not that the bolts are gone', () => {
+    const run = startShot(ahead(7), hall);
+    // Nobody shoots: it ends at three times its par, 21 s for one mark, with four bolts left.
+    pass(run, 21.2);
+    expect(run.bolts).toBe(4);
+    expect(saysNow(run)).toBe('Out of time.');
+  });
+
+  it('says how many bolts are left, and in the last third of its time how many seconds, for it ends when they are gone', () => {
+    // Par 7 s for one mark: it ends at 21 s, and from 14 s the seconds are said.
+    const run = startShot(ahead(7), hall);
+    pass(run, 10);
+    expect(leftOf(run)).toBe('4 bolts');
+    pass(run, 6);
+    expect(leftOf(run)).toBe('4 bolts · 5 s left');
   });
 
   it('is turned by a swipe as well as by the stick, and only so far', () => {

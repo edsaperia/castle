@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 /** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { ground: 'any', house: 'none', size: 24, rounds: 3, watches: 3, crossings: 0, overlooks: 0, shortWalks: 0, ownWays: 0, loot: 'chance', frees: null, climbingTower: 'none', grandFeature: 'none', machine: 'none', roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
+const NOTHING_GRAND = { ground: 'any', house: 'none', size: 24, rounds: 3, watches: 3, crossings: 0, overlooks: 0, shortWalks: 0, ownWays: 0, wetCellar: 0, loot: 'chance', frees: null, climbingTower: 'none', grandFeature: 'none', machine: 'none', roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
 
 const refusals = (request: object) => {
   const reading = readRecipe(request as RecipeRequest);
@@ -52,7 +52,7 @@ describe('the castle recipe', () => {
     [{ size: 18, siteKind: 'river' }, 'A river needs a castle that reaches at least 19 units from its middle. This recipe asks for 18.'],
     [{ rounds: 0 }, 'A heist has at least 1 round. This recipe asks for 0.'],
     [{ watches: -1 }, 'A heist can’t have fewer than no scenes past the guards. This recipe asks for -1.'],
-    [{ shortWalks: 2 }, 'The generator makes at most 1 heists of short walks for now. This recipe asks for 2.'],
+    [{ shortWalks: 13 }, 'The generator makes at most 12 heists of short walks for now. This recipe asks for 13.'],
     [{ overlooks: -1 }, 'Fox can’t look down into fewer than no rooms. This recipe asks for -1.'],
     [{ overlooks: 2 }, 'The generator makes at most 1 rooms where the crew cross that Fox looks down into for now. This recipe asks for 2.'],
     [{ crossings: -1 }, 'A heist can’t have fewer than no rooms where the crew’s ways cross. This recipe asks for -1.'],

@@ -41,7 +41,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescu
   const house = houseOf(castle.dressed.plan.seed);
   const club: ClubKind = lead.seed % 2 ? 'Loaf' : 'Candlestick';
   const run = startBonk(lead, level, holdsOf(house, friend), howLitIn(castle));
-  const follow = createFollowCamera(level);
+  const follow = createFollowCamera(level, true);
   const underfoot = underfootIn(castle);
   const [ears, guardEars] = [createEars(lead.seed), createGuardEars(underfoot, lead.seed, house)];
   let light: LanternLight | undefined;
