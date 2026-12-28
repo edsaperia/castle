@@ -50,6 +50,11 @@
   pointer-events: none;
 }
 
+/* As they walk, its shade is under the buttons: a line that says to go softly dimmed the one to do it with. */
+body:not(.in-change) #heist-says {
+  z-index: 1;
+}
+
 /* A film has nothing over it. */
 body.in-change #cog,
 body.in-change #help,

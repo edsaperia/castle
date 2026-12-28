@@ -20,7 +20,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll } from './guards/live';
+import { asleepIn, clearSleepers, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -38,7 +38,7 @@ import { tallOf } from './crew/tall';
 import { drawnBeside } from './crew/crowding';
 import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
-import { createScenes } from './heist/scenes/scenes';
+import { AHEAD, WORN, createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
 import { escapesNow } from './heist/zipLine';
@@ -273,6 +273,15 @@ let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
 let cutCopied: boolean | undefined;
+/** Where a crown sits on the head of whoever is played, as drawn. */
+function crownOnHead() {
+  const at = fox.attach('head');
+  at.updateWorldMatrix(true, false);
+  const m = at.matrixWorld.elements;
+  // Down on to the head from the highest of it; the dachshund's is the candle on the front of its cap, and the crown goes behind that.
+  const [down, back] = (fox.animal.name === 'dachshund' ? [0.19, 0.05] : [0.03, 0]).map(metres);
+  return { x: m[12] - m[4] * down + m[8] * back, y: m[13] - m[5] * down + m[9] * back, z: m[14] - m[6] * down + m[10] * back, turn: motion!.facing };
+}
 /** The change from one scene of the heist to the next (src/heist/scenes/). */
 /** A guard of a house that was asleep a moment ago: with no helmet, and nothing in his hands but the lantern. */
 const JUST_UP = { isBareheaded: true, isUnarmed: true } as const;
@@ -291,14 +300,7 @@ const scenes = createScenes({
     return [reachTo(fox, pose, 0, [at.x - Math.cos(facing) * beside, at.y, at.z + Math.sin(facing) * beside]), reachTo(fox, pose, 1, [at.x + Math.cos(facing) * beside, at.y, at.z - Math.sin(facing) * beside])];
   },
   can: (movement) => fox.animal.habits.clips?.()?.[movement] !== undefined,
-  head() {
-    const at = fox.attach('head');
-    at.updateWorldMatrix(true, false);
-    const m = at.matrixWorld.elements;
-    // Down on to the head from the highest of it; the dachshund's is the candle on the front of its cap, and the crown goes behind that.
-    const [down, back] = (fox.animal.name === 'dachshund' ? [0.19, 0.05] : [0.03, 0]).map(metres);
-    return { x: m[12] - m[4] * down + m[8] * back, y: m[13] - m[5] * down + m[9] * back, z: m[14] - m[6] * down + m[10] * back, turn: motion!.facing };
-  },
+  head: () => crownOnHead(),
   // Down the long shot's rope, for those whose way out it is after a hit.
   escapes: () => escapesNow(escapes, heistPlay.plan, castle),
   become(who, { x, y, z, yaw }) {
@@ -1017,6 +1019,7 @@ function walkAndDraw(now: number) {
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
     castle?.strongroom?.tick(seconds, walk.player);
+    sounds.hear(heistPlay.jingled(isTrying ? goes.yaw : undefined));
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.
@@ -1064,7 +1067,7 @@ function walkAndDraw(now: number) {
     // A guard that wonders or gives chase shows in its face.
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
-    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? (asked.wings && !isInMinigame && !walk.player.standing && walk.player.vy < 0 ? { ...acts.doing, play: 'glide' } : acts.doing);
+    const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? (asked.wings && !isInMinigame && !walk.player.standing && walk.player.vy < 0 ? { ...acts.doing, play: 'glide' } : heistPlay.isCarryingOut === 'Jewelled bell' && !isInMinigame ? { ...acts.doing, isCarrying: true } : acts.doing);
     // Under the small door in the great ones, or to look in at a mousehole.
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
@@ -1093,9 +1096,16 @@ function walkAndDraw(now: number) {
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
       const pose = motion!.pose();
       fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
+      scenes.posed();
+      // The bell between the paws, or the crown on the head, all the way out (src/heist/carryOut.ts).
+      if (heistPlay.isCarryingOut && !isInMinigame && (!scenes.isPlaying || scenes.part === 'closing')) {
+        const [paws, far, way] = [fox.pawsAt(), AHEAD[fox.animal.name as CrewName], motion!.facing];
+        heistPlay.carries(heistPlay.isCarryingOut === 'Crown' ? { ...crownOnHead(), size: WORN } : { x: paws.x - Math.sin(way) * far, y: paws.y - metres(0.04), z: paws.z - Math.cos(way) * far, turn: way, size: 1 });
+      }
       minigames.draw(seconds, fox.pawsAt());
       club.hold(isInMinigame ? minigames.playing?.club : undefined, () => fox.attach('grip'));
     } else if (isInMinigame) minigames.draw(seconds, { x: own.x, y: own.y, z: own.z });
+    if (!fox.object.visible && heistPlay.isCarryingOut) heistPlay.carries(undefined);
     // The light is held in the fox's hand, a little ahead of it, whichever way the camera looks.
     // Aiming, the view closes in a little, as down a sight.
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
@@ -1121,6 +1131,7 @@ function walkAndDraw(now: number) {
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
     view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
+    if (castle) clearSleepers(castle.dressed, eye ?? seen);
     clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {

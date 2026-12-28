@@ -36,16 +36,20 @@ export interface Acted {
   readonly doing: Doing;
   /** Where the best of what they carry is, or in whose paws, on whose head. */
   readonly load: At | 'paws';
-  readonly prop?: At & { readonly pitch: number };
+  readonly prop?: At & { readonly pitch: number; /** How many of the stones there are. */ readonly count?: number };
 }
 export interface Escape {
   readonly who: CrewName;
   readonly seconds: number;
-  readonly prop?: 'cart' | 'earth';
+  readonly prop?: 'cart' | 'earth' | 'holds';
   at(time: number): Acted;
   camera(time: number): View;
 }
 export type Escapes = Partial<Record<CrewName, Escape>>;
+
+/** The stones on the wall that the fox comes down by are never more than this; and how far up the lowest is, and each over the last. */
+export const MOST_HOLDS = 13;
+export const HOLDS = { first: metres(0.6), apart: metres(0.42) } as const;
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const share = (from: number, to: number, x: number) => Math.min(1, Math.max(0, (x - from) / (to - from)));
@@ -83,6 +87,14 @@ export function foxAway({ level, wall }: Outside): Escape | undefined {
   let high = metres(1.2);
   while (high < metres(3.6) && isWall(ground + high + metres(1.5))) high += metres(0.2);
   const drops = metres(0.85);
+  // The way it came was by stones in the wall, and it goes down by them: a stranger saw it come down a bare one (#569).
+  // They go up as far as the wall is bare: to a window's sill, where there is one.
+  const wallAt = (y: number) => (level.cast?.(foot.x + out.x * reach, y, foot.z + out.z * reach, -out.x, 0, -out.z, reach + metres(0.7))?.distance ?? Infinity) - reach;
+  const face = wallAt(ground + metres(0.9));
+  // At its own height there is no wall, as before an arch: no stones then.
+  let count = Number.isFinite(face) ? 1 : 0;
+  while (count > 0 && count < MOST_HOLDS && HOLDS.first + count * HOLDS.apart < high + metres(1.5) && Math.abs(wallAt(ground + HOLDS.first + count * HOLDS.apart) - face) < metres(0.05)) count++;
+  const holds = { x: foot.x - out.x * face, y: ground, z: foot.z - out.z * face, yaw: inwards, pitch: 0, count };
   // It runs to whichever side has the clearer ground, a little out from the wall.
   const runs = (turn: number) => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
@@ -128,7 +140,7 @@ export function foxAway({ level, wall }: Outside): Escape | undefined {
     if (time < lands) {
       const y = time < letsGo ? mix(ground + high, ground + drops, time / letsGo) : ground + drops * (1 - share(letsGo, lands, time) ** 2);
       const body = { x: foot.x, y, z: foot.z, yaw: inwards };
-      return { body: { ...body, standing: false, vy: time < letsGo ? 0 : -2 }, doing: time < letsGo ? { hold: { on: 'wall', out: [out.x, out.z] }, feels: 'sly' } : { feels: 'alert' }, load: load(body, metres(0.95)) };
+      return { body: { ...body, standing: false, vy: time < letsGo ? 0 : -2 }, doing: time < letsGo ? { hold: { on: 'wall', out: [out.x, out.z] }, feels: 'sly' } : { feels: 'alert' }, load: load(body, metres(0.95)), ...(count && { prop: holds }) };
     }
     // Down: a look up at what it has got away from, and it is off.
     const gone = Math.max(0, time - off) * speed;
@@ -138,10 +150,10 @@ export function foxAway({ level, wall }: Outside): Escape | undefined {
     const spot = { x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), z: mix(a.z, b.z, k) };
     const running = path.length > 1 ? facing(path[0], path.at(-1)!) : inwards + Math.PI;
     const yaw = inwards + Math.atan2(Math.sin(running - inwards), Math.cos(running - inwards)) * ease(share(lands + 0.15, off + 0.15, time));
-    return { body: { ...spot, yaw, standing: true, vy: 0 }, doing: { feels: 'delighted' }, load: load({ ...spot, yaw }, metres(0.95)) };
+    return { body: { ...spot, yaw, standing: true, vy: 0 }, doing: { feels: 'delighted' }, load: load({ ...spot, yaw }, metres(0.95)), ...(count && { prop: holds }) };
   };
   return {
-    who: 'fox', seconds, at,
+    who: 'fox', seconds, ...(count && { prop: 'holds' as const }), at,
     // From the ground, where it will be: it comes down into the picture and runs out of it.
     camera(time) {
       const { body } = at(Math.max(0, time - 0.12));
@@ -265,7 +277,8 @@ export function mouseAway({ level, gate, road }: Outside): Escape | undefined {
       // It looks out, and ducks, and looks out again.
       const ducks = metres(0.2) * (ease(share(0.9, 1.1, time)) - ease(share(1.75, 2.05, time)));
       // The chest is behind the axle, for the cart goes shafts first, with its lid thrown back behind the mouse.
-      const body = { x: here.x - way.x * metres(0.24), y: y + metres(0.6) - ducks, z: here.z - way.z * metres(0.24), yaw, standing: true, crouching: true, rides: true, vy: 0 };
+      // So far back that no foot comes through its front.
+      const body = { x: here.x - way.x * metres(0.36), y: y + metres(0.6) - ducks, z: here.z - way.z * metres(0.36), yaw, standing: true, crouching: true, rides: true, vy: 0 };
       return {
         body, prop: { ...cart, yaw: yaw + Math.PI, pitch: -cart.pitch }, doing: { feels: time < 1.9 ? 'afraid' : 'delighted' },
         load: { x: here.x - way.x * metres(0.05) + way.z * metres(0.27), y: y + metres(1.0), z: here.z - way.z * metres(0.05) - way.x * metres(0.27), yaw: yaw + 0.5 },
