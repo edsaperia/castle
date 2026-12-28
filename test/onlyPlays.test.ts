@@ -34,7 +34,7 @@ describe('whether a scene only plays', () => {
     expect(without.filter(({ text }) => text.includes('isSteered: true')).map(({ file }) => file).sort()).toEqual(['src/minigames/evade/onPage.ts', 'src/minigames/walls/onPage.ts']);
     // These only play whenever they have none. One more here is to be neither steered nor pressed then.
     expect(without.filter(({ text }) => !text.includes('isSteered: true')).map(({ file }) => file).sort())
-      .toEqual(['src/heist/keyScene.ts', 'src/heist/leverScene.ts', 'src/heist/mouseDoor.ts', 'src/heist/waiterScene.ts', 'src/minigames/longshot/laid.ts', 'src/minigames/longshot/scene.ts', 'src/minigames/stopped/onPage.ts']);
+      .toEqual(['src/heist/keyScene.ts', 'src/heist/leverScene.ts', 'src/heist/mouseDoor.ts', 'src/heist/waiterScene.ts', 'src/minigames/hoist/onPage.ts', 'src/minigames/longshot/laid.ts', 'src/minigames/longshot/scene.ts', 'src/minigames/stopped/onPage.ts']);
   });
 });
 

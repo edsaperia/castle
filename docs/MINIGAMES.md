@@ -220,9 +220,13 @@ Dog stops the mill of Bearbridge ([MACHINES.md](MACHINES.md)). Its sluice hangs 
 - **What it leaves:** the fact `mill stopped`. The hand wheel is `shut`, so the wheel outside is still and can be climbed, the room is silent, and its rumble hides nothing any more. It stays so until the heist begins anew (`openAgain`).
 - **How far it has come** is a bar at the top, *Sluice*, full as it comes off its catch; it starts at half, for the river can have it back. The words are at the foot, clear of the red spots.
 - **What it is for:** the vault behind the mill's water. Dog is sent to it only in a heist with a beat in that vault (`goesBehindWater`, `src/heist/behindWater.ts`), for stopping the mill does nothing else for the crew; then the briefing says so (`VAULT_LINES`), the plan before her scene (`STOPS_THE_MILL`, `goals.ts`) and the task, and as the water runs off, that it is from before the vault. Bearbridge's all do: `placeMillStop` (`src/heist/millStop.ts`) puts it on her last stop at the mill before that, before anything else is asked of her there. It can be left; the mill is stopped all the same by the time somebody goes down.
-- **In a heist** (`src/heist/games/sluice.ts`) it is placed when Dog's way goes through the mill's room. In Bearbridge the mill is a stop of Dog's own (`millFor`, `writeAsk.ts`).
+- **In a heist** (`src/heist/games/sluice.ts`), where there is no room for the guard who goes up with the hoist (below), it is placed when Dog's way goes through the mill's room. In Bearbridge the mill is a stop of Dog's own (`millFor`, `writeAsk.ts`).
 - **To play:** `?minigame=sluice&castle=bearbridge&seed=2&heist&tavern=no`.
 - `src/props/strain.ts` (the spots and the chain) and `viewFrom` are shared with the tug.
+
+## The guard and the hoist (`src/minigames/hoist/`)
+
+Dog stops the mill, and the guard in it, who hangs on the hoist's rope to see why, goes up with it: [MACHINES.md](MACHINES.md), *The guard goes up with the hoist*. In a heist it takes the sluice's place where there is room for both of them (`millStop.ts`).
 
 ## The beam and the ledge (`src/minigames/balance/`)
 
