@@ -18,7 +18,7 @@ const [HEAVES, SINKS] = [0.9, 2.2];
 /** As the bar is drawn, it is off at this share of the door's opening. */
 const OFF = 1 / 3;
 /** Where she stands: before it, at the bar, and clear of the big door's swing. */
-const STANDS = { before: metres(0.6), bar: metres(0.5), clear: metres(1.75) } as const;
+const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2) } as const;
 
 /** `?heist&try=mousedoor` begins just before one. */
 export const MOUSE_DOOR_TRY = 'mousedoor';
@@ -31,6 +31,9 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
   const inward = Math.atan2(-ox, oy);
   /** So far through the door from its middle, in the drawing's coordinates. */
   const on = (far: number, yaw = inward): Spot => ({ x: x + ox * far, y: z, z: -(y + oy * far), yaw });
+  /** How far aside of the way it is seen from: hinged on the one side, from the other. */
+  const { leaf } = one.door;
+  const away = metres(1.5) * (leaf && (leaf.hinge[0] - x) * -oy + (leaf.hinge[1] - y) * ox < 0 ? -1 : 1);
   const ends = on(STANDS.clear, inward + Math.PI);
   const happenings: Happening<Kind>[] = [];
   let [time, since, lifted, told] = [0, 0, 0, 0];
@@ -85,9 +88,12 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
       const side = isIn ? 1 : -1;
       if (!seat || isSeatIn !== isIn) {
         const about = on(side * STANDS.bar);
-        const free = bowSeat(level, about, on(side * metres(3.2)));
-        const [dx, dy, dz] = [x - free.x, z + metres(0.75) - free.y - metres(0.35), -y - free.z];
-        seat = { x: free.x, y: free.y + metres(0.35), z: free.z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+        // From the side away from its hinge, out of the big door's swing, and high enough for the bar to be seen over her.
+        const beside = on(side * metres(3.2));
+        const free = bowSeat(level, about, { ...beside, x: beside.x + oy * away, z: beside.z + ox * away });
+        const high = metres(isIn ? 0.85 : 0.35);
+        const [dx, dy, dz] = [x - free.x, z + metres(isIn ? 0.8 : 0.6) - free.y - high, -y - free.z];
+        seat = { x: free.x, y: free.y + high, z: free.z, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
         isSeatIn = isIn;
       }
       return { ...seat, distance: 10 };
