@@ -88,9 +88,10 @@ export function createLongShotView({ group, carried }: MinigameStage, range: Ran
   (line.material as THREE.MeshBasicMaterial).side = THREE.DoubleSide;
 
   const dots = add(new THREE.InstancedMesh(keep(new THREE.SphereGeometry(metres(0.05), 6, 5)), plain(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false }), 40));
-  // The glass's dark edge, right before the eye.
-  const edge = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.052, 0.4, 48)), plain(0x050506, { depthTest: false, depthWrite: false, side: THREE.DoubleSide })));
-  const rim = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.0505, 0.0525, 48)), plain(0x2f6a42, { depthTest: false, depthWrite: false, side: THREE.DoubleSide })));
+  // The glass's dark edge, right before the eye, wholly dark all round it. It is drawn with what can be seen through,
+  // and last of that, so that no glow beyond it, as the lantern's, comes over it.
+  const edge = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.052, 0.4, 48)), plain(0x050506, { depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, opacity: 1 })));
+  const rim = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.0505, 0.0525, 48)), plain(0x2f6a42, { depthTest: false, depthWrite: false, side: THREE.DoubleSide, transparent: true, opacity: 1 })));
   edge.renderOrder = 20;
   rim.renderOrder = 21;
   const [matrix, turn, one, spare, way] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Vector3()];

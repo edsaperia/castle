@@ -5,7 +5,7 @@ import { lightByCarried } from '../../castle/carriedLight';
 import { puffShape } from '../../props/bargeThings';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { inFrom } from '../tug/place';
+import { inFrom } from '../doorway';
 import { chainOfLinks, SPOTS, strainSpots, type SpotRow, type Spot3 } from '../../props/strain';
 import type { TugRun } from '../tug/tug';
 import type { SluicePlace } from './place';

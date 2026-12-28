@@ -56,7 +56,7 @@ export function onTheWay(graph: NavGraph, route: PlanRoute, names: ReadonlyMap<s
 
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
-/** "Through the great hall and up the spiral stair to the library: look for the tall bookcases." */
+/** "Through the great hall and up the spiral stair to the library: the one with the tall bookcases." */
 export function wordsFor(graph: NavGraph, route: PlanRoute, place: NamedRoom, act: string, names: ReadonlyMap<string, NamedRoom>, passages: readonly Pick<Passage, 'id' | 'kind' | 'called'>[] = []): { words: string; named: string[] } {
   const way = onTheWay(graph, route, names, passages);
   const lead = way.length ? capital(`${way.map(({ words }) => words).join(' and ')} to ${called(place)}`) : `On to ${called(place)}`;

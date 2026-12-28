@@ -6,7 +6,7 @@ import { KIT } from './measures';
 const TASK = 'Go where you like. Hold, and let go.';
 /** What he is about, in the corner. */
 export const taskNow = ({ doing, across }: Kit) => (doing !== 'pulls tight' ? TASK : across!.tight >= KIT.across.tight ? 'Tight. Let go!' : 'Hold, and pull it tight.');
-export const INTRO = 'The whole of the roof is yours.';
+export const INTRO = 'All of the roof is Bat’s.';
 export const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
 export function saysNow({ happenings, time, doing, across }: Kit): string | undefined {

@@ -13,6 +13,7 @@ import { FLOOR, HALF_WALL, TIMBER_CEILING, VAULT_TOP } from './measures';
 import type { Place } from './meshData';
 import { BACK_FACE, entrancesOf, outOfFrame, PORCH_BUTTRESS } from './entrances';
 import type { ClimbWindow } from './climbWindow';
+import type { CastleLedge } from './ledges';
 import type { CastleWindow } from './dressCastle';
 import type { PlanCell, Side, Storeys } from './storeys';
 import type { WorkRooms } from './workRooms';
@@ -52,7 +53,7 @@ const ON_DRUM = 0.35;
 /** Under a vine's lowest arm, beside its trunk, to shine up into its leaves. */
 const BY_VINE = { aside: 0.45, height: 0.88 } as const;
 /** Beside an open window, clear of its casement, which is folded back; and its flame is so high over the sill. */
-const BY_WINDOW = { aside: 0.95, up: 0.75 } as const;
+const BY_WINDOW = { aside: 0.95, up: 0.75, overLedge: 0.45 } as const;
 
 /** How high its light is over the foot of each kind (below its hook, for a chandelier), and how far out it stands. */
 const LIGHT: Record<LampKind, { up: number; out: number; strength: number; reach: number }> = {
@@ -107,9 +108,10 @@ export interface LampOptions {
   plantWall?: Pick<Side, 'from' | 'to'>;
   /** The window that a heist's climber comes in by. */
   climbTo?: ClimbWindow;
+  ledges?: readonly CastleLedge[];
 }
 
-export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo, plantWall }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo, ledges = [], plantWall }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
@@ -346,14 +348,16 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
 
   /** A lantern beside the window that a heist's climber comes in by, where there is more wall. */
   function windowLantern(): Lamp[] {
-    const window = windows.find(({ isOpen }) => isOpen);
+    const window = windows.find(({ isOpen }) => isOpen === 'climb');
     if (!climbTo || !window) return [];
     const { from, to } = storeys.cells.get(climbTo.cell)!.sides[climbTo.side];
     const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
     const along = direction(from, to);
     const inwards = leftOf(along);
+    // Higher up where a ledge goes from it, over whoever goes along that and out of the picture.
+    const up = BY_WINDOW.up + (ledges.some(({ floor, ends }) => floor === climbTo.floor && ends.some(({ cell, side }) => cell === climbTo.cell && side === climbTo.side)) ? BY_WINDOW.overLedge : 0);
     const aside = distance(middle, climbTo.wall.to) > distance(middle, climbTo.wall.from) ? BY_WINDOW.aside : -BY_WINDOW.aside;
-    return [lamp('Lantern', null, [middle[0] + along[0] * aside - inwards[0] * HALF_WALL, middle[1] + along[1] * aside - inwards[1] * HALF_WALL, window.foot + BY_WINDOW.up - LANTERN.light], Math.atan2(-inwards[1], -inwards[0]))];
+    return [lamp('Lantern', null, [middle[0] + along[0] * aside - inwards[0] * HALF_WALL, middle[1] + along[1] * aside - inwards[1] * HALF_WALL, window.foot + up - LANTERN.light], Math.atan2(-inwards[1], -inwards[0]))];
   }
 
   /** A lantern beside the vine nearest the front gate, for its leaves are lost in the dark otherwise. */
