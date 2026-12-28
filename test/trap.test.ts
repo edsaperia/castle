@@ -15,7 +15,7 @@ function drawn(rows: string[], round: Round = 1): TrapFloor {
 }
 const whole = (wide: number, high: number): Board => ({ wide, high, open: new Uint8Array(wide * high).fill(1) });
 /** As large as the rooms that each round looks for: three stones for every two squares of a metre. */
-const BOARDS: Record<Round, Board> = { 1: whole(9, 6), 2: whole(10, 6), 3: whole(10, 7), 4: whole(12, 7), 5: whole(13, 7) };
+const BOARDS: Record<Round, Board> = { 1: whole(9, 6), 2: whole(10, 6), 3: whole(11, 7), 4: whole(12, 7), 5: whole(13, 7) };
 
 // 10 11*12 13 14
 //  5S 6  7  8  9

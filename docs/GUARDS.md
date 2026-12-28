@@ -38,6 +38,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 | `wonder` | round | Leans out, lantern to his face, head on one side. |
 | `alarm` | 0.6 | A jump, and the halberd levelled. |
 | `hold up`, then `holding` | 0.45 | Somebody held out by the scruff at arm's length; the halberd stands by itself. |
+| `treads` | round | Walking in a treadwheel, bent forward, his halberd and lantern on the floor behind it. |
 | `lead` | round | Walking with them so, the halberd on his back. |
 | `fall`, then `asleep` | 1.3 | Round and round, and down: Crumb and Dangle on their backs with their helmets beyond them, Drool on his nose like a tree. Honk sits, his neck in a knot; Scratch goes down like a rug, everything out to the sides; Hoot sits, and his head runs down; Swank sits in his ruff. |
 | `get up` | 1.2 | And everything picked up again. |

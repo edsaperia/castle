@@ -6,6 +6,7 @@ import type { PlaceGiven } from '../floorplan/floorPlan';
 import type { PlaceKind, WayIn } from '../recipe/criticalRoute';
 import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
+import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
@@ -85,7 +86,9 @@ export interface Beat {
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
-    isRough?: true };
+    isRough?: true;
+    /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
+    work?: DogsWork };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;

@@ -1,0 +1,36 @@
+// Dog's work laid in a heist's plan (#94): in a castle and seed found for it (dogArches.ts), Dog's beat gets the push on the
+// castle's own cells as its minigame, and the later beat it is for needs what it makes so, with the longer way round as
+// what that costs without it. Any other castle goes without, at no cost.
+import type { Storeys } from '../castle/storeys';
+import type { NavGraph } from '../guards/navigation';
+import type { Round } from '../minigames/frame';
+import { dogArchesFor } from './dogArches';
+import { dogsWorkIn } from './dogsWork';
+import { HEIST } from './measures';
+import type { Plan } from './plan';
+import { called, type NamedRoom } from './places';
+import { NAMES } from './crewNames';
+
+/** The fact Dog's work leaves: the sacks out of the way, and with a plate, the grille up too. */
+export const WAY_CLEAR = 'way clear';
+export const GRILLE_UP = 'grille up';
+
+export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, names: ReadonlyMap<string, NamedRoom>): Plan {
+  if (!dogArchesFor(storeys.plan.recipe, plan.seed).length) return plan;
+  const work = dogsWorkIn(plan, storeys, graph);
+  if (!work) return plan;
+  const beats = [...plan.beats];
+  const [dog, other] = [beats[work.dogBeat], beats[work.forBeat]];
+  const facts = work.grille ? [WAY_CLEAR, GRILLE_UP] : [WAY_CLEAR];
+  const round = Math.min(5, Math.max(1, dog.round ?? 1)) as Round;
+  const place = names.get(work.room);
+  const forWho = NAMES[work.forWho];
+  beats[work.dogBeat] = {
+    ...dog, game: { name: 'push', round, seed: plan.seed * 41 + work.dogBeat, room: work.room, work },
+    leaves: [...dog.leaves, ...facts],
+    words: `${dog.words} In ${place ? called(place) : 'a room on the way'}: the sacks out of ${forWho}’s way${work.grille ? ', and the crate on the plate that lifts the grille' : ''}.`,
+  };
+  const slower = work.longer / HEIST.pace;
+  beats[work.forBeat] = { ...other, needs: [...other.needs, ...facts], slower: { ...other.slower, ...Object.fromEntries(facts.map((fact) => [fact, slower])) } };
+  return { ...plan, beats };
+}
