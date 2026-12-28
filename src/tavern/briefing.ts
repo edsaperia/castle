@@ -10,7 +10,7 @@ import type { HeistPlay } from '../heist/play';
 import { worth } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
-import { INSTEAD } from '../heist/scenes/wentWrong';
+import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { totalTarget, type Plan } from '../heist/plan';
 import type { WayIn } from '../recipe/criticalRoute';
@@ -41,20 +41,15 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
   ];
 }
 
-/** Of each by name, and of Fox, who tells it, as "I": what both say of getting in. */
-const WAYS: Readonly<Record<WayIn | 'by the gate', readonly [of: string, own: string]>> = {
-  'over the wall': ['goes over the wall', 'go over the wall'], 'by a window': ['climbs, to an open window high up', 'climb, to an open window high up'],
-  'in a chest': ['rides in at the gate, shut up in a chest', 'ride in at the gate, shut up in a chest'], 'from above': ['flies in, high up', 'fly in, high up'],
-  underneath: ['digs, and comes up inside', 'dig, and come up inside'], 'by the gate': ['walks in at the gate', 'walk in at the gate'],
+/** How each gets in. At the table Fox tells of himself by his name too, as one of the four (Ed, 2026-12-28: "sometimes he says I and sometimes he says fox, whichever makes sense in the moment"). */
+const WAYS: Readonly<Record<WayIn | 'by the gate', string>> = {
+  'over the wall': 'goes over the wall', 'by a window': 'climbs, to an open window high up', 'in a chest': 'rides in at the gate, shut up in a chest',
+  'from above': 'flies in, high up', underneath: 'digs, and comes up inside', 'by the gate': 'walks in at the gate',
 };
-const HER_OR_HIM: Readonly<Record<CrewName, string>> = { fox: 'me', mouse: 'her', bat: 'him', dachshund: 'her' };
+const HER_OR_HIM: Readonly<Record<CrewName, string>> = { fox: 'him', mouse: 'her', bat: 'him', dachshund: 'her' };
 
 /** How one of them gets in: "Bat flies in, high up". */
-function wayIn(who: CrewName, by: WayIn | 'by the gate', waits = false): string {
-  const isFox = who === 'fox';
-  const way = `${isFox ? 'I' : NAMES[who]} ${WAYS[by][isFox ? 1 : 0]}`;
-  return waits ? `${way}, and ${isFox ? 'wait. There may yet be need of me' : `waits. We may need ${HER_OR_HIM[who]} yet`}` : way;
-}
+const wayIn = (who: CrewName, by: WayIn | 'by the gate', waits = false): string => `${NAMES[who]} ${WAYS[by]}${waits ? `, and waits. We may need ${HER_OR_HIM[who]} yet` : ''}`;
 /** What each of them does, besides the gate, which is anybody's (src/heist/writeAsk.ts). */
 const THEIRS: Readonly<Record<CrewName, readonly WayIn[]>> = { fox: ['by a window', 'over the wall'], mouse: ['in a chest'], bat: ['from above'], dachshund: ['underneath'] };
 /** Each of those there is, for whoever records them. */
@@ -83,7 +78,7 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>, i
  */
 export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, NamedRoom>, story?: HeistPlay['story']): Outcome {
   // It was thought of, and not tried: there is nothing to add up.
-  if (story?.isBlown) return { words: INSTEAD, beats: [], deeds: story.deeds };
+  if (story?.isBlown) return { words: insteadWords(plan.seed), beats: [], deeds: story.deeds };
   const late = lateness(behind(plan, clock));
   const told = story && {
     words: `${story.headline} ${story.left > 0 ? `${clockFace(story.left)} to spare` : 'The time ran out'}.`,

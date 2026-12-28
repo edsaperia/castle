@@ -31,7 +31,7 @@ describe('the briefing', () => {
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
     expect(whoDoesWhat(PLAN, NAMES, 20)).toEqual([
       { who: 'mouse', words: 'Mouse rides in at the gate, shut up in a chest. A guard room.' },
-      { who: 'fox', words: 'I go over the wall. The library, for the book; then the crown room, for the crown.' },
+      { who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the crown room, for the crown.' },
       { who: 'bat', words: 'Bat flies in, high up, and waits. We may need him yet.' },
       { words: 'About three minutes for all of it. 20 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.' },
     ]);
@@ -83,7 +83,7 @@ describe('how it went', () => {
 
   it('adds nothing up for a plan that was blown, for it was thought of and not tried', () => {
     const story = { ending: '', headline: '', left: 0, carried: ['Reliquary'] as const, deeds: ['That one fell apart round about the chapel.'], isBlown: true };
-    expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'So. Instead…', beats: [], deeds: story.deeds });
+    expect(outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story)).toEqual({ words: 'Right. A clean sheet.', beats: [], deeds: story.deeds });
   });
 
   it('says a plan was blown, by how much, and leaves the beats that were not done without a time', () => {

@@ -7,7 +7,7 @@ import type { BonkRun } from './bonk';
 const SAID_FOR = 2;
 
 /** `friend` is whoever is in his grip, where that is known. Fox is the one who tells it. */
-export const taskOf = (friend: CrewName | undefined, rescuer?: CrewName): string => `He’s got ${!friend ? 'your friend' : friend === 'fox' ? 'me' : NAMES[friend]}. ${!rescuer || rescuer === 'fox' ? 'Up' : `So ${NAMES[rescuer]} comes up`} behind him, and bonk.`;
+export const taskOf = (friend: CrewName | undefined, rescuer?: CrewName): string => `He’s got ${!friend ? 'your friend' : friend === 'fox' ? 'me' : NAMES[friend]}. ${!rescuer ? 'Up' : `So ${NAMES[rescuer]} comes up`} behind him, and bonk.`;
 
 /** Each task there is, for whoever records them. */
 export const everyTask = (): string[] => CREW_NAMES.flatMap((friend) => CREW_NAMES.filter((who) => who !== friend).map((who) => taskOf(friend, who)));

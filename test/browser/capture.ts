@@ -110,7 +110,7 @@ for (const isBonked of [true, false]) {
   if (isBonked) await picture('free');
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
-  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. ${rescuer === 'fox' ? 'Up' : `So ${NAMES[rescuer]} comes up`} behind him, and bonk.`), their(THANKS[who])];
+  const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. So ${NAMES[rescuer]} comes up behind him, and bonk.`), their(THANKS[who])];
   assert.ok(cry >= 0 && task === cry + 1, `the cry, and then the task: ${JSON.stringify(heard)}`);
   assert.equal(thanks > task, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out.

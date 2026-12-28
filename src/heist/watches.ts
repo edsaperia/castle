@@ -3,6 +3,7 @@
 // guards' rounds cross. Only where a way past has been found, and never where there is another minigame.
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Point } from '../grid/grid';
+import { howLitIn } from '../guards/howLit';
 import type { NavGraph } from '../guards/navigation';
 import type { Player } from '../player/movement';
 import { JOINS, parOf } from '../minigames/evade/evade';
@@ -51,7 +52,10 @@ export function withScenes(...asked: Parameters<typeof placeScenes>): Plan {
   }
 }
 
-export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'storeys'>, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
+export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
+  const { storeys } = dressed;
+  // As light as it is while everything burns: what is put out by then only makes it easier.
+  const howLit = howLitIn({ dressed });
   const rng = createRng(plan.seed ^ 0x3e19);
   const beats = [...plan.beats];
   const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
@@ -65,7 +69,7 @@ export function* placeWatches(plan: Plan, { storeys }: Pick<DressedCastle, 'stor
     search: for (const own of HARDER[Math.min(round, HARDER.length) - 1]) {
       for (const { beat, i, through } of ways) {
         const seed = plan.seed * 37 + i;
-        const watch = yield* findWatch(storeys, level, own, seed, through);
+        const watch = yield* findWatch(storeys, level, own, seed, through, howLit);
         if (!watch) continue;
         const { room } = through;
         const place = names.get(room);

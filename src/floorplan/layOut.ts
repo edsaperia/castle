@@ -1,6 +1,6 @@
 import { CHANNEL_REACH, isInChannel, type ChannelPlan } from './channel';
 import type { PlaceKind, StopPurpose } from '../recipe/criticalRoute';
-import { imagesOfPlace, type Topology } from '../topology/topology';
+import { imagesOfPlace, overlooks, type Topology } from '../topology/topology';
 import type { Rng } from '../rng';
 import { AIR, Building, FREE, SOLID, TAKEN, type Side } from './building';
 import { findCorridors, type Effort, type Net } from './corridors';
@@ -71,6 +71,8 @@ const STAIRWELL_RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1,
 
 /** A crossing stands so far over from the one's path towards the other's. */
 const LEANS = 0.3;
+/** How many cells of a longer way it is worth to have a room beside the one it is to look down into. */
+const TO_LOOK_DOWN = 16;
 /** How often a floor is tried with other stairs, its corridors with the same stairs, and what hangs on the same corridors. */
 /** How much dearer than a corridor indoors a cell of a narrow bridge over a river or a gorge is: the great bridge is there to be used. */
 const NARROW_CROSSING = 6;
@@ -153,6 +155,9 @@ export class LayoutMaker {
   protected readonly stops: Map<string, StopPurpose>;
   /** The rooms where two of the crew cross, each with the least block of tilted squares it is to have. */
   private readonly crossings: ReadonlyMap<string, readonly [number, number]>;
+  /** Those of them that are to be two storeys high; and the places on the floor above that are to look down into one, and into which. */
+  private readonly seenFromAbove: ReadonlySet<string>;
+  private readonly looksDownOn: ReadonlyMap<string, string>;
   private readonly fromAbove: ReadonlySet<string>;
   /** The stops whose rooms are a grand feature, and which. */
   private readonly featureOf: ReadonlyMap<string, PlaceKind>;
@@ -195,6 +200,8 @@ export class LayoutMaker {
     this.stops = new Map(topology.places.flatMap(({ id, stop }) => (stop ? imagesOfPlace(topology, id).map((own) => [own, stop.purpose] as const) : [])));
     this.featureOf = new Map(topology.places.flatMap(({ id, stop }) => (stop?.is ? [[id, stop.is] as const] : [])));
     this.crossings = new Map(topology.places.flatMap(({ id, stop }) => (stop?.squares ? [[id, stop.squares] as const] : [])));
+    this.seenFromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isSeenFromAbove ? [id] : [])));
+    this.looksDownOn = new Map(overlooks(topology).map(({ from, over }) => [from, over]));
     this.fromAbove = new Set(topology.places.flatMap(({ id, stop }) => (stop?.isFromAbove ? [id] : [])));
     this.floorOf = new Map(topology.places.map(({ id, floor }) => [id, floor]));
     this.keepClear = Array.from({ length: this.floors + 1 }, () => new Set());
@@ -683,6 +690,10 @@ export class LayoutMaker {
     const feature = FEATURES[this.featureOf.get(place)!];
     // As high as leaves a floor over it, for its arches to carry, and never lower than two storeys; or a tower, right up.
     const rises = feature?.high === Infinity ? [this.floors - floor + 1] : feature ? range(2, feature.high).reverse().filter((storeys) => floor + storeys - 1 < this.floors) : [];
+    // Whoever is to look down into a room below stands right by the upper part of it, along two walls' lengths or more.
+    const below = building.rooms[this.placeRooms.get(this.looksDownOn.get(place) ?? '') ?? -1];
+    const hall = below && below.floorsHigh > 1 ? new Set(below.cells) : null;
+    const isBeside = (cells: readonly number[]) => hall !== null && cells.reduce((sum, cell) => sum + lattice.neighbours[cell].filter((n) => hall.has(n)).length, 0) >= 2;
     let best = null as { score: number; shape: Shape; cells: number[]; anchor: number; floorsHigh: number } | null;
     const wanted = this.request.cramped ? shapes.slice(Math.floor(shapes.length / 2)) : shapes;
     // Where two of the crew cross, whole squares, as many as were asked for: else a room like that of any other stop.
@@ -690,21 +701,21 @@ export class LayoutMaker {
     const crossing: readonly Shape[] = squares ? [rect(...squares), ...(squares[0] === squares[1] ? [] : [rect(squares[1], squares[0])])] : [];
     const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
-    for (const [group, floorsHigh] of [...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 ? [[crossing, high] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
+    for (const [group, floorsHigh] of [...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? [...(high > 1 || (this.seenFromAbove.has(place) && floor < this.floors) ? [[crossing, 2] as const] : []), [crossing, 1] as const] : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
       for (const shape of group) {
         const bias = (purpose === 'chapel' ? 1.4 : 0.7) * (most - shape.cells.length);
         for (const anchor of this.region) {
           if (!this.isAnchor(anchor, side)) continue;
           const [a, b] = [lattice.a(anchor), lattice.b(anchor)];
           const near = Math.hypot(a - target[0], b - target[1]);
-          if (best && near + bias - 2.5 >= best.score) continue;
+          if (best && near + bias - 2.5 - (hall ? TO_LOOK_DOWN : 0) >= best.score) continue;
           const cells = this.fit(shape, a, b, floor, floorsHigh);
           if (!cells || !this.mayStand(place, cells) || (group === crossing && !cells.every((cell) => building.canStaySquare(cell)))) continue;
           const raised = cells.filter((cell) => !building.isRoomy(floor, cell)).length;
           const walk = walks.reduce((sum, steps) => sum + Math.min(...cells.map((cell) => steps[cell])), 0);
           if (walk === Infinity) continue;
           const isByCourt = BY_COURT.has(purpose) && cells.some((cell) => lattice.neighbours[cell].some((n) => n >= 0 && building.isFree(floor, n) && !building.curtain[n] && !building.isRoomy(floor, n)));
-          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) + (isFromAbove ? 12 * Math.max(0, 3 - this.openSides(floor, cells)) : 0) + 1.5 * this.request.rng();
+          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) - (isBeside(cells) ? TO_LOOK_DOWN : 0) + (isFromAbove ? 12 * Math.max(0, 3 - this.openSides(floor, cells)) : 0) + 1.5 * this.request.rng();
           if (best && score >= best.score) continue;
           if (cells.every(allowed) && this.leavesSpace(cells, floor, corridors)) best = { score, shape, cells, anchor, floorsHigh };
         }

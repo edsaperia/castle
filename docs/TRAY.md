@@ -19,11 +19,11 @@ By itself it goes from a high room to the gate (`place.ts`).
 
 ## The picture (`onPage.ts`)
 
-From low behind her, on the course she has just come down and so clear of the stone, with the castle whole: walls going by are what speed looks like. On a spiral stair it is close above and behind her, inside the well. It keeps under the ceiling, and comes in until nothing is between it and her.
+From low behind her in rooms and corridors, with the castle whole: walls going by are what speed looks like. On a stair it is above her, for low there the steps hide it all. Where it is all the way is worked out beforehand (`film.ts`), while the way is looked for: every metre along, some eighty places behind her are tried for how much of her and of the next few metres is seen from each, and the smoothest line through the best of them is the camera's; where rounding that off would put stone before her, it is brought in. It looks where she goes, but for keeping her in the middle of the picture. In castles 1, 2, 3 and 9 her head and chest are in sight all the way, and the next metre of floor for 95% of it.
 
-`?trayView=high` has the first one instead, to compare: high behind her, with the castle cut away round her (`src/castle/lid.ts`), and looking the way the course goes on the whole (`looksAlong`).
+Two fresh players tried it low and high, with the castle cut away under a high camera. Both kept the low one ("thrilling in corridors") if it lost neither her nor the bends, which is what `film.ts` is for, and the high one is gone.
 
-What each draws, over a ride in castles 1, 2 and 3, against a walk along the same way (thousands of triangles, half the pictures / nine in ten / the most): castle 1, 147 / 282 / 340 low, 191 / 334 / 359 high, 147 / 284 / 289 walked; castle 2, 24 / 28 / 28, 31 / 34 / 34, 21 / 29 / 29; castle 3, 79 / 252 / 300, 76 / 271 / 307, 19 / 244 / 257.
+What the first low camera and the high one drew, over a ride in castles 1, 2 and 3, against a walk along the same way (thousands of triangles, half the pictures / nine in ten / the most): castle 1, 147 / 282 / 340 low, 191 / 334 / 359 high, 147 / 284 / 289 walked; castle 2, 24 / 28 / 28, 31 / 34 / 34, 21 / 29 / 29; castle 3, 79 / 252 / 300, 76 / 271 / 307, 19 / 244 / 257.
 
 ## In a heist (`src/heist/ride.ts`)
 
