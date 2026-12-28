@@ -487,7 +487,7 @@ class Dresser {
   private choosePeeps() {
     const { storeys, plan } = this;
     /** One wall of a turn: where it is, what it can have, and what it has. */
-    interface Wall { side: number; floor: number; over: number; window: boolean; peep?: () => void; niche?: () => void; isPeep: boolean; /** Its windows in this turn's floor and the next. */ windows: string }
+    interface Wall { side: number; floor: number; over: number; window: boolean; peep?: () => void; niche?: () => void; isPeep: boolean }
     const chosen: { room: string; choose: (choice: number) => Wall[]; patternOf: (walls: readonly Wall[]) => string }[] = [];
     for (const { kind, room, bottom: { floor: from, cell: id } } of plan.stairs) {
       if (kind !== 'spiral') continue;
@@ -506,16 +506,15 @@ class Dresser {
         if (!isRoom(own) || own.id !== room) continue;
         const stand = storeys.standing(floor, id, side);
         if (stand.kind !== 'wall' || stand.opening || this.blind.has(blindKey(floor, id, i))) continue;
-        const windows = [from, from + 1].map((one) => (this.windowHoles.has(`${one} ${id} ${i}`) ? 'w' : '-')).join('');
         if (this.windowHoles.has(`${floor} ${id} ${i}`)) {
-          walls.push({ side: i, floor, over, window: true, isPeep: false, windows });
+          walls.push({ side: i, floor, over, window: true, isPeep: false });
           continue;
         }
         const niche = this.nicheAt(room, cell, floor, i, over, `${room} ${from}`);
         const there = storeys.at(floor, side.beyond);
         const peep = isIndoors(there) && there.kind !== 'stairTower' && there.kind !== 'straightStair' && there.kind !== 'stairwell' && storeys.dropOf(there) === 0 ? this.peepAt(room, cell, floor, i, over, there.id) : undefined;
         if (!niche && !peep) continue;
-        walls.push({ side: i, floor, over, window: false, windows, ...(peep && { peep }), ...(niche && { niche }), isPeep: false });
+        walls.push({ side: i, floor, over, window: false, ...(peep && { peep }), ...(niche && { niche }), isPeep: false });
       }
       // About half the walls have something: every window, and of the rest as few as leave something in sight from every
       // step, on the wall before it or the next one up (`SEEN`). Of those, an opening where there can be one and the last
