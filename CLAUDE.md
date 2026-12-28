@@ -204,6 +204,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **machine** / **part**: something in a castle that works, such as its clock / one piece of it, which drives the next. **fault**: why a part does not go: missing, broken, jammed or shut.
 - **minigame**: a short piece of play that a heist's plan can place as a beat. **round**: how far into the heist it is, 1 to 5, and so how hard. **par**: the seconds it is meant to take.
 - **weak wall** / **walled up**: a wall between two rooms that Dog could break, where going round is long / the one of them in a heist's castle that is a doorway shut with loose stones until she does.
+- **set**: one prize in several pieces over the rooms of a floor or two in a larger castle's last round, such as gold candlesticks, each taken by whoever passes it (`src/heist/sets.ts`).
 - **sign**: a small shield of one plain colour by a way out, which a heist's words can name; wrong ways out have them too.
 - **the bank shot**: Fox's minigame of cutting ropes round a corner with a bolt off shields. **by a whisker**: past a bell so nearly that time slows and a second comes back.
 - **the steady paw**: Fox's minigame of a sleeping guard's keys, brought along a crooked **hook** from **dip** to dip between his breaths.
