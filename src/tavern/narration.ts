@@ -98,7 +98,7 @@ export interface Outcome {
 }
 
 /** How it went, with what can be done now. */
-export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; choose(): void }[]): Narration {
+export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deeds }: Outcome, choices: readonly { readonly label: string; /** What it does, under it, where its words do not say so. */ readonly note?: string; choose(): void }[]): Narration {
   const box = make('div', 'tavern-outcome');
   const title = make('h2', '', words);
   title.setAttribute('role', 'status');
@@ -109,9 +109,10 @@ export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deed
     return item;
   }));
   const buttons = make('div', 'tavern-choices');
-  buttons.append(...choices.map(({ label, choose }) => {
+  buttons.append(...choices.map(({ label, note, choose }) => {
     const button = make('button', '', label);
     button.type = 'button';
+    if (note) button.append(make('small', '', note));
     button.addEventListener('click', choose, { once: true });
     return button;
   }));

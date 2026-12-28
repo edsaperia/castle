@@ -31,6 +31,7 @@ import { machines } from './features/machines';
 import { wheelGuard } from './features/wheelGuard';
 import { minigames } from './features/minigames';
 import { mouldings } from './features/mouldings';
+import { mouseholes } from './features/mouseholes';
 import { openWindow } from './features/openWindow';
 import { overChannel } from './features/overChannel';
 import { planting } from './features/planting';
@@ -77,6 +78,7 @@ export const FEATURES: readonly AnyFeature[] = [
   garden,
   cloths,
   mouldings,
+  mouseholes,
   openWindow,
   ropes,
   machines,
