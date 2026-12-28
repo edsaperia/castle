@@ -20,6 +20,8 @@ import { beginsAt, placeScenes } from './watches';
 import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { DOOR_LINES, withLinks } from './links';
+import { createLevers } from '../machines/levers';
+import { machinesInPlay } from '../machines/live';
 import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
 import { bonking } from '../minigames/bonk/onPage';
@@ -296,6 +298,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let things: ThingToTake[] = [];
   /** The links' doors, and how far each is open. */
   let doors: DoorInPlay[] = [];
+  /** What a lever opens is found shut, until whoever is played comes up to it. */
+  const levers = createLevers();
   let guiding: Guiding | undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   let arrived: { words: string; left: number } | undefined;
@@ -394,6 +398,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const { door } of doors) castle?.shut.delete(door);
     doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
     for (const { door } of doors) castle?.shut.add(door);
+    levers.reset();
     if (castle && plan) setHeistInPlay({ dressed: castle.dressed, things, signs: plan.signs ?? [], doors });
     standThings();
     toTheStart(isAgain);
@@ -1119,6 +1124,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [seekingRide, graph, clearing, placing, made, plan, names, playing, starts] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, []];
     for (const { door } of doors) castle?.shut.delete(door);
     doors = [];
+    levers.open();
     setHeistInPlay(undefined);
     standThings();
     hud.hide();
@@ -1557,6 +1563,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (!game!.isOver) return;
         }
         openDoors(player, seconds);
+        if (castle && levers.come(machinesInPlay(castle.dressed), player)) cue('right');
         // Whoever is locked up is let out by going up to their keys, and then to their door.
         let isFree = false;
         const { dungeon } = castle;

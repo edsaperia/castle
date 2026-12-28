@@ -92,7 +92,7 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 - **Of seeds 1 to 40** all have the spit, and 24 have the waiter. In the others the hall is not over the kitchen, or a doorway is beside each wall that they share.
 - **The hearth** is the kitchen's own piece of furniture in a larger design, *Great spit* (`src/props/kitchen.ts`), so that it is lit, solid and known to the heist as *the big hearth*. It goes up to the ceiling, which is of timber there and not a vault.
 - **Its sizes** are in `src/spitMeasures.ts`: one side of a cell is 3.4 m, and its piers leave 2.6 m.
-- **To find it shut:** `isShut` gives the flue the fault `shut`; `mend('flue')` opens it, and dinner is up in the hall some 10 seconds later. Nothing in the game shuts or opens it yet.
+- **In a heist it is found shut** (`src/machines/levers.ts`, as any machine with a `lever`): what drives the lever, here the flue, is shut, and the waiter is below. Whoever is played opens it by coming within 1.4 m of the lever, and dinner is up in the hall some 10 seconds later. Another go shuts it again; without a heist it goes. Nothing is said of it yet, and nobody in the hall minds the bell.
 - **What is heard** (`ears.ts`): a tooth's click for each quarter turn of the spit, the waiter's rope as it goes, its tray set down at each end, and the bell.
 - **Not yet:** no smoke comes out of a chimney, the fire burns on while the flue is shut, and nobody can ride the waiter.
 
