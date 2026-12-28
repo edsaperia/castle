@@ -43,7 +43,7 @@ Where Bat can string a rope from window to window that saves Fox much of a walk,
 
 ## Bat's rope over a let-down bridge
 
-**At night a high bridge is let down in its middle.** Bat ties a rope over the gap at the end of a scene; in a later one Fox walks it, and hangs on the lever on the far side, and the bridge comes up on its chains for everybody. Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up." To try it: `?heist&castle=bearbridge&seed=8&try=balance`.
+**At night a high bridge is let down in its middle.** Bat ties a rope over the gap at the end of a scene; in a later one Fox walks it, and hangs on the lever on the far side, and the bridge comes up on its chains for everybody. Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up." To try it: `?heist&castle=bearbridge&seed=5&try=balance`.
 
 - **The bridges** (`chooseDrawnBridges`, `src/castle/drawnBridges.ts`): in a heist's castle every high bridge has a timber part, if any of it is a straight line of square bays with open air under them and no vault. It is the whole of a bridge of one or two bays (3.4 m each), and up to three bays in the middle of a longer one. A lever stands at each side, on a post of its own, on the side that the way does not turn to: Dog’s shield comes over at a run.
 - **They are up,** as one of the castle's machines ([MACHINES.md](MACHINES.md)): two halves of the gate's own drawbridge, which hang from their hinges when it is let down. The drum of its chains is `shut` while it is down, and either lever mends that; but the one on Fox's side is over already, and stuck, for it is what let the bridge down.
@@ -51,7 +51,7 @@ Where Bat can string a rope from window to window that saves Fox much of a walk,
 - **Nobody is left without a way:** it comes up by itself once Fox's scene is over, or as soon as anybody leaves.
 - **Guards** go over no such bridge, whether it is up or down (`offBridges`, `src/guards/play.ts`).
 - **Bat's scene** is his first, over the roofs to the gap ([ROPES.md](ROPES.md), *In a heist*). Where there is no way for him to it, the rope is simply there from the end of the scene before (`tendBridge`, `src/heist/play.ts`).
-- **How many heists have one,** of seeds 1 to 12, with the plans made as the page makes them: Goosemere 4, Bearbridge 2, Owlscar 2, Foxhall 3. 30 of the 48 have the ledge or the rope. **With the crossings on** in the other three, Goosemere still has 4, Bearbridge 2, Owlscar none and Foxhall 3.
+- **How many heists have one,** of seeds 1 to 12, with the plans made as the page makes them: Goosemere 4, Bearbridge 2, Owlscar 2, Foxhall 3. 30 of the 48 have the ledge or the rope. **With the crossings on** in the other three, Goosemere still has 4, Bearbridge 2, Owlscar none and Foxhall 3 (2026-12-28).
 
 ## From the ask to the words
 

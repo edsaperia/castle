@@ -83,7 +83,8 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     get says() { return overSays(kit, stage, base.says, over.isBridge === true, isOverIt()); },
     intro: OVER_INTRO,
     told: OVER_TOLD,
-    get button() { return stage === 'done' ? '' : base.button; },
+    // With no word on it the page's own buttons would be there for a moment.
+    get button() { return stage === 'done' ? 'Pull' : base.button; },
     get actions() {
       return [
         ...(stage === 'over' && kit.doing === 'runs' && kit.at.y < window.y - LOW ? [{ name: 'back', label: 'Back up', key: 'KeyR' }] : []),

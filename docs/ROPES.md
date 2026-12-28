@@ -20,7 +20,7 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
 ## In a heist
 
-*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&castle=bearbridge&seed=8&try=over` over a bridge and `?heist&try=over&seed=3` from window to window, and Fox's halves with `try=balance`.
+*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&castle=bearbridge&seed=5&try=over` over a bridge and `?heist&try=over&seed=3` from window to window, and Fox's halves with `try=balance`.
 
 Bat has one rope, so a heist has one of these, the bridge first:
 
@@ -32,7 +32,7 @@ Bat has one rope, so a heist has one of these, the bridge first:
 3. **The plan** (`byRope`, `src/heist/fromAnswer.ts`) sends Fox by it if that is much the shorter way, after a beat of Bat's. Bat's beat has a link of the kind `rope` for Fox's. If nobody's way would go by it, Bat flies in as ever.
 4. **Fox's walk** (`withWindowRope`, `src/heist/games/balance.ts`) is the balance on that rope, from the moment that he comes up to the window.
 
-**How many heists have Bat's scene** (2026-12-28, with the crossings as they are in each castle): of seeds 1 to 28 five, four of them over a bridge; and of seeds 1 to 12, Goosemere 4 (all over a bridge), Bearbridge 3 (two), Owlscar 2 (none) and Foxhall 1 (one). Of 14 heists with a bridge let down, 11 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 0.8 s beside the flight's own search, and up to 3.2 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
+**How many heists have Bat's scene** (2026-12-28, with the crossings as they are in each castle): of seeds 1 to 28 five, four of them over a bridge; and of seeds 1 to 12, Foxhall 6 (three over a bridge), Goosemere 4 (all), Bearbridge 4 (two) and Owlscar 1 (none). Of 14 heists with a bridge let down, 13 have a way over the roofs to it. In the others he flies in, and the rope is there from the end of his scene. To find it takes 0.2 to 0.8 s beside the flight's own search, and up to 3.2 s where there is none, a few milliseconds at a time but for the plan, which is made twice more, at some 0.1 to 0.2 s each.
 
 **Who leaves one now:** Bat, in his kit (`?bat`), by going down it or by pulling one across; and Fox, with the long shot. **Who climbs one now:** Bat, and Fox, Mouse and Dog after him.
 
