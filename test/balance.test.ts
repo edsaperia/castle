@@ -82,6 +82,17 @@ describe('balancing', () => {
     }
   });
 
+  it('is no way along to lean on the wall all the time', () => {
+    const slips = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const course = { ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] };
+      const run = startBalance(course);
+      // The wall is on the left of this one.
+      until(run, () => run.isAcross || run.slips > 0, { ...GO, right: -0.4 });
+      return run.slips;
+    });
+    expect(slips.reduce((sum, one) => sum + one, 0)).toBeGreaterThanOrEqual(5);
+  });
+
   it.each(ROUNDS)('has gusts on a short ledge as well, at round %i: one while one learns to go, and two or more after', (round) => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
       const run = balanceOut({ ...plainCourse(round, seed), stretches: [plainCourse(round, seed).stretches[0]] }, balancer('practised', seed));

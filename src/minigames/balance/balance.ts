@@ -73,6 +73,8 @@ export function startBalance(course: Course): BalanceRun {
   let hangs: number | undefined;
   /** Hanging, the button has been let go since the slip; and since when Fox climbs up. */
   let isLoose = false;
+  /** How often it has touched the wall lately. */
+  let touched = 0;
   let climbs: number | undefined;
   let fellTo = 1;
   let crosses = 0;
@@ -164,7 +166,8 @@ export function startBalance(course: Course): BalanceRun {
       if (climbs === undefined && ((hangs >= SLIP.takes && isLoose && asked.isHeld) || hangs >= SLIP.most)) climbs = 0;
       if (climbs === undefined || (climbs += seconds) < SLIP.climbs) return;
       [hangs, climbs] = [undefined, undefined];
-      downAt = clock;
+      // Up again is not getting down for a gust.
+      downAt = -9;
     }
     if (asked.isHeld && !isUp) {
       isUp = true;
@@ -192,7 +195,11 @@ export function startBalance(course: Course): BalanceRun {
     }
     // Along a ledge the wall is there, but not to lean on.
     const side = outward();
-    if (side && lean * side < -WALL.at) [lean, moves] = [-WALL.at * side, isUp ? WALL.off * side : 0];
+    touched = Math.max(0, touched - seconds / WALL.forgets);
+    if (side && lean * side < -WALL.at) {
+      [lean, moves] = [-WALL.at * side, isUp ? WALL.off * (1 + WALL.more * touched) * side : 0];
+      if (isUp) touched++;
+    }
 
     if (Math.abs(lean) >= 1) {
       slips++;
