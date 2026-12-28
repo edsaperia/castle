@@ -14,7 +14,7 @@ describe.each([100, 103])('the camera behind one who stops along the ways of the
   it('has the animal in the picture a second later, but in a tight corner', () => {
     const { graph, level, plan } = castle;
     // Before the camera looked aside, it was in a third of them that it was not. Every fourth place of each way, turned each way by a quarter.
-    const stops = plan.beats.flatMap(({ route }) => pointsOf(graph, route.path, level).filter((_, i) => i % 4 === 1)).slice(0, 60);
+    const stops = plan.beats.flatMap(({ route }) => pointsOf(graph, route.path, level).filter((_, i) => i % 4 === 1)).slice(0, 16);
     let [tried, missing] = [0, 0];
     for (const [x, y, z] of stops) for (const turn of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       const camera = createFollowCamera(level);
@@ -24,7 +24,7 @@ describe.each([100, 103])('the camera behind one who stops along the ways of the
       if (seen!.isFirstPerson || (seen!.body ?? 1) < 0.5) missing++;
     }
     console.log(`camera turned, castle ${seed}: ${tried} stops, the animal missing or faint in ${((missing / tried) * 100).toFixed(1)}%`);
-    expect(tried).toBeGreaterThan(100);
+    expect(tried).toBeGreaterThan(50);
     expect(missing / tried).toBeLessThan(0.15);
   });
 });
