@@ -5,6 +5,7 @@ import type { GreatPrize } from '../play/carry';
 import { crown, crownPedestal } from '../props/crown';
 import { orreryParts } from '../props/lootThings';
 import { thingShape } from '../props/playThings';
+import { AFTER_GLOW, lootMaterial } from './lootGlow';
 import type { Place } from './meshData';
 
 export const STAND = { radius: 0.21, height: 0.5 };
@@ -31,9 +32,11 @@ export function turnPrize(prize: THREE.Object3D, seconds: number): void {
 export function standingPrize(library: MaterialLibrary, [x, y, z]: Place, kind: GreatPrize): THREE.Group {
   const group = new THREE.Group();
   const prize = kind === 'Crown' ? crown(library, CROWN) : new THREE.Group();
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const material = lootMaterial();
   if (kind === 'Orrery') prize.add(...orreryParts().map(({ shape, rounds }) => Object.assign(new THREE.Mesh(shape, material), { userData: { rounds } })));
   else if (kind !== 'Crown') prize.add(new THREE.Mesh(thingShape(kind), material));
+  // Over its own glow.
+  prize.traverse((one) => { one.renderOrder = AFTER_GLOW; });
   prize.name = 'Great prize';
   prize.position.y = STAND.height;
   group.add(crownPedestal(library, STAND), prize);
