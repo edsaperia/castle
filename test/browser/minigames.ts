@@ -7,7 +7,7 @@
 // thumb is held, and looses when it lets go. The drop is played out,
 // with what comes down on the floor told to the guards. The lock's pieces go in by touch, on an upright page too. Dog's push: the
 // stick walks a square, a tap takes hold, *Begin again* by thumb,
-// and played out it ends with every plate held, heard. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and played out it ends with every plate held, heard. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

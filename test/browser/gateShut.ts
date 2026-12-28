@@ -2,7 +2,7 @@
 // the campaign's Houndsmoor, from the tavern's table to Dog's walk in the great wheel.
 //   node test/browser/gateShut.ts [folder for pictures, or -] [seed]
 // The bridge is down in the first round, and up once they have gone deeper; Dog's beat begins the great wheel; walked, the bridge is down and
-// stays so. Other minigames are left out. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// stays so. Other minigames are left out. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -3,7 +3,7 @@
 //   node test/browser/pastTheGuards.ts [folder for pictures, or -]
 // The left thumb walks it and the right one looks round; whoever walks straight on is held up by the scarf and put back;
 // played by the way that was found it ends unseen, with its card. In a heist it begins as the player comes near it, and the
-// heist goes on from there with the same beat, its clock on. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// heist goes on from there with the same beat, its clock on. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

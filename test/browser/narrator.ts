@@ -2,7 +2,7 @@
 //   node test/browser/narrator.ts [folder for pictures]
 // His recordings are fetched only once the castle can be walked in; nothing is said before a tap; the first line is said
 // after one, over music that goes down; a wrong turn cuts in; a press on the words has them said again; and the cog's two
-// switches turn off the voice and the words, and are kept. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// switches turn off the voice and the words, and are kept. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

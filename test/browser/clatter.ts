@@ -2,7 +2,7 @@
 //   node test/browser/clatter.ts [folder for pictures, or -] [seed]
 // They are placed once the heist has its plan; one crept at stays standing, one run into goes over, is seen lying there,
 // is heard, costs time, and is told of by who did it; the heist begun again has it standing; without a heist there are none;
-// and it says what they cost to draw. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and it says what they cost to draw. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';

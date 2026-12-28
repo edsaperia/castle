@@ -2,8 +2,8 @@
 //   node test/browser/spring.ts [folder for pictures, or -] [phone, or -] [one castle]
 // They wave and whisper as one comes; the keys, then the door, by walking up to each; both are seen as they meet; the offer
 // begins with them; leaving, each is seen to get away, them too; and Start again has them behind bars again. It places the
-// player from beat to beat, for the walks are `spring.test.ts`'s, and leaves out the shots. Some fifteen minutes without a graphics card, so CI does not
-// run it. It needs a global Playwright, as `offline.ts`.
+// player from beat to beat, for the walks are `spring.test.ts`'s, and leaves out the shots. Some fifteen minutes without a graphics card, so GitHub runs
+// it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';

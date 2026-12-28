@@ -2,7 +2,7 @@
 // one another, on a phone held sideways (844 by 390 and 667 by 375) and upright (390 by 844, which is drawn sideways).
 //   node test/browser/hudRoom.ts [folder for pictures, or -] [names, or all, or 1/2]
 // Each is begun in a heist's castle that has a place for it. It is looked at as it is, and again at its worst: its line
-// as long as any game's, and the countdown at its largest, in its last seconds with time just added. CI does not run it;
+// as long as any game's, and the countdown at its largest, in its last seconds with time just added. GitHub runs it (docs/CHECKS.md);
 // it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync } from 'node:fs';

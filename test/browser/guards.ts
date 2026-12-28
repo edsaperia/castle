@@ -3,7 +3,7 @@
 // A guard walks its round; one spots a player who stands in its cone, chases and catches them, and "Caught!" puts them back
 // at the start; another spots a player who then vanishes, searches, and goes back to its round; and a crossbow bolt (G)
 // knocks one down, and it gets up searching. With a folder, it keeps
-// pictures from the player's eye, the chase among them. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// pictures from the player's eye, the chase among them. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -28,7 +28,8 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 
 interface Body { x: number; y: number; z: number; yaw: number; state: string }
 const bodies = () => page.evaluate(() => (window as any).castleChecks.guards.bodies()) as Promise<Body[]>;
-const player = async () => (await page.getAttribute('#view', 'data-player'))!.split(' ').map(Number);
+/** Where they are now: what is written on the page is where they were in the last picture. */
+const player = () => page.evaluate(() => { const { x, y, z, yaw } = (window as any).castleChecks.player(); return [x, y, z, yaw]; }) as Promise<number[]>;
 const picture = async (name: string) => { if (pictures) await page.screenshot({ path: join(pictures, `${name}.jpg`), type: 'jpeg', quality: 82 }); };
 /** Waits for the page's own time to pass: its pictures are drawn on its own clock. */
 const wait = (ms: number) => page.evaluate((ms: number) => new Promise((done) => setTimeout(done, ms)), ms);

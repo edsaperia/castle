@@ -11,7 +11,8 @@ permissions:
 
 env:
   PLAYWRIGHT: 1.63.0
-  # The version that the builders' machines have: the older one that Playwright brings differs from it.
+  # The whole browser, as players have it, of the version that the builders' machines have: with the smaller ones that are
+  # made for machines, Playwright's and Chrome's own, checks fail that pass everywhere else.
   CHROME: 159.0.8154.112
 
 jobs:
@@ -37,13 +38,13 @@ jobs:
       - uses: actions/cache@v4
         id: chrome
         with:
-          path: ~/chrome-headless-shell-linux64
-          key: chrome-headless-shell-${{ env.CHROME }}
+          path: ~/chrome-linux64
+          key: chrome-${{ env.CHROME }}
       - if: steps.chrome.outputs.cache-hit != 'true'
         run: |
-          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/chrome.zip" https://storage.googleapis.com/chrome-for-testing-public/$CHROME/linux64/chrome-headless-shell-linux64.zip
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/chrome.zip" https://storage.googleapis.com/chrome-for-testing-public/$CHROME/linux64/chrome-linux64.zip
           unzip -q "$RUNNER_TEMP/chrome.zip" -d ~
-      - run: echo "BROWSER=$HOME/chrome-headless-shell-linux64/chrome-headless-shell" >> "$GITHUB_ENV"
+      - run: echo "BROWSER=$HOME/chrome-linux64/chrome" >> "$GITHUB_ENV"
       - run: npm run browser -- --part=${{ matrix.part }}/16
       - uses: actions/upload-artifact@v4
         if: always()

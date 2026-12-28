@@ -239,7 +239,7 @@ A phone has no console, so the page says it itself.
 - **After that**, a notice over the view tells of a picture that cannot be drawn, of graphics that the browser has taken away, and, for 10 seconds, of furnishings that cannot be made. One failed picture does not stop the walk.
 - **`?debug` in the address** (`&debug` after other things) shows a panel in the top-left corner: how far the making has got, the first errors, where the player is, what the move stick does and what the walk is told, the graphics chip, and the browser. It is made to be screenshot.
 - **Copy debug info**, in the cog, copies all of that as text to paste, with the version, the address and the castle, the sky, the last walk (and whether it got anywhere), the last touches, the sensitivities, and which kept version the page is ([OFFLINE.md](OFFLINE.md)). Where the browser will not copy, the text is shown to be copied by hand. Nothing is sent anywhere.
-- **`node test/browser/iphone.ts [folder for screenshots, or -] [swipes]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes three to five minutes (`swipes` tries only looking round, and `sideways` only the page drawn sideways), so CI does not run it. Run it after a change to the controls or to these messages.
+- **`node test/browser/iphone.ts [folder for screenshots, or -] [swipes]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes three to five minutes (`swipes` tries only looking round, and `sideways` only the page drawn sideways), and GitHub runs only `iphone.ts - heist`, the heist's words. Run it all after a change to the controls or to these messages.
 
 ## Known limits
 
