@@ -483,7 +483,9 @@ function along({ storeys }: Guide, passage: string, at: { x: number; y: number }
   const { kind, called: own, past } = storeys.plan.passages!.find(({ id }) => id === passage)!;
   const angle = bearing(spot, facing, at);
   const slant = sideOf(angle) !== 'straight' && Math.abs(angle) < HALF_LEFT ? 'ahead ' : '';
-  return `${past ? 'The door is barred. ' : ''}${capital(GONE_ALONG[kind])} ${own} ${slant}${sideWords(angle)}`;
+  // Round a barred door: what is to be seen there is the window.
+  if (past) return `The far door is barred. Out by the window ${slant}${sideWords(angle)}, and along the ledge`;
+  return `${capital(GONE_ALONG[kind])} ${own} ${slant}${sideWords(angle)}`;
 }
 
 /**

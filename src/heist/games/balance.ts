@@ -23,7 +23,7 @@ export const balance: HeistGame = {
 };
 
 /** How near to its window, in plan, a ledge is begun along: as one comes up to it. */
-const AT_WINDOW = metres(2.2);
+const AT_WINDOW = metres(1.8);
 
 /** The ledge that a beat's way goes by, if the castle has it in stone; and where on the way one goes out to it. */
 export function ledgeOn({ ledges, plan: { passages = [] } }: Pick<DressedCastle, 'ledges' | 'plan'>, graph: NavGraph, { route: { path, stretches = [] } }: Pick<Beat, 'route'>): { ledge: CastleLedge; isBackwards: boolean; at: number } | undefined {
