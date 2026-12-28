@@ -1,7 +1,7 @@
 // The heist's third link, the lamps out (src/heist/links.ts), played in the real castle, on `vite preview` of the build, at
 // the size of a phone held sideways:
 //   node test/browser/heistDark.ts [folder for pictures, or -]
-// Castle 5 of the page's own wishes has it: a shot in one of the crew's scenes, in a room with lamps that another goes
+// Castle 9 of the page’s own wishes has it (5 did before night batch 28): a shot in one of the crew's scenes, in a room with lamps that another goes
 // through later. The room is lit as the shot begins; once that scene is done its lamps are out (snuffed.ts), and the other
 // crosses it dark. Seen from where the shot began, in the first-person view, so that nobody stands in the picture. CI does
 // not run it; it needs a global Playwright, as `heist.ts`. At night, when the castle is lit only by its lamps.
@@ -35,7 +35,7 @@ const heist = <T>(read: string) => page.evaluate((read: string) => new Function(
 const placeAt = (spot: { x: number; y: number; z: number }, yaw = 0) => page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, yaw), [spot.x, spot.y, spot.z, yaw]);
 const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
 
-await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=5&time=night&season=summer&weather=clear');
+await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=9&time=night&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 // Its shots are placed while it waits, and the link with them.
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.darks, null, { timeout: 300_000 });

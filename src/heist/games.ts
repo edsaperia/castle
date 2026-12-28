@@ -39,8 +39,10 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
   // Not on a beat that has its minigame already (Dog's push), nor in its room.
   const taken = new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : [])));
   // A room with lamps that a later beat of another goes through or into: there the shot puts out what is seen later (links.ts, the lamps out).
+  // Not in a link's own scene, which is for its door or its key.
+  const isLinks = (i: number) => ['unbar', 'key', 'pass'].includes(plan.beats[i].kind);
   const lit = new Set(dressed.lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
-  const isLitForLater = (room: string, i: number) => lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
+  const isLitForLater = (room: string, i: number) => !isLinks(i) && lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
     if (round === undefined) continue;
     const places = plan.beats.flatMap((beat, i) => (beat.round === round && !beat.game ? roomsOf(beat).map((room) => ({ beat, i, room, order: rng() })) : []))

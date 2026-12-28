@@ -38,8 +38,7 @@ const goInto = (room: string) => page.evaluate((room: string) => {
   placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
 }, room);
 
-// Seed 11: its first beat has a shot on its way (seed 17 had, before the links moved its shot to a room crossed later).
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=11&time=night&season=summer&weather=clear');
+await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=17&time=night&season=summer&weather=clear');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await until('heist.plan?.beats[0].game', 120_000);
 const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');
