@@ -5,6 +5,8 @@ import { alongLedge, findCourse, type Course } from '../../minigames/balance/pla
 import { TASKS } from '../../minigames/balance/words';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { CastleLedge } from '../../castle/ledges';
+import { ropeOf } from '../../castle/ropeway';
+import { alongRope } from '../../ropes/stringing';
 import type { NavGraph } from '../../guards/navigation';
 import { metres } from '../../scale';
 import type { Level } from '../../player/level';
@@ -48,5 +50,25 @@ export function withLedges(plan: Plan, dressed: DressedCastle, level: Level, gra
     const { x, y, z } = stretch.from;
     // Its own words say it already: the way is told by its passages.
     return { ...beat, game: { name: 'balance', round, seed, room: stretch.room, laid, isRough: true, from: { x, y: y - own.ledge.foot + (own.ledge.floor - 1) * 2, z, within: AT_WINDOW, yaw: Math.atan2(-stretch.out!.x, -stretch.out!.z) } }, target: beat.target + parOf(laid) };
+  }) };
+}
+
+/** The plan with every beat whose way goes by Bat's rope played along it, from the window that it comes to. */
+export function withRopeWalks(plan: Plan, dressed: DressedCastle, level: Level, graph: NavGraph): Plan {
+  const { ropeway } = dressed;
+  const strung = ropeway && ropeOf(ropeway, level);
+  if (!ropeway || !strung) return plan;
+  return { ...plan, beats: plan.beats.map((beat, i): Beat => {
+    const { path, stretches = [] } = beat.route;
+    const own = beat.game ? undefined : stretches.find(({ passage }) => passage === ropeway.passage.id);
+    if (!own) return beat;
+    const isBackwards = graph.cell[path[own.from]] !== ropeway.ends[0].cell;
+    const [round] = balance.harder[Math.min(beat.round ?? 1, balance.harder.length) - 1];
+    const seed = plan.seed * 31 + i;
+    const [begins, end] = isBackwards ? [strung.stands!.foot, ropeway.ends[1]] : [strung.stands!.top, ropeway.ends[0]];
+    const line = alongRope(level, strung, begins);
+    if (!line) return beat;
+    const laid: Course = { round, seed, room: end.room, stretches: [{ kind: 'rope', room: end.room, isBuilt: true, strung, ...line }] };
+    return { ...beat, game: { name: 'balance', round, seed, room: end.room, laid, isRough: true, from: { ...begins, within: AT_WINDOW, yaw: Math.atan2(-end.out[0], end.out[1]) } }, target: beat.target + parOf(laid) };
   }) };
 }

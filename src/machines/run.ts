@@ -27,6 +27,9 @@ export interface MachineRun {
   standWith(id: string, fault: Fault): void;
   /** Puts what a part has moved to so much: a clock's hands to an hour. */
   put(id: string, moved: number): void;
+  /** Takes what is on a part off it, for a scene that has it in hand: the cover of a waiter, the cheese of a spit. */
+  bare(id: string, isBare: boolean): void;
+  isBare(id: string): boolean;
   /** Strikes a bell, whoever does it: its clock, or somebody who swings from it. */
   ring(id: string): void;
   /** Seconds since it was last struck: Infinity if it never was. */
@@ -52,6 +55,7 @@ export function startMachine(machine: Machine): MachineRun {
     if (!own) throw new Error(`The ${machine.name} has no ${id}.`);
     return own;
   };
+  const bared = new Set<string>();
   const happenings: MachineHappening[] = [];
   let count = 0;
   const tell = (kind: MachineTold, part: string) => { happenings.push({ kind, part, number: ++count }); if (happenings.length > 32) happenings.shift(); };
@@ -114,6 +118,8 @@ export function startMachine(machine: Machine): MachineRun {
         if (part.ends) own.moved = part.starts ?? 0;
       }
     },
+    bare(id, isBare) { if (isBare) bared.add(of(id).part.id); else bared.delete(id); },
+    isBare: (id) => bared.has(id),
     ring(id) { of(id).rung = 0; tell('rings', id); },
     rungAgo: (id) => of(id).rung,
     tick(seconds) {

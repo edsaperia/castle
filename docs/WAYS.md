@@ -37,6 +37,10 @@ The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives th
 
 Mouse has one in 16 of 20 castles in Goosemere, 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
 
+## Bat's rope for Fox
+
+Where Bat can string a rope from window to window that saves Fox much of a walk, Fox's way goes by it: a passage called *our rope*, that is there only because of Bat's scene before it ([ROPES.md](ROPES.md), *In a heist*).
+
 ## From the ask to the words
 
 1. **The ask** (`CriticalWay.kinds`, `src/recipe/criticalRoute.ts`): the kinds a way is to have besides walking, in order. They are only a wish. `notTheirs` (`src/heist/ways.ts`) says if one is asked of somebody who does not do it (`KINDS_OF`).

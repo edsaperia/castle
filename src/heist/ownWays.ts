@@ -27,7 +27,9 @@ export function* placeOwnWays(plan: Plan, dressed: DressedCastle, level: Level, 
     // One round a barred door is played already (`games/balance.ts`).
     if (!taken.length || beat.game) continue;
     const [stretch] = taken;
-    const passage = storeys.plan.passages!.find(({ id }) => id === stretch.passage)!;
+    // Bat's rope is none of the castle's own, and is there or not by his scene before it.
+    const passage = storeys.plan.passages?.find(({ id }) => id === stretch.passage);
+    if (!passage) continue;
     const game = games.find(({ goesBy }) => goesBy === stretch.kind);
     const isForth = graph.room[beat.route.path[stretch.from]] === passage.from.room;
     const [from, to] = isForth ? [passage.from.room, passage.to.room] : [passage.to.room, passage.from.room];
