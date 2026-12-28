@@ -26,11 +26,15 @@ export interface Ropes {
   /** Takes one up again. */
   take(id: number): void;
   clear(): void;
+  /** Somebody is on one of them, here, and it gives under them; or nobody is. */
+  bend(id: number, at: Vec | undefined): void;
+  readonly bent: { readonly id: number; readonly at: Vec } | undefined;
 }
 
 export function createRopes(): Ropes {
   let all: readonly CastleRope[] = [];
   let [version, last] = [0, 0];
+  let bent: Ropes['bent'];
   return {
     get version() { return version; },
     get all() { return all; },
@@ -47,7 +51,14 @@ export function createRopes(): Ropes {
       all = kept;
       version++;
     },
+    get bent() { return bent; },
+    bend(id, at) {
+      if (!at && !bent) return;
+      bent = at && { id, at };
+      version++;
+    },
     clear() {
+      bent = undefined;
       if (all.length === 0) return;
       all = [];
       version++;

@@ -4,7 +4,7 @@
 import { createRng } from '../../rng';
 import { length, sub, type Vec } from '../../play/vec';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { BALANCE, BEGINS, CALM_FIRST, CROSSES, GRIPS, GUST, LEANS, LINGERS, PACE, SLIP, WHISKER } from './measures';
+import { BALANCE, BEGINS, CALM_FIRST, CROSSES, GRIPS, GUST, LEANS, LINGERS, ON_ROPE, PACE, ROPE, SLIP, WHISKER } from './measures';
 import type { Course, Stretch } from './place';
 
 export type BalanceKind = 'up' | 'down' | 'gust comes' | 'gust' | 'whisker' | 'stood it' | 'slipped' | 'over' | 'across';
@@ -22,6 +22,8 @@ export interface BalanceRun {
   readonly isUp: boolean;
   /** Seconds that Fox has hung from it, having slipped, if so. */
   readonly hangs: number | undefined;
+  /** The rope that it is on is swinging: to be waited for. */
+  readonly isSwinging: boolean;
   /** The side it slipped to last: -1 left, 1 right. */
   readonly fellTo: number;
   /** Which way the next gust or this one blows, how near it is, 0 to 1, and how hard it blows now, 0 to 1. */
@@ -40,7 +42,7 @@ export interface BalanceRun {
   tick(seconds: number, asked: Asked): void;
 }
 
-const beginsOn = ({ kind }: Stretch): number => (kind === 'beam' ? BEGINS : 0);
+const beginsOn = ({ kind }: Stretch): number => (kind === 'beam' ? BEGINS : kind === 'rope' ? ON_ROPE : 0);
 const longOf = ({ from, to }: Stretch) => length(sub(to, from));
 /** At an easy pace, with a gust let by now and then. */
 export const parOf = ({ stretches, round }: Course): number => {
@@ -63,6 +65,8 @@ export function startBalance(course: Course): BalanceRun {
   let hangs: number | undefined;
   let fellTo = 1;
   let crosses = 0;
+  /** How far a rope has swung aside, in shares of the most, and how fast it goes. */
+  let [swung, swings] = [0, 0];
   let [whiskers, slips, steady] = [0, 0, 1];
   const calm = () => own.calm[0] + (own.calm[1] - own.calm[0]) * rng();
   /** The gust to come, or that blows: its way, and when it begins to blow. */
@@ -132,6 +136,11 @@ export function startBalance(course: Course): BalanceRun {
       downAt = -9;
       return;
     }
+    if (stretch().kind === 'rope') {
+      const steps = isUp ? ROPE.stepped * own.rocks * Math.sin(clock * 3.1 + course.seed) : 0;
+      swings += (gust.way * blows() * ROPE.blown + steps - (2 * Math.PI / ROPE.beats) ** 2 * swung - 2 * ROPE.rests * swings) * seconds;
+      swung += swings * seconds;
+    } else [swung, swings] = [0, 0];
     if (hangs !== undefined) {
       hangs += seconds;
       [lean, moves, pace, isUp] = [0, 0, 0, false];
@@ -155,7 +164,7 @@ export function startBalance(course: Course): BalanceRun {
       // Each step rocks it, a little otherwise each time.
       const rocks = own.rocks * steady * (1 + (LEANS.hurried - 1) * hurry) * (0.6 * Math.sin(clock * 2.9 + course.seed) + 0.4 * Math.sin(clock * 4.7 + on * 3));
       const grows = own.grows * steady * (1 + (LEANS.hurried - 1) * hurry);
-      moves += (grows * lean + rocks + asked.right * LEANS.pushes + gust.way * blows() * own.gust - LEANS.damps * moves) * seconds;
+      moves += (grows * lean + rocks + asked.right * LEANS.pushes + gust.way * blows() * own.gust - ROPE.tips * swung - LEANS.damps * moves) * seconds;
       lean += moves * seconds;
       far += pace * seconds;
     } else {
@@ -201,8 +210,13 @@ export function startBalance(course: Course): BalanceRun {
     get at() {
       const { from, to } = stretch();
       const k = clamp(far / longOf(stretch()), 0, 1);
-      return { x: from.x + (to.x - from.x) * k, y: from.y, z: from.z + (to.z - from.z) * k };
+      const [x, z] = [from.x + (to.x - from.x) * k, from.z + (to.z - from.z) * k];
+      if (stretch().kind !== 'rope') return { x, y: from.y, z };
+      const [middle, long] = [4 * k * (1 - k), longOf(stretch())];
+      const aside = swung * middle * ROPE.aside;
+      return { x: x - ((to.z - from.z) / long) * aside, y: from.y + (to.y - from.y) * k - middle * ROPE.gives, z: z + ((to.x - from.x) / long) * aside };
     },
+    get isSwinging() { return Math.hypot(swung, swings / (2 * Math.PI / ROPE.beats)) > ROPE.swings; },
     get lean() { return lean; },
     get pace() { return pace; },
     get isUp() { return isUp; },

@@ -24,6 +24,10 @@ export const LINGERS = 1.1;
 export const CAMERA = { behind: metres(2.5), up: metres(1.75), pitch: -0.36, aside: metres(0.9), overBeam: metres(0.7) } as const;
 /** A beam is so wide and thick, and a ledge so deep. */
 export const BEAM = { wide: metres(0.26), thick: metres(0.3) } as const;
+/** A rope swings from side to side, once in so long, and comes to rest at such a rate; a gust and Fox's steps set it going, and it takes the feet from under whoever is up. It gives by so much in its middle, and goes so far aside. */
+export const ROPE = { beats: 1.9, rests: 0.75, blown: 9, stepped: 1.1, tips: 3.2, gives: metres(0.22), aside: metres(0.2), swings: 0.35 } as const;
+/** On a rope Fox begins past its hook. */
+export const ON_ROPE = metres(0.5);
 export { LEDGE } from '../../castle/ledges';
 
 export interface BalanceRound {

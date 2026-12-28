@@ -204,6 +204,8 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 - A small lantern stands at the end of each.
 - It is over at four times its par.
 
+**Along a rope** (Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up"): the same, on a level rope that Bat has pulled tight ([ROPES.md](ROPES.md)), with one thing more. **The rope swings:** a gust sets it going, crouched or not, and it takes some 2 s to hang still again; whoever gets up before that is tipped by it. So after a gust one waits for the rope, or goes at once and leans with it. It gives under Fox by 22 cm in its middle, and is drawn so (`castle.ropes.bend`). To try it: `?minigame=balance&rope&round=1&seed=8`, which leaves the longest rope there is a place for, from a walk on the walls, where Bat has left none. Of castles 1 to 20 all but one (16) have a place. **No heist has it yet:** that needs a scene of Bat's before it which leaves the rope.
+
 | Round | Calm between two gusts | A gust pushes | A lean grows | Steps rock it |
 |---|---|---|---|---|
 | 1 | 4.4 to 5.6 s | 4.2 | 2 | 1 |

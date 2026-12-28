@@ -10,14 +10,17 @@ import { fits } from '../../play/body';
 import { castIn } from '../../play/bolts';
 import { length, sub, type Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
+import type { NavGraph } from '../../guards/navigation';
 import { createRng } from '../../rng';
+import { alongRope, ropeAcross, type Strung } from '../../ropes/stringing';
+import { lieOf, type CastleRope } from '../../ropes/ropes';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { hungIn, type Hung } from '../drop/seat';
-import { LEDGE } from './measures';
+import { CAMERA, LEDGE } from './measures';
 
 export interface Stretch {
-  readonly kind: 'beam' | 'ledge';
+  readonly kind: 'beam' | 'ledge' | 'rope';
   readonly room: string;
   readonly from: Vec;
   readonly to: Vec;
@@ -27,6 +30,8 @@ export interface Stretch {
   readonly drop: number;
   /** It is the castle's own, in stone: nothing of it is drawn for the game but what one goes to. */
   readonly isBuilt?: true;
+  /** The castle's rope that it is, by its number. */
+  readonly rope?: number;
   /** The floor that Fox comes down on at its far end. */
   readonly lands: Vec;
 }
@@ -141,6 +146,59 @@ export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly Cast
     if (best) ledges.push(best.ledge);
   }
   return ledges;
+}
+
+/** A rope that somebody has pulled tight across a drop (`src/ropes/stringing.ts`), from the end nearest to where one stands. */
+export function alongStrung(rope: CastleRope, level: Pick<Level, 'surfaceBelow'>, from: Vec): Stretch | undefined {
+  const line = lieOf(rope) === 'level' ? alongRope(level, rope, from) : undefined;
+  return line && { kind: 'rope', room: '', isBuilt: true, rope: rope.id, ...line };
+}
+
+const LOOKS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
+/** So far at most from a place on a wall-walk to its edge, and that far a battlement stands over it. */
+const EDGE = { reach: metres(2.8), high: metres(1.5), drop: metres(3) } as const;
+
+/** Where a rope could be pulled level across a drop, from the walks on the walls and the tops of towers: the longest first. */
+export function* ropesIn(graph: NavGraph, level: Level): Generator<void, Strung[]> {
+  const found: Strung[] = [];
+  const cast = castIn(level);
+  for (const [id, kind] of graph.roomKind.entries()) {
+    if (graph.kind[id] !== 'cell' || (kind !== 'wallWalk' && kind !== 'bridge')) continue;
+    yield;
+    const stand = { x: graph.x[id], y: graph.height[id], z: -graph.y[id] };
+    if (!Number.isFinite(stand.y) || !fits(level, stand)) continue;
+    for (const angle of LOOKS) {
+      const way = { x: Math.cos(angle), y: 0, z: Math.sin(angle) };
+      const near = edgeFrom(level, stand, way);
+      const rope = near && ropeAcross(level, stand, near, way);
+      if (rope && lieOf(rope) === 'level' && isSeenAlong(cast, rope)) found.push(rope);
+    }
+  }
+  const long = ({ ends: [a, b] }: Strung) => length(sub(a.at, b.at));
+  return found.sort((a, b) => long(b) - long(a));
+}
+
+/** Whether nothing stands between Fox and the picture's eye, behind and over it, all along from its higher end. */
+function isSeenAlong(cast: ReturnType<typeof castIn>, { ends: [{ at: from }, { at: to }] }: Strung): boolean {
+  const [dx, dz] = [to.x - from.x, to.z - from.z];
+  const long = Math.hypot(dx, dz);
+  const [x, z] = [dx / long, dz / long];
+  const back = { x: -x * CAMERA.behind - z * CAMERA.overBeam, y: CAMERA.up - metres(1), z: -z * CAMERA.behind + x * CAMERA.overBeam };
+  const far = length(back);
+  return [0.08, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95].every((k) => !cast({ x: from.x + dx * k, y: from.y + (to.y - from.y) * k + metres(1), z: from.z + dz * k }, { x: back.x / far, y: back.y / far, z: back.z / far }, far + metres(0.3)));
+}
+
+/** The last thing before a drop that a rope can lie over, on a way from where one stands: the floor's edge, or a battlement on it. */
+function edgeFrom(level: Level, stand: Vec, way: Vec): Vec | undefined {
+  let last: Vec | undefined;
+  for (let far = metres(0.3); far <= EDGE.reach; far += metres(0.2)) {
+    const [x, z] = [stand.x + way.x * far, stand.z + way.z * far];
+    const top = level.surfaceBelow(x, z, stand.y + EDGE.high, stand.y - EDGE.drop);
+    if (top === undefined) return last;
+    if (top < stand.y - metres(0.4)) return undefined;
+    last = { x, y: top + metres(0.08), z };
+  }
+  return undefined;
 }
 
 /** One of the castle's own ledges (`src/castle/ledges.ts`), from either end. */

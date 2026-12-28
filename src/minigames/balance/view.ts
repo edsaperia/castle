@@ -54,7 +54,7 @@ export function createBalanceView({ group, carried }: MinigameStage, course: Cou
     }
     // Where it goes to, to be seen from its beginning: a small lantern standing at its end.
     const end = add(new THREE.Group(), piece);
-    end.position.set(0, metres(0.17), long / 2 - metres(0.12));
+    end.position.set(0, to.y - from.y + metres(0.17), long / 2 - metres(0.12));
     add(new THREE.Mesh(keep(lanternFrame(metres(0.1))), iron), end);
     add(new THREE.Mesh(keep(lanternGlass(metres(0.1))), glow), end);
   }
