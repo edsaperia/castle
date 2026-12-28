@@ -13,6 +13,7 @@ export function withShutWays(level: Level, shut: Iterable<ShutWay>): Level {
   const inWay = ({ at: [ax, ay], out: [ox, oy] }: ShutWay, x: number, z: number): [number, number] => { const [dx, dy] = [x - ax, -z - ay]; return [dx * oy - dy * ox, dx * ox + dy * oy]; };
   return {
     ...(level.pieces && { pieces: level.pieces }),
+    ...(level.pastLeaves && { pastLeaves: withShutWays(level.pastLeaves, shut) }),
     changing() {
       const below = level.changing ? level.changing() : [];
       return below && [...below, ...shut];

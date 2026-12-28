@@ -1,6 +1,8 @@
 // A scripted walk along the ways of heists, which measures, picture by picture, what the third-person camera shows: how
 // far down it looks, how much of what is straight ahead it hides, and how fast it turns and slides (#201). Plain numbers,
 // for the tests and for the figures in the pull request.
+import { leavesBetween } from '../../src/castle/seeThrough';
+import { spiralUnder } from '../../src/player/winding';
 import type { NavGraph } from '../../src/guards/navigation';
 import type { FollowCamera, FollowView } from '../../src/player/followCamera';
 import type { Level } from '../../src/player/level';
@@ -17,8 +19,8 @@ const BODY = { radius: 0.125, height: 0.875 };
 /** What is straight ahead: a patch 0.8 m square, 4 m before the eye at its height, tried at 5 by 5 points. */
 const AHEAD = { distance: 2, half: 0.2, points: 5 };
 /** The picture: 60° high, and as wide as a phone held sideways (844 by 390). */
-const HALF_HIGH = Math.PI / 6;
-const HALF_WIDE = Math.atan(Math.tan(HALF_HIGH) * (844 / 390));
+export const HALF_HIGH = Math.PI / 6;
+export const HALF_WIDE = Math.atan(Math.tan(HALF_HIGH) * (844 / 390));
 /** Under a roof: something within 14 m overhead, as the camera itself reckons it. */
 const ROOF = 7;
 
@@ -35,6 +37,8 @@ export interface Picture {
   /** Metres the camera is to the right of the player's line, and whether this is under a roof. */
   readonly aside: number;
   readonly isRoofed: boolean;
+  /** Whether the player is on the way down a stair, or anywhere on a spiral one, where it may look further down. */
+  readonly isDownhill?: boolean;
   /** Whether a wall is close behind: under a roof, with less than 1.9 m clear on the usual line out behind the shoulder. */
   readonly isTight: boolean;
   /** The camera's own place, if it says, and how much of the animal it draws. */
@@ -56,19 +60,29 @@ export function pointsOf(graph: NavGraph, path: readonly number[], level: Level)
 }
 
 /** Whether the line from one place to another meets nothing in the level, short of the end by a hair. */
-function isClear(level: Level, from: readonly number[], to: readonly number[]): boolean {
+export function isClear(level: Level, from: readonly number[], to: readonly number[]): boolean {
   const [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
   const length = Math.hypot(dx, dy, dz);
   if (length < 1e-6) return true;
   return level.cast!(from[0], from[1], from[2], dx / length, dy / length, dz / length, length - 0.01) === undefined;
 }
 
+/** Whether nothing is in the way from the camera to a point but door leaves that are not drawn, being between it and the player. */
+export function isSeenPast(level: Level, from: readonly number[], to: readonly number[], eye: readonly number[]): boolean {
+  if (isClear(level, from, to)) return true;
+  if (!level.pastLeaves || !isClear(level.pastLeaves, from, to)) return false;
+  const at = ([x, y, z]: readonly number[]) => ({ x, y, z });
+  const gone = new Set(leavesBetween(level, at(from), at(eye)));
+  // Whatever leaf the line goes through is one of those.
+  return leavesBetween(level, at(from), at(to)).every((leaf) => gone.has(leaf));
+}
+
 /** Whether the line from `from` to `to` passes through the animal standing with its feet at `feet`. */
-function throughBody(from: readonly number[], to: readonly number[], feet: readonly number[]): boolean {
+export function bodyHides(from: readonly number[], to: readonly number[], feet: readonly number[], radius = BODY.radius): boolean {
   for (let k = 1; k < 24; k++) {
     const t = k / 24;
     const [x, y, z] = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
-    if (y >= feet[1] && y <= feet[1] + BODY.height && Math.hypot(x - feet[0], z - feet[2]) <= BODY.radius) return true;
+    if (y >= feet[1] && y <= feet[1] + BODY.height && Math.hypot(x - feet[0], z - feet[2]) <= radius) return true;
   }
   return false;
 }
@@ -101,8 +115,8 @@ export function measure(level: Level, eye: { x: number; y: number; z: number; ya
       const side = to[0] * lookRight[0] + to[1] * lookRight[1] + to[2] * lookRight[2];
       const up = to[0] * lookUp[0] + to[1] * lookUp[1] + to[2] * lookUp[2];
       if (along <= 0 || Math.abs(Math.atan2(side, along)) > HALF_WIDE || Math.abs(Math.atan2(up, along)) > HALF_HIGH) [hidden, why[0]] = [hidden + 1, why[0] + 1];
-      else if (!isClear(level, camera, point)) [hidden, why[1]] = [hidden + 1, why[1] + 1];
-      else if (body > 0 && throughBody(camera, point, feet)) [hidden, why[2]] = [hidden + body, why[2] + body];
+      else if (!isSeenPast(level, camera, point, reach)) [hidden, why[1]] = [hidden + 1, why[1] + 1];
+      else if (body > 0 && bodyHides(camera, point, feet)) [hidden, why[2]] = [hidden + body, why[2] + body];
     }
   }
   const pivot = [eye.x, eye.y, eye.z];
@@ -125,6 +139,8 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
   if (points.length < 2) return pictures;
   let [x, y, z] = points[0];
   let yaw = Math.atan2(-(points[1][0] - x), -(points[1][2] - z));
+  /** The feet's height, and a metre before: going down more than 20 cm in it is down a stair. */
+  const heights: number[] = [];
   let before: { look: number; pitch: number; ox: number; oy: number; oz: number; yaw: number } | undefined;
   for (let k = 1; k < points.length; k++) {
     const [tx, ty, tz] = points[k];
@@ -140,6 +156,8 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
       const eye = { x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 };
       const seen = camera.follow(eye, TICK);
       const shown = measure(level, eye, seen);
+      heights.push(y);
+      const isDownhill = heights.slice(-Math.round(2 / PACE / TICK)).some((one) => one - y > 0.1) || spiralUnder(level, { x, y, z }) !== undefined;
       const now = { look: seen.yaw, pitch: seen.pitch, ox: seen.x - x, oy: seen.y - eye.y, oz: seen.z - z, yaw };
       const turned = before ? Math.hypot(Math.atan2(Math.sin(now.look - before.look - (now.yaw - before.yaw)), Math.cos(now.look - before.look - (now.yaw - before.yaw))), now.pitch - before.pitch) : 0;
       // The slide about the player: how its offset moves, less what the player's own turning swings it by.
@@ -150,7 +168,7 @@ export function walkWay(level: Level, points: readonly (readonly [number, number
         const [sx, sz] = [before.ox * c + before.oz * s, -before.ox * s + before.oz * c];
         slide = (Math.hypot(now.ox - sx, now.oy - before.oy, now.oz - sz) * 2) / TICK;
       }
-      pictures.push({ ...shown, turn: (turned * 180) / Math.PI / TICK, slide, at: [x, y, z, yaw], place: seen.place, body: seen.body });
+      pictures.push({ ...shown, isDownhill, turn: (turned * 180) / Math.PI / TICK, slide, at: [x, y, z, yaw], place: seen.place, body: seen.body });
       before = now;
     }
   }
@@ -165,6 +183,8 @@ export interface Figures {
   /** Under a roof, a wall close behind: pictures more than 25° down, and the most; the mean share of ahead hidden, and pictures with more than half of it hidden. */
   steep: number;
   steepest: number;
+  /** And the most down a stair. */
+  steepestDownhill: number;
   meanHidden: number;
   /** Of it: off the picture, behind stone, behind the animal. */
   hiddenBy: [number, number, number];
@@ -178,6 +198,8 @@ export interface Figures {
   slideMost: number;
   /** Pictures in which it jumps: moves more than 17 cm about the player in one picture (10 m/s). */
   jumps: number;
+  /** And those in which it moves more than half a metre. */
+  farJumps: number;
   swaps: number;
 }
 
@@ -201,8 +223,9 @@ export function figuresOf(walks: readonly Picture[][]): Figures {
     pictures: all.length,
     roofed: roofed.length,
     tight: tight.length,
-    steep: tight.filter(({ down }) => down > 25).length,
-    steepest: most(tight.map(({ down }) => down)),
+    steep: tight.filter(({ down, isDownhill }) => down > 25 && !isDownhill).length,
+    steepest: most(tight.filter(({ isDownhill }) => !isDownhill).map(({ down }) => down)),
+    steepestDownhill: most(tight.map(({ down }) => down)),
     meanHidden: tight.reduce((sum, { hidden }) => sum + hidden, 0) / Math.max(1, tight.length),
     hiddenBy: [0, 1, 2].map((k) => tight.reduce((sum, { why }) => sum + why[k], 0) / Math.max(1, tight.length)) as [number, number, number],
     mostlyHidden: tight.filter(({ hidden }) => hidden > 0.5).length,
@@ -212,6 +235,7 @@ export function figuresOf(walks: readonly Picture[][]): Figures {
     slide99: percentile(all.map(({ slide }) => slide), 0.99),
     slideMost: most(all.map(({ slide }) => slide)),
     jumps: all.filter(({ slide }) => slide > 10).length,
+    farJumps: all.filter(({ slide }) => slide > 30).length,
     swaps,
   };
 }
