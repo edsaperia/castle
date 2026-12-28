@@ -29,13 +29,13 @@ export const walls: HeistGame = {
       const { walls: inside = [], from: { floor } } = along.passage;
       const holes = dressed.mouseholes.holes.filter((hole) => hole.floor === floor && [along.from, along.to].includes(hole.room) && [inside[0], inside.at(-1)].includes(hole.wall));
       const own = yield* findMaze({ dressed: { ...dressed, mouseholes: { ...dressed.mouseholes, holes } }, level }, [along.from], [along.to], round, seed, things);
-      return own && { par: parFor(own), ...(own.glimpse && { isWorthMore: true }), task: 'Go through the walls, as Fox told it.', laid: { ...own, hasDog } };
+      return own && { par: parFor(own), ...(own.glimpse && { isWorthMore: true }), task: 'Go through the walls, as it was told.', laid: { ...own, hasDog } };
     }
     // Out further on along her way, so that it is a way and not a detour.
     const rooms = beat.route.path.map((node) => graph.room[node]);
     const onward = [...new Set(rooms.slice(rooms.lastIndexOf(room) + 1))];
     if (!onward.length) return undefined;
     const maze = yield* findMaze({ dressed, level }, [room], onward, round, seed, things);
-    return maze && { par: parFor(maze), ...(maze.glimpse && { isWorthMore: true }), task: 'Go through the walls, as Fox told it.', laid: { ...maze, hasDog } };
+    return maze && { par: parFor(maze), ...(maze.glimpse && { isWorthMore: true }), task: 'Go through the walls, as it was told.', laid: { ...maze, hasDog } };
   },
 };

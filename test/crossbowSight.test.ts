@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { settle } from '../src/castle/wish';
-import { puttingTogether } from '../src/minigames/fit/crossbow/onPage';
+import { MOUSE as STANDS, puttingTogether } from '../src/minigames/fit/crossbow/onPage';
+import { TRAY } from '../src/minigames/fit/measures';
 import { CROSSBOW_PIECES } from '../src/minigames/fit/crossbow/puzzle';
 import { findLongShotRoof, type LongShotRoof } from '../src/minigames/fit/crossbow/roof';
 import { luteInPicture, metresPerHand } from '../src/minigames/fit/crossbow/view';
@@ -76,6 +77,18 @@ describe.each([1, 2, 3, 4, 5, 6])('Mouse at the long shot on Bearbridge %i, as t
       const hidden = points.filter((place) => isHidden(eye, place, feet)).length;
       expect(hidden, CROSSBOW_PIECES[i]).toBeLessThanOrEqual(1);
     });
+  });
+
+  it('hides nothing a piece can lie on, wherever she goes along the foot of the cloth (#382)', () => {
+    const eye = together.camera(0);
+    const { at, right, away } = roof.place;
+    const feetAt = (aside: number): V => ({ x: at.x - away.x * STANDS.back + right.x * aside, y: at.y, z: at.z - away.z * STANDS.back + right.z * aside });
+    // Where she stands at rest is where these are worked from.
+    expect(Math.hypot(feetAt(0).x - together.body.x, feetAt(0).z - together.body.z)).toBeLessThan(1e-9);
+    // The cloth from side to side, from the foot of the tray to its top, every tenth of a hand, a little over it.
+    const places: V[] = [];
+    for (let x = -TRAY.to; x <= TRAY.to + 1e-9; x += 0.1) for (let y = TRAY.low; y <= TRAY.high + 1e-9; y += 0.1) places.push(onCloth(x, y, metres(0.05)));
+    for (const aside of [-STANDS.most, 0, STANDS.most]) expect(places.filter((place) => isHidden(eye, place, feetAt(aside))).length, `${aside}`).toBe(0);
   });
 
   it('hides no more than a quarter of the lute, at the start and while Dog winds it', () => {

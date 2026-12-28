@@ -33,10 +33,10 @@ export function saysNow(run: PushRun, hasGrille = false): string | undefined {
   if (just('nothing to hold')) return 'Nothing to hold here: stand beside a crate.';
   if (help) return 'Follow the paw prints: they show the next move.';
   if (just('blocked')) {
-    if (run.blocked === 'pull') return 'No room behind Dog to pull it.';
+    if (run.blocked === 'pull') return 'No room behind our dog to pull it.';
     if (run.blocked === 'crate') return holding ? 'It won’t go: something is behind it.' : 'It won’t go: something is behind it. Tap to take hold, then back away to pull.';
-    if (run.blocked === 'barrel') return 'Barrels: too heavy for Dog to shift. Find a way round.';
-    return 'Stone: Dog can’t go that way.';
+    if (run.blocked === 'barrel') return 'Barrels: too heavy for our dog to shift. Find a way round.';
+    return 'Stone: the dog can’t go that way.';
   }
   if (holding) return 'Holding on: back away to pull, or push on.';
   const pushed = happenings.some(({ kind }) => kind === 'push' || kind === 'pull');

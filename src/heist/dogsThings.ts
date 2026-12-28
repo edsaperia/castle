@@ -37,7 +37,7 @@ export function dogsThingsAt(work: DogsWork, floors: readonly number[], yaw: num
 /** The ways they shut: each thing, square to the board, and the grille while it is down. */
 export function dogsShutWays(things: DogsThings): ShutWay[] {
   const [c, s] = [Math.cos(things.yaw), Math.sin(things.yaw)];
-  const ways: ShutWay[] = [...things.crates, ...things.sacks].map(({ x, y, z }) => ({ at: [x, -z, y], out: [-s, c], half: THING.wide / 2, high: THING.high, thick: THING.wide }));
+  const ways: ShutWay[] = [...things.crates, ...things.sacks].map(({ x, y, z }) => ({ at: [x, -z, y], out: [-s, c], half: THING.wide / 2, high: THING.high, thick: THING.wide, wants: 'dog', stuff: 'wood' }));
   const { grille } = things;
   if (grille && !grille.isUp) {
     ways.push({ at: [grille.at.x, -grille.at.z, grille.at.y], out: [-Math.sin(grille.yaw), Math.cos(grille.yaw)], half: grille.way.width / 2, high: grille.way.top, thick: GRILLE_THICK });
