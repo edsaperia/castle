@@ -2,8 +2,8 @@
 // Plain numbers; `src/props/clatter.ts` has their shapes by the same names.
 import { metres } from '../scale';
 
-export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans';
-export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid';
+export type FallKind = 'vase' | 'armour' | 'candlestick' | 'pans' | 'flowers' | 'statue';
+export type PieceShape = 'pedestal' | 'vase' | 'shard' | 'vase lid' | 'armour base' | 'greave' | 'breastplate' | 'arm' | 'helmet' | 'shield' | 'tall candlestick' | 'candle' | 'flame' | 'stool' | 'pan' | 'pot' | 'lid' | 'flower pot' | 'pot shard' | 'plant' | 'earth' | 'petal' | 'plinth' | 'statue' | 'statue head';
 
 export interface Piece {
   readonly shape: PieceShape;
@@ -16,6 +16,8 @@ export interface Piece {
   readonly leaves: number;
   /** How it goes: as heavy as it falls, or `rolls` on along the floor, or `rings` down flat like a dropped coin. `breaks` is into shards. */
   readonly goes?: 'rolls' | 'rings' | 'breaks';
+  /** What it breaks into, if not a vase's shards. */
+  readonly into?: PieceShape;
   /** Half its thickness as it lies: its middle is so far over the floor then. */
   readonly lies: number;
   /** Which way up it lies: on its side, or as it stood. */
@@ -67,5 +69,18 @@ export const FALLS: Readonly<Record<FallKind, FallShape>> = {
       piece('pot', 0, 0.62, 0, 0.75, 0.15), piece('pan', 0, 0.82, 0, 0.55, 0.05, 'flat'), piece('pan', 0.01, 0.92, 0, 0.36, 0.05, 'flat', { turn: 2.1 }), piece('pot', 0, 1.05, 0, 0.2, 0.13),
       piece('pan', 0, 1.2, 0, 0.12, 0.05, 'flat', { turn: 4 }), piece('lid', 0, 1.29, 0, 0.05, 0.02, 'flat', { goes: 'rings' }),
     ],
+  },
+  // Under the sky, with what the castle grows on its walls (src/props/clatter.ts). The pot breaks, its earth is left in a heap, and petals are strewn.
+  flowers: {
+    radius: m(0.23), height: m(0.95), called: 'a pot of flowers', carries: m(12),
+    pieces: [
+      piece('flower pot', 0, 0.21, 0, 0.3, 0.2, 'side', { goes: 'breaks', into: 'pot shard' }), piece('earth', 0, 0.33, 0, 0.34, 0.05, 'flat'), piece('plant', 0, 0.42, 0, 0.32, 0.17),
+      ...[0, 1, 2, 3, 4].map((k) => piece('petal', 0.13 * Math.cos(k * 2.4), 0.7 + 0.02 * k, 0.13 * Math.sin(k * 2.4), 0.06 + 0.05 * k, 0.012, 'flat', { turn: k })),
+    ],
+  },
+  // A small one of the garden's own. Its head goes on by itself.
+  statue: {
+    radius: m(0.29), height: m(1.4), called: 'a statue', carries: m(16),
+    pieces: [piece('plinth', 0, 0.26, 0, 0.75, 0.17), piece('statue', 0, 0.96, 0, 0.55, 0.12), piece('statue head', 0, 1.33, 0, 0.32, 0.07, 'side', { goes: 'rolls' })],
   },
 };
