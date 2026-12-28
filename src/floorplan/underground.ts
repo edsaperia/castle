@@ -2,6 +2,7 @@
 // floors below, a stretch of a route that goes down and up again, halls whose floors are sunk, and light wells. The rooms
 // over the ground stay as they are, but for a corner of a chamber that a stair down takes. Each part has one stair of its
 // own, so that no new way round is made (docs/UNDERGROUND.md).
+import { onFoot } from './onFoot';
 import { planCellsOf, type PlanCell } from '../architecture/planCells';
 import type { Point } from '../grid/grid';
 import { createRng, type Rng } from '../rng';
@@ -157,7 +158,13 @@ class Digger {
     }));
     const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
     const [open, behind] = [true, false].map((isOpen) => inside.filter((shaft) => this.isComeTo(by, shaft, busy) === isOpen));
-    const shafts = [...open, ...beside, ...behind];
+    // Nor where nobody comes: a chamber can lie behind the top room, with no other way to it from the gate, or a small court be
+    // full of the steps up its wall.
+    const { plan } = this;
+    const walk = onFoot(plan);
+    const cellsOf = (kind: RoomKind) => plan.rooms.filter((room) => room.kind === kind).flatMap(({ id }) => walk.cellsOf(id));
+    const come = walk.far(cellsOf('gateHall'), new Set([...cellsOf('topRoom'), ...plan.walkways.filter(({ kind }) => kind === 'outsideStair').flatMap(({ sides }) => sides.map(({ cell }) => `1 ${cell}`))]));
+    const shafts = [...open, ...beside, ...behind].filter(({ before }) => come.has(`1 ${before}`));
     this.sinksIn = by.id;
     for (const shaft of shafts) {
       const taken = [shaft.head, shaft.foot];

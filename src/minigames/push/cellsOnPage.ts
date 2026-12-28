@@ -75,7 +75,7 @@ const RISE = 1.2;
 const DOWN_AGAIN = 0.9;
 /** What is in sight is worked out from so high over a floor, as from an eye; and the cells round the board so far past it are darkened, in grid units. */
 const SIGHT_HIGH = metres(1.5);
-const BESIDE = 8;
+export const BESIDE = 8;
 const LID_SHARE = 0.6;
 
 
