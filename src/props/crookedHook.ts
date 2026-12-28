@@ -4,12 +4,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
+import { CROWN_HUNG } from '../minigames/paw/measures';
 import { metres } from '../scale';
 import { crown } from './crown';
 import { bar, box, Parts } from './parts';
-
-/** The crown as it hangs, by the ring over its cross; its middle is so far behind the wire, which it hides none of. */
-export const CROWN_HUNG = { diameter: metres(0.26), height: metres(0.24), link: metres(0.012), behind: metres(0.15) } as const;
 
 /** The chair's back: its posts to either side of the sitter, how high, and how far out from the wall. */
 export const CHAIR = { aside: metres(0.27), high: metres(1.06), out: metres(0.96) } as const;

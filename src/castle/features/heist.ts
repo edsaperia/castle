@@ -101,7 +101,7 @@ export const heist = feature({
         const play = heistInPlay(dressed);
         // The crown's would be all there is to see while it is lifted off its hook.
         // It goes with the thing into the paws that lift it, and out as they put it away.
-        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
+        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isHung: kind === 'Crown' && dressed.crown[3] === 'hung' && !carried, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
