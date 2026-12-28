@@ -13,7 +13,7 @@ import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
 import { keptClear, onlyPurposes, squaresToClear, walksOf } from './askedRooms';
-import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type PlacedFurniture, type Purpose } from './chambers';
+import { furnishRoom, LOWEST_BEDCHAMBER, purposeOf, RoomFloor, tasteOf, THROUGH_INSTEAD, type OpenWall, type RoomOrder, type PlacedFurniture, type Purpose } from './chambers';
 import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
@@ -22,6 +22,7 @@ import { overlaps, type Footprint } from './footprint';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
 import { hasClock } from './clockFace';
+import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
@@ -554,6 +555,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return door ? [(door.edge[0][0] + door.edge[1][0]) / 2, (door.edge[0][1] + door.edge[1][1]) / 2] : undefined;
   }
 
+  /** Where the hearth of a great spit stands in its kitchen. */
+  function greatHearthIn({ id }: Room): RoomOrder['greatHearth'] {
+    const walls = spitWallsOf(storeys);
+    if (walls?.kitchen.id !== id) return undefined;
+    const { cell, side, middle, inwards } = walls.hearth;
+    return { at: middle, facing: Math.atan2(inwards[1], inwards[0]), wall: `${cell} ${side}` };
+  }
+
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
   function furnishChamber(room: Room, asked?: Purpose): Purpose | undefined {
     // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
@@ -574,7 +583,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const isAsked = room.purpose !== undefined;
     // What only one room is to be gives way to a parlour.
     for (purpose of isAsked ? choices : [...new Set(choices.map((one) => (isFree(one) ? one : 'parlour')))]) {
-      const furnished = () => furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: isToBeClear || purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, cellDoors: purpose === 'dungeon' && isSprungByBat(plan.recipe) && plan.dungeon ? airyDoors(plan.dungeon, storeys).map((i): Point => { const [a, b] = plan.dungeon!.cells[i].edge; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }) : undefined, chance: own });
+      const furnished = () => furnishRoom({ floor, walls: open, purpose, isByCourt: !!workRooms.get(room.id)?.isByCourt, taste, tallest, room: store, sorts: room.floor < 1 ? SORTS_BELOW : undefined, isLit: hasLamp, as: { isAsked, hasClock: hasClock(plan.recipe), hasNoFourPoster: !isAsked && only.has('best bedchamber') }, door: isToBeClear || purpose === 'bell tower' || purpose === 'cloister' ? doorOf(room) : undefined, cellDoors: purpose === 'dungeon' && isSprungByBat(plan.recipe) && plan.dungeon ? airyDoors(plan.dungeon, storeys).map((i): Point => { const [a, b] = plan.dungeon!.cells[i].edge; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }) : undefined, greatHearth: greatHearthIn(room), chance: own });
       placed = furnished();
       // With no space for its desk and a bookshelf in the end that is left for them, nobody would know the study for one: it is furnished as any other.
       if (isToBeClear && purpose === 'study' && !['Desk', 'Bookshelf'].every((kind) => placed.some((one) => one.kind === kind))) {

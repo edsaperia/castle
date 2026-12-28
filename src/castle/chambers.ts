@@ -16,7 +16,8 @@ import type { Timber } from '../props/furnitureWork';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import { FIREPLACE_BLOCK, type Lamp } from './lamps';
 import { lanesOf } from './lanes';
-import { millWorksIn } from './machines/millPlace';
+import { handWorksIn, millWorksIn } from './machines/millPlace';
+import { spitBodiesIn } from './machines/spitPlace';
 import { COLUMN, HALF_WALL, PIER } from './measures';
 import type { Side, Storeys } from './storeys';
 
@@ -148,8 +149,9 @@ export class RoomFloor {
     this.kept.push(...doorways, ...necks, ...between);
     this.posts = [...posts.values()];
     this.bodies.push(...leaves);
-    const works = millWorksIn(storeys, room.id);
-    if (works) this.bodies.push({ at: works.at, run: works.inwards, long: works.along, wide: works.aside });
+    this.bodies.push(...spitBodiesIn(storeys, room.id));
+    this.kept.push(...spitBodiesIn(storeys, room.id, true));
+    for (const works of [millWorksIn(storeys, room.id), handWorksIn(storeys, room.id)]) if (works) this.bodies.push({ at: works.at, run: works.inwards, long: works.along, wide: works.aside });
     for (const { kind, room: own, at: [x, y], facing } of lamps) {
       if (own !== room.id) continue;
       if (kind === 'Fireplace') {
@@ -516,6 +518,8 @@ export interface RoomOrder {
   door?: Point;
   /** For a jail that Bat springs somebody from: the middles of the doors with the most air before them. Its keys hang in sight of one, for him to have both on the wing (src/minigames/snatch/). */
   cellDoors?: readonly Point[];
+  /** For the kitchen of a great spit: where its hearth stands, which has been kept clear for it. */
+  greatHearth?: { at: Point; facing: number; wall: string };
   /** The room's own choices. */
   chance(name: string): number;
 }
@@ -526,7 +530,7 @@ const OFF_WALL = 0.4;
 const SHORT_FLIGHT = 2.4;
 
 /** Furnishes a room for its purpose: each piece where it fits, the first in the middle of a wall and the rest by its corners. */
-export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, chance }: RoomOrder): PlacedFurniture[] {
+export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, room, sorts, isLit, as, door, cellDoors, greatHearth, chance }: RoomOrder): PlacedFurniture[] {
   const placed: PlacedFurniture[] = [];
   const ordered = [...walls].sort((a, b) => chance(`wall ${a.name}`) - chance(`wall ${b.name}`));
   const farFrom = ([x, y]: Point) => ({ side: { from, to } }: OpenWall) => Math.hypot((from[0] + to[0]) / 2 - x, (from[1] + to[1]) / 2 - y);
@@ -557,7 +561,11 @@ export function furnishRoom({ floor, walls, purpose, isByCourt, taste, tallest, 
       }
       return false;
     }
-    const design = kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : taste.designOf(kind, room, index);
+    if (kind === 'Kitchen hearth' && greatHearth) {
+      const [{ width, depth, height }] = sizesOf(kind, 'Great spit');
+      return !!placed.push({ kind, design: 'Great spit', width, depth, height, ...greatHearth });
+    }
+    const design = kind === 'Kitchen hearth' ? 'Spit and cauldron' : kind === 'Console table' && !isLit ? 'Candlesticks' : kind === 'Dresser' && purpose === 'kitchen' ? 'With plates' : taste.designOf(kind, room, index);
     for (const size of sizesOf(kind, design)) {
       const { width, depth, height } = size;
       if (height > tallest) continue;

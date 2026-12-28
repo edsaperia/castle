@@ -261,10 +261,10 @@ describe('the heist of a castle with a great kitchen', () => {
     expect(asked).toBeGreaterThan(5);
   });
 
-  // In the first the hall's table can't be reached, and in the second a way goes along every row of it and it has none.
-  describe.each([1, 8])('whose hall has no place for the salt cellar: seed %i', (seed) => {
+  // In the first the hall's table can't be reached (with the dumb waiter in the hall it can), and in the others a way goes along every row of it and it has none.
+  describe.each([[1, 'none'], [7, 'spit'], [8, 'spit']] as const)('whose hall has no place for the salt cellar: seed %i, machine %s', (seed, machine) => {
     let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
-    beforeAll(() => { dressed = dressCastle(heistPlan('mousehold', seed)); });
+    beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('mousehold')!.recipe, machine }, seed), seed, true).plan); });
     beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
     beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
     beforeAll(() => { told = planFromAnswer(dressed, graph, level)!; });

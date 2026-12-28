@@ -49,6 +49,10 @@ export const IN_THE_DARK = 'It’s dark in there. He’ll hardly see past his no
 const NABBED = 1.5;
 export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? NAMES[who] : 'One of us'} has`} been nabbed.`;
 
+/** Of one who has something to do there: his dinner, or the lack of it. */
+export const DINNER = { hungry: 'He’s waiting for his dinner. It’s late.', fed: 'He has his dinner. Slip by behind him.' } as const;
+const DINNER_FOR = 9;
+
 /** Of the castle's clock: that it is about to strike, for so long before; and that it does. */
 const BEFORE = 4;
 export const STRIKES = { soon: 'The clock is about to strike. He won’t hear you run.', now: 'It’s striking. Run, but mind his light.' } as const;
@@ -57,19 +61,21 @@ export const STRIKES = { soon: 'The clock is about to strike. He won’t hear yo
 export interface Bells { readonly isStriking: boolean; readonly until?: number }
 export const saysOfBells = (bells: Bells | undefined): string | undefined => (bells?.isStriking ? STRIKES.now : (bells?.until ?? Infinity) < BEFORE ? STRIKES.soon : undefined);
 
-/** `who` is whoever plays it, where that is known. Fox is the one who tells it. */
-export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells): string | undefined {
+/** `who` is whoever plays it, where that is known. Fox is the one who tells it. What he goes by is told `late` seconds later, after something else. */
+export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
   if (run.isLooking) return 'That’s the way out.';
   if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
-  if (guards.some(({ state }) => state !== 'patrolling')) return 'He’s seen something. Out of his light!';
+  if (guards.some(({ state }) => state !== 'patrolling')) return run.isOnlyHeard ? 'He’s heard something. Don’t be there when he looks!' : 'He’s seen something. Out of his light!';
   const ofBells = saysOfBells(bells);
   if (ofBells) return ofBells;
   if (latest('calm')) return 'He thinks it was a draught.';
+  if (watch.dinner && time < DINNER_FOR) return DINNER[watch.dinner];
+  if (watch.dinner === 'fed') return undefined;
   // The first times, what he goes by.
-  if (watch.round <= 2 && !happenings.some(({ kind }) => kind === 'hidden')) return time < 7.5 ? 'He sees as far as his light falls. Crouched, less far.' : time < 12 ? undefined : time < 17 ? 'Running is heard. Walking is not, unless you are close.' : undefined;
+  if (watch.round <= 2 && !happenings.some(({ kind }) => kind === 'hidden')) return time < 7.5 + late ? 'He sees as far as his light falls. Crouched, less far.' : time < 12 + late ? undefined : time < 17 + late ? 'Running is heard. Walking is not, unless you are close.' : undefined;
   return undefined;
 }
 

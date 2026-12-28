@@ -1,0 +1,105 @@
+// The guard who waits for his dinner in a hall that a dumb waiter comes up to (docs/HEIST.md, *The plan's parts, linked*): he
+// goes to and fro between the hatch and the room, and is to be got past. Once somebody in the kitchen has set the machine
+// going, dinner comes up, and he stands with his back to the room and eats. Plain data.
+import type { DressedCastle } from '../castle/dressCastle';
+import { yawTowards } from '../guards/senses';
+import { metres } from '../scale';
+import type { Machine, Part } from '../machines/machine';
+import type { GuardRound, Post, Spot } from '../minigames/evade/round';
+import { WATCHING } from '../minigames/evade/measures';
+import type { Watch } from '../minigames/evade/place';
+import type { Round } from '../minigames/frame';
+import { parOf } from '../minigames/evade/evade';
+import { findWatch, type Through } from '../minigames/evade/place';
+import { howLitIn } from '../guards/howLit';
+import type { NavGraph } from '../guards/navigation';
+import type { MachineRun } from '../machines/run';
+import type { Level } from '../player/level';
+import { SPIT } from '../spitMeasures';
+import { NAMES } from './crewNames';
+import { dinnerDoes } from './dinnerWords';
+import { called, type NamedRoom } from './places';
+import type { Beat, Plan } from './plan';
+
+/** Where the waiter comes up: its machine, and the part of it in the hall. */
+export interface Hatch { readonly machine: Machine; readonly part: Part }
+export function hatchOf({ machines }: Pick<DressedCastle, 'machines'>): Hatch | undefined {
+  return machines.flatMap((machine) => machine.parts.filter(({ what, room }) => what === 'hall waiter' && room !== null).map((part) => ({ machine, part })))[0];
+}
+
+/** Seconds he eats for: longer than anybody takes to go by. */
+const EATS = 1800;
+/** How far out from the wall he stands at the hatch, in metres. */
+const AT_HATCH = 1.55;
+/** And as he eats, right up at it, with room to go by behind him. */
+const EATS_AT = 1.22;
+/** From there he goes so far into the room, in metres, and so many radians to a side. */
+const [FAR, TURNS] = [[3, 2.2, 4.2], [0, 0.5, -0.5, 1, -1]] as const;
+
+/** A place before the hatch: metres along its wall and out from it. */
+const before = ({ part: { at, yaw } }: Hatch, along: number, out: number): Spot => {
+  const from = out - SPIT.waiter.out;
+  return { x: at.x + metres(Math.cos(yaw) * along + Math.sin(yaw) * from), y: at.y, z: at.z + metres(-Math.sin(yaw) * along + Math.cos(yaw) * from) };
+};
+
+/** The rounds he may have, the best first: at the hatch he looks at it, and at the other end about the room. */
+export function hungryRounds(hatch: Hatch, round: Round): GuardRound[] {
+  const { pace, stands: [least, most] } = WATCHING[round];
+  const { yaw, at } = hatch.part;
+  return FAR.flatMap((far) => TURNS.flatMap((turn) => [0, 0.7, -0.7].flatMap((along) => {
+    const near = before(hatch, along, AT_HATCH);
+    const other = before(hatch, along + Math.sin(turn) * far, AT_HATCH + Math.cos(turn) * far);
+    const looking: Post = { ...near, yaw: yawTowards(near, at), stands: most };
+    return [0, Math.PI / 2, -Math.PI / 2].map((side): GuardRound => ({ posts: [looking, { ...other, yaw: yaw + Math.PI + turn + side, stands: least }], pace }));
+  })));
+}
+
+/** The same scene once dinner is up: he stands at the hatch, his back to the room, for as long as it lasts, and hears nothing but himself. */
+export function fedWatch(watch: Watch, hatch: Hatch): Watch {
+  // A round has two ends: he never comes to leave the first for the other, which is hardly a step away.
+  const own = before(hatch, 0, EATS_AT);
+  const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw: yawTowards(own, hatch.part.at), stands: EATS };
+  const beside: Post = { ...at, x: at.x + 0.01 };
+  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, dinner: 'fed' };
+}
+
+/** Whether what brings the dinner up is going: then whoever waits for it has it. */
+export const isDinnerUp = (runs: readonly MachineRun[]): boolean =>
+  runs.some((run) => run.machine.parts.some(({ id, what }) => what === 'hall waiter' && run.stateOf(id) === 'going'));
+
+/** The easiest of the scenes past a guard: he is the first that anybody meets. */
+const ROUND: Round = 1;
+
+/**
+ * Puts him in the hall of a heist that has a story for him: somebody has a scene in the kitchen, and after it in that same
+ * round somebody goes through the hall. Not in the first round, in which the hall is empty. Where there is no way past him
+ * while he is hungry he is not there, for nobody has to have pulled the lever.
+ */
+export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, throughs: (beat: Pick<Beat, 'route'>, graph: NavGraph) => Through[]): Generator<void, Plan> {
+  const hatch = hatchOf(dressed);
+  const hall = hatch?.part.room;
+  const kitchen = hatch?.machine.parts.find(({ kind }) => kind === 'lever')?.room;
+  if (!hatch || !hall || !kitchen ) return plan;
+  for (const [i, beat] of plan.beats.entries()) {
+    if ((beat.round ?? 1) < 2 || beat.game || beat.comesIn || plan.beats.some(({ round, game }) => round === beat.round && game?.room === hall)) continue;
+    const by = plan.beats.findIndex((one, k) => k < i && one.round === beat.round && one.where.room === kitchen);
+    const through = by < 0 ? undefined : throughs(beat, graph).find(({ room }) => room === hall);
+    if (!through) continue;
+    const seed = plan.seed * 41 + i;
+    const watch = yield* findWatch(dressed.storeys, level, ROUND, seed, through, howLitIn({ dressed }), hungryRounds(hatch, ROUND));
+    if (!watch) continue;
+    const { x, y, z } = hatch.part.at;
+    const place = names.get(hall);
+    const cook = plan.beats[by];
+    const words = dinnerDoes(cook.who, beat.who);
+    return { ...plan, beats: plan.beats.map((one, k): Beat => {
+      if (k === by) return { ...one, dinner: { for: beat.who }, ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
+      if (k !== i) return one;
+      return {
+        ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
+        words: `${one.words} In ${place ? called(place) : 'a room on the way'}: past a guard who waits for his dinner, unseen.`,
+      };
+    }) };
+  }
+  return plan;
+}

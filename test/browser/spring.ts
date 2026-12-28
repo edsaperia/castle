@@ -112,6 +112,9 @@ for (const [castle, seed, who, name] of CASTLES) {
     assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), false);
   } else if (by === 'snatch') {
     // Bat is up in the air as soon as he has the room for it, and takes the keys and the lock on the wing.
+    // Where he has none from the place their door is seen from, he goes on to the door, and is up from there.
+    await page.waitForTimeout(3000);
+    if (!await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.run?.part === 'round', null, limit);
     await picture('1-snatch');
     for (let i = 0; i < 400 && await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying); i++) {

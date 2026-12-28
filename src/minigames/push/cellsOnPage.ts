@@ -1,6 +1,7 @@
 // Dog's push on the castle's own cells as the page plays it (#94): the run on the board Dog's work lays where the crew's
 // ways meet, turned into the dog's body, a camera that rises from behind the dog to high over the board as the lid comes
 // off, and words. What it leaves is where the things stand, for the heist to keep.
+import { againAndUndo, againOrUndo } from '../again';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { DogsWork } from '../../heist/dogsWork';
 import type { View } from '../../player/walk';
@@ -10,8 +11,23 @@ import type { Playing, Spot } from '../minigame';
 import { startCellRun, type CellRun, type StickWays } from './cellRun';
 import { roomInPicture, type PushGrille } from './place';
 import { PROUD } from './run';
-import { createCellView } from './view';
+import { createCellStandingView, createCellView } from './view';
+import { standFor, standingFor, type Standing } from '../standing';
+import { dogsShutWays, dogsThingsAt } from '../../heist/dogsThings';
+import type { CellState } from './cells';
 import { ease } from '../../sums';
+
+/**
+ * Dog's work as a heist lays it on Dog's beat (src/heist/dogsPlace.ts): the board and its things, how hard, whom it is for,
+ * and the rooms the board is in.
+ */
+export interface LaidCells { readonly work: DogsWork; readonly round: Round; readonly forWho: string; readonly rooms: readonly string[] }
+
+/** The way the things stand square to: along the side of the board's first cell. */
+export function thingYaw({ board: { cells } }: Pick<DogsWork, 'board'>): number {
+  const rim = cells[0]?.rim;
+  return rim && rim.length > 1 ? Math.atan2(-(rim[1][1] - rim[0][1]), rim[1][0] - rim[0][0]) : 0;
+}
 
 /** Where the board is, as the drawing has it. */
 export interface CellFloor extends StickWays {
@@ -116,7 +132,7 @@ export function cellFloorOf(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
     const eye = { x: at.x + out.x * side * SEES_GRILLE.back, y: at.y + SEES_GRILLE.high, z: at.z + out.z * side * SEES_GRILLE.back };
     return { ...eye, yaw: Math.atan2(eye.x - at.x, eye.z - at.z), pitch: Math.atan2(at.y + way.top * 0.5 - eye.y, SEES_GRILLE.back), sightFrom, alsoFrom };
   })();
-  return { room: work.room, floors, middle, right, away, yaw: view.yaw, board, walls, camera: view, close, grille: work.grille, seen, beside };
+  return { room: work.room, floors, middle, right, away, yaw: thingYaw(work), board, walls, camera: view, close, grille: work.grille, seen, beside };
 }
 
 /** Where a view looks at the floor, and how far off that is. */
@@ -158,7 +174,53 @@ function wordsOf(run: CellRun, floor: CellFloor, forWho: string) {
   return { task: `${task[0].toUpperCase()}${task.slice(1)}.`, ...(now && { now }) };
 }
 
-export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, work: DogsWork, round: Round, forWho = 'Mouse'): Playing & { run: CellRun; floor: CellFloor } {
+/** What Dog's things are as they stand in the castle, for the push to take up and leave as it was played. */
+export interface CellStands extends Standing {
+  /** Where the things stand now. */
+  state: CellState;
+  readonly view: ReturnType<typeof createCellStandingView> | undefined;
+}
+
+/**
+ * Dog's things standing on the board from when the heist's plan has them there, solid, and left as Dog leaves them
+ * (src/minigames/standing.ts, as Dog's other games stand). Its way out is the way round, which is always there: opening it
+ * moves nothing.
+ */
+export function standCells(laid: LaidCells): CellStands {
+  const { work } = laid;
+  const { cells } = work.board;
+  const floors = cells.map(({ y }) => y);
+  const yaw = thingYaw(work);
+  let [state, isPlayed, version] = [work.start, false, 0];
+  let view: CellStands['view'];
+  const middle = { x: cells.reduce((sum, { x }) => sum + x, 0) / cells.length, z: cells.reduce((sum, { z }) => sum + z, 0) / cells.length };
+  const radius = Math.max(...cells.map(({ x, z }) => Math.hypot(x - middle.x, z - middle.z))) + 2;
+  const things = () => dogsThingsAt(work, floors, yaw, state);
+  return standFor(laid, {
+    rooms: laid.rooms,
+    around: { ...middle, y: Math.min(...floors) + 1, radius },
+    shut: () => dogsShutWays(things()),
+    open() {},
+    show(stage) {
+      const own = view = createCellStandingView(stage, things);
+      return { idle: () => own.idle(), dispose: () => own.dispose() };
+    },
+    get view() { return view; },
+    get state() { return state; },
+    set state(now) { if (now !== state) version++; state = now; },
+    get isPlayed() { return isPlayed; },
+    set isPlayed(now) {
+      if (isPlayed !== now) version++;
+      isPlayed = now;
+      view?.shown(!now);
+    },
+    get version() { return version; },
+  });
+}
+
+export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, laid: LaidCells): Playing & { run: CellRun; floor: CellFloor } {
+  const { work, round, forWho } = laid;
+  const standing = standingFor(laid) as CellStands | undefined;
   const floor = cellFloorOf(castle, work);
   const run = startCellRun(work.board, work.start, floor, round);
   const { cells } = work.board;
@@ -206,16 +268,8 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
     get says() { return wordsOf(run, floor, forWho); },
     intro: `These are in ${forWho}’s way. Over to you, Dog.`,
     get button() { return run.holding !== undefined ? 'Let go' : 'Take hold'; },
-    get actions() {
-      return [
-        { name: 'again', label: 'Again', key: 'KeyR' },
-        { name: 'undo', label: 'Undo', key: 'KeyU', isOff: !run.canUndo },
-      ];
-    },
-    act(name) {
-      if (name === 'again') run.beginAgain();
-      if (name === 'undo') run.undo();
-    },
+    get actions() { return againAndUndo(run); },
+    act: (name) => againOrUndo(name, run),
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },
@@ -241,8 +295,19 @@ export function cellPushing(castle: Pick<OpenCastle, 'level' | 'dressed'>, work:
       };
     },
     others: [],
-    draw(stage) { (view ??= createCellView(stage, floor, run)).draw(run, off); },
+    draw(stage) {
+      // While it is played it draws the things itself; once it is over, they stand where Dog left them.
+      if (standing) {
+        if (run.result) standing.state = run.state;
+        standing.isPlayed = run.result === undefined;
+      }
+      (view ??= createCellView(stage, floor, run)).draw(run, off);
+    },
     dispose() {
+      if (standing) {
+        if (run.result) standing.state = run.state;
+        standing.isPlayed = false;
+      }
       view?.dispose();
       view = undefined;
     },

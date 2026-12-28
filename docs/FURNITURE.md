@@ -36,7 +36,7 @@ Sizes are in metres, as width × depth × height. Each stands with its back at z
 | Chess table, with two chairs | 1.87 × 0.7 × 1.06 | set out, a game begun |
 | Card table, with four stools | 1.6 × 1.6 × 1.03 | round, square |
 | Globe | 0.75 × 0.75 × 1.2 | on a stand |
-| Kitchen hearth, lit | 2.6 or 2.1 × 1.05 × 2.3 | a spit and a cauldron |
+| Kitchen hearth, lit | 2.6 or 2.1 × 1.05 × 2.3; as the great spit's ([MACHINES.md](MACHINES.md)) 2.6 × 1.38 × 3.66 | a spit and a cauldron, or a great spit |
 | Bread oven | 1.5 × 1.2 × 1.9 | domed |
 | Work table | 2.6, 2 or 1.5 × 0.85 × 1.14 | bread and dough, vegetables |
 | Pan rack, over a bench | 1.7 or 1.2 × 0.5 × 1.95 | copper pans, onions and herbs |
