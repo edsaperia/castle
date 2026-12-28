@@ -1,8 +1,9 @@
 // Bat's kit (src/minigames/roofs/kit.ts), on a yard of plain boxes. In grid units (2 m each); up is y.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { startKit, type Kit, type KitAsked } from '../src/minigames/roofs/kit';
+import { startKit, whirled, type Kit, type KitAsked } from '../src/minigames/roofs/kit';
 import { KIT } from '../src/minigames/roofs/measures';
+import { isReaching } from '../src/minigames/roofs/words';
 import { askedFor } from '../src/minigames/names';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { createRopes, lieOf } from '../src/ropes/ropes';
@@ -148,6 +149,20 @@ describe('his hook', () => {
     expect(kit.at.y).toBeCloseTo(8, 1);
   });
 
+  it('needs no press of its own for his wings: held on from the leap, they open as he begins to fall', () => {
+    const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, 0));
+    press(kit);
+    go(kit, 0.2, { isHeld: true });
+    expect(kit.doing).toBe('leaps');
+    go(kit, 1, { isHeld: true }, ({ doing }) => doing === 'glides');
+    expect([kit.doing, kinds(kit).at(-1)]).toEqual(['glides', 'opens his wings']);
+    // Let go of as he leaps, they stay shut.
+    const other = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, 0));
+    press(other);
+    go(other, 1);
+    expect(kinds(other)).not.toContain('opens his wings');
+  });
+
   it('is not thrown where there is nothing over him: there he opens his wings', () => {
     const kit = startKit(yard(box(-3, 0, -1, 3, 12, 3)), at(0, 12, 1));
     go(kit, 4, {}, ({ at: { z } }) => z < -0.7);
@@ -239,10 +254,12 @@ describe('a rope across, for somebody else', () => {
     expect([kit.next, kit.canGoDown]).toEqual(['throw', false]);
     return kit;
   };
+  /** Whirls the hook until it reaches, and lets go. */
+  const throwsIt = (kit: Kit) => { go(kit, 3, { up: 0, isHeld: true }, isReaching); go(kit, 0.05, { up: 0 }); };
   const thrown = (ropes = createRopes()) => {
     const kit = aiming(ropes);
-    press(kit, { up: 0 });
-    expect(kit.doing).toBe('aims across');
+    throwsIt(kit);
+    expect(kit.doing).toBe('throws across');
     go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
     expect(kit.next).toBe('pull');
     return kit;
@@ -281,7 +298,7 @@ describe('a rope across, for somebody else', () => {
     go(kit, 1.5, { up: 0 }, ({ canGoAcross }) => canGoAcross);
     kit.goAcross();
     go(kit, 0.3, { up: 0 });
-    press(kit, { up: 0 });
+    throwsIt(kit);
     go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
     go(kit, 6, { up: 0, isHeld: true }, ({ across }) => across!.tight >= KIT.across.tight);
     go(kit, 0.05, { up: 0 });
@@ -309,6 +326,29 @@ describe('a rope across, for somebody else', () => {
     expect(kit.across!.tight).toBeLessThan(tight);
     go(kit, 5, { up: 0, isHeld: true }, ({ doing }) => doing !== 'pulls tight');
     expect([kit.doing, kinds(kit).at(-1), ropes.all.length]).toEqual(['aims across', 'slips', 0]);
+  });
+
+  it('comes too short where it is let go of too soon or too late, and he draws it in and throws again', () => {
+    const ropes = createRopes();
+    const kit = aiming(ropes);
+    // Its reach swells to the far tower and sinks back, again and again.
+    for (const held of [0.3, KIT.whirl.takes * 0.8, KIT.whirl.takes * 1.1]) {
+      go(kit, held, { up: 0, isHeld: true });
+      expect(isReaching(kit)).toBe(false);
+      go(kit, 3, { up: 0 }, ({ doing }) => doing === 'draws in');
+      expect([kinds(kit).at(-1), kit.next, ropes.all.length]).toEqual(['too short', 'throw', 0]);
+      go(kit, KIT.across.draws + 0.1, { up: 0 });
+      expect([kit.doing, kit.across!.reach]).toEqual(['aims across', undefined]);
+    }
+    throwsIt(kit);
+    go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    expect(kinds(kit).at(-1)).toBe('holds across');
+  });
+
+  it('reaches for long enough to be let go of by hand, and not at once', () => {
+    const reaches = Array.from({ length: Math.round(KIT.whirl.takes * 60) }, (_, k) => whirled(k / 60) >= KIT.whirl.catches);
+    expect(reaches.indexOf(true) / 60).toBeGreaterThan(0.5);
+    expect(reaches.filter(Boolean).length / 60).toBeGreaterThan(0.4);
   });
 
   it('is not thrown where he has turned from it, and can be left', () => {

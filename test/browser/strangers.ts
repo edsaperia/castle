@@ -1,10 +1,11 @@
 // A whole castle played by a stranger (docs/HEIST.md, *Playtests*): somebody who sees only pictures of a phone's screen, and
 // plays with two thumbs. The page's own clock stands still between turns, whatever is on it: the tavern, a cut, a minigame.
-//   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright]
+//   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright, or -] [more of the address, such as try=over]
 //   curl -sG localhost:<port>/play --data-urlencode "left=100,300>100,240" --data-urlencode "right=tap 700,300" -d for=1.5
 //     `left` is a thumb put down at a place and slid to another, and held for the whole turn, `for` seconds (0.1 to 5)
 //     `right` is what another does meanwhile, one after another: `tap x,y`, `hold x,y 0.8`, `drag x,y>x,y 0.5`, `wait 0.3`; with ; between
-//     either can be left out: `for=2` alone waits. `pictures=6` gives more on the way than the usual 2, for something quick
+//     either can be left out: `for=2` alone waits. `keep=1` lifts nothing at the turn's end: held at the same place in the next, it is one press
+//     `pictures=6` gives more on the way than the usual 2, for something quick
 // It answers with the path of a picture of the screen as it is after, one of what came between, and every word that was on
 // the screen meanwhile. The log (log.json in the folder) has besides where the player was, and the heist's clock.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -15,8 +16,8 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [portText, folder, castle, seed, held] = process.argv.slice(2);
-if (!folder || !castle || !seed) throw new Error('usage: node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright]');
+const [portText, folder, castle, seed, held, more = ''] = process.argv.slice(2);
+if (!folder || !castle || !seed) throw new Error('usage: node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright, or -] [more of the address]');
 const port = Number(portText);
 mkdirSync(folder, { recursive: true });
 process.env.SITE = 'heist';
@@ -32,7 +33,7 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 // Twenty pictures a second are enough to be played by, and take a third of the time to draw.
 await page.clock.install();
 await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 50) as unknown as number; window.cancelAnimationFrame = (id) => clearTimeout(id); });
-await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}`);
+await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more && `&${more}`}`);
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 400_000 });
 await page.waitForTimeout(3000);
 await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
@@ -110,7 +111,8 @@ async function play(own: URLSearchParams): Promise<string> {
     if ((i + 1) % Math.max(1, Math.floor(steps / pictures)) === 0 && i < steps - 1) { const path = join(folder, `${name}-${seen.length + 1}.jpg`); await page.screenshot({ path, type: 'jpeg', quality: 70 }); seen.push(path); }
     if (i % 3 === 0 || i === steps - 1) { const now = await words(); if (now !== read.at(-1)) read.push(now); }
   }
-  await fingers([]);
+  // Kept, they are still down as the next turn begins, for what is held longer than one.
+  if (!own.has('keep')) await fingers([]);
   await page.clock.runFor(50);
   played += seconds;
   const path = join(folder, `${name}.jpg`);

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Level } from '../src/player/level';
-import { beamsOn, bootsBeside, ducksAt, forksFrom, guardAt, lightLeft, LOST, lostAt, placeOf } from '../src/minigames/walls/inside';
+import { beamsOn, bootsBeside, ducksAt, forksFrom, guardAt, lightLeft, LOST, lostAt, nosesBy, placeOf, whoIsOutside } from '../src/minigames/walls/inside';
 import type { Maze } from '../src/minigames/walls/maze';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { startWalls, type WallsRun } from '../src/minigames/walls/walls';
-import { saysNow } from '../src/minigames/walls/words';
-import { BEAM, BOOTS, BORE, HEARS, STICK, TAKES } from '../src/minigames/walls/measures';
+import { saysNow, wayIn } from '../src/minigames/walls/words';
+import { BEAM, BOOTS, BORE, HEARS, NOSE, STICK, TAKES } from '../src/minigames/walls/measures';
 import { metres } from '../src/scale';
 
 //   4 x--2--3 out      In at 0, up a long wall to 1, on to 2, where there is a wrong way to 4, and out at 3.
@@ -177,5 +177,67 @@ describe('somebody going by', () => {
     for (let i = 0; i < 60; i++) run.tick(TICK, { ...NOTHING_ASKED, right: -0.72, up: -0.7 });
     expect([run.doing, run.from, run.to]).toEqual(['goes', 1, 2]);
     expect(run.s).toBeGreaterThan(0.1);
+  });
+});
+
+describe('Dog’s nose', () => {
+  const noseBy = (own: Maze, level: Level) => [...nosesBy(own, level)][0];
+  const open: Level = { surfaceBelow: () => 0, nearest: () => undefined };
+  // The way goes on from 1 straight up to 2, with the hall on its right side there, and from 2 to the right, to 3, with rooms on both sides.
+  const withDog: Maze = { ...maze, hasDog: true, beside: [{ from: 1, to: 2, rooms: [{ room: 'hall', cell: '0,0', out: [1, 0] }] }] };
+
+  it('is in at a crack of the right way on from a fork, and she stands outside it, facing the wall', () => {
+    const nose = noseBy(withDog, open)!;
+    expect([nose.fork, nose.next, nose.room, nose.into[0]]).toEqual([1, 2, 'hall', -1]);
+    // On the side of the way, and beyond the fork.
+    expect(nose.at[0]).toBeCloseTo(BORE.half, 9);
+    expect(nose.at[1] - 5).toBeCloseTo(NOSE.along[0], 9);
+    expect(nose.stands).toEqual([expect.closeTo(NOSE.outs[0], 9), nose.at[1]]);
+  });
+
+  it('is nowhere without her, nor where she has no space, nor behind a corner', () => {
+    expect(noseBy({ ...withDog, hasDog: false }, open)).toBeUndefined();
+    expect(noseBy(withDog, { ...open, nearest: () => ({ distance: 0, dx: 0, dz: 0 }) })).toBeUndefined();
+    // At 2 the way turns right: a room on the near side of it is behind the corner, and one on the far side is not.
+    const turned = (out: readonly [number, number]): Maze => ({ ...withDog, nodes: maze.nodes.map((node, i) => (i === 3 ? { ...node, at: [2, 8] } : node)), beside: [{ from: 2, to: 3, rooms: [{ room: 'hall', cell: '0,0', out }] }] });
+    expect(noseBy(turned([0, -1]), open)).toBeUndefined();
+    const far = noseBy(turned([0, 1]), open)!;
+    expect(far.fork).toBe(2);
+    // So near the corner that it is seen past it.
+    expect(far.at[0]).toBeLessThan(NOSE.along[0]);
+  });
+
+  it('is told in place of a turn, from the way there; and back from a wrong way the turn is told', () => {
+    const lost = lostAt(withDog, { fork: 1 });
+    expect(lost.get(1)).toBe('nose');
+    expect(wayIn(forksFrom(withDog, lost, 0, 1))).toBe(`Where Dog’s nose is, then right at the ${lost.get(2)}.`);
+    expect(forksFrom(withDog, lost, 5, 1)[0]).toEqual({ turn: 'left' });
+  });
+
+  it('is there only where that leaves a room for whoever goes by, if there is one for either', () => {
+    // The hall beside both: Dog would take the only room there is.
+    const both: Maze = { ...withDog, beside: [...maze.beside, ...withDog.beside] };
+    expect(whoIsOutside(both, open, 2)).toMatchObject({ boots: [{ between: [0, 1] }, { between: [1, 2] }] });
+    expect(whoIsOutside(both, open, 2).nose).toBeUndefined();
+    // With another room beside the way before, each has a room.
+    const apart = whoIsOutside({ ...both, beside: [{ from: 0, to: 1, rooms: [{ room: 'study', cell: '0,0', out: [1, 0] }] }, ...withDog.beside] }, open, 2);
+    expect([apart.nose?.room, apart.boots.map(({ between }) => between)]).toEqual(['hall', [[0, 1]]]);
+    // And where nobody could go by at all, she is there.
+    const narrow: Level = { ...open, surfaceBelow: (x) => (Math.abs(x - NOSE.outs[0]) < 1e-6 ? 0 : undefined) };
+    expect(whoIsOutside(withDog, narrow, 2)).toMatchObject({ boots: [], nose: { fork: 1 } });
+  });
+
+  it('has Dog told she is a good girl, once Mouse has gone by it the right way', () => {
+    const nose = noseBy(withDog, open)!;
+    const tick = (run: WallsRun, seconds: number, asked: object) => { for (let i = 0; i < Math.round(seconds * 60); i++) run.tick(1 / 60, { ...NOTHING_ASKED, ...asked }); };
+    for (const [asked, says] of [[{ up: 1 }, 'Good girl.'], [{ right: -1 }, undefined]] as const) {
+      const run = startWalls(withDog, false, [], nose);
+      for (let i = 0; i < 900 && run.doing !== 'chooses'; i++) run.tick(1 / 60, { ...NOTHING_ASKED, up: 1 });
+      tick(run, 0.1, {});
+      // Past the fork, and on along the way she chose.
+      tick(run, 0.8, asked);
+      expect(run.from).toBe(1);
+      expect(saysNow(run)).toBe(says);
+    }
   });
 });

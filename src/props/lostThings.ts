@@ -72,6 +72,18 @@ const MAKES = {
 } as const;
 export type LostThing = keyof typeof MAKES;
 
+/** Dog's muzzle, in at a crack towards +z, in metres, as large as a mouse would tell it: mostly nose. */
+export const dogsNose = (): THREE.BufferGeometry => joined([
+  tinted(new THREE.CylinderGeometry(0.085, 0.11, 0.2, 12).rotateX(Math.PI / 2).translate(0, 0, -0.02), 0x5a3219),
+  tinted(new THREE.SphereGeometry(0.095, 14, 10).scale(1, 0.85, 0.95).translate(0, -0.012, 0.085), 0xd9a06a),
+  // The nose itself, with a light on it and two nostrils.
+  tinted(new THREE.SphereGeometry(0.066, 14, 10).scale(1.15, 0.9, 0.95).translate(0, 0.045, 0.145), 0x15110f),
+  ...[-1, 1].map((side) => tinted(new THREE.SphereGeometry(0.014, 8, 6).scale(1, 0.8, 0.5).translate(side * 0.03, 0.035, 0.203), 0x4a3030)),
+  tinted(new THREE.SphereGeometry(0.014, 8, 6).translate(-0.028, 0.092, 0.168), 0xffffff),
+  // Whiskers.
+  ...[-1, 1].flatMap((side) => [-0.03, 0, 0.03].map((up) => tinted(stick([side * 0.07, -0.02 + up * 0.5, 0.1], [side * 0.17, -0.02 + up * 1.8, 0.13], 0.0022, 3), 0xe8dccb))),
+]);
+
 /** Its shape, its colours in its corners. */
 export function lostThing(kind: LostThing): THREE.BufferGeometry {
   return joined([...MAKES[kind]()]);

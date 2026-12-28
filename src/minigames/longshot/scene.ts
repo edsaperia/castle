@@ -10,6 +10,7 @@ import { puttingTogether } from '../fit/crossbow/onPage';
 import { findLongShotRoof, harderFor, TIED, type LongShotRoof } from '../fit/crossbow/roof';
 import type { MinigameResult, Round } from '../frame';
 import type { Friend, Playing } from '../minigame';
+import { standsAside } from '../../ropes/sliding';
 import { downTheRope, type DownTheRope } from './downTheRope';
 import type { LongRun } from './longshot';
 import { play } from './onPage';
@@ -74,7 +75,7 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
       const flown = shot.run.flown;
       if (!left && flown?.isHit && flown.since !== undefined) left = castle.ropes.leave(ropeLeft(roof));
       // And once it is over, down it they go, one after another.
-      if (left && shot.result) ride = downTheRope(castle.ropes, left, RIDERS);
+      if (left && shot.result) ride = downTheRope(castle.ropes, left, RIDERS, RIDERS.map((_, i) => standsAside(left!, i, RIDERS.length, castle.level)));
     },
     get body() { return ride?.body ?? now().body; },
     camera: (seconds) => ride?.camera(seconds) ?? now().camera(seconds),

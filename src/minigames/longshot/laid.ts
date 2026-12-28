@@ -59,15 +59,15 @@ export const RIDE_TASK = 'Down the rope.';
  * to where they stand aside at its foot, by those who went before. Nothing is asked of the hands, and it costs nothing
  * but its time. Undefined where the rope is not in the castle.
  */
-export function rideOfHeist(castle: Pick<OpenCastle, 'ropes'>, { roof, round, who = 'fox', before = [], riders = [who] }: LaidLongShot): Playing | undefined {
+export function rideOfHeist(castle: Pick<OpenCastle, 'ropes' | 'level'>, { roof, round, who = 'fox', before = [], riders = [who] }: LaidLongShot): Playing | undefined {
   const [high, low] = roof.rope.ends.map(({ at }) => at);
   const rope = castle.ropes.all.find(({ ends: [a, b] }) => a.at.x === high.x && a.at.y === high.y && a.at.z === high.z && b.at.x === low.x && b.at.y === low.y && b.at.z === low.z);
   const k = Math.max(0, riders.indexOf(who));
-  const ride = rope && downTheRope(castle.ropes, rope, [who], [standsAside(rope, k, riders.length)]);
+  const ride = rope && downTheRope(castle.ropes, rope, [who], [standsAside(rope, k, riders.length, castle.level)]);
   if (!rope || !ride) return undefined;
   const { down } = ride.ride.riders[0];
   const yaw = Math.atan2(-down.x, -down.z);
-  const gone = before.map((one) => ({ who: one, at: { ...standsAside(rope, riders.indexOf(one), riders.length), yaw }, doing: { feels: 'delighted' as const } }));
+  const gone = before.map((one) => ({ who: one, at: { ...standsAside(rope, riders.indexOf(one), riders.length, castle.level), yaw }, doing: { feels: 'delighted' as const } }));
   let seconds = 0;
   let result: MinigameResult | undefined;
   return {
@@ -87,7 +87,8 @@ export function rideOfHeist(castle: Pick<OpenCastle, 'ropes'>, { roof, round, wh
     another: 'Another rope',
     counts: { clean: ['', ''], mistakes: ['', ''] },
     get result() { return result; },
-    get verdict() { return result && 'Down.'; },
+    // Nothing to be told of it: the escape that follows says who went.
+    verdict: undefined,
     get ends() { return ride.ends; },
     others: [],
     friends: gone,
@@ -97,4 +98,4 @@ export function rideOfHeist(castle: Pick<OpenCastle, 'ropes'>, { roof, round, wh
 }
 
 /** As `beginLaid` has it: one of the heist's two, a ride down after a hit, or the shot alone from the battlements. */
-export const beginLaid = (castle: Pick<OpenCastle, 'ropes'>, laid: unknown): Playing | undefined => (isLaidPart(laid) ? (laid.part === 'ride' ? rideOfHeist(castle, laid) : partOfHeist(castle, laid)) : play(laid as Range));
+export const beginLaid = (castle: Pick<OpenCastle, 'ropes' | 'level'>, laid: unknown): Playing | undefined => (isLaidPart(laid) ? (laid.part === 'ride' ? rideOfHeist(castle, laid) : partOfHeist(castle, laid)) : play(laid as Range));
