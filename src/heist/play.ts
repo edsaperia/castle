@@ -333,6 +333,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const dark = new Set<string>();
   /** The line about a link's key given in place of the way's, in the last picture, if any. */
   let keyLineNow: string | undefined;
+  /** Where the star clock is, as it was first told on the landing: it stays so, however she turns. */
+  let saidAtClock: string | undefined;
   /** What a lever opens is found shut, until whoever is played comes up to it. */
   const levers = createLevers();
   /** The beats in which Mouse has gone up with the dinner. */
@@ -2086,7 +2088,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const cooks = cooksNow(plan, clock);
       const isToPull = !leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
       const atLift = !leaving && clock.state === 'running' && plan.beats[clock.beat] ? lineAtLift(plan.beats[clock.beat], castle.dressed, room, player) : undefined;
-      const atClock = !leaving && clock.state === 'running' && plan.beats[clock.beat] ? lineAtClock(plan.beats[clock.beat], room, player) : undefined;
+      const clockNow = !leaving && clock.state === 'running' && plan.beats[clock.beat] ? lineAtClock(plan.beats[clock.beat], room, player) : undefined;
+      const atClock = (saidAtClock = clockNow && (saidAtClock ?? clockNow));
       // And near a link's key, what is done with it.
       const keyWords = clock.state === 'running' && !leaving ? keyLine(player, room) : undefined;
       keyLineNow = keyWords;

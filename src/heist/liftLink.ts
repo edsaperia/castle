@@ -15,7 +15,7 @@ import type { Level } from '../player/level';
 import { metres } from '../scale';
 import { kindOf } from './beats';
 import { isGathered } from './goingOn';
-import { bearing, linesAlong, sideWords, type Guide } from './guide';
+import { linesAlong, sideFrom, type Guide } from './guide';
 import { LIFT_LINES, liftWords } from './liftWords';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, Plan, PlanRoute } from './plan';
@@ -149,11 +149,11 @@ export function standForHeist(plan: Pick<Plan, 'beats'>, dressed: DressedCastle)
   standLift(dressed, isLiftStuck(plan) ? 1 : 0);
 }
 
-/** What is said to Mouse once she is at the head of the stairs, for her way ends on the landing there: on which side the clock is. */
+/** What is said to Mouse once she is at the head of the stairs, for her way ends on the landing there: on which side the clock is, as she steps off. Told once: play.ts keeps it as it was. */
 export function lineAtClock({ kind, game }: Pick<Beat, 'kind' | 'game'>, room: string | undefined, player: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }): string | undefined {
   const part = (game?.laid as LaidCogs | undefined)?.part;
   if (kind !== 'mend' || !part || !game?.from || room !== game.room || Math.abs(player.y - game.from.y) > metres(1)) return undefined;
-  return `The star clock, ${sideWords(bearing({ x: player.x, y: -player.z }, player.yaw, { x: part.at.x, y: -part.at.z }))}.`;
+  return `The star clock, ${sideFrom({ x: player.x, y: -player.z, facing: player.yaw, as: 'off' }, { x: part.at.x, y: -part.at.z })}.`;
 }
 
 /** What is said to whoever is to ride it, while they are at its foot or on it; nothing while it stands still for want of its clock. */
