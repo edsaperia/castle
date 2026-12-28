@@ -6,6 +6,7 @@ import type { HeistGame } from './game';
 
 export const wheel: HeistGame = {
   name: 'wheel',
+  isItsOwn: true,
   who: 'dachshund',
   harder: [[1], [2], [3]],
   *place({ dressed }, { room, round, beat: { kind, where } }) {

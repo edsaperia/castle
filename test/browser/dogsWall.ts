@@ -1,7 +1,7 @@
 // The wall that Dog breaks in Goosemere (docs/WAYS.md, *The weak wall*), on `vite preview` of the build, at the size of a phone:
 //   node test/browser/dogsWall.ts [seed, or 3] [folder for pictures, or -]
 // The heist begins at her scene with it. The wall stands and nobody walks through it; it is broken by the button; then she
-// walks on through it, as the plan has her, and is told the way beyond. CI does not run it.
+// walks on through it, as the plan has her, and is told the way beyond. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -76,8 +76,11 @@ await page.evaluate(() => clearInterval((window as any).ramming));
 await page.waitForTimeout(600);
 await shoot('through');
 step('it is broken by the button alone');
+// Once it is broken she comes through it, and with nothing more to do there her scene may be over, and somebody else's begun.
 const line = await checks<string>('checks.heist.stage');
-await walkOn(`(({ x, z }) => (x - ${at.x}) * ${out.x} + (z - ${at.z}) * ${out.z} > 1.2 || checks.heist.clock.state !== 'running')(checks.player())`);
+const through = `(({ x, z }) => (x - ${at.x}) * ${out.x} + (z - ${at.z}) * ${out.z} > 0.5)(checks.player())`;
+if (!await checks<boolean>(through)) await walkOn(through);
+assert.equal(await checks('checks.heist.room'), beyond);
 assert.equal(await checks('checks.heist.clock.state'), 'running');
 await page.waitForTimeout(400);
 await shoot('beyond');

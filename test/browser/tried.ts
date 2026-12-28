@@ -2,7 +2,7 @@
 //   node test/browser/tried.ts [name, or shot] [seed, or 3] [folder for a picture, or -]
 // `?heist&try=<name>` is without the table, begins at the beat that has it, just before its room, and it begins as the
 // player walks in. A rough one that goes wrong is over and the heist goes on; one that is stuck can be left after half a
-// minute, by its own small button. CI does not run it.
+// minute, by its own small button. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
