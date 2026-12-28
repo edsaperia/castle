@@ -42,14 +42,14 @@ function planInHooks(id: string, seed: number, done: (made: { dressed: DressedCa
 }
 
 // Goosemere (22) and Foxhall (28), whose last rounds are their third.
-describe.each([['goosemere', 9], ['foxhall', 9], ['bearbridge', 5]] as const)('the set in %s, seed %i', (id, seed) => {
+describe.each([['goosemere', 9, 'Scent bottle'], ['foxhall', 9, 'Gold candlestick'], ['bearbridge', 5, 'Amber necklace']] as const)('the set in %s, seed %i', (id, seed, kind) => {
   let made: Parameters<Parameters<typeof planInHooks>[2]>[0];
   planInHooks(id, seed, (own) => { made = own; });
 
-  it('is three to six gold candlesticks in the last round, a piece in each of as many rooms', () => {
+  it('is three to six of the castle’s own kind in the last round, a piece in each of as many rooms', () => {
     const { set, beats } = made.plan;
     expect(set).toBeDefined();
-    expect(set!.kind).toBe('Gold candlestick');
+    expect(set!.kind).toBe(kind);
     expect(set!.round).toBe(Math.max(...beats.map(({ round }) => round ?? 1)));
     expect(set!.pieces.length).toBeGreaterThanOrEqual(SET.least);
     expect(set!.pieces.length).toBeLessThanOrEqual(SET.most);
@@ -87,9 +87,9 @@ describe.each([['goosemere', 9], ['foxhall', 9], ['bearbridge', 5]] as const)('t
     const { set, beats } = made.plan;
     const before = beats.findIndex(({ round }) => round === set!.round) - 1;
     expect(before).toBeGreaterThanOrEqual(0);
-    const pieces = set!.pieces.map(() => 'Gold candlestick');
-    expect(furtherIn(made.plan, before).filter((kind) => kind === 'Gold candlestick')).toEqual(pieces);
-    expect(nextRoundThings(made.plan, before).filter((kind) => kind === 'Gold candlestick')).toEqual(pieces);
+    const pieces = set!.pieces.map(() => kind);
+    expect(furtherIn(made.plan, before).filter((one) => one === kind)).toEqual(pieces);
+    expect(nextRoundThings(made.plan, before).filter((one) => one === kind)).toEqual(pieces);
   });
 });
 
@@ -106,8 +106,8 @@ describe('the words of a set', () => {
   const piece = (floor: number) => ({ at: { x: 0, y: 0, z: 0 }, turn: 0, room: 'r', floor });
   // Floor 1 is the ground floor: Ed's sixth floor is floor 7.
   it('count it and say where it is, for the briefing', () => {
-    expect(setWords({ pieces: [7, 7, 7, 7, 7, 7].map(piece) }, floorName)).toBe('Six gold candlesticks, all over the sixth floor.');
-    expect(setWords({ pieces: [3, 4, 4].map(piece) }, floorName)).toBe('Three gold candlesticks, all over the third floor and the second floor.');
+    expect(setWords({ kind: 'Gold candlestick', pieces: [7, 7, 7, 7, 7, 7].map(piece) }, floorName)).toBe('Six gold candlesticks, all over the sixth floor.');
+    expect(setWords({ kind: 'Gold candlestick', pieces: [3, 4, 4].map(piece) }, floorName)).toBe('Three gold candlesticks, all over the third floor and the second floor.');
   });
   it('say how many of how many are had as each is taken', () => {
     expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, 6))).toEqual(['One of six.', 'Two of six.', 'Five of six.', 'That’s all six.']);

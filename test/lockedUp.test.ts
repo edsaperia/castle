@@ -103,7 +103,7 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
 
   it('leaves the crew as they were: all of them go home, and the plan’s own friend is still the one who joined', () => {
     for (let done = 0; done <= plan.beats.length; done++) expect(crewAfter(plan, done)).toEqual(castle.plan.crew);
-    expect(new Set(endOf(plan, plan.beats.length, [], 'crown', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
+    expect(new Set(endOf(plan, plan.beats.length, [], 'prize', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
     const deeds = crewDeeds(plan, plan.beats.length, []);
     expect(deeds.join(' ')).toMatch(/ let \w+ out of the dungeon/);
     expect(deeds.join(' ')).not.toContain('still in the dungeon');

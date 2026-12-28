@@ -9,7 +9,7 @@ import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { bearing, bendTo, canSee, comingIn, exitsOf, guideOn, lineFor, linesAlong, segmentsOf, sideOfEdgeOn, wayOut, yawAlong, type Exit, type Guide, type Guiding, type Segment } from '../src/heist/guide';
-import { marksOf, nameRooms } from '../src/heist/places';
+import { floorName, marksOf, nameRooms, whereIs } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -237,6 +237,14 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       // And then the next floor is counted, once.
       const after = [1.3, 1.5, 1.6].map((height) => at(foot + up * height, 0));
       expect(new Set([...said, ...after]).size, `${segment.room}: ${after.join(' / ')}`).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('name the floor of the place a beat goes to, once, and not how far it is from here', () => {
+    for (const { where } of plan.beats) {
+      const words = whereIs(guide.names.get(where.room)!, where.floor);
+      expect(words.match(/\bfloor\b/g), words).toHaveLength(1);
+      expect(words).toContain(floorName(where.floor));
     }
   });
 

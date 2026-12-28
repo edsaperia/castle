@@ -1,5 +1,5 @@
 // A castle's floor plan as the lines of a blueprint, in the order its maker works: the curtain wall, the rooms floor by
-// floor, the stairs, and the paths from the front gate to the crown. Plain data, and no drawing.
+// floor, the stairs, and the paths from the front gate to the great prize. Plain data, and no drawing.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { wayThrough } from './measures';
@@ -16,7 +16,7 @@ export interface Blueprint {
   /** The walls of each floor's rooms, with gaps where the doors are, from the front gate outwards. */
   floors: Line[][];
   stairs: { floor: number; at: Point; radius: number }[];
-  /** Each path from the front gate to the crown. */
+  /** Each path from the front gate to the great prize. */
   paths: Line[];
   crown: Point;
 }
