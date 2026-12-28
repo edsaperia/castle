@@ -288,10 +288,14 @@ async function keyScene(i: number, isTold: boolean) {
         });
         keyLineSeen = await page.evaluate(() => document.querySelector('#heist .heist-line')?.textContent ?? '');
       }
-      const under = { x: at.x + out[0] * 0.5, y: floor, z: at.z - out[1] * 0.5 };
-      await placeAt(under, facing(under, at));
-      await page.waitForFunction(() => (window as any).castleChecks.heist.keys[0].handed >= 1, null, { timeout: 10_000 });
       keyTaken = await heist<string>(`heist.plan.beats[${i}].links.find(({ kind }) => kind === 'key').words`);
+      // Where taking it is what ends the scene, it is taken there at the end, as the scene's own end is reached (endOf
+      // says that is under the nail); else now, for the scene goes on with it.
+      if (await heist<number>(`heist.plan.beats[${i}].hand`) !== 1) {
+        const under = { x: at.x + out[0] * 0.5, y: floor, z: at.z - out[1] * 0.5 };
+        await placeAt(under, facing(under, at));
+        await page.waitForFunction(() => (window as any).castleChecks.heist.keys[0].handed >= 1, null, { timeout: 10_000 });
+      }
     }
     // Each of its hands after the first, whose beat this is: whoever is played walks up to the other, where they were left.
     for (let k = 1; k < hands.length; k++) {
