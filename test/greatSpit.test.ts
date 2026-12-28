@@ -21,7 +21,7 @@ import { placePlayer, tick as step } from '../src/player/movement';
 import { teethOf } from '../src/props/machineParts';
 import { metres } from '../src/scale';
 import { SPIT } from '../src/spitMeasures';
-import { askedMachines } from './helpers/askedMachines';
+import { askedMachines } from '../src/castle/drawnBridges';
 
 const yaw = 0.7;
 const hearth = { foot: { x: 3, y: 0, z: -2 }, yaw };

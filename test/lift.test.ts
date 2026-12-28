@@ -19,7 +19,7 @@ import { startMachine, type MachineRun } from '../src/machines/run';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
-import { askedMachines } from './helpers/askedMachines';
+import { askedMachines } from '../src/castle/drawnBridges';
 
 const TICK = 1 / 60;
 const owlscar = (seed: number, more = {}) => planFor(settle({ ...castleNamed('owlscar')!.recipe, ...more }, seed), seed, true);
