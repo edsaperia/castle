@@ -18,7 +18,16 @@ Ed, 2026-12-27, on #276: "Yes. All of those ideas are great." A great crossbow w
 
 ## In the taverns
 
-`src/tavern/smuggled.ts` stands the five about a tavern beforehand, in its own light, where a sharp player may see them and nobody says a word. They are first in the harbour, which is told before Goosemere: skis in a harbour tavern are the joke and the clue. Each tavern that has them has its own places for them, clear of what its picture shows there (`SMUGGLED`). The inn, the lodge and the hotel are to have them too, never in the same places, and in the lodge the skis are among other skis.
+`src/tavern/smuggled.ts` stands the five about a tavern beforehand, in its own light, where a sharp player may see them and nobody says a word. They are first in the harbour, which is told before Goosemere: skis in a harbour tavern are the joke and the clue. Each tavern that has them has its own places for them, clear of what its picture shows there (`SMUGGLED`).
+
+Where they are, never twice in the same place, and all five to be found on a phone held either way (`tavern.html?at=lodge`):
+
+| | skis | lute | bottle | washing line | umbrella |
+|---|---|---|---|---|---|
+| harbour | by the door | by the crate | by Fox's paw | by the life ring | beside the lute |
+| inn | by the hearth, among the pans | in the dark corner | among the innkeeper's own, on the mantel | by the window | drying before the fire |
+| lodge | beside the lodge's own crossed pair, where nobody would look twice | before the logs | under Mouse's chin | by the lamp | in the corner |
+| hotel | against the white panels | under the palm | in the ice bucket | on the wallpaper | against the panels |
 
 ## Putting it together
 
@@ -34,4 +43,4 @@ This is the moment in which the player sees what the skis were for. Mouse puts i
 
 ## Still to come
 
-The roof at Bearbridge, with the shot and the ride, with Fox's builder. Dog winds it with a turn of the pegs (*wind up, let go*). The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips. The inn, the lodge and the hotel have the five too, in other places.
+The roof at Bearbridge, with the shot and the ride, with Fox's builder. Dog winds it with a turn of the pegs (*wind up, let go*). The bolt is an umbrella: at Bearbridge it opens when it is across, and that is what holds the rope; at Goosemere it carries the draught, and drips.
