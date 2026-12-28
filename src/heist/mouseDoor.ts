@@ -6,28 +6,32 @@ import type { Player } from '../player/movement';
 import { bowSeat } from '../minigames/bowSeat';
 import { ease } from '../minigames/crane';
 import { judge, type Happening } from '../minigames/frame';
-import type { Body, Playing, Seen, Spot } from '../minigames/minigame';
+import type { Body, Friend, Playing, Seen, Spot } from '../minigames/minigame';
 import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
+import type { CrewName } from './ask';
+import { NAMES } from './crewNames';
 import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
 import type { DoorInPlay } from './live';
 
 /** Seconds: up to it, through it, and back out of the big door's way. */
-const TAKES = { up: 0.45, through: 1.15, back: 0.7 } as const;
+const TAKES = { up: 0.8, through: 1.4, back: 0.7 } as const;
 /** The bar goes up in so many seconds of heaving, and sinks again so much slower. */
 const [HEAVES, SINKS] = [0.9, 2.2];
 /** As the bar is drawn, it is off at this share of the door's opening. */
 const OFF = 1 / 3;
 /** Where she stands: before it, at the bar, and clear of the big door's swing. */
-const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2) } as const;
+const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2), waits: metres(1.25), aside: metres(0.75) } as const;
 
 /** `?heist&try=mousedoor` begins just before one. */
 export const MOUSE_DOOR_TRY = 'mousedoor';
 
-export const MOUSE_DOOR_WORDS = { task: 'In by the mouse door, and lift the bar.', heave: 'Hold to lift the bar.', off: 'That’s the bar. In you come.' } as const;
+/** Whom it is for is in every line: fresh players lifted the bar and did not know who came in by it. */
+export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door, to let ${friend} in.`, heave: `Hold to lift the bar for ${friend}.`, off: `That’s the bar. In you come, ${friend}.` });
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
-export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>): Playing {
+export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName): Playing {
+  const words = mouseDoorWords(NAMES[friend]);
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
   /** So far through her own door from the middle of the wall, in the drawing's coordinates. */
@@ -36,6 +40,9 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
   /** How far aside of the way it is seen from: hinged on the one side, from the other. */
   const [{ run, leaves: count }] = hungAt(one.door);
   const away = metres(1.5) * (count === 1 && run[0] * oy - run[1] * ox < 0 ? -1 : 1);
+  // Whoever it is for waits outside, before the big door, and off her way to her own.
+  const wait = on(-STANDS.waits);
+  const friends: readonly Friend[] = [{ who: friend, at: { ...wait, x: wait.x - oy * STANDS.aside * Math.sign(away), z: wait.z - ox * STANDS.aside * Math.sign(away) }, doing: { feels: 'alert' } }];
   const ends = on(STANDS.clear, inward + Math.PI);
   const happenings: Happening<Kind>[] = [];
   let [time, since, lifted, told] = [0, 0, 0, 0];
@@ -101,7 +108,7 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
       return { ...seat, distance: 10 };
     },
     // Where the hint would be is the bar's own meter.
-    get says() { return { task: doing === 'bar' ? MOUSE_DOOR_WORDS.heave : MOUSE_DOOR_WORDS.task, ...(doing === 'back' ? { now: MOUSE_DOOR_WORDS.off } : {}) }; },
+    get says() { return { task: doing === 'bar' ? words.heave : words.task, ...(doing === 'back' ? { now: words.off } : {}) }; },
     get button() { return doing === 'bar' ? 'Lift' : ''; },
     get isReady() { return doing === 'bar'; },
     get meter() { return doing === 'bar' ? lifted : undefined; },
@@ -111,9 +118,10 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
     another: '',
     counts: { clean: ['door opened', 'doors opened'], mistakes: ['', ''] },
     get result() { return result; },
-    get verdict() { return result && MOUSE_DOOR_WORDS.off; },
+    get verdict() { return result && words.off; },
     ends,
     others: [],
+    friends,
     heard(): HeardAt[] {
       const heard: HeardAt[] = [];
       for (const { number, kind } of happenings) {

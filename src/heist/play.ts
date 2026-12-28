@@ -772,7 +772,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const own = { beat: clock.beat, isOver: false };
     game = own;
     const { level } = castle;
-    const isBegun = minigames.begin(() => throughMouseDoor(one, level, player), 1, plan!.seed, ({ seconds }) => {
+    const isBegun = minigames.begin(() => throughMouseDoor(one, level, player, plan!.beats[one.door.for].who as CrewName), 1, plan!.seed, ({ seconds }) => {
       own.isOver = true;
       clock = { ...clock, elapsed: clock.elapsed + seconds };
       guiding = undefined;

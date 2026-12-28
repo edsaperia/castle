@@ -138,7 +138,7 @@ function boardIn(castle: Castle, room: Room, [wide, high]: readonly [number, num
   const [right, away] = [wayOf(...lying.right), wayOf(...lying.away)];
   const [ox, oy] = slabMiddle(...lying.at);
   const origin = { x: ox, y, z: -oy };
-  const camera = cameraFor({ width: wide, height: high, origin, right: { ...right, y: 0 }, away: { ...away, y: 0 }, open, square: STONE });
+  const camera = cameraFor({ width: wide, height: high, origin, right: { ...right, y: 0 }, away: { ...away, y: 0 }, open, square: STONE }, [knobOf(lever, 0)]);
   const along = castle.dressed.storeys.cells;
   const outline = room.cells.flatMap((id) => along.get(id)!.cell.outline.map(([x, z]) => [x - origin.x, -z - origin.z] as const));
   const [us, vs] = [right, away].map((way) => outline.map(([x, z]) => x * way.x + z * way.z));
