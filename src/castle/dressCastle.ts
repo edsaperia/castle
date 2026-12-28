@@ -637,9 +637,9 @@ class Dresser {
             if (head) this.heads.push({ room: room.id, floor, at, reach, abacus: base + head.abacus, springer: base + head.springer, ...(head.stilt !== undefined && { stilt: base + head.stilt }) });
             // In the middle of an octagon's side the vault is at its highest, and no web covers the end of a wall that stops there.
             const { springing, crown } = vaultHeights(floorsHigh);
-            // On a free column there, a stub fills the space between the ribs.
+            // On a free column there, a stub as thick as the column fills the space between the ribs, from its springer up: no thin neck (#303).
             // So it does below the ground, where nothing but earth is behind a chink over a pier, and in a sunken hall, from whose floor one looks up at them.
-            if (isTopStorey && (!isTrueCorner(at) || (floor < 1 || drop > 0) && ways.length > 0)) pier(maker, 'Carved stone', corner, base, ways.length > 0 ? [[HALF_WALL, springing], [HALF_WALL, crown]] : [[0.11, springing], [0.06, springing + 0.3]]);
+            if (isTopStorey && (!isTrueCorner(at) || (floor < 1 || drop > 0) && ways.length > 0)) pier(maker, 'Carved stone', corner, base, ways.length > 0 ? [[HALF_WALL, springing], [HALF_WALL, crown]] : [[COLUMN, head?.springer ?? springing], [COLUMN, springing + 0.3]]);
           }
           // Under a wide vault only the walls have shafts, right up into it.
           else if (ways.length > 0 && grand && this.wideResponds(grand).wall.has(pointKey(at))) {
