@@ -22,6 +22,19 @@ declare module '../feature' {
 /** How lit they are, by what comes in between the curtains. */
 const DIM = 0.3;
 
+/** The day between two curtains that swing, one across and one high: as bright as it is in the middle, and fading over the cloths and to its ends. */
+function dayBetween(colour: number): THREE.BufferGeometry {
+  const plane = new THREE.PlaneGeometry(1, 1, 12, 8);
+  const [at, day] = [plane.getAttribute('position'), new THREE.Color(colour)];
+  const bright = Array.from({ length: at.count }, (_, i) => {
+    const [across, up] = [1 - Math.abs(at.getX(i)) * 2, 1 - Math.abs(at.getY(i)) * 2];
+    // A hard core a third as wide as all of it, for the gap itself.
+    return (across > 0.66 ? 1 : 0.42 * (across / 0.66) ** 2) * Math.min(1, up * 5);
+  });
+  plane.setAttribute('color', new THREE.Float32BufferAttribute(bright.flatMap((share) => [day.r * share, day.g * share, day.b * share]), 3));
+  return plane;
+}
+
 export const sleepers = feature({
   name: 'sleepers',
 
@@ -45,7 +58,7 @@ export const sleepers = feature({
     if (!source || !asleep.length) return {};
     const object = new THREE.Group();
     object.name = 'Asleep';
-    const [blaze, dayMaterial] = [new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: sky.direct.source === 'sun' ? 0xfff3d6 : 0x9fb4d8, fog: false, side: THREE.DoubleSide })];
+    const [blaze, dayMaterial] = [dayBetween(sky.direct.source === 'sun' ? 0xffedc4 : 0x5f7394), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })];
     const all = asleep.map(({ room, at: [x, y, z], facing, how }) => {
       const at = { x, y: z, z: -y, yaw: facing + Math.PI / 2 };
       const own = createGaoler({ at, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] });
@@ -98,8 +111,13 @@ export const sleepers = feature({
             // Open in a moment, and slowly to again, with a swing in it.
             const share = Math.min(1, (CURTAIN.swings - swings) * 6 + 0.3) * Math.min(1, swings / 0.9) * (0.8 + 0.2 * Math.cos(swings * 9));
             glare.visible = swings > 0 && seen.has(one.room);
-            glare.scale.x = Math.max(1e-3, share * width * 0.6);
-            if (glare.visible) { glare.updateMatrix(); glare.updateMatrixWorld(true); }
+            glare.scale.x = Math.max(1e-3, share * width * 1.25);
+            if (glare.visible) {
+              // The castle's drawing holds still whatever was in it from the start (castleView.ts).
+              glare.matrixWorldAutoUpdate = true;
+              glare.updateMatrix();
+              glare.updateMatrixWorld(true);
+            }
             day = Math.max(day, swings > 0 ? share : 0);
           }
           one.guard?.show(one.own.body, seconds, DIM + 0.6 * day, seen.has(one.room));
