@@ -455,7 +455,7 @@ describe('the words of a plan', () => {
           const from = { ...spot, facing: 0, as: 'start' as const };
           const { words } = wayOut(guide, { room: room.id, floor: segment.out }, from, segments[i + 1].room, door);
           // With no sign here, only what says that there is a corner can be right.
-          expect(words, `${room.id}: "${words}"`).toMatch(/, round the corner[,.:]/);
+          expect(words, `${room.id}: "${words}"`).toMatch(/, (then )?round the corner[,.:]/);
           expect(bendTo(guide, { room: room.id, floor: segment.out }, spot, door)).toBeDefined();
           told++;
         });

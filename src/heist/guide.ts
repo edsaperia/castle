@@ -531,7 +531,9 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   // The turn just inside, if the line stays short enough to take in at a glance.
   const inside = justInside(guide, segments, at);
   const said = `${offHere}${told}${inside}`.length < LONGEST ? told + inside : told;
-  return { words: `${wrong}${offHere}${said}${more(guide, segments, at, help)}`, mood: wrong ? 'wrong' : 'go' };
+  // Which floor it is was said on the way up: left out where the line would be too long.
+  const off = `${offHere}${said}`.length < LONGEST ? offHere : offHere.replace(/, the [^.]*\./, '.');
+  return { words: `${wrong}${off}${said}${more(guide, segments, at, help)}`, mood: wrong ? 'wrong' : 'go' };
 }
 
 /** What is done at a passage, and which side its near end is on: "We balance along the beam on the left as we come in". */
