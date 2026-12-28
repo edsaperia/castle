@@ -125,6 +125,9 @@ export interface MapState {
   link(castle: CampaignCastle): string;
 }
 
+/** What is said of a castle that is not known yet, when it is pressed: who of ours is in there, and which comes first. */
+export const farWords = (castle: CampaignCastle, furthest: CampaignCastle): string => `${castle.frees ? `${ourFirst(castle.frees)} is in there somewhere.` : 'Nobody we know has been that far.'} ${furthest.name} first.`;
+
 /** The whole sheet. A castle that is open is a link; one that is not has no name, and is hardly there. */
 export function drawMap({ record, link }: MapState): string {
   const furthest = CASTLES.indexOf(record.furthest);
@@ -132,7 +135,10 @@ export function drawMap({ record, link }: MapState): string {
   const castles = CASTLES.map((castle, i) => {
     const stars = record.starsOf(castle.id);
     const locked = castle.frees && !stars ? jail(castle, castle.frees) : '';
-    if (!record.isOpen(castle)) return `<g class="castle is-far" aria-hidden="true">${rumour(i, spotOf(castle))}</g>${locked}`;
+    if (!record.isOpen(castle)) {
+      const [x, y] = spotOf(castle);
+      return `<g class="castle is-far" data-far="${castle.id}" aria-hidden="true">${rumour(i, spotOf(castle))}${locked}<rect class="press" x="${x - 96}" y="${y - 96}" width="192" height="134" rx="14"/></g>`;
+    }
     const drawn = sketch(castle);
     const [x, y] = spotOf(castle);
     const row = y - tall(castle) - 10;

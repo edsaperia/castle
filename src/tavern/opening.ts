@@ -238,7 +238,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
 
   const ownControls: Setting = { by: 'corner', name: 'Controls and music', now: () => 'View, look, move, sound', open: () => page.controls() };
   const { campaign } = page;
-  const settings: Setting[] = campaign ? [{ by: 'plan', name: campaign.name, now: () => 'Back to the map', open: () => campaign.toMap() }, ownControls] : [
+  const settings: Setting[] = campaign ? [{ by: 'plan', name: campaign.name, now: () => 'Back to the map', isWayOut: true, open: () => campaign.toMap() }, ownControls] : [
     {
       by: 'window', name: 'Hour and weather',
       now: () => {
