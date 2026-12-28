@@ -31,6 +31,8 @@ def between(a, b, k):
 class Bat(Actor):
     """Has a pair of wings, and no tail or cape: what the fox's clips ask of those, his wings and his sash answer."""
 
+    out = 0.         # how much further off his feet are put than the fox's, for his shoes
+
     def __init__(self, shape=F, **turns):
         super().__init__(shape, **turns)
         self.wings()
@@ -62,6 +64,16 @@ class Bat(Actor):
     def sash(self, back=0., side=0.):
         """Hangs straight down, but for how far it is swung."""
         self.p._one('sash', euler(back, side, 0))
+        return self
+
+    def foot(self, s, *a, **k):
+        super().foot(s, *a, **k)
+        self.p._one('cuff' + s)
+        return self
+
+    def leg(self, s, ankle, *a):
+        super().leg(s, A(*ankle) + A(0, self.out, 0), *a)
+        self.p._one('cuff' + s)
         return self
 
     def tail(self, *_, **__):
@@ -116,7 +128,14 @@ WALL, CEILING, ROPE_END = FOX.WALL, FOX.CEILING, FOX.ROPE_END
 def on_the_wall(name):
     """As the fox climbs, but with his fingers flat to the stone, for they are longer."""
     was = CLIPS[name]['pose']
-    CLIPS[name]['pose'] = lambda t: was(t).curl(.02)
+
+    def pose(t):
+        Bat.out = m(.018)
+        try:
+            return was(t).curl(.02)
+        finally:
+            Bat.out = 0.
+    CLIPS[name]['pose'] = pose
 
 
 for name in ('climb', 'climb along', 'cling'):

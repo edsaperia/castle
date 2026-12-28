@@ -7,8 +7,8 @@ from crewkit import *
 
 SCALE = 1.155          # metres in a unit
 # the sole: the ball it rolls over, the heel it lands on, the ankle, and the tips of its toes, from the point under the ankle
-SOLE = tuple(A(*p) / SCALE for p in ((0, -.120, 0), (0, .045, 0), (0, 0, .075), (0, -.205, .006)))
-NEAR = .006            # how near its clips' keys keep what trails, in the file
+SOLE = tuple(A(*p) / SCALE for p in ((0, -.125, 0), (0, .068, 0), (0, 0, .075), (0, -.212, .010)))       # of his shoes, a size too big
+NEAR = .012            # how near its clips' keys keep what trails, in the file
 STILL = 5e-5           # metres a corner has to move for a face to say so
 HANGS = ()             # what hangs straight down from wherever it is
 HEAD, MID = .92, A(0, -.055, 1.305)       # how large his head is, and the middle of it
@@ -25,6 +25,10 @@ BONES = {
 }
 for s, sg in (('L', 1), ('R', -1)):
     BONES |= {k + s: (p if p in ('chest', 'hips', 'head') else p + s, (sg * x, y, z)) for k, (p, (x, y, z)) in _L.items()}
+# His shoes come off to hang by his feet, and are then round his neck by their laces: each of the two is folded away when it is not wanted.
+for s in 'LR':
+    BONES |= {'shoe' + s: ('foot' + s, BONES['foot' + s][1]), 'cuff' + s: ('shin' + s, BONES['foot' + s][1])}
+BONES['pair'] = ('chest', (0, 0, 1.160))
 BONES['sash'] = ('hips', (-.105, -.100, .765))
 
 # A wing: an upper arm and a forearm of its own, and five long fingers from its wrist, the first of them the one beside his back.
