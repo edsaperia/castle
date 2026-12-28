@@ -34,6 +34,7 @@ import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
 import { steerRound, WINDING, type Going, type OffAt } from './player/winding';
+import { tallOf } from './crew/tall';
 import { drawnBeside } from './crew/crowding';
 import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
@@ -1039,6 +1040,7 @@ function walkAndDraw(now: number) {
     // Under the small door in the great ones, or to look in at a mousehole.
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
+    if (follow) follow.tall = tallOf(fox.animal.name);
     const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way, and Mouse at a mousehole from beside that.
     const peeps = castle && holeEyesInPlay(castle.dressed)?.stoopsTo;
