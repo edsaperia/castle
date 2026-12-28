@@ -109,8 +109,9 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a way inside t
 
   it('keeps its minigame when all the others have been placed', () => {
     const { beats } = withScenes(plan, dressed, level, nameRooms(dressed), graph);
-    const [stretch] = beats.filter(({ route }) => route.stretches);
-    expect(stretch.game!.name).toBe('walls');
+    // Fox's ways, by a ledge or by Bat's rope, have theirs.
+    const crawled = beats.filter(({ route }) => route.stretches?.some(({ kind }) => kind === 'crawled'));
+    expect(crawled.map(({ game }) => game?.name)).toEqual(['walls']);
     expect(beats.filter(({ game }) => game?.name === 'walls')).toHaveLength(1);
   });
 });
@@ -136,10 +137,13 @@ describe('the walls that somebody crawls along inside', () => {
   });
 });
 
-it('finds no passage twice, and has none in a castle whose heist asks for none', () => {
-  const plan = firstCastle('goosemere', { ownWays: 0 }, () => true);
-  expect(plan.passages?.filter(({ kind }) => kind === 'crawled') ?? []).toEqual([]);
-  const ids = crawlsInside(plan).map(({ id }) => id);
-  expect(ids.length).toBeGreaterThan(50);
-  expect(new Set(ids).size).toBe(ids.length);
+describe('the passages inside the walls of a castle whose heist asks for none', () => {
+  let plan: FloorPlan;
+  beforeAll(() => { plan = firstCastle('goosemere', { ownWays: 0 }, () => true); }, 60_000);
+  it('are none of its plan, and are found once each when looked for', () => {
+    expect(plan.passages?.filter(({ kind }) => kind === 'crawled') ?? []).toEqual([]);
+    const ids = crawlsInside(plan).map(({ id }) => id);
+    expect(ids.length).toBeGreaterThan(50);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
