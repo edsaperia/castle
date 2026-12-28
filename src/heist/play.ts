@@ -1764,7 +1764,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const cell = beat?.friend && heist.castle?.dungeon?.cells[beat.friend.cell].door;
       const isTheirs = cell !== undefined && Math.hypot(way.at[0] - cell.x, way.at[1] + cell.z) < metres(0.8);
       if (isTheirs && heist.castle!.dungeon!.keys.isTaken) return;
-      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID, way };
+      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !way.isNoWay && (!beat || isTheirs || isOnRoute(heist.graph, beat.route.path, way)), heist.playing)], left: SHUT_SAID, way };
     },
     takeLine() {
       if (heist.lineLeft > 0) return undefined;

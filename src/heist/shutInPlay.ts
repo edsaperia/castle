@@ -19,4 +19,4 @@ export function isOnRoute(graph: NavGraph, path: readonly number[], { at: [x, y,
 
 /** Whether what was pushed at is shut still, and not one of the links' doors that swings open. */
 export const isShutStill = ({ castle, doors }: { readonly castle: { readonly level: Level } | undefined; readonly doors: readonly DoorInPlay[] }, way: ShutWay): boolean =>
-  castle !== undefined && shutWaysIn(castle.level).includes(way) && !doors.some(({ door, share }) => (door as ShutWay) === way && share > 0);
+  castle !== undefined && (way.isNoWay || shutWaysIn(castle.level).includes(way)) && !doors.some(({ door, share }) => (door as ShutWay) === way && share > 0);

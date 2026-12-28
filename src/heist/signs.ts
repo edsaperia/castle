@@ -50,7 +50,7 @@ const ELSEWHERE = { furthest: 6, nearer: 0, off: 2.8 };
 /** A lamp lights a sign this near to it, enough for a black one to be seen: 5 m. */
 const LIT = 2.5;
 /** Signs hang this far apart. */
-const APART = 0.6;
+const APART = 0.9;
 /** It hangs this far clear of what else is on the walls, and further from the castle's own arms, which have shields too. */
 const CLEAR = 0.36;
 const FROM_ARMS = 0.9;
