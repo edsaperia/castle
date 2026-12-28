@@ -1,7 +1,7 @@
 // Leaves of doors and iron gates, and portcullises, each made to fill an arched way (docs/DOORS.md).
 import * as THREE from 'three';
 import {
-  archedWay, DOOR, fitIronGate, fitLeaves, fitPortcullis, fitWicket, heightIn, IRON_GATE, LEAF, openLeaf, PORTCULLIS, type ArchedWay,
+  archedWay, DOOR, fitIronGate, fitLeaves, fitMouseDoor, fitPortcullis, fitWicket, MOUSE_DOOR, heightIn, IRON_GATE, LEAF, openLeaf, PORTCULLIS, type ArchedWay,
 } from '../doorFitting';
 import type { Wall } from '../fitting';
 import type { MaterialLibrary, MaterialName } from '../materials/library';
@@ -19,6 +19,8 @@ export interface DoorLeafOptions {
   /** A third strap, scrolls on the straps, and rows of studs. */
   isGrand?: boolean;
   hasWicket?: boolean;
+  /** A mouse door at its foot; `open` leaves its hole empty, for a flap that swings (`mouseFlap`). Not with a wicket. */
+  mouseDoor?: 'shut' | 'open';
 }
 
 const reversed = <T>(list: readonly T[]): T[] => [...list].reverse();
@@ -130,15 +132,33 @@ function handle(leaf: LeafParts, x: number, y: number, z: number, side: 1 | -1 =
 /** The pin that a strap turns on. */
 const pintle = (x: number, y: number) => new THREE.CylinderGeometry(metres(0.018), metres(0.018), metres(0.12), 6).translate(x - metres(0.004), y, metres(0.02));
 
+/** The mouse door's own small leaf, hinged at `x`, its foot at `y`: thin planks, two straps and a ring. */
+function flapOn(leaf: LeafParts, x: number, y: number) {
+  const { width, height } = MOUSE_DOOR;
+  const [gap, head, front] = [metres(0.008), archedWay({ width, height }), FRONT - metres(0.022)];
+  planking(leaf, [x + gap, x + width - gap], 3, () => () => y + gap, (at) => y + heightIn(head, at - x) - gap, [metres(0.016), front], { uneven: 0.4 });
+  for (const share of [0.2, 0.56]) strap(leaf, x + gap, x + width - metres(0.09), y + height * share, { z: front, size: 0.5, rivets: 3 });
+  handle(leaf, x + width - metres(0.075), y + height * 0.42, front, 1, 0.6);
+  handle(leaf, x + width - metres(0.075), y + height * 0.42, metres(0.016), -1, 0.6);
+}
+
+/** That leaf by itself, its hinge at x = 0 and its foot at y = 0, for one that swings. */
+export function mouseFlap(library: MaterialLibrary): THREE.Group {
+  const leaf = new LeafParts(library, 'left');
+  flapOn(leaf, 0, 0);
+  return leaf.build('Mouse door');
+}
+
 /**
  * One leaf of a planked oak door with iron straps, to fill the way or half of it. Its hinges are at x = 0, its back
  * at z = 0 but for the timbers across it, and it faces +z. A left leaf runs to +x, and a right one to -x.
  */
-export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, hand = 'left', isGrand = false, hasWicket = false }: DoorLeafOptions = {}): THREE.Group | undefined {
+export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, hand = 'left', isGrand = false, hasWicket = false, mouseDoor }: DoorLeafOptions = {}): THREE.Group | undefined {
   const fit = fitLeaves(way, leaves);
   if (!fit) return undefined;
   const { width, planks } = fit;
-  const wicket = hasWicket ? fitWicket(way, fit) : undefined;
+  const isMouses = !hasWicket && mouseDoor !== undefined;
+  const wicket = isMouses ? fitMouseDoor(fit) : hasWicket ? fitWicket(way, fit) : undefined;
   const leaf = new LeafParts(library, hand);
   const top: Line = (x) => heightIn(way, DOOR.gap + x) - DOOR.gap;
   const hinged = top(0);
@@ -198,7 +218,7 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
     }
   }
   const hold = Math.min(metres(1.05), hinged * 0.7);
-  if (!wicket || leaves === 2) {
+  if (!wicket || isMouses || leaves === 2) {
     handle(leaf, width - metres(0.075), hold, FRONT);
     handle(leaf, width - metres(0.075), hold, 0, -1);
   }
@@ -209,6 +229,12 @@ export function doorLeaf(library: MaterialLibrary, way: ArchedWay, { leaves, han
     leaf.add('Rough timber', slab(round(frame), z1 - z0, [reversed(round(0.0005))]).translate(0, 0, z0));
     // Shod with iron round the inside, which marks it out from the big leaf.
     leaf.add('Wrought iron', slab(round(metres(0.022)), FLAT, [reversed(round(0.0005))]).translate(0, 0, z1));
+    if (isMouses) {
+      // And on its back, for whoever comes to it from there is to see whose door it is.
+      leaf.add('Wrought iron', slab(round(metres(0.03)), FLAT, [reversed(round(0.0005))]).translate(0, 0, z0 - FLAT));
+      if (mouseDoor === 'shut') flapOn(leaf, near, wicket.step);
+      return leaf.build('Door leaf');
+    }
     const [small, gap] = [2 * Math.round(wicket.width / DOOR.plank / 2), metres(0.012)];
     planking(leaf, [near + gap, far - gap], small, () => () => wicket.step + gap, (x) => overWicket(x) - gap, [metres(0.012), FRONT - metres(0.025)], { uneven: 0.4 });
     const own = FRONT - metres(0.025);

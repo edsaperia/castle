@@ -118,6 +118,20 @@ describe('past the guards', () => {
     expect(run.time - from).toBeLessThan(5);
   });
 
+  it('says that he has seen something once he has, whether or not he heard it first', () => {
+    const run = startEvade(watch, castle.level);
+    while (run.isLooking) run.tick(TICK, STILL);
+    const [{ x, y, z }] = run.guards;
+    const said = new Set<string | undefined>();
+    // Right behind the player, so that he turns their way.
+    run.noise({ x: 2 * run.player.x - x, y, z: 2 * run.player.z - z }, 99);
+    while (run.heldFor === undefined && run.time < 20) {
+      said.add(saysNow(run));
+      run.tick(TICK, { ...STILL, up: 1 });
+    }
+    expect([...said].filter((one) => one?.startsWith('He’s'))).toEqual(['He’s heard something. Don’t be there when he looks!', 'He’s seen something. Out of his light!']);
+  });
+
   it('has something to wait for: whoever walks straight on once they can is seen', () => {
     for (const wait of [0, 0.7, 1.4]) expect(walkOn(wait).happenings.map(({ kind }) => kind), `after ${wait} s`).toContain('unsure');
   });
@@ -235,6 +249,8 @@ describe('past the guards', () => {
     run.noise(at, 5);
     while (run.time < 3) run.tick(TICK, STILL);
     expect(run.guards[0].state).toBe('searching');
+    // Nobody has been seen: to be out of his light is not the point.
+    expect(saysNow(run)).toBe('He’s heard something. Don’t be there when he looks!');
     const looks = run.guards[0].yaw + run.guards[0].head!;
     expect(Math.cos(looks - Math.atan2(x - at.x, z - at.z))).toBeGreaterThan(0.95);
     while (run.time < 8) run.tick(TICK, STILL);

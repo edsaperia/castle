@@ -63,8 +63,8 @@ export interface PlanLink {
   /** One short sentence: "Mouse has the key to the store room, for Dog." */
   words: string;
   for: CrewMember;
-  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. */
-  kind: 'door' | 'key' | 'dark' | 'rope';
+  /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up is only said. */
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
@@ -88,6 +88,8 @@ export interface Beat {
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
     watch?: Watch;
+    /** The same with the guard at his dinner, his back to them, for when that has been sent up to him (dinner.ts). */
+    fed?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
@@ -103,6 +105,8 @@ export interface Beat {
   leaves: Fact[];
   /** What it makes so for later ones. */
   links?: PlanLink[];
+  /** In the kitchen, there is a dinner to get going, for whoever slips by the one who waits for it (dinner.ts). */
+  dinner?: { for: CrewMember };
   /** For each fact it needs: how much longer it takes without it. */
   slower: Record<Fact, number>;
   /** The whole way in one sentence, for the timeline page. */
@@ -111,6 +115,27 @@ export interface Beat {
   stages: { room: string; words: string }[];
   /** What the words name, for the checks: rooms passed and the room arrived in, and the landmark there. */
   named: { rooms: string[]; landmark: string };
+}
+
+/**
+ * A door that a link keeps shut until one of the crew opens it (links.ts): where it stands, as the dungeon's ways are
+ * written, and on which side it is barred, by the room there.
+ */
+export interface LinkDoor {
+  /** The middle of its foot, in plan x and y and the height of the floor; `out` faces into the barred side. */
+  at: [number, number, number];
+  out: [number, number];
+  half: number;
+  high: number;
+  thick: number;
+  /** The room on the barred side, from which it is opened, and the other. */
+  room: string;
+  other: string;
+  /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
+  isMouses?: true;
+  /** The beat that opens it, and the one that needs it open. */
+  by: number;
+  for: number;
 }
 
 /** Where one of the crew is when the heist begins: inside, where their way in leads. */
@@ -146,6 +171,10 @@ export interface PlanPlaceShared {
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
   by: { who: CrewMember; beat: number; endsThere: boolean }[];
   offers: PlaceGiven['offers'];
+  /** Its cells that are on nobody's way, in or out, all joined to each other: where a puzzle can have things put aside. */
+  aside: string[];
+  /** Its cells that nothing stands on, if it was to be clear. */
+  clear?: readonly string[];
   /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
   overlooked?: { who: CrewMember; room: string; beat: number };
 }
@@ -166,6 +195,8 @@ export interface Plan {
   places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
+  /** The doors that links keep shut until they are opened (links.ts). */
+  doors?: LinkDoor[];
 }
 
 /** The plan's whole target, in seconds. */

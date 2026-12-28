@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AFTER, BENCH, crossbowIn, LEAST_CLEAR, puttingTogether } from '../src/minigames/fit/crossbow/onPage';
+import { AFTER, BENCH, crossbowIn, LEAST_CLEAR, MOUSE, puttingTogether } from '../src/minigames/fit/crossbow/onPage';
 import { metresPerHand } from '../src/minigames/fit/crossbow/view';
 import { NOTHING_ASKED, type Asked } from '../src/minigames/frame';
 import { fits } from '../src/play/body';
@@ -31,9 +31,15 @@ describe.each([1, 6])('the long shot put together in castle %i', (seed) => {
     const { run, place } = own;
     for (let i = 0; i < 120; i++) own.tick(TICK, { ...NOTHING_ASKED, wide: 2 });
     const eye = own.camera(0);
-    // Straight down over the lute, and Mouse's own head is not drawn.
-    expect(eye.distance).toBe(0);
-    expect(eye.pitch).toBeLessThan(-1.5);
+    // From over Mouse's shoulder, 2.1 m up and 0.3 + 0.85 + 0.15 = 1.3 m back across the roof from what it looks at, and
+    // 0.55 - 0.4 = 0.15 m aside: tipped atan(2.1 / √(1.3² + 0.15²)) = 58.0° down. Mouse herself is drawn, at the cloth's
+    // foot before the eye.
+    expect(eye.distance).toBeUndefined();
+    expect(eye.pitch).toBeCloseTo(-Math.atan2(2.1, Math.hypot(1.3, 0.15)), 2);
+    const mouse = own.body;
+    const ahead = (one: { x: number; z: number }) => (one.x - place.at.x) * place.away.x + (one.z - place.at.z) * place.away.z;
+    expect(ahead(mouse)).toBeCloseTo(-MOUSE.back, 6);
+    expect(ahead(eye)).toBeLessThan(ahead(mouse));
     const perHand = metres(metresPerHand(run));
     /** Where a place in the run's hands is on the picture, found by the eye's own three ways, as the page would draw it. */
     const onPicture = ({ x, y }: { x: number; y: number }) => {
@@ -63,7 +69,7 @@ describe.each([1, 6])('the long shot put together in castle %i', (seed) => {
     expect(own.after).toBe('glass');
     const glass = own.camera(0);
     expect(glass.pitch).toBeCloseTo(0, 6);
-    expect(glass.yaw).toBeCloseTo(place.stand.yaw, 6);
+    expect(Math.cos(glass.yaw - place.stand.yaw)).toBeCloseTo(1, 6);
     expect(glass.y - place.at.y).toBeCloseTo(metres(0.12 + 0.17), 6);
     wait(AFTER.looks / 2 + AFTER.fromGlass + 0.1);
     // Dog winds it only while it is held: nothing in a second let go, and all of it in 1 / 0.7 = 1.43 s held.

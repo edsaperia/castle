@@ -7,8 +7,9 @@ import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
 import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from './compoundPier';
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
-import { walkToo } from './askedRooms';
-import { isByMill } from './machines/millPlace';
+import { isByMill, isMillRoom } from './machines/millPlace';
+import { squaresToClear, walkToo } from './askedRooms';
+import { hasSpit, isBySpit } from './machines/spitPlace';
 import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
@@ -236,7 +237,7 @@ class Dresser {
       const over = this.vaultOver(room, floor, cell);
       return over && heightOver(over, storeys.cells.get(cell)!.centre) - 0.02;
     };
-    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side) || isByMill(storeys, floor, cell, side);
+    const hasWindow: Building['hasWindow'] = (floor, cell, side) => this.windowHoles.has(`${floor} ${cell} ${side}`) || this.blind.has(blindKey(floor, cell, side)) || this.isUnderLowVault(floor, cell, side) || this.along.isAlong(storeys, floor, cell, side) || isBySpit(storeys, floor, cell, side) || isByMill(storeys, floor, cell, side);
     return {
       plan: this.whole, storeys, chance: this.chance, made: this.made, ceilingOver, hasWindow, workRooms: chooseWorkRooms({ storeys, hasWindow }),
       hasVault: (room) => this.hasVault(room),
@@ -267,7 +268,8 @@ class Dresser {
   private hasVault(room: Room): boolean {
     // A four-poster bed is too high to stand under one.
     // Nor is there one over a bell tower, whose floor is to be open right up to the bells: a vault would need its piers.
-    if (room.purpose === 'best bedchamber' || room.rises) return false;
+    // And a mill's frame stands where they would.
+    if (room.purpose === 'best bedchamber' || room.rises || isMillRoom(this.storeys, room.id) || room.purpose === 'kitchen' && hasSpit(this.storeys)) return false;
     return room.kind !== 'chamber' || this.chance(`ceiling ${room.id}`) < 0.4;
   }
 
@@ -314,11 +316,14 @@ class Dresser {
     const wayIn = (this.plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.room === room && stop.entry ? [stop.entry] : []))[0];
     const most = purpose ? KEPT_WALLS[purpose] ?? 2 : 0;
     if (most === 0) return new Set();
+    // Of a room whose middle is to be clear, those of the end that is furnished come first.
+    const kept = squaresToClear(storeys.plan).get(room);
+    const clear = kept && new Set(kept);
     const plain = cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
       const stand = storeys.standing(floor, id, side);
-      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length }] : [];
+      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length, isFurnished: clear !== undefined && !clear.has(id) }] : [];
     }));
-    return new Set(plain.sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
+    return new Set(plain.sort((a, b) => Number(b.isFurnished) - Number(a.isFurnished) || b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
   }
 
   private chooseWindows() {
@@ -341,7 +346,7 @@ class Dresser {
         const top = storeys.topFloorOf(room, id);
         storeys.cells.get(id)!.sides.forEach((side, i) => {
           const isClimbedTo = this.climbTo?.room === room.id && this.climbTo.cell === id && this.climbTo.side === i;
-          if (side.length < 0.99 || !isClimbedTo && (kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share))) return;
+          if (side.length < 0.99 || [0, 1].some((up) => isBySpit(storeys, room.floor + up, id, i)) || !isClimbedTo && (kept.has(`${id} ${i}`) || this.isBlind(storeys, room.floor, id, i) || (!(wayIn?.cell === id && wayIn.beyond === side.beyond) && this.chance(`window ${room.id} ${id} ${i}`) > share))) return;
           const covered = (floor: number) => (this.climbTo && isUnderIt(storeys, this.climbTo, floor, side) || this.clockFace && isBehindFace(this.clockFace, floor, id, i) || steps.has(`${floor} ${id}`) || this.hasWay(floor, id, side) || this.along.isBehindStair(floor, side) ? Infinity : this.coveredTo(floor, side, id));
           const wide = side.length > 1.5 && !isStair;
           const width = isStair ? 0.26 : wide ? 0.84 : 0.5;

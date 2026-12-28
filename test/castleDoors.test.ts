@@ -54,6 +54,18 @@ const blockOf = ({ at: [x, y, z], facing, block }: Furnishing) => {
 };
 
 describe('the castle’s doors', () => {
+  it('have a mouse door here and there, and in a house of mice wherever there is space for one', () => {
+    const shareOf = ({ doors: { models, pieces } }: { doors: { models: { door?: { kind: string; mouseDoor?: 'shut' } }[]; pieces: { model: number }[] } }) => {
+      const wooden = pieces.map(({ model }) => models[model].door!).filter(({ kind }) => kind === 'door');
+      return wooden.filter(({ mouseDoor }) => mouseDoor).length / wooden.length;
+    };
+    each(CASTLES, (castle) => {
+      expect(shareOf(castle)).toBeGreaterThan(0);
+      expect(shareOf(castle)).toBeLessThan(0.25);
+    });
+    expect(shareOf(dressCastle(firstPlan({ ...USUAL_RECIPE, floors: 4, symmetry: 'mirror', house: 'crumb' }, 7)))).toBeGreaterThan(0.5);
+  });
+
   it('are of every sort, open and closed, and few enough different ones to be drawn quickly', () => {
     each(CASTLES, (castle) => {
       const kinds = new Set(castle.doors.models.map(({ door }) => `${door!.kind}${door!.isRaised ? ' raised' : ''}${door!.hasWicket ? ' wicket' : ''}`));

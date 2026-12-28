@@ -23,6 +23,7 @@ import { topple } from './topple/onPage';
 import { trap } from './trap/onPage';
 import { tray } from './tray/onPage';
 import { tug } from './tug/onPage';
+import { sluice } from './sluice/onPage';
 import { sweep } from './sweep/onPage';
 import { walls } from './walls/onPage';
 import type { Minigame } from './minigame';
@@ -36,6 +37,7 @@ export const MINIGAMES: readonly Minigame[] = [
   barge,
   topple,
   tug,
+  sluice,
   tray,
   evade,
   bonk,
