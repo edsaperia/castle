@@ -47,7 +47,7 @@ const [EYES, DEEP, LOW, DROP] = [GUARDS.eyeHeight, metres(5), metres(0.5), metre
 
 /** `heard` is as near as a walk is heard, which is the faint pool round his feet. With `isOnStair` it lies on the steps that he sees from his landing, and there is none in the air past its edge. */
 export function createLanternLight({ group }: MinigameStage, level: Level, count: number, heard: number, isOnStair = false): LanternLight {
-  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: isOnStair ? THREE.BackSide : THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   /** Two fans for each guard: ahead of him, and round his feet. */
   const fans = Array.from({ length: count }).flatMap(() => [{ halfAngle: 0, reach: 0, edge: true }, { halfAngle: Math.PI, reach: heard, edge: false }]).map((shape) => {
     const corners = (ACROSS + 1) * RINGS.length;
@@ -59,7 +59,7 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
       const [a, b, c, d] = [j * (ACROSS + 1) + i, j * (ACROSS + 1) + i + 1, (j + 1) * (ACROSS + 1) + i, (j + 1) * (ACROSS + 1) + i + 1];
       return [a, b, c, b, d, c];
     }).flat();
-    geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(whole), 1));
+    geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(isOnStair ? [...whole, ...whole] : whole), 1));
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
     mesh.renderOrder = 1;
@@ -99,7 +99,7 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
         tint.setXYZ(k, colour.r * bright, colour.g * bright, colour.b * bright);
       });
     }
-    if (isOnStair) dropEdges(fan);
+    if (isOnStair) dropEdges(fan, body.y);
     position.needsUpdate = tint.needsUpdate = true;
   }
 
@@ -112,14 +112,15 @@ export function createLanternLight({ group }: MinigameStage, level: Level, count
     return level.cast?.(body.x, body.y + EYES, body.z, dx / far, dy / far, dz / far, far) ? undefined : y;
   }
 
-  /** Leaves out what would hang between two steps far apart, or over nothing. */
-  function dropEdges({ geometry, whole, heights }: (typeof fans)[number]) {
+  /** Leaves out what would hang between two steps far apart, or over nothing. On the steps it is seen from above only; along his landing's edge from below as well, a thin line that tells he is there. */
+  function dropEdges({ geometry, whole, heights }: (typeof fans)[number], y: number) {
     const index = geometry.getIndex()!;
     let kept = 0;
     for (let i = 0; i < whole.length; i += 3) {
       const own = [0, 1, 2].map((k) => heights[whole[i + k]] ?? NaN);
       if (!(Math.max(...own) - Math.min(...own) < DROP)) continue;
       for (let k = 0; k < 3; k++) index.setX(kept++, whole[i + k]);
+      if (Math.min(...own) > y - 0.01) for (let k = 2; k >= 0; k--) index.setX(kept++, whole[i + k]);
     }
     geometry.setDrawRange(0, kept);
     index.needsUpdate = true;

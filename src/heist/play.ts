@@ -1387,6 +1387,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.met = new Set(heist.spots.keys());
     heist.spots.set(who, spotAt(route.path[at], route.path[Math.min(route.path.length - 1, at + 1)], true));
     playAs(who, heist.spots.get(who));
+    // What the scenes before it are played with is done with, and shuts nobody's way.
+    standThings();
     if (isFirst && heist.flight) flyIn(false);
   }
   /** The heist as it would be with Mouse in the kitchen, before what she came for, and the dinner going. */
