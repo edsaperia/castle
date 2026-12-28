@@ -17,9 +17,9 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
 
 let [dressed, guide, level, told, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan, Plan];
-// Foxhall 14 as it was before its walks were to be short, where Dog's walk came to nothing, and Bat, who is next, would go on without it by a shorter
-// way than past his shot. A step in each hook.
-beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('foxhall')!.recipe, shortWalks: 0 }, 14), 14, true).plan); }, 60_000);
+// Foxhall 5, where a walk came to nothing, and Bat, who is next, would go on without it by a shorter
+// way than past the guards. A step in each hook.
+beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('foxhall')!.recipe, 5), 5, true).plan); }, 60_000);
 beforeAll(() => {
   const graph = buildNavGraph(dressed.storeys);
   level = createMeshLevel(castleSolids(dressed));
