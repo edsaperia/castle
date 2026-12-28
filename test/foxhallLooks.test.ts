@@ -4,6 +4,7 @@
 // names none of them as it names the one before it on the same floor, so that nobody needs "the corridor with a torch".
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
+import type { Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { waysLooks } from '../src/castle/furnish';
@@ -21,7 +22,9 @@ describe.each([2, 5, 8])('Foxhall %i, its ways', (seed) => {
   const kinds = new Map<string, { kind: string; isFurniture: boolean }[]>();
   /** The rooms of its ways that are dressed by their looks, of two cells or more, in order along each way. */
   let ways: string[][] = [];
-  planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (planned) => { dressed = planned.dressed ?? dressCastle(planned.plan); });
+  let planned: Planned;
+  planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (own) => { planned = own; });
+  beforeAll(() => { dressed = planned.dressed ?? dressCastle(planned.plan); });
   beforeAll(() => {
     names = nameRooms(dressed);
     for (const { props: { models, pieces } } of propsOf(dressed)) {
