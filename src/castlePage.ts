@@ -24,6 +24,7 @@ import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay, stirAll, wakeAll 
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
+import { keptPictures, type Pictures } from './castle/keptPictures';
 import { BUILT_OF, createMaterialLibrary } from './materials/library';
 import { keptVersions, rememberPageVersion } from './offline/keptVersions';
 import { checkForUpdate, type Found } from './offline/updates';
@@ -33,6 +34,7 @@ import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
 import { steerRound, WINDING, type Going, type OffAt } from './player/winding';
+import { tallOf } from './crew/tall';
 import { drawnBeside } from './crew/crowding';
 import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
@@ -412,9 +414,22 @@ const seedAsked = asked.seed ?? anySeed();
 let seedNow = seedAsked;
 nameHouse(seedAsked, wanted.house);
 void workshop.make('glass', { seed: seedAsked, tiles: [] });
-/** Every castle's walls: their pictures, and the drawing, which is made ready while the first castle's stone is not. */
-const painted = Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
-  .then((shares) => new Map(shares.flatMap((share) => [...share])));
+/** A house's walls, kept on the device once painted, for this version of the game (#267). A local build keeps none. */
+const keptWalls = keptPictures(import.meta.env.VITE_COMMIT && import.meta.env.VITE_COMMIT !== 'not deployed' ? String(import.meta.env.VITE_COMMIT) : undefined);
+const wallsOf = wanted.house ?? 'none';
+/** Walls painted on this page, to be kept once the first castle is made, so that keeping them does not slow it. */
+let toBeKept: Pictures | undefined;
+/** Every castle's walls: their pictures, kept or painted, and the drawing, which is made ready while the first castle's stone is not. */
+const painted: Promise<Pictures> = keptWalls.get(wallsOf).then((kept) => (kept ? lendFirst(kept) : Promise.all(MATERIAL_SHARES.map((names, k) => workshop.make('materials', { names, house: wanted.house }, { thread: k + 1 })))
+  .then((shares) => (toBeKept = new Map(shares.flatMap((share) => [...share]))))));
+/**
+ * Kept walls are not painted, and so the first crew of furnishers, which paints what they are made with as it paints the
+ * walls, is lent those at once: which starts its thread now, as the painting did, and not when the furnishing begins.
+ */
+function lendFirst(kept: Pictures): Pictures {
+  workshop.make('lend', new Map(FOR_FURNISHINGS.map((name) => [name, kept.get(name)!])), { thread: 1 }).catch(() => {});
+  return kept;
+}
 const materials = Promise.all([painted, workshop.make('plants', null), workshop.make('flowers', null), workshop.make('climbers', { house: wanted.house })])
   .then(([pictures, plants, flowers, climbers]) => createCastleMaterials(createMaterialLibrary(LIBRARY_SEED, pictures), plants, flowers, climbers));
 /** What the castle that is shown is built of. */
@@ -673,6 +688,8 @@ async function build(seed: number) {
     await view!.furnish(castle, store!);
     canvas.dataset.furnished = castle.plan.seed.toString();
     if (own === latest) reach('done');
+    if (toBeKept) void keptWalls.keep(wallsOf, toBeKept);
+    toBeKept = undefined;
   } catch (error) {
     console.error(error);
     if (own !== latest) return;
@@ -1023,6 +1040,7 @@ function walkAndDraw(now: number) {
     // Under the small door in the great ones, or to look in at a mousehole.
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
+    if (follow) follow.tall = tallOf(fox.animal.name);
     const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way, and Mouse at a mousehole from beside that.
     const peeps = castle && holeEyesInPlay(castle.dressed)?.stoopsTo;
