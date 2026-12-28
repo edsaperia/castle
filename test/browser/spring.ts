@@ -106,21 +106,25 @@ for (const [castle, seed, who, name] of CASTLES) {
   });
   assert(places.seen, 'there is a place that their door is seen from');
   // The words are up for three seconds by the clock, and a wave is shorter: a picture or two of a slow machine, so that either
-  // could be over before it was asked for. Whatever is said is written down as it is put up, with whether they wave just then.
+  // could be over before it was asked for. Every line is written down as it is put up, and whether they have waved, picture by
+  // picture. Another line may be before the whisper, for each waits its turn.
   await page.evaluate((one: string) => {
     const own = document.querySelector<HTMLElement>('#heist-says')!;
-    const heard: { words: string; isWaving: boolean }[] = [];
-    new MutationObserver(() => {
-      const isWaving = (window as any).castleChecks.heist.others().find(({ who: other }: any) => other === one)?.doing?.play === 'waves through';
-      if (!own.hidden) heard.push({ words: own.textContent ?? '', isWaving });
-    }).observe(own, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
-    Object.assign(window, { heard });
+    const seen = { lines: [] as string[], hasWaved: false };
+    new MutationObserver(() => { if (!own.hidden) seen.lines.push(own.textContent ?? ''); }).observe(own, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    const look = () => {
+      seen.hasWaved ||= (window as any).castleChecks.heist.others().find(({ who: other }: any) => other === one)?.doing?.play === 'waves through';
+      if (!seen.hasWaved) requestAnimationFrame(look);
+    };
+    Object.assign(window, { seen });
+    look();
   }, who);
   await put(places.seen);
-  await page.waitForFunction(() => (window as any).heard.length > 0, null, limit);
-  const [whisper] = await page.evaluate(() => (window as any).heard);
-  assert.match(whisper.words, new RegExp(`whispers ${name.replace('our', 'the')}`));
-  assert(whisper.isWaving, `${name} waves as they whisper`);
+  const whisper = `whispers ${name.replace('our', 'the')}`;
+  await page.waitForFunction((whisper: string) => (window as any).seen.hasWaved && (window as any).seen.lines.some((line: string) => line.includes(whisper)), whisper, limit).catch(async (error: unknown) => {
+    console.log(`no wave, or no “${whisper}”:`, JSON.stringify(await page.evaluate(() => (window as any).seen)));
+    throw error;
+  });
   await page.waitForTimeout(700);
   await picture('1-wave');
   step(`${castle}: ${name} waves through the bars, and whispers`);
