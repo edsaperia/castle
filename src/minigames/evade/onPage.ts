@@ -213,7 +213,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { x, y, z, yaw };
     },
     // Whoever has his dinner is at it, until something is the matter.
-    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS, hasCheese: true } : guard)) : run.guards; },
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (!guard.act && (guard.state === 'patrolling' || run.isLookingRound) ? { ...guard, head: run.isLookingRound ? guard.head : 0, act: EATS, hasCheese: true } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;

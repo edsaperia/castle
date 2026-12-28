@@ -1,5 +1,5 @@
 // Mouse through her own door in a heist, on `vite preview` of the build, at the size of a phone:
-//   node test/browser/mouseDoor.ts [seed, or 9] [folder for pictures, or -]
+//   node test/browser/mouseDoor.ts [seed, or 8] [folder for pictures, or -]
 // `?heist&try=mousedoor` begins just before it: she walks up, goes in, holds the button to lift the bar, and the big door
 // stands open for whoever comes next, whose scene follows. CI does not run it.
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [seed = '9', pictures = '-'] = process.argv.slice(2);
+const [seed = '8', pictures = '-'] = process.argv.slice(2);
 const outDir = mkdtempSync(join(tmpdir(), 'castle-mouse-door-'));
 const limit = { timeout: 120_000 };
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -25,11 +25,12 @@ const picture = async (name: string) => { if (pictures !== '-') await page.scree
 
 await page.goto(`http://localhost:4397/castle/?heist&try=mousedoor&seed=${seed}&time=day&weather=clear`);
 await until("checks?.heist.clock.state === 'running'");
-const { isMouses, by, who } = await checks<{ isMouses: boolean; by: number; who: string }>('({ ...checks.heist.doors[0].door, who: checks.heist.plan.beats[checks.heist.doors[0].door.for].who })');
-assert.equal(isMouses, true);
+// There may be others that are kept shut, such as one with a key.
+const hers = 'checks.heist.doors.find(({ door }) => door.isMouses)';
+const { isMouses, by, who } = await checks<{ isMouses?: boolean; by: number; who: string }>(`({ ...${hers}?.door, who: checks.heist.plan.beats[${hers}?.door.for]?.who })`);
+assert.equal(isMouses, true, `castle ${seed} has a mouse door for her`);
 assert.equal(await checks('checks.heist.clock.beat'), by);
 assert.equal(await checks('checks.fox().animal'), 'mouse');
-assert.equal(await checks('checks.heist.doors.length'), 1, 'the castle is told of the door, to draw it');
 await picture('before');
 await page.keyboard.down('KeyW');
 await until('checks.minigames.isPlaying');
@@ -40,18 +41,18 @@ await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 0.2; }
 await until("checks.minigames.playing.seconds > 1.05");
 await picture('in');
 await until("checks.minigames.playing.button === 'Lift'");
-assert.equal(await checks('checks.heist.doors[0].share'), 0);
+assert.equal(await checks(`${hers}.share`), 0);
 const box = (await page.locator('#jump').boundingBox())!;
 const session = await page.context().newCDPSession(page);
 await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
-await until('checks.heist.doors[0].share > 0.15');
+await until(`${hers}.share > 0.15`);
 await picture('bar');
-await until('checks.heist.doors[0].share >= 0.9');
+await until(`${hers}.share >= 0.9`);
 await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 await picture('open');
 await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
 await until(`checks.heist.clock.beat > ${by}`);
-assert.equal(await checks('checks.heist.doors[0].share'), 1);
+assert.equal(await checks(`${hers}.share`), 1);
 console.log('ok  the bar is lifted with a thumb, the big door opens and stays open, and the plan goes on');
 await until('!checks.heist.isCutting && !checks.minigames.isPlaying');
 await until(`checks.fox().animal === '${who}'`);

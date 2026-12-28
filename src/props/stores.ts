@@ -57,7 +57,7 @@ export function crates({ width, depth, height, design, timber }: Order): Joinery
   // A jar on the pile, as high as it goes.
   const foot = each * 2;
   work.solid(timber, box(low * 0.5, 0.02, depth - 0.2, x - low * 0.2, foot + 0.005, z - 0.03));
-  work.add('china', lathe([[0.07, 0], [0.1, 0.05], [0.1, 0.15], [0.065, 0.2], [0.075, height - foot - 0.015], [0, height - foot - 0.03]], x - low * 0.2, foot + 0.015, z - 0.03, 10));
+  work.add('leather', lathe([[0.07, 0], [0.1, 0.05], [0.1, 0.15], [0.065, 0.2], [0.075, height - foot - 0.015], [0, height - foot - 0.03]], x - low * 0.2, foot + 0.015, z - 0.03, 10));
   return work;
 }
 
