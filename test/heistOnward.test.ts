@@ -1,7 +1,7 @@
 // Going on after an offer, and after a wrong turn: from where they stand, past where a minigame still to come begins, and
 // never by a way that has just been walked. And how the offer is answered.
 import { describe, expect, it } from 'vitest';
-import { beginsWhereNew, onwardFrom, begunFrom, isGathered, standsBeside } from '../src/heist/goingOn';
+import { beginsWhereNew, onwardFrom, begunFrom, isGathered, shortOf, standsBeside } from '../src/heist/goingOn';
 import { guideOn } from '../src/heist/guide';
 import { HEIST } from '../src/heist/measures';
 import { answeringOf } from '../src/heist/offering';
@@ -49,6 +49,15 @@ describe('going on from where they stand', () => {
     expect([0, 1, 2].map((i) => isGathered(plan({ round: 1 }, { round: 2 }, { round: 2 }), i))).toEqual([false, true, false]);
     expect(isGathered(plan({ round: 1 }, { round: 2, comesIn: {} }), 1)).toBe(false);
     expect(isGathered(plan({ round: 1 }, { round: 2, kind: 'out' }), 1)).toBe(false);
+  });
+
+  it('opens a heist at a minigame a little short of its room, and before a stair rather than under it', () => {
+    expect(shortOf(graph, [0, 1, 2, 3, 4], 3)).toBe(1);
+    expect(shortOf(graph, [0, 1, 2, 3, 4], 1)).toBe(0);
+    // The second and the third are steps of a stair.
+    const stair = { height: [0, NaN, NaN, 2, 2] };
+    expect(shortOf(stair, [0, 1, 2, 3, 4], 4)).toBe(0);
+    expect(shortOf(stair, [4, 0, 1, 2, 3], 4)).toBe(1);
   });
 
   it('stands them a step on from whoever was there, in the same room', () => {

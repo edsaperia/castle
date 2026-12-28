@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { bellRope } from '../../props/bellRope';
 import { bell } from '../../props/bell';
-import { CLOCK_BELLS } from '../../machines/clock';
+import { CLOCK_BELLS, clockAmong } from '../../machines/clock';
 import { machinesInPlay } from '../../machines/live';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
@@ -76,7 +76,7 @@ export const bells = feature({
     lightInRoom(object, light, dressed.roomNumbers.get(room)!, 0.35);
     rooms.get(room)!.add(object);
     return { move() {
-      const clock = machinesInPlay(dressed).find(({ machine }) => machine.parts.some(({ id }) => id === NAMES[0]));
+      const clock = clockAmong(machinesInPlay(dressed));
       for (const one of swung) {
         const ago = clock?.rungAgo(one.name) ?? Infinity;
         if (ago > SWINGS.for && one.isStill) continue;

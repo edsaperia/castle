@@ -1,7 +1,7 @@
 // The guard who walks in a castle's treadwheel (src/guards/wheelGuard.ts, docs/GUARDS.md): the castle's own house's, as fast as
-// the wheel goes round, and out of it to look when it stops. A scene finds him by `wheelGuardInPlay` (src/guards/live.ts).
+// the wheel goes round, and out of it to look when it stops. A scene can have him gone (`setWheelLeft`, src/guards/live.ts).
 import * as THREE from 'three';
-import { setWheelGuard } from '../../guards/live';
+import { isWheelLeft } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { createWheelGuard, type WheelGuard } from '../../guards/wheelGuard';
@@ -42,14 +42,20 @@ export const wheelGuard = feature({
         last = time;
         const run = machinesInPlay(dressed).find(({ machine }) => machine.name === name);
         if (!run) return;
-        if (!own) setWheelGuard(dressed, (own = createWheelGuard(run, part)));
+        if (isWheelLeft(dressed)) {
+          // Back again, he begins in the wheel.
+          if (own) guard?.show(own.body, seconds, HALL, false);
+          else guard?.object.traverse((part) => { part.visible = false; });
+          own = undefined;
+          return;
+        }
+        own ??= createWheelGuard(run, part);
         own.tick(seconds);
         const { body } = own;
         guard?.show(body, seconds, HALL, isSeen(body));
       },
       dispose() {
         guard?.dispose();
-        setWheelGuard(dressed, undefined);
       },
     };
   },
