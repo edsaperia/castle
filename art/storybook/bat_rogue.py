@@ -3,30 +3,33 @@ amber eyes, a burgundy scarf held by a ring, a mantle and a cloak cut in a wing'
 his wings. `make(F, step)` gives the shape's `make` for that outfit.
 """
 import math
+import os
 import numpy as np
 from crewkit import *
 import faces
+import painted
 import rogue as R
 from rogue import *
 
 OWN = ('#4a1f7a', '#8b46cf', '#d9a8ff')       # his purple, as a cut stone
 WINE, WINE_D, WINE_L = '#742a40', '#541d2f', '#93405a'
-PLUMS = ByStep({1: ('#5d5360', '#433b48'), 3: ('#4a3a57', '#33283d'), 5: ('#39303f', '#26202c')})
-WINGS = ByStep({1: '#625064', 3: '#5e4362', 5: '#453347'})
-EDGE = '#9c6c3c'
+PLUMS = ByStep({1: ('#5d5360', '#433b48'), 3: ('#3a2a40', '#261b2b'), 5: ('#2b2130', '#1c161f')})
+WINGS = ByStep({1: '#625064', 3: '#46304a', 5: '#33263a'})
+EDGE = '#b98438'
 STUFFS.update({WINE, WINE_D, WINE_L, EDGE, *WINGS.values(), *(c for p in PLUMS.values() for c in p)})
 FUR_ = dict(FURC='#5a404c', FURC_D='#42303a', FURC_L='#b4713f', SKIN='#d4797a', SKIN_D='#a9565c')
 GLOVE = '#3a2c31'
 HEAD = .92
-REST = dict(up=9, low=-50, tilt=0, browL=16, browR=-3, browtilt=-3, browbend=10, look=(.46, -.06), smile=-.5)     # haughty: he looks down it at you
-SKIN = dict(fur='#4d3843', deep='#3a2a33', light='#604752', tan='#b06d38', tan_l='#c98745', nose='#d0766a', nose_d='#8f4a48')
+EYES = os.environ.get('BAT_EYES', 'sleepy')
+REST = dict(up={'sleepy': 8, 'dozing': 2}[EYES], low=-38, tilt=1, browL=17, browR=-2, browtilt=-3, cock=4, browbend=6, look=(.46, 0), smile=-.05, skew=-.3)     # bored: he has seen better castles
+SKIN = dict(fur='#523c49', deep='#332530', light='#604752', tan='#c06a28', tan_l='#c98745', nose='#d9807c', nose_d='#8f4a48', lid='#3f2d39')
 ROWS = [(.255, .108, .092, .100), (.31, .136, .120, .124), (.38, .140, .120, .122), (.46, .132, .112, .114), (.54, .142, .114, .118), (.62, .120, .100, .104), (.70, .080, .070, .075)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
 WAIST = {'hips': .75, 'spine': .25}
 
 
 def make(F, step):
-    F.FACES = faces.feelings(F, REST, sly=dict(up=6, look=(-.46, 0), smile=.35), alert=dict(look=(0, 0)), afraid=dict(look=(0, 0)), delighted=dict(look=(0, 0)))
+    F.FACES = faces.feelings(F, REST, sly=dict(up=-2, look=(-.46, 0), smile=.5, skew=-.5), alert=dict(look=(0, 0)), afraid=dict(look=(0, 0)), delighted=dict(look=(0, 0)))
     def made(face='neutral', curl=(.4, .4), face_extra=None, folds=None):
         M = Model(F.RIG, folds)
         f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
@@ -42,12 +45,12 @@ def make(F, step):
             if step == 4:
                 hard(F, M, G)
             mid = A(0, -.012, .71 + .148 * HEAD)
-            faces.bat(M, mid, HEAD, f, SKIN)
+            skull = painted.bat(M, mid, HEAD, f, SKIN, EYES)
             ears(F, M, mid, HEAD)
         finally:
             for k, v in kept.items():
                 setattr(F, k, v)
-        covered(F, M, G, step, mid, HEAD)
+        covered(F, M, G, step, mid, HEAD, skull)
         wings(F, M, G, step)
         G.weather()
         return M
@@ -178,9 +181,10 @@ def ears(F, M, mid, k):
             M.tri(v[0], v[2], v[3], SKIN['deep'], FUR), M.tri(v[2], v[1], v[3], SKIN['deep'], FUR)
 
 
-def covered(F, M, G, step, mid, k):
+def covered(F, M, G, step, mid, k, skull):
     plum, dark = PLUMS[step]
-    s = faces.cowl(M, mid, k * A(1.02, 1, .98), plum, dark, edge=ByStep({1: dark, 3: EDGE, 5: IRON})[step], tuck=.66, peak=.020, brim=.022, droop=.060, edge_r=.0085 if step > 1 else .006)
+    s = faces.cowl(M, mid, k * A(1.02, 1, .98), plum, dark, edge=ByStep({1: dark, 3: EDGE, 5: IRON})[step], tuck=.66, peak=.020, brim=.022, droop=.060, over=.095, open_=.045, edge_r=.0085 if step > 1 else .006)
+    painted.hollow(M, s, skull)
     G.brushed(s, plum, 60, seed=35)
     G.wide.add(M.S.index(s))
     for sd in (1, -1):
