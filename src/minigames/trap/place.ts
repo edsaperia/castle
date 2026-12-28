@@ -42,7 +42,8 @@ const ENOUGH = 0.8;
 const WALLS = metres(1.4);
 /** Behind Mouse's shoulder: so far back at most, so high, and looking down so much. */
 const CLOSE = { back: metres(1.8), high: metres(1.25), pitch: -0.32 } as const;
-const ROOMS_LOOKED_AT = 12;
+/** A room of fewer cells is too small for any board; and no more of the others than this are looked at. */
+const [LEAST_CELLS, ROOMS_LOOKED_AT] = [3, 40];
 
 /** The middle of a stone, by its column and row on the board, which may be between two. */
 export function stoneAt({ origin, right, away }: Pick<TrapGround, 'origin' | 'right' | 'away'>, column: number, row: number): { x: number; y: number; z: number } {
@@ -132,7 +133,7 @@ function boardIn(castle: Castle, room: Room, [wide, high]: readonly [number, num
 export function trapPlaceIn(castle: Castle, round: Round, seed: number, inRoom?: string): TrapPlace | undefined {
   const { dressed } = castle;
   const order = createRng((seed * 6113) ^ 0x3c5);
-  const rooms = dressed.storeys.plan.rooms.filter((room) => (inRoom === undefined || room.id === inRoom) && hasSlabs(dressed, room))
+  const rooms = dressed.storeys.plan.rooms.filter((room) => (inRoom === undefined ? room.cells.length >= LEAST_CELLS : room.id === inRoom) && hasSlabs(dressed, room))
     .map((room) => ({ room, by: order() })).sort((a, b) => a.by - b.by).slice(0, ROOMS_LOOKED_AT);
   for (const size of ROUNDS.filter((one) => one <= round).reverse().map((one) => TRAP[one].size)) for (const { room } of rooms) {
     const place = boardIn(castle, room, size, seed);
