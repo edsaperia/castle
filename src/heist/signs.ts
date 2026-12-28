@@ -40,9 +40,9 @@ const SMALL = 0.71;
 const HEIGHTS = [0.92, 1.05, 0.8, 1.3, 1.45, 1.75, 2.1];
 /**
  * For one that the words name: how far from the middle of its way out it may hang, and how much nearer to that than to
- * any other way out, so that nobody can take it for another's.
+ * any other way out, so that nobody can take it for another's. It was 4.4 m until three players of three looked for the way out by a shield that hung well before it (#414).
  */
-const NAMED = { furthest: 2.2, nearer: 0.5 };
+const NAMED = { furthest: 1.7, nearer: 0.5 };
 /** For one by a wrong way out, which the words never name: nearest to its own is enough. */
 const UNNAMED = { furthest: 2.4, nearer: 0.05 };
 /** Where no wrong way out has a place, the other shield hangs on any wall of the room so far from the right one: there to be read, and by nothing. */

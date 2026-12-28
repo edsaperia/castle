@@ -104,6 +104,8 @@ const HESITANT = [4, 10];
 const LONGEST = 110;
 /** Another way out is nearer by so much at least, in grid units, to be told of. */
 const NEARER = 0.5;
+/** Of a way out that is straight on and round a corner: `wayOut` begins its line with that. */
+const ONWARDS = ' straight on, round the corner';
 /** Within this, in grid units, of the door into a room, its way out is just inside. */
 const JUST_INSIDE = 2.5;
 /** Within this, in grid units, of where one came in is the door one came in by. */
@@ -437,7 +439,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   const through = door && Math.hypot(door.x - exit.x, door.y - exit.y) < 2.5 ? door : exit;
   const bend = bendTo(guide, here, from, through);
   const notTried = tried && exits.some((one) => one.to === tried && one !== exit && nameOf(one) === what) ? 'Not the one we tried: ' : '';
-  const tell = (which: string, by: string, isPlain: boolean, own = what) => ({ words: `${notTried}${notTried ? 'the' : 'The'} ${which}${own}${by}${kind === 'stair' ? '' : after(own === 'way out' ? inside.replace(/^out /, '') : inside)}.`, isOne: true, isPlain });
+  const tell = (which: string, by: string, isPlain: boolean, own = what) => ({ words: by === ONWARDS ? `${notTried}${notTried ? 'straight' : 'Straight'} on and round the corner, the ${which}${own}${kind === 'stair' ? '' : after(own === 'way out' ? inside.replace(/^out /, '') : inside)}.` : `${notTried}${notTried ? 'the' : 'The'} ${which}${own}${by}${kind === 'stair' ? '' : after(own === 'way out' ? inside.replace(/^out /, '') : inside)}.`, isOne: true, isPlain });
   const corner = bend ? ', round the corner' : '';
   const sign = marks.find((mark) => mark.isSign && mark.to === next && mark.floor === here.floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < SAME);
   // One behind them is looked for in vain: a player had 13 s of it, before two dead ends (#414).
@@ -450,15 +452,15 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   // In the wall that one comes in by, a way out can't be seen from there: one has to look along it.
   const isAtDoor = from.door !== undefined && Math.hypot(from.x - from.door.x, from.y - from.door.y) < SAME_WALL;
   const isAlong = (one: Exit) => isAtDoor && one !== entry && !isRound(one) && Math.abs((one.x - from.x) * -Math.sin(from.facing) + (one.y - from.y) * Math.cos(from.facing)) < SAME_WALL;
-  // Straight on and then round a corner: "straight ahead, round the corner" was no way to anywhere.
-  const where = ` ${bend && side === 'straight' ? 'straight on, then round the corner' : `${onSide(side, Math.abs(bearing(from, from.facing, aims.get(exit)!)) < IN_PICTURE)}${corner || (isAlong(exit) ? ', along this wall' : '')}`}`;
+  // Straight on and then round a corner, in the order that it is walked: nobody could follow "the right-hand way out straight on, then round the corner" (#414).
+  const where = bend && side === 'straight' ? ONWARDS : ` ${onSide(side, Math.abs(bearing(from, from.facing, aims.get(exit)!)) < IN_PICTURE)}${corner || (isAlong(exit) ? ', along this wall' : '')}`;
   const isInSight = !bend && !isAlong(exit);
   if (!alike.length) {
     // No other way to go at all: what it is called need not be told right by the player. Its side, unless it is before their eyes.
     // Nor is one off a stair's landing, where all others are the steps.
     const isSeen = side === 'straight' && isInSight || from.isOff === true;
     if (!others.length && kind === 'stair') return tell(entry && nameOf(entry) === what ? 'other ' : '', isSeen ? corner : where, true);
-    if (!others.length) { return tell(entry ? 'only other ' : 'only ', isSeen ? corner : `,${where}`, isSeen, 'way out'); }
+    if (!others.length) { return tell(entry ? 'only other ' : 'only ', isSeen ? corner : where === ONWARDS ? where : `,${where}`, isSeen, 'way out'); }
     // Seen at a glance for what it is, whichever way one has turned.
     if (what === LOOSE) return tell('', corner, true);
     return tell(entry && nameOf(entry) === what ? 'other ' : '', where, false);

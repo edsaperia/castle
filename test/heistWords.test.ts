@@ -20,6 +20,8 @@ import { dressedInHooks } from './helpers/castleInHooks';
 let thingsTold = 0;
 let turnedAbout = 0;
 let onTheWay = 0;
+let onwards = 0;
+afterAll(() => expect(onwards).toBeGreaterThan(0));
 let farther = 0;
 afterAll(() => expect(farther).toBeGreaterThan(0));
 afterAll(() => expect(onTheWay).toBeGreaterThan(0));
@@ -299,6 +301,15 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       expect(facing(to + Math.PI), segment.room).toMatch(/ shield, behind us/);
     }
     expect(told).toBeGreaterThan(0);
+  });
+
+  it('say of a way out that is straight on and round a corner first how to go, and then which it is', () => {
+    for (const { route } of plan.beats) for (const { words } of linesAlong(plain(), route, 'look')) {
+      expect(words).not.toMatch(/straight on, (then )?round/);
+      if (!/[Ss]traight on and round/.test(words)) continue;
+      onwards++;
+      expect(words).toMatch(/[Ss]traight on and round the corner, the [\w -]+/);
+    }
   });
 
   it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {
