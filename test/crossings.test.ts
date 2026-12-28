@@ -28,7 +28,8 @@ describe('a heist that asks for the crew to cross', () => {
       expect(at('at' in other ? other.at : other.to), `seed ${seed}`).toBeGreaterThan(at((one as { at: string }).at));
       return one.who;
     });
-    expect(first.filter((who) => who === 'dachshund').length).toBeGreaterThan(180);
+    // Fewer since a crossing is only on a way that the plan walks as it is given (#350): 176 of 200, where it was over 180.
+    expect(first.filter((who) => who === 'dachshund').length).toBeGreaterThan(170);
   });
 
   it('leaves something to take in every round that was to have it, and never in a room that both stop in before the second of them', () => {
