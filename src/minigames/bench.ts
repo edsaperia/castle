@@ -1,5 +1,7 @@
 // Where in a castle something can stand that Mouse works on from above, such as a puzzle box: in any room, on clear floor
 // with room for Mouse on one side of it. Plain data, in the drawing's coordinates.
+import { castIn } from '../play/bolts';
+import { roomBehind } from './cameras';
 import type { OpenCastle } from '../castle/createCastle';
 import { isIndoors } from '../castle/storeys';
 import type { View } from '../player/walk';
@@ -39,7 +41,7 @@ export function benchPlaceIn({ dressed: { storeys }, level }: Pick<OpenCastle, '
   for (const { room } of rooms) {
     const height = (room.floor - 1) * 2;
     // What is measured of the room's floor is the same whatever stands there and whoever asks: it is kept, a spot at a time.
-    const [floors, clears, roomBehind] = [piecesOf<number | undefined>(storeys, level, room.id, 'floor at a spot'), piecesOf<boolean>(storeys, level, room.id, 'clear round a spot'), piecesOf<number | undefined>(storeys, level, room.id, 'room behind one who stands')];
+    const [floors, clears, behinds] = [piecesOf<number | undefined>(storeys, level, room.id, 'floor at a spot'), piecesOf<boolean>(storeys, level, room.id, 'clear round a spot'), piecesOf<number | undefined>(storeys, level, room.id, 'room behind one who stands')];
     const spots = room.cells.flatMap((id) => { const [x, y] = storeys.cells.get(id)!.centre; return [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].map(([dx, dy]) => ({ x: x + dx, z: -y + dy, order: rng() })); }).sort((a, b) => a.order - b.order);
     for (const { x, z } of spots) {
       const y = pieceOf(floors, `${x} ${z}`, () => level.surfaceBelow(x, z, height + metres(0.6), height - metres(0.6)));
@@ -51,13 +53,13 @@ export function benchPlaceIn({ dressed: { storeys }, level }: Pick<OpenCastle, '
         const right = { x: -away.z, z: away.x };
         const stand = { x: x - away.x * stands, y, z: z - away.z * stands, yaw: angle };
         // How far back there is room behind Mouse, where Mouse can stand there at all.
-        const free = pieceOf(roomBehind, `${x} ${z} ${(turn + k) % 4} ${stands}`, () => {
+        const free = pieceOf(behinds, `${x} ${z} ${(turn + k) % 4} ${stands}`, () => {
           const floor = level.surfaceBelow(stand.x, stand.z, y + metres(0.4), y - metres(0.4));
           if (floor === undefined || Math.abs(floor - y) > LEVEL || level.nearest(stand.x, stand.z, y + metres(0.06), y + CLEAR.high, CLEAR.mouse)) return undefined;
           const head = { x: stand.x, y: y + BEHIND.high, z: stand.z };
           const wanted = { x: -away.x * BEHIND.back + right.x * BEHIND.side, z: -away.z * BEHIND.back + right.z * BEHIND.side };
           const long = Math.hypot(wanted.x, wanted.z);
-          return Math.max(0, Math.min(long, (level.cast?.(head.x, head.y, head.z, wanted.x / long, 0, wanted.z / long, long + BEHIND.clear)?.distance ?? Infinity) - BEHIND.clear));
+          return roomBehind(castIn(level), head, { x: wanted.x / long, y: 0, z: wanted.z / long }, long, BEHIND.clear);
         });
         if (free === undefined) continue;
         const at = { x, y, z };

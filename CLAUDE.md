@@ -30,7 +30,7 @@ When this file describes the code differently from how it is, follow the code, s
   - Garden pieces (statues, fountains, hedges and the rest, for courts): made in `src/props/garden.ts`, placed by `src/castle/garden.ts` ([docs/GARDENS.md](docs/GARDENS.md)).
   - Planted gardens (flower beds, knot gardens, roses, topiary and the hedge maze): made in `src/props/plants.ts` and `src/castle/maze.ts`, planted in the grounds by `src/castle/planting.ts` ([docs/PLANTING.md](docs/PLANTING.md)).
   - Dentils (rows of small blocks under ledges): sized in `src/dentilFitting.ts`, painted in `src/materials/dentils.ts`, placed by `src/castle/dentils.ts`; string courses and mouldings over windows and doorways in `src/castle/mouldings.ts` ([docs/DENTILS.md](docs/DENTILS.md)).
-  - Doors, gates and portcullises: sized in `src/doorFitting.ts`, made in `src/props/doors.ts`, placed by `src/castle/doors.ts` ([docs/DOORS.md](docs/DOORS.md)). Mouse going in at hers, in a heist: `src/heist/mouseDoor.ts`.
+  - Doors, gates and portcullises: sized in `src/doorFitting.ts`, made in `src/props/doors.ts`, placed by `src/castle/doors.ts` ([docs/DOORS.md](docs/DOORS.md)). Mouse going in at hers, in a heist: `src/heist/mouseDoor.ts`. The gates' great doors, shut at night with the small one open: `src/castle/greatDoors.ts`.
   - Iron railings outside: `src/props/railings.ts` and `src/castle/railings.ts` ([docs/RAILINGS.md](docs/RAILINGS.md)).
   - Entrances (gatehouses, moats, barbicans, porches): `src/castle/entrances.ts` and `entranceStone.ts`; the road up to them, `approach.ts` ([docs/ENTRANCES.md](docs/ENTRANCES.md)).
   - Weathering of the stone, and ivy, wisteria and roses on the walls: `src/castle/weathering.ts`, `rainStreaks.ts` and `wallPlants.ts`, with pictures from `src/materials/climbers.ts` ([docs/WEATHERING.md](docs/WEATHERING.md)).
@@ -55,6 +55,7 @@ When this file describes the code differently from how it is, follow the code, s
   - The climbing tower that the campaign's small castles are given for that window: `src/floorplan/climbingTower.ts` ([docs/FLOORPLAN.md](docs/FLOORPLAN.md), *The climbing tower*).
   - The open window that a heist's fox climbs to: chosen by `src/castle/climbWindow.ts`, drawn by the `open window` feature ([docs/MINIGAMES.md](docs/MINIGAMES.md), *The open window*).
   - Minigames (each on a line in `src/minigames/minigames.ts`; `?minigame=`): what they share is in `src/minigames/`, with a folder for each; drawn through `src/castle/features/minigames.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md)).
+  - The minigames' own cameras (over the shoulder, the room behind, the chase along a way): `src/minigames/cameras.ts` and `wayCamera.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - Wind up and let go, one of it for Dog's barge, topple and tray: `src/minigames/windUp.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - Again, Undo and help after a while, one of each for the puzzles that have them: `src/minigames/again.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).
   - A room measured once: what the minigames measure of a room that no round or seed changes, kept by room, `src/minigames/roomFacts.ts` (#267; [docs/MINIGAMES.md](docs/MINIGAMES.md), *What they share*).

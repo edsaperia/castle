@@ -412,8 +412,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const { door } of doors) castle?.shut.add(door);
     levers.reset();
     ridden.clear();
+    castle?.greatDoors.again();
     // Those of the castle's own are drawn as they move, and not twice.
-    takeDown(castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
+    takeDown('heist', castle?.dressed, doors.flatMap(({ door: { leaves = [] } }) => leaves.map(({ piece }) => piece)));
     showInPlay();
     standThings();
     toTheStart(isAgain);
@@ -612,6 +613,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function leave(isBlown: boolean, end?: number) {
     if (!plan || !graph || !names) return;
     // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
+    castle?.greatDoors.open();
     for (const one of doors) {
       one.share = 1;
       castle?.shut.delete(one.door);
@@ -673,6 +675,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /** The end of the heist, after a beat: each who is still inside is seen to get away. */
   function getAway(beat: number, player: Player) {
+    // They are seen on the road from the gate.
+    castle?.greatDoors.open(true);
     if (!playing) return;
     const others = [...spots.keys()].filter((who) => who !== playing && !away.has(who) && !prisoners.has(who));
     changing = { beat, player, isOn: false, end: { who: leaving ? [playing, ...others] : [...others, playing], isOver: false } };
@@ -1263,7 +1267,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     doors = [];
     levers.reset();
     ridden.clear();
-    takeDown(undefined);
+    takeDown('heist', undefined);
     setHeistInPlay(undefined);
     standThings();
     hud.hide();

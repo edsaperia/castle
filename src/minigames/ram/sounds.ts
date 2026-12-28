@@ -2,6 +2,7 @@
 // and stones coming down. Plain data.
 import { createRng } from '../../rng';
 import type { HeardAt } from '../../sounds/ears';
+import { woundUpSound } from '../windUp';
 import type { Shut } from './place';
 import type { RamKind, RamRun } from './ram';
 
@@ -16,7 +17,7 @@ export function createRamEars(run: RamRun, shut: Shut): (animal: string) => Hear
     const add = (name: HeardAt['name'], loud = 1, pitch = 1, after?: number) => heard.push({ name, loud: loud * (0.92 + 0.16 * rng()), pitch: pitch * (0.96 + 0.08 * rng()), ...(after !== undefined && { after }) });
     const lands = (count: number, loud: number) => { for (let i = 0; i < count; i++) add('stone lands', loud * (1 - i * 0.08), 0.7 + rng() * 0.5, 0.22 + i * 0.08 + rng() * 0.06); };
     const SOUNDS: Readonly<Partial<Record<RamKind, () => void>>> = {
-      'wound up': () => add('clean spring', 0.8, 0.9 + 0.2 * run.force),
+      'wound up': () => woundUpSound(add, run.force),
       goes: () => add('leap', 1, 0.7),
       knocks: () => add(shut === 'door' ? 'board creaks' : 'put down', 1, 0.8),
       holds() {
