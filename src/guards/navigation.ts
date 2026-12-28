@@ -30,8 +30,9 @@ export interface NavGraph {
   readonly roomKind: (Room['kind'] | '')[];
   /** Each place's neighbours. */
   readonly next: number[][];
-  /** The place at the castle's gate and those of its jail, which has to be walked to from there (wayRound.ts). */
+  /** The place at the castle's gate and those of its jail, which has to be walked to from there (wayRound.ts); and the same of its strongroom. */
   readonly jail?: { gate: number; places: readonly number[] };
+  readonly vault?: { gate: number; places: readonly number[] };
   /** The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): joined like any other, and no way goes through it while it is here. */
   readonly walled?: number;
   /** The doorway of the castle's strongroom, which is shut for as long as anybody looks, and is a way all the same: its door is opened (`src/castle/strongroom.ts`). */
@@ -222,8 +223,10 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
     }
   }
   const { dungeon, gate } = plan;
-  const [atGate, inJail] = [b.cells.get(`${gate.floor} ${gate.cell}`), dungeon ? b.graph.room.flatMap((room, id) => (room === dungeon.room ? [id] : [])) : []];
-  const jail = atGate !== undefined && inJail.length ? { jail: { gate: atGate, places: inJail } } : {};
+  const atGate = b.cells.get(`${gate.floor} ${gate.cell}`);
+  const cameTo = (own: string | undefined) => { const places = own === undefined ? [] : b.graph.room.flatMap((room, id) => (room === own ? [id] : [])); return atGate !== undefined && places.length ? { gate: atGate, places } : undefined; };
+  const [inJail, inVault] = [cameTo(dungeon?.room), cameTo(plan.strongroom?.room)];
+  const jail = { ...(inJail && { jail: inJail }), ...(inVault && { vault: inVault }) };
   const walled = plan.walledUp && placeAt(b.graph, plan.walledUp.floor, ...middleOf(plan.walledUp.edge));
   const strong = plan.strongroom && placeAt(b.graph, plan.strongroom.floor, ...middleOf(plan.strongroom.edge));
   const wall = { ...(walled === undefined || walled < 0 ? {} : { walled }), ...(strong === undefined || strong < 0 ? {} : { strong }) };
@@ -367,8 +370,8 @@ export function isBlocked(graph: NavGraph, level: Solid, a: number, b: number): 
 
 /**
  * Takes away every join that furniture, a fountain or the crown stands on, a few at a time so that a phone's page never
- * stops for it. Each call works for about `ms` milliseconds and says whether it is done. If that would cut the jail off
- * from the gate, what stands on the way there is walked round, last of all and in one go.
+ * stops for it. Each call works for about `ms` milliseconds and says whether it is done. If that would cut the jail or the
+ * strongroom off from the gate, what stands on the way there is walked round, last of all and in one go.
  */
 export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boolean {
   let a = 0;
@@ -384,10 +387,12 @@ export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boole
         graph.next[b].splice(graph.next[b].indexOf(a), 1);
       }
     }
-    if (graph.jail && cut.length) {
+    const all = cut.splice(0);
+    for (const own of all.length ? [graph.jail, graph.vault] : []) {
+      if (!own) continue;
       // What is walled up is no way to it, till it is broken through.
-      const seen = reachable(graph, graph.jail.gate, graph.walled);
-      if (!graph.jail.places.some((id) => seen.has(id) && graph.kind[id] === 'cell')) joinRound(graph, level, cut.splice(0), graph.jail.gate, graph.jail.places);
+      const seen = reachable(graph, own.gate, graph.walled);
+      if (!own.places.some((id) => seen.has(id) && graph.kind[id] === 'cell')) joinRound(graph, level, all, own.gate, own.places);
     }
     return true;
   };

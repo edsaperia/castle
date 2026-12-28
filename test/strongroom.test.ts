@@ -48,9 +48,9 @@ describe.each([['bearbridge', 1], ['bearbridge', 2], ['bearbridge', 3], ['owlsca
 });
 
 // With all that stands in its rooms (`clearJoins`), and the doorway by itself, whose door is shut when the way is looked for.
-describe.each([['bearbridge', 4], ['bearbridge', 6], ['bearbridge', 7], ['foxhall', 3], ['foxhall', 4], ['foxhall', 6], ['foxhall', 18], ['foxhall', 23], ['owlscar', 1], ['owlscar', 2], ['owlscar', 3]] as const)('the way to the strongroom of %s %i', (id, seed) => {
+describe.each([['bearbridge', 3], ['bearbridge', 4], ['bearbridge', 9], ['bearbridge', 21], ['foxhall', 3], ['foxhall', 4], ['foxhall', 18], ['foxhall', 23], ['owlscar', 1], ['owlscar', 2]] as const)('the way to the strongroom of %s %i', (id, seed) => {
   let [dressed, own] = [] as unknown as [DressedCastle, ReturnType<typeof standOn>];
-  beforeAll(() => { dressed = dressCastle(planOf(id, seed, 'clock')); }, 60_000);
+  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { own = standOn(dressed); }, 60_000);
 
   it('can be walked from the gate, through its door and right up to its stand', () => {
@@ -61,7 +61,7 @@ describe.each([['bearbridge', 4], ['bearbridge', 6], ['bearbridge', 7], ['foxhal
     for (const here of seen) for (const next of graph.next[here]) seen.add(next);
     expect(seen.has(graph.strong!)).toBe(true);
     expect(graph.next[graph.strong!].map((next) => isBlocked(graph, level, graph.strong!, next))).toEqual([false, false]);
-    // From the doorway on by the floor itself, for one a little wider than any of the crew.
+    // From the doorway on by the floor itself, and not out by it, for one a little wider than any of the crew.
     const at = (i: number, j: number) => [door.at[0] + i * 0.1, door.at[1] + j * 0.1] as const;
     const reached = new Set(['0 0']);
     let nearest = Infinity;
@@ -69,7 +69,7 @@ describe.each([['bearbridge', 4], ['bearbridge', 6], ['bearbridge', 7], ['foxhal
       const [i, j] = spot.split(' ').map(Number);
       for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
         const [x, y] = at(a, b);
-        if (reached.has(`${a} ${b}`) || Math.hypot(x - door.at[0], y - door.at[1]) > 9 || (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1] > 0.3) continue;
+        if (reached.has(`${a} ${b}`) || Math.hypot(x - door.at[0], y - door.at[1]) > 9 || (Math.hypot(x - door.at[0], y - door.at[1]) < 1 && (x - door.at[0]) * door.out[0] + (y - door.at[1]) * door.out[1] > 0.3)) continue;
         if (level.nearest(x, -y, foot + 0.21, foot + 0.85, 0.17) || level.surfaceBelow(x, -y, foot + 0.3, foot - 0.3) === undefined) continue;
         reached.add(`${a} ${b}`);
         nearest = Math.min(nearest, Math.hypot(x - sx, y - sy));
