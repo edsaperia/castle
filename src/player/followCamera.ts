@@ -139,6 +139,12 @@ export const FOLLOW = {
   peek: { aside: metres(0.45), above: metres(0.2) },
   /** How quickly it goes there and back: the share still to go after a second. */
   peeking: Math.exp(-4),
+  /**
+   * With a wall right behind, and so less room than `short` on the usual line, it looks aside of the way the player faces, where
+   * there is `room` for the animal: by the least of these that has it, in radians, to either side. The way ahead is still in the
+   * picture, which is 51° wide to each side. It looks straight again once the usual line has `enough`. Tried so often, in seconds.
+   */
+  aside: { short: metres(1.25), room: metres(1.9), enough: metres(1.7), by: [0.45, 0.6, 0.75], tryEvery: 0.08 },
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second. */
   swings: { eases: Math.exp(-5), fastest: 2.6 },
   /** There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the animal, who hides nothing but the wall, is drawn whole from so near. */
@@ -266,6 +272,8 @@ export function createFollowCamera(whole: Level): FollowCamera {
   let bends = 0;
   /** How far round from the way the player faces it looks, to the left: on a spiral stair. */
   let swing: number | undefined;
+  /** How far aside it looks for want of room, and how long ago that was last tried. */
+  let [aside, sinceAside] = [0, Infinity];
   /** How far in to the aim it has come, 0 to 1. */
   let aim = 0;
   /** And how far out to peek past the player. */
@@ -292,6 +300,19 @@ export function createFollowCamera(whole: Level): FollowCamera {
     const [x, y, z] = [pivot[0] + way[0] * share, pivot[1] + way[1] * share, pivot[2] + way[2] * share];
     const isDrawn = share * Math.hypot(...way) > FOLLOW.gone;
     return wanted.reduce((sum, { point, counts }) => sum + (!isSeen(x, y, z, point) ? counts : isDrawn && isBehindFigure([x, y, z], point, eye, eye.y - EYE_HEIGHT, FOLLOW.earToEar) ? counts * FOLLOW.behindFigure : 0), 0);
+  }
+
+  /** How far to look aside of the way the player faces, or of what it would `rather`, for there to be room. */
+  function asideOf(own: View, rather: number, least: number): number {
+    const pivot = [own.x, own.y - EYE_HEIGHT + FOLLOW.pivot, own.z] as const;
+    const line = { ...HOME, right: 0 };
+    const roomAt = (by: number) => freeShare(level, pivot, lineTo(line, own.yaw + by, own.pitch)) * lengthOf(line);
+    if (roomAt(rather) >= (aside === rather ? least : Math.max(least, FOLLOW.aside.enough))) return rather;
+    // The side it is on already first, so that it does not go to and fro.
+    const side = Math.sign(aside || rather) || 1;
+    if (aside !== rather && roomAt(aside) >= FOLLOW.aside.short) return aside;
+    for (const by of FOLLOW.aside.by) for (const way of [side, -side]) if (roomAt(by * way) >= FOLLOW.aside.room) return by * way;
+    return rather;
   }
 
   /** How good a place is: its room, and how far it sees from there. */
@@ -385,7 +406,11 @@ export function createFollowCamera(whole: Level): FollowCamera {
   return {
     follow(own, seconds, isAiming = false, isPeeking = false, kept = []) {
       const spiral = level.cast && spiralUnder(whole, { x: own.x, y: own.y - EYE_HEIGHT, z: own.z });
-      const swings = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0) : 0;
+      const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0) : 0;
+      sinceAside += seconds;
+      if (isAiming || !level.cast || kept.length) aside = rather;
+      else if (sinceAside >= FOLLOW.aside.tryEvery || swing === undefined) [aside, sinceAside] = [asideOf(own, rather, FOLLOW.aside.short), 0];
+      const swings = aside;
       const round = swing === undefined ? swings : swing + Math.sign(swings - swing) * Math.min(Math.abs(swings - swing) * (1 - FOLLOW.swings.eases ** seconds), FOLLOW.swings.fastest * seconds);
       swing = Math.abs(round - swings) < 1e-4 ? swings : round;
       // All that follows is as if they faced the way it looks.
@@ -394,7 +419,7 @@ export function createFollowCamera(whole: Level): FollowCamera {
       aim = (isAiming ? 1 : 0) - ((isAiming ? 1 : 0) - aim) * FOLLOW.aiming ** seconds;
       const { yaw, pitch } = eye;
       const pivot = [eye.x, eye.y - EYE_HEIGHT + FOLLOW.pivot, eye.z] as const;
-      const isInWell = Math.abs(swings) > 0.2 && freeShare(level, pivot, lineTo(FOLLOW.well, yaw, pitch)) * lengthOf(FOLLOW.well) > (chosen === WELL ? FOLLOW.wellWhole : FOLLOW.wellRoom);
+      const isInWell = spiral !== undefined && Math.abs(swings) > 0.2 && freeShare(level, pivot, lineTo(FOLLOW.well, yaw, pitch)) * lengthOf(FOLLOW.well) > (chosen === WELL ? FOLLOW.wellWhole : FOLLOW.wellRoom);
       if (isAiming || !level.cast) chosen = 0;
       else if (isInWell) [chosen, wanted] = [WELL, []];
       else choose(pivot, eye, seconds, kept);
