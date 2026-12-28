@@ -129,3 +129,46 @@ export function inMost<T>(all: readonly Made<T>[], least: number, check: (made: 
   if (wrong.length) console.info(`${count}: not ${wrong.join('; ')}`);
   if (all.length - wrong.length < least) throw new Error(`Only ${count}, and ${least} were wanted. ${wrong.join('; ')}`);
 }
+
+/**
+ * Several searches among the same castles, each castle planned, and made into what they all look at, once for all of
+ * them: so that a file whose describes each look for the first castles that have something does not plan the same castles
+ * again for each. Call it at the top of the file; each describe then asks of what was made with the `firstOf` it gives,
+ * just as `firstCastleInHooks` would, with the same counts and the same failure if too few have it. It plans no castle
+ * more than the most searches want, and stops when every search has as many as it wants.
+ */
+export function sharedFirstCastles<M>({ id, wish, among: most = SEEDS }: Asked & { among?: number }, make: (planned: Planned, seed: number) => M | undefined) {
+  const nextOf = castlesOf({ id, wish });
+  const made: (M | undefined)[] = [];
+  const wants: { has: (made: M) => unknown; least: number; among: number; found: unknown[]; looked: number }[] = [];
+  /** A search looks at what is new to it, until it has as many as it wants or has looked at as many as it may. */
+  const lookOn = (want: (typeof wants)[number]) => {
+    for (; want.looked < Math.min(made.length, want.among) && want.found.length < want.least; want.looked++) {
+      const own = made[want.looked];
+      const has = own === undefined ? undefined : want.has(own);
+      if (has !== undefined) want.found.push(has);
+    }
+  };
+  // Every search looks at each castle in the hook that makes it, which has time for it: what they look at may be made only
+  // when they ask for it.
+  const lookAll = () => { for (const want of wants) lookOn(want); };
+  const isDone = () => wants.every((want) => want.found.length >= want.least || made.length >= want.among);
+  for (let i = 0; i < most; i++) beforeAll(() => {
+    lookAll();
+    if (isDone()) return;
+    made.push(orNone(() => { const planned = nextOf(); return make(planned, planned.asked); }));
+    lookAll();
+  }, 60_000);
+  return function firstOf<T>({ what, has, least = 1, among = SEEDS }: { what: string; has: (made: M) => T | undefined; least?: number; among?: number }, done: (all: readonly T[]) => void) {
+    if (among > most) throw new Error(`${what}: looked for among ${among}, but only ${most} are made.`);
+    const want = { has, least, among, found: [] as unknown[], looked: 0 };
+    wants.push(want);
+    beforeAll(() => {
+      lookOn(want);
+      const count = `${want.found.length} of ${want.looked} have ${what}, of the castles of ${[id ?? 'the page'].flat().join(', ')}`;
+      if (want.found.length < least) throw new Error(`Only ${count}: ${least} were wanted. Either it has become rare, or it is not there any more.`);
+      console.info(count);
+      done(want.found as T[]);
+    });
+  };
+}
