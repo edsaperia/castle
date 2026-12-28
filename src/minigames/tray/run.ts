@@ -5,7 +5,8 @@
 import { createRng } from '../../rng';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
 import { at, STEP, type Course } from './course';
-import { BARRELS, DIGS, EASES, HALF, JAR, KNOCK, LONGEST_WIND, LOOT, PACE, PROUD, PULLS, SPIRAL, STEERS, TRAY, WINDS } from './measures';
+import { createWind, type Force } from '../windUp';
+import { BARRELS, DIGS, EASES, HALF, JAR, KNOCK, LONGEST_WIND, LOOT, PACE, PROUD, PULLS, SPIRAL, STEERS, TRAY } from './measures';
 
 export type TrayKind = 'winds' | 'wound up' | 'goes' | 'jar' | 'barrels' | 'wall' | 'drops' | 'digs' | 'charged' | 'shoots' | 'ends' | 'done';
 
@@ -19,7 +20,7 @@ export interface TrayRun {
   readonly smashed: ReadonlyMap<number, { readonly at: number; readonly pace: number }>;
   /** Seconds wound up before she sets off; undefined once she has, or before. */
   readonly wound: number | undefined;
-  readonly force: number;
+  readonly force: Force;
   readonly isOff: boolean;
   /** How far along, how far to the right of the line, how fast along and sideways. */
   readonly s: number;
@@ -97,7 +98,7 @@ export function startTray(course: Course, round: Round, seed: number, pieces: nu
   const smashed = new Map<number, { at: number; pace: number }>();
   const struck = new Set<number>();
   const dropped: { at: number; s: number; u: number; pace: number }[] = [];
-  let wound: number | undefined;
+  const wind = createWind();
   let isOff = false;
   // A little on from the course's beginning, for the camera is behind her on it.
   let [s, u, pace, aside, charge, loot, time, hits] = [Math.min(START, course.length / 4), 0, 0, 0, 0, pieces, 0, 0];
@@ -112,7 +113,7 @@ export function startTray(course: Course, round: Round, seed: number, pieces: nu
     happenings.push({ kind, number: number++, at: time });
     if (happenings.length > MOST_KEPT) happenings.shift();
   };
-  const forceNow = () => (wound === undefined ? 1 : WINDS.filter((from) => wound! >= from).length);
+  const forceNow = () => wind.force;
   const drop = () => {
     if (loot === (holdsLast ? 1 : 0)) return;
     loot--;
@@ -122,7 +123,7 @@ export function startTray(course: Course, round: Round, seed: number, pieces: nu
 
   return {
     course, round, things, smashed, par, dropped, pieces,
-    get wound() { return wound; },
+    get wound() { return wind.wound; },
     get force() { return forceNow(); },
     get isOff() { return isOff; },
     get s() { return s; },
@@ -150,18 +151,16 @@ export function startTray(course: Course, round: Round, seed: number, pieces: nu
         return;
       }
       if (!isOff) {
-        if (wound === undefined) {
-          if (asked.isHeld || asked.press) { wound = 0; tell('winds'); }
+        if (wind.wound === undefined) {
+          if (asked.isHeld || asked.press) { wind.begin(); tell('winds'); }
           return;
         }
-        if (asked.isHeld && wound < LONGEST_WIND) {
-          const was = forceNow();
-          wound += seconds;
-          if (forceNow() > was) tell('wound up');
+        if (asked.isHeld && wind.wound < LONGEST_WIND) {
+          if (wind.hold(seconds)) tell('wound up');
           return;
         }
         pace = PACE.sets[forceNow() - 1] * quick;
-        wound = undefined;
+        wind.stop();
         isOff = true;
         tell('goes');
         return;
