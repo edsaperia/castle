@@ -9,11 +9,11 @@ Ed, 2026-12-27: "Can you set a builder to make models for a cute mouse, a cute b
 | | Fox | Mouse | Bat | Dachshund |
 |---|---|---|---|---|
 | Stands (ears) | 1.88 m | 1.20 m | 1.34 m | 1.31 m |
-| Known by | an olive hood with his ears through it, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep hood and a long cloak, flasks across her chest, a lantern at her belt, keys on her tail | ears like plates through a plum hood, a burgundy scarf, a cloak that opens into wings, eyes half shut | black and tan, a scowl, a torn red scarf, bandaged forearms, a great buckle; long body on very short legs |
-| Clothes | five outfits each, from rags to banded mail: see *Outfits* | as the fox | as the fox | as the fox |
+| Known by | a blue-black hood edged in gold with his ears through it, a half smile under half-shut lids, a teal scarf and sash, a long split coat, a sword; a brush of a tail | a deep dark brown hood and a long cloak, one brow up, flasks across her chest, a lantern at her belt, keys on her tail | as he was first drawn, for now: ears like sails, a mask, a ruff, and a cloak that opens into wings | black and tan, level tan brows, ears that hang beside her face, a torn red scarf, dark oxblood leather, bandaged forearms, a great buckle; long body on very short legs |
+| Clothes | five outfits each, from rags to banded mail: see *Outfits* | as the fox | his own, and rags | as the fox |
 | Standing, it | looks about; admires its paw | wrings its paws; shoots up on its toes to listen; counts its keys | holds a pose; turns one ear, then the other; sweeps out a wing and waits to be looked at | rocks on its heels; lets its nose lead it round; takes out the plan, holds it further and further off, nods and puts it back |
 | A stride, walking | 0.92 m | 0.52 m | 0.76 m | 0.72 m |
-| Triangles, in the leather | 5,869 (the plain fox 2,075) | 5,343 (the plain mouse about 2,800) | 4,604 (the plain bat about 2,750) | 4,669 (the plain dachshund about 2,950) |
+| Triangles, in the leather | 6,802 (the plain fox 2,075) | 6,285 (the plain mouse about 2,800) | 2,543 (the plain bat about 2,750) | 5,657 (the plain dachshund about 2,950) |
 
 The mouse, the bat and the dachshund have bigger heads for their size than the fox. None of them has a crossbow, so with the prototypes' one raised they point with a paw.
 
@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have bigger heads for their size than the f
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (440 KB), `mouse.glb` (416 KB), `bat.glb` (423 KB) and `dachshund.glb` (370 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 4,600 to 5,900 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
+All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB), `bat.glb` (341 KB) and `dachshund.glb` (477 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 2,500 to 6,800 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.18 m and 1.44 m, hangs from a ceiling by its feet.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -54,6 +54,12 @@ All four are in `src/crew/storybook/`: `fox.glb` (440 KB), `mouse.glb` (416 KB),
 - **Asking for more** (`Doing` in `acts.ts`): `feels` asks for a feeling (`alert`, `sly`, `afraid`, `delighted`, `straining`, `neutral`), `play` for a clip by name, such as `sit`, whose seat is 0.46 m high, and `took`, for one picture, says that it has taken something, as the heist's page does. Without them the face acts by itself: it blinks, its eyes go where it looks and its head after them, it strains on a climb, is afraid in a long fall or when chased, pricks up at a guard within 14 m that suspects something, is sly when it creeps, aims or has thrown, and delighted when it picks something up.
 - **Flying** (`flies` in `Doing`): the whole body leans to its left and lifts its nose, about its middle and not its feet, whatever clip it plays; with the bat's *glide* and *fly* in its first scene ([MINIGAMES.md](MINIGAMES.md)). A plain figure does not lean.
 - **Poses from elsewhere** still work: any joints given in place of the motion's own are put on the model's bones.
+
+### Faces
+
+The fox, the mouse and the dachshund have flat painted shapes for a face, with no line round them (Ed, 2026-12-28: "Without the line is better"), and a dark cloth each of their own ("Each in their own dark colours"). At rest the fox is amused, with one brow up, the mouse sceptical, and the dachshund game for it, her brows level. Brows go down in a V only in straining. The eyes (`eyes` in `art/storybook/painted.py`) are neither hard nor flat (Ed: "The eyes look a bit hard and flat"): the lid is heavy in its middle and nothing at its ends, the white is a ball in shade under it, the iris is dark above and lit below, and one soft light stays nearly where it is as the eye turns.
+
+**The bat is to be modelled again from nothing** (Ed, 2026-12-28: "Oh no, bat looks wrong. Please start from scratch and model him again."). Until then he is as he was first drawn, in every castle but the first, where he has his rags.
 
 ### Outfits
 

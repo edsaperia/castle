@@ -55,7 +55,7 @@ export function roundOf(view: View, about: Spot): Round & { readonly aside: numb
 /** How near the camera comes to a face on its way round: nearer than this, it does not go round. */
 const NEAREST = metres(0.75);
 /** The faces' heights over the feet, and so what a close shot looks at. */
-export const FACE: Readonly<Record<CrewName, number>> = { fox: metres(1.5), mouse: metres(0.93), bat: metres(0.94), dachshund: metres(1.18) };
+export const FACE: Readonly<Record<CrewName, number>> = { fox: metres(1.5), mouse: metres(0.93), bat: metres(1.02), dachshund: metres(1.18) };
 
 /** Whom a shot is of: where the feet are, and the way they face. */
 export interface Subject { readonly who: CrewName; readonly at: Spot; readonly facing: number }

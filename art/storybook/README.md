@@ -25,8 +25,9 @@ After `export.py`, run `npx vitest run test/storybook.test.ts`, and see it as th
 | `acting.py` | What clips are made with: curves through keys, feet that stay where they are put, paws put on things, tail and cloth, taking a thing from a table (`Taking`), and going from pose to pose (`through`). |
 | `fox_shape.py`, `mouse_shape.py`, `bat_shape.py`, `dachshund_shape.py` | An animal: bones, how it is built, and what trails and hangs. The `make` in each is the first drawing of it, which only `strip.py` and `measure.py` still use. |
 | `fox_moves.py`, `mouse_moves.py`, `bat_moves.py`, `dachshund_moves.py` | Its clips, a function each. |
-| `rogue.py`, `fox_rogue.py`, `mouse_rogue.py`, `bat_rogue.py`, `dachshund_rogue.py` | What the crew wear: the kit of clothes they share, and each one's wardrobe. |
-| `faces.py` | Their heads, lofted from nose to nape, their faces, and the hoods. |
+| `rogue.py`, `fox_rogue.py`, `mouse_rogue.py`, `dachshund_rogue.py` | What the crew wear: the kit of clothes they share, and each one's wardrobe. The bat has none until he is modelled again: he is as `bat_shape.py` first made him, and in rags (`outfits/bat1.glb`, kept as it was) for the first castle. |
+| `faces.py` | What their heads are lofted with, what each feeling does to a face, and the hoods. |
+| `painted.py` | The heads of the fox, the mouse and the dachshund: flat painted shapes on a lofted skull, and the eyes, which are soft at the lids, round in the white and lit from within. |
 | `outfits.py` | Which of the five outfits, from rags to banded mail, an animal is made in. The third is in its own file, with its clips. `export.py fox ../../src/crew/storybook/outfits/fox1.glb --outfit 1` writes another, with no clips. |
 | `friends.py` | What any of them does with another (behind bars, a hug, catching what is dropped), made once for all four: each `_moves.py` says at its end how its animal is built and dressed (`Kin`). |
 | `export.py` | Writes the file. A clip's `near` lets its keys be fewer where exactness is not needed. |

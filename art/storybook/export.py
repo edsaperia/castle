@@ -55,7 +55,7 @@ def landings(pose, pictures=96):
 
 def picture(M):
     """The painted cloth, as large as it goes in the picture."""
-    for size in (1, .9, .8, .7, .6, .5):
+    for size in (1, .9, .8, .7, .6, .5, .45, .4):
         try:
             return painted(M, size)
         except Full:
