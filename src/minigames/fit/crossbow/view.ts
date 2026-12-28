@@ -109,13 +109,20 @@ export function createCrossbowView(stage: MinigameStage, place: CrossbowPlace, r
   const skiSide = (name: CrossbowPiece) => (name === 'left ski' ? -1 : 1);
 
   // Each piece twice: loose in the picture, and at home on the lute.
+  const ghostly = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
   const drawn = CROSSBOW_PIECES.map((name, i) => {
     const loose = new THREE.Group();
     picture.add(loose);
     mesh(LOOSE[name](), wood, inUnits(loose));
-    const home = mesh(name === 'bottle' ? bottleInCradle() : name === 'line' ? lineShape().scale(0.55, 0.55, 0.55) : oneSkiShape(), wood, frame);
+    const shape = name === 'bottle' ? bottleInCradle() : name === 'line' ? lineShape().scale(0.55, 0.55, 0.55) : oneSkiShape();
+    const home = mesh(shape, wood, frame);
     home.matrixAutoUpdate = false;
-    return { name, loose, home, from: footprint(i), k: 0 };
+    // While it is in the paws, it shows faintly where it goes: what is being made, and this piece's part in it.
+    const ghost = new THREE.Mesh(shape, ghostly);
+    ghost.matrixAutoUpdate = false;
+    ghost.visible = false;
+    frame.add(ghost);
+    return { name, loose, home, ghost, from: footprint(i), k: 0 };
   });
   /** Where each piece is at home, unmoved. */
   const homeMatrix = (name: CrossbowPiece, bend: number) => {
@@ -193,6 +200,8 @@ export function createCrossbowView(stage: MinigameStage, place: CrossbowPlace, r
         home.visible = piece.k > 0 && !(piece.name === 'line' && isStrung);
         const off = piece.from.clone().sub(homeMiddle(piece.name)).multiplyScalar(1 - ease(piece.k));
         home.matrix.copy(new THREE.Matrix4().makeTranslation(off.x, off.y, off.z).multiply(homeMatrix(piece.name, bend)));
+        piece.ghost.visible = isHeld && piece.k === 0;
+        if (piece.ghost.visible) piece.ghost.matrix.copy(homeMatrix(piece.name, bend));
       });
       // Strung, the line runs from tip to tip by the nut, and comes back with the nut as Dog winds.
       const nut = nutOf(wound);

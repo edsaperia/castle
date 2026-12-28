@@ -80,7 +80,7 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
     get seconds() { return together.seconds + (shot?.seconds ?? 0); },
     get par() { return together.par + (shot?.par ?? 0); },
     another: 'Another roof',
-    counts: { clean: ['clean', 'clean'], mistakes: ['slip', 'slips'] },
+    counts: { clean: ['by a whisker or first time', 'by a whisker or first time'], mistakes: ['piece put in for her, or a miss', 'pieces put in for her, or a miss'] },
     get result() {
       const first = together.result;
       const second = shot?.result;
