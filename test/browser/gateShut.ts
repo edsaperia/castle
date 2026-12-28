@@ -40,7 +40,8 @@ try {
   await page.evaluate(() => {
     const { minigames } = (window as any).castleChecks;
     const begin = minigames.begin.bind(minigames);
-    minigames.begin = (...asked: unknown[]) => (asked[0] === 'wheel' || asked[5] === undefined ? begin(...asked) : false);
+    // By the game the plan has there, for what is begun may be the game itself, with who can come to look at it, and no name.
+    minigames.begin = (...asked: unknown[]) => (asked[5] === undefined || (asked[5] as { name: string }).name === 'wheel' ? begin(...asked) : false);
   });
   await page.waitForTimeout(1500);
   await page.tap('.tavern-go');
