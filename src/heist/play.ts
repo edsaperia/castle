@@ -1,6 +1,7 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
+import { clamp } from '../sums';
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { isFountainOff, pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
@@ -220,6 +221,8 @@ const OFFER_RISK = new URLSearchParams(globalThis.location?.search ?? '').has('c
 
 /** Whoever is next stands this near to the one before, 2 m, or not beside them at all; and where that one steps to then, to the side and ahead. */
 const CLOSE_BY = 1;
+/** Who stands so near where another plays or goes is in the way of it (0.7 m); looked for so many places along a way. */
+const [IN_THE_WAY, SOON] = [0.35, 12];
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
 const LOOKING = { 'not yet': 'Looking for a place to try it.', 'no place': 'This castle has no place for it. Another is on its way.', nowhere: 'No place for it was found. Try another castle.' } as const;
 
@@ -290,7 +293,7 @@ export interface HeistNow {
   seen: Player | undefined;
   toSay: ToSay | undefined;
   here: string | undefined;
-  game: { beat: number; isOver: boolean } | undefined;
+  game: { beat: number; isOver: boolean; /** Where those wait meanwhile who stood where it is played. */ aside?: ReadonlyMap<CrewName, Spot> } | undefined;
   standing: Map<number, Standing>;
   shutNow: readonly ShutWay[];
   hasSeenCrown: boolean;
@@ -915,6 +918,20 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return from;
   }
 
+  /** Whether two would stand in one another. */
+  const isAt = (one: Pick<Spot, 'x' | 'y' | 'z'>, other: Pick<Spot, 'x' | 'y' | 'z'>) => Math.hypot(one.x - other.x, one.z - other.z) < IN_THE_WAY && Math.abs(one.y - other.y) < 0.3;
+  /** Whether somebody stands in the way of a beat, soon after it begins. */
+  function isOnTheWay(at: Spot, beat: number): boolean {
+    const { graph, plan } = heist;
+    const path = plan?.beats[beat]?.route.path.slice(0, SOON) ?? [];
+    return graph !== undefined && path.some((id, k) => {
+      if (k === 0) return false;
+      const [ax, az, bx, bz] = [graph.x[path[k - 1]], -graph.y[path[k - 1]], graph.x[id], -graph.y[id]];
+      const along = clamp(((at.x - ax) * (bx - ax) + (at.z - az) * (bz - az)) / Math.max(1e-6, (bx - ax) ** 2 + (bz - az) ** 2), 0, 1);
+      return isAt(at, { x: ax + (bx - ax) * along, y: Number.isNaN(graph.height[id]) ? at.y : graph.height[id], z: az + (bz - az) * along });
+    });
+  }
+
   /** The next beat is somebody else's: the one before stays where they are, and the player goes on as the other. */
   function goOnAs(who: CrewName, { x, y, z, yaw }: Player) {
     if (heist.playing) heist.spots.set(heist.playing, { x, y, z, yaw });
@@ -1011,7 +1028,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.reading = undefined;
   /** The beat's minigame, begun as the player comes into its room. The clock stands meanwhile, and then goes on by what it took. */
   function beginGame(asked: NonNullable<Beat['game']>): void {
-    const own: { beat: number; isOver: boolean } = { beat: heist.clock.beat, isOver: false };
+    const own: NonNullable<HeistNow['game']> = { beat: heist.clock.beat, isOver: false };
     heist.game = own;
     heist.asleep = [];
     const who = heist.playing;
@@ -1041,6 +1058,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       else [heist.seekingRescue, heist.rescue, heist.locked] = [undefined, undefined, undefined];
     }, asked.room, asked);
     if (asked.isRough) tried.count(asked.name);
+    const body = isBegun ? minigames.playing?.body : undefined;
+    if (body) own.aside = new Map([...heist.spots].flatMap(([who, at]) => (who !== heist.playing && !heist.prisoners.has(who) && isAt(at, body) ? [[who, stepAside(at, body)] as const] : [])));
     if (isBegun) hud.hide();
     else own.isOver = true;
   }
@@ -1415,6 +1434,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (on) heist.spots.set(who, on);
       goOnAs(who, heist.seen);
       if (before && before !== who && isBeside) heist.spots.set(before, stepAside(heist.spots.get(before)!, beside!));
+      // Nor in the way that the next is to go: beside it, and turned to whoever comes.
+      else if (before && before !== who && isOnTheWay(heist.spots.get(before)!, heist.changing.beat + 1)) heist.spots.set(before, stepAside(heist.spots.get(before)!, heist.spots.get(before)!));
       heist.met.add(who);
       heist.guiding = undefined;
     },
@@ -1506,7 +1527,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // Bat is not seen inside before he has flown in: at his window, he would be waiting for himself.
       return [...heist.spots].filter(([who]) => who !== heist.playing && !heist.away.has(who) && !(who === 'bat' && heist.flight && heist.flown === 'not yet')).map(([who, at]) => {
         const cell = heist.prisoners.get(who);
-        if (cell === undefined) return { who, at };
+        if (cell === undefined) return { who, at: (!heist.game?.isOver && heist.game?.aside?.get(who)) || at };
         // With Mouse at the lock they step back from it, and look on.
         return isPicking() ? { who, at: heist.castle!.dungeon!.cells[cell].captive, doing: { feels: 'delighted' as const } } : { who, at, doing: behindBars(who) };
       });
