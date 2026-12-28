@@ -53,7 +53,7 @@ export function hoisting(mill: MachineRun, { place, round, seed, isBeforeVault =
       case 'takes hold': return does(on, toRope, 'hauls');
       case 'hauls': return does(on, toRope, 'hauls');
       case 'rides': case 'stuck': case 'over': return does({ ...on, y: rope.y + high * place.rises }, toRope, phase === 'rides' && !own.isKicking ? 'holds tight' : 'dangles');
-      case 'let down': return does(near, toRope, 'hauls');
+      case 'let down': return does(near, toRope, 'wonder');
       case 'drops off': return does(near, toRope, undefined, k < 0.75 ? { state: 'stunned', down: 1 } : {});
       default: return k < 0.5 ? does(out, toRope) : does(works, yawTo(works, by(0, 0)), undefined, { speed: metres(1.1) });
     }
