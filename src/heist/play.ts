@@ -1524,7 +1524,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       showCountdown();
       // Blown, the way out is a scramble, and said so.
       // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
-      const isAtDoor = clock.state === 'running' && plan.beats[clock.beat]?.kind === 'unbar' && room === plan.beats[clock.beat].where.room;
+      // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
+      const isAtDoor = clock.state === 'running' && doors.some(({ door, share }) => door.by === clock.beat && share === 0 && room === door.room);
       const words = guiding && (isAtDoor ? DOOR_LINES.near : leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words);
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
       // Aloud, that it is blown is said once, with the first step of the way out.
