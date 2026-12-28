@@ -38,7 +38,7 @@ const shot = async (name: string) => { if (pictures) await page.screenshot({ pat
 const words = () => page.locator('#heist .heist-line').first();
 
 try {
-  await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no');
+  await page.goto('http://localhost:4397/castle/?heist&seed=12&hoard=foxhall&time=noon&season=summer&weather=clear&tavern=no');
   await until('checks && checks.heist.plan && checks.heist.toSay', 240_000);
   await until('checks.narrator.voice.has("The door straight ahead.")');
   await until('checks.narrator.voice.has("The crown. That one is for last.")');

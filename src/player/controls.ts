@@ -35,6 +35,8 @@ const KEYS: Record<string, readonly [right: number, forward: number]> = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0],
   KeyD: [1, 0], ArrowRight: [1, 0],
 };
+/** One switch, for Ed to turn (X219): whether the stick is only about its ring, and a finger elsewhere on the left half looks round; or, with false, wherever a thumb lands on that half. */
+const IS_BY_RING = true;
 /** So far from the middle of its ring a thumb still takes the stick, in widths of the ring. */
 const BY_RING = 1.25;
 const NO_PUSH: Push = { right: 0, up: 0 };
@@ -200,7 +202,7 @@ export function createControls(surface: HTMLElement, moveRing: HTMLElement, sett
   /** The stick is for a thumb that lands about its ring, or below or outside that. Elsewhere on its half a finger looks round, as on the other. */
   function isByRing({ x, y }: Drawn): boolean {
     const { offsetLeft, offsetTop, offsetWidth } = moveRing;
-    return !offsetWidth || (x < offsetLeft + offsetWidth * (0.5 + BY_RING) && y > offsetTop + offsetWidth * (0.5 - BY_RING));
+    return !IS_BY_RING || !offsetWidth || (x < offsetLeft + offsetWidth * (0.5 + BY_RING) && y > offsetTop + offsetWidth * (0.5 - BY_RING));
   }
   const sideFor = (event: PointerEvent) => {
     const at = page.placeOf(event);

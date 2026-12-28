@@ -11,7 +11,9 @@ import type { Plan } from '../src/heist/plan';
 import type { Course } from '../src/minigames/balance/place';
 import { taskFor } from '../src/minigames/balance/words';
 import { parOfOver, shownAt, type Over } from '../src/minigames/roofs/over';
+import { startKit } from '../src/minigames/roofs/kit';
 import { LOOK_BACK } from '../src/minigames/roofs/lookBack';
+import { KIT } from '../src/minigames/roofs/measures';
 import { overRoofs } from '../src/minigames/roofs/overPage';
 import { metres } from '../src/scale';
 import { createRopes, isSameRope, lieOf } from '../src/ropes/ropes';
@@ -204,6 +206,56 @@ describe('castle 22, with a high bridge let down', () => {
     expect(isSameRope(ropes.all[0], plan.rope!.strung)).toBe(true);
     // His one rope is for this: no hook on the way.
     expect(playing.kit.happenings.map(({ kind }) => kind)).not.toContain('throws');
+  });
+
+  it('shows where he points from the first, goes slowly by the ring, and never turns from it', () => {
+    const { sill, along, rope } = way.over;
+    const goal = rope.ends.map(({ at }) => at).reduce((a, b) => (Math.hypot(a.x - sill.x, a.z - sill.z) > Math.hypot(b.x - sill.x, b.z - sill.z) ? a : b));
+    for (const right of [1, -1]) {
+      const kit = startKit(castle.level, way.over.begins, createRopes(), true);
+      kit.strings(sill, along + 0.6 * right, rope);
+      let on = 0;
+      for (let i = 0; i < 60 * 5; i++) {
+        kit.tick(1 / 60, { right, up: 0, isHeld: false, yaw: 0 });
+        expect(kit.points!.goal).toEqual(goal);
+        if (kit.across) on++;
+      }
+      // For half a second at the least it would hold, for one who does not let go of the stick.
+      expect(on / 60).toBeGreaterThan(0.5);
+      const { to } = kit.points!;
+      const off = Math.atan2(to.x - sill.x, to.z - sill.z) - Math.atan2(goal.x - sill.x, goal.z - sill.z);
+      expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))).toBeCloseTo(KIT.sent.most, 1);
+    }
+  });
+
+  it('is aimed by a swipe on the page, too', () => {
+    const { either } = way.over;
+    const playing = overRoofs(castle.level, { ...way.over, begins: { ...either!.sill, yaw: 0 } });
+    const idle = { right: 0, up: 0, press: false, isHeld: false };
+    // On his way a finger that holds may move as it likes; as he aims, one that swipes turns him and throws nothing.
+    expect(playing.swipeLooks).toBe(false);
+    playing.tick(1 / 60, idle);
+    expect([playing.stage, playing.swipeLooks]).toEqual(['strings', true]);
+    for (let i = 0; i < 30; i++) playing.tick(1 / 60, idle);
+    for (let i = 0; i < 6; i++) playing.tick(1 / 60, { ...idle, press: i === 0, isHeld: true });
+    playing.tick(1 / 60, { ...idle, isLook: true });
+    for (let i = 0; i < 90 && !playing.kit.across; i++) playing.tick(1 / 60, { ...idle, turnLeft: -0.01 });
+    expect(playing.kit.happenings.at(-1)!.kind).toBe('aims across');
+    expect(playing.kit.across).toBeDefined();
+  });
+
+  it('can be strung from either half of the bridge, for its lamps burn on both', () => {
+    const { either, sill, inside } = way.over;
+    expect(Math.hypot(either!.sill.x - sill.x, either!.sill.z - sill.z)).toBeGreaterThan(metres(5));
+    const ropes = createRopes();
+    const playing = overRoofs(castle.level, { ...way.over, begins: { ...either!.sill, yaw: 0 } }, ropes);
+    rove(playing);
+    expect(playing.camera(1 / 60)).toEqual(either!.seat);
+    expect(playing.result?.grade).toBe('well');
+    expect(isSameRope(ropes.all[0], plan.rope!.strung)).toBe(true);
+    // And he goes on from where the plan has him.
+    expect(playing.ends).toMatchObject(inside);
+    expect(playing.verdict).toBe('And over he goes. That’s our way across, for later.');
   });
 
   it('costs time and never the heist where he throws too short', () => {

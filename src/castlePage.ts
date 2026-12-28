@@ -2,6 +2,7 @@ import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { labelOf } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
+import { setStrongroomInPlay } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -19,7 +20,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
+import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -168,7 +169,7 @@ const sounds = createWorldSounds(deviceStore, speaker);
 sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
-let [guardEars, gaolerEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
+let [guardEars, gaolerEars, sleeperEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
 /** How near the gaoler has to be for his snoring to be listened to, in grid units. */
 const GAOLER_HEARD = 12;
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
@@ -221,6 +222,11 @@ function offAt(): OffAt | undefined {
   const { guiding, clock } = heistPlay;
   const segment = clock.state === 'running' || clock.state === 'waiting' ? guiding?.segments[guiding.at] : undefined;
   return segment?.door && !guiding!.isWrong ? { y: (segment.out - 1) * FLOOR, door: [segment.door.x, -segment.door.y] } : undefined;
+}
+/** The doorway that the heist's way goes through next, and is told of. */
+function ourDoor(): { x: number; y: number; z: number } | undefined {
+  const off = offAt();
+  return off && { x: off.door[0], y: off.y, z: off.door[1] };
 }
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
@@ -363,7 +369,9 @@ let store: ModelStore | undefined;
 // push its room (#94, #234) until the campaign turns them on itself.
 const crossingsAsked = Number(new URLSearchParams(location.search).get('crossings')) || 0;
 const wetAsked = Number(new URLSearchParams(location.search).get('wet')) || 0;
-let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }) } : asked.recipe;
+/** The same for a house that is asleep by day (`&asleep=by+day`, docs/ASLEEP.md), to look at before a castle is so. */
+const isAsleepAsked = new URLSearchParams(location.search).get('asleep') === 'by day';
+let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }), ...(isAsleepAsked && { asleep: 'by day' as const }) } : asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -585,6 +593,7 @@ async function build(seed: number) {
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
     setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
+    setStrongroomInPlay(castle.dressed, castle.strongroom);
     shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
@@ -598,7 +607,7 @@ async function build(seed: number) {
     // With nothing to be played, what is played with is there to be walked by.
     atRest.open(isHeist || new URLSearchParams(location.search).has('minigame') ? undefined : castle);
     underfoot = underfootIn(castle);
-    [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
+    [guardEars, gaolerEars, sleeperEars] = [castle.plan.seed, castle.plan.seed + 1, castle.plan.seed + 2].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     const machines = machinesInPlay(castle.dressed);
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky), machines));
     // Its clock tells the hour that its sky does.
@@ -817,14 +826,19 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const guards = [...guardsPlay.bodies(), ...heistPlay.asleep];
   // The gaoler's snoring is heard about the dungeon, and all but nothing else of him.
   const gaoler = castle && gaolerOf(castle.dressed)?.body;
-  const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
+  const isNear = (one: { x: number; y: number; z: number }) => Math.hypot(one.x - x, one.y - y, one.z - z) < GAOLER_HEARD;
+  const isNearGaoler = gaoler !== undefined && isNear(gaoler);
+  // And so are the others who are asleep: all of them, if any is near, for each is known by its place among them.
+  const sleepers = castle ? asleepIn(castle.dressed).map(({ own }) => own.body) : [];
+  const isNearSleeper = sleepers.some(isNear);
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler || isNearSleeper, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (machineEars) sounds.hear(machineEars());
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
+  if (sleeperEars && isNearSleeper) sounds.hear(sleeperEars(seconds, sleepers, { x, y, z }));
   if (isInMinigame) {
     const heard = minigames.heard(fox.animal.name);
     sounds.hear([...heard, ...smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard })]);
@@ -913,6 +927,7 @@ function walkAndDraw(now: number) {
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
+    castle?.strongroom?.tick(seconds, walk.player);
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.
@@ -996,7 +1011,7 @@ function walkAndDraw(now: number) {
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
     view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
-    clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown);
+    clearLeaves(castle?.level, eye ?? seen, !eye && fox.object.visible && !scenes.isPlaying ? own : undefined, shown, ourDoor());
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);

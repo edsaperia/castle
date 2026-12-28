@@ -1,4 +1,4 @@
-// The door leaves that stand open are not drawn where they come between the camera and the player: the camera goes through
+// The door leaves that stand open are not drawn where they come between the camera and the player, or hide their own doorway from it: the camera goes through
 // them (`Level.pastLeaves`), and what is behind one is only the view. A leaf goes as a whole, for one with a hole in it, or
 // all of dots, was taken for a fault (#327's and #333's players). Which, as plain numbers, and the same in the shader.
 import * as THREE from 'three';
@@ -6,7 +6,10 @@ import type { Level, OpenLeaf } from '../player/level';
 import { metres } from '../scale';
 
 /** One is in the way that comes this near to the line from the camera to the player's shoulders; it is so high at the most, goes in so many seconds, and this many can at once. */
-const LEAF = { near: metres(0.22), high: metres(3.2), goes: 0.14, most: 3 } as const;
+const LEAF = { near: metres(0.22), high: metres(3.2), goes: 0.14, most: 5 } as const;
+
+/** Of a doorway that the player is so near to, a leaf may hide fewer than so many of these places, as shares of its part of it; and is gone where the doorway is seen less than `slit` as wide as the leaf. Both with some slack for one that is gone. */
+const DOORWAY = { near: metres(4), at: [0.2, 0.4, 0.6, 0.8, 1], hides: 3, high: metres(1.3), slit: 0.5, slack: 1.3 } as const;
 
 /** How near two stretches come to each other, seen from above. */
 function apart(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number): number {
@@ -32,6 +35,37 @@ export function leavesBetween({ pieces }: Pick<Level, 'pieces'>, camera: At, pla
   });
 }
 
+/**
+ * The open leaves that are taken for the way in, or hide it, where the player is near: one that stands before its own doorway;
+ * and, at the doorway that the heist's way goes through next (`ours`), one that is seen much wider than that, broadside beside a slit of it, which looks like a door that is shut (a stranger
+ * in Bearbridge: "the real doorway was hidden beside it"). `isGone` says which are gone already, for they come back later than they go.
+ */
+export function leavesBefore(level: Pick<Level, 'pieces' | 'cast' | 'pastLeaves'>, camera: At, player: At, ours?: At, isGone: (leaf: OpenLeaf) => boolean = () => false): OpenLeaf[] {
+  const { pieces } = level;
+  if (!pieces) return [];
+  const stone = level.pastLeaves ?? level;
+  /** Whether a place in a doorway is in plain sight past the leaves. Where none is, the leaf is all there is to say that a door is there. */
+  const isSeen = (x: number, y: number, z: number) => {
+    const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
+    const far = Math.hypot(dx, dy, dz);
+    return far < 1e-6 || !stone.cast || stone.cast(camera.x, camera.y, camera.z, dx / far, dy / far, dz / far, far - 0.02) === undefined;
+  };
+  return pieces.leavesNear(player.x, player.z).filter((leaf) => {
+    const { hinge: [x, z], run, length, shuts, base } = leaf;
+    if (player.y < base || player.y > base + LEAF.high || camera.y > base + LEAF.high) return false;
+    const slack = isGone(leaf) ? DOORWAY.slack : 1;
+    if (Math.hypot(x + (shuts[0] * length) / 2 - player.x, z + (shuts[1] * length) / 2 - player.z) > DOORWAY.near * slack) return false;
+    const [ex, ez] = [x + run[0] * length, z + run[1] * length];
+    const hidden = DOORWAY.at.filter((share) => apart(camera.x, camera.z, x + shuts[0] * length * share, z + shuts[1] * length * share, x + run[0] * 0.02, z + run[1] * 0.02, ex, ez) === 0);
+    if (!DOORWAY.at.some((share) => isSeen(x + shuts[0] * length * share, base + DOORWAY.high, z + shuts[1] * length * share))) return false;
+    if (hidden.length >= DOORWAY.hides) return true;
+    // Of that one only: at every door, one or another would come or go every few seconds.
+    if (!ours || Math.abs(ours.y - base) > 1 || Math.hypot(x + (shuts[0] * length) / 2 - ours.x, z + (shuts[1] * length) / 2 - ours.z) > length) return false;
+    const wide = ([dx, dz]: readonly [number, number]) => { const [a, b] = [Math.atan2(z - camera.z, x - camera.x), Math.atan2(z + dz * length - camera.z, x + dx * length - camera.x)]; return Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))); };
+    return wide(shuts) < wide(run) * DOORWAY.slit * slack;
+  });
+}
+
 /** Shared by all the leaves' materials: the middle of the foot of each that is going or gone, and how far, 0 to 1. */
 const uniforms = { goneLeaves: { value: Array.from({ length: LEAF.most }, () => new THREE.Vector4(0, -1e6, 0, 0)) } };
 const middleOf = ({ hinge, run, length }: OpenLeaf) => [hinge[0] + (run[0] * length) / 2, hinge[1] + (run[1] * length) / 2] as const;
@@ -39,12 +73,13 @@ const middleOf = ({ hinge, run, length }: OpenLeaf) => [hinge[0] + (run[0] * len
 /** The line of sight from the camera to the player in the picture being drawn, for others who draw doors; none with the camera at their eye. */
 export const lineOfSight: { ends?: { readonly camera: At; readonly player: At } } = {};
 
-/** Says once in each picture which leaves are to go, or that none is. Those that are to go do so in a moment, and come back so. */
-export function clearLeaves(level: Pick<Level, 'pieces'> | undefined, camera: At, player: At | undefined, seconds: number): void {
+/** Says once in each picture which leaves are to go, or that none is; `ours` is the doorway that the heist's way goes through next. Those that are to go do so in a moment, and come back so. */
+export function clearLeaves(level: Pick<Level, 'pieces' | 'cast' | 'pastLeaves'> | undefined, camera: At, player: At | undefined, seconds: number, ours?: At): void {
   lineOfSight.ends = player && { camera, player };
-  const between = level && player ? leavesBetween(level, camera, player).slice(0, LEAF.most) : [];
   const slots = uniforms.goneLeaves.value;
   const isOf = (slot: THREE.Vector4, leaf: OpenLeaf) => { const [x, z] = middleOf(leaf); return slot.w > 0 && Math.hypot(slot.x - x, slot.z - z) < 1e-3 && Math.abs(slot.y - leaf.base) < 1e-3; };
+  const isGone = (leaf: OpenLeaf) => slots.some((slot) => isOf(slot, leaf));
+  const between = level && player ? [...new Set([...leavesBetween(level, camera, player), ...leavesBefore(level, camera, player, ours, isGone)])].slice(0, LEAF.most) : [];
   const by = seconds / LEAF.goes;
   for (const slot of slots) if (!between.some((leaf) => isOf(slot, leaf))) slot.w = Math.max(0, slot.w - by);
   for (const leaf of between) {

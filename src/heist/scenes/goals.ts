@@ -10,6 +10,7 @@ import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { waterDoes } from '../fountainWords';
 import { liftDoes, ridesLift } from '../liftWords';
 import { darkDoes, doorDoes, keyDoes, passDoes, windowDoes } from '../links';
+import { GREAT_PRIZES, isGreatPrize } from '../../play/carry';
 import { CREW_NAMES, type CrewName } from '../ask';
 import { doneTo, everyForm, spokenOf, willDo } from '../crewNames';
 import { thingName } from '../beats/pickUp';
@@ -42,7 +43,7 @@ const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady pa
 /** "Here Mouse evades the guards" (Ed, 2026-12-27), before he took the names out. */
 const PAST_THE_GUARDS: readonly string[] = ['evades the guards', 'slips past the guards', 'gives the guards the slip'];
 const PAST_A_GUARD: readonly string[] = ['evades the guard', 'slips past the guard', 'gives the guard the slip'];
-const FOR_THE_CROWN: readonly string[] = ['takes the crown', 'swipes the crown', 'lifts the crown'];
+const FOR_THE_PRIZE: readonly string[] = ['takes the *', 'swipes the *', 'lifts the *'];
 
 /** A sentence of the goal, with whoever is in it marked (`spokenOf`): it is still to come, so it is told with *will* (Ed, 2026-12-28). What Fox does is told by Fox: "I’ll lift". */
 const said = (joins: string, who: CrewName, does: string): string => `${joins} ${willDo(who, does)}.`;
@@ -73,10 +74,12 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.flatMap((one) => everyForm(said(joins, who, one)))),
-      ...FOR_THE_CROWN.flatMap((one) => (['Last of all,', 'First,'] as const).flatMap((joins) => everyForm(said(joins, who, one)))),
+      ...GREAT_PRIZES.flatMap((prize) => FOR_THE_PRIZE.flatMap((one) => (['Last of all,', 'First,'] as const).flatMap((joins) => everyForm(said(joins, who, one.replace('*', thingName(prize))))))),
     ];
   });
 }
+
+const isPrize = ({ item }: Beat) => item !== undefined && isGreatPrize(item.kind);
 
 /** Whether a beat begins no later than the one before it, by the plan's own hours. Its targets would not do: a minigame on the way makes one longer, and nothing begins sooner for that. */
 export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour;
@@ -84,7 +87,7 @@ export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
   // *First* was the climb over the wall: the first beat's goal is told only when that is not Fox's, after it.
-  if (beats[endsWith({ beats }, i)].item?.kind === 'Crown') return 'Last of all,';
+  if (isPrize(beats[endsWith({ beats }, i)])) return 'Last of all,';
   if (isMeanwhile(plan, i)) return 'Meanwhile,';
   // In turn, from one that the seed chooses, so that no two on end are the same.
   return ['Next,', 'Then', 'Here'][(seed + i) % 3];
@@ -110,7 +113,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
   // And Dog's, where she breaks a way open for them.
   const broken = beat.kind === 'break' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   // And where she shifts what is in their way, but for what she has come for above all.
-  const shifted = beat.game?.name === 'push' && item?.kind !== 'Crown' && !beat.friend ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
+  const shifted = beat.game?.name === 'push' && !isPrize(beat) && !beat.friend ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   const does = broken && beat.game ? breakDoes(broken.for, (beat.game.laid as LaidRam).shut)
     : link ? doorDoes(link.for)
     : key ? (beat.kind === 'pass' ? passDoes : keyDoes)(key.for)
@@ -125,7 +128,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.friend ? springing(beat.friend.who)
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
     : beat.comesIn?.name === 'over' ? any(beat.links?.some(({ kind }) => kind === 'rope') ? WITH_A_ROPE : OVER_THE_ROOFS)
-    : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
+    : item && isGreatPrize(item.kind) ? any(FOR_THE_PRIZE).replace('*', thingName(item.kind))
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)
     : beat.game?.name === 'shot' ? any(WITH_A_SHOT)

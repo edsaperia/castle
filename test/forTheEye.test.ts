@@ -21,6 +21,16 @@ describe('the line for the eye of one on the move', () => {
     ['The next landing is ours, on the second floor, by the door on the right as we come to it.', 'The next landing is ours.'],
     ['This is our floor, the first floor. Just here on the left: the door, into a room with a tall bookcase.', 'This is our floor. The door on the left.'],
     ['This is our floor, the first floor. The door ahead on the right, into the library. The one with the tall bookcases.', 'This is our floor. The door ahead on the right.'],
+    // The lines as they hold still (guide.ts).
+    ['The only other door, into a study.', 'The only other door.'],
+    ['The door by a tapestry, into the best bedchamber. Then just inside, on the left, into a room with a couch.', 'The door by a tapestry.'],
+    ['The second door on the left as we come in, round the corner, into a study.', 'The second door on the left as we come in, round the corner.'],
+    ['The arch by the red shield, round the corner, out into a court.', 'The arch by the red shield, round the corner.'],
+    ['This is our floor, the second floor. The only door, into a games room.', 'This is our floor. The only door.'],
+    ['The spiral stair on the left as we come in: down one floor, to the ground floor.', 'The spiral stair on the left as we come in, down one floor.'],
+    ['Not the one we tried: the other door, into a study.', 'Not the one we tried: the other door.'],
+    ['We balance along the beam on the left as we come in, into the guard room.', 'We balance along the beam on the left as we come in.'],
+    ['Up a spiral stair: one floor, to the first floor. The steps begin on the left as we come in, and wind up to the left.', 'Up one floor.'],
   ])('%s', (whole, short) => expect(forTheEye(whole)).toBe(short));
 
   it('keeps the shield that tells one arch from another, and what is behind them', () => {

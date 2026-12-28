@@ -6,6 +6,7 @@ import { CASTLES, castleNamed, crewOf } from './castles';
 import { drawMap, pawnSpots, spotOf } from './drawMap';
 import { freePlay, onlyWalk, tavernOf } from './links';
 import { createRecord } from './record';
+import { NEXT_STAR } from './verdict';
 
 /** Seconds the crew take from one castle to the next, and how long after the first each of the others sets out. */
 const [WALK, AFTER] = [3.2, 0.28];
@@ -20,12 +21,39 @@ const walkIn = onlyWalk(SITE);
 if (walkIn) walk.href = walkIn;
 else walk.remove();
 
-/** The castle just won, if it opened the one they stand at now: they walk there from it. */
-const from = castleNamed(new URLSearchParams(location.search).get('from'));
+/**
+ * A castle that has been won is there to be won better: pressed, it says what it has and what the next star would take,
+ * and the way to its tavern is a second press. One that has not been goes straight there.
+ */
+const card = element<HTMLElement>('#card');
+element('#map').addEventListener('click', (event) => {
+  const pressed = event.target instanceof Element ? event.target.closest<SVGAElement>('.castle[data-castle]') : null;
+  const castle = castleNamed(pressed?.dataset.castle ?? null);
+  const stars = castle ? record.starsOf(castle.id) : 0;
+  if (!castle || !stars) return card.setAttribute('hidden', '');
+  // To a tab of its own it goes as any link does.
+  if (event instanceof MouseEvent && (event.ctrlKey || event.metaKey || event.shiftKey)) return;
+  event.preventDefault();
+  element('#card h2').textContent = castle.name;
+  element('#card-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  element('#card-stars').setAttribute('aria-label', `${stars} of 3 stars`);
+  element('#card-next').textContent = NEXT_STAR[stars];
+  element<HTMLAnchorElement>('#card a').href = tavernOf(castle, SITE);
+  card.removeAttribute('hidden');
+  element<HTMLElement>('#card a').focus({ preventScroll: true });
+});
+element('#card button').addEventListener('click', () => card.setAttribute('hidden', ''));
+addEventListener('keydown', ({ key }) => { if (key === 'Escape') card.setAttribute('hidden', ''); });
+
+/** The castle just won, and the stars it had before: its new ones arrive, and if it opened the one they stand at now, they walk there from it. */
+const came = new URLSearchParams(location.search);
+const from = castleNamed(came.get('from'));
+const had = Math.max(0, Math.floor(Number(came.get('had')) || 0));
 const to = record.furthest;
-if (from && CASTLES.indexOf(from) === CASTLES.indexOf(to) - 1 && record.starsOf(from.id)) {
-  // Not again at a refresh.
-  history.replaceState(null, '', location.pathname);
+// Not again at a refresh.
+if (from) history.replaceState(null, '', location.pathname);
+if (from) document.querySelectorAll(`[data-castle="${from.id}"] .star.is-won`).forEach((star, i) => { if (i >= had) star.classList.add('is-new'); });
+if (from && !had && CASTLES.indexOf(from) === CASTLES.indexOf(to) - 1 && record.starsOf(from.id)) {
   element('#told').textContent = `${from.frees ? `${ourFirst(from.frees)} joins the crew. ` : ''}The road goes on to ${to.name}.`;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) walkOn(from, to);
 }
@@ -58,4 +86,7 @@ function walkOn(before: typeof to, now: typeof to) {
 }
 
 // A page kept by the browser as it was left is shown again as it was, though a castle has been won since.
-addEventListener('pageshow', ({ persisted }) => { if (persisted) show(); });
+addEventListener('pageshow', ({ persisted }) => { if (persisted) {
+  card.setAttribute('hidden', '');
+  show();
+} });

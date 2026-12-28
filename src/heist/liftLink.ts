@@ -15,7 +15,7 @@ import type { Level } from '../player/level';
 import { metres } from '../scale';
 import { kindOf } from './beats';
 import { isGathered } from './goingOn';
-import { bearing, linesAlong, sideWords, type Guide } from './guide';
+import { linesAlong, sideFrom, type Guide } from './guide';
 import { LIFT_LINES, liftWords } from './liftWords';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, Plan, PlanRoute } from './plan';
@@ -154,22 +154,28 @@ export function standForHeist(plan: Pick<Plan, 'beats'>, dressed: DressedCastle)
   standLift(dressed, isLiftStuck(plan) ? 1 : 0);
 }
 
-/** What is said to Mouse once she is at the head of the stairs, for her way ends on the landing there: on which side the clock is. */
+/** What is said to Mouse once she is at the head of the stairs, for her way ends on the landing there: on which side the clock is, as she steps off. Told once: play.ts keeps it as it was. */
 export function lineAtClock({ kind, game }: Pick<Beat, 'kind' | 'game'>, room: string | undefined, player: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number }): string | undefined {
   const part = (game?.laid as LaidCogs | undefined)?.part;
   if (kind !== 'mend' || !part || !game?.from || room !== game.room || Math.abs(player.y - game.from.y) > metres(1)) return undefined;
-  return `The star clock, ${sideWords(bearing({ x: player.x, y: -player.z }, player.yaw, { x: part.at.x, y: -part.at.z }))}.`;
+  return `The star clock, ${sideFrom({ x: player.x, y: -player.z, facing: player.yaw, as: 'off' }, { x: part.at.x, y: -part.at.z })}.`;
 }
 
+/** He is spoken of from so far under his landing to so far over it, while he is in the picture. */
+const PASSING = [metres(-1.6), metres(1.2)] as const;
+
 /** What is said to whoever is to ride it, while they are at its foot or on it; nothing while it stands still for want of its clock. */
-export function lineAtLift({ needs }: Pick<Beat, 'needs'>, dressed: DressedCastle, room: string | undefined, player: { readonly x: number; readonly y: number; readonly z: number }): string | undefined {
+export function lineAtLift({ needs, onStairs }: Pick<Beat, 'needs' | 'onStairs'>, dressed: DressedCastle, room: string | undefined, player: { readonly x: number; readonly y: number; readonly z: number }): string | undefined {
   if (!needs.includes(LIFT_GOES) || !isDriven(dressed)) return undefined;
   const [carrier] = carriersIn(dressed);
   const place = liftPlaceOf(dressed.storeys.plan);
   const own = place && dressed.storeys.at(place.well.from, place.shaft);
   if (!carrier || !isRoom(own) || room !== own.id) return undefined;
   const { isOn, isUnder } = aboutOf(carrier, player);
-  if (isOn) return carrier.ride.moved < 1 ? LIFT_LINES.rides : undefined;
+  if (isOn) {
+    const under = onStairs ? player.y - onStairs.watch.guards[0].posts[0].y : NaN;
+    return carrier.ride.moved >= 1 ? undefined : under > PASSING[0] && under < PASSING[1] ? LIFT_LINES.past : LIFT_LINES.rides;
+  }
   // It waits for whoever stands there, and would wait for ever.
   if (isUnder) return LIFT_LINES.under;
   // Whoever has begun on the stairs goes by them.

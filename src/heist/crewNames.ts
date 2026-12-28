@@ -67,5 +67,5 @@ export const beforehand = (sentence: string): string => sentence
   .replace(/^((?:The|Our) (?:mouse|bat|dog)(?: friend)?) (.*)$/, (_, who: string, does: string) => `${who} will ${plain(does)}`)
   .replace(/^I (?=[a-z])/, 'I’ll ');
 
-/** What is said, on the plan and at home, once the crown is theirs. */
-export const CROWNED = 'We have the crown.';
+/** What is said, on the plan and at home, once a castle's great prize is theirs, by its name: "We have the crown." */
+export const wonWords = (prize: string): string => `We have the ${prize}.`;

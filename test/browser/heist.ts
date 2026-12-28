@@ -92,7 +92,7 @@ await page.evaluate(() => {
 const setOut = async () => placeAt({ x: starts[0].at.x + 0.4, y: starts[0].at.y, z: starts[0].at.z });
 await setOut();
 await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 10_000 });
-await page.waitForFunction(() => /\b(door|arch|stair)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
+await page.waitForFunction(() => /\b(door|arch|gate|stair|way out)\b/.test(document.querySelector('#heist .heist-line')?.textContent ?? ''), null, { timeout: 10_000 });
 await page.waitForFunction(() => getComputedStyle(document.querySelector('#heist')!).opacity === '1', null, { timeout: 5_000 });
 assert.match(await page.textContent('#heist .heist-clock') as string, /· To /);
 await picture('heist-1-setting-out');
@@ -506,7 +506,7 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^We leave now with .*, or we go deeper for .*, worth \d+ more coins\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
     assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
     const clear = await page.evaluate(() => {
@@ -577,7 +577,7 @@ step(`after each round but the last, the offer, taken by walking further in: "${
 // The crown is gone from its stand, picture after picture: the prototypes, which put it back each picture while they
 // are off, are drawn before the heist (src/castle/features.ts), and the heist hides it after them.
 await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
-assert.equal(await heist<boolean>('heist.isCrownOnStand'), false);
+assert.equal(await heist<boolean>('heist.isPrizeOnStand'), false);
 // The crown, gone from its stand once taken: seen from a step back from where it was reached.
 if (pictures) {
   const crownBeat = count - 1;
@@ -591,7 +591,7 @@ if (pictures) {
   await picture('heist-9-the-crown-taken');
 }
 const result = await words();
-assert.match(result, /^We have the crown\. Away with .* and the crown, worth \d+ coins\.Done, /);
+assert.match(result, /^We have the ([A-Za-z ]+)\. Away with .* the \1\.Done, /);
 assert.equal((await page.locator('#heist li').count()), count);
 await picture('heist-9-done');
 step(`each beat shows in turn; the last, the crown, takes it off its stand and ends the heist: "${result.slice(0, 120)}…"`);
@@ -679,7 +679,7 @@ await choose('out');
 assert.equal(await heist<boolean>('heist.isLeaving'), true);
 const { quick: leftCuts, who: gotOut } = await getOut('leaving', beforeOut);
 const away = await words();
-assert.match(away, /^Out after round 1 of 3, away with the .*, worth \d+ coins\. Left further in: .*the crown\./);
+assert.match(away, /^Out after round 1 of 3, away with the .*\. Left further in: .*the [a-z ]+\./);
 await picture('heist-away');
 step(`at the offer, walking out: ${gotOut.join(', ')} ${gotOut.length === 1 ? 'gets' : 'get'} out in turn, with ${leftCuts.length ? `${leftCuts.join(', ')} cuts` : 'no cut'} (the others never left their ways in), and the end says "${away.split('.Done')[0]}."`);
 
@@ -710,19 +710,25 @@ const low = await page.evaluate(() => ({ face: document.querySelector('#heist-co
 assert.match(low.face!, /^0:0\d$/);
 assert.ok(low.size > big, `larger in the last ten seconds: ${low.size} px against ${big} px`);
 await picture('heist-countdown-low');
-await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(20, heist.player); });
+// To within half a second of 0:00, and the rest as the page's own time goes: the scramble is 3 s, and a single leap of
+// time would be all of it at once.
+await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(Math.max(0, heist.left - 0.5), heist.player); });
 await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, { timeout: 10_000 });
 await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.textContent ?? '')=== 'Blown! Run!', null, { timeout: 10_000 });
 assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
 step(`the countdown warns at half a minute and ten seconds left (${warnings.slice(-2).join(', ')}); it reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);
-await placeAt(await heist<{ x: number; y: number; z: number }>('heist.endOf(heist.clock.beat)'));
-// Even at the way out a guard has them by the collar, and there the picture stops, until the table is under it.
+// Standing where they are, with nowhere to run to: in some four seconds a guard has them by the collar, and there the
+// picture stops, until the table is under it (#161: 22 s of it was taken for the game frozen).
+const blownAt = Date.now();
+await page.waitForFunction(() => (window as any).castleChecks.heist.isCutting, null, { timeout: 8_000 });
+const caughtIn = (Date.now() - blownAt) / 1000;
+assert.ok(caughtIn < 5, `caught in ${caughtIn} s`);
 const stopped = await change();
 assert.deepEqual(stopped.parts, ['caught', 'stopped']);
 const scrambled = await words();
 assert.match(scrambled, /^…and that’s why we didn’t try that\./);
-step(`blown, a guard has them at the last, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
+step(`blown, a guard has them by the collar ${caughtIn.toFixed(1)} s after the word, standing still, the picture stops, and the end says "${scrambled.split('.Start')[0]}"`);
 
 // The timeline page shows the same plan for the same seed: each beat's whole sentence.
 const timeline = await context.newPage();
@@ -748,17 +754,16 @@ const openSeed = async (seed: number) => {
 };
 await openSeed(19);
 // Before they set out: the fox faces into the castle, and the door to take is off to one side, some 60 degrees to the
-// right by the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
-// edge-on, and nobody finds such a door by "straight ahead" (#371).
+// right by the plan: told by its shield, for a side is soon forgotten there. The line holds still however they turn (#366).
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
-assert.match(asTheyStand, /^The door [^,.:]*on the right/);
+assert.match(asTheyStand, /^The door by the green shield/);
 await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
 await signed.waitForFunction((before: string) => document.querySelector('#heist p')?.textContent !== before, asTheyStand, { timeout: 5_000 }).catch(() => undefined);
 const asTheyTurn = await firstLine();
-assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
-step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
+assert.equal(asTheyTurn, asTheyStand);
+step(`before they set out, the first line is as the player first faces, and stays so as they turn: "${asTheyStand}"`);
 // Another castle, whose first beat's way passes signs.
 await openSeed(SIGNED);
 await signed.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.plan.starts[0].at; placePlayer(x + 0.4, y + 0.02, z, 0); });

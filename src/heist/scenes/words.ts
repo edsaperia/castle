@@ -1,11 +1,12 @@
 // What the narrator says between two scenes: what is ours now, and then who is next, where they are and what for.
 import type { CrewName } from '../ask';
-import { CROWNED, our, ourFirst } from '../crewNames';
+import { our, ourFirst } from '../crewNames';
+import { GREAT_PRIZES, type ThingKind } from '../../play/carry';
 import { called, type NamedRoom } from '../places';
 import { SLEEPER_SAYS } from '../lightSleeper';
-import type { ThingKind } from '../../play/carry';
 import { LOOT } from '../loot';
 import type { Plan } from '../plan';
+import { won } from '../rounds';
 import { justDone } from './progress';
 import { everyLineWrong, justSoWords } from './wentWrong';
 
@@ -19,7 +20,7 @@ export const caughtWords = (who: CrewName): string => `They have ${who === 'fox'
 export const ANOTHER_WAY = 'Another way, then.';
 
 /** Of a thing as it is taken: "The silver jug is ours." */
-export const oursWords = (kind: ThingKind): string => `The ${LOOT[kind]?.name ?? kind.toLowerCase()} is ours.`;
+export const oursWords = (kind: ThingKind): string => LOOT[kind]?.says ?? `The ${LOOT[kind]?.name ?? kind.toLowerCase()} is ours.`;
 
 /** Of the scene just done: what it has made so for another, before what it was itself. `isMissed`, that its guard or its shot was never met; `backup`, what is said where it did not go by the plan. */
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>, isMissed = false, backup?: string): string {
@@ -47,15 +48,15 @@ export const AWAY_BY_ROPE: Readonly<Partial<Record<CrewName, string>>> = {
 };
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY), ...Object.values(AWAY_BY_ROPE) as string[], ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, ANOTHER_WAY, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['crown', 'left'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)]), ...everyLineWrong()];
-/** Of the crown, by whoever passes it before its time. */
-export const LATER = 'The crown. That one is for last.';
+export const everyLastLine = (): string[] => [...Object.values(AWAY), ...Object.values(AWAY_BY_ROPE) as string[], ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), ...GREAT_PRIZES.flatMap((kind) => [won([kind]), laterWords(kind)]), ...Object.values(LOOT).flatMap(({ says }) => says ?? []), ANOTHER_WAY, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['prize', 'left'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)]), ...everyLineWrong()];
+/** Of the great prize, by whoever passes it before its time. */
+export const laterWords = (kind: ThingKind): string => `The ${LOOT[kind]!.name}. That one is for last.`;
 /** And when the wall is climbed, and the first beat is somebody else's. */
 export const OVER_THE_WALL = 'That is the wall.';
 
 /** Over the plan as far as they got, last of all. */
-export const homeWords = (end: 'crown' | 'left', carried: number, seed = 0, hasSlipped = false): string => (
-  end === 'crown' ? justSoWords(seed, hasSlipped) : carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.');
+export const homeWords = (end: 'prize' | 'left', carried: number, seed = 0, hasSlipped = false): string => (
+  end === 'prize' ? justSoWords(seed, hasSlipped) : carried ? 'Enough for one night. Home.' : 'Not a night for it. Home.');
 
 /** The crew's own colours on the plan. */
 export const INKS: Readonly<Record<CrewName, string>> = { fox: '#ff9d52', mouse: '#ffd75e', bat: '#c9a2ff', dachshund: '#ff8272' };
