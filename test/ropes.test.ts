@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createComers } from '../src/minigames/roofs/comers';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { goOnRope, onRope, UP } from '../src/ropes/climbing';
+import { alongRope, ropeAcross } from '../src/ropes/stringing';
 import { createRopes, lieOf, ropeAt, type RopeEnd } from '../src/ropes/ropes';
 import { metres } from '../src/scale';
 
@@ -62,6 +63,7 @@ describe('a rope left in the castle', () => {
     const level = createMeshLevel([box(-20, -0.5, -20, 20, 0, 20), box(-3, 0, -1, 3, 8, 6)]);
     const ropes = createRopes();
     const comers = createComers(level, ropes);
+    ropes.leave({ ends: [end(0, 8.5, -1), end(0, 8.5, -9)], stands: hung.stands });
     expect(comers.next).toBeUndefined();
     ropes.leave(hung);
     const took: number[] = [];
@@ -83,5 +85,34 @@ describe('a rope left in the castle', () => {
       expect(a.y).toBeCloseTo(8, 5);
       for (const b of places.slice(0, i)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(metres(0.6));
     }
+  });
+});
+
+describe('a rope pulled tight across a drop', () => {
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const between = (high: number, ...more: THREE.BufferGeometry[]) => createMeshLevel([box(-20, -0.5, -20, 20, 0, 20), box(-3, 0, -1, 3, 8, 3), box(-3, 0, -9, 3, high, -6), ...more]);
+  const [stand, near, way] = [at(0, 8, -0.5), at(0, 8.04, -0.9), at(0, 0, -1)];
+
+  it('is level between two of a height, and slopes to a lower one, and tells whoever goes along it where they come to', () => {
+    const level = between(8);
+    const rope = ropeAcross(level, stand, near, way)!;
+    expect(lieOf(rope)).toBe('level');
+    const along = alongRope(level, rope, stand)!;
+    expect([along.from.z, along.lands.y]).toEqual([-0.9, 8]);
+    expect(along.to.z).toBeLessThan(-6);
+    expect(along.lands.z).toBeLessThan(along.to.z);
+    expect(along.drop).toBeCloseTo(8, 0);
+    // And the other way.
+    const back = alongRope(level, rope, along.lands)!;
+    expect([back.from, back.lands]).toEqual([along.to, stand]);
+    expect(lieOf(ropeAcross(between(6), stand, near, way)!)).toBe('slopes');
+    expect(alongRope(level, hung, hung.stands.foot)).toBeUndefined();
+  });
+
+  it('is not strung to what is too high or too low, through a wall, or a step over a floor', () => {
+    expect(ropeAcross(between(12), stand, near, way)).toBeUndefined();
+    expect(ropeAcross(between(2), stand, near, way)).toBeUndefined();
+    expect(ropeAcross(between(8, box(0.2, 0, -4, 1, 9, -3.5)), stand, near, way)).toBeUndefined();
+    expect(ropeAcross(between(8, box(-3, 0, -6, 3, 7, -1)), stand, near, way)).toBeUndefined();
   });
 });
