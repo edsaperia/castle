@@ -1,6 +1,8 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
+import { seenIn } from './scenes/lootShots';
+import { atStake } from './scenes/lootWords';
 import { clamp } from '../sums';
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
 import { isFountainOff, pipesIn, turnBack } from '../castle/machines/pipeWall';
@@ -1408,9 +1410,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const { item } = heist.plan.beats[beat];
         const line = ({ path }: PlanRoute) => path.map((id) => onSheet(heist.graph!.x[id], heist.graph!.y[id]));
         // Nobody is next yet: the same one goes on, one way or the other.
+        const ahead = atStake(heist.plan, beat + 1, heist.names);
         const { next: _, ...far } = progressOf(heist.plan, beat + 1, heist.graph, standsAt, extent, undefined, besides());
         return {
           from: heist.playing, to: heist.playing, side: 'right', isLate: false, kind: heist.choice !== 'moment' ? heist.choice : 'wipe', isOffer: true,
+          ...(ahead && { stake: { seen: seenIn(heist.castle!.dressed.storeys, ahead.shown[0].at!, ahead.shown[0].room), words: ahead.words, isPrize: ahead.shown[0].isPrize === true } }),
           thing: item && heist.things.find((one) => one.at === item.at), friend: heist.freed,
           progress: { ...far, offer: { who: heist.playing, out: line(heist.offer.out), deeper: line(heist.offer.deeper) } },
           words: [doneWords(heist.plan, beat, heist.names, missed.has(beat), backup()), heist.offer.words],
