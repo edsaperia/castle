@@ -41,7 +41,7 @@ export function createClothsView(dressed: DressedCastle, { flown, hung, windWay 
   const map = texture(sheet.colour, sheet, true);
   const wind = createWind();
   wind.set(strength, windWay);
-  const material = blowInWind(lightByCorner(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }), light), wind);
+  const material = blowInWind(lightByCorner(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }), light, false), wind);
   const meshOf = (maker: ClothMaker, name: string) => {
     const mesh = new THREE.Mesh(maker.build(), material);
     mesh.name = name;

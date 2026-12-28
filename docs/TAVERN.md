@@ -22,7 +22,7 @@ Each castle of the campaign has a nicer tavern near it than the last (Ed, 2026-1
 | Bearbridge | `inn`: a coaching inn, with a good fire, socks over it, and somebody's coat over a trunk | all four | 4 | 457 |
 | Owlscar | `lodge`: logs, furs and snow, a carved owl in the clock, skis on the wall and a pile of logs | all four | 4 | 421 |
 | Foxhall | `hotel`: a grand hotel's velvet snug, with a chandelier, a duke who is a duck, a smaller portrait with the curtain drawn over it (the end of a fox's tail shows, and nobody mentions it), and the bill, which hangs from the table and goes on along the floor to the door | all four | 5 | 419 |
-| any other | `corner`: the smoky corner | all four | 2 | 475 |
+| any other | `corner`: the smoky corner | all four | 3 | 475 |
 
 To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its castle's in `tables.ts`, and its pictures, as below.
 
@@ -133,7 +133,7 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 ## What it takes
 
 - **To fetch:** about 500 kB of pictures and shapes for each tavern, and 27 kB of code (11 kB packed) besides Three.js.
-- **To draw:** 38,000 triangles in 14 draws, of which the crew are two thirds, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second on its own page, at up to 1.75 pixels to a point, or 1.5 on a phone.
+- **To draw:** 60,000 triangles in 15 draws, of which the crew are four fifths, for they are drawn twice, once for their shadows. Posing them takes a tenth of a millisecond on a computer. At most 30 pictures a second on its own page, at up to 1.75 pixels to a point, or 1.5 on a phone.
 - **To keep:** 65 MB of graphics memory on a phone, and 95 MB on a computer, counted from what the page asks for. Beside it a phone holds 22 MB of the castle while that is made, and 117 MB once it is drawn, so 182 MB just before the flight. All of the table's goes back as the plan's lines fade. At the end of a heist it is the most: the castle's has grown to 143 MB, and the table's 65 MB come back beside it.
 - It has not been tried on a real phone.
 

@@ -81,7 +81,7 @@ import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler } from '../guards/gaoler';
 import { asleepIn, gaolerOf } from '../guards/live';
-import { createLightSleeper, SLEEPER, SLEEPER_SAYS, type LightSleeper } from './lightSleeper';
+import { createLightSleeper, SLEEPER, SLEEPER_SAYS, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
@@ -203,9 +203,11 @@ export interface HeistPlay {
   readonly offerWays: { out?: Guiding; deeper?: Guiding; outAt: { x: number; y: number; z: number }; deeperAt: { x: number; y: number; z: number } } | undefined;
   /** Leaving, after an offer taken or a plan blown. */
   readonly isLeaving: boolean;
+  /** Whether the plan is blown. */
+  readonly isBlown: boolean;
   /** Seconds left of the scramble out of a plan that is blown, while there is one; and whether the castle's bell is struck now. */
   readonly scramble: number | undefined;
-  readonly tolls: boolean;
+  readonly tolls: number;
   /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
   readonly story: { ending: string; headline: string; carried: readonly ThingKind[]; deeds: readonly string[]; left: number; /** Whether whoever was locked up here is out. Undefined where nobody was. */ freed?: boolean; /** Nobody got home: it was only thought of, and not tried. */ isBlown?: boolean } | undefined;
   /** Once it is over, for the escapes: which end it was, and how each of the crew got out, from where, with what. */
@@ -318,7 +320,7 @@ export interface HeistNow {
   hasSeenPrize: boolean;
   cameFrom: { who: CrewName; at: Spot } | undefined;
   isWarned: boolean;
-  tolls: boolean;
+  tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
   isNobodyNear: boolean;
@@ -469,7 +471,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const sleepers = new Map<Gaoler, LightSleeper>();
   heist.isWarned = false;
   const scramble = createScramble();
-  heist.tolls = false;
+  heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;
   heist.rescue = undefined;
@@ -542,7 +544,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.hasSeenPrize, heist.cameFrom, heist.isWarned] = [false, undefined, false];
     sleepers.clear();
     scramble.stop();
-    heist.tolls = false;
+    heist.tolls = 0;
     forgetCapture();
     [heist.seekingRide, heist.filmingRide] = [undefined, undefined];
     heist.clock = startClock();
@@ -653,12 +655,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own } of [...(gaoler ? [{ room: dungeon.room, own: gaoler }] : []), ...asleepIn(dressed)]) if (own.canWake) pastOne(own, theirs, player, room, seconds);
+    for (const { room: theirs, own, says } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) pastOne(own, theirs, player, room, seconds, says);
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number) {
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS) {
     if (!heist.isWarned && room === theirs) {
       heist.isWarned = true;
-      speak(heist.playing!, SLEEPER_SAYS.near);
+      speak(heist.playing!, says.near);
     }
     const { x, y, z } = asleep.body;
     const isClear = () => {
@@ -669,7 +671,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
     const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear);
     if (!tells) return;
-    speak(heist.playing!, SLEEPER_SAYS[tells], true);
+    speak(heist.playing!, says[tells], true);
     if (tells !== 'sees') return;
     heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
     // Once the plan is blown there is no countdown to take it off.
@@ -1560,6 +1562,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return false;
     },
     get isLeaving() { return heist.leaving !== undefined; },
+    get isBlown() { return heist.leaving?.isBlown === true; },
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },
     get tolls() { return heist.tolls; },
     get end() {
@@ -1640,7 +1643,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     advance(seconds, player, before, looksAside = 0) {
       heist.seen = player;
       heist.looksAside = looksAside;
-      heist.tolls = false;
+      heist.tolls = 0;
       heist.lineLeft = Math.max(0, heist.lineLeft - seconds);
       heist.toSay = before ? { words: before, step: before } : undefined;
       const now = performance.now();

@@ -71,8 +71,8 @@ function forAnother(beats: readonly Beat[]): string | undefined {
   return does ? `${NAMES[beat.who]} ${does(forWho)}.` : words;
 }
 
-/** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
-export function whoDoesWhat(plan: Plan): Line[] {
+/** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is, with why there is no more, if this castle has a reason (src/campaign/atHome.ts). */
+export function whoDoesWhat(plan: Plan, why?: string): Line[] {
   const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
   // Whoever is locked up does not come in, and has been told of with what there is to take (src/heist/scenes/lootWords.ts).
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])].filter((who) => who !== friend);
@@ -86,7 +86,7 @@ export function whoDoesWhat(plan: Plan): Line[] {
     return { who, words: `${wayIn(who, by)}.${why ? ` ${why}` : ''}` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: why ? `${why} That gives us about ${count(minutes, 'minute')}.` : `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
 }
 
 /**

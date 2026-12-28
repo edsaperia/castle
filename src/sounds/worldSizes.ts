@@ -24,6 +24,7 @@ export const EFFECT_LEVELS: Readonly<Record<EffectName, number>> = {
   'armour clinks': -19, 'armour lands': -8, 'vase chinks': -19, 'vase breaks': -7, 'lid rings': -15,
   'guard mutters': -17, 'guard shouts': -7, 'guard grumbles': -14, 'guard groans': -13, bonk: -8, 'guard snores': -17, thunder: -9,
   ...mapped(({ level }) => level),
+  'horn calls': -12,
   blackbird: -22, sparrows: -25, rook: -22, owl: -19, 'owl calls': -22,
 };
 export const LOOP_LEVELS: Readonly<Record<LoopName, number>> = { fire: -36, torch: -40, wind: -30, rain: -31, river: -30, lapping: -39, sea: -29, fountain: -36, millstones: -27 };

@@ -20,6 +20,9 @@ const PEWTER = plain('Pewter', 0x9a9c9c, 0.45, 0.4);
 const CRUST = plain('Bread', 0xb07a3c, 0.95);
 const FRUIT = plain('Fruit', 0x9c2a22, 0.5);
 const LINEN = plain('Linen', 0xd8d0bc, 1);
+const EGG = plain('Egg', 0xf3ead8, 0.6);
+const YOLK = plain('Yolk', 0xf0a51e, 0.5);
+const COSY = plain('Egg cosy', 0xb3262e, 1);
 
 /** A beam of timber lying along z, its grain along it, by its middle. */
 function lengthwise(parts: Parts, width: number, height: number, length: number, x: number, y: number, z: number, grain = 0): void {
@@ -126,10 +129,56 @@ function addPlace(parts: Parts, rng: Rng, x: number, z: number, inward: number):
   }
 }
 
+/** How large the largest egg of a breakfast is, and the smallest: a goose's; and from one place to the next. In metres. */
+const EGGS = { largest: 0.068, smallest: 0.042, cup: 1.1, apart: 0.34 } as const;
+
+/**
+ * Breakfast for `count`, one place for each, from the largest to the smallest up one side of the table and down the other:
+ * an egg in its cup, under a cosy against the cold. And one egg cup too many: the last is eaten, and its shell is all there is.
+ */
+function addBreakfast(parts: Parts, rng: Rng, count: number, width: number, half: number): void {
+  const y = TABLE_HEIGHT;
+  const eats = count + 1;
+  const first = Math.ceil(eats / 2);
+  // On a short table they sit close, and all of it is smaller.
+  const each = Math.min(1, (2 * (half - metres(0.12))) / first / metres(EGGS.apart));
+  // And on a long one they sit together, for eight and one to be seen at a glance.
+  const along = Math.min(half - metres(0.12), (first * metres(EGGS.apart) * 1.25) / 2);
+  for (let k = 0; k < eats; k++) {
+    const side = k < first ? 1 : -1;
+    const share = k < first ? (k + 0.5) / first : 1 - (k - first + 0.5) / (eats - first);
+    const [x, z] = [side * (width / 2 - metres(0.17)), (share * 2 - 1) * along + (rng() - 0.5) * metres(0.03)];
+    const isEaten = k === count;
+    const r = each * metres(EGGS.largest + ((EGGS.smallest - EGGS.largest) * Math.min(k, count - 1)) / Math.max(1, count - 1));
+    const plate = r * 2.1;
+    parts.addWith(PEWTER, turned([[0, 0.01], [0.62, 0.01], [0.7, 0], [1, 0.09], [1, 0.12], [0.7, 0.05], [0, 0.04]].map(([a, h]) => [a * plate, h * plate] as const), x, y, z, 14));
+    const [foot, cup] = [y + plate * 0.05, r * EGGS.cup];
+    parts.addWith(CLAY, turned([[0, 0], [0.75, 0], [0.7, 0.12], [0.3, 0.3], [0.3, 0.55], [0.8, 0.85], [1, 1.45], [0.92, 1.45], [0.6, 0.95], [0, 0.8]].map(([a, h]) => [a * cup, h * cup] as const), x, foot, z, 12));
+    const up = foot + cup * 1.55;
+    if (isEaten) {
+      // The top is off, there is a little left at the bottom, and it lies beside the plate where it was dropped.
+      parts.addWith(EGG, new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55).translate(x, up, z));
+      parts.addWith(YOLK, new THREE.CircleGeometry(r * 0.86, 12).rotateX(-Math.PI / 2).translate(x, up - r * 0.05, z));
+      parts.addWith(EGG, new THREE.SphereGeometry(r * 0.9, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.45).rotateX(2.6).translate(x - side * plate * 0.9, y + r * 0.55, z + plate * 0.9));
+      for (let c = 0; c < 6; c++) parts.addWith(CRUST, ball(metres(0.006 + rng() * 0.005), x + (rng() - 0.5) * plate * 2.6, y + metres(0.006), z + (rng() - 0.5) * plate * 2.6));
+    } else {
+      parts.addWith(EGG, new THREE.SphereGeometry(r, 12, 9).scale(1, 1.3, 1).translate(x, up, z));
+      // A knitted cosy, a tall striped hat with a bobble, so that nobody takes it for an apple.
+      const hat = [[1.2, 0], [1.2, 0.55], [1.02, 1.1], [0.8, 1.65], [0.54, 2.2], [0.24, 2.75]] as const;
+      for (let ring = 0; ring + 1 < hat.length; ring++) parts.addWith(ring % 2 ? LINEN : COSY, turned([hat[ring], hat[ring + 1]].map(([a, h]) => [a * r, h * r] as const), x, up - r * 0.1, z, 12));
+      parts.addWith(LINEN, ball(r * 0.42, x, up + r * 2.85, z));
+    }
+    // Bread to dip in it, and a spoon.
+    parts.addWith(CRUST, box(r * 0.42, r * 0.42, r * 2.2, x + side * plate * 0.55, y + plate * 0.12 + r * 0.21, z - plate * 0.35));
+    parts.addWith(PEWTER, box(metres(0.012), metres(0.006), r * 2.6, x, y + metres(0.004), z + plate * 1.3));
+  }
+}
+
 /** What stands in the middle of the table between two candles. */
-function addDish(parts: Parts, rng: Rng, x: number, z: number): void {
+function addDish(parts: Parts, rng: Rng, x: number, z: number, isBreakfast = false): void {
   const y = TABLE_HEIGHT + metres(0.004);
-  const chance = rng();
+  // No fruit at breakfast.
+  const chance = isBreakfast ? 0.4 + rng() * 0.6 : rng();
   if (chance < 0.4) {
     // A bowl of fruit.
     const r = metres(0.13);
@@ -152,7 +201,7 @@ function addDish(parts: Parts, rng: Rng, x: number, z: number): void {
 }
 
 /** Dresses a table: a cloth down its middle that hangs over both ends, places, dishes and candles. Returns where the flames stand. */
-function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, sides: readonly number[]): THREE.Vector3[] {
+function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, sides: readonly number[], breakfasts?: number): THREE.Vector3[] {
   const width = TABLE_WIDTH[kind];
   const half = TABLE.end + (middles * TABLE.middle) / 2;
   const cloth = width * 0.3;
@@ -162,10 +211,11 @@ function addDressing(parts: Parts, kind: TableKind, middles: number, rng: Rng, s
     parts.add('Tapestry', box(cloth, metres(0.3), LIP * 0.6, 0, TABLE_HEIGHT - metres(0.15) + thin, end * (half - LIP * 0.4)));
     parts.add('Gilding', box(cloth, metres(0.02), LIP * 0.8, 0, TABLE_HEIGHT - metres(0.3) + thin, end * (half - LIP * 0.4)));
   }
-  for (const side of sides) for (const z of seatsOf(middles)) addPlace(parts, rng, side * (width / 2 - metres(0.15)), z, -side);
+  if (breakfasts) addBreakfast(parts, rng, breakfasts, width, half);
+  else for (const side of sides) for (const z of seatsOf(middles)) addPlace(parts, rng, side * (width / 2 - metres(0.15)), z, -side);
   const inMiddles = units(middles, TABLE.end).filter(({ isEnd }) => !isEnd);
   // Dishes go on the joints between units, candles on the middle of each.
-  for (const { from } of inMiddles.slice(1)) addDish(parts, rng, 0, from);
+  for (const { from } of inMiddles.slice(1)) addDish(parts, rng, 0, from, breakfasts !== undefined);
   const spots = middles ? inMiddles.map(({ middle }) => middle) : [TABLE.end * 0.55];
   return spots.map((z) => {
     const tall = metres(0.1) + rng() * metres(0.05);
@@ -190,6 +240,8 @@ export interface TableOptions {
   /** Without benches it takes chairs, or none. */
   hasBenches?: boolean;
   seed?: number;
+  /** Laid for so many to come in to breakfast, in place of a dinner. */
+  breakfasts?: number;
 }
 
 /**
@@ -197,13 +249,13 @@ export interface TableOptions {
  * length along z, with a bench along each side.
  */
 export function banquetTable(library: MaterialLibrary, floor: Floor, options: TableOptions = {}): THREE.Group | undefined {
-  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed } = options;
+  const { kind = 'Trestle table', isDressed = true, isLamp = true, hasBenches = true, seed = library.seed, breakfasts } = options;
   const fit = fitBanquetTable(floor, kind);
   if (!fit) return undefined;
   const parts = new Parts(library);
   addTable(parts, kind, fit.middles);
   if (hasBenches) for (const side of [-1, 1]) addBench(parts, fit.middles, side * (fit.width / 2 + BENCH.gap + BENCH.width / 2));
-  const flames = isDressed ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1]) : [];
+  const flames = isDressed ? addDressing(parts, kind, fit.middles, createRng(deriveSeed(seed, 'table')), [-1, 1], breakfasts) : [];
   const group = parts.build(kind);
   addFlames(group, flames, isLamp);
   return group;
