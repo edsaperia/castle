@@ -126,8 +126,8 @@ export interface CastleRecipe {
   rounds: number;
   /** Who of a heist's crew is locked up in its dungeon, to be sprung in the first round, or nobody. Without a heist it makes no difference. */
   frees: Captive | null;
-  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each. A heist then has the best bedchamber in its last round; without one the plan is the same whatever it is. */
-  asleep: 'by day' | null;
+  /** When the house that lives there is asleep, if it is while a heist is on (docs/ASLEEP.md): `by day`, with the curtains of a few bedchambers drawn and somebody asleep in each; or `until spring`, the bears, in their beds, with the castle put up for the winter. By day a heist then has the best bedchamber in its last round; without one the plan is the same whatever it is. */
+  asleep: AsleepChoice | null;
   /** How many scenes past the guards a heist has here: at most one in a round, none where no room suits, and fewer than the rounds go in the later ones. Without a heist it makes no difference. */
   watches: number;
   /** At most so many rooms of a heist where the ways of two of the crew cross (docs/CRITICAL_ROUTE.md). */
@@ -161,6 +161,10 @@ export interface CastleRecipe {
 /** `any`: nothing is said of them. `on the lake`: out on the water, all but one, until breakfast. */
 export const HOUSEHOLDS = ['any', 'on the lake'] as const;
 export type HouseholdChoice = (typeof HOUSEHOLDS)[number];
+
+/** When a house is asleep while a heist is on. */
+export const ASLEEP_CHOICES = ['by day', 'until spring'] as const;
+export type AsleepChoice = (typeof ASLEEP_CHOICES)[number];
 
 /** Those who can be locked up: the fox comes for them. */
 export const CAPTIVES = ['mouse', 'bat', 'dachshund'] as const;
@@ -426,7 +430,7 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   if (refusals.length === 0) refusals.push(...symmetryRefusals(recipe));
   if (refusals.length === 0) refusals.push(...sizeRefusals(recipe), ...grandRefusals(recipe), ...channelRefusals(recipe));
   if (recipe.frees !== null && !(CAPTIVES as readonly unknown[]).includes(recipe.frees)) refusals.push(`Whoever is locked up must be "mouse", "bat" or "dachshund", or nobody. This recipe asks for "${String(recipe.frees)}".`);
-  if (recipe.asleep !== null && recipe.asleep !== 'by day') refusals.push(`A house is asleep "by day", or not at all. This recipe asks for "${String(recipe.asleep)}".`);
+  if (recipe.asleep !== null && !ASLEEP_CHOICES.includes(recipe.asleep)) refusals.push(`A house is asleep "by day" or "until spring", or not at all. This recipe asks for "${String(recipe.asleep)}".`);
   refusals.push(...criticalRefusals(recipe.criticalRoute));
   // A misspelled property would otherwise be ignored without a word.
   for (const property of Object.keys(request)) {

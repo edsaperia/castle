@@ -30,7 +30,7 @@ import { createPlanView, type Inked } from './planView';
 import type { Progress } from './progress';
 import { downTheTower, type Tower } from './bellTower';
 import { shotOfThing, type LootShot, type Seen } from './lootShots';
-import { closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
+import { clearTo, closingShot, ease, openingShot, shotOfTwo, type Shot } from './shots';
 import { bendAt, createTelling, FREED, goingOnAt, planAt, RUBS_FOR, timelineOf, TOLD, type Part, type Timeline } from './timeline';
 
 /** A change, as the heist asks for it. */
@@ -143,7 +143,7 @@ export interface Scenes {
   readonly isAsking: boolean;
   answer(way: Answer): void;
   /** Says a line over the castle's picture for so long, outside a change: the first goal, in the air. */
-  tell(words: string, who: CrewName, seconds: number): void;
+  tell(words: string, who: CrewName, seconds: number, isAloud?: boolean): void;
   stop(): void;
   /** For the checks: puts it on to a time, and never back, for whoever is next is played by then. */
   seek(time: number): void;
@@ -628,7 +628,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (index < 0) return;
       if (part === 'closing') act(walk(), seconds);
       // Said as it is in the paws.
-      if (part === 'closing' && change.isTake) say(now.share > SAID_AT ? change.words[0] : '');
+      if (part === 'closing' && (change.isTake || change.thing)) say(now.share > SAID_AT ? change.words[0] : '');
       else if (part === 'escape') getAway(walk(), (time - timeline.startOf(index)) / (timeline.pieces[index].seconds / escape!.seconds), seconds);
       // Whoever is next finds their feet while nobody sees.
       else walk().advance(seconds, STAND_STILL);
@@ -672,17 +672,21 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part !== 'closing' && part !== 'opening' && part !== 'escape' && !collar) return own;
       const [dx, dy, dz] = [seen.x - own.x, seen.y - own.y, seen.z - own.z];
       const far = Math.max(1e-3, Math.hypot(dx, dy, dz));
-      const out = Math.min(far * 0.7, metres(1.3)) / far;
-      return { x: own.x + dx * out, y: own.y + dy * out + metres(0.15), z: own.z + dz * out, yaw: Math.atan2(dx, dz), pitch: 0 };
+      const level = page.level();
+      // As the picture comes in on what is in the paws, it stays as far off as it was, and over their head: any lower it is
+      // among what stands on the table, near which it is turned down (`clearOf` in castlePage.ts).
+      const isTaking = part === 'closing' && change?.thing !== undefined;
+      const out = (isTaking && level ? clearTo(level, own, Math.atan2(-dx, -dz), Math.asin(dy / far), metres(1.3)) : Math.min(far * 0.7, metres(1.3))) / far;
+      return { x: own.x + dx * out, y: own.y + Math.max(dy * out + metres(0.15), isTaking ? metres(0.22) : -Infinity), z: own.z + dz * out, yaw: Math.atan2(dx, dz), pitch: 0 };
     },
     skip,
     get isAsking() { return isReady(); },
     answer(way) { if (isReady()) answered = way; },
-    tell(words, who, seconds) {
+    tell(words, who, seconds, isAloud = true) {
       says.textContent = words;
       says.hidden = false;
-      globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words, to: who, hold() {} } }));
-      setTimeout(() => { if (!change && !says.hidden && says.textContent === words) hush(); }, seconds * 1000);
+      if (isAloud) globalThis.dispatchEvent?.(new CustomEvent<Says>('heist-says', { detail: { words, to: who, hold() {} } }));
+      setTimeout(() => { if (change || says.hidden || says.textContent !== words) return; if (isAloud) hush(); else says.hidden = true; }, seconds * 1000);
     },
     stop,
     seek(to) { time = Math.max(time, to); },

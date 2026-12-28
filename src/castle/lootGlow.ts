@@ -1,11 +1,11 @@
 // The golden glow round what there is to take in a heist (Ed, #408): light, and not a marker. A halo that breathes, with a
 // slow glint, and its light on the table beneath; a thing far off keeps a least size on the screen, so that it is never lost.
-// It is one draw for them all and no lamp, and nothing of it is known to the guards. As a thing is taken it swells and goes.
+// It is one draw for them all and no lamp, and nothing of it is known to the guards. It goes with a thing into the paws that take it, and swells and goes as they put it away.
 import * as THREE from 'three';
 import type { ThingKind } from '../play/carry';
 import { isGreatPrize, THING_SIZES } from '../play/carry';
 
-export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean }
+export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean; /** Where it is in the paws that take it. */ readonly held?: { x: number; y: number; z: number } }
 
 /** The things themselves are drawn at this order, over their glow. */
 export const AFTER_GLOW = 8;
@@ -113,14 +113,15 @@ export function createLootGlow(): LootGlow {
       let count = 0;
       things.forEach((thing, i) => {
         // By where it lies, which is the same all through a heist.
-        const { kind, at, isTaken } = thing;
+        const { kind, at, isTaken, held } = thing;
+        const { x, y, z } = held ?? at;
         if (!isTaken) takenAt.delete(at);
         else if (!takenAt.has(at)) takenAt.set(at, known.has(at) ? seconds : -Infinity);
         known.add(at);
         const gone = isTaken ? (seconds - takenAt.get(at)!) / GOES : 0;
         if (gone >= 1 || count >= MOST || !isSeen(at)) return;
-        place.setXYZW(count, at.x, at.y, at.z, reachOf(kind));
-        own.setXYZW(count++, THING_SIZES[kind].height / 2, gone, (i * 0.618034) % 1, isGreatPrize(kind) ? ON_STAND : reachOf(kind) * 1.4);
+        place.setXYZW(count, x, y, z, reachOf(kind));
+        own.setXYZW(count++, THING_SIZES[kind].height / 2, gone, (i * 0.618034) % 1, held ? 0 : isGreatPrize(kind) ? ON_STAND : reachOf(kind) * 1.4);
       });
       square.instanceCount = count;
       object.visible = count > 0;

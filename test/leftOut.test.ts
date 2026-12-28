@@ -1,9 +1,7 @@
 // Scenes that came to nothing are left out of the plan once the minigames are placed (src/heist/leftOut.ts).
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { describe, expect, it } from 'vitest';
+import { castleSolids, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -15,33 +13,53 @@ import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { firstCastleInHooks } from './helpers/firstCastle';
 
-let [dressed, guide, level, told, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan, Plan];
-// Foxhall 14, where Dog's walk came to nothing, and Bat, who is next, would go on without it by a shorter
-// way than past his shot. A step in each hook.
-beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('foxhall')!.recipe, 14), 14, true).plan); }, 60_000);
-beforeAll(() => {
+interface Told { dressed: DressedCastle; guide: Guide & { graph: NonNullable<Guide['graph']> }; level: Level; whole: Plan; left: Plan }
+const toldOf = ({ plan, dressed: own }: Planned): Told => {
+  const dressed = own ?? dressCastle(plan);
   const graph = buildNavGraph(dressed.storeys);
-  level = createMeshLevel(castleSolids(dressed));
+  const level = createMeshLevel(castleSolids(dressed));
   while (!clearJoins(graph, level)(1000));
   const names = nameRooms(dressed);
-  told = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, names, graph);
-  guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
-  // Without the minigame of whoever is next, nothing is missed.
-  const next = told.beats.findIndex((beat) => isEmptyScene(beat) && !beat.game) + 1;
-  whole = { ...told, beats: told.beats.map(({ game, ...beat }, k) => (k === next || !game ? beat : { ...beat, game })) };
-  left = withoutEmpty(whole, guide);
-}, 60_000);
+  const whole = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, names, graph);
+  const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, whole.signs) };
+  return { dressed, guide, level, whole, left: withoutEmpty(whole, guide) };
+};
+const goneOf = ({ whole, left }: Pick<Told, 'whole' | 'left'>) => whole.beats.filter(({ where, who, kind }) => !left.beats.some((beat) => beat.where.room === where.room && beat.who === who && beat.kind === kind));
 
-it('a scene that came to nothing stays, where whoever is next would miss their minigame without it', () => {
-  const at = told.beats.findIndex((beat) => isEmptyScene(beat) && !beat.game);
-  expect(told.beats[at + 1].game).toBeDefined();
-  expect(withoutEmpty(told, guide)).toBe(told);
+describe('a scene that came to nothing, off the way of whoever is next', () => {
+  /** Whether it is only for a minigame that one stays: with none in the plan it goes. */
+  const isForGame = ({ whole, guide }: Told) => {
+    const bare = { ...whole, beats: whole.beats.map(({ game, ...beat }) => beat) };
+    const kept = withoutEmpty(bare, guide);
+    return goneOf({ whole: bare, left: kept }).some((beat) => { const was = whole.beats[bare.beats.indexOf(beat)]; return isEmptyScene(was) && !was.game; });
+  };
+  let stays: Told;
+  // Mostly one lies on the way and can go: some 1 castle in 14 has one that has to stay. The search ends at the first.
+  firstCastleInHooks({ what: 'one that stays', id: ['owlscar', 'goosemere', 'bearbridge'], among: 60, has: (planned) => {
+    const told = toldOf(planned);
+    return told.left.beats.length === told.whole.beats.length && isForGame(told) ? told : undefined;
+  } }, (found) => { stays = found; });
+
+  it('stays, where they would miss their minigame without it', () => {
+    expect(stays.left).toBe(stays.whole);
+    const { graph } = stays.guide;
+    for (const { game, route } of stays.left.beats) if (game) expect(route.path.some((id) => graph.room[id] === game.room)).toBe(true);
+  });
 });
 
 describe('a plan with a scene that came to nothing', () => {
-  const gone = () => whole.beats.filter(({ where, who, kind }) => !left.beats.some((beat) => beat.where.room === where.room && beat.who === who && beat.kind === kind));
-  it('has one', () => expect(left.beats.length).toBeLessThan(whole.beats.length));
+  let told: Told;
+  let { dressed, guide, level, whole, left } = {} as Told;
+  const gone = () => goneOf(told);
+  // Of a plan where the same one goes to the same room twice it could not be said here which of the two is gone.
+  firstCastleInHooks({ what: 'one that is left out', id: 'belfry-crag', has: (planned) => {
+    const own = toldOf(planned);
+    const count = own.whole.beats.length - own.left.beats.length;
+    return count > 0 && goneOf(own).length === count ? own : undefined;
+  } }, (found) => { told = found; ({ dressed, guide, level, whole, left } = found); });
+
   it('has it no more, and every other that it had, in the same order', () => {
     expect(gone()).toHaveLength(whole.beats.length - left.beats.length);
     for (const { kind, game, item } of gone()) expect([kind, game, item]).toEqual(['walk', undefined, undefined]);

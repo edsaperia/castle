@@ -50,4 +50,8 @@ export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefin
   if (asleep) others = { dressed, asleep };
   else if (others?.dressed === dressed) others = undefined;
 };
+/** The plan is blown, and all of them are up at once (src/campaign/atHome.ts). It goes on for as long as this is called. */
+export const wakeAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.hears(1); };
+/** The time is running out, and each of them that sleeps stirs, but nobody wakes of it. */
+export const stirAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.stirs(); };
 export const asleepIn = (dressed: object): readonly AsleepIn[] => (others?.dressed === dressed ? others.asleep : []);

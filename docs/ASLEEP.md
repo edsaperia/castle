@@ -2,7 +2,7 @@
 
 Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense to heist during the day if the inhabitants are nocturnal! I assume the bedrooms will have curtains drawn in these cases."). Where the house sleeps by day, a few of them are asleep in their bedchambers, behind drawn curtains, and the rest of the castle is full of daylight. Whoever creeps by is never heard. Nobody asleep is ever hurt, carried off or searched.
 
-**Which castles:** a recipe with `asleep: 'by day'`: Belfry Crag, in the afternoon, for the day ends with its bell at dusk. So far only the bats (`house: 'dangle'`) have sleepers.
+**Which castles:** a recipe with `asleep: 'by day'`: Belfry Crag, in the afternoon, for the day ends with its bell at dusk. So far only the bats (`house: 'dangle'`) have sleepers by day. Bearbridge's bears are asleep [until spring](#until-spring).
 
 ## What there is
 - **Who** (`sleepersIn`, `src/castle/sleepers.ts`): two or three in a castle (`ASLEEP`), each in a room with a proper bed. The best bedchamber that the heist is sent to comes first, then other rooms on its way. A room with a way straight into the open has one only if there would be fewer than two without it, and one with an open window never. The bats hang from a bar on two chains under the ceiling, as near to their bed as there is room for, clear of the walls, the open doors, the lamps, and anything over 1 m tall.
@@ -21,12 +21,23 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 | `seated` | on a stool, head on the table | his own movement | sits up |
 | `lying` | flat on their back | turns to and fro | gets up beside themselves, and drops off again |
 | `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
+| `inBed` (bears) | on their front on the covers, chin over the foot of the bed | turns to and fro | sits up in it, legs under the covers |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
 A run is heard from 9 m and a walk from 3.5 m; creeping never. A crash near by counts too (`heist-noise`). They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. 
 **Daylight wakes them too** (`stirCurtains`, `lightSleeper.ts`): whoever moves within 75 cm of a drawn curtain, creeping or not, brushes it; it swings for 1.6 s, the day blazes in, and that rouses them. One touch has them stir, and more of them wake. It is told once: *Mind the curtains. It is the day that wakes this one.*
 
 Their snoring is heard from as far as the gaoler's. `asleepIn(dressed)` in `src/guards/live.ts` is who they are, for whoever wants to listen to them or wake them.
+
+## Until spring
+Bearbridge, in winter at dusk: `asleep: 'until spring'` in a recipe. The same rooms, curtains, dark and waking as above, but for these:
+
+- **On their own beds** (`onBed`, `sleepers.ts`), the widest in the room: a bear lies the wrong way round on his front, so that his face is what is seen from the door. Three in 37 of seeds 1 to 40, two in the others.
+- **It is not the day that wakes them.** Their curtains can be brushed past.
+- **Put up for the winter** (`putUpForWinter`, `src/castle/furnish.ts`): a dust sheet over every trestle table, with whatever was left standing making lumps in it (`src/props/tables.ts`), and no candles on them; honey pots in rows of seven, five or three (`src/props/honeyPots.ts`, sized in `src/potsFitting.ts`), in the larder and along walls that most of the crew's ways go by (all of seeds 1 to 40 have a row on somebody's way, though now and then a castle has none); and by each bed an empty pot with the spoon in it (`potBy`).
+- **In the briefing** the last line, how long there is, is told over a shot of one of them asleep (`shotOfSleeper`, `src/heist/scenes/lootShots.ts`), as Goosemere's is over its geese.
+- **As the plan is blown all of them wake** (`wakeAll`, `src/guards/live.ts`), in any castle that has sleepers, and Fox says nothing then of each. Whoever has the crew by the collar in such a castle has just got up: no helmet, no halberd, only his lantern.
+- **What Fox says** of one: `BEAR_SAYS` (`lightSleeper.ts`).
 
 ## Putting one somewhere else
 Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`:
@@ -39,4 +50,5 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 
 ## Checks
 - `test/asleep.test.ts`: how each stirs, wakes and drops off, and that each house has the movements; three castles by day, and the same castles otherwise.
+- `test/untilSpring.test.ts`: the bears on their beds, all up as the plan is blown, the shot of one, and three castles put up for the winter.
 - `node test/browser/asleep.ts [folder]`: in the page, whoever creeps is not heard, whoever runs costs 12 s, and a curtain brushed past has one stir.

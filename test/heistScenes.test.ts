@@ -15,7 +15,7 @@ import cells from '../src/heist/scenes/pieces.json';
 import { findEscapes, lookAt, type Escapes, type Outside } from '../src/heist/scenes/escapes';
 import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { outsideOf } from '../src/heist/scenes/outside';
-import { onSheet, partOf, progressOf } from '../src/heist/scenes/progress';
+import { marksShown, onSheet, partOf, progressOf, type Mark } from '../src/heist/scenes/progress';
 import { clearTo, closingShot, openingShot, roundOf, viewOf } from '../src/heist/scenes/shots';
 import { joined, pencilled, sketched, wandering } from '../src/heist/scenes/sketch';
 import { laid, PICTURES, PITCH, project } from '../src/heist/scenes/table';
@@ -190,7 +190,7 @@ describe('in a real castle', () => {
 
   it('no shot of a scene’s end or beginning goes through stone, in any room, whoever it is of', () => {
     const { level } = castle;
-    let count = 0;
+    let [count, cameIn] = [0, 0];
     const near: number[] = [];
     // One room in three, for there are hundreds.
     for (const room of castle.plan.rooms.filter((one, i) => i % 3 === 0 && one.kind !== 'stairTower')) {
@@ -206,6 +206,11 @@ describe('in a real castle', () => {
       for (let share = 0; share <= 1.0001; share += 0.1) {
         for (const [name, shot] of [['closing', closing], ['opening', opening]] as const) expect(isInAir(level, shot(share)), `${name} on the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
       }
+      // With something in the paws it comes in close on that, and through no stone either.
+      const taking = closingShot(level, own, subject, { x: x - Math.sin(yaw) * 0.3, y: floor + 0.38, z: -y - Math.cos(yaw) * 0.3 });
+      for (let share = 0; share <= 1.0001; share += 0.1) expect(isInAir(level, taking(share)), `taking, the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
+      const offAt = (share: number) => Math.hypot(taking(share).x - x, taking(share).y - floor - 0.55, taking(share).z + y);
+      if (offAt(0.36) > 0.8) { expect(offAt(0.7), `${who} in ${room.id}`).toBeLessThan(offAt(0.36) * 0.85); cameIn++; }
       // The end of the closing shot is of a face, and not from inside it: a head is no more than 0.2 across.
       near.push(Math.hypot(closing(1).x - x, closing(1).y - floor - 0.55, closing(1).z + y));
       // It hands over exactly where the page's own camera is.
@@ -214,6 +219,7 @@ describe('in a real castle', () => {
       expect(Math.cos(last.yaw - own.yaw)).toBeCloseTo(1, 6);
       }
     }
+    expect(cameIn).toBeGreaterThan(5);
     expect(count).toBeGreaterThan(15);
     expect(Math.min(...near), 'the nearest').toBeGreaterThan(0.27);
   });
@@ -435,4 +441,16 @@ describe('the telling over the plan', () => {
       expect(shares.every((share, i) => !i || share >= shares[i - 1])).toBe(true);
     }
   });
+});
+
+it('the plan has the scenes of one round up its side, and what it is all for: at an offer, the round just done', () => {
+  const marks = (states: string) => [...states].map((state, i): Mark => ({ who: 'fox', round: i < 3 ? 1 : i < 6 ? 2 : 3, isPrize: i === 8, isCrown: false, state: ({ d: 'done', n: 'now', x: 'next' } as const)[state as 'd'] ?? 'to come' }));
+  const rounds = (states: string) => marksShown(marks(states)).map(({ round }) => round);
+  expect(rounds('nx.......')).toEqual([1, 1, 1, 3]);
+  expect(rounds('ddnx.....')).toEqual([1, 1, 1, 3]);
+  expect(rounds('dddnx....')).toEqual([2, 2, 2, 3]);
+  expect(rounds('ddddddddn')).toEqual([3, 3, 3]);
+  // Before the first, and blown.
+  expect(rounds('x........')).toEqual([1, 1, 1, 3]);
+  expect(rounds('dddd.....')).toEqual([2, 2, 2, 3]);
 });
