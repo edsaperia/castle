@@ -421,6 +421,8 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
    - `waysOut`: for each round and each of the crew, the way out from where they are then, by what, through which rooms, and how long the walk takes. For the offer to leave or go deeper, which is not made yet.
    - Each beat has its `round`.
 
+**The golden glow** (`src/castle/lootGlow.ts`; Ed, 2026-12-28: "In the game, the loot should have a golden glow around it"). Everything that a heist still has to take has a soft golden halo that breathes, its light on what it stands on, and a glint now and then. From across a room it is what one sees first; close to it draws back, so that the thing itself is seen; far off it keeps a least size on the screen. The crown's is the largest. It is not seen through a wall, nor for a room that is not drawn. As the thing is taken it swells and goes. Nothing else has one, and nothing on a table there can be taken for the thing (FURNITURE.md, *No doubles*). It is light only to the player: it is no lamp, and the guards see by none of it. All of them are one draw. In the best bedchamber it is a casket in one heist and a bracelet in the next, by the seed.
+
 **What there is to take** (`src/heist/loot.ts`), one prize for each sort of room, worth more than anything in the round before. The worths are what the offer between rounds and the end count (`rounds.ts`); the weights nothing uses yet.
 
 | Round | Prizes, with their worth and weight |
