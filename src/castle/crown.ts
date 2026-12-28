@@ -5,14 +5,22 @@ import type { GreatPrize } from '../play/carry';
 import { crown, crownPedestal } from '../props/crown';
 import { orreryParts } from '../props/lootThings';
 import { thingShape } from '../props/playThings';
+import { HOOK_UP, OUT, PAW, WIRE } from '../minigames/paw/measures';
+import { bentWire, onWire } from '../minigames/paw/wire';
+import { armTo, ARM_UP, CHAIR, chairBack, crookedWire, hangingCrown } from '../props/crookedHook';
 import { AFTER_GLOW, lootMaterial } from './lootGlow';
-import type { Place } from './meshData';
+import { CROWN_UP, type CrownHook } from './crownHook';
+
+/** Where the great prize is, on its floor; and `hung`, if it hangs from a hook there. */
+export type PrizePlace = readonly [x: number, y: number, z: number, how?: 'hung'];
+/** And the foot of it over that floor. */
+export const prizeUp = (place: PrizePlace): number => (place[3] ? CROWN_UP : STAND.height);
 
 export const STAND = { radius: 0.21, height: 0.5 };
 export const CROWN = { diameter: 0.22, height: 0.22 };
 
 /** The space the stand and what is on it take, as the player meets it: an eight-sided block. */
-export function prizeStand([x, y, z]: Place): THREE.BufferGeometry {
+export function prizeStand([x, y, z]: PrizePlace): THREE.BufferGeometry {
   const height = STAND.height + CROWN.height;
   return new THREE.CylinderGeometry(STAND.radius, STAND.radius, height, 8).translate(x, z + height / 2, -y);
 }
@@ -29,7 +37,7 @@ export function turnPrize(prize: THREE.Object3D, seconds: number): void {
   }
 }
 
-export function standingPrize(library: MaterialLibrary, [x, y, z]: Place, kind: GreatPrize): THREE.Group {
+export function standingPrize(library: MaterialLibrary, [x, y, z]: PrizePlace, kind: GreatPrize): THREE.Group {
   const group = new THREE.Group();
   const prize = kind === 'Crown' ? crown(library, CROWN) : new THREE.Group();
   const material = lootMaterial();
@@ -41,5 +49,37 @@ export function standingPrize(library: MaterialLibrary, [x, y, z]: Place, kind: 
   prize.position.y = STAND.height;
   group.add(crownPedestal(library, STAND), prize);
   group.position.set(x, z, -y);
+  return group;
+}
+
+/** The hook that is crooked for this castle: the hardest round's, which the heist plays there. */
+export const HOOK_ROUND = 3;
+
+/** Foxhall's: hung from a crooked hook that grows out of the chair of whoever sleeps before it. */
+export function hungPrize(library: MaterialLibrary, { at: [x, y], out: [ox, oy], base }: CrownHook, seed: number): THREE.Group {
+  const group = new THREE.Group();
+  const hook = new THREE.Group();
+  hook.name = 'Crooked hook';
+  const own = bentWire(HOOK_ROUND, seed);
+  const { points } = own;
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc4ccd6, roughness: 0.35, metalness: 0.7, name: 'Steel' });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xe0a94a, roughness: 0.35, metalness: 0.7, name: 'Gold' });
+  const wire = new THREE.Mesh(crookedWire(points, WIRE), steel);
+  wire.position.set(0, HOOK_UP, OUT.hook);
+  const root = new THREE.Vector3(points[0].x, points[0].y + HOOK_UP, OUT.hook);
+  const arm = new THREE.Mesh(armTo(root, new THREE.Vector3(-CHAIR.aside, ARM_UP, CHAIR.out)), steel);
+  // In its first dip.
+  const hung = onWire(own, own.dips[0]);
+  const { gap } = PAW[HOOK_ROUND];
+  const prize = new THREE.Group();
+  prize.name = 'Great prize';
+  prize.position.set(hung.x, HOOK_UP + hung.y - gap, OUT.hook);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(gap * 1.13 + WIRE / 2, gap * 0.13, 8, 30), gold);
+  ring.rotation.y = 0.78;
+  prize.add(ring, hangingCrown(library, gap));
+  hook.add(wire, arm, prize);
+  group.add(chairBack(library), hook);
+  group.position.set(x, base, -y);
+  group.rotation.y = Math.atan2(ox, -oy);
   return group;
 }
