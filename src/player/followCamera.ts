@@ -155,8 +155,8 @@ export const FOLLOW = {
    * less has no room, and at once where it would be at the eye: or there was nobody in the picture and nothing but stone.
    */
   aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], wall: metres(1.5), tryEvery: 0.08, after: 0.3, walking: 0.9 },
-  /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second. */
-  swings: { eases: Math.exp(-5), fastest: 2.2 },
+  /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second; faster in at the head of one, where on its way round it is at the animal's eye. */
+  swings: { eases: Math.exp(-5), fastest: 2.2, atHead: 3.5 },
   /** There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the animal, who hides nothing but the wall, is drawn whole from so near. */
   well: { behind: metres(2.6), right: 0, above: metres(1), tilt: 0.26, costs: 0 },
   /** And on a landing from which the way goes down, from well aside, or the animal stands before the first of the steps; with at least this much room. */
@@ -477,7 +477,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       if (isAiming || !level.cast || kept.length || isAtHead || (isStraight && !spiral)) aside = rather;
       else if (sinceAside >= FOLLOW.aside.tryEvery || swing === undefined) [aside, sinceAside] = [asideOf(own, rather, FOLLOW.aside.short, spiral !== undefined), 0];
       const swings = aside;
-      const round = swing === undefined ? swings : swing + Math.sign(swings - swing) * Math.min(Math.abs(swings - swing) * (1 - FOLLOW.swings.eases ** seconds), FOLLOW.swings.fastest * seconds);
+      const fastest = isAtHead ? FOLLOW.swings.atHead : FOLLOW.swings.fastest;
+      const round = swing === undefined ? swings : swing + Math.sign(swings - swing) * Math.min(Math.abs(swings - swing) * (1 - FOLLOW.swings.eases ** seconds), fastest * seconds);
       swing = Math.abs(round - swings) < 1e-4 ? swings : round;
       // All that follows is as if they faced the way it looks.
       const eye: View = swing === 0 ? own : { ...own, yaw: own.yaw + swing };
@@ -573,7 +574,7 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       const steepness = Math.hypot(rises.x, rises.z);
       const along = steepness > 0 ? (Math.sin(own.yaw) * rises.x + Math.cos(own.yaw) * rises.z) / steepness : 0;
       // Where down is the way, the picture is of the steps down for anyone who does not look back up them.
-      const isDown = spiral !== undefined && this.on === -1 && along > -0.8;
+      const isDown = isAtHead || (spiral !== undefined && this.on === -1 && along > -0.8);
       const falls = steepness * (isDown ? 1 : Math.min(1, Math.max(0, (along + 0.3) / 0.6)));
       const share = Math.min(1, Math.max(0, (falls - FOLLOW.downhill.from) / (FOLLOW.downhill.whole - FOLLOW.downhill.from)));
       const steep = Math.min(FOLLOW.downhill.most, Math.atan(Math.max(0, falls))) * share * share * (3 - 2 * share) * Math.min(1, Math.max(0, (FOLLOW.downhill.fall - falls) / 0.5));
