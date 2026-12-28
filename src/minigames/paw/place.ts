@@ -10,7 +10,7 @@ import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { crownHookIn } from '../../castle/crownHook';
-import { OUT } from './measures';
+import { OUT, TABLE } from './measures';
 
 export interface Table {
   readonly round: Round;
@@ -22,8 +22,7 @@ export interface Table {
   /** What hangs on the hook: the ring of keys, unless it is Foxhall's crown (#407). */
   readonly takes?: 'crown';
 }
-/** So wide is his table, and so much is clear to each side of its middle and out from the wall. */
-export const TABLE = metres(1.3);
+/** So much is clear to each side of its middle and out from the wall. */
 const CLEAR = { side: metres(0.8), out: metres(2.75) } as const;
 
 /** A place so far out from the wall, so far to the right as he faces it from behind, and so high. */

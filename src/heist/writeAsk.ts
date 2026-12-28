@@ -1,7 +1,7 @@
 // The heist written first, from a seed: who goes where in which round, before there is a castle. The castle is then built
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
-import { DEFAULT_RECIPE, hasClock, isVaultInHeists, readRecipe, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, hasClock, isVaultInHeists, readRecipe, type VaultInHeists, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
 import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
@@ -214,10 +214,12 @@ export interface HeistAsked {
   readonly hasMill?: boolean;
   /** A strongroom, where the great prize is: the last stop is there, and not in the top room. */
   readonly hasStrongroom?: boolean;
+  /** And what opens it. */
+  readonly vaultOpens?: VaultInHeists;
   /** The house sleeps by day (docs/ASLEEP.md): the last round has the best bedchamber, for what lies by whoever is asleep there. */
   readonly isAsleep?: boolean;
 }
-type Asked = Required<HeistAsked>;
+type Asked = Required<Omit<HeistAsked, 'vaultOpens'>> & Pick<HeistAsked, 'vaultOpens'>;
 const ASKED_NOTHING: Asked = {
   crew: CREW_NAMES.length, rounds: ROUNDS.length, loot: DEFAULT_RECIPE.loot, frees: null, crossings: 0, feature: 'none',
   hasClimbingTower: false, hasWheel: false, isToMend: false, isShort: false, hasLift: false, hasMill: false, hasStrongroom: false, isAsleep: false,
@@ -269,7 +271,7 @@ const BEST = 3;
 const ordersOf = <T,>(items: readonly T[]): T[][] => (items.length ? items.flatMap((one, i) => ordersOf([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [one, ...rest])) : [[]]);
 
 /** The ask with the turns after the first of them in an order, or as they are rolled; and the grand feature for two of them if it can be, or for the one whose stop is left when so many are passed over. */
-function askIn(order: readonly CrewName[] | null, seed: number, passedOver: number | null, { crew: crewSize, rounds: roundsAsked, loot, frees, crossings, feature, hasClimbingTower, hasWheel, isToMend, isShort, hasLift, hasMill, hasStrongroom, isAsleep }: Asked): HeistAsk {
+function askIn(order: readonly CrewName[] | null, seed: number, passedOver: number | null, { crew: crewSize, rounds: roundsAsked, loot, frees, crossings, feature, hasClimbingTower, hasWheel, isToMend, isShort, hasLift, hasMill, hasStrongroom, vaultOpens, isAsleep }: Asked): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -298,7 +300,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
       const round = i + 1;
       if (round === rounds.length && k === count - 1 && hasStrongroom) {
         // Mouse is at whatever opens it, or has been: whoever is next in turn goes in.
-        const goes = who === MENDER ? turns[turn % turns.length] : who;
+        // The family's takes all four, who come in one after another at its door (allFour.ts): Bat has the way there, with the key.
+        const goes = vaultOpens === 'family' && turns.includes('bat') ? 'bat' : who === MENDER ? turns[turn % turns.length] : who;
         stops.push({ id, who: goes, round, purpose: 'strongroom', where: { height: 'ground' }, isOnly: true, thing: 'Crown', rank: 'must' });
         break;
       }
@@ -522,7 +525,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     isShort: (recipe.shortWalks ?? 0) > 0,
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
-    hasStrongroom: isVaultInHeists(recipe.strongroom),
+    hasStrongroom: isVaultInHeists(recipe.strongroom), ...(isVaultInHeists(recipe.strongroom) && { vaultOpens: recipe.strongroom }),
     isAsleep: recipe.asleep === 'by day',
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);

@@ -2,21 +2,20 @@
 // the run, and changes nothing in it.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
-import { crown } from '../../props/crown';
 import { gaolerTable } from '../../props/dungeon';
 import { furnitureMaterial } from '../../props/furnitureWork';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { HOOK_UP, OUT, STIRS, WIRE } from './measures';
+import { HOOK_UP, OUT, STIRS, TABLE, WIRE } from './measures';
 import { sinceFree, type PawRun } from './paw';
-import { facing, placeAt, TABLE, type Table } from './place';
+import { ARM_UP, CHAIR, crookedWire, hangingCrown } from '../../props/crookedHook';
+import { facing, placeAt, type Table } from './place';
 import { onWire, type Flat } from './wire';
-
-/** The crown as it hangs there. */
-const CROWN_HUNG = { diameter: metres(0.26), height: metres(0.24), behind: metres(0.15) } as const;
 
 /** How brightly its gold gives light of its own, as it hangs, and held up at the end. */
 const GOLD = { hangs: 0.55, held: 1.15 } as const;
+
+const UP = new THREE.Vector3(0, 1, 0);
 
 export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
 
@@ -52,8 +51,7 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const ofRing = isCrown ? BRASS : STEEL;
   const hook = lit(ofHook[0], ofHook[1]);
   const [calm, red] = [new THREE.Color(ofHook[1]), new THREE.Color(0xe04a1c)];
-  const curve = new THREE.CatmullRomCurve3(run.wire.points.filter((_, i) => i % 3 === 0 || i === run.wire.points.length - 1).map(({ x, y }) => new THREE.Vector3(x, y, 0)));
-  const wire = add(new THREE.Mesh(keep(new THREE.TubeGeometry(curve, 220, WIRE / 2, 7)), hook), flat);
+  const wire = add(new THREE.Mesh(keep(crookedWire(run.wire.points, WIRE)), hook), flat);
   const knob = add(new THREE.Mesh(keep(new THREE.SphereGeometry(WIRE, 8, 6)), hook), flat);
   const dark = lit(0x30323a, 0x14151a);
   // What it hangs from: a boss on his belt.
@@ -63,6 +61,10 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   // A strap from there round to his back.
   const strap = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.36), metres(0.05), metres(0.012)).translate(metres(0.18), 0, 0)), dark), flat);
   strap.rotation.y = 0.75;
+  // The crown's is an arm of steel, from the post of the chair that he sleeps in, and goes with his back.
+  const arm = isCrown ? add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.014), metres(0.014), 1, 8).translate(0, 0.5, 0)), lit(STEEL[0], STEEL[1])), flat) : undefined;
+  const post = new THREE.Vector3(-CHAIR.aside, ARM_UP - HOOK_UP, CHAIR.out - OUT.hook);
+  if (arm) boss.visible = strap.visible = false;
   const ringCalm = new THREE.Color(ofRing[1]);
   const amber = new THREE.Color(0xff8a20);
   const loop = lit(ofRing[0], ofRing[1]);
@@ -75,11 +77,7 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   // The crown hangs from the ring by its cross, on a short link.
   const gold: THREE.MeshStandardMaterial[] = [];
   if (isCrown && library) {
-    const head = crown(library, CROWN_HUNG);
-    head.position.y = -CROWN_HUNG.height - metres(0.012);
-    head.rotation.y = 0.3;
-    // Behind the wire, so that it hides none of it.
-    head.position.z = -CROWN_HUNG.behind;
+    const head = hangingCrown(library, 0);
     head.traverse((one) => {
       if (!(one instanceof THREE.Mesh)) return;
       keep(one.geometry as THREE.BufferGeometry);
@@ -105,8 +103,8 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const black = lit(0x3a2620, 0x1a100c);
   add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), black), paw);
   for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), black), paw);
-  const arm = metres(isCrown ? 1.6 : 0.6);
-  add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.034), metres(isCrown ? 0.075 : 0.06), arm, 10).translate(0, -arm / 2 - metres(0.01), 0).rotateX(isCrown ? 0.25 : 0.75)), fur), paw);
+  const reach = metres(isCrown ? 1.6 : 0.6);
+  add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.034), metres(isCrown ? 0.075 : 0.06), reach, 10).translate(0, -reach / 2 - metres(0.01), 0).rotateX(isCrown ? 0.25 : 0.75)), fur), paw);
 
   const halo = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.98, 1.06, 40)), keep(new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
   halo.renderOrder = 6;
@@ -136,6 +134,12 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
       const root = now.placed(now.wire.points[0]);
       boss.position.set(root.x, root.y, -metres(0.01));
       strap.position.copy(boss.position);
+      if (arm) {
+        const along = new THREE.Vector3(root.x, root.y, 0).sub(post);
+        arm.position.copy(post);
+        arm.scale.y = along.length();
+        arm.quaternion.setFromUnitVectors(UP, along.normalize());
+      }
       loop.emissive.copy(ringCalm).lerp(amber, Math.max(0, (now.tight - 0.55) / 0.45));
       hook.emissive.copy(calm).lerp(red, now.isTouching ? 1 : now.nears);
 
