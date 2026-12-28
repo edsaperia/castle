@@ -203,6 +203,8 @@ export interface HeistPlay {
   readonly offerWays: { out?: Guiding; deeper?: Guiding; outAt: { x: number; y: number; z: number }; deeperAt: { x: number; y: number; z: number } } | undefined;
   /** Leaving, after an offer taken or a plan blown. */
   readonly isLeaving: boolean;
+  /** Whether the plan is blown. */
+  readonly isBlown: boolean;
   /** Seconds left of the scramble out of a plan that is blown, while there is one; and whether the castle's bell is struck now. */
   readonly scramble: number | undefined;
   readonly tolls: boolean;
@@ -1560,6 +1562,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return false;
     },
     get isLeaving() { return heist.leaving !== undefined; },
+    get isBlown() { return heist.leaving?.isBlown === true; },
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },
     get tolls() { return heist.tolls; },
     get end() {

@@ -44,7 +44,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 | before the gate | *The road* | a drone, and one player who thinks about it between phrases |
 | the clock running | the five levels | as above, by how far behind the plan |
 | in the crown room for the last beat | *The crown room* | a hush: no drum and no tune, only something that glitters. Not when nearly blown |
-| the plan blown | *It all falls down*, then *Blown* | the collapse, the chase twice round, then nothing until *Start again* |
+| the plan blown | *It all falls down* | the collapse, over the scramble and the guard's hand on the collar, and the band stops dead as the picture does (`stops`). A blown plan is over in some four seconds (#161), which the two bars outlast, so the chase at a scramble is no longer reached; should they ever end first, it is the chase that follows, never the finale (`isBlown` on `HeistToHear`) |
 | done | *Done* | everyone's tune at once with the whole band, twice round, then nothing |
 
 - **What comes next** is decided bar by bar in `game/score.ts`.
