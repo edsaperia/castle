@@ -3,12 +3,12 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { metres } from '../../scale';
 import type { Minigame, Playing } from '../minigame';
-import { SHOT, WIND } from './measures';
+import { SHOT, SIGHT, WIND } from './measures';
 import { rangeIn, type Range } from './place';
 import { startShot, type ShotRun } from './shot';
 import { createShotEars } from './sounds';
 import { createShotView, type ShotView } from './view';
-import { resultWords, saysNow, taskOf } from './words';
+import { resultWords, saysNow, taskOf, whyOf } from './words';
 
 /** A sack is let fall no further than this, as it is drawn. */
 const LOWEST_FLOOR = metres(12);
@@ -26,13 +26,14 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
       const { yaw, pitch, time } = run;
       return { ...feet, yaw, standing: true, vy: 0, doing: { aim: { yaw, pitch }, ...(time - loosedAt() < 0.1 && { shot: true }) } };
     },
-    camera: () => ({ ...run.camera, yaw: run.yaw, pitch: run.pitch }),
+    // At the sight, the body is not drawn: the eye is where its head is.
+    camera: () => ({ ...run.seen, body: Math.max(0, 1 - run.sight * 3) }),
     get says() {
       const now = saysNow(run);
       return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
     },
-    intro: range.marks.some(({ kind }) => kind === 'lantern') ? 'Too much light in here. So Fox puts it out.' : 'Fox has brought the crossbow.',
-    get button() { return run.winding > 0 ? 'Winding' : run.steady <= 0.2 ? 'Hold' : SHOT[range.round].shows && !run.isOn ? 'Aim' : 'Let go'; },
+    intro: whyOf(range),
+    get button() { return run.winding > 0 ? 'Winding' : run.sight < SIGHT.ready ? 'Hold' : SHOT[range.round].shows && !run.isOn ? 'Aim' : 'Let go'; },
     get meter() { return run.breath; },
     meterName: 'Breath',
     get aim() { return { steady: run.steady, isOn: run.isOn, ready: 1 - run.winding / WIND }; },
