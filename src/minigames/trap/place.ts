@@ -13,6 +13,7 @@ import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import { ROUNDS, type Round } from '../frame';
 import { cameraFor, joinedFrom } from '../push/place';
+import { factOf } from '../roomFacts';
 import type { Board } from './floor';
 import { STONE, TRAP } from './measures';
 
@@ -61,8 +62,10 @@ type Castle = Pick<OpenCastle, 'dressed' | 'level'>;
 /** Whether a room's floor is of those stones. */
 const hasSlabs = ({ storeys, workRooms }: Castle['dressed'], room: Room) => isIndoors(room) && floorOf(room, workRooms, chanceOf(storeys.plan.seed)) === 'Slab floor';
 
-/** The stones of a room that are whole and clear, as columns and rows of the castle's lattice. */
-function clearIn({ dressed: { storeys }, level }: Castle, room: Room): { y: number; from: readonly [number, number]; wide: number; high: number; clear: Uint8Array; inside: Uint8Array } | undefined {
+/** The stones of a room that are whole and clear, as columns and rows of the castle's lattice: measured once for each room. */
+const clearIn = (castle: Castle, room: Room) => factOf(castle.dressed.storeys, castle.level, room.id, 'clear slabs', () => measureClear(castle, room));
+
+function measureClear({ dressed: { storeys }, level }: Castle, room: Room): { y: number; from: readonly [number, number]; wide: number; high: number; clear: Uint8Array; inside: Uint8Array } | undefined {
   const own = new Set(room.cells);
   const corners = room.cells.flatMap((id) => storeys.cells.get(id)!.cell.outline.map(slabAt));
   const [columns, rows] = [corners.map(([column]) => column), corners.map(([, row]) => row)];
