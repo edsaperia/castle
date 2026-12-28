@@ -1,6 +1,7 @@
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
+import { setGreatDoorsInPlay } from './castle/greatDoors';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
@@ -84,7 +85,7 @@ import { machinesInPlay, setMachinesPace } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
-import { createSky } from './sky/sky';
+import { createSky, timeOfDayAt } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
@@ -372,6 +373,13 @@ const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasEleme
 /** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
 if (campaign) asked.sky = { ...campaign.castle.sky, ...asked.sky };
 if (heistMode.isOn()) asked.sky.time ??= 'night';
+/** At night a castle's great doors are shut, and one goes in by the small door in them. */
+function shutForTheNight() {
+  if (!castle) return;
+  const { hour, season } = skyOver(castle.plan.seed, asked.sky);
+  castle.greatDoors.put(timeOfDayAt(hour, season) === 'night');
+}
+
 /** When Fox began to say at home how it went, on the page's clock. */
 let toldAtHome: number | undefined;
 const opening = createOpening({
@@ -541,6 +549,8 @@ async function build(seed: number) {
     startWalk();
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
+    setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
+    shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
     clatter.open(castle);
@@ -849,6 +859,7 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
+    castle?.greatDoors.tick(seconds);
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.

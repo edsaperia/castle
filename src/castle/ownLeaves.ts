@@ -76,7 +76,17 @@ export function mouseDoorAside(doorway: ShutDoorway): Point | undefined {
 }
 
 /** Those of a castle's doors that are not drawn just now, for somebody else draws them as they move. */
-let away: { castle: object; pieces: ReadonlySet<number> } | undefined;
-export const takeDown = (castle: object | undefined, pieces: Iterable<number> = []): void => { away = castle && { castle, pieces: new Set(pieces) }; };
+const away = new Map<string, { castle: object; pieces: readonly number[] }>();
 const NONE: ReadonlySet<number> = new Set();
-export const takenDown = (castle: object): ReadonlySet<number> => (away?.castle === castle ? away.pieces : NONE);
+let all: { castle: object; pieces: ReadonlySet<number> } | undefined;
+/** `by` says who draws them, for there can be several: each has its own, and only its own, to take down and put back. */
+export function takeDown(by: string, castle: object | undefined, pieces: Iterable<number> = []): void {
+  if (castle) away.set(by, { castle, pieces: [...pieces] });
+  else away.delete(by);
+  all = undefined;
+}
+export function takenDown(castle: object): ReadonlySet<number> {
+  if (!away.size) return NONE;
+  if (all?.castle !== castle) all = { castle, pieces: new Set([...away.values()].flatMap((one) => (one.castle === castle ? one.pieces : []))) };
+  return all.pieces;
+}
