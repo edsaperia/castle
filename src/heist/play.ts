@@ -55,7 +55,7 @@ import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
 import { guided, meanwhile, offered } from './spoken';
 import { createSlips, TOO_LOUD } from './slips';
-import { backupWords, WHY_NOT } from './scenes/wentWrong';
+import { backupWords, NOTHING_LOST, WHY_NOT } from './scenes/wentWrong';
 import { gatePlace, routeTo } from './route';
 import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
@@ -651,10 +651,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     arrived = undefined;
   }
 
-  /** Where a blown plan fell apart, for whoever makes the next. */
-  function fellApart(): string {
+  /** Where a blown plan ran out of time, for whoever makes the next. */
+  function ranOut(): string {
     const place = leaving?.blownOn === undefined ? undefined : names?.get(plan!.beats[leaving.blownOn].where.room);
-    return place ? `That one fell apart round about ${called(place)}.` : 'That one fell apart on the way out.';
+    return place ? `That one ran out of time round about ${called(place)}.` : 'That one ran out of time on the way out.';
   }
 
   /** At the end, what was got away with and what was left. */
@@ -1324,7 +1324,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!plan || words === undefined) return undefined;
       const rounds = leaving?.rounds ?? new Set(plan.beats.map(roundOf)).size;
       const headline = endingHeadline(held(), leaving?.isBlown ?? false, leaving?.round ?? rounds, rounds, sprung());
-      return { ending: words, headline, ...(plan.friend ? { freed: sprung() !== undefined } : {}), ...(leaving?.isBlown && { isBlown: true }), carried: held(), deeds: leaving?.isBlown ? [fellApart()] : [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()], left: countdown.left };
+      return { ending: words, headline, ...(plan.friend ? { freed: sprung() !== undefined } : {}), ...(leaving?.isBlown && { isBlown: true }), carried: held(), deeds: leaving?.isBlown ? [ranOut(), NOTHING_LOST] : [...crewDeeds(plan, clock.took.length, held(), leaving?.blownOn), ...toldToo()], left: countdown.left };
     },
     get offerWays() {
       if (!offer || !graph) return undefined;
