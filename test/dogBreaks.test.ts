@@ -1,10 +1,15 @@
 // Where Dog can be sent to break a way open for somebody else (src/heist/dogBreaks.ts).
 import { describe, expect, it } from 'vitest';
 import { BREAK, breakWords, everyBreakLine, findBreak, type Break } from '../src/heist/dogBreaks';
+import { checkPlan } from '../src/heist/checkPlan';
+import { doorFact, withLinks } from '../src/heist/links';
+import { clearOf, marksOf } from '../src/heist/places';
+import { stand } from '../src/minigames/ram/onPage';
+import type { LaidRam } from '../src/minigames/ram/onPage';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-// Two in which she can be, and one in which every such doorway is too far for her.
-describe.each([[1, true], [20, true], [5, false]])('Dog in the heist’s castle %i', (seed, canBeSent) => {
+// In the first two she can be, and has least to do; in the next Mouse has less; and in the last every such doorway is too far.
+describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, false]])('Dog in the heist’s castle %i', (seed, canBeSent, isChosen) => {
   let castle: HeistCastle;
   heistInHooks(seed, (own) => { castle = own; });
   it(canBeSent ? 'is sent to a doorway that another goes through later, and nobody before' : 'is sent nowhere', () => {
@@ -26,11 +31,33 @@ describe.each([[1, true], [20, true], [5, false]])('Dog in the heist’s castle 
     expect([graph.room[theirs[k - 1]], graph.room[theirs[k + 1]]]).toEqual([from, to]);
     expect(plan.beats[need].who).not.toBe('dachshund');
     for (const before of plan.beats.slice(0, need)) expect(before.route.path).not.toContain(way);
-    // She sets out from where she is then, and goes through it once.
-    const last = plan.beats.slice(0, need).filter(({ who }) => who === 'dachshund').at(-1);
-    expect(route.path[0]).toBe(last ? last.route.path.at(-1) : plan.starts!.find(({ who }) => who === 'dachshund')!.node);
+    // She goes through it once, and has no longer a walk than that before it.
     expect(route.path.filter((id) => id === way)).toHaveLength(1);
-    expect(route.length).toBeLessThan(BREAK.farthest + 5);
+    expect(route.length).toBeLessThanOrEqual(BREAK.walks);
+  });
+
+  it(isChosen ? 'opens the way in the plan, which is solid until she is through and open to whoever comes after' : 'leaves it to another', () => {
+    const { plan, graph, dressed, level, names } = castle;
+    const linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), undefined, castle);
+    expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
+    const at = linked.beats.findIndex(({ kind }) => kind === 'break');
+    expect(at >= 0).toBe(isChosen);
+    if (at < 0) return;
+    const [own, after] = [linked.beats[at], linked.beats[at + 1]];
+    const door = linked.doors!.find(({ lock }) => lock === 'ram')!;
+    expect(door).toMatchObject({ by: at, for: at + 1, room: own.where.room, other: own.game!.room });
+    expect(own).toMatchObject({ who: 'dachshund', leaves: [doorFact(door)], game: { name: 'ram' } });
+    expect(after.needs).toContain(doorFact(door));
+    expect(own.links![0].words).toMatch(/^Dog .* so that (I|Mouse|Bat) can come through\.$/);
+    // Nobody with fewer scenes than hers could have been left out, of Mouse at least.
+    const does = (who: string) => plan.beats.filter((beat) => beat.who === who && beat.kind !== 'out').length;
+    expect(does('dachshund')).toBeLessThanOrEqual(does('mouse'));
+    // It is where the plan has the door, and shut to all until she is through.
+    const [shut] = stand(own.game!.laid as LaidRam).shut();
+    expect(Math.hypot(shut.at[0] - door.at[0], shut.at[1] - door.at[1])).toBeLessThan(0.05);
+    expect(Math.abs(shut.out[0] * door.out[0] + shut.out[1] * door.out[1])).toBeCloseTo(1, 3);
+    // Whatever names a beat by its place has moved on with it: the crew's shared places are still theirs.
+    for (const { by } of linked.places ?? []) for (const { who, beat } of by) if (beat !== undefined) expect(linked.beats[beat]?.who).toBe(who);
   });
 });
 

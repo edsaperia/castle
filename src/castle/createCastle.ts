@@ -25,7 +25,8 @@ import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
-import { climbOf, dressCastle, type DressedCastle } from './dressCastle';
+import { climbOf, dressCastle, storeysOf, type DressedCastle } from './dressCastle';
+import { askedMachines } from './drawnBridges';
 import { makersOf } from './machines/makers';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy } from './features';
@@ -85,14 +86,20 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
   }
 }
 
+/** The least garden, in cells, that a fountain stands in the middle of: wanted where Mouse has it to stop (`heistRecipe`). */
+const FOUNTAIN_CELLS = 4;
+const hasFountainsRoom = ({ machine, grandFeature, crossings }: RecipeRequest, { cloisters: [own], rooms }: FloorPlan): boolean =>
+  machine !== 'waterworks' || grandFeature !== 'cloister' || Boolean(crossings) || (own !== undefined && rooms.find(({ id }) => id === own.garth)!.cells.length >= FOUNTAIN_CELLS);
+
 /** How many more times it is laid out then. */
 const LAID_AGAIN = 2;
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
  * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have, unless it
- * asks for a tower to climb. One that will not do is laid out again first, with other choices, if only a bridge's piers
- * stand before its window, or if its wall follows its land: that takes far less time than another land does.
+ * asks for a tower to climb. One whose heist has its waterworks has a garden large enough for the fountain, too. One that
+ * will not do is laid out again first, with other choices, if only a bridge's piers stand before its window, or if its wall
+ * follows its land: that takes far less time than another land does.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   const first = nextHeistPlan(recipe, seed, options);
@@ -113,6 +120,7 @@ function nextHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOp
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
     if (!hasJail || beats.filter(({ given }) => given).length < beats.length * HEIST.leastGiven) return { hasJail, has: 'too little' } as const;
+    if (!hasFountainsRoom(recipe, plan)) return { hasJail, has: 'no garden' } as const;
     // A tower built for the climb always has its window, which spares dressing the castle to find out.
     if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS && (recipe.climbingTower ?? 'none') === 'none')) return { hasJail, has: 'all' } as const;
     const { climbTo, isClimbBehindPiers } = plan.floors.length < LEAST_FLOORS ? { climbTo: undefined, isClimbBehindPiers: false } : climbOf(plan);
@@ -209,14 +217,24 @@ export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false)
   const own = planOnly(recipe, seed, isHeist);
   if (!isHeist || !((recipe.crossings ?? 0) > 0) || (recipe.machine ?? 'none') === 'none') return own;
   yield own;
-  const asked = makersOf(recipe.machine!).length;
-  const dressed = dressCastle(own.plan);
-  if (dressed.machines.length >= asked) return { ...own, dressed };
+  const makers = makersOf(recipe.machine!);
+  // Told from the plan where each of them can be, which spares dressing it; else from the castle dressed.
+  const canTell = makers.every(({ canBe }) => canBe);
+  const machinesOf = (plan: FloorPlan): { count: number; dressed?: DressedCastle } => {
+    if (canTell) {
+      const storeys = storeysOf(plan);
+      return { count: makers.filter(({ canBe }) => canBe!(storeys)).length };
+    }
+    const dressed = dressCastle(plan);
+    return { count: askedMachines(dressed).length, dressed };
+  };
+  const mine = machinesOf(own.plan);
+  if (mine.count >= makers.length) return { ...own, dressed: mine.dressed };
   yield own;
   const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
   yield own;
-  const plain = dressCastle(without.plan);
-  return plain.machines.length > dressed.machines.length ? { ...without, dressed: plain } : { ...own, dressed };
+  const plain = machinesOf(without.plan);
+  return plain.count > mine.count ? { ...without, dressed: plain.dressed } : { ...own, dressed: mine.dressed };
 }
 
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {

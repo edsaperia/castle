@@ -13,7 +13,7 @@ import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
 import { metres } from '../src/scale';
 import { NAMES } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
-import { atTheBars, comingOut, isAtDoor, letOut, REACH } from '../src/heist/friend';
+import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { kindOf } from '../src/heist/beats';
 import { bearing, sideWords } from '../src/heist/guide';
@@ -49,7 +49,7 @@ describe('the ask', () => {
     for (const { recipe } of FIRST_THREE) {
       const frees = recipe.frees!;
       for (let seed = 1; seed <= 40; seed++) {
-        const beats = writeAsk(seed, recipe.pathsToTopRoom, 2, 'everyRound', frees).stops.filter(({ wayIn }) => !wayIn);
+        const beats = writeAsk(seed, { crew: recipe.pathsToTopRoom, rounds: 2, loot: 'everyRound', frees }).stops.filter(({ wayIn }) => !wayIn);
         const first = beats.filter(({ round }) => round === 1);
         expect(first.map(({ purpose }) => purpose).indexOf('dungeon'), `${seed}`).toBe(first.length - 1);
         expect(first.at(-1)).toMatchObject({ purpose: 'dungeon', rank: 'must' });
@@ -62,7 +62,7 @@ describe('the ask', () => {
   });
   it('is as it always was where nobody is to be sprung', () => {
     for (let seed = 1; seed <= 40; seed++) for (const crew of [1, 2, 3, 4]) {
-      const { stops } = writeAsk(seed, crew, 3);
+      const { stops } = writeAsk(seed, { crew, rounds: 3 });
       expect(stops.some(({ purpose, playedBy }) => purpose === 'dungeon' || playedBy)).toBe(false);
     }
   });
@@ -216,6 +216,18 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
     const out = goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands)]);
     expect(() => goes(goes(out, wayOver(level, out, at(friend!.node).at)), [...path].reverse().map(at))).not.toThrow();
+    // They go on from a few steps on their way, out of the cell's sight and with their back to it: by the door, the camera would be behind its bars.
+    const back = [...beat.route.path].reverse().map((id) => { const [x, y] = at(id).at; return { x, z: -y }; });
+    const on = goesOnFrom(to, back, level)!;
+    expect(on).toBeDefined();
+    const far = (one: { x: number; z: number }) => Math.hypot(one.x - door.x, one.z - door.z);
+    expect(far(on)).toBeGreaterThan(metres(1.5));
+    expect(far({ x: on.x - Math.sin(on.yaw) * 0.3, z: on.z - Math.cos(on.yaw) * 0.3 })).toBeGreaterThan(far(on));
+    const free = placePlayer(to.x, to.y + 0.05, to.z, to.yaw);
+    expect(() => goes(free, wayOver(level, free, [on.x, -on.z]))).not.toThrow();
+    // Not through a wall that is before the first place, nor onto a thing that stands there.
+    expect(goesOnFrom(to, [{ x: to.x + 9, z: to.z }], { ...level, surfaceBelow: () => to.y, nearest: () => undefined, cast: () => ({}) as never })).toBeUndefined();
+    expect(goesOnFrom(to, back, { ...level, nearest: () => ({}) as never })).toBeUndefined();
   });
 
   it('is seen, both of them at once, by a camera with stone behind it and not before it', () => {
@@ -305,15 +317,15 @@ describe('the words of it', () => {
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {
-    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with Mouse, or we go deeper for the crown, worth 200 more. 40 s in hand.');
-    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with Bat, and the silver ewer, worth 10, or we go deeper. 40 s in hand.');
-    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver ewer, worth 10']);
+    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with Mouse, or we go deeper for the crown, worth 200 more coins. 40 s in hand.');
+    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with Bat, and the silver jug, worth 10 coins, or we go deeper. 40 s in hand.');
+    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver jug, worth 10 coins']);
     expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
-    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver ewer, worth 10. Left further in: the crown.');
+    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver jug, worth 10 coins. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {
-    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon, and went ahead to one place.', 'Mouse came out of the dungeon, and took the crown.']);
-    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Fox went ahead to one place.', 'Mouse is still in the dungeon.']);
+    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon.', 'Mouse came out of the dungeon, and took the crown.']);
+    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Fox went on ahead.', 'Mouse is still in the dungeon.']);
   });
   it('count them as one of the crew from the beat that lets them out', () => {
     expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);

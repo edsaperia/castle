@@ -255,8 +255,9 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     const { rooms, seesInRoom } = sight!;
     // As in `draw`, but for the turn that may come.
     const outside = looksOut(sight!, view, half + TURN_AGAIN);
-    const upright = THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2);
-    wide.fov = FIELD_OF_VIEW + 2 * THREE.MathUtils.radToDeg(TURN_AGAIN);
+    const upwards = Math.max(FIELD_OF_VIEW, camera.fov);
+    const upright = THREE.MathUtils.degToRad(upwards / 2);
+    wide.fov = upwards + 2 * THREE.MathUtils.radToDeg(TURN_AGAIN);
     // Wider by the same angle to each side.
     wide.aspect = Math.tan(Math.min(1.5, half + TURN_AGAIN)) / Math.tan(upright + TURN_AGAIN);
     wide.near = NEAREST;
@@ -431,7 +432,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     hold(light) { materials.light.hold(light); },
     draw(view, seconds, carrier = view, aimed = 1) {
       const zoom = aimed * (view.zoom ?? 1);
-      const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));
+      const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / (view.isWide ? zoom : Math.max(1, zoom))));
       if (Math.abs(fov - camera.fov) > 0.01) {
         camera.fov = fov;
         camera.updateProjectionMatrix();
@@ -455,7 +456,8 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       last = view;
       changed = false;
       const place = [view.x, view.y, view.z].map((value) => value.toFixed(1)).join(' ');
-      const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) * camera.aspect);
+      // All of a narrower picture's usual width, and of a wider one's own.
+      const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(Math.max(FIELD_OF_VIEW, fov) / 2)) * camera.aspect);
       const turned = Math.max(Math.abs(Math.atan2(Math.sin(view.yaw - lookedAlong.yaw), Math.cos(view.yaw - lookedAlong.yaw))), Math.abs(view.pitch - lookedAlong.pitch));
       const isOld = stoodAt === '' || isResized || view.sightFrom !== lookedFromInside || view.alsoFrom !== lookedFromToo || turned > TURN_AGAIN / 2 || Math.hypot(view.x - lookedFrom.x, view.y - lookedFrom.y, view.z - lookedFrom.z) > LOOK_AGAIN;
       if (isOld) {

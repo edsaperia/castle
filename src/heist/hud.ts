@@ -6,7 +6,6 @@ import type { Clock } from './clock';
 import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
 import type { Plan } from './plan';
-import { thingName } from './beats/pickUp';
 import { called, type NamedRoom } from './places';
 import './heist.css';
 
@@ -22,7 +21,7 @@ export interface CountdownView { left: number; added?: { seconds: number; ago: n
 export interface HeistHud {
   /** `told` is the guide's line while the clock runs; `before`, what is said until it does, or with nothing in it, nothing.
    * `ending`, at the end, says what was got away with, above the plan's own result. */
-  show(plan: Plan | undefined, clock: Clock, carrying: readonly string[], told?: Told, before?: string, ending?: string): void;
+  show(plan: Plan | undefined, clock: Clock, told?: Told, before?: string, ending?: string): void;
   /** The countdown, always on the screen while it runs, or put away. */
   countdown(view: CountdownView | undefined): void;
   hide(): void;
@@ -90,7 +89,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   };
 
   return {
-    show(plan, clock, carrying, told, before, ending) {
+    show(plan, clock, told, before, ending) {
       if (before === '') {
         // Not what was said before, either, for the picture in which it is next seen.
         [box.hidden, shown] = [true, ''];
@@ -98,11 +97,10 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       }
       if (!plan) return fill(`making ${before}`, () => [line(before ?? 'Making the plan…')]);
       if (!plan.beats.length) return fill('none', () => [line('This castle has no plan: too few rooms to tell apart.')]);
-      const held = carrying.length ? ` · Carrying: ${carrying.map(thingName).join(', ')}` : '';
       if (clock.state === 'waiting') {
-        if (before) return fill(`waiting ${before}`, () => [line(before, 'heist-line'), line(`${plan.beats.length} beats`, 'heist-clock')]);
-        if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words, 'heist-line'), line(`${plan.beats.length} beats · The clock starts as you set out`, 'heist-clock')]);
-        return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.'), line(`${plan.beats.length} beats`, 'heist-clock')]);
+        if (before) return fill(`waiting ${before}`, () => [line(before, 'heist-line')]);
+        if (plan.starts?.length) return fill(`inside ${told?.words}`, () => [line(told?.words ?? plan.beats[0].stages[0].words, 'heist-line'), line('The clock starts as you set out', 'heist-clock')]);
+        return fill('waiting', () => [line('Walk up to the castle. The clock starts at the gate.')]);
       }
       if (clock.state === 'running' && told?.offer) {
         // Answered by walking: the choice was told on the plan, so here is only the way to each, no larger than any other line.
@@ -120,13 +118,13 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const place = names()?.get(plan.beats[clock.beat].where.room);
         const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
         const beat = plan.beats[clock.beat];
-        const goal = beat.kind === 'out' ? `: ${beat.words[0].toLowerCase()}${beat.words.slice(1, -1)}` : place ? `: to ${called(place)}${climb}` : '';
+        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : place ? `To ${called(place)}${climb}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : NAMES[beat.friend.who]} out` : ''}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
-        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}${held}`, () => [
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line(`${plan.crew.length > 1 ? `${NAMES[plan.beats[clock.beat].who]} · ` : ''}Beat ${clock.beat + 1} of ${plan.beats.length}${goal}${held}`, 'heist-clock'),
+          line([...(plan.crew.length > 1 ? [NAMES[beat.who]] : []), ...(goal ? [goal] : [])].join(' · '), 'heist-clock'),
         ]);
       }
       const results = () => {

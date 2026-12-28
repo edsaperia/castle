@@ -67,6 +67,14 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
     if (next !== shown) page.dataset.narrated = shown = next;
   }
   show();
+  /** Says a line over whatever is being said, and then the way again if it was the way that was cut off. */
+  function atOnce(line?: string, more?: { readonly isStory: true }) {
+    if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
+    isOwn = false;
+    first = undefined;
+    const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
+    voice.say(rest ? `${line} ${rest}` : line, 'now', more);
+  }
   return {
     voice,
     get isTelling() { return isTelling; },
@@ -90,7 +98,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (first) {
         const line = first;
         first = undefined;
-        return voice.say(line, 'now');
+        return voice.say(line, 'now', { isStory: true });
       }
       const next = turns.advance(seconds, toSay, voice.isSpeaking);
       if (next) {
@@ -98,16 +106,11 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
         voice.say(next.words, next.when);
       }
     },
-    warn(line) {
-      if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
-      isOwn = false;
-      first = undefined;
-      const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
-      voice.say(rest ? `${line} ${rest}` : line, 'now');
-    },
+    warn: (line) => atOnce(line),
     begin(line) {
       if (isOwn) first = line;
-      else this.warn(line);
+      // It is what the whole minigame is about, so it is as true if the page stalls as the minigame begins.
+      else atOnce(line, { isStory: true });
     },
     own(who, moment) {
       const line = ownLine(who, moment, said.get(moment));

@@ -14,6 +14,8 @@ const TOP = metres(0.045);
 const LIP = metres(0.012);
 
 const plain = (name: string, color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ name, color, roughness, metalness });
+/** Brown, so that no jug on the table is a double of the silver or gold there is to take (docs/FURNITURE.md, *No doubles*). */
+const CLAY = plain('Clay', 0x7d4c30, 0.8);
 const PEWTER = plain('Pewter', 0x9a9c9c, 0.45, 0.4);
 const CRUST = plain('Bread', 0xb07a3c, 0.95);
 const FRUIT = plain('Fruit', 0x9c2a22, 0.5);
@@ -115,7 +117,9 @@ function addPlace(parts: Parts, rng: Rng, x: number, z: number, inward: number):
   const cup = metres(0.036) * (0.9 + rng() * 0.25);
   const side = rng() < 0.75 ? 1 : -1;
   const goblet = [[0, 0], [0.9, 0], [0.8, 0.25], [0.25, 0.5], [0.22, 1.5], [0.6, 1.9], [1, 2.6], [1.05, 4], [0.95, 4], [0.85, 2.7], [0, 2.4]].map(([a, h]) => [a * cup, h * cup] as const);
-  parts.add(rng() < 0.3 ? 'Gilding' : 'Wrought iron', turned(goblet, px + inward * metres(0.1), y, pz + side * metres(0.13), 10));
+  const cupAt = turned(goblet, px + inward * metres(0.1), y, pz + side * metres(0.13), 10);
+  if (rng() < 0.3) parts.addWith(PEWTER, cupAt);
+  else parts.add('Wrought iron', cupAt);
   if (rng() < 0.6) {
     const loaf = metres(0.05) * (0.8 + rng() * 0.4);
     parts.addWith(CRUST, new THREE.SphereGeometry(loaf, 10, 8).scale(1, 0.62, 1.3 + rng() * 0.4).rotateY(rng() * 3).translate(px + (rng() - 0.5) * metres(0.05), y + metres(0.012) + loaf * 0.55, pz));
@@ -138,8 +142,8 @@ function addDish(parts: Parts, rng: Rng, x: number, z: number): void {
   } else if (chance < 0.75) {
     // A jug.
     const r = metres(0.065);
-    parts.addWith(PEWTER, turned([[0, 0], [0.8, 0], [0.75, 0.2], [1, 0.9], [0.95, 1.5], [0.55, 2.2], [0.5, 2.7], [0.68, 3.1], [0.6, 3.1], [0.4, 2.7], [0, 2.5]].map(([a, h]) => [a * r, h * r] as const), x, y, z, 14));
-    parts.addWith(PEWTER, new THREE.TorusGeometry(r * 0.75, r * 0.13, 6, 14, Math.PI * 1.1).rotateZ(-Math.PI * 0.55).rotateY(rng() * 6).translate(x, y + r * 1.75, z));
+    parts.addWith(CLAY, turned([[0, 0], [0.8, 0], [0.75, 0.2], [1, 0.9], [0.95, 1.5], [0.55, 2.2], [0.5, 2.7], [0.68, 3.1], [0.6, 3.1], [0.4, 2.7], [0, 2.5]].map(([a, h]) => [a * r, h * r] as const), x, y, z, 14));
+    parts.addWith(CLAY, new THREE.TorusGeometry(r * 0.75, r * 0.13, 6, 14, Math.PI * 1.1).rotateZ(-Math.PI * 0.55).rotateY(rng() * 6).translate(x, y + r * 1.75, z));
   } else {
     // A long platter with a loaf.
     parts.addWith(PEWTER, new THREE.CylinderGeometry(metres(0.12), metres(0.09), metres(0.015), 16).scale(0.8, 1, 1.5).translate(x, y + metres(0.0075), z));

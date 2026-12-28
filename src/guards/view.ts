@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Surface } from '../materials/surface';
 import { texture } from '../materials/library';
+import { metres } from '../scale';
 import type { GuardBody } from './guards';
 import type { GuardState } from './brain';
 
@@ -65,8 +66,18 @@ function tabardShape(): THREE.BufferGeometry {
   return mergeGeometries([panel(-0.066, true), panel(0.066, false)]);
 }
 
-/** A leg from the hip down, as the hip turns it. */
-const legShape = () => coloured(new THREE.BoxGeometry(LEG.width, HIP, LEG.depth).translate(0, -HIP / 2, 0), 0x2b2624);
+/** A leg from the hip down, as the hip turns it: hose, and a boot with a turned-down top, a toe and a sole, for Mouse sees them from the floor (docs/WALLS.md). */
+const legShape = () => {
+  const part = (width: number, height: number, depth: number, up: number, ahead: number, colour: number) => coloured(new THREE.BoxGeometry(width, height, depth).translate(0, up + height / 2 - HIP, -ahead), colour);
+  const [sole, calf] = [metres(0.03), metres(0.36)];
+  return mergeGeometries([
+    part(LEG.width * 0.8, HIP - calf, LEG.depth * 0.8, calf, 0, 0x4d4339),
+    part(LEG.width, calf - sole, LEG.depth, sole, 0, 0x5a3620),
+    part(LEG.width * 1.25, metres(0.07), LEG.depth * 1.25, calf - metres(0.05), 0, 0x7a4c2c),
+    part(LEG.width * 1.05, metres(0.1), LEG.depth * 0.95, sole, LEG.depth * 0.75, 0x5a3620),
+    part(LEG.width * 1.15, sole, LEG.depth * 1.95, 0, LEG.depth * 0.38, 0x1d1613),
+  ]);
+};
 /** The lantern in the left hand. */
 /** What it lights of him, in the dark. */
 const LANTERN_LIGHTS = 0.55;

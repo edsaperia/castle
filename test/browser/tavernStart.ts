@@ -3,7 +3,7 @@
 // With `?heist` the four are at their table while the castle is made; every setting works by touch and is kept; *Let's go*
 // is told by the narrator, goes down to the plan, flies round the castle and leaves the player with the fox on the wall, whom the minigame of the
 // climb takes over the top, where the clock starts; a press in the air skips it; and it says how much graphics memory each part holds, counted
-// from what is asked of the browser's graphics. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// from what is asked of the browser's graphics. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -213,10 +213,18 @@ const first = await page.evaluate(() => (window as any).castleChecks.heist.plan.
 if (first !== 'fox') {
   // By the plan, as between any two scenes later on: that is the wall, and what is next.
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
+  await page.evaluate(() => {
+    const w = window as any;
+    w.parts = [];
+    const at = () => { const { scenes } = w.castleChecks; if (w.parts.at(-1)?.[0] !== scenes.part) w.parts.push([scenes.part, scenes.time]); if (scenes.isPlaying) requestAnimationFrame(at); };
+    at();
+  });
   await picture('from-the-wall-1-the-fox');
-  // On to where the next one is pointed at, for a slow machine draws few pictures on the way.
-  await page.evaluate(() => (window as any).castleChecks.scenes.seek(4.6));
-  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit)).jsonValue() as string[];
+  // Played through, and not put on to where the next one is pointed at: the plan's first picture can take a second to draw,
+  // and with little of the plan left the line was then never due.
+  const said = await (await page.waitForFunction(() => { const said: string[] = (window as any).firstSaid; return said.some((words) => /^(Next,|Then|Here) (Mouse|Bat|Dog) .+\.$/.test(words)) && said; }, null, limit).catch(async () => {
+    throw new Error(`the first scene is never told of: ${JSON.stringify(await page.evaluate(() => { const { scenes, heist } = (window as any).castleChecks; return { said: (window as any).firstSaid, parts: (window as any).parts, time: scenes.time, isPlaying: scenes.isPlaying, isChanging: heist.isChanging }; }))}`);
+  })).jsonValue() as string[];
   await picture('from-the-wall-2-the-plan');
   await skipChange(page);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.cut().copied), true);
@@ -264,7 +272,7 @@ assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 await page.waitForFunction(() => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
-assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+$/);
+assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+ coins$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);

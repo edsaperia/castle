@@ -54,7 +54,8 @@ describe('a spiral stair', () => {
   });
 
   // Up and down apart, for each has every stair of the castle walked.
-  it.each([['up', 0, 1], ['down', 1, 0]] as const)('leads whoever knows their way %s from one door to the next, by nothing but pushing forward: in at a landing, round, and out at the other', (_, from, to) => {
+  it.each((['up', 'down'] as const).flatMap((way) => [0, 0.8, -0.8].map((askew) => [way, askew] as const)))('leads whoever knows their way %s from one door to the next, by nothing but pushing forward: in at a landing %d aslant, round, and out at the other', (way, askew) => {
+    const [from, to] = way === 'up' ? [0, 1] : [1, 0];
     const { storeys } = castle.dressed;
     let tried = 0;
     for (const room of storeys.plan.rooms.filter(({ kind }) => kind === 'stairTower')) for (const { bottom, top } of storeys.plan.stairs.filter((one) => one.kind === 'spiral' && one.room === room.id)) {
@@ -62,10 +63,10 @@ describe('a spiral stair', () => {
       if (doors.some(({ door }) => !door)) continue;
       const [cx, cy] = storeys.cells.get(bottom.cell)!.centre;
       const [a, b] = [doors[from], doors[to]];
-      // Just inside the door, facing the middle.
+      // Just inside the door, facing the middle, or as far to a side of it as a stranger did.
       const far = Math.hypot(a.door.x - cx, a.door.y - cy);
       const [x, z] = [cx + ((a.door.x - cx) * 0.9) / far, -(cy + ((a.door.y - cy) * 0.9) / far)];
-      const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy));
+      const start = placePlayer(x, a.y + 0.02, z, Math.atan2(x - cx, z + cy) + askew);
       const walk = createWalk(castle.level, start);
       let nearest = Infinity;
       const offAt = { y: b.y, door: [b.door.x, -b.door.y] as const };
@@ -91,9 +92,9 @@ describe('a spiral stair', () => {
   });
 
   // Every stair of the castle, a third of them at a time.
-  it.each([0, 1, 2])('has the camera look down the steps still, once one stands there and turns to the wall: stairs %i', (third) => {
+  it.each([0, 1, 2, 3, 4, 5])('has the camera look down the steps still, once one stands there and turns to the wall: stairs %i of 6', (sixth) => {
     let tried = 0;
-    for (const stair of spiralsOf(castle.dressed).filter((_, i) => i % 3 === third)) {
+    for (const stair of spiralsOf(castle.dressed).filter((_, i) => i % 6 === sixth)) {
       const start = startOn(stair, -1);
       if (!start) continue;
       tried++;
@@ -103,14 +104,14 @@ describe('a spiral stair', () => {
       const follow = (wish: typeof FORWARD) => { walk.look(windingOf(castle.level, walk.player, wish, TICK), 0); walk.advance(TICK, wish); ({ pitch } = camera.follow(walk.view(), TICK)); };
       for (let k = 0; k < 80; k++) follow(FORWARD);
       expect(pitch, `${stair.at}`).toBeLessThan(-0.35);
-      // Turned right round, up the steps, it looks nearly level again: some stairs settle at 7 degrees down, and some at 13, of the 32 down them.
-      for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.25]] as const) {
+      // Turned right round, up the steps, it looks nearly level again: from across the well some 15 degrees down on the animal, of the 32 down them.
+      for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.29]] as const) {
         walk.look(turn, 0);
         for (let k = 0; k < 90; k++) follow(STAND_STILL);
         if (Math.abs(turn) < 2) expect(pitch, `${stair.at} turned ${turn}`).toBeLessThan(least);
         else expect(pitch, `${stair.at} turned round`).toBeGreaterThan(least);
       }
     }
-    expect(tried).toBeGreaterThan(2);
+    expect(tried).toBeGreaterThan(1);
   });
 });

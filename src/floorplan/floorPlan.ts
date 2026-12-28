@@ -421,6 +421,8 @@ export interface FloorPlan {
   walkways: Walkway[];
   /** The ways that are not simply walked, where any was asked for. */
   passages?: Passage[];
+  /** The doorway, one of `openings`, that is walled up until Dog breaks through it, where a heist's way of hers goes by one. */
+  walledUp?: Opening;
   cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;

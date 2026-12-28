@@ -4,6 +4,7 @@
 import type { PassageKind } from '../recipe/criticalRoute';
 import { crawled } from '../castle/crawled';
 import { balanced } from './balanced';
+import { forced } from './forced';
 import type { FloorPlan, Passage } from './floorPlan';
 
 export interface PassageMaker {
@@ -15,6 +16,7 @@ export interface PassageMaker {
 export const PASSAGE_MAKERS: readonly PassageMaker[] = [
   balanced,
   crawled,
+  forced,
 ];
 
 /** The plan with the passages of the kinds that its heist's ways ask for. */

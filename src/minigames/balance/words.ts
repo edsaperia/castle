@@ -1,9 +1,13 @@
 // What is said while Fox balances: the task, what matters just now, and how it went.
 import type { MinigameResult } from '../frame';
 import type { BalanceRun } from './balance';
+import type { Stretch } from './place';
 
 export const TASKS = { ledge: 'Along the ledge, to the far window.', beam: 'Over the hall, by the beam.', rope: 'Across, by the rope.' } as const;
-export const taskOf = ({ course, on }: Pick<BalanceRun, 'course' | 'on'>): string => TASKS[course.stretches[on].kind];
+/** Over a bridge that is let down, on the rope pulled over its gap: the lever on this side is jammed, and that on the far one is not. */
+const TO_LEVER = 'By the rope, to the far lever. This one’s jammed.';
+export const taskFor = ({ kind, strung }: Pick<Stretch, 'kind' | 'strung'>): string => (strung ? TO_LEVER : TASKS[kind]);
+export const taskOf = ({ course, on }: Pick<BalanceRun, 'course' | 'on'>): string => taskFor(course.stretches[on]);
 const SAID_FOR = 1.5;
 
 export function saysNow(run: BalanceRun): string | undefined {

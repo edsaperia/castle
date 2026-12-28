@@ -34,6 +34,7 @@ function chainTo(wall: MillWall, side: number, hand: number): Part[] {
 
 export const mill: MachineMaker = {
   name: 'mill',
+  canBe: (storeys) => storeys.plan.channel !== undefined && millWallOf(storeys) !== undefined,
   make({ plan, storeys }) {
     const wall = millWallOf(storeys);
     if (!wall || !plan.channel) return undefined;

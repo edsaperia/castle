@@ -77,6 +77,10 @@ export function lieOf({ ends: [{ at: a, by }, { at: b, by: lower }] }: Pick<Cast
   return across <= LONGEST_WALKED && a.y - b.y <= WALKED * across ? 'level' : 'slopes';
 }
 
+/** Whether two are the same rope, by where their ends are. */
+export const isSameRope = ({ ends }: Pick<CastleRope, 'ends'>, { ends: others }: Pick<CastleRope, 'ends'>): boolean =>
+  ends.every(({ at }) => others.some((end) => Math.hypot(end.at.x - at.x, end.at.y - at.y, end.at.z - at.z) < 0.05));
+
 /** The nearest rope that somebody can get on where they stand, at its foot or its top: one that hangs, unless another lie is asked for. */
 export function ropeAt(ropes: Pick<Ropes, 'all'>, at: Vec, end: keyof Stands, reach: number, high: number, lie: Lie = 'hangs'): CastleRope | undefined {
   let [found, nearest]: [CastleRope | undefined, number] = [undefined, reach];

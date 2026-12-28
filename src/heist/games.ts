@@ -40,7 +40,7 @@ export function* placeGames(plan: Plan, dressed: DressedCastle, level: Level, na
   const taken = new Set(plan.beats.flatMap(({ game }) => (game ? [game.room] : [])));
   // A room with lamps that a later beat of another goes through or into: there the shot puts out what is seen later (links.ts, the lamps out).
   // Not in a link's own scene, which is for its door or its key.
-  const isLinks = (i: number) => ['unbar', 'key', 'pass', 'unlatch'].includes(plan.beats[i].kind);
+  const isLinks = (i: number) => ['unbar', 'break', 'key', 'pass', 'unlatch'].includes(plan.beats[i].kind);
   const lit = new Set(dressed.lamps.flatMap(({ room, kind }) => (room !== null && kind !== 'Fireplace' ? [room] : [])));
   const isLitForLater = (room: string, i: number) => !isLinks(i) && lit.has(room) && plan.beats.some((other, j) => j > i && other.who !== plan.beats[i].who && (other.route.through.includes(room) || other.where.room === room));
   for (const round of new Set(plan.beats.map((beat) => beat.round))) {
@@ -97,8 +97,8 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
         const found = yield* game.place({ dressed, level, graph }, { room, round: own, seed, beat, beats });
         if (!found) continue;
         // What the beat does for another's is kept.
-        const { dinner, links } = beats[i];
-        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
+        const { dinner, water, links } = beats[i];
+        beats[i] = withGame({ ...beat, ...(dinner && { dinner }), ...(water && { water }), ...(links && { links }) }, game, room, own, seed, found, names.get(room), game.isRough, plan.beats);
         had.add(round);
         return true;
       } catch (error) {

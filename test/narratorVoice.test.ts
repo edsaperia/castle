@@ -325,6 +325,19 @@ describe('the narrator', () => {
     narrator.follow(0.1, undefined);
     expect(said.at(-1)).toBe('now: Ten seconds.');
   });
+  it('lets a minigame’s line begin as late as a story’s, for a page that stalls as the minigame begins, but not a warning', () => {
+    let time = 0;
+    const { narrator, voice } = make(undefined, () => time);
+    const late: (boolean | undefined)[] = [];
+    voice.say = (_line, _when, more) => void late.push(more?.isStory);
+    narrator.begin('Up behind him.');
+    narrator.warn('Ten seconds.');
+    narrator.own('mouse', 'caught');
+    narrator.begin('Up behind him.');
+    time = 2;
+    narrator.follow(1, undefined);
+    expect(late).toEqual([true, undefined, true, true]);
+  });
   it.each([undefined, ''])('says a scene’s own line at once, over the heist’s, which waits until it is over, told by %j', (none) => {
     const { said, narrator } = make();
     narrator.tell('Tonight.');

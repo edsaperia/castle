@@ -156,9 +156,10 @@ describe('the wall under the open window', () => {
 
 // These had a bridge's piers right before the wall under their window. In Foxhall's 16 it could not be climbed
 // at all, and Fox went in over the outer wall, 286 m from his first stop.
-describe.each([['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
+// Foxhall 16 with a crossing had the roof of a room before the foot of the wall under its window, which no climb could be laid over (#350).
+describe.each([['foxhall', 10, 0], ['foxhall', 15, 0], ['foxhall', 16, 0], ['foxhall', 16, 1]] as const)('the open window of %s %i, with %i crossings, which has bridges high up', (id, seed, crossings) => {
   let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
-  beforeAll(() => { planned = planFor(settle(castleNamed(id)!.recipe, seed), seed, true); });
+  beforeAll(() => { planned = planFor(settle({ ...castleNamed(id)!.recipe, crossings }, seed), seed, true); });
   beforeAll(() => { dressed = dressCastle(planned.plan); });
 
   it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {
