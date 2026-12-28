@@ -132,7 +132,8 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
     if (other.kind === 'out' || isGathered(plan, need)) continue;
     let best: { door: LinkDoor; route: PlanRoute; who: Beat['who']; to: number } | undefined;
     for (const who of plan.crew.filter((one) => (one === 'mouse') === isMouses)) {
-      if (who === other.who) continue;
+      // Nobody is sent before they have come in.
+      if (who === other.who || !isIn(plan, who, need)) continue;
       const last = plan.beats.slice(0, need).filter((beat) => beat.who === who).at(-1);
       const from = last ? last.route.path.at(-1) : plan.starts?.find((start) => start.who === who)?.node;
       if (from === undefined) continue;
@@ -157,6 +158,12 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
 function throughIt(graph: NavGraph, { path }: PlanRoute, way: number, to: number): PlanRoute {
   const whole = [...path, way, to];
   return { path: whole, length: pathLength(graph, whole), through: throughOf(graph, whole) };
+}
+
+/** Whether one of the crew is in the castle before beat `at`: not one whose first scene, later, begins with their way in (Bat's flight). */
+function isIn(plan: Plan, who: Beat['who'], at: number): boolean {
+  const first = plan.beats.findIndex((beat) => beat.who === who);
+  return first < 0 || first < at || !plan.beats[first].comesIn;
 }
 
 /** The rooms a path passes, without the first and the last. */
