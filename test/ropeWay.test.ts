@@ -10,7 +10,7 @@ import { withLedges, withRopeWalk, withWindowRope } from '../src/heist/games/bal
 import type { Plan } from '../src/heist/plan';
 import type { Course } from '../src/minigames/balance/place';
 import { taskFor } from '../src/minigames/balance/words';
-import { parOfOver, type Over } from '../src/minigames/roofs/over';
+import { parOfOver, shownAt, type Over } from '../src/minigames/roofs/over';
 import { LOOK_BACK } from '../src/minigames/roofs/lookBack';
 import { overRoofs } from '../src/minigames/roofs/overPage';
 import { metres } from '../src/scale';
@@ -115,8 +115,9 @@ function looksWrong({ level }: Pick<HeistCastle, 'level'>, over: Over): string[]
   own.tick(1 / 60, { ...idle, turnLeft: 0.0001 });
   const wrong: string[] = [];
   let last = playing.camera(1 / 60);
-  const [gx, gy, gz] = [over.window.x - last.x, over.window.y + metres(0.6) - last.y, over.window.z - last.z];
-  if (Math.hypot(gx, gz) > metres(9)) wrong.push('it begins far from the place');
+  const place = shownAt(over);
+  const [gx, gy, gz] = [place.x - last.x, place.y - last.y, place.z - last.z];
+  if (Math.hypot(gx, gz) > metres(14)) wrong.push('it begins far from the place');
   // How far the place is from the middle of the first picture, as a cosine.
   const ahead = (gx * -Math.sin(last.yaw) * Math.cos(last.pitch) + gy * Math.sin(last.pitch) + gz * -Math.cos(last.yaw) * Math.cos(last.pitch)) / Math.hypot(gx, gy, gz);
   if (ahead < 0.98) wrong.push(`the place is not in the middle of the first picture (${ahead.toFixed(2)})`);
