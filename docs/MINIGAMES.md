@@ -208,7 +208,9 @@ Dog stops the mill of Bearbridge ([MACHINES.md](MACHINES.md)). Its sluice hangs 
 
 - **Where** (`place.ts`): at the hand wheel, on floor that the mill keeps clear for it, from wherever in the room the two of them are best seen; and a second place that the stones are seen from. It looks at the castle as it stands, a few milliseconds at a time.
 - **What it leaves:** the fact `mill stopped`. The hand wheel is `shut`, so the wheel outside is still and can be climbed, the room is silent, and its rumble hides nothing any more. It stays so until the heist begins anew (`openAgain`).
-- **In a heist** (`src/heist/games/sluice.ts`) it is placed when Dog's way goes through the mill's room. No castle's does yet: that room is chosen where no way goes, until the floor plan lays one for it.
+- **How far it has come** is a bar at the top, *Sluice*, full as it comes off its catch; it starts at half, for the river can have it back. The words are at the foot, clear of the red spots.
+- **What it is for:** where the castle's vault is behind the mill's water (`isBeforeVault`, `wetCellar.ts`), the briefing says so (`VAULT_LINE`), the plan says it before her scene (`STOPS_THE_MILL`, `goals.ts`), and so does the task; and as it runs off, that it is from before the vault.
+- **In a heist** (`src/heist/games/sluice.ts`) it is placed when Dog's way goes through the mill's room. In Bearbridge the mill is a stop of Dog's own (`millFor`, `writeAsk.ts`).
 - **To play:** `?minigame=sluice&castle=bearbridge&seed=2&heist&tavern=no`.
 - `src/props/strain.ts` (the spots and the chain) and `viewFrom` are shared with the tug.
 

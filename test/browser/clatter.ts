@@ -85,7 +85,7 @@ await picture('falling');
 const after = await now();
 assert.equal(after.isOver, true);
 assert.deepEqual(after.broken, [{ who: after.who, kind: after.kind }]);
-assert.match(after.told[0], new RegExp(`^The ${after.who} knocked over a`));
+assert.match(after.told[0], new RegExp(`^${after.who === 'fox' ? 'Old fox' : `The ${after.who === 'dachshund' ? 'dog' : after.who}`} knocked over a`));
 for (const seconds of await page.evaluate(() => (window as any).hush)) assert.ok(Math.abs(seconds - 3) < 1e-6, `${seconds} s`);
 assert.equal(await page.textContent('#heist-countdown .heist-added'), '−3');
 assert.equal(await page.textContent('#clatter-notice'), 'Crash! Everyone freezes: 3 seconds lost.');

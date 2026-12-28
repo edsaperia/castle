@@ -89,14 +89,16 @@ export function withScenes(...asked: Parameters<typeof placeScenes>): Plan {
 
 /**
  * A shield by the way out of each scene past the guards, and one of another colour by a wrong way out, by the rule that all
- * signs have (signs.ts): at a run nobody has the time to tell one doorway from another. The ways are then told by them too.
+ * signs have (signs.ts): at a run nobody has the time to tell one doorway from another. And by every other way that is not
+ * told plainly: the links have since sent some of the crew by ways that had none, such as Dog's 17 rooms to a window for Bat
+ * (Goosemere 12, #462), where a stranger never arrived. The ways are then told by them too.
  */
 export function* placeShields(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
   const { signs: had = [] } = plan;
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, had) };
   const forks = plan.beats.flatMap(({ route, game }) => {
     const { exit, room } = game?.watch ?? {};
-    return exit ? turningsOf(guide, route).filter((one) => one.room === room && Math.hypot(one.way.x - exit.x, one.way.y + exit.z) < BESIDE) : [];
+    return turningsOf(guide, route).filter((one) => !one.isPlain || (exit && one.room === room && Math.hypot(one.way.x - exit.x, one.way.y + exit.z) < BESIDE));
   });
   let signs: readonly Sign[] = had;
   for (const room of new Set(forks.map((one) => one.room))) {

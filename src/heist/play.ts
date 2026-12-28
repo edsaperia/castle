@@ -1,6 +1,7 @@
 // The heist on the page, while its switch is on (the cog's *Heist*, or `?heist`): a plan for each castle once it can be
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
+import { wheelingIn, WHEEL_NAME, type LaidWheel } from '../minigames/wheel/onPage';
 import { byGreatness } from './loot';
 import { seenIn } from './scenes/lootShots';
 import { atStake } from './scenes/lootWords';
@@ -1130,9 +1131,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const who = heist.playing;
     // With his dinner before him, or his fountain dry, he has his back to them.
     const watch = asked.fed && heist.castle && (asked.fed.fountain ? isFountainOff(heist.castle.dressed) : isDinnerUp(machinesInPlay(heist.castle.dressed))) ? asked.fed : asked.watch;
-    if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
+    // Past the guards, and at the wheel, where a crash brings one to look.
+    if ((asked.watch || asked.name === WHEEL_NAME) && who) lookForRescue(who, asked.round, asked.seed);
+    const canCome = () => heist.rescue !== undefined || heist.locked !== undefined;
     let lastSeen: () => readonly GuardBody[] = () => [];
-    const isBegun = minigames.begin(watch ? (castle) => { const scene = evading(castle, watch, who && { who, canCome: () => heist.rescue !== undefined || heist.locked !== undefined }); lastSeen = () => scene.others; return scene; } : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
+    const isBegun = minigames.begin(watch ? (castle) => { const scene = evading(castle, watch, who && { who, canCome }); lastSeen = () => scene.others; return scene; } : asked.name === WHEEL_NAME && who ? (castle) => wheelingIn(castle, asked.laid as LaidWheel, { who, canCome })! : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
       // Whoever stepped aside for it stays there: back where they were, they might stand in the one who has played.
       for (const [who, at] of own.aside ?? []) heist.spots.set(who, at);
