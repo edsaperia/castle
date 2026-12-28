@@ -3,15 +3,17 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { lightsOf } from '../src/castle/features';
+import { firesOf } from '../src/castle/createCastle';
 import { createSnuffed } from '../src/castle/snuffed';
 import { howLitIn, setDaylight } from '../src/guards/howLit';
 import { coneOf, lightBefore, type HowLit } from '../src/guards/senses';
-import { isDark } from '../src/minigames/evade/onPage';
+import { evading, isDark } from '../src/minigames/evade/onPage';
 import { startEvade } from '../src/minigames/evade/evade';
 import { tuningOf } from '../src/minigames/evade/measures';
 import { watchIn, type Watch } from '../src/minigames/evade/place';
 import { isClearIn } from '../src/minigames/evade/sight';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { IN_THE_DARK } from '../src/minigames/evade/words';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const STILL = { right: 0, up: 0, press: false, isHeld: false };
@@ -41,6 +43,21 @@ describe('how light it is in a castle', () => {
       snuffed.clear();
       expect(howLit(under(light))).toBe(before);
     }
+  });
+
+  it('is dark in a room put out, tables and all, but for the fire on its hearth', () => {
+    const { dressed } = castle;
+    const fires = firesOf(dressed);
+    const candles = dressed.furnishings.candles;
+    expect([candles.length, fires.length].every((count) => count > 0)).toBe(true);
+    const snuffed = createSnuffed(fires);
+    const rooms = new Set([...candles, ...fires].flatMap(({ room }) => (room ? [room] : [])));
+    for (const room of rooms) snuffed.putRoom(room);
+    for (const { room, light: [x, y] } of candles) expect(snuffed.has(room, x, y), room!).toBe(true);
+    for (const { room, light: [x, y] } of fires) expect(snuffed.has(room, x, y), room!).toBe(false);
+    const howLit = howLitIn({ dressed, snuffed });
+    const hearths = new Set(fires.map(({ room }) => room));
+    for (const { room, light } of candles) if (!hearths.has(room)) expect(howLit({ x: light[0], y: light[2] - 0.3, z: -light[1] }), room!).toBeLessThan(0.1);
   });
 
   it('grows less away from a torch, smoothly', () => {
@@ -84,15 +101,36 @@ describe('past the guards in the dark', () => {
   let watch!: Watch;
   heistInHooks(104, (own) => { castle = own; });
   beforeAll(() => { watch = watchIn(castle.dressed.storeys, castle.level, 1, 104)!; }, 60_000);
-  it('is told by its room on the whole: not dark for one dark corner, but for its lamps put out', () => {
-    expect(isDark(watch, () => 0)).toBe(true);
+  const storeys = () => castle.dressed.storeys;
+  it('is told by its room on the whole: not dark for one dark corner, but for that room put out, whatever burns next door', () => {
+    expect(isDark(watch, () => 0, storeys())).toBe(true);
     const [first] = watch.places;
-    expect(isDark(watch, (at) => (Math.hypot(at.x - first.x, at.z - first.z) < 1 ? 0 : 1))).toBe(false);
+    expect(isDark(watch, (at) => (Math.hypot(at.x - first.x, at.z - first.z) < 1 ? 0 : 1), storeys())).toBe(false);
     const snuffed = createSnuffed();
     const howLit = howLitIn({ dressed: castle.dressed, snuffed });
-    expect(isDark(watch, howLit)).toBe(false);
-    for (const { room, light: [x, y] } of lightsOf(castle.dressed)) if (room) snuffed.put(room, x, y, 0.1);
-    expect(isDark(watch, howLit)).toBe(true);
+    expect(isDark(watch, howLit, storeys())).toBe(false);
+    snuffed.putRoom(watch.room);
+    expect(isDark(watch, howLit, storeys())).toBe(true);
+  });
+
+  it('is what Fox says as it begins in a room put out, and once in a castle', () => {
+    const open = (dressed: object) => {
+      const snuffed = createSnuffed();
+      snuffed.putRoom(watch.room);
+      return { ...castle, dressed, snuffed, plan: castle.dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0];
+    };
+    const [lit, dark] = [{ ...open({ ...castle.dressed }), snuffed: createSnuffed() }, open({ ...castle.dressed })];
+    const told = (one: typeof lit) => {
+      const playing = evading(one, watch);
+      const said = playing.told;
+      while (playing.run.isLooking) playing.tick(TICK, STILL);
+      const { now } = playing.says;
+      playing.dispose();
+      return [said, now === IN_THE_DARK];
+    };
+    expect(told(lit)).toEqual([undefined, false]);
+    expect(told(dark)).toEqual([IN_THE_DARK, true]);
+    expect(told(dark)).toEqual([undefined, false]);
   });
 
   it('a guard’s cone is what the light where he looks makes it, at every moment', () => {
