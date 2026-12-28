@@ -155,10 +155,11 @@ describe('the wall under the open window', () => {
 });
 
 // These had a bridge's piers right before the wall under their window. In Foxhall's 16 it could not be climbed
-// at all, and Fox went in over the outer wall, 286 m from his first stop.
+// at all, and Fox went in over the outer wall, 286 m from his first stop. With its crossing, 16 has the roof of a lower
+// room up against the end of its wall instead.
 describe.each([['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
   let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
-  beforeAll(() => { planned = planFor(settle({ ...castleNamed(id)!.recipe, crossings: 0 }, seed), seed, true); });
+  beforeAll(() => { planned = planFor(settle(castleNamed(id)!.recipe, seed), seed, true); });
   beforeAll(() => { dressed = dressCastle(planned.plan); });
 
   it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {
@@ -169,18 +170,6 @@ describe.each([['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the
     expect(piers.length).toBeGreaterThan(0);
     expect(piers.filter(({ floor, along, out }) => floor * 2 > low && along > 0 && along < long && out > 0 && out < 1.8)).toEqual([]);
     const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
-    expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
-  });
-});
-
-// The roof of a lower room stands up against the end of its wall.
-describe('the open window of Foxhall 16 as the campaign has it, with its crossing', () => {
-  let [planned, dressed, level] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle, Level];
-  beforeAll(() => { planned = planFor(settle(castleNamed('foxhall')!.recipe, 16), 16, true); });
-  beforeAll(() => { dressed = dressCastle(planned.plan); });
-  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
-
-  it('can be climbed to, from over that roof', () => {
     expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
   });
 });

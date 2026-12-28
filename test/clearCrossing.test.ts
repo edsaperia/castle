@@ -48,7 +48,8 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the 
   let dressed: DressedCastle, graph: NavGraph, plan: Plan;
   // Whether its desk and shelves found space at one end is known only once it is furnished.
   beforeAll(() => {
-    firstCastle(id, { crossings: 1 }, (made: FloorPlan) => {
+    // In Bearbridge's own hall two of the crew cross, and then there is seldom a room for it besides.
+    firstCastle(id, { crossings: 1, ...(id === 'bearbridge' && { grandFeature: 'none' }) }, (made: FloorPlan) => {
       const given = made.critical!.places?.find((one) => one.asked.is === 'crossing' && one.asked.wants);
       // One that the second of them stops in: where they only walk through, it is whatever Dog's stop is for.
       if (!given?.given || !('at' in given.asked.by[1]) || given.offers.cells < 15) return false;
