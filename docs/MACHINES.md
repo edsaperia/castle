@@ -158,3 +158,7 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 `test/clock.test.ts`: what is struck and when, heard and hidden; and in eight castles, that the clock is whole and goes, its teeth meet, its shafts stay inside the tower and clear of the beams, and its face is on a clear wall with no window behind.
 
 `test/clockTrain.test.ts`: that Mouse is in the tower in the first round at 200 seeds; and in five castles, that its train is hers to mend once, before anybody goes past the guards, that the clock stands still from the heist's start until she has, and that it strikes then.
+
+## High bridges (`src/castle/drawnBridges.ts`)
+
+Every castle of a heist has them, whatever machine its recipe asks for, and no other castle: one machine for each high bridge that can have a timber middle, named *high bridge 1* and so on. A drum (the `winch`) holds the chains of its two halves (`bridge leaf`), and a lever `on a post` at either side works it. What it is for is in [WAYS.md](WAYS.md).

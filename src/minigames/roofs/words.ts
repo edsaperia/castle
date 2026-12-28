@@ -32,9 +32,9 @@ export function saysNow({ happenings, time, doing, across }: Kit): string | unde
 // In a heist: the plan told, and he goes by it.
 export const OVER_INTRO = 'And Bat goes over the roofs.';
 export const OVER_TOLD = 'And Bat goes over the roofs.';
-export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says): Says {
+export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
   if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
-  if (stage === 'strings') return kit.doing === 'pulls tight' ? base : { task: 'Turn to the other window. Hold, and let go to throw.', left: '', ...(kit.across ? { now: 'There. Let go to throw.' } : {}) };
-  return { ...base, task: 'Over the roofs, to the open window.' };
+  if (stage === 'strings') return kit.doing === 'pulls tight' ? base : { task: `Turn to the ${isBridge ? 'other side' : 'other window'}. Hold, and let go to throw.`, left: '', ...(kit.across ? { now: 'There. Let go to throw.' } : {}) };
+  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), task: isBridge ? 'Over the roofs, to the bridge that is down.' : 'Over the roofs, to the open window.' };
 }
 export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'Over, and the way left behind him.' : 'The long way over, and the rope is there.');

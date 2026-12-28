@@ -71,7 +71,8 @@ const toward = (from: Vec, to: Vec, most: number): Vec => { const by = sub(to, f
 /** Under the edge of his feet, too, there is ground. */
 const FEET = [[0, 0], ...Array.from({ length: 6 }, (_, k) => [Math.cos((k * Math.PI) / 3) * BODY_RADIUS * 0.8, Math.sin((k * Math.PI) / 3) * BODY_RADIUS * 0.8])] as const;
 
-export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()): Kit {
+/** `ropes` are the castle's; one who `keepsRope` has it for something else, and throws no hook on the way. */
+export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes(), keepsRope = false): Kit {
   let at: Vec = vec(start.x, start.y, start.z);
   let v: Vec = vec(0, 0, 0);
   let [yaw, time, since] = [start.yaw, 0, 0];
@@ -124,7 +125,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
    * of a wall or a battlement, and of those one that he would swing by before one that he would swing at.
    */
   function findHold(wayYaw: number): Vec | undefined {
-    if (!level.cast) return undefined;
+    if (!level.cast || keepsRope) return undefined;
     const from = chest();
     let [found, worth]: [Vec | undefined, number] = [undefined, -Infinity];
     const offer = (anchor: Vec, aside: number, isOverhead: boolean, extra: number) => {

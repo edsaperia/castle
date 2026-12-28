@@ -24,6 +24,7 @@ import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
+import { LEVERS, WINCH } from '../castle/drawnBridges';
 import { throwingLever } from './leverScene';
 import { goingUp, WAITER_TRY, WAITER_WORDS } from './waiterScene';
 import { cooksNow, hatchOf, isDinnerUp } from './dinner';
@@ -37,6 +38,7 @@ import { setGuardsInPlay } from '../guards/live';
 import type { GuardBody } from '../guards/guards';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
 import type { BatFlight } from './batFlight';
+import { isSameRope } from '../ropes/ropes';
 import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from './batRope';
 import { gliding } from '../minigames/glide/onPage';
 import { overRoofs } from '../minigames/roofs/overPage';
@@ -180,6 +182,8 @@ export interface Cut { kind: CutKind; to: CrewName; from: CrewName | undefined; 
 
 /** Within this of the end of one of an offer's ways (a gate, a window, the place further in), in grid units, one is at it: 2 m. */
 const OUT_REACH = 1;
+/** By no lever at all. */
+const NOWHERE = { x: 1e6, y: 0, z: 1e6 };
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
 const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
 /** Mouse goes in at her own door from so near: 1.7 m. */
@@ -314,6 +318,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const levers = createLevers();
   /** The beats in which Mouse has gone up with the dinner. */
   const ridden = new Set<number>();
+  /** The plan's rope, once it is there. */
+  let ropeLeft: Plan['rope'];
   let guiding: Guiding | undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   let arrived: { words: string; left: number } | undefined;
@@ -408,6 +414,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (train) putTogether(train);
     }
     castle?.ropes.clear();
+    ropeLeft = undefined;
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];
     whispered.clear();
     isGameShut = false;
@@ -815,10 +822,33 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     else game = before;
     return isBegun;
   }
+  /** A high bridge is let down only for a rope over it, and until whoever walks that has been over; and nobody who leaves finds it so. */
+  const isBridgeDown = () => plan?.rope !== undefined && clock.state !== 'done' && clock.beat <= plan.rope.for && !leaving;
+  /** The rope is there from the end of the scene that leaves it; and the bridge comes up by itself where nobody has thrown its lever in time. */
+  function tendBridge() {
+    if (!castle || !plan) return;
+    if (plan.rope && clock.beat > plan.rope.by && ropeLeft !== plan.rope) {
+      ropeLeft = plan.rope;
+      const { strung } = plan.rope;
+      // Where he has strung it himself, it is there already.
+      if (!castle.ropes.all.some((one) => isSameRope(one, strung))) castle.ropes.leave(strung);
+    }
+    if (isBridgeDown()) {
+      // The lever on the near side let it down: it is over already, and stays so.
+      const run = machinesInPlay(castle.dressed).find(({ machine: { name } }) => name === plan!.rope!.bridge);
+      const near = LEVERS.find((id) => id !== plan!.rope!.lever)!;
+      // Down from the first, though nobody has walked anywhere yet: Bat comes to it over the roofs.
+      if (run) levers.come([run], NOWHERE, false);
+      if (run && !run.faultOf(near)) run.fail(near, 'jammed');
+      if (run?.movedOf(near) !== 1) run?.put(near, 1);
+      return;
+    }
+    for (const run of machinesInPlay(castle.dressed)) if (run.machine.parts.some(({ id }) => id === WINCH) && (run.faultOf(WINCH) === 'shut' || LEVERS.some((id) => run.faultOf(id)))) for (const id of [WINCH, ...LEVERS]) run.mend(id);
+  }
 
   /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
   function throwLever(player: Player): boolean {
-    const found = castle && levers.come(machinesInPlay(castle.dressed), player, cooksNow(plan!, clock) !== undefined);
+    const found = castle && levers.come(machinesInPlay(castle.dressed).filter(({ machine: { name, parts } }) => !parts.some(({ id }) => id === WINCH) || (name === plan?.rope?.bridge && isBridgeDown())), player, cooksNow(plan!, clock) !== undefined || plan?.rope?.for === clock.beat);
     if (!castle || !found) return false;
     cue('right');
     const { level } = castle;
@@ -912,7 +942,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const [scene] = countdown.scenes.slice(-1);
     const given = scene === undefined ? 0 : sceneSeconds(plan, scene);
     // Leaving, the beats still to come are the ways out, which have no minigames.
-    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }) };
+    plan = { ...plan, beats: plan.beats.map((beat, i) => (isBegun(i) || beat.kind === 'out' ? beat : beats[i])), ...(made.signs && { signs: made.signs }), ...(made.rope && !isBegun(made.rope.for) && { rope: made.rope }) };
     // The scenes past the guards have shields by their ways out.
     if (castle) {
       marks = marksOf(castle.dressed, plan.signs);
@@ -1591,7 +1621,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           while (!sought.done && performance.now() < now + Math.max(SEEKING_SHARE, share)) sought = seekingFlight.next();
           if (!sought.done) return hud.show(undefined, clock, [], undefined, before);
           [seekingFlight, flight] = [undefined, sought.value];
-          made = planFromAnswer(castle.dressed, graph, castle.level, startsIn(startsNow(), flight, graph), flight ? 'bat' : undefined, isByRope(flight))?.plan;
+          made = planFromAnswer(castle.dressed, graph, castle.level, startsIn(startsNow(), flight, graph), flight ? 'bat' : undefined, isByRope(flight) && flight.passage !== undefined)?.plan;
           if (made) made = withWayIn(made, flight);
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
@@ -1608,6 +1638,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return;
       }
       if (!plan) return;
+      tendBridge();
       swingDoors(seconds);
       placeMore(share);
       shutThings();

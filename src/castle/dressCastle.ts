@@ -18,6 +18,7 @@ import { chooseClockFace, isBehindFace, type ClockFace } from './clockFace';
 import { cloisterArches } from './cloisters';
 import { chooseLedges, type CastleLedge } from './ledges';
 import { addRopeway, chooseRopeway, wallsBy, type Ropeway } from './ropeway';
+import { chooseDrawnBridges, isTimber, type DrawnBridge } from './drawnBridges';
 import { bakeLight, type LightSource, type LightWay } from './daylight';
 import type { Building, Made } from './feature';
 import { FEATURES, lightsOf, madeBy, propsOf } from './features';
@@ -84,6 +85,8 @@ export interface Shell {
   readonly ledges: readonly CastleLedge[];
   /** Where Bat's rope is to go, from one open window to another, for Fox's later way. */
   readonly ropeway?: Ropeway;
+  /** The high bridges whose middle is of timber, and can be let down. */
+  readonly drawnBridges: readonly DrawnBridge[];
   /** Where its clock tells the hour outside. */
   readonly clockFace?: ClockFace;
 }
@@ -152,6 +155,7 @@ class Dresser {
   readonly isClimbBehindPiers: boolean;
   private readonly ledges: readonly CastleLedge[];
   private readonly ropeway: Ropeway | undefined;
+  private readonly drawnBridges: readonly DrawnBridge[];
   /** Where its clock tells the hour outside, if it has one. */
   readonly clockFace: ClockFace | undefined;
   /** The vaults and corbels under what is carried over open space, by `floor cell` of the storey they are in. */
@@ -194,11 +198,18 @@ class Dresser {
         && !this.along.isBehindStair(room.floor, side) && this.coveredTo(room.floor, side, cell.id) === 0;
     };
     this.climbTo = chooseClimbWindow(this.storeys, this.roofs, isFree);
+    this.drawnBridges = chooseDrawnBridges(this.storeys, (floor, cell) => this.undersides.has(`${floor} ${cell}`));
     this.isClimbBehindPiers = !this.climbTo && chooseClimbWindow(this.storeys, this.roofs, isFree, false) !== undefined;
     this.ledges = chooseLedges(this.storeys, CLIMBED_TO.sill, this.climbTo, (room, cell, i) => isFree(room, this.storeys.cells.get(cell)!, i));
     this.ropeway = chooseRopeway(this.storeys, CLIMBED_TO.sill, this.climbTo, this.ledges, (room, cell, i) => isFree(room, this.storeys.cells.get(cell)!, i));
     if (this.ropeway) for (const own of new Set([whole, this.storeys.plan])) addRopeway(own, this.ropeway);
-    // Clear of furniture by both windows.
+    // Clear of furniture on both sides of a bridge, and by both windows of a ledge or a rope.
+    for (const { floor, near, far, cells } of this.drawnBridges) {
+      const [wx, wy] = [far[0] - near[0], far[1] - near[1]].map((d) => d / Math.hypot(far[0] - near[0], far[1] - near[1]));
+      // As far back as the picture is seen from as one sets out over it.
+      const beyond = ([x, y]: Point, way: 1 | -1) => [0.5, 1.6].flatMap((on) => this.storeys.cellAt(x + wx * on * way, y + wy * on * way) ?? []);
+      walkToo(this.storeys.plan, [...beyond(near, -1).reverse(), ...cells, ...beyond(far, 1)].map((cell) => ({ floor, cell })));
+    }
     for (const { floor, ends } of [...this.ledges, ...(this.ropeway ? [this.ropeway] : [])]) for (const { cell, side } of ends) walkToo(this.storeys.plan, [{ floor, cell: this.storeys.cells.get(cell)!.sides[side].beyond ?? cell }, { floor, cell }]);
     for (const place of machinesStandOn(this.storeys)) walkToo(this.storeys.plan, place);
     if (this.climbTo) for (const way of plan.climbingTower ? roundStops(this.storeys, this.climbTo.way) : [[...this.climbTo.way]]) walkToo(this.storeys.plan, way);
@@ -239,9 +250,9 @@ class Dresser {
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
     bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
-    const { windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, clockFace } = this.castle;
+    const { windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace } = this.castle;
     return {
-      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, clockFace,
+      ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace,
       plan: this.whole, storeys, rooms, roomNumbers, outside,
       glass: [...this.glass.values()].map(({ tile }) => tile),
       propLight: Object.fromEntries(props.map(({ name, light }) => [name, light()])),
@@ -267,7 +278,7 @@ class Dresser {
       addOutside: (name, maker) => { this.patches.set(name, maker); },
       takeWall: (stretch) => { this.onWalls.push(stretch); },
       standOnGround: (at) => { this.standing.push(at); },
-      windows: this.windows, roofs: this.roofs, blind: this.blind, climbTo: this.climbTo, ledges: this.ledges, ropeway: this.ropeway, clockFace: this.clockFace, standing: this.standing, onWalls: this.onWalls,
+      windows: this.windows, roofs: this.roofs, blind: this.blind, climbTo: this.climbTo, ledges: this.ledges, ropeway: this.ropeway, drawnBridges: this.drawnBridges, clockFace: this.clockFace, standing: this.standing, onWalls: this.onWalls,
       wideCeilings: new Map(plan.rooms.filter((room) => isWideHall(plan, room)).flatMap((room) => room.cells.map((id) => [`${room.id} ${id}`, ceilingOver(room, room.floor + room.floorsHigh - 1, id)! - 0.04] as const))),
     };
   }
@@ -416,6 +427,8 @@ class Dresser {
   private dressCell(floor: number, cell: PlanCell, walls: WallsAt) {
     const { storeys, plan } = this;
     const { id, sides, centre } = cell;
+    // Of timber, and the machines' own.
+    if (isTimber(this.drawnBridges, floor, id)) return;
     const here = storeys.at(floor, id);
     const indoors = isIndoors(here);
     const roof = this.roofs.get(`${floor} ${id}`);
@@ -502,7 +515,7 @@ class Dresser {
     const above = storeys.at(floor + 1, id);
     const underside = this.undersides.get(`${floor} ${id}`);
     if (underside && !here) buildUnderside(this.castle, cell, floor, underside);
-    else if (isRoom(above) && above.floor === floor + 1 && !isBuilt(here) && !isLanding(plan, floor + 1, id)) this.underBridge(maker, cell, floor);
+    else if (isRoom(above) && above.floor === floor + 1 && !isBuilt(here) && !isLanding(plan, floor + 1, id) && !isTimber(this.drawnBridges, floor + 1, id)) this.underBridge(maker, cell, floor);
     if (floor === 1 && !here) this.pave(cell);
   }
 
@@ -798,7 +811,7 @@ class Dresser {
       const hole: Hole | undefined = side.length < 0.9 ? undefined : { width, springing: FLOOR - 0.22 - width / 2, top: FLOOR - 0.22, sill: 0 };
       const over = storeys.at(floor + 1, side.beyond);
       // A landing in the open is a plain slab, and leaves this side to be seen.
-      const isShared = isRoom(over) && over.floor === floor + 1 && !isLanding(this.plan, floor + 1, side.beyond!);
+      const isShared = isRoom(over) && over.floor === floor + 1 && !isLanding(this.plan, floor + 1, side.beyond!) && !isTimber(this.drawnBridges, floor + 1, side.beyond);
       this.spandrel(maker, frameOf(side.from, side.to, base), hole, HALF_WALL);
       if (!isShared) this.spandrel(maker, frameOf(side.to, side.from, base), hole, 0);
       // The foot of the outer half of the wall over it, which stands out past the arch.

@@ -5,7 +5,9 @@ import { machineRefusals, type Machine } from '../../machines/machine';
 import { machinesPace, setMachinesInPlay } from '../../machines/live';
 import { startMachine } from '../../machines/run';
 import { lightInRoom } from '../castleLight';
+import { bridgeWorks } from '../drawnBridges';
 import { feature } from '../feature';
+import { isIndoors } from '../storeys';
 import { DRAWN } from '../machines/drawn';
 import { machineSolids } from '../machines/gateWorks';
 import { MAKERS, makersOf } from '../machines/makers';
@@ -31,13 +33,16 @@ export function placeByHand(object: THREE.Object3D): void {
 export const machines = feature({
   name: 'machines',
 
-  make: (castle) => makersOf(castle.plan.recipe.machine).flatMap((maker) => {
-    const made = maker.make(castle);
+  make: (castle) => {
+    const { drawnBridges, storeys } = castle;
+    const bridges = drawnBridges.map((bridge) => bridgeWorks(bridge, (id) => isIndoors(storeys.plan.rooms.find((room) => room.id === id))));
+    return [...makersOf(castle.plan.recipe.machine).map((maker) => maker.make(castle)), ...bridges].flatMap((made) => {
     if (!made) return [];
     const refusals = machineRefusals(made);
     if (refusals.length) throw new Error(refusals.join(' '));
     return [made];
-  }),
+    });
+  },
 
   solids: machineSolids,
 
