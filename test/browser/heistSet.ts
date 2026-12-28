@@ -80,6 +80,9 @@ await placeAt({ x: piece.at.x + Math.sin(piece.turn) * 0.5, y: here ?? floorY ??
 await page.waitForFunction(([x, z]: number[]) => (window as any).castleChecks.heist.things.find(({ at }: any) => at.x === x && at.z === z).isTaken, [piece.at.x, piece.at.z], limit);
 const said = await page.waitForFunction(() => { const text = document.querySelector('#heist')?.textContent ?? ''; return /One of (three|four|five|six) \w/.test(text) && document.querySelectorAll('.heist-pieces .is-ours').length === 1 && text.match(/One of [\w ]+?s(?=[A-Z]|$)/)?.[0]; }, null, limit);
 step(`walked up to, one is taken, and it is said: "${await said.jsonValue()}"`);
+// And Fox says once what a whole set is for.
+const says = await page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>('body *')].find((one) => !one.children.length && /^One is an? .+ is a fortune\. Eyes open\.$/.test(one.textContent ?? '') && one.offsetParent !== null)?.textContent, null, limit);
+step(`and Fox says what they are for: "${await says.jsonValue()}"`);
 assert.equal(await heist<boolean>(`heist.things.find(({ at }) => at.x === ${second.at.x} && at.z === ${second.at.z}).isTaken`), false, 'the others are still where they were');
 
 assert.deepEqual(errors, [], 'no errors on the page');

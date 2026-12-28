@@ -15,11 +15,12 @@ import { linesAlong, type Guide } from '../src/heist/guide';
 import { EVERY_WORD, floorName, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import { THANKS, WHISPERS } from '../src/heist/friend';
-import { LOOT } from '../src/heist/loot';
+import { LOOT, SET_KINDS } from '../src/heist/loot';
 import { endingHeadline, everyOutAct, offerWords } from '../src/heist/rounds';
 import { everyGoal } from '../src/heist/scenes/goals';
 import { everyLinkLine } from '../src/heist/links';
 import { everyLastLine } from '../src/heist/scenes/words';
+import { everySetSaying } from '../src/heist/sets';
 import type { ThingKind } from '../src/play/carry';
 import { everyTask } from '../src/minigames/bonk/words';
 import { AT_HOME } from '../src/campaign/atHome';
@@ -94,7 +95,7 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kind], 270, 'mouse'), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(4 * kinds.length);
-  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...everyLootLine(places), ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...THEIRS.flatMap((their) => [`The dungeon: the keys first, and then ${their} door.`, `The dungeon: we have the keys. Now ${their} door.`]), ...CREW_NAMES.map((who) => `Out after round 2 of 3, with ${our(who)}.`), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...THEIRS.flatMap((their) => [`Our mouse picks the lock on ${their} door, behind us.`, `The bat flies for the keys, and then ${their} door.`]), ...CREW_NAMES.map((who) => `These are in ${our(who)}’s way. And then the dog is in theirs.`), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
+  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...everyLootLine(places), ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...THEIRS.flatMap((their) => [`The dungeon: the keys first, and then ${their} door.`, `The dungeon: we have the keys. Now ${their} door.`]), ...CREW_NAMES.map((who) => `Out after round 2 of 3, with ${our(who)}.`), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...THEIRS.flatMap((their) => [`Our mouse picks the lock on ${their} door, behind us.`, `The bat flies for the keys, and then ${their} door.`]), ...CREW_NAMES.map((who) => `These are in ${our(who)}’s way. And then the dog is in theirs.`), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), ...everySetSaying(SET_KINDS), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
   expect(unsaid(all)).toEqual([]);
   // He tells the plan, and speaks to nobody (Ed, 2026-12-27).
   expect(all.filter((words) => !quoted(words) && /\byour?\b/i.test(words))).toEqual([]);

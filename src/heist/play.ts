@@ -37,7 +37,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { isStraightOn, withAllFour } from './allFour';
 import type { Table } from '../minigames/paw/place';
-import { setTakenWords, withSet } from './sets';
+import { setSays, setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
 import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
@@ -250,8 +250,9 @@ const [IN_THE_WAY, SOON] = [0.35, 12];
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
 const LOOKING = { 'not yet': 'Looking for a place to try it.', 'no place': 'This castle has no place for it. Another is on its way.', nowhere: 'No place for it was found. Try another castle.' } as const;
 
-/** How long a line of theirs is on the screen, in seconds, as the page has it. */
-const LINE_SHOWN = 3;
+/** A line of theirs is on the screen for so many seconds, or so many for each of its words if it is a long one: to be read as one walks. */
+const [LINE_SHOWN, A_WORD] = [3, 0.42];
+export const secondsToRead = (words: string): number => Math.max(LINE_SHOWN, words.split(' ').length * A_WORD);
 
 /** How long a beat's place is said done, in seconds. */
 const ARRIVED = 2;
@@ -901,6 +902,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       cue('right');
       const had = pieces.filter(({ isTaken }) => isTaken).length;
       heist.arrived = { words: setTakenWords(had, set), left: ARRIVED * 1.5, pieces: { had, all: pieces.length } };
+      if (had === 1) speak('fox', setSays(set));
     }
   }
 
@@ -1673,7 +1675,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     takeLine() {
       if (heist.lineLeft > 0) return undefined;
       const said = heist.lines.shift();
-      if (said) heist.lineLeft = LINE_SHOWN;
+      if (said) heist.lineLeft = secondsToRead(said.words);
       return said;
     },
     open(next) {
