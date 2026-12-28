@@ -115,13 +115,16 @@ assert.ok(locked > 0 && locked < 4, `6 s with no pictures took ${locked} s off t
 step(`6 s with no pictures, as on a locked phone, take ${locked.toFixed(1)} s off the countdown`);
 step(`setting out the clock starts, and the words come back with the first line, and where the beat goes: "${await page.textContent('#heist .heist-line')}" / "${await page.textContent('#heist .heist-clock')}"`);
 /** Puts the player in the middle of a cell of a room, on a floor. */
-const intoRoom = (room: string, floor?: number, on = page) => on.evaluate(([room, floor]: [string, number | undefined]) => {
+/** Puts the player in the middle of a cell of a room: its first, or the one farthest from somewhere (x and z), as one passing by. */
+const intoRoom = (room: string, floor?: number, on = page, awayFrom?: { x: number; z: number }) => on.evaluate(([room, floor, away]: [string, number | undefined, { x: number; z: number } | undefined]) => {
   const { castle, placePlayer } = (window as any).castleChecks;
   const { storeys } = castle().dressed;
   const own = storeys.plan.rooms.find(({ id }: { id: string }) => id === room);
-  const [x, y] = storeys.cells.get(own.cells[0]).centre;
+  const far = (cell: string) => { const [x, y] = storeys.cells.get(cell).centre; return away ? Math.hypot(x - away.x, -y - away.z) : 0; };
+  const cell = away ? [...own.cells].sort((a: string, b: string) => far(b) - far(a))[0] : own.cells[0];
+  const [x, y] = storeys.cells.get(cell).centre;
   placePlayer(x, ((floor ?? own.floor) - 1) * 2 + 0.02, -y, 0);
-}, [room, floor] as [string, number | undefined]);
+}, [room, floor, awayFrom] as [string, number | undefined, { x: number; z: number } | undefined]);
 let isWrongTried = false;
 /** What has been seen of the change between two scenes, part by part, and what was said. */
 interface Seen { parts: string[]; said: string[]; clock: number[]; isOver: boolean[] }
@@ -177,8 +180,10 @@ const change = async (isWatched = false, name?: string): Promise<Seen> => {
 const choose = async (way: 'out' | 'deeper') => {
   await page.waitForFunction((way: string) => (window as any).castleChecks.heist.offerWays?.[way], way, { timeout: 10_000 });
   const rooms = await heist<{ room: string; floor: number }[]>(`heist.offerWays.${way}.segments`);
+  // Going deeper, one passes the way out by, rather than standing at it, where the way out goes the same way at first.
+  const outAt = way === 'deeper' ? await heist<{ x: number; z: number }>('heist.offerWays.outAt') : undefined;
   for (let k = 1; k < rooms.length; k++) {
-    await intoRoom(rooms[k].room, rooms[k].floor);
+    await intoRoom(rooms[k].room, rooms[k].floor, page, outAt);
     const gone = await (await page.waitForFunction(([way, k]: [string, number]) => {
       const { heist } = (window as any).castleChecks;
       return heist.offer === undefined ? 'taken' : heist.offerWays[way].at >= k && 'not yet';
@@ -249,6 +254,11 @@ const whose = await heist<string[]>('heist.plan.beats.map(({ who }) => who)');
 const offered: string[] = [];
 /** Where each of the crew was last. */
 const last = new Map(starts.map(({ who, at }) => [who, at]));
+/** The links met on the way, by their words. */
+const links: string[] = [];
+/** The door of the first, and whether it has been seen open by the one who needed it. */
+let linkDoor: { at: [number, number, number]; out: [number, number]; for: number } | undefined;
+let isDoorSeen = false;
 for (let i = 0; i < count; i++) {
   const end = await heist<{ x: number; y: number; z: number }>(`heist.endOf(${i})`);
   const item = await heist<{ at: { x: number; y: number; z: number } } | undefined>(`heist.plan.beats[${i}].item`);
@@ -262,7 +272,53 @@ for (let i = 0; i < count; i++) {
     await picture(`heist-${i + 2}-the-${(await heist<string>(`heist.plan.beats[${i}].item.kind`)).toLowerCase().replace(' ', '-')}`);
     isThingSeen = true;
   }
-  await placeAt(end);
+  // The one who needs the door, in their own scene, sees it standing open from their side.
+  if (pictures && linkDoor?.for === i && !isDoorSeen) {
+    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+    const [x, y, z] = linkDoor.at;
+    await placeAt({ x: x - linkDoor.out[0] * 1.2, y: z, z: -(y - linkDoor.out[1] * 1.2) }, Math.atan2(-linkDoor.out[0], linkDoor.out[1]));
+    await page.waitForTimeout(800);
+    await picture('heist-link-door-open');
+    isDoorSeen = true;
+  }
+  // A link: the door that one of the crew unbars for another is shut and solid until they come up to it on its barred side.
+  const link = await heist<{ share: number; door: { at: [number, number, number]; out: [number, number]; for: number } } | undefined>(`heist.doors.find(({ door }) => door.by === ${i})`);
+  if (link) {
+    // Once the change to this scene is over.
+    await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+    const solid = () => page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.castle().level.nearest(x, -y, z + 0.3, z + 1.2, 0.05) !== undefined, link.door.at);
+    assert.equal(link.share, 0);
+    assert.equal(await solid(), true, 'the door is solid while it is shut');
+    const goal = await heist<string>(`heist.plan.beats[${i}].links.map(({ words }) => words).join(' ')`);
+    assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
+    // In the door's room, a step or two back from it and out of reach, facing it: the line is only "Unbar the door."
+    const [x, y, z] = link.door.at;
+    const near = { x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) };
+    await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
+    // A minigame in its room is played first, as it would be on the way in; then back to the door.
+    await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    if (await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) {
+      await playOut(page);
+      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
+      await placeAt(near, Math.atan2(link.door.out[0], -link.door.out[1]));
+    }
+    await page.waitForFunction(() => document.querySelector('#heist .heist-line')?.textContent === 'Unbar the door.', null, { timeout: 10_000 }).catch(async (error: unknown) => {
+      console.log('near the door:', JSON.stringify(await page.evaluate(() => { const { heist, minigames, player } = (window as any).castleChecks; return { line: document.querySelector('#heist .heist-line')?.textContent, beat: heist.clock.beat, state: heist.clock.state, kind: heist.plan.beats[heist.clock.beat].kind, game: minigames.isPlaying, cutting: heist.isCutting, player: player() }; })));
+      throw error;
+    });
+    assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${i}).share`), 0);
+    if (pictures) {
+      await page.waitForTimeout(800);
+      await picture('heist-link-door-barred');
+    }
+    // Up to it on its barred side, within reach, as the way there comes: whether sent to it or going through it.
+    await placeAt({ x: x + link.door.out[0] * 0.36, y: z, z: -(y + link.door.out[1] * 0.36) }, Math.atan2(link.door.out[0], -link.door.out[1]));
+    await page.waitForFunction((i: number) => (window as any).castleChecks.heist.doors.find(({ door }: { door: { by: number } }) => door.by === i).share === 1, i, { timeout: 10_000 });
+    await placeAt(end);
+    assert.equal(await solid(), false, 'the door is open, and not in the way');
+    links.push(goal);
+    linkDoor = link.door;
+  } else await placeAt(end);
   // A minigame in that room is played first.
   await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
   // The bat's flight in is none of this beat's: it is played once the cut to the bat is over.
@@ -347,6 +403,8 @@ for (let i = 0; i < count; i++) {
   }
 }
 assert.equal(await heist<string>('heist.clock.state'), 'done');
+assert.ok(links.length >= 1, 'a link on the way');
+step(`a link: the door shut, barred and solid until it is unbarred from its side, then open: "${links[0]}"`);
 // The end: the crown put on, each of them away, and the plan as far as they got.
 const ending = await change();
 assert.equal(ending.parts[0], 'closing');
@@ -406,6 +464,12 @@ const getOut = async (name: string, begun: number) => {
   assert.ok(new Set(outs.map(({ who }) => who)).size === outs.length, `each gets out once: ${JSON.stringify(outs)}`);
   let isPictured = false;
   while (await heist<string>('heist.clock.state') === 'running') {
+    // One who was at their way out already is simply away: their escape is seen first, and then the next is put in place.
+    if (await heist<boolean>('heist.isCutting')) {
+      const away = await change();
+      assert.equal(away.parts[0], 'escape');
+      continue;
+    }
     const j = await heist<number>('heist.clock.beat');
     if (!isPictured) { await page.waitForTimeout(600); await picture(`heist-${name}`); isPictured = true; }
     await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${j})`));
