@@ -33,7 +33,10 @@ export const ASLEEP = {
 } as const;
 
 /** Where one hangs: the place on the floor under the middle of its bar, facing the way they do, in plan coordinates and a height. */
-export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a floor, in a bed, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP; /** One of the family, asleep from the ball: unarmed, with nothing to guard, and nothing wakes him. */ readonly isGuest?: true; /** Where the flame of a night light by the bed is, for one who does not care for the dark. */ readonly nightLight?: readonly [x: number, y: number, z: number] }
+export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a floor, in a bed, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP; /** One of the family, asleep from the ball: unarmed, with nothing to guard, and nothing wakes him. */ readonly isGuest?: true; /** Where the flame of a night light by the bed is, for one who does not care for the dark. */ readonly nightLight?: readonly [x: number, y: number, z: number]; /** In a light room, whose windows are not drawn over. */ readonly isInLight?: true; /** How high the ceiling is that his bar hangs from, if not one floor. */ readonly under?: number }
+
+/** Those who sleep in a dark room, behind its drawn curtains: all of them but one in the light of the top room, by his bell. */
+export const inTheDark = <T extends Pick<Sleeper, 'isInLight'>>(asleep: readonly T[]): T[] => asleep.filter(({ isInLight }) => !isInLight);
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
@@ -109,8 +112,8 @@ function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room
     });
   });
   const [best] = all.sort((a, b) => a.by - b.by);
-  // They face away from their bed, into the room.
-  return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(best.y - bed.at[1], best.x - bed.at[0]), how: 'hanging' };
+  // They face away from their bed, into the room: a guard's model looks the other way from its `facing`.
+  return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(bed.at[1] - best.y, bed.at[0] - best.x), how: 'hanging' };
 }
 const reachOf = ({ block }: Furnishing) => (block ? Math.hypot(block.width / 2, (block.to - block.from) / 2) : 0);
 export function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {

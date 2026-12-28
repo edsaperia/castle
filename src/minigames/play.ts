@@ -342,7 +342,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
-      if (!asked) hud.tell(own.verdict ?? '');
+      if (!asked) { if (own.verdict) hud.tell(own.verdict); }
       else card = setTimeout(() => hud.end(own, result), CARD_AFTER * 1000);
     },
     get doing() { return guarded(() => playing?.body.doing, undefined) ?? {}; },

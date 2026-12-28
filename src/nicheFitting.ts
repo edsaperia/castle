@@ -32,7 +32,7 @@ const NICHE_KINDS: readonly (readonly [NicheKind, number])[] = [['Niche candle',
 
 /**
  * What is in the next niche up a stair, from a chance in [0, 1) and what is in those below it: never what is in the one
- * just below, never the shield if it is in one of the three below, never the beast for a castle that is nobody's, no
+ * just below, never the shield if it is in one of the three below, never the beast where the castle's house has none in stone (`isInStone`), no
  * more lights once a stair has `MOST_NICHE_LIGHTS`, for a room is lit by six lamps at most, and no shield where it would
  * hang too high. But a light, whatever the stair has, where `mustLight` (the last niche of a turn with none yet) or where
  * neither of the two below has one, so that one in three at least has.
