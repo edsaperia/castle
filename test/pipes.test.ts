@@ -4,7 +4,7 @@ import { ROUNDS, NOTHING_ASKED, type Asked } from '../src/minigames/frame';
 import { flowOf, layCourse, openTo, tapsBetween, turnsOf, type Course } from '../src/minigames/pipes/course';
 import { COURSES, PANEL } from '../src/minigames/pipes/measures';
 import { startPipes, type PipesRun } from '../src/minigames/pipes/pipes';
-import { saysNow } from '../src/minigames/pipes/words';
+import { resultWords, saysNow } from '../src/minigames/pipes/words';
 import { reachFrom } from '../src/minigames/reach';
 
 const TICK = 1 / 60;
@@ -56,6 +56,16 @@ describe.each(ROUNDS)('the pipes of round %i', (round) => {
   });
 });
 
+describe('pipes laid over a goose who is there already', () => {
+  it('run to her in every round, wherever she is', () => {
+    for (const round of ROUNDS) for (const goose of COURSES[round].goose) for (let seed = 1; seed <= 12; seed++) {
+      const course = layCourse(round, seed, goose);
+      expect([course.outlets.goose, flowOf(course, course.answer).out], `${round} ${seed}`).toEqual([goose, 'goose']);
+    }
+    for (const { goose } of Object.values(COURSES)) expect(goose).toEqual(COURSES[1].goose);
+  });
+});
+
 describe('turning them', () => {
   it('ends with the water out at the goose, and clean in as few taps as it takes', () => {
     const run = startPipes(layCourse(2, 3), under);
@@ -64,6 +74,9 @@ describe('turning them', () => {
     wait(run, 8);
     expect(run.flow.out).toBe('goose');
     expect(run.result).toMatchObject({ grade: 'well', clean: 1, mistakes: 0 });
+    const least = tapsBetween(run.course, run.course.found, run.course.answer);
+    expect(resultWords(run.result!, run)).toBe(`Turned, in ${run.taps} taps.`);
+    expect(run.taps).toBeLessThanOrEqual(least);
     expect(run.happenings.map(({ kind }) => kind).filter((kind) => kind === 'goose' || kind === 'dry')).toEqual(['goose', 'dry']);
   });
 

@@ -3,11 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import type { OpenCastle } from '../src/castle/createCastle';
-import { isFountainOff, outletOf, pipesIn, tendPipes, turnBack } from '../src/castle/machines/pipeWall';
+import { isFountainOff, outletOf, pipesIn, pipeWallOf, tendPipes, turnBack } from '../src/castle/machines/pipeWall';
 import { howLitIn } from '../src/guards/howLit';
 import { turnBetween, yawTowards } from '../src/guards/senses';
 import { isTurned } from '../src/minigames/evade/place';
-import { saysNow, taskOf } from '../src/minigames/evade/words';
+import { saysNow, taskOf, wayOutOf } from '../src/minigames/evade/words';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import type { LaidPipes } from '../src/minigames/pipes/onPage';
 import { pipes } from '../src/minigames/pipes/onPage';
@@ -68,7 +68,7 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     expect(plan.beats.filter(({ game, round }) => game?.isRough && round === plan.beats[by].round)).toEqual([plan.beats[by]]);
     expect(plan.beats[by].water).toEqual({ for: his().who });
     expect(his().item).toBeDefined();
-    expect(goalOf(plan, by, castle.names).does).toMatch(/^turns the water off, so that .* can slip past the guard$/);
+    expect(goalOf(plan, by, castle.names).does).toMatch(/^stops the fountain, so that .* can slip past the guard$/);
     expect(plan.beats[by].links?.filter(({ kind }) => kind === 'water').map(({ beat }) => beat)).toEqual([at]);
   });
 
@@ -123,14 +123,36 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
       expect(at.y).toBeLessThan(0.64);
       while ((own.course.answer[square] - own.turns[square]) % (kind === 'bend' ? 4 : 2) !== 0 && !own.since) playing.tick(1 / 60, { ...NOTHING_ASKED, touches: [{ kind: 'down', id: 1, ...at, isFinger: true }] });
     });
-    for (let t = 0; t < 8; t += 1 / 60) playing.tick(1 / 60, NOTHING_ASKED);
+    // The countdown waits from the moment the water is out at the goose, while the fountain is looked at.
+    expect(playing.isSettled).toBe(false);
+    for (let t = 0; t < 1.5; t += 1 / 60) playing.tick(1 / 60, NOTHING_ASKED);
+    expect([playing.isSettled, playing.result]).toEqual([true, undefined]);
+    for (let t = 0; t < 7; t += 1 / 60) playing.tick(1 / 60, NOTHING_ASKED);
     wait(5);
     expect(playing.leaves?.fact).toBe('fountain dry');
     expect([outletOf(part), run.movedOf('fountain'), run.movedOf('goose'), isFountainOff(castle.dressed)]).toEqual(['goose', 0, 1, true]);
-    // A heist that begins anew finds it running.
-    turnBack(part);
+    // By itself, another round's are laid on the same wall, over the same goose.
+    const own4 = (pipes.begin(castle as unknown as OpenCastle, 4, 99, part.room!) as unknown as { run: PipesRun }).run.course;
+    expect([own4.round, own4.seed, own4.outlets.goose]).toEqual([4, 99, own.course.outlets.goose]);
+    expect(pipeWallOf(part).course).toBe(own4);
+    // A heist that begins anew finds the castle's own, running.
+    expect(turnBack(part).course).toEqual(own.course);
     wait(5);
     expect([run.movedOf('fountain'), run.movedOf('goose'), isFountainOff(castle.dressed)]).toEqual([1, 0, false]);
+  });
+});
+
+describe('where a thing is said to be', () => {
+  // Three metres on, then to the left round a low wall's end, and back on the wall's far side.
+  const spot = (x: number, z: number) => ({ x, y: 0, z });
+  const straight = [spot(0, 0), spot(0, -1), spot(0, -2), spot(-1, -2), spot(-2, -2), spot(-2, -1), spot(-2, 0)];
+  const watch = { straight, exit: straight.at(-1)!, prize: { x: -2.4, y: 0, z: 0, words: 'jewelled book', reach: 0.7 } };
+  it('is where the way there goes, and not through a wall', () => {
+    expect(wayOutOf(watch, { x: 0, z: 0, yaw: 0 })).toBe('straight ahead');
+    expect(wayOutOf(watch, { x: 0, z: -2, yaw: 0 })).toBe('on your left');
+    expect(wayOutOf(watch, { x: -2, z: -1.5, yaw: Math.PI })).toBe('straight ahead');
+    // A way out through a doorway is told of as it always was.
+    expect(wayOutOf({ ...watch, prize: undefined }, { x: 0, z: 0, yaw: 0 })).toBe('on your left');
   });
 });
 

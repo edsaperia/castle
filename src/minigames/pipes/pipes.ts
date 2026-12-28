@@ -19,6 +19,7 @@ export interface PipesRun {
   /** Where the keys are, once they are used. */
   readonly cursor: number | undefined;
   readonly time: number;
+  readonly taps: number;
   readonly took: number;
   readonly par: number;
   /** Seconds since it came out at the goose. */
@@ -92,6 +93,7 @@ export function startPipes(course: Course, squareUnder: (place: { x: number; y: 
     get filled() { return Math.floor(filled); },
     get cursor() { return cursor; },
     get time() { return time; },
+    get taps() { return taps; },
     get took() { return outAt ?? time; },
     get since() { return outAt === undefined ? undefined : time - outAt; },
     get result() { return result; },

@@ -164,12 +164,14 @@ const ABOUT = (turns: number) => (-turns * Math.PI) / 2;
 
 export interface PipePanel {
   readonly object: THREE.Group;
+  /** Puts a piece, or none, on each square, in place of those there were. */
+  lay(pieces: readonly ('straight' | 'bend' | undefined)[]): void;
   /** Each piece turned so many quarters with the clock, and the squares that have water in them. */
   show(turns: readonly number[], wet: ReadonlySet<number>): void;
 }
 
 /** Pipes over the squares of a carved panel, on a wall whose face is at x = 0, each to be turned about its own middle. */
-export function pipePanel(library: MaterialLibrary, pieces: readonly ('straight' | 'bend' | undefined)[], outs: readonly number[], foot: number): PipePanel {
+export function pipePanel(library: MaterialLibrary, outs: readonly number[], foot: number): PipePanel {
   const { across, up, square } = PANEL;
   const [wide, high] = [across * square, up * square];
   const parts = new Parts(library);
@@ -201,7 +203,8 @@ export function pipePanel(library: MaterialLibrary, pieces: readonly ('straight'
   });
   const object = new THREE.Group();
   object.add(parts.build('Panel'));
-  const turned = pieces.flatMap((kind, k) => {
+  let turned: { k: number; piece: THREE.Group; eye: THREE.Mesh }[] = [];
+  const laid = (pieces: readonly ('straight' | 'bend' | undefined)[]) => pieces.flatMap((kind, k) => {
     if (!kind) return [];
     const { made, glass } = shapes[kind === 'straight' ? 0 : 1];
     const [piece, eye] = [new THREE.Group(), new THREE.Mesh(glass, dry)];
@@ -212,6 +215,10 @@ export function pipePanel(library: MaterialLibrary, pieces: readonly ('straight'
   });
   return {
     object,
+    lay(pieces) {
+      for (const { piece } of turned) object.remove(piece);
+      turned = laid(pieces);
+    },
     show(turns, squares) {
       for (const { k, piece, eye } of turned) {
         piece.rotation.x = ABOUT(turns[k]);
@@ -221,8 +228,8 @@ export function pipePanel(library: MaterialLibrary, pieces: readonly ('straight'
   };
 }
 
-/** The goose's neck comes out of the wall under the panel, so far below `high`, and she looks down into the bowl. */
-const GOOSE = { under: 0.07, neck: 0.24, bowl: 0.17, tall: 0.1 } as const;
+/** The goose's neck comes out of the wall under the panel, so far below `high`, and round along it to the left, so that who stands before her sees her from the side; and she looks down into the bowl. */
+const GOOSE = { under: 0.07, neck: 0.27, bowl: 0.16, tall: 0.1, round: -0.96 } as const;
 
 /** A copper goose who leans out of the wall `high` over the floor, and a stone bowl on the floor under her. `pour` is how far the water has got: it runs, and the bowl fills. */
 export function pouringGoose(library: MaterialLibrary, high: number): { object: THREE.Group; pour(share: number): void } {
@@ -231,13 +238,16 @@ export function pouringGoose(library: MaterialLibrary, high: number): { object: 
   // Her neck goes out from the wall, and her head looks down.
   for (const shape of shapes) addCopper(parts, library, shape.rotateZ(-Math.PI / 2).translate(0.03, y, 0), wetAt([new THREE.Vector3(0.03 + beak.y, y - beak.x, 0)], 0.06, 0.05), ROUND_EDGE);
   const tip = new THREE.Vector3(0.03 + beak.y, y - beak.x, 0);
+  const about = new THREE.Group();
+  about.rotation.y = GOOSE.round;
   const { bowl, tall } = GOOSE;
   parts.add('Carved stone', new THREE.LatheGeometry([[0, 0], [bowl * 0.62, 0], [bowl * 0.66, tall * 0.16], [bowl * 0.5, tall * 0.3], [bowl * 0.95, tall * 0.8], [bowl, tall], [bowl * 0.88, tall], [bowl * 0.7, tall * 0.62], [0, tall * 0.45]].map(([r, up]) => new THREE.Vector2(r, up)), 20).translate(tip.x, 0, 0));
   const water = new THREE.MeshBasicMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.62, depthWrite: false });
   const [stream, lies] = [new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.02, 1, 8).translate(0, -0.5, 0), water), new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), water)];
   stream.position.copy(tip);
   const object = new THREE.Group();
-  object.add(parts.build('Goose'), stream, lies);
+  about.add(parts.build('Goose'), stream, lies);
+  object.add(about);
   return {
     object,
     pour(share) {

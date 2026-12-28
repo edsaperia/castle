@@ -18,6 +18,8 @@ const HIGH = { panel: 0.92, tank: 1.35 } as const;
 const TANK_WIDE = 1.15;
 /** So wide a wall each needs, and so far from anything else. */
 const NEEDS = { panel: [1.6, 0.95], tank: [1.4, 0.85] } as const;
+/** So far from a desk's middle nothing of it stands before the goose: a wall like that comes first. */
+const ALL_CLEAR = 1.5;
 
 export const waterworks: MachineMaker = {
   name: 'waterworks',
@@ -35,7 +37,8 @@ export const waterworks: MachineMaker = {
 
     const upstairs = plan.rooms.filter((room) => (room.floor === 2 || room.floor === 3) && (room.kind === 'chamber' || room.kind === 'towerRoom') && !room.purpose && isQuiet(room));
     const tank = nearest(upstairs.flatMap((room) => plainWalls(castle, room, ...NEEDS.tank)), fountain.at);
-    const panel = nearest(plainWalls(castle, roomOf(cloister.walk), ...NEEDS.panel), tank?.middle ?? fountain.at);
+    const [wide, clear] = NEEDS.panel;
+    const panel = [ALL_CLEAR, clear].map((far) => nearest(plainWalls(castle, roomOf(cloister.walk), wide, far), tank?.middle ?? fountain.at)).find((wall) => wall);
     const spring: Part = { id: 'fountain', kind: 'works', what: 'fountain', room: null, at: { x: fountain.at[0], y: -(fountain.fall ?? 0), z: -fountain.at[1] }, yaw: fountain.facing + Math.PI / 2, size: fountain.model.width, rate: 0.35, ends: true, back: 0.5 };
     // With no walls for the rest, it is never dry.
     if (!tank || !panel) return { name: 'waterworks', parts: [spring] };

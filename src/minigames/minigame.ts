@@ -78,6 +78,8 @@ export interface Playing {
   readonly another: string;
   /** What its clean moves and its mistakes are called, one and many. */
   readonly counts: { readonly clean: readonly [string, string]; readonly mistakes: readonly [string, string]; readonly noises?: readonly [string, string] };
+  /** It has gone as it will, and what is left of it is only looked at: a heist's countdown waits. */
+  readonly isSettled?: boolean;
   /** How well it went, once it is over. `verdict` says it in words, and `ends` is then where the player goes on from. */
   readonly result: MinigameResult | undefined;
   readonly verdict: string | undefined;

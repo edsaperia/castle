@@ -488,9 +488,10 @@ Mouse's, on the wall of a cloister ([MACHINES.md](MACHINES.md), *The water*), an
 - **The clockwork's question, with water for cogs:** what is joined to what, and does it get to the end? Both ask it by `reachFrom` (`src/minigames/reach.ts`). A cog is taken up and put on a peg; a pipe is on its wall already.
 - **It is the castle's own:** the pieces turn on the castle's wall (`src/castle/machines/pipeWall.ts`), and its fountain sinks and its goose runs by the machine. This draws only the frame that the keys move, and the water that spurts where it stops. A round glass in the middle of each piece is blue while there is water in it.
 - **`course.ts`** lays two ways from the top of the panel to its foot, one to the fountain and one to the goose. Where both go over a square, one piece does for both.
-- **On a phone** a square is a sixth of the picture's height. On a keyboard: the arrows, and Space.
-- **At its end** the picture goes to the fountain as it stops. It leaves the fact `fountain dry`.
+- **On a phone** a square is an eighth of the picture's height, all of it under the words. A cloister's walk is narrow, so the picture is wider than the page's own (`View.isWide`). On a keyboard: the arrows, and Space.
+- **At its end** the picture goes to the fountain, which has stopped, and a heist's countdown waits meanwhile (`Playing.isSettled`; so it does as the mill stops). It leaves the fact `fountain dry`.
 - After one and a quarter times the par, and seven quiet seconds, one piece after another turns itself right.
+- **Every round** can be laid on the castle's wall, over the same goose (`layPipes`): a heist has the castle's own, of round 2, and by itself it has the round that is asked for.
 - **By itself:** `?minigame=pipes&castle=goosemere&seed=7&heist&tavern=no`. In a heist: `?heist&try=pipes&castle=goosemere&seed=7`.
 
 | Round | Taps it takes | Pieces on neither way | Par |
@@ -500,6 +501,8 @@ Mouse's, on the wall of a cloister ([MACHINES.md](MACHINES.md), *The water*), an
 | 3 | 11 to 15 | 3 | 40 s |
 | 4 | 14 to 19 | 5 | 55 s |
 | 5 | 17 to 26 | 9 | 70 s |
+
+**Its playtests.** Two fresh players, given only pictures and words, with time standing still between moves. Both knew at once what to do and won each time with no wrong tap, in 8 or 9: clear 4 to 5 of 5, fun 2 to 3, difficulty 1, which is too easy. Both liked the water that spurts from an open end. Neither could tell that the spout was a goose, seen down her own neck and cut off by the picture; both found that round 5 was the same as round 2, for the round was not heeded; the countdown ran on behind the look at the fountain, and blew a heist that had just been won; and *Again* was on two buttons. So since then she is seen from the side, with her bowl, and no desk stands before her where another wall is free; each round is its own; the countdown waits; and the words say *on the wall, not to the fountain*. Past the guard, one was led by *on your right* and the other into a corner, by words that pointed at the book through a low wall: they now go by the way there. Both understood that the pipes had put the guard at his fountain, or would have. Neither could tell which book was the jewelled one. None of the changes has been played by anybody new.
 
 A castle's pipes are one of the second round, whatever round of the heist it is.
 

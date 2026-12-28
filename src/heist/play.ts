@@ -1576,7 +1576,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // While the picture cuts to whoever comes, it waits.
         // The scramble begins with the picture after the one it is blown in.
         const wasBlown = leaving?.isBlown;
-        if (!cut) count(seconds);
+        // And while what a scene has done is only looked at.
+        const { playing: inPlay } = minigames;
+        if (!cut && !(inPlay?.isSettled && !inPlay.result)) count(seconds);
         if (wasBlown && clock.state === 'running') scrambleOn(seconds, player);
         showCountdown();
         return;

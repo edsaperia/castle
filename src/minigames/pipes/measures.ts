@@ -19,7 +19,7 @@ export interface CourseRound {
   readonly par: number;
 }
 export const COURSES: Readonly<Record<Round, CourseRound>> = {
-  1: { goose: [3], toFountain: [4, 6], toGoose: [6, 6], taps: [5, 8], spare: 0, par: 20 },
+  1: { goose: [3, 4], toFountain: [4, 6], toGoose: [6, 7], taps: [5, 8], spare: 0, par: 20 },
   2: { goose: [3, 4], toFountain: [4, 8], toGoose: [7, 8], taps: [8, 11], spare: 1, par: 30 },
   3: { goose: [3, 4], toFountain: [6, 10], toGoose: [8, 11], taps: [11, 15], spare: 3, par: 40 },
   4: { goose: [3, 4], toFountain: [6, 12], toGoose: [10, 13], taps: [14, 19], spare: 5, par: 55 },

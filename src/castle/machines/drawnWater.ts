@@ -46,13 +46,16 @@ export const WATER_PARTS = {
   pipe(part, { library }) {
     if (part.what !== 'panel') return { object: uprightPipe(library, part.size) };
     const own = pipeWallOf(part);
-    const { course } = own;
-    const { object, show } = pipePanel(library, course.pieces, [course.outlets.fountain, course.outlets.goose], part.at.y);
+    const { object, lay, show } = pipePanel(library, [own.course.outlets.fountain, own.course.outlets.goose], part.at.y);
+    let laid: typeof own.course | undefined;
     const isWet = (run: MachineRun) => run.stateOf(part.id) === 'going';
     return {
       object,
-      follows: (run) => `${own.shown.join()} ${own.filled} ${isWet(run)}`,
-      show(_, run) { show(own.shown, new Set(isWet(run) ? flowOf(course, own.turns).squares.slice(0, own.filled) : [])); },
+      follows: (run) => `${own.course.round} ${own.course.seed} ${own.shown.join()} ${own.filled} ${isWet(run)}`,
+      show(_, run) {
+        if (laid !== own.course) lay((laid = own.course).pieces);
+        show(own.shown, new Set(isWet(run) ? flowOf(own.course, own.turns).squares.slice(0, own.filled) : []));
+      },
     };
   },
 } as const satisfies Record<string, DrawWet>;

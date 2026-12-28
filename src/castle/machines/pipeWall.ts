@@ -4,13 +4,15 @@
 import { machinesInPlay } from '../../machines/live';
 import type { Machine, Part } from '../../machines/machine';
 import type { MachineRun } from '../../machines/run';
+import type { Round } from '../../minigames/frame';
 import { flowOf, layCourse, type Course, type Outlet, type Turns } from '../../minigames/pipes/course';
 
 /** What they are called in the machine, and which of the pipes' rounds they are: the one that a heist's second asks for. */
 export const PIPES = { id: 'panel', fountain: 'fountain', goose: 'goose', round: 2 } as const;
 
 export interface PipeWall {
-  readonly course: Course;
+  /** The castle's own, or while they are played by themselves another round's. */
+  course: Course;
   turns: Turns;
   /** The same as they are seen, going round, and how many squares the water has got to; none for all that it can. */
   shown: Turns;
@@ -28,11 +30,17 @@ export function pipeWallOf(part: Part): PipeWall {
 }
 export const pipesIn = (machines: readonly Machine[]): Part | undefined => machines.flatMap(({ parts }) => parts).find(({ id, works }) => id === PIPES.id && works);
 
-/** Turned back as they were found, for a heist that begins anew. */
-export function turnBack(part: Part): void {
+/** Laid as another round and seed have them, over the same goose, and running to the fountain. */
+export function layPipes(part: Part, round: Round, seed: number): PipeWall {
   const own = pipeWallOf(part);
-  Object.assign(own, { turns: own.course.found, shown: own.course.found, filled: undefined });
+  const { round: at, seed: from } = part.works!;
+  const castles = layCourse(at, from);
+  const course = round === at && seed === from ? castles : layCourse(round, seed, castles.outlets.goose);
+  return Object.assign(own, { course, turns: course.found, shown: course.found, filled: undefined });
 }
+
+/** The castle's own pipes, turned back as they were found, for a heist that begins anew. */
+export const turnBack = (part: Part): PipeWall => layPipes(part, part.works!.round, part.works!.seed);
 
 /** Where the water comes out now, if it has got so far. */
 export function outletOf(part: Part): Outlet | undefined {

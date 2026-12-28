@@ -2,5 +2,5 @@
 import type { CrewName } from './ask';
 import { NAMES } from './crewNames';
 
-/** What Mouse does at the pipes, for a goal: "turns the water off, so that Bat can slip past the guard". */
-export const waterDoes = (forWho: CrewName): string => `turns the water off, ${forWho === 'mouse' ? 'to slip past the guard' : `so that ${forWho === 'fox' ? 'I' : NAMES[forWho]} can slip past the guard`}`;
+/** What Mouse does at the pipes, for a goal: "stops the fountain, so that Bat can slip past the guard". */
+export const waterDoes = (forWho: CrewName): string => `stops the fountain, ${forWho === 'mouse' ? 'to slip past the guard' : `so that ${forWho === 'fox' ? 'I' : NAMES[forWho]} can slip past the guard`}`;

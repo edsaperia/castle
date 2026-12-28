@@ -86,13 +86,14 @@ function piecesFor(way: readonly number[]): { square: number; kind: PieceKind; t
   });
 }
 
-/** The pipes for a round and a seed: as they are found they run to the fountain, and they can be turned to run to the goose. */
-export function layCourse(round: Round, seed: number): Course {
+/** The pipes for a round and a seed: as they are found they run to the fountain, and they can be turned to run to the goose, who may be there already, under a column of her own. */
+export function layCourse(round: Round, seed: number, gooseAt?: number): Course {
   const { source, fountain } = PANEL;
   const { goose: gooses, toFountain, toGoose, taps: [least, most], spare } = COURSES[round];
   const rng = createRng((seed * 3571 + round * 257) ^ 0x51d);
   for (;;) {
-    const goose = gooses[Math.floor(rng() * gooses.length)];
+    const drawn = gooses[Math.floor(rng() * gooses.length)];
+    const goose = gooseAt ?? drawn;
     const [one, other] = [wander(rng, source, fountain, toFountain), wander(rng, source, goose, toGoose)].map((way) => way && piecesFor(way));
     if (!one || !other) continue;
     // Where both ways go over a square, one piece has to do for both.

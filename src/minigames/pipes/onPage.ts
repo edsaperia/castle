@@ -1,7 +1,7 @@
 // The pipes as the page plays them (docs/MINIGAMES.md, *The pipes*): the run on the castle's own wall, whose pieces turn there
 // and whose water is the castle's; an eye that goes from behind Mouse to straight before it, and then out to the fountain.
 import type { OpenCastle } from '../../castle/createCastle';
-import { pipeWallOf, turnBack } from '../../castle/machines/pipeWall';
+import { layPipes, turnBack, type PipeWall } from '../../castle/machines/pipeWall';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { ease, evenly } from '../crane';
@@ -15,11 +15,9 @@ import { INTRO, resultWords, saysNow, TASK } from './words';
 
 const [WAITS, COMES_IN] = [0.5, 0.8];
 
-export function turning(place: PipesPlace): Playing & { run: PipesRun; place: PipesPlace } {
+/** The pipes there as they are laid, running to the fountain as she comes to them. */
+export function turning(place: PipesPlace, wall: PipeWall = turnBack(place.part)): Playing & { run: PipesRun; place: PipesPlace } {
   const { part, stand, close, behind, fountain } = place;
-  // Whatever they were turned to before, they run to the fountain as she comes to them.
-  turnBack(part);
-  const wall = pipeWallOf(part);
   const run = startPipes(wall.course, (on) => squareUnder(place, on));
   const ears = createPipesEars(run, (square) => onPanel(part, square, metres(0.2)));
   let view: PipesView | undefined;
@@ -29,7 +27,7 @@ export function turning(place: PipesPlace): Playing & { run: PipesRun; place: Pi
   function camera(): Seen {
     if (fountain && run.since !== undefined && run.since > ENDS.looks) return { ...fountain, distance: 10 };
     const k = ease((waited - WAITS) / COMES_IN);
-    return { ...evenly(behind, close, k), zoom: 1 + ((close.zoom ?? 1) - 1) * k, ...(k > 0.3 && { distance: 0 }) };
+    return { ...evenly(behind, close, k), zoom: 1 + ((close.zoom ?? 1) - 1) * k, isWide: true, ...(k > 0.3 && { distance: 0 }) };
   }
   return {
     round: run.course.round,
@@ -52,8 +50,9 @@ export function turning(place: PipesPlace): Playing & { run: PipesRun; place: Pi
     meterName: '',
     get seconds() { return run.took; },
     par: run.par,
-    another: 'Again',
+    another: 'Other pipes',
     counts: { clean: ['every pipe right first time', 'every pipe right first time'], mistakes: ['one shown', 'shown'] },
+    get isSettled() { return run.since !== undefined; },
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result, run); },
     ends: stand,
@@ -72,11 +71,11 @@ export interface LaidPipes { readonly place: PipesPlace }
 export const pipes: Minigame = {
   name: 'pipes',
   label: 'The pipes',
-  begin(castle: OpenCastle, _round: Round, _seed: number, room) {
+  begin(castle: OpenCastle, round: Round, seed: number, room) {
     const search = findPipesPlace(castle, room);
     for (;;) {
       const { done, value } = search.next();
-      if (done) return value && turning(value);
+      if (done) return value && turning(value, layPipes(value.part, round, seed));
     }
   },
   beginLaid: (_, laid) => turning((laid as LaidPipes).place),

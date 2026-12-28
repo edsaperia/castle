@@ -11,9 +11,17 @@ import { metres } from '../../scale';
 /** Something to see, where it is in plan: "the tapestry", "a window". */
 export interface Sight { readonly words: string; readonly x: number; readonly y: number }
 
-/** Where the way out is for somebody who looks along `yaw`, in the heist's own words. */
-export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number; yaw: number }): string {
-  const side = turnBetween(yaw, yawTowards({ x, y: 0, z }, exit));
+/** Of a way to something, the place to walk to next: so far on along it, which a low wall or a pillar between never hides. */
+const AHEAD = metres(2.4);
+function nextOn({ straight, exit }: Pick<Watch, 'straight' | 'exit'>, { x, z }: { x: number; z: number }) {
+  const far = straight.map((at) => Math.hypot(at.x - x, at.z - z));
+  const nearest = far.indexOf(Math.min(...far));
+  return straight.slice(nearest).find((at) => Math.hypot(at.x - straight[nearest].x, at.z - straight[nearest].z) >= AHEAD) ?? exit;
+}
+
+/** Where the way out is for somebody who looks along `yaw`, in the heist's own words; to something that is to be taken, where the way there goes. */
+export function wayOutOf(watch: Pick<Watch, 'straight' | 'exit' | 'prize'>, { x, z, yaw }: { x: number; z: number; yaw: number }): string {
+  const side = turnBetween(yaw, yawTowards({ x, y: 0, z }, watch.prize ? nextOn(watch, { x, z }) : watch.exit));
   const to = side > 0 ? 'on your left' : 'on your right';
   return Math.abs(side) < 0.3 ? 'straight ahead' : Math.abs(side) < 0.85 ? `ahead ${to}` : Math.abs(side) > 2.4 ? 'behind you' : to;
 }

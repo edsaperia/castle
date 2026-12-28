@@ -28,7 +28,11 @@ const STANDS = [1, 0.85, 1.15, 0.7].map(metres);
 const EYE = { up: metres(1.5), nearest: metres(1.5), furthest: metres(3), step: metres(0.1) } as const;
 const BEHIND = { out: metres(2.6), aside: metres(0.9), up: metres(1.75) } as const;
 /** How far up and down the picture the panel's top and the goose's bowl are, in halves of its height: under the words, which lie over its top. */
-const FRAME = { top: 0.56, foot: 0.94 } as const;
+const FRAME = { top: 0.56, foot: 0.8 } as const;
+/** The pipes and the bowl are so much nearer than the wall. */
+const STANDS_OUT = metres(0.3);
+/** No wider a picture than this share of the page's own. */
+const WIDEST = 0.55;
 const LEVEL = metres(0.1);
 
 /** Out from the wall, and to the right of one who looks at it. */
@@ -58,7 +62,7 @@ export function* findPipesPlace({ dressed, level }: { readonly dressed: Pick<Ope
   const [top, foot] = [y + (PANEL.up * PANEL.square) / 2, own + metres(0.04)];
   /** Half of what is to be seen, from the top of the picture to its foot. */
   const half = (top - foot) / (FRAME.top + FRAME.foot);
-  const wanted = half / tall;
+  const wanted = half / tall + STANDS_OUT;
   let far = 0;
   while (far + EYE.step <= Math.min(EYE.furthest, wanted) + 1e-9) {
     const at = place(far + EYE.step + metres(0.3));
@@ -66,7 +70,8 @@ export function* findPipesPlace({ dressed, level }: { readonly dressed: Pick<Ope
     far += EYE.step;
   }
   if (far < EYE.nearest) return undefined;
-  const zoom = Math.min(1, (tall * far) / half);
+  const zoom = Math.min(1, (tall * (far - STANDS_OUT)) / half);
+  if (zoom < WIDEST) return undefined;
   const close: View = { ...place(far, 0, foot + half * FRAME.foot - y), yaw, pitch: 0, zoom };
   const eyes = [1, -1, 0].map((side) => place(BEHIND.out, side * BEHIND.aside, own + BEHIND.up - y));
   const looks = (from: { x: number; y: number; z: number }): View => { const [dx, dy, dz] = [x - from.x, y - from.y, z - from.z]; return { ...from, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
