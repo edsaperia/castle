@@ -5,6 +5,7 @@ import type { LaidRam } from '../../minigames/ram/onPage';
 import { breakDoes } from '../dogBreaks';
 import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
+import { waterDoes } from '../fountainWords';
 import { liftDoes, ridesLift } from '../liftWords';
 import { darkDoes, doorDoes, keyDoes, passDoes, windowDoes } from '../links';
 import type { CrewName } from '../ask';
@@ -68,6 +69,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...(Object.keys(NAMES) as CrewName[]).map((other) => dinnerDoes(who, other)),
       ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== 'mouse').map(ridesDoes) : []),
+      // The water turned off under the guard who looks after a fountain (fountain.ts).
+      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).map((other) => waterDoes(other)) : []),
     ];
     return [
       ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
@@ -114,6 +117,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
     : lift ? liftDoes(lift.for)
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
+    : beat.water ? waterDoes(beat.water.for)
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(beat.friend.who)
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)

@@ -182,6 +182,14 @@ In fourteen castles of the page's own wishes whose Bat glides in (seeds 1 to 16;
 
 In the four castles of the tests (batch 27), all four have the lamps out: the gate hall in two, a room with lamps in the other two.
 
+**The fountain stopped** (`fountain.ts`, with the waterworks of [MACHINES.md](MACHINES.md)): the dinner's story over again, in Goosemere's cloister. A guard looks after its fountain. He goes to and fro between the basin and the garden or its walk, and whoever comes for what is on the cloister's desk has to get past him. Mouse has been there before them, and turned the water off ([MINIGAMES.md](MINIGAMES.md), *The pipes*). Then he stands at the basin with his back turned and hears nothing. *"He looks after the fountain. He’s fond of it."* or *"His fountain has stopped. Slip by behind him."*
+- **The ask** (`writeAsk.ts`): in a castle with a cloister and its waterworks, Mouse has a stop in the cloister, and after her, from the second round on, another of them has one there. Never one who begins a round where Mouse ended the last: they would be in the room already.
+- **The castle:** its garden has to be of 4 cells or more for its fountain, or the next seed's castle is taken (`firstHeistPlan`).
+- **Where:** of Goosemere's seeds 1 to 20, 18 have the pipes and 16 the guard as well; 10 have Mouse's crawl inside the walls besides. A round that watches the way to the desk comes first; where none does he is there all the same, and easily passed.
+- **The opening look** at the dry fountain is from a place that sees both: at him, and then at what is to be taken (`glanceAt`).
+- **As data:** `water: { for }` on Mouse's beat with a link of the kind `water`, and `game.watch` and `game.fed` on the other's, as the dinner has them. Which is played is settled as the scene begins, by whether the fountain runs.
+- **Begun anew,** the pipes are as they were (`turnBack`).
+
 ## Rounds: leave or go deeper
 
 Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder. Leave early with smaller loot or keep going for bigger loot but more risk." The plan is three rounds, each deeper in the castle and with less time for each beat (`ROUNDS` in `measures.ts`); the crown is the last round's prize. First build: walking and picking up only.
