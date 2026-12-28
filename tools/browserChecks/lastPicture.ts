@@ -19,7 +19,7 @@ async function keep() {
       return { heist: heist && { clock: heist.clock, room: heist.room, says: heist.stage, isCutting: heist.isCutting, isChanging: heist.isChanging }, minigame: minigames?.playing?.says, opening: opening?.stage };
     }));
     await limit(page.screenshot({ path: `${name}.jpg`, type: 'jpeg', quality: 70, timeout: 14_000 }));
-    writeFileSync(`${name}.txt`, [page.url(), JSON.stringify(state, undefined, 1), ...said.slice(-200)].join('\n'));
+    writeFileSync(`${name}.txt`, [page.url(), JSON.stringify(state), ...said.slice(-200)].join('\n'));
   }));
 }
 

@@ -38,7 +38,9 @@ function once(check: Check, which: 'first' | 'again'): Promise<Result['tries'][n
       log.end(() => {
         console.log(`${code === 0 ? 'ok    ' : 'FAILED'} ${check.run}  ${Math.round(seconds)} s${which === 'again' ? ', by itself' : ''}`);
         if (code !== 0) console.log(readFileSync(join(folder, 'log.txt'), 'utf8').split('\n').slice(-40).map((line) => `       ${line.slice(0, 400)}`).join('\n'));
-        else rmSync(folder, { recursive: true, force: true });
+        // And what each page was at, for whoever reads only this.
+        if (code !== 0) for (const file of readdirSync(folder).filter((name) => /^page-\d+\.txt$/.test(name))) console.log(readFileSync(join(folder, file), 'utf8').split('\n').slice(0, 60).map((line) => `       ${file}: ${line.slice(0, 300)}`).join('\n'));
+        if (code === 0) rmSync(folder, { recursive: true, force: true });
         done({ seconds, isPassed: code === 0 });
       });
     });
