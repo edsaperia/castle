@@ -70,7 +70,7 @@ def head(at, turn=(0, 0, 0), lid=.42, tilt=0, hair=True, tall=1., brow=0., smirk
             hoop((s * .047, -.150, .105), .036, .010, C('brass', .35), (62, 0, s * 14)); link(ball((s * .047, -.146, .103), (.033, .010, .031), (-20, 0, s * 14)), 'glass', C('glass', .05))
         hoop((0, .012, .100), .150, .012, C('brown'), (-14, 0, 0), .98)
     if hood:
-        c, R = V((0, .040, .012)), (.196, .205, .200); P = []
+        c, R = V((0, .040, .012)), (.186, .200, .192); P = []
         for f in np.radians(np.linspace(62, 176, 11)):
             row = []
             for a in np.radians(np.linspace(-128, 128, 21)):
