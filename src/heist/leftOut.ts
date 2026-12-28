@@ -21,6 +21,8 @@ function canGo(plan: Plan, i: number): boolean {
   const isHalf = beat.isHalfway && endsWith(plan, i) !== i;
   // A round keeps its first scene, which goes on from where the last one ended, and so one at least.
   if (!isHalf && (i === 0 || beat.isHalfway || isGathered(plan, i))) return false;
+  // Nor the only one of whoever has been let out, who would be let out for nothing.
+  if (beats.some(({ friend }, k) => k < i && friend?.who === beat.who) && beats.filter(({ who, kind }) => who === beat.who && kind !== 'out').length === 1) return false;
   if (plan.set?.pieces.some(({ room }) => room === beat.where.room)) return false;
   // The first half of a walk ends in the second, which has to be there.
   if (beats.some((one, k) => k < i && one.isHalfway && !isHalf && one.who === beat.who && !beats.slice(k + 1, i).some(({ who }) => who === beat.who))) return false;

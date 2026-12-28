@@ -2,8 +2,8 @@
 // has there, its steps, its walls and its furniture, and not to the code that says it.
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
@@ -13,6 +13,7 @@ import { floorName, marksOf, nameRooms, whereIs } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 /** How many ways out of all these castles were told by a thing beside them. */
 let thingsTold = 0;
@@ -22,11 +23,11 @@ const TURNS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 
 describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) => {
   let [dressed, graph, level, plan, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide];
+  // A step in each hook.
+  dressedInHooks(settle({}, seed), seed, true, (own) => { dressed = own; });
+  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => {
-    dressed = dressCastle(planFor(settle({}, seed), seed, true).plan);
-    level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
-    graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
     guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
   }, 60_000);

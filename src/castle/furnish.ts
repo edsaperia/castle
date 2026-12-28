@@ -6,7 +6,7 @@ import { isLight, NICHE_BACK, NICHE_SIZES, NICHE_THING, nicheKind, type NicheKin
 import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
-import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
+import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, SMALL_BED, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import { hasClock } from '../recipe/recipe';
@@ -45,7 +45,7 @@ import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
-  | 'Altarpiece' | 'Slippers' | 'Boot rack' | 'Honey pots'
+  | 'Altarpiece' | 'Slippers' | 'Boot rack' | 'Night light' | 'Honey pots'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
@@ -91,15 +91,19 @@ export interface Model {
   isLeft?: true;
   /** A table under a dust sheet; or a honey pot that is empty. */
   isPutUp?: true;
+  /** A bed made for somebody a good deal smaller. Its sizes are its own. */
+  isSmall?: true;
   isEmpty?: true;
 }
+
+const SMALL_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Four-poster bed', 'Canopy bed', 'Single bed', 'Truckle bed']);
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
 const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner', 'Stone beast']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isLeft, isPutUp, isEmpty, stair }: Model): string =>
-  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isLeft ? ' left' : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isLeft, isPutUp, isSmall, isEmpty, stair }: Model): string =>
+  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isLeft ? ' left' : ''}${isPutUp ? ' put up' : ''}${isSmall ? ' small' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -836,6 +840,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     standByDoor(PAIRS.map((pairs) => ({ kind: 'Boot rack', width: rackFor(pairs), length: metres(RACK.high), version: pairs })), { from: 0, to: metres(RACK.wall + RACK.deep), height: metres(RACK.high) });
   }
   if (plan.recipe.household === 'asleep until spring') putUpForWinter();
+  if (plan.recipe.household === 'asleep by night') makeBedsSmall();
 
   /**
    * What those have left who are out (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: breakfast, laid for them
@@ -890,6 +895,19 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     })).sort((a, b) => a.by - b.by);
     if (best) add(row, best.room, [best.wall.middle[0] + Math.cos(best.wall.facing) * out, best.wall.middle[1] + Math.sin(best.wall.facing) * out, baseOf(best.room.floor)], best.wall.facing, block);
     return best !== undefined;
+  }
+
+  /** Every bed in the castle, as it stands with its head to the wall, only very small. */
+  function makeBedsSmall(): void {
+    const small = new Map<number, number>();
+    for (const piece of pieces) {
+      const { width, length, furniture, kind, ...rest } = models[piece.model];
+      if (!SMALL_KINDS.has(kind) || !furniture) continue;
+      const by = SMALL_BED;
+      if (!small.has(piece.model)) small.set(piece.model, models.push({ ...rest, kind, width: width * by, length: length * by, furniture: { ...furniture, depth: furniture.depth * by }, isSmall: true }) - 1);
+      piece.model = small.get(piece.model)!;
+      if (piece.block) piece.block = { ...piece.block, width: piece.block.width * by, from: piece.block.from * by, to: piece.block.to * by, height: piece.block.height * by };
+    }
   }
 
   /**

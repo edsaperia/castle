@@ -15,6 +15,7 @@ import { heistRecipe } from '../src/heist/writeAsk';
 import { HOUSE_NAMES } from '../src/houses';
 import { readRecipe } from '../src/recipe/recipe';
 import { brushes, CURTAIN, isInSun, SLEEPER, stirCurtains, SUNBEAM } from '../src/heist/lightSleeper';
+import { SMALL_BED } from '../src/furnitureFitting';
 import { WALK_SPEED } from '../src/player/measures';
 import { metres } from '../src/scale';
 import { createSky } from '../src/sky/sky';
@@ -207,6 +208,59 @@ describe.each([1, 8])('Owlscar %i by day', (seed) => {
       const { x, y, z } = direct.direction;
       for (const window of day.dressed.windows) if (window.isCurtained) expect(sunBetween(window, day.dressed.storeys, { ...direct, direction: { x: x * cos - y * sin, y: x * sin + y * cos, z } })).toBeUndefined();
     }
+  });
+});
+
+describe('Mousehold by night', () => {
+  const { recipe: asked, sky } = CASTLES.find(({ id }) => id === 'mousehold')!;
+  const made = new Map<number, Stone>();
+  const SEEDS = [1, 2, 3, 5, 8];
+  for (const seed of SEEDS) beforeAll(() => { const recipe = settle(asked, seed); made.set(seed, buildStone(recipe, seed, planFor(recipe, seed, true))); }, 60_000);
+  const isBed = (kind: string) => /^(Four-poster|Canopy|Single|Truckle) bed$/.test(kind);
+
+  it('is asleep, all of it, with somebody in two or three beds', () => {
+    expect([asked.household, sky.time]).toEqual(['asleep by night', 'night']);
+    for (const seed of SEEDS) {
+      const { asleep } = made.get(seed)!.dressed.sleepers;
+      expect(asleep.length, `seed ${seed}`).toBeGreaterThanOrEqual(ASLEEP.least);
+      expect(asleep.length).toBeLessThanOrEqual(ASLEEP.most);
+      expect(asleep.every(({ how }) => how === 'onBack')).toBe(true);
+    }
+  });
+  it('has no bed but very small ones, and he who lies in one is longer than it is', () => {
+    for (const seed of SEEDS) {
+      const { furnishings: { models, pieces }, sleepers: { asleep } } = made.get(seed)!.dressed;
+      const beds = pieces.filter(({ model }) => isBed(models[model].kind));
+      expect(beds.length).toBeGreaterThan(0);
+      for (const { model, block } of beds) {
+        const { isSmall, furniture } = models[model];
+        expect([isSmall, furniture!.depth < metres(2.21 * SMALL_BED)]).toEqual([true, true]);
+        if (block) expect(block.to).toBeLessThanOrEqual(furniture!.depth + 1e-6);
+      }
+      for (const { room, at: [x, y], facing } of asleep) {
+        const bed = beds.filter((one) => one.room === room).map((one) => ({ one, far: Math.hypot(one.at[0] - x, one.at[1] - y) })).sort((a, b) => a.far - b.far)[0];
+        // On its middle line, his head to its head: his hips are near its foot, and his feet beyond it.
+        expect(Math.cos(facing - bed.one.facing)).toBeCloseTo(-1, 6);
+        expect(bed.far).toBeGreaterThan(models[bed.one.model].furniture!.depth * 0.75);
+        expect(bed.far).toBeLessThan(models[bed.one.model].furniture!.depth * 1.1);
+      }
+    }
+  });
+  it('has a light by each of them that burns, and nothing else does there', () => {
+    const { sleepers: { asleep, models, pieces } } = made.get(5)!.dressed;
+    const lights = pieces.filter(({ model }) => models[model].kind === 'Night light');
+    expect(lights.map(({ room }) => room)).toEqual(asleep.map(({ room }) => room));
+    const [{ room, nightLight }] = asleep;
+    const snuffed = createSnuffed([{ room, light: nightLight!, isNightLight: true }], new Set([room]));
+    expect([snuffed.shareOf(room, nightLight![0], nightLight![1]), snuffed.shareOf(room, nightLight![0] + 2, nightLight![1])]).toEqual([1, 0]);
+    // It burns on as a fire does, though the room is put out.
+    snuffed.putRoom(room);
+    expect(snuffed.shareOf(room, nightLight![0], nightLight![1])).toBe(1);
+  });
+  it('has nobody wake, whatever is done', () => {
+    const own = createGaoler({ at: AT, soundness: 1, how: HOW_ASLEEP.onBack });
+    for (let k = 0; k < 40; k++) { own.hears(1); own.tick(0.1); expect(own.state).not.toBe('awake'); }
+    expect(own.canWake).toBe(false);
   });
 });
 

@@ -63,14 +63,14 @@ describe('the heist in rounds', () => {
   });
 
   it('says the time in minutes, to the half under five, and never more than there is', () => {
-    expect([1085, 300, 299, 150, 119, 90, 89, 60, 59.9, 40.4, 0, -13].map(inHandWords)).toEqual([
-      '18 minutes in hand', '5 minutes in hand', '4½ minutes in hand', '2½ minutes in hand', '1½ minutes in hand', '1½ minutes in hand', '1 minute in hand', '1 minute in hand',
-      '59 s in hand', '40 s in hand', '0 s in hand', '13 s behind',
+    expect([1085, 300, 299, 150, 119, 90, 89, 60, 59.9, 40.4, 1, 0, -13].map(inHandWords)).toEqual([
+      '18 minutes', '5 minutes', '4½ minutes', '2½ minutes', '1½ minutes', '1½ minutes', '1 minute', '1 minute',
+      '59 seconds', '40 seconds', '1 second', '0 seconds', '0 seconds',
     ]);
   });
-  it('says what is held, what is next and how much time is in hand', () => {
-    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the swan-necked jug, or we go deeper for the reliquary and the jewelled book. 40 s in hand.');
-    expect(offerWords([], ['Crown'], -12.6)).toBe('We leave now with nothing, or we go deeper for the crown. 13 s behind.');
+  it('says what is held, what is next and how much time goes on with them', () => {
+    expect(offerWords(['Silver ewer'], ['Reliquary', 'Jewelled book'], 40.4)).toBe('We leave now with the swan-necked jug, or we go deeper for the reliquary and the jewelled book. 40 seconds, and more with each scene.');
+    expect(offerWords([], ['Crown'], 0.4)).toBe('We leave now with nothing, or we go deeper for the crown. 0 seconds, and more with each scene.');
   });
 
   it('ends by saying what was got away with, and what was left', () => {

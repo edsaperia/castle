@@ -5,7 +5,7 @@
 // it and is stepped on to; whatever is higher pushes it away, level, which is what makes it slide along walls.
 import type { Level, Pieces } from './level';
 import {
-  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, HOP_HEIGHT, JUMP_SPEED, FASTEST_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
+  ACCELERATION, BODY_HEIGHT, BODY_RADIUS, CROUCH_SPEED, FAST_SPEED, HOP_HEIGHT, JUMP_SPEED, FASTEST_FALL, GLIDE_FALL, GRAVITY, STEEPEST_LOOK, STEP_HEIGHT, TICKS_PER_SECOND, WALK_SPEED,
 } from './measures';
 
 export interface Player {
@@ -38,6 +38,8 @@ export interface Wish {
   readonly crouch?: boolean;
   /** A jump, for the tick in which it is pressed: taken only from the ground. */
   readonly jump?: boolean;
+  /** Wings held open, by one who has them: in the air it glides, and comes down slowly. */
+  readonly wings?: boolean;
 }
 
 export const STAND_STILL: Wish = { right: 0, forward: 0, fast: false };
@@ -315,7 +317,7 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   // On the ground the feet follow it down a step; in the air they fall. A jump leaves the ground.
   const jumps = wish.jump === true && player.standing;
   const standing = player.standing && !jumps;
-  const vy = jumps ? JUMP_SPEED : standing ? 0 : towards(player.vy, -FASTEST_FALL, GRAVITY * TICK);
+  const vy = jumps ? JUMP_SPEED : standing ? 0 : wish.wings && player.vy <= 0 ? towards(player.vy, -GLIDE_FALL, GRAVITY * TICK) : towards(player.vy, -FASTEST_FALL, GRAVITY * TICK);
   const attempt = (dx: number, dz: number, up: number) => {
     const moved = tryMove(level, player, dx, dz, standing ? STEP_HEIGHT : -up * TICK, standing);
     return moved && { ...player, ...moved, vx, vz, vy: moved.standing ? 0 : up, crouching };

@@ -16,6 +16,8 @@ import { furniture } from '../src/props/furniture';
 import { thingShape } from '../src/props/playThings';
 import { banquetTable } from '../src/props/tables';
 import { metres } from '../src/scale';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import type { DressedCastle } from '../src/castle/dressCastle';
 
 type Prize = Exclude<ThingKind, 'Crown'>;
 type Look = 'silver' | 'gold' | 'white' | 'dark metal' | 'brown wood' | 'blue' | 'glass';
@@ -105,15 +107,20 @@ describe('nothing on a table can be taken for a thing to take', () => {
   beforeAll(() => {
     // A set's piece can stand in any room. Another thing, where it is most at home: elsewhere it is only where its castle has nothing better for the room.
     for (const kind of Object.keys(PRIZES) as Prize[]) beside.set(kind, new Set((LOOT[kind]!.rooms ?? Object.keys(TABLES_IN) as (keyof typeof TABLES_IN)[]).flatMap((room) => TABLES_IN[room])));
-    for (const seed of [3, 8, 21, 34, 55, 89]) {
-      const dressed = dressCastle(firstHeistPlan(DEMO_RECIPE, seed));
+  });
+  // Each castle planned, dressed and looked through in hooks of its own, for all six in one took nearly half a minute.
+  for (const seed of [3, 8, 21, 34, 55, 89]) {
+    let [plan, dressed] = [] as unknown as [FloorPlan, DressedCastle];
+    beforeAll(() => { plan = firstHeistPlan(DEMO_RECIPE, seed); });
+    beforeAll(() => { dressed = dressCastle(plan); });
+    beforeAll(() => {
       const sources = nameRooms(dressed);
       for (const { props: { models, pieces } } of propsOf(dressed)) for (const { room, model } of pieces) {
         const { source, short } = sources.get(room) ?? {};
         if (source && LOOT[source.kind]?.rooms?.some((one) => one === short)) beside.get(source.kind as Prize)?.add(models[model].kind);
       }
-    }
-  }, 120_000);
+    });
+  }
 
   it.each(Object.keys(PRIZES) as Prize[])('%s', (kind) => {
     const kinds = [...beside.get(kind)!];

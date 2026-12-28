@@ -8,7 +8,7 @@ export const VAULT_LINES: Readonly<Record<VaultInHeists, VaultLines>> = {
   clock: {
     table: 'The vault is last. It will open when the clock strikes twelve, and shut when it stops.',
     told: 'The vault opens when the clock strikes twelve. We’ll be there.',
-    waits: 'Any moment now. It opens as the clock strikes.',
+    waits: 'Not yet. It opens as our mouse’s clock strikes twelve.',
     open: 'That’s twelve. In, before it stops.',
     missed: 'It’s shut again. It opens at the next quarter.',
   },
