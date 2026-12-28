@@ -84,7 +84,7 @@ describe('the ram', () => {
 });
 
 describe('the doorway that she rams', () => {
-  const place: RamPlace = { room: 'hall', beyond: 'gallery', at: { x: 3, y: 2, z: -4 }, out: { x: 0, z: -1 }, wide: 0.8, arch: { width: 0.8, springing: 0.8, top: 1.3 }, through: 1, hinge: 1, camera: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 } };
+  const place: RamPlace = { room: 'hall', beyond: 'gallery', at: { x: 3, y: 2, z: -4 }, out: { x: 0, z: -1 }, wide: 0.8, arch: { width: 0.8, springing: 0.8, top: 1.3 }, through: 1, camera: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 } };
   const laid = (): LaidRam => ({ place, shut: 'stones', round: 1, seed: 1 });
 
   it('is shut to everybody until she is through, and a way for whoever comes after', () => {
