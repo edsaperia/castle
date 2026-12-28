@@ -43,11 +43,13 @@ function from(source: LightSource, place: Place, normal: Place | null): number {
 
 /**
  * Writes each corner's light. The first two numbers are the room's own, from 1 (0 is the open air), low byte first: its
- * lamps are looked up by it. The third is lamplight that comes from other rooms, and the last the sky's.
+ * lamps are looked up by it. The third is lamplight that comes from other rooms, and the last the sky's. A room among the
+ * `shades` has only that share of both, whatever they come in by: somebody sleeps there (sleepers.ts).
  */
 export function bakeLight(
   rooms: ReadonlyMap<string, readonly MeshData[]>, numberOf: (room: string) => number,
   sources: ReadonlyMap<string, readonly LightSource[]>, ways: readonly LightWay[], lamps: readonly RoomLamp[],
+  shades: ReadonlyMap<string, number> = new Map(),
 ): void {
   const lampsIn = new Map<string, RoomLamp[]>();
   for (const lamp of lamps) if (lamp.room) lampsIn.set(lamp.room, [...(lampsIn.get(lamp.room) ?? []), lamp]);
@@ -68,7 +70,7 @@ export function bakeLight(
   }
 
   for (const [room, meshes] of rooms) {
-    const [own, others, number] = [sources.get(room) ?? [], passed.get(room) ?? [], numberOf(room)];
+    const [own, others, number, shade] = [sources.get(room) ?? [], passed.get(room) ?? [], numberOf(room), shades.get(room) ?? 1];
     for (const { positions, normals, light } of meshes) {
       for (let i = 0; i < positions.length / 3; i++) {
         const place: Place = [positions[i * 3], -positions[i * 3 + 2], positions[i * 3 + 1]];
@@ -83,8 +85,8 @@ export function bakeLight(
         }
         light[i * 4] = number & 255;
         light[i * 4 + 1] = number >> 8;
-        light[i * 4 + 2] = Math.round(255 * Math.min(1, lamp));
-        light[i * 4 + 3] = Math.round(255 * Math.min(1, sky));
+        light[i * 4 + 2] = Math.round(255 * Math.min(1, lamp * shade));
+        light[i * 4 + 3] = Math.round(255 * Math.min(1, sky * shade));
       }
     }
   }

@@ -48,8 +48,8 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy', isGaolerLight: true,
     jobs: ['Belfry Crag. Mind the bells.', 'This is Belfry Crag. A long way down, so we go up.', 'Belfry Crag. They sleep upside down in there. Lightly.'],
-    recipe: { hoard: 'belfry-crag', house: 'dangle', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', machine: 'clock', towerRise: 4, shortWalks: 1, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
-    sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
+    recipe: { hoard: 'belfry-crag', house: 'dangle', asleep: 'by day', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', machine: 'clock', towerRise: 4, shortWalks: 1, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
+    sky: { season: 'autumn', weather: 'hazy', time: 'afternoon' },
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual', isGaolerLight: true,
