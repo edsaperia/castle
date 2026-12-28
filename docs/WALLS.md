@@ -42,7 +42,7 @@ The par is 4 s, 1.35 m a second and 2.5 s for each choice. The numbers are in `m
 
 ## Not there yet
 
-- **It is a minigame, not yet a kind of way.** The kinds of ways (`crawled`, #282) want a passage with two ends in the plan; `findMaze` finds both ends, but on the dressed castle.
+- **It is a kind of way where a heist asks for it** (`crawled`, [WAYS.md](WAYS.md)): the castle is dressed for it then. Elsewhere it is placed as a minigame, wherever there is a place for it.
 - **Only on one floor.** The pipes and shafts of the machines (#263) are to take her up and down.
 - **The cracks are not seen from the rooms.**
 - Nobody in a room hears her.
