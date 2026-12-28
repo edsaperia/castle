@@ -9,7 +9,7 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { hatchOf, isDinnerUp } from '../src/heist/dinner';
+import { cooksNow, hatchOf, isDinnerUp } from '../src/heist/dinner';
 import { dinnerDoes } from '../src/heist/dinnerWords';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
@@ -118,6 +118,13 @@ it('dinner is up once the machine that brings it goes, and not while its flue is
   run.fail('flue', 'shut');
   run.tick(8);
   expect([isDinnerUp([run]), isDinnerUp([])]).toEqual([false, false]);
+});
+
+it('tells of the lever in the kitchen’s beat, and for a moment after it to the same one', () => {
+  const beats = [{ who: 'fox' }, { who: 'fox', dinner: { for: 'fox' } }, { who: 'fox' }, { who: 'fox' }] as Beat[];
+  const at = (beat: number, elapsed: number, state: 'running' | 'done' = 'running', own = beats) => own.indexOf(cooksNow({ beats: own }, { state, beat, elapsed })!);
+  expect([at(0, 1), at(1, 60), at(2, 5), at(2, 9), at(3, 1), at(1, 1, 'done')]).toEqual([-1, 1, 1, -1, -1, -1]);
+  expect(at(2, 5, 'running', [beats[0], { ...beats[1], who: 'mouse' }, beats[2]])).toBe(-1);
 });
 
 it('says who does it for whom', () => {
