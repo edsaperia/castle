@@ -1,6 +1,7 @@
 // Where in a castle there is a trap floor: on the large square flagstones that some of its chambers and destination rooms
 // are laid with as the castle is dressed (`src/castle/slabs.ts`), and on those very stones. It is crossed from its left to
 // its right. Plain data, in the drawing's coordinates.
+import { roomBehind } from '../cameras';
 import type { OpenCastle } from '../../castle/createCastle';
 import { chanceOf } from '../../castle/chance';
 import { floorOf } from '../../castle/floorOf';
@@ -146,7 +147,6 @@ export function trapPlaceIn(castle: Castle, round: Round, seed: number, inRoom?:
 export function behind({ ground }: TrapPlace, level: OpenCastle['level'], column: number, row: number): View {
   const { right } = ground;
   const at = { ...stoneAt(ground, column, row), y: ground.origin.y + CLOSE.high };
-  const free = (castIn(level)(at, { x: -right.x, y: 0, z: -right.z }, CLOSE.back + metres(0.4))?.distance ?? Infinity) - metres(0.4);
-  const back = Math.max(0, Math.min(CLOSE.back, free));
+  const back = roomBehind(castIn(level), at, { x: -right.x, y: 0, z: -right.z }, CLOSE.back, metres(0.4));
   return { x: at.x - right.x * back, y: at.y, z: at.z - right.z * back, yaw: Math.atan2(-right.x, -right.z), pitch: CLOSE.pitch };
 }
