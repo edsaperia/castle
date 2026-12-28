@@ -180,7 +180,7 @@ export function isUnderIt(storeys: Storeys, { cell, side, floor: top, wall: { lo
 }
 
 /** Whether something that goes from one place in plan to another, between two heights, stands before the wall that is climbed or its window. */
-export function isBeforeClimb({ wall }: ClimbWindow, from: Point, to: Point, low: number, high: number): boolean {
+export function isBeforeClimb({ wall }: Pick<ClimbWindow, 'wall'>, from: Point, to: Point, low: number, high: number): boolean {
   if (high <= wall.low || low >= wall.high) return false;
   const along = direction(wall.from, wall.to);
   const inwards = leftOf(along);

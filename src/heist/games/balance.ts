@@ -1,8 +1,14 @@
-// The beam and the ledge in a heist: Fox's own way over a tall hall, or from one of a room's windows to another. Until a
-// castle is laid out with such ways (docs/WAYS.md, `balanced`), it is placed as the games are, in a room on Fox's way.
+// The beam and the ledge in a heist: Fox's own way over a tall hall, or from one of a room's windows to another. Where no
+// castle has one that Fox's way goes by (docs/WAYS.md, `balanced`), it is placed as the games are, in a room on that way.
 import { parOf } from '../../minigames/balance/balance';
-import { findCourse } from '../../minigames/balance/place';
+import { alongLedge, findCourse, type Course } from '../../minigames/balance/place';
 import { TASKS } from '../../minigames/balance/words';
+import type { DressedCastle } from '../../castle/dressCastle';
+import type { CastleLedge } from '../../castle/ledges';
+import type { NavGraph } from '../../guards/navigation';
+import { metres } from '../../scale';
+import type { Level } from '../../player/level';
+import type { Beat, Plan } from '../plan';
 import type { HeistGame } from './game';
 
 export const balance: HeistGame = {
@@ -15,3 +21,32 @@ export const balance: HeistGame = {
     return laid && { par: parOf(laid), task: TASKS[laid.stretches[0].kind], laid };
   },
 };
+
+/** How near to its window, in plan, a ledge is begun along: as one comes up to it. */
+const AT_WINDOW = metres(1.9);
+
+/** The ledge that a beat's way goes by, if the castle has it in stone; and where on the way one goes out to it. */
+export function ledgeOn({ ledges, plan: { passages = [] } }: Pick<DressedCastle, 'ledges' | 'plan'>, graph: NavGraph, { route: { path, stretches = [] } }: Pick<Beat, 'route'>): { ledge: CastleLedge; isBackwards: boolean; at: number } | undefined {
+  for (const { passage, from } of stretches) {
+    const ledge = ledges.find((one) => one.passage === passage);
+    const own = passages.find(({ id }) => id === passage);
+    if (ledge && own) return { ledge, isBackwards: graph.cell[path[from]] !== own.from.cell, at: from };
+  }
+  return undefined;
+}
+
+/** The plan with every beat whose way goes by one of the castle's ledges played along it. */
+export function withLedges(plan: Plan, dressed: DressedCastle, level: Level, graph: NavGraph): Plan {
+  if (!dressed.ledges.length) return plan;
+  return { ...plan, beats: plan.beats.map((beat, i): Beat => {
+    const own = beat.game ? undefined : ledgeOn(dressed, graph, beat);
+    if (!own) return beat;
+    const [round] = balance.harder[Math.min(beat.round ?? 1, balance.harder.length) - 1];
+    const seed = plan.seed * 31 + i;
+    const stretch = alongLedge(own.ledge, own.isBackwards, level);
+    const laid: Course = { round, seed, room: stretch.room, stretches: [stretch] };
+    const { x, y, z } = stretch.from;
+    // Its own words say it already: the way is told by its passages.
+    return { ...beat, game: { name: 'balance', round, seed, room: stretch.room, laid, isRough: true, from: { x, y: y - own.ledge.foot + (own.ledge.floor - 1) * 2, z, within: AT_WINDOW } }, target: beat.target + parOf(laid) };
+  }) };
+}

@@ -120,4 +120,5 @@ export function ledgesAlong(plan: FloorPlan): Passage[] {
   return ledges;
 }
 
-export const balanced: PassageMaker = { kind: 'balanced', find: (plan) => [...beamsOver(plan), ...ledgesAlong(plan)] };
+/** Only the ledges: no beam is built yet, and of the first castles that a heist has none stands where Fox is going (docs/WAYS.md). */
+export const balanced: PassageMaker = { kind: 'balanced', find: ledgesAlong };

@@ -29,7 +29,7 @@ export function createBalanceView({ group, carried }: MinigameStage, course: Cou
   const [oak, stone, iron] = [lit(0x8a5a30, 0x24160a), lit(0xd9d2c4, 0x2c2a26), lit(0x3a3a40, 0x101013)];
   const dark = keep(new THREE.MeshBasicMaterial({ color: 0x0b0a0c }));
   const glow = keep(new THREE.MeshBasicMaterial({ color: 0xffd98a, fog: false }));
-  for (const { kind, from, to, out } of course.stretches) {
+  for (const { kind, from, to, out, isBuilt } of course.stretches) {
     const long = Math.hypot(to.x - from.x, to.z - from.z);
     const piece = add(new THREE.Group());
     piece.position.set((from.x + to.x) / 2, from.y, (from.z + to.z) / 2);
@@ -46,7 +46,7 @@ export function createBalanceView({ group, carried }: MinigameStage, course: Cou
         const hole = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.8), metres(1.45), metres(0.04)).translate(0, metres(0.74), 0)), dark), piece);
         hole.position.z = end * (long / 2 - metres(0.075));
       }
-    } else {
+    } else if (!isBuilt) {
       const side = Math.sign(out!.x * Math.cos(piece.rotation.y) - out!.z * Math.sin(piece.rotation.y));
       add(new THREE.Mesh(keep(new THREE.BoxGeometry(LEDGE.deep, LEDGE.thick, long + metres(1.2)).translate(side * (LEDGE.deep / 2 - LEDGE.off), -LEDGE.thick / 2, 0)), stone), piece);
       const corbel = keep(new THREE.BoxGeometry(LEDGE.deep * 0.7, metres(0.2), metres(0.16)).translate(side * (LEDGE.deep * 0.35 - LEDGE.off), -LEDGE.thick - metres(0.1), 0));

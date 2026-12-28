@@ -24,7 +24,7 @@ export const LINGERS = 1.1;
 export const CAMERA = { behind: metres(2.5), up: metres(1.75), pitch: -0.36, aside: metres(0.9), overBeam: metres(0.7) } as const;
 /** A beam is so wide and thick, and a ledge so deep. */
 export const BEAM = { wide: metres(0.26), thick: metres(0.3) } as const;
-export const LEDGE = { deep: metres(0.5), thick: metres(0.16), off: metres(0.36), clear: metres(0.14) } as const;
+export { LEDGE } from '../../castle/ledges';
 
 export interface BalanceRound {
   /** Seconds between two gusts, from the end of one to the warning of the next. */

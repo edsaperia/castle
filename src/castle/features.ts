@@ -26,6 +26,7 @@ import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
 import { lamps } from './features/lamps';
+import { ledges } from './features/ledges';
 import { lightWells } from './features/lightWells';
 import { machines } from './features/machines';
 import { wheelGuard } from './features/wheelGuard';
@@ -57,6 +58,7 @@ export const FEATURES: readonly AnyFeature[] = [
   overChannel,
   wideHalls,
   walkways,
+  ledges,
   entrances,
   dentils,
   approach,

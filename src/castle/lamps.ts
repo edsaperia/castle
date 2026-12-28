@@ -343,7 +343,7 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
 
   /** A lantern beside the window that a heist's climber comes in by, where there is more wall. */
   function windowLantern(): Lamp[] {
-    const window = windows.find(({ isOpen }) => isOpen);
+    const window = windows.find(({ isOpen }) => isOpen === 'climb');
     if (!climbTo || !window) return [];
     const { from, to } = storeys.cells.get(climbTo.cell)!.sides[climbTo.side];
     const middle: Point = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];

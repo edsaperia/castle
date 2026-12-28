@@ -90,6 +90,8 @@ export interface Beat {
     watch?: Watch;
     /** The place as it was found, for one that begins just so (`Minigame.beginLaid`). */
     laid?: unknown;
+    /** Where it begins, for one that begins somewhere in its room, as at a window: that place, on the floor there, and how near one has to come. */
+    from?: { x: number; y: number; z: number; within: number };
     /** One that is being tried: it can be left, and costs nothing but time (`games/game.ts`). */
     isRough?: true;
     /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */

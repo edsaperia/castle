@@ -71,13 +71,16 @@ export interface RoughAsked { readonly seen?: Readonly<Record<string, number>>; 
 export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, { seen = {}, wants, games = HEIST_GAMES, graph }: RoughAsked = {}): Generator<void, Plan> {
   const rng = createRng(plan.seed ^ 0x2b8d);
   const beats = [...plan.beats];
-  const order = games.filter(({ isRough }) => isRough).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
+  const order = games.filter(({ isRough, name }) => isRough && !there.has(name)).map((game) => ({ game, times: seen[game.name] ?? 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   const wanted = heistGameNamed(wants, games);
-  const had = new Set<number>();
+  // A beat of the bare plan that has one is one whose way is played: a round with one of those has had its own.
+  const own = bare.beats.filter(({ game }) => game?.isRough);
+  const had = new Set<number>(own.flatMap(({ round }) => (round === undefined ? [] : [round])));
+  const there = new Set(own.map(({ game }) => game!.name));
 
   function* put(game: HeistGame, mayReplace: boolean): Generator<void, boolean> {
     const places = bare.beats.flatMap((beat, i) => {
-      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || (beats[i].game && !mayReplace)) return [];
+      if (beat.round === undefined || beat.kind === 'out' || had.has(beat.round) || (game.who && game.who !== beat.who) || beat.game || (beats[i].game && !mayReplace)) return [];
       const others = new Set(beats.flatMap((one, j) => (one.game && j !== i ? [one.game.room] : [])));
       return [...new Set(roomsOf(beat))].filter((room) => !others.has(room) && !(game.isInTheWay && isUsedBefore(bare.beats, i, room))).map((room) => ({ beat, i, room, round: beat.round! }));
     });
@@ -97,7 +100,7 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     return false;
   }
 
-  if (wanted) yield* put(wanted, true);
+  if (wanted && !there.has(wanted.name)) yield* put(wanted, true);
   for (const game of order) if (game !== wanted) yield* put(game, false);
   if (had.size === 0) for (const game of order) if (yield* put(game, true)) break;
   return { ...plan, beats };

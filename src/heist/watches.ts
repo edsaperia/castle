@@ -12,6 +12,7 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
+import { withLedges } from './games/balance';
 import { placeGames, placeRough, type RoughAsked } from './games';
 import { withDogsWork } from './dogsPlace';
 import { called, type NamedRoom } from './places';
@@ -39,8 +40,10 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
-  const settled = yield* placeWatches(yield* placeGames(withDogsWork(plan, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
-  return yield* placeRough(settled, plan, dressed, level, names, { ...rough, graph });
+  // A way of their own is played wherever the castle has it, and the rest are placed round that.
+  const bare = withLedges(plan, dressed, level, graph);
+  const settled = yield* placeWatches(yield* placeGames(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
+  return yield* placeRough(settled, bare, dressed, level, names, { ...rough, graph });
 }
 
 /** The same all at once, for a page that has nothing else to do. */
@@ -91,7 +94,8 @@ export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, 
  * little before its room, where the guards can be seen from, or as they come in close by; for one who comes in by some other
  * way there is none, for its beginning would have to snatch them across the room.
  */
-export function beginsAt({ room, watch }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z }: Pick<Player, 'x' | 'y' | 'z'>): boolean {
+export function beginsAt({ room, watch, from }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z }: Pick<Player, 'x' | 'y' | 'z'>): boolean {
+  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within;
   if (!watch) return here === room;
   const far = Math.hypot(x - watch.start.x, z - watch.start.z);
   return Math.abs(y - watch.start.y) < metres(0.5) && (far < NEAR || here === room && far < JOINS);
