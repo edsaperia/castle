@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CHECKS, type Check } from '../tools/browserChecks/list';
-import { nextOf, partOf, portsIn, summaryOf } from '../tools/browserChecks/share';
+import { partOf, summaryOf } from '../tools/browserChecks/share';
 
 describe('the browser checks', () => {
   it('are each a script that is there, and once in the list', () => {
@@ -10,31 +10,16 @@ describe('the browser checks', () => {
     expect(new Set(CHECKS.map(({ run }) => run)).size).toBe(CHECKS.length);
   });
   it('are all in some part, and none in two', () => {
-    const parts = Array.from({ length: 10 }, (_, i) => partOf(CHECKS, i + 1, 10));
+    const parts = Array.from({ length: 16 }, (_, i) => partOf(CHECKS, i + 1, 16));
     expect(parts.flat().map(({ run }) => run).sort()).toEqual(CHECKS.map(({ run }) => run).sort());
+  });
+  it('are shared out so that no machine has more than 20 minutes of them', () => {
+    for (let i = 1; i <= 16; i++) expect(partOf(CHECKS, i, 16).reduce((sum, { minutes }) => sum + minutes, 0)).toBeLessThan(20);
   });
   it('are as many parts as the workflow runs', () => {
     const workflow = readFileSync('.github/workflows/browser.yml', 'utf8');
     const parts = JSON.parse(workflow.match(/part: (\[[\d, ]+\])/)![1]) as number[];
     expect(parts).toEqual(Array.from({ length: Number(workflow.match(/--part=\$\{\{ matrix\.part \}\}\/(\d+)/)![1]) }, (_, i) => i + 1));
-  });
-});
-
-describe('side by side on one machine', () => {
-  const [one, two, three, alone]: Check[] = [{ run: 'one', minutes: 1 }, { run: 'two', minutes: 1 }, { run: 'three', minutes: 1 }, { run: 'alone', minutes: 1, isAlone: true }];
-  const ports: Record<string, string[]> = { one: ['4391'], two: ['4391', '4392'], three: ['4393'], alone: ['4394'] };
-  const next = (waiting: Check[], running: Check[]) => nextOf(waiting, running, ({ run }) => ports[run]);
-  it('are never two with one port, nor more than two', () => {
-    expect(next([two, three], [one])).toBe(1);
-    expect(next([two], [one])).toBe(-1);
-    expect(next([three], [one, two])).toBe(-1);
-    expect(portsIn("preview: { port: 4391 } … 'http://localhost:4391/' … createSite(4392), 84391")).toEqual(['4391', '4392']);
-  });
-  it('is nobody beside one that listens to the time, which waits for the rest', () => {
-    expect(next([alone, three], [one])).toBe(1);
-    expect(next([alone], [one])).toBe(-1);
-    expect(next([alone], [])).toBe(0);
-    expect(next([three], [alone])).toBe(-1);
   });
 });
 

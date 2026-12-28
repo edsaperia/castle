@@ -1,6 +1,6 @@
 // Every minigame's words and buttons in a heist, on `vite preview` of the build: no two of the boxes on the screen are over
 // one another, on a phone held sideways (844 by 390 and 667 by 375) and upright (390 by 844, which is drawn sideways).
-//   node test/browser/hudRoom.ts [folder for pictures, or -] [names, or all]
+//   node test/browser/hudRoom.ts [folder for pictures, or -] [names, or all, or 1/2]
 // Each is begun in a heist's castle that has a place for it. It is looked at as it is, and again at its worst: its line
 // as long as any game's, and the countdown at its largest, in its last seconds with time just added. CI does not run it;
 // it needs a global Playwright, as `iphone.ts`.
@@ -15,7 +15,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : undefined;
 /** Every minigame's name, as `src/minigames/names.ts` lists them. */
 const NAMES = [...readFileSync(new URL('../../src/minigames/names.ts', import.meta.url), 'utf8').matchAll(/\{ name: '([a-z]+)'/g)].map(([, name]) => name);
-const asked = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : NAMES;
+/** `2/3` is the second third of them. */
+const [share, shares] = process.argv[3]?.split('/').map(Number) ?? [];
+const asked = shares ? NAMES.filter((_, i) => i % shares === share - 1) : process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : NAMES;
 const outDir = mkdtempSync(join(tmpdir(), 'castle-hud-room-'));
 const limit = { timeout: 180_000 };
 /** The castles looked in, by seed: those with places for every game between them. */

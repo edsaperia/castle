@@ -1,21 +1,20 @@
-// Runs the browser checks of `list.ts`, two side by side, and one that fails once more by itself:
-//   npm run browser                       all of them, one after another as they come
-//   npm run browser -- --part=2/10        the second of ten parts, as GitHub does
+// Runs the browser checks of `list.ts`, one after another, and one that fails once more at the end:
+//   npm run browser                       all of them
+//   npm run browser -- --part=2/16        the second of sixteen parts, as GitHub does
 //   npm run browser -- --only=tried       those whose line has that in it
 //   npm run browser -- --summary          what the parts found, from their results in browser-checks/
 // Each one's words go to browser-checks/, with a picture of every page that was open when it failed (`before.ts`).
 import { spawn } from 'node:child_process';
 import { appendFileSync, createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { join } from 'node:path';
 import { CHECKS, type Check } from './list.ts';
-import { isPassed, nextOf, partOf, portsIn, summaryOf, type Result } from './share.ts';
+import { isPassed, partOf, summaryOf, type Result } from './share.ts';
 
 const KEPT = 'browser-checks';
 const asked = Object.fromEntries(process.argv.slice(2).map((one) => one.replace(/^--/, '').split('=')) as [string, string | undefined][]);
 const named = (run: string) => run.replace(/[^\w.-]+/g, '-').replace(/-+$/, '');
 const scriptOf = ({ run }: Check) => join('test/browser', `${run.split(' ')[0]}.ts`);
-const ports = new Map<string, string[]>();
-const portsOf = (check: Check) => ports.get(check.run) ?? ports.set(check.run, portsIn(readFileSync(scriptOf(check), 'utf8'))).get(check.run)!;
 
 /** One check, once. It is stopped if it goes on for four times as long as it should, and for six minutes at least. */
 function once(check: Check, which: 'first' | 'again'): Promise<Result['tries'][number]> {
@@ -36,7 +35,7 @@ function once(check: Check, which: 'first' | 'again'): Promise<Result['tries'][n
       stop();
       const seconds = (Date.now() - began) / 1000;
       log.end(() => {
-        console.log(`${code === 0 ? 'ok    ' : 'FAILED'} ${check.run}  ${Math.round(seconds)} s${which === 'again' ? ', by itself' : ''}`);
+        console.log(`${code === 0 ? 'ok    ' : 'FAILED'} ${check.run}  ${Math.round(seconds)} s${which === 'again' ? ', again' : ''}`);
         if (code !== 0) console.log(readFileSync(join(folder, 'log.txt'), 'utf8').split('\n').slice(-40).map((line) => `       ${line.slice(0, 400)}`).join('\n'));
         // And what each page was at, for whoever reads only this.
         if (code !== 0) for (const file of readdirSync(folder).filter((name) => /^page-\d+\.txt$/.test(name))) console.log(readFileSync(join(folder, file), 'utf8').split('\n').slice(0, 60).map((line) => `       ${file}: ${line.slice(0, 300)}`).join('\n'));
@@ -47,17 +46,10 @@ function once(check: Check, which: 'first' | 'again'): Promise<Result['tries'][n
   });
 }
 
+/** One after another, for two at once on one of GitHub's machines take more than twice as long; and whichever failed once more at the end. */
 async function runAll(checks: readonly Check[]): Promise<Result[]> {
-  const waiting = [...checks];
-  const running = new Map<Check, Promise<void>>();
   const results = new Map<Check, Result['tries'][number][]>();
-  while (waiting.length || running.size) {
-    for (let i; (i = nextOf(waiting, [...running.keys()], portsOf)) >= 0;) {
-      const [check] = waiting.splice(i, 1);
-      running.set(check, once(check, 'first').then((result) => { results.set(check, [result]); running.delete(check); }));
-    }
-    await Promise.race(running.values());
-  }
+  for (const check of checks) results.set(check, [await once(check, 'first')]);
   for (const [check, tries] of results) if (!tries[0].isPassed) tries.push(await once(check, 'again'));
   return checks.map((check) => ({ run: check.run, tries: results.get(check)! }));
 }
@@ -77,7 +69,7 @@ if ('summary' in asked) {
   const [part, parts] = (asked.part ?? '1/1').split('/').map(Number);
   const checks = partOf(CHECKS.filter(({ run }) => run.includes(asked.only ?? '')), part, parts);
   mkdirSync(KEPT, { recursive: true });
-  console.log(`${checks.length} checks: ${checks.map(({ run }) => run).join(', ')}`);
+  console.log(`On ${cpus().length} processors, ${cpus()[0].model}.\n${checks.length} checks: ${checks.map(({ run }) => run).join(', ')}`);
   const results = await runAll(checks);
   writeFileSync(join(KEPT, `results-${part}.json`), JSON.stringify(results));
   process.exitCode = results.every(isPassed) ? 0 : 1;

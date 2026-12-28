@@ -1,7 +1,8 @@
 name: browser checks
 
-# The browser checks that a landing needs (tools/browserChecks/list.ts), in parts side by side, two at a time in each.
-# One that fails is run once more by itself, and the summary names it. Pictures and logs of a failure are kept with the run.
+# The browser checks that a landing needs (tools/browserChecks/list.ts), in parts side by side, one check at a time in
+# each: two at once on one machine take more than twice as long. One that fails is run once more, and the summary names
+# it. Pictures and logs of a failure are kept with the run.
 on:
   workflow_call:
 
@@ -19,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +37,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ env.PLAYWRIGHT }}
       - run: playwright install --with-deps --only-shell chromium
-      - run: npm run browser -- --part=${{ matrix.part }}/10
+      - run: npm run browser -- --part=${{ matrix.part }}/16
       - uses: actions/upload-artifact@v4
         if: always()
         with:
