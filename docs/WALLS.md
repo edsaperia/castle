@@ -14,7 +14,14 @@ A small arch with a worn rim at the foot of a wall, in one room of three (seven 
 
 ## The game (`src/minigames/walls/`)
 
-Fox tells Mouse the way: *At the forks: sharp left, right, then left.* She goes in, and from then on it is seen with her own eyes, 36 cm over the floor.
+Fox tells Mouse the way by what lies there: *Sharp left at the web, left at the key, then right at the spoon.* She goes in, and from then on it is seen with her own eyes, 25 cm over the floor.
+
+**What there is in there** (`inside.ts`; its shapes in `src/props/lostThings.ts`):
+
+- **One lost thing at each fork of the way,** half as large again as life and no two alike: a spoon, a button, a candle, a web, a cheese, a key or dice. So what she remembers is what she sees.
+- **Beams** across the way, about every 2.4 m, that she ducks under.
+- **Light by the cracks** into the rooms beside: warm, on the floor and in the air, with dust in it.
+- **A guard's boots,** beside the longest free stretch of a room that is neither the one she leaves nor the one she comes to. He sets out towards her as she comes on to it: his steps are heard, the light of each crack goes as he passes it, and the cracks there are wider. He never sees her. Where there is no such stretch there is nobody.
 
 - **Push** to go on. She goes round a bend by herself, at half her pace, and the view turns no faster than 2.4 radians a second.
 - **Where there are more, she stops,** and an arrow stands in each. Push the way that it points. A stick held on from the way there means straight on after 1.6 s.

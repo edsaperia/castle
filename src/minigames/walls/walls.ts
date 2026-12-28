@@ -3,6 +3,7 @@
 import type { Point } from '../../grid/grid';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { isBehind, nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
+import { forksFrom, lostAt, type Fork, type Lost } from './inside';
 import { HELP, PACE, STICK, STOPS, TAKES } from './measures';
 
 export type WallsKind = 'in' | 'pads' | 'corner' | 'chooses' | 'chosen' | 'blocked' | 'turns' | 'asked' | 'shows' | 'out';
@@ -27,6 +28,9 @@ export interface WallsRun {
   readonly options: readonly { readonly node: number; readonly turn: number; readonly name: Turn }[];
   /** The turns still to be made from here. */
   readonly turns: readonly Turn[];
+  /** The same, each with what lies there; and what lies at every fork. */
+  readonly forks: readonly Fork[];
+  readonly lost: ReadonlyMap<number, Lost>;
   /** The other hole is behind her: she has to turn about before any of those. */
   readonly isBehind: boolean;
   /** Whether the way is to be read just now. */
@@ -50,6 +54,7 @@ const TOLD_FOR = 4;
 export function startWalls(maze: Maze, isKept: boolean): WallsRun {
   const { nodes, way } = maze;
   const par = parFor(maze);
+  const lost = lostAt(maze);
   const last = way[way.length - 1];
   const happenings: WallsHappening[] = [];
   let doing: WallsRun['doing'] = 'goes in';
@@ -139,7 +144,7 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
   }
 
   return {
-    maze, par, happenings,
+    maze, par, happenings, lost,
     get doing() { return doing; }, get since() { return since; }, get time() { return time; }, get from() { return from; }, get to() { return to; },
     get s() { return s; }, get pace() { return pace; }, get shown() { return shown; }, get result() { return result; },
     get at() { return place(); },
@@ -150,6 +155,7 @@ export function startWalls(maze: Maze, isKept: boolean): WallsRun {
     },
     get options() { return doing === 'chooses' ? optionsHere() : []; },
     get turns() { return turnsFrom(maze, from, to); },
+    get forks() { return forksFrom(maze, lost, from, to); },
     get isBehind() { return isBehind(maze, from, to); },
     // Back from rubble she faces another way, and it is told anew.
     get isTold() { return isKept || !hasChosen || time - toldAt < TOLD_FOR; },

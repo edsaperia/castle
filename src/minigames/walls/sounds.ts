@@ -1,11 +1,13 @@
 // What is heard inside the walls, with sounds there are already. Plain data, with no browser.
+import type { GuardBody } from '../../guards/guards';
 import { createRng } from '../../rng';
 import { TREADS, type HeardAt } from '../../sounds/ears';
 import type { WallsKind, WallsRun } from './walls';
 
-export function createWallsEars(run: WallsRun): (animal: string) => HeardAt[] {
+export function createWallsEars(run: WallsRun, outside: () => GuardBody | undefined = () => undefined): (animal: string) => HeardAt[] {
   const rng = createRng(run.maze.seed * 17 + 9);
   let told = 0;
+  let stepped = 0;
   return (animal) => {
     const { loud, pitch } = TREADS[animal] ?? TREADS.mouse;
     const heard: HeardAt[] = [];
@@ -23,6 +25,11 @@ export function createWallsEars(run: WallsRun): (animal: string) => HeardAt[] {
       };
       SOUNDS[kind]?.();
     }
+    // Two steps to a stride, from beyond the wall.
+    const guard = outside();
+    const steps = guard ? Math.floor(guard.stride * 2) : 0;
+    if (guard && steps > stepped) heard.push({ name: 'step on stone', loud: 1.1, pitch: 0.62 + 0.06 * rng(), at: { x: guard.x, y: guard.y, z: guard.z } });
+    stepped = steps;
     return heard;
   };
 }
