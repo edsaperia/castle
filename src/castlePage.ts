@@ -165,7 +165,7 @@ if (SITE.isHeist) element('#heist-switch').closest('label')!.remove();
 // The heist comes first and its castle is built round it, so with it and without it a seed's castles differ.
 heistMode.listen(() => void build(seedNow));
 /** The heist's music (src/music/). An iPhone lets no sound out before the first tap. */
-const speaker = createSpeaker({ onSilent: 'quiet' });
+const speaker = createSpeaker();
 const tavernAir = createTavernAir(speaker);
 const heistMusic = createHeistMusic(deviceStore, createMusicPlayer({ speaker }), tavernAir);
 /** The sounds of the world (src/sounds/): the player's own, fires and torches, the wind and the birds. */
