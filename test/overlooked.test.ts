@@ -19,7 +19,8 @@ const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
 describe('a heist that asks for Fox to look down into Dog’s room', () => {
   it('asks for it in most, and only where Fox is not one of the two who cross there', () => {
-    const seen = SEEDS.flatMap((seed) => askOf(seed, 1).places!.filter(({ overlookedBy }) => overlookedBy));
+    // A heist may have no crossing, where no way of the second's is walked as it is given (#350).
+    const seen = SEEDS.flatMap((seed) => (askOf(seed, 1).places ?? []).filter(({ overlookedBy }) => overlookedBy));
     expect(seen.length).toBeGreaterThan(80);
     for (const { by, overlookedBy } of seen) {
       expect([by[0].who, overlookedBy]).toEqual(['dachshund', 'fox']);
@@ -30,7 +31,7 @@ describe('a heist that asks for Fox to look down into Dog’s room', () => {
   it('is the same ask but for that', () => {
     for (const seed of SEEDS) {
       const { places, ...rest } = askOf(seed, 1);
-      expect({ ...rest, places: places!.map(({ overlookedBy: _, ...place }) => place) }).toEqual(askOf(seed, 0));
+      expect({ ...rest, ...(places && { places: places.map(({ overlookedBy: _, ...place }) => place) }) }).toEqual(askOf(seed, 0));
     }
   });
 
