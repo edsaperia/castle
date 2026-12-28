@@ -73,4 +73,4 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 - `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
 - `test/mapPictures.test.ts`: every castle and tavern has a drawing of its own, that keeps to its place on the map.
 - `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
-- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown. CI does not run it.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown.

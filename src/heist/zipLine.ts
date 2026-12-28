@@ -13,7 +13,8 @@ import type { CrewName } from './ask';
 import { linesAlong, type Guide } from './guide';
 import type { Beat, Plan } from './plan';
 import { routeTo } from './route';
-import { lookAt, type Acted, type Escape, type Escapes } from './scenes/escapes';
+import type { Level } from '../player/level';
+import { isClear, lookAt, type Acted, type Escape, type Escapes } from './scenes/escapes';
 import { AWAY_BY_ROPE } from './scenes/words';
 
 /** The long shot's rope, where a hit left it in the castle: the roof the shot's beat was laid on, and that very rope. */
@@ -33,11 +34,14 @@ export function zipLineOf(plan: Pick<Plan, 'beats' | 'crew'> | undefined, ropes:
 
 /** Seconds of an escape down it: the last of the slide, the landing, and the step aside. */
 const ESCAPE = { last: 4.5, tick: 1 / 60 } as const;
-/** From beside its foot, at an eye's height, so far aside and on: as the ride's own picture watches the rest come down. */
-const WATCHES = { aside: metres(3), on: metres(4), high: metres(1.6) } as const;
+/**
+ * From beside its foot, an eye's height over the ground there, so far aside and on: as the ride's own picture watches the
+ * rest come down; the first of these that has air about it and sees the one coming all the way down.
+ */
+const WATCHES = { asides: [metres(3), metres(5), metres(2)], ons: [metres(4), metres(6), metres(2.5), 0], high: metres(1.6), air: metres(0.3) } as const;
 
-/** The `i`th of them down it, as an escape at the end of the heist, the ones before already down and stood aside. */
-export function ropeEscape({ rope, riders }: ZipLine, who: CrewName): Escape | undefined {
+/** The `i`th of them down it, as an escape at the end of the heist, the ones before already down and stood aside. Undefined where nowhere by its foot sees it come. */
+export function ropeEscape({ rope, riders }: ZipLine, who: CrewName, level: Level): Escape | undefined {
   const i = riders.indexOf(who);
   const ride = rideDown(rope, [who]);
   if (i < 0 || !ride) return undefined;
@@ -47,13 +51,24 @@ export function ropeEscape({ rope, riders }: ZipLine, who: CrewName): Escape | u
     ride.tick(ESCAPE.tick);
     frames.push(ride.riders[0]);
   }
-  const aside = standsAside(rope, i, riders.length);
-  const from = Math.max(0, frames.length - Math.round(ESCAPE.last / ESCAPE.tick));
-  const kept = frames.slice(from);
+  const aside = standsAside(rope, i, riders.length, level);
+  const kept = frames.slice(Math.max(0, frames.length - Math.round(ESCAPE.last / ESCAPE.tick)));
   const seconds = kept.length * ESCAPE.tick;
   const { foot } = rope.stands!;
   const down = kept[0].down;
-  const eye = { x: foot.x - down.z * WATCHES.aside + down.x * WATCHES.on, y: foot.y + WATCHES.high, z: foot.z + down.x * WATCHES.aside + down.z * WATCHES.on };
+  const seen = [kept[0], kept[Math.floor(kept.length / 2)], kept.at(-1)!].map(({ feet }) => ({ x: feet.x, y: feet.y + metres(0.9), z: feet.z }));
+  let eye: { x: number; y: number; z: number } | undefined;
+  for (const on of WATCHES.ons) for (const far of WATCHES.asides) for (const side of [1, -1]) {
+    if (eye) break;
+    const [x, z] = [foot.x - down.z * far * side + down.x * on, foot.z + down.x * far * side + down.z * on];
+    const ground = level.surfaceBelow(x, z, foot.y + metres(4), foot.y - metres(6));
+    if (ground === undefined) continue;
+    const at = { x, y: ground + WATCHES.high, z };
+    if (level.nearest(x, z, at.y - WATCHES.air, at.y + WATCHES.air, WATCHES.air) || !seen.every((one) => isClear(level, at, one))) continue;
+    eye = at;
+  }
+  if (!eye) return undefined;
+  const from = eye;
   const at = (time: number): Acted => {
     const one = kept[Math.min(kept.length - 1, Math.max(0, Math.floor(time / ESCAPE.tick)))];
     const isHanging = one.phase === 'slides' || one.phase === 'gets on';
@@ -67,17 +82,17 @@ export function ropeEscape({ rope, riders }: ZipLine, who: CrewName): Escape | u
     // From beside the post, under the umbrella, looking up the rope at it coming.
     camera(time) {
       const { body } = at(time);
-      return lookAt(eye, { x: body.x, y: body.y + metres(0.9), z: body.z });
+      return lookAt(from, { x: body.x, y: body.y + metres(0.9), z: body.z });
     },
   };
 }
 
 /** The escapes, with those of the riders down the rope where a hit left it. */
-export function withZipLine(escapes: Escapes | undefined, zip: ZipLine | undefined): Escapes | undefined {
+export function withZipLine(escapes: Escapes | undefined, zip: ZipLine | undefined, level: Level): Escapes | undefined {
   if (!escapes || !zip) return escapes;
   const own: Escapes = { ...escapes };
   for (const who of zip.riders) {
-    const shot = ropeEscape(zip, who);
+    const shot = ropeEscape(zip, who, level);
     if (shot) own[who] = shot;
   }
   return own;
@@ -120,11 +135,12 @@ export function outByRope(outs: readonly Beat[], zip: ZipLine, guide: Guide, fro
 
 /** The escapes as the end of a heist plays them, with the riders' down the rope where a hit left it: worked out once for each change of the ropes. */
 const known = new WeakMap<Escapes, { version: number; plan: unknown; own: Escapes | undefined }>();
-export function escapesNow(escapes: Escapes | undefined, plan: Pick<Plan, 'beats' | 'crew'> | undefined, ropes: Pick<Ropes, 'all' | 'version'> | undefined): Escapes | undefined {
-  if (!escapes || !ropes) return escapes;
+export function escapesNow(escapes: Escapes | undefined, plan: Pick<Plan, 'beats' | 'crew'> | undefined, castle: { readonly ropes: Pick<Ropes, 'all' | 'version'>; readonly level: Level } | undefined): Escapes | undefined {
+  if (!escapes || !castle) return escapes;
+  const { ropes, level } = castle;
   const was = known.get(escapes);
   if (was && was.version === ropes.version && was.plan === plan) return was.own;
-  const own = withZipLine(escapes, zipLineOf(plan, ropes));
+  const own = withZipLine(escapes, zipLineOf(plan, ropes), level);
   known.set(escapes, { version: ropes.version, plan, own });
   return own;
 }

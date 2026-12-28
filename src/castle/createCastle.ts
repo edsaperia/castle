@@ -6,7 +6,7 @@ import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { HEIST } from '../heist/measures';
-import { CHOICE, walksIn } from '../heist/shortWalks';
+import { ENOUGH, walksIn } from '../heist/shortWalks';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { bothLevels } from './bothLevels';
@@ -103,10 +103,11 @@ const LAID_AGAIN = 2;
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   const first = nextHeistPlan(recipe, seed, options);
-  if (!recipe.shortWalks) return first;
+  const castles = recipe.shortWalks ?? 0;
+  if (castles <= 1) return first;
   // With its walks to be short, the best of a few, unless one of them is good enough at once.
   let best = { plan: first, cost: walksIn(first).cost };
-  for (let next = first.seed + 1, looked = 1; looked < CHOICE.castles && best.cost > CHOICE.enough; looked++) {
+  for (let next = first.seed + 1, looked = 1; looked < castles && best.cost > ENOUGH; looked++) {
     const plan = nextHeistPlan(recipe, next, options);
     const { cost } = walksIn(plan);
     if (cost < best.cost) best = { plan, cost };
