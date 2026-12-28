@@ -80,7 +80,7 @@ describe('a look at it', () => {
     go(run, 1, 0);
     expect(run.hasLooked).toBe(true);
     expect(kinds(run).filter((kind) => kind === 'seen')).toHaveLength(1);
-    expect(saysNow(run)).toBe('The jewelled bell. Lovely. Not yet, Mouse.');
+    expect(saysNow(run)).toBe('The jewelled bell. Lovely. Not yet.');
   });
 
   it('is not hers if she goes by, and costs nothing', () => {
@@ -115,7 +115,7 @@ describe('a look at it', () => {
   it('is told by what it is to her, and has its seconds in the par', () => {
     const told = (more: Partial<Thing>) => { const run = startWalls({ ...withBell, glimpse: { ...glimpse, thing: { ...bell, ...more } } }, true); toTheCrack(run); go(run, 1.5, 0); return saysNow(run); };
     expect(told({ isGreat: true })).toBe('The jewelled bell. Look at it. That is for last.');
-    expect(told({ isNext: true, isGreat: true })).toBe('The jewelled bell. There it is, Mouse. Nearly.');
+    expect(told({ isNext: true, isGreat: true })).toBe('The jewelled bell. There it is. Nearly.');
     expect(parFor(withBell) - parFor(maze)).toBe(PAR.look);
   });
 });

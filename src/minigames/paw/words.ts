@@ -15,12 +15,12 @@ export function saysNow(run: PawRun): string | undefined {
   }
   if (run.isHeld) {
     if (run.nears > 0 && run.heave === 0 && run.dip < 2) return 'He is about to breathe. Into a dip, and let go!';
-    return run.dip === 0 ? 'Along the hook, without touching it. Let go in a dip.' : undefined;
+    return run.dip === 0 ? 'Steer it along the hook, without touching. Let go in a dip.' : undefined;
   }
   // Until it has been done twice, what the hook's colour says is said in words too.
   if (run.dip >= 2) return undefined;
   if (run.heave > 0 || run.nears > 0) return 'He breathes, and the hook heaves. Let it.';
-  return 'He is still: hold, to lift the ring.';
+  return 'He is still: hold to lift the ring, and steer it along.';
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number): string {

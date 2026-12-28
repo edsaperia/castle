@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, type Asked } from '../src/minigames/frame';
 import { isBehind, nameOf, pathTo, turnAt, turnsFrom, type Maze } from '../src/minigames/walls/maze';
+import { saysNow } from '../src/minigames/walls/words';
 import { startWalls, type WallsRun } from '../src/minigames/walls/walls';
 import { sidesAt } from '../src/minigames/walls/view';
 import { wayIn } from '../src/minigames/walls/words';
@@ -75,6 +76,17 @@ describe('a run through the walls', () => {
     expect([run.doing, run.to]).toEqual(['chooses', 3]);
     push(run, 0.2, { up: 1 });
     expect(run.doing).toBe('goes');
+  });
+
+  it('says a second that she turns about, and then what comes next', () => {
+    const run = startWalls(maze, false);
+    on(run);
+    push(run, 0.1);
+    push(run, 0.1, { right: 1 });
+    push(run, 0.05, { up: -1 });
+    expect(saysNow(run)).toBe('Round we go.');
+    push(run, 1.05);
+    expect(saysNow(run)).not.toBe('Round we go.');
   });
 
   it('takes a push up and to the side for that side, and goes on by it', () => {

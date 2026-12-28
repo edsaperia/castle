@@ -10,7 +10,7 @@ import type { Body, Minigame, Playing, Seen, Spot } from '../minigame';
 import { findMaze, type Beside, type Maze } from './maze';
 import type { Point } from '../../grid/grid';
 import { ducksAt, guardAt, placeOf, whoIsOutside, type Boots } from './inside';
-import { BEAM, BORE, GLIMPSE, HEARS, TAKES, WALLS } from './measures';
+import { BANG, BEAM, BORE, GLIMPSE, HEARS, TAKES, WALLS } from './measures';
 import { createWallsEars } from './sounds';
 import { createWallsView, type WallsView } from './view';
 import { startWalls, type WallsRun } from './walls';
@@ -105,8 +105,16 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
       yaw += Math.max(-most, Math.min(most, round));
       const him = run.beside;
       const eases = 1 - Math.exp(-AFTER_HIM.turns * seconds);
-      looks += ((him && run.pace < HEARS.pace ? 1 : 0) - looks) * eases;
+      const { sinceBang } = run;
+      const hides = sinceBang < BANG.hides;
+      looks += ((him && run.pace < HEARS.pace && !hides ? 1 : 0) - looks) * eases;
       const eye = { x, y: base + BORE.eye - BEAM.low * ease(ducksAt(maze, run.from, run.to, run.s)) + Math.sin(time * 15) * EYE.bobs * Math.min(1, pace), z: -y, yaw: yaw + left, pitch: EYE.down + up };
+      if (sinceBang < 2) {
+        // The wall jumps, and she with it, and she keeps low.
+        const jumps = BANG.throws * Math.exp(-BANG.dies * sinceBang) * Math.cos(sinceBang * BANG.shakes * 2 * Math.PI);
+        eye.y += jumps - BANG.low * ease(Math.min(1, sinceBang / 0.12)) * (1 - ease((sinceBang - BANG.hides) / 0.4));
+        eye.pitch += jumps * 1.6;
+      }
       // Keeping still, she puts her eye to the nearest crack, and looks after him from there.
       if (him && looks < 0.5) {
         // One that he goes by: beside the rest of his wall there may be a cupboard.
