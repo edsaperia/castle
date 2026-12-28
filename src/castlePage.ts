@@ -434,6 +434,8 @@ const opening = createOpening({
     view?.hold(HEIST_LIGHT);
     // Whoever is locked up is there, at their bars.
     if (castle && heistPlay.plan) drawOthers(seconds, false);
+    // Nobody walks yet, and those out on the lake swim on.
+    if (castle && seconds) geeseInPlay(castle.dressed)?.advance(seconds, false);
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
     view?.draw(from, seconds);
   },
@@ -937,7 +939,7 @@ function walkAndDraw(now: number) {
     else if (heistPlay.tolls) sounds.hear([{ name: 'bell rings', loud: 1, pitch: 0.62, at: { x: walk.player.x + 1, y: walk.player.y + 4, z: walk.player.z } }]);
     // Those who are out on the lake come home when the plan is blown, and are home until the next begins.
     const flock = castle && geeseInPlay(castle.dressed);
-    if (flock) sounds.hear(flock.advance(seconds, heistPlay.scramble !== undefined || (flock.isComing && heistPlay.clock.state !== 'waiting'), heistPlay.isCounting ? heistPlay.countdown.left : undefined));
+    if (flock) sounds.hear(flock.advance(seconds, heistPlay.scramble !== undefined || (flock.isComing && heistPlay.clock.state !== 'waiting')));
     if (flock?.isAtGate) castle?.greatDoors.open();
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     if (castle && !isInMinigame && !scenes.isPlaying) sounds.hear(holeEyesInPlay(castle.dressed)?.advance(seconds, walk.player, fox.animal.name) ?? []);

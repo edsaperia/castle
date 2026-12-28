@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { buildLand, planFor, type Outdoors, type Planned } from '../src/castle/createCastle';
 import { entrancesOf, inFrame } from '../src/castle/entrances';
-import { createFlock, GEESE, type Flock, type GeeseOut } from '../src/castle/geese';
+import { createFlock, GEESE, shotOfLake, type Flock, type GeeseOut } from '../src/castle/geese';
 import { settle } from '../src/castle/wish';
 import { heightAt } from '../src/terrain/heightfield';
 import { turnTo } from '../src/sums';
@@ -90,10 +90,17 @@ describe.each([1, 5, 9, 12, 14, 20])('the geese of Goosemere, seed %i', (seed) =
     expect(v).toBeLessThan(0.5);
   });
 
-  it('call once with half a minute left, and again only when it comes to that again', () => {
-    const flock = createFlock(out, seed);
-    const called = (left: number) => Array.from({ length: 30 }, () => flock.advance(STEP, false, left)).flat().filter(({ room }) => room === undefined).length;
-    expect([80, 31, 29, 15, 3, 120, 30].map(called)).toEqual([0, 0, 1, 0, 0, 0, 1]);
+  it('are filmed from across the water, over it, with nothing of the land before them', () => {
+    const { middle, radius } = out.round;
+    for (const share of [0, 0.5, 1]) {
+      const { x, y, z, yaw } = shotOfLake(out, share);
+      expect(y - landAt(x, z)).toBeGreaterThan(0.3);
+      expect(Math.hypot(x - middle.x, z - middle.z)).toBeGreaterThan(radius + 2);
+      expect(Math.abs(turnTo(yaw, Math.atan2(-(middle.x - x), -(middle.z - z))))).toBeLessThan(0.01);
+      for (let k = 0.1; k < 0.95; k += 0.05) expect(y + (middle.y - y) * k).toBeGreaterThan(landAt(x + (middle.x - x) * k, z + (middle.z - z) * k));
+    }
+    // And the castle behind them.
+    expect(out.from.hasCastle).toBe(true);
   });
 
   it('are back on the lake when the heist begins again', () => {

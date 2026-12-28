@@ -3,12 +3,12 @@
 // water, fly round outside the walls and go in at the gate. Plain data; the `geese` feature draws them, and the page hears them.
 // Places are the drawing's: x, y up, z, in grid units.
 import * as THREE from 'three';
-import { COUNTDOWN } from '../heist/countdown';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
 import { heightAt, positionOf } from '../terrain/heightfield';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import type { View } from '../player/walk';
 import { ease, turnTo } from '../sums';
 import { entrancesOf, outOfFrame } from './entrances';
 import type { CastleGround } from './ground';
@@ -21,6 +21,8 @@ export interface GeeseOut {
   readonly home: readonly Spot[];
   /** How far they go for each unit that they rise off the water. */
   readonly climbs: number;
+  /** Where they are best seen from, for the film: across the water, with them before it and the castle behind. A yaw round the middle of their round, as a camera's is, how high over the water, and whether the castle is in sight from there. */
+  readonly from: { readonly round: number; readonly high: number; readonly hasCastle: boolean };
 }
 
 export const GEESE = {
@@ -73,6 +75,17 @@ function toShore(isWet: (i: number) => boolean, size: number): Float32Array {
 function heightUp(s: number, from: number, high: number, to: number, climbs: number): number {
   const risen = ease((s - GEESE.runs) / Math.max(1, climbs * (high - from)));
   return from + (to - from) * risen + GEESE.springs * ease((s - GEESE.runs) / metres(5)) * (1 - risen);
+}
+
+/** The film's camera is so far beyond their round, and as low over the water as it may be, for the castle to be seen over the banks. It goes so far along as it looks. */
+const FILMED = { beyond: 7.5, high: [2, 3, 4.5, 6], along: 0.16, down: 0.1 } as const;
+const lakeEye = ({ middle, radius }: GeeseOut['round'], round: number, high: number): Spot => ({ x: middle.x - Math.sin(round) * (radius + FILMED.beyond), y: middle.y + high, z: middle.z - Math.cos(round) * (radius + FILMED.beyond) });
+
+/** The shot of them on the lake, at a share of its time: slowly along the shore, with the castle beyond them. */
+export function shotOfLake({ round, from }: Pick<GeeseOut, 'round' | 'from'>, share: number): View {
+  const eye = lakeEye(round, from.round + (share - 0.5) * FILMED.along, from.high);
+  const [dx, dz] = [round.middle.x - eye.x, round.middle.z - eye.z];
+  return { ...eye, yaw: Math.atan2(-dx, -dz), pitch: -FILMED.down - 0.05 * (from.high - FILMED.high[0]) };
 }
 
 /** Where they are out: the open water that is best seen from the castle, and nearest. None where there is no such water. */
@@ -150,7 +163,21 @@ export function geeseOut(plan: FloorPlan, { terrain: { field, lakes, lakeOf, tre
     return heightUp(s, middle.y, home[0].y, home[0].y, climb) > groundAt(middle.x + (home[0].x - middle.x) * share, middle.z + (home[0].z - middle.z) * share) + CLEARS || s < GEESE.runs;
   });
   const climbs = GEESE.climbs.find(isClear) ?? GEESE.climbs.at(-1)!;
-  return { round: { middle, radius }, home, climbs };
+  /** Whether nothing of the land stands between two places, but for so much at each end. */
+  const isOpen = (a: Spot, b: Spot, ends: readonly [number, number]) => {
+    const far = Math.hypot(b.x - a.x, b.z - a.z);
+    for (let s = ends[0]; s < far - ends[1]; s += 0.8) if (topAt(a.x + ((b.x - a.x) * s) / far, a.z + ((b.z - a.z) * s) / far) > a.y + ((b.y - a.y) * s) / far) return false;
+    return true;
+  };
+  // Straight across from the castle, or as near to that as nothing is in the way.
+  const across = Math.atan2(-middle.x, -middle.z);
+  const views = FILMED.high.flatMap((up) => Array.from({ length: 25 }, (_, k) => across + ((k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI) / 12).map((way) => {
+    const eye = lakeEye({ middle, radius }, way, up);
+    const isFree = [0, 1, -1].every((x) => [0, 1, -1].every((z) => topAt(eye.x + x, eye.z + z) < eye.y - 0.4));
+    return { round: way, high: up, isFree: isFree && isOpen(eye, middle, [0, 1]), hasCastle: isFree && isOpen(eye, { x: 0, y: 12, z: 0 }, [0, reach + 1]) };
+  }));
+  const { round: way, high: up, hasCastle } = views.find((one) => one.isFree && one.hasCastle) ?? views.find(({ isFree }) => isFree) ?? views[0];
+  return { round: { middle, radius }, home, climbs, from: { round: way, high: up, hasCastle } };
 }
 
 /** One of them, as it is drawn. */
@@ -172,8 +199,8 @@ export interface Flock {
   readonly isAtGate: boolean;
   /** How many have gone in at the gate. */
   readonly in: number;
-  /** Lets time pass, out on the water or on the way home, and says what is to be heard of them: with so many seconds `left` of a heist's countdown while it runs. */
-  advance(seconds: number, isTimeUp: boolean, left?: number): readonly HeardAt[];
+  /** Lets time pass, out on the water or on the way home, and says what is to be heard of them. */
+  advance(seconds: number, isTimeUp: boolean): readonly HeardAt[];
 }
 
 const lengthOf = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -196,7 +223,6 @@ export function createFlock({ round: { middle, radius }, home, climbs }: GeeseOu
   };
   let time = 0;
   let calls = 6 + rng() * 10;
-  let hasWarned = false;
   /** Since the time was up, and for each where it was then, when it goes, how far it has come and how fast it is. */
   let coming: { since: number; from: Goose[]; lag: number[]; gone: number[]; speed: number[]; isLate: boolean } | undefined;
 
@@ -233,17 +259,12 @@ export function createFlock({ round: { middle, radius }, home, climbs }: GeeseOu
     get isComing() { return coming !== undefined; },
     get isAtGate() { return coming?.from.some((own, i) => coming!.gone[i] > toHome(own) + whole - opens) ?? false; },
     get in() { return coming ? tall.length - geese.length : 0; },
-    advance(seconds, isTimeUp, left) {
+    advance(seconds, isTimeUp) {
       time += seconds;
       const say = (one: Goose, loud: number, far: number, room?: null): HeardAt => ({ name: 'honk honks', loud, pitch: 1.25 - (one.tall / tall[0]) * 0.3, at: { x: one.x, y: one.y + one.tall, z: one.z }, near: far / 7, far, ...(room === null && { room }) });
       if (!isTimeUp) {
         coming = undefined;
         geese = tall.map((_, i) => swimming(i));
-        // With half a minute left the eldest calls, once, and no wall keeps that out: they are thinking of breakfast.
-        const isLate = left !== undefined && left <= COUNTDOWN.warn;
-        const isWarning = isLate && !hasWarned;
-        if (left !== undefined) hasWarned = isLate;
-        if (isWarning) return [say(geese[0], 1, 150)];
         calls -= seconds;
         if (calls > 0) return [];
         // Now and then a word along the line, for whoever is outside.
