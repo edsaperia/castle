@@ -1,6 +1,6 @@
 // One of the crew caught in a heist, and another who comes for them, on `vite preview` of the build, at the size of a phone
 // held sideways:
-//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address] [bonked, late or nobody: only that; else all three]
+//   node test/browser/capture.ts [folder for pictures, or -] [seed] [more of the address] [bonked, late, nobody or blown: only that; else all four]
 // Whoever is seen past the guards is held up, and said to be nabbed; the picture cuts to one of the others, some way behind
 // the guard who leads them off; bonked, he sleeps, and the heist goes on with the same beat as the one who was caught, from
 // there. Too late, or with nobody near, they are taken to a cell, which is told on the plan with the guard's pawn, and are
@@ -40,7 +40,7 @@ const read = <T>(words: string) => page.evaluate((words: string) => new Function
 const until = (words: string, timeout = 60_000) => page.waitForFunction((words: string) => new Function('heist', 'minigames', `return ${words}`)((window as any).castleChecks.heist, (window as any).castleChecks.minigames), words, { timeout });
 const animal = () => page.evaluate(() => (window as any).castleChecks.fox().animal) as Promise<string>;
 
-for (const how of ['bonked', 'late', 'nobody'] as const) {
+for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   if (only && only !== how) continue;
   const isBonked = how === 'bonked';
   await page.goto(`http://localhost:4393/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear&slack=6000${more}`);
@@ -62,7 +62,7 @@ for (const how of ['bonked', 'late', 'nobody'] as const) {
     const said: string[] = (window as any).said = [];
     setInterval(() => { const { last } = (window as any).castleChecks.narrator.voice; if (last && last !== said.at(-1)) said.push(last); }, 50);
   });
-  if (how === 'nobody') await page.evaluate(() => { (window as any).castleChecks.heist.isNobodyNear = true; });
+  if (how === 'nobody' || how === 'blown') await page.evaluate(() => { (window as any).castleChecks.heist.isNobodyNear = true; });
   await page.touchscreen.tap(422, 200);
   await page.waitForFunction(() => (window as any).castleChecks.narrator.voice.canBeHeard, null, { timeout: 60_000 });
   await beginWatch(page);
@@ -85,14 +85,15 @@ for (const how of ['bonked', 'late', 'nobody'] as const) {
   await page.waitForFunction(() => /nabbed/.test(document.querySelector('#minigame-now')!.textContent!), null, { timeout: 120_000 });
   const said = await page.textContent('#minigame-now');
   if (isBonked) await picture('nabbed');
-  if (how !== 'nobody') await until('minigames.playing?.friends');
+  const isAlone = how === 'nobody' || how === 'blown';
+  if (!isAlone) await until('minigames.playing?.friends');
   else await until('heist.capture?.phase === "locked up"');
   const rescuer = await read<string>('heist.capture.rescuer');
   assert.equal(await read('heist.capture.who'), who);
-  if (how !== 'nobody') assert.equal(await animal(), rescuer);
+  if (!isAlone) assert.equal(await animal(), rescuer);
   assert.notEqual(rescuer, who);
   const [from, left] = await read<[number, number]>('[heist.capture.along, heist.countdown.left]');
-  if (how !== 'nobody') await until('!heist.isCutting');
+  if (!isAlone) await until('!heist.isCutting');
   step(`${who} is caught in beat ${own + 1}, "${said}", and the picture cuts to the ${rescuer}: "${await page.textContent('.minigame-task').catch(() => '')}"`);
   if (isBonked) await picture('he-is-led-off');
   if (isBonked) await page.evaluate(() => {
@@ -129,6 +130,20 @@ for (const how of ['bonked', 'late', 'nobody'] as const) {
     const by = await read<string>('heist.plan.beats[heist.clock.beat].friend.by');
     const walk = await read<number>('heist.plan.beats[heist.clock.beat].route.length * 2');
     step(`${how}: "${[...told].join(' ')}" The ${rescuer} is ${Math.round(walk)} m from the cell, with ${Math.round(await read<number>('heist.left')) - 6000} s: "${await read('heist.stage')}"`);
+    if (how === 'blown') {
+      // Out of time meanwhile: in the uproar whoever is locked up gets loose, and their door stands open.
+      await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(heist.left + 1, heist.player); });
+      await until('heist.isLeaving');
+      assert.equal(await read('heist.capture.phase'), 'got loose');
+      assert.equal(await page.evaluate((who: string) => {
+        const { heist, castle } = (window as any).castleChecks;
+        const { friend } = heist.plan.beats.find(({ isBackup }: { isBackup?: true }) => isBackup);
+        return friend.who === who && castle().dungeon.cells[friend.cell].door.share;
+      }, who), 1);
+      await page.waitForTimeout(3000);
+      step(`blown: ${who} gets loose, and the ${rescuer} runs for it: "${await page.textContent('#heist .heist-line')}"`);
+      continue;
+    }
     // Where each way of opening it begins: by the keys, and then at the door.
     for (let i = 0; i < 40 && await read('heist.capture.phase === "locked up"'); i++) {
       if (await read('minigames.isPlaying')) {
@@ -173,7 +188,8 @@ for (const how of ['bonked', 'late', 'nobody'] as const) {
   assert.ok(cry >= 0 && (how === 'nobody' ? task < 0 : task > cry), `the cry, and then the task: ${JSON.stringify(heard)}`);
   assert.equal(thanks > cry, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out. The lines of a cell opened by a lock or on the wing are still to be recorded.
-  if (isBonked) assert.deepEqual(await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }), []);
+  // So are Fox's for a slip, which `test/narratorRecordings.test.ts` lists.
+  if (isBonked) assert.deepEqual((await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); })).filter((line: string) => !BACKUPS.includes(line)), []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);
