@@ -16,8 +16,8 @@ export function landingOf({ openings }: Pick<FloorPlan, 'openings'>, floor: numb
   return cell.outline.findIndex((_, i) => facesTowards(cell.outline, i, [out[0] / size, out[1] / size]));
 }
 
-/** Over the floor at `base`, once round to the floor above. `landing` is the side of the octagon its doors are on. */
-export function spiralFlight(maker: MeshMaker, octagon: readonly Point[], centre: Point, landing: number, base: number) {
+/** Over the floor at `base`, once round to the floor above. `landing` is the side of the octagon its doors are on. With `goesOn`, another turn begins at its upper landing. */
+export function spiralFlight(maker: MeshMaker, octagon: readonly Point[], centre: Point, landing: number, base: number, goesOn = false) {
   const { steps, landing: top } = spiralSteps(octagon, centre, landing);
   const riser = steps[0].top;
   for (const step of [...steps, top]) {
@@ -35,7 +35,8 @@ export function spiralFlight(maker: MeshMaker, octagon: readonly Point[], centre
   }
   const newel = { at: centre, from: 0, to: 2 * Math.PI };
   pier(maker, 'Carved stone', newel, base, plainPier(NEWEL_RADIUS, 0, FLOOR + PARAPET + 0.12, true));
-  // A low wall along the open side of the upper landing, over the stair's own first steps.
+  // A low wall along the open side of the upper landing, over the stair's own first steps; but not across the next turn's.
+  if (goesOn) return;
   const [inner, outer] = [top.outline[2], top.outline[3]];
   guard(maker, inner, outer, base + FLOOR);
 }
