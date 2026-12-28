@@ -22,6 +22,7 @@ const NOTHING_GRAND = {
   grandFeature: 'none',
   machine: 'none',
   strongroom: 'none',
+  household: 'any',
   roomSizes: 'usual',
   chapel: 'any',
   greatTowers: 0,

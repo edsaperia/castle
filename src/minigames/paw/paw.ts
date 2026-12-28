@@ -44,6 +44,9 @@ export interface PawRun {
   tick(seconds: number, asked: Asked): void;
 }
 
+/** How long ago the ring came off the hook, if it has. */
+export const sinceFree = ({ isFree, happenings, time }: Pick<PawRun, 'isFree' | 'happenings' | 'time'>): number | undefined => (isFree ? time - happenings.filter(({ kind }) => kind === 'free').at(-1)!.at : undefined);
+
 /** From dip to dip in a breath, and a breath to see how it is done. */
 export const parOf = (round: Round): number => {
   const { dips, still } = PAW[round];
@@ -54,7 +57,8 @@ const LONGEST = 4;
 const OFF = 0.012;
 const REACH = 0.05;
 
-export function startPaw(round: Round, seed: number): PawRun {
+/** `lingers`: how long it goes on once the ring is free, off the clock. */
+export function startPaw(round: Round, seed: number, lingers: number = LINGERS): PawRun {
   const own = PAW[round];
   const wire = bentWire(round, seed);
   const par = parOf(round);
@@ -143,7 +147,7 @@ export function startPaw(round: Round, seed: number): PawRun {
     if (slow > 0) seconds *= WHISKER.slow;
     time += seconds;
     if (overAt !== undefined) {
-      if (time - overAt >= LINGERS) result = judge({ seconds: Math.max(1, clock - given), par, noises: stirs, mistakes: clinks, clean: whiskers }, !isFree);
+      if (time - overAt >= (isFree ? lingers : LINGERS)) result = judge({ seconds: Math.max(1, clock - given), par, noises: stirs, mistakes: clinks, clean: whiskers }, !isFree);
       return;
     }
     clock += seconds;
