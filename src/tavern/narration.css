@@ -178,3 +178,16 @@
   font-size: 12px;
   font-weight: normal;
 }
+
+/* The film of what there is to take: the castle's own picture under the page, and only the line over it. */
+#tavern.is-filming {
+  background: none;
+}
+
+.is-filming > canvas {
+  visibility: hidden;
+}
+
+.is-filming .tavern-narration {
+  background: linear-gradient(transparent, rgb(8 4 2 / 62%) 70%);
+}

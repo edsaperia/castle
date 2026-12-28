@@ -13,14 +13,16 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 
 /** A press sooner than this after a line has come, in milliseconds, is the end of the one before. */
 const TOO_SOON = 250;
+/** One that goes on by itself waits no longer than this for the voice, in seconds. */
+const HEARD_OUT = 3;
 
 export interface Narration { remove(): void }
 
 /**
  * Says its lines in turn. `line` gives one by its number, `'wait'` for one that is not known yet, or nothing after the
- * last. `on` hears of each as it is said, and `done` once, at the end or when it is skipped.
+ * last. One that `goesOn` does so by itself, once it has been heard out (`isSpeaking`). `on` hears of each as it is said, and `done` once, at the end or when it is skipped.
  */
-export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | undefined, on: (line: Line | undefined) => void, done: () => void): Narration & { refresh(): void } {
+export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | undefined, on: (line: Line | undefined) => void, done: () => void, isSpeaking: () => boolean = () => false): Narration & { refresh(): void } {
   const box = make('div', 'tavern-narration');
   const said = make('div', 'tavern-said');
   said.setAttribute('role', 'status');
@@ -50,7 +52,7 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
       said.replaceChildren(make('p', 'tavern-hint', 'Nearly ready…'));
       return;
     }
-    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', NAMES[now.who])] : []), make('p', 'tavern-line', now.words), make('p', 'tavern-hint', 'Press to go on'));
+    said.replaceChildren(...(now.who ? [make('p', 'tavern-who', NAMES[now.who])] : []), make('p', 'tavern-line', now.words), ...(now.goesOn ? [] : [make('p', 'tavern-hint', 'Press to go on')]));
     on(now);
   }
   const next = () => {
@@ -77,7 +79,13 @@ export function narrate(into: HTMLElement, line: (i: number) => Line | 'wait' | 
   show();
   return {
     /** Something may be known now that was not. */
-    refresh() { if (!isOver) show(); },
+    refresh() {
+      if (isOver) return;
+      const now = line(i);
+      const lasted = (performance.now() - since) / 1000;
+      if (now && now !== 'wait' && now.goesOn && shown === `${i} ${now.words}` && lasted > now.goesOn && (!isSpeaking() || lasted > now.goesOn + HEARD_OUT)) i++;
+      show();
+    },
     remove() {
       isOver = true;
       remove();

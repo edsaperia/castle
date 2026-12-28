@@ -371,6 +371,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   const ways = waysNow();
   // The room that they come through is one thing more on their way, and so may be a corridor to it.
   const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
+  // In the best bedchamber it is the casket in one heist and the bracelet in the next.
+  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Bracelet';
   return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
 }
 

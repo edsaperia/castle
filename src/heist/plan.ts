@@ -106,6 +106,8 @@ export interface Beat {
     isRough?: true;
     /** For Dog's push on the castle's own cells, the work as it was laid (dogsPlace.ts). */
     work?: DogsWork };
+  /** The guard on the landing of a stairwell that the way goes up by (stairGuard.ts), besides the minigame: met only by whoever comes up the steps to him. */
+  onStairs?: { readonly round: GameRound; readonly seed: number; readonly room: string; readonly watch: Watch };
   /** A minigame that it begins with, before the way: the bat's flight in, as its first scene. Its end is where the way begins. */
   comesIn?: { name: Name; round: GameRound; seed: number };
   route: PlanRoute;

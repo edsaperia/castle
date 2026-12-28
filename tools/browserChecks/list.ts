@@ -27,6 +27,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'heistSet -', minutes: 2.5 },
   { run: 'heistSite', minutes: 3 },
   { run: 'heistWindow -', minutes: 1.5 },
+  { run: 'landing -', minutes: 3 },
   // Its pictures go with the run's, if it fails.
   { run: 'houseGuards crumb <pictures>', minutes: 1.5 },
   { run: 'hudRoom - 1/3', minutes: 4.5 },
@@ -34,6 +35,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'hudRoom - 3/3', minutes: 2.5 },
   { run: 'iphone - heist', minutes: 2 },
   { run: 'minigames -', minutes: 8 },
+  { run: 'lootFilm -', minutes: 3 },
   { run: 'mouse -', minutes: 2.5 },
   { run: 'menuPause', minutes: 2.5 },
   // Castles 1 and 9 have no such door any more.

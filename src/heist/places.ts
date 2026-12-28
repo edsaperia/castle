@@ -37,7 +37,7 @@ export interface NamedRoom {
 }
 
 /** What a room's furniture says it is: its name, how to know it, and what can be taken from it, from what. */
-interface Reading { name: string; landmark: string; take?: { kind: ThingKind; from: readonly FurnishingKind[]; on: string } }
+interface Reading { name: string; landmark: string; take?: { kind: ThingKind; /** What else a heist may ask for there. */ or?: ThingKind; from: readonly FurnishingKind[]; on: string } }
 
 /** Where the great prize's own name goes. */
 const PRIZE = 'the great prize on its stand';
@@ -69,7 +69,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c) => has(c, 'Bath'), reading: { name: 'bath room', landmark: 'the bath', take: { kind: 'Scent bottle', from: ['Console table', 'Vanity', 'Chest'], on: 'the console table' } } },
   { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Salt cellar', from: ['Trestle table'], on: 'the long table' } } },
   { fits: (c) => has(c, 'Tall bookcase', 3), reading: { name: 'library', landmark: 'the tall bookcases', take: { kind: 'Jewelled book', from: ['Reading table', 'Desk'], on: 'the reading table' } } },
-  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel casket', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
+  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel casket', or: 'Bracelet', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
   { fits: (c) => has(c, 'Canopy bed'), reading: { name: 'canopied bedchamber', landmark: 'the canopy bed' } },
   { fits: (c) => has(c, 'Weapon rack', 2), reading: { name: 'guard room', landmark: 'the weapon racks' } },
   { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Golden king', from: ['Chess table'], on: 'the chess table' } } },
@@ -201,10 +201,10 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at })) : [{ words: `a dark ${bare}`, at: [] }];
   };
 
-  // What the heist asked for in each room: any sort of thing on the desk of a bell tower or a cloister, and on a mill's chest, and elsewhere the room's own sort.
+  // What the heist asked for in each room: any sort of thing on the desk of a bell tower or a cloister, on a mill's chest and in the best bedchamber, and elsewhere the room's own sort.
   const asked = new Map((plan.critical?.stops ?? []).flatMap((stop) => {
     const { purpose, thing, sort = thing } = stop.asked as HeistStop;
-    return stop.given && thing ? [[stop.room, { thing, sort, isAny: purpose === 'bell tower' || purpose === 'cloister' || purpose === 'mill' }] as const] : [];
+    return stop.given && thing ? [[stop.room, { thing, sort, isAny: purpose === 'bell tower' || purpose === 'cloister' || purpose === 'mill' || purpose === 'best bedchamber' }] as const] : [];
   }));
   const prize = prizeOf(plan);
 
