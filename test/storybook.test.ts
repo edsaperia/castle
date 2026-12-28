@@ -650,12 +650,20 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
     });
 
     it('looks where the player looks, the eyes before the head, and nerves are quicker', () => {
-      const [eyes, heads]: [number[], number[]] = [[], []];
-      play(60, () => ({ player: at(0, 0, 0, { yaw: 0.9 }) }), (pose) => {
-        eyes.push(pose.performance!.face['look left']);
-        heads.push(pose.performance!.look.left);
-      });
-      // To its left, both of them; the eyes are most of the way within a tenth of a second, when the fox's head has barely begun and the mouse's is there.
+      // What it glances at of itself helps or hinders: with the one seed it is to its left at first, and with the other to its right.
+      const looks = (yaw: number) => {
+        const [eyes, heads]: [number[], number[]] = [[], []];
+        play(60, () => ({ player: at(0, 0, 0, { yaw }) }), (pose) => {
+          eyes.push(pose.performance!.face['look left'] * Math.sign(yaw));
+          heads.push(pose.performance!.look.left * Math.sign(yaw));
+        }, createMotion(0, fox.habits, yaw > 0 ? 1 : 6));
+        return { eyes, heads };
+      };
+      // To its left; but one whose eyes are there already as it stands takes them only a little further that way, and has all their way to the right.
+      const most = fox.habits.temper?.eyesLeft;
+      if (most !== undefined) expect(Math.max(...looks(0.9).eyes)).toBeLessThanOrEqual(most);
+      const { eyes, heads } = looks(most === undefined ? 0.9 : -0.9);
+      // Both of them go there; the eyes are most of the way within a tenth of a second, when the fox's head has barely begun and the mouse's is there.
       expect(eyes[6]).toBeGreaterThan(0.6);
       if (looksWith === 'its eyes') expect(heads[6]).toBeLessThan(0.35);
       else expect(heads[6]).toBeGreaterThan(0.4);

@@ -29,9 +29,13 @@ lin = lambda c: np.where(c <= .04045, c / 12.92, ((np.clip(c, 0, None) + .055) /
 N = F.FACES['neutral']
 SHAPES = {k: F.FACES[k] for k in getattr(F, 'FEELINGS', ('alert', 'sly', 'afraid', 'delighted', 'straining'))}
 SHAPES['blink'] = {**N, 'up': -14, 'low': -16, 'tilt': 0, 'ltilt': 0, 'browL': 10, 'browR': -2}
+GLANCE = 0
 if not hasattr(F, 'FEELINGS'):      # one whose file names its own has those alone, and a blink
-  SHAPES['look left'] = {**N, 'look': (min(.9, N.get('look', (0, 0))[0] + .5), 0)}
-  SHAPES['look up'] = {**N, 'look': (0, .42), 'up': 40}
+  # One that looks to its left as it stands has no way further to go there: its shape is how it looks to its right, turned about, and the
+  # game takes no more than a little of it to the left (`eyesLeft` in performer.ts).
+  GLANCE = N.get('look', (0, 0))[0]
+  SHAPES['look left'] = {**N, 'look': (-GLANCE if GLANCE > .2 else GLANCE + .5, 0)}
+  SHAPES['look up'] = {**N, 'look': (GLANCE, .42), 'up': 40}
   SHAPES['speak'] = {**N, 'jaw': 17, 'smile': .3, 'skew': .2}
 
 
@@ -249,7 +253,8 @@ def main(out):
     for name, face in SHAPES.items():
         v = F.make(face, folds=M.folded)
         assert [t[:3] for t in v.T] == [t[:3] for t in M.T], name
-        targets.append({'POSITION': g.sparse((place(v.V) - base)[old])})
+        about = -1 if name == 'look left' and GLANCE > .2 else 1
+        targets.append({'POSITION': g.sparse(about * (place(v.V) - base)[old])})
 
     nodes = []
     for b in bones:
