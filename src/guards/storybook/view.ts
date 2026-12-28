@@ -127,6 +127,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
       carry(seconds, body.yaw);
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
+      if (body.isUnarmed) bones.halberd.scale.setScalar(GONE);
       if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
       else bones.keys.scale.setScalar(1);
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);

@@ -38,7 +38,7 @@ export function* placeOwnWays(plan: Plan, dressed: DressedCastle, level: Level, 
     if (game && taken.length === 1 && !had.has(game.name)) {
       const seed = plan.seed * 31 + i;
       for (const round of game.harder[Math.min(beat.round ?? 1, game.harder.length) - 1]) {
-        const found = yield* game.place({ dressed, level, graph }, { room: from, round, seed, beat, along: { passage, from, to } });
+        const found = yield* game.place({ dressed, level, graph }, { room: from, round, seed, beat, beats, along: { passage, from, to } });
         if (!found) continue;
         played = withGame(beat, game, from, round, seed, found, names.get(from), game.isRough, plan.beats);
         had.add(game.name);

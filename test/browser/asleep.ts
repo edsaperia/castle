@@ -1,0 +1,86 @@
+// One of the house asleep by day, in a real Chromium (docs/ASLEEP.md):
+//   node test/browser/asleep.ts [folder for pictures]
+// In Belfry Crag by day three of the bats hang asleep behind drawn curtains. Whoever creeps up to one is not heard; whoever
+// runs about there has them stir and wake, and is had up, which takes 12 s off the countdown. It needs a global Playwright.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { build, preview } from 'vite';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const limit = { timeout: 180_000 };
+const outDir = mkdtempSync(join(tmpdir(), 'castle-asleep-'));
+await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
+const server = await preview({ logLevel: 'silent', build: { outDir }, preview: { port: 4394, strictPort: true } });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 844, height: 390 }, serviceWorkers: 'block' });
+const errors: string[] = [];
+page.on('pageerror', (error: Error) => errors.push(error.message));
+const picture = async (name: string) => { if (process.argv[2]) await page.screenshot({ path: join(process.argv[2], `asleep-${name}.jpg`), type: 'jpeg', quality: 85 }); };
+await page.goto('http://localhost:4394/castle/?castle=belfry-crag&asleep=by+day&time=afternoon&heist&tavern=no&seed=5&slack=300');
+await page.waitForFunction(() => (window as any).castleChecks?.heist.plan && document.querySelector<HTMLElement>('#view')!.dataset.furnished, null, limit);
+await page.evaluate(() => {
+  (window as any).told = [];
+  addEventListener('heist-says', (event) => { const { words } = (event as CustomEvent).detail; if (words) (window as any).told.push(words); });
+});
+// Past the first beat, for the clock to run.
+await page.waitForFunction(() => {
+  const { heist, scenes, minigames, placePlayer } = (window as any).castleChecks;
+  if (scenes.isPlaying) scenes.skip();
+  if (scenes.isPlaying || heist.isCutting || minigames.isPlaying) return false;
+  if (heist.clock.beat > 0) { for (const beat of heist.plan.beats) delete beat.game; return true; }
+  for (const beat of heist.plan.beats) delete beat.game;
+  const { x, y, z } = heist.endOf(heist.clock.beat);
+  placePlayer(x, y + 0.02, z);
+  return false;
+}, null, { ...limit, polling: 300 });
+
+const asleep = await page.evaluate(() => (window as any).castleChecks.castle().dressed.sleepers.asleep.length);
+assert.equal(asleep, 3);
+/** About two metres from one of them, where they can see each other, with space to run to and fro. */
+await page.evaluate(() => {
+  const { castle, placePlayer } = (window as any).castleChecks;
+  const { level, dressed } = castle();
+  for (const { at: [px, py, y] } of dressed.sleepers.asleep) for (let k = 0; k < 24; k++) for (const far of [1, 1.3, 0.8]) {
+    const [sx, sz] = [px, -py];
+    const [x, z] = [sx + Math.cos((k / 12) * Math.PI) * far, sz + Math.sin((k / 12) * Math.PI) * far];
+    const isSeen = level.cast(sx, y + 0.65, sz, (x - sx) / far, 0, (z - sz) / far, far) === undefined;
+    if (isSeen && !level.nearest(x, z, y + 0.1, y + 0.8, 0.35) && level.surfaceBelow(x, z, y + 0.2, y - 0.2) !== undefined) return placePlayer(x, y + 0.02, z, Math.atan2(x - sx, z - sz));
+  }
+  throw new Error('no space by anybody asleep');
+});
+const heard = () => page.evaluate(() => (window as any).told.filter((words: string) => /light|stirs|awake|dream/.test(words))) as Promise<string[]>;
+await page.waitForFunction(() => (window as any).told.includes('This one sleeps lightly. So nobody runs.'), null, { timeout: 20_000 });
+await page.waitForTimeout(1500);
+await picture('hangs');
+console.log('ok  one hangs asleep, and it is said that nobody runs');
+
+/** To and fro, `times` half seconds, or until it is seen. */
+const goes = async (times: number) => {
+  for (let i = 0; i < times && !(await heard()).some((words) => words.startsWith('He has seen us')); i++) {
+    const key = i % 2 ? 'KeyS' : 'KeyW';
+    await page.keyboard.down(key);
+    await page.waitForTimeout(500);
+    await page.keyboard.up(key);
+  }
+};
+// It is pressed to go down, and again to stand up.
+await page.keyboard.press('KeyC');
+await goes(8);
+await page.keyboard.press('KeyC');
+assert.deepEqual(await heard(), ['This one sleeps lightly. So nobody runs.']);
+console.log('ok  whoever creeps about there is not heard');
+
+await page.keyboard.down('ShiftLeft');
+await goes(20);
+await page.keyboard.up('ShiftLeft');
+assert.deepEqual(await heard(), ['This one sleeps lightly. So nobody runs.', 'He stirs. We go softly.', 'He’s awake! That wasn’t in the plan.', 'He has seen us. A dream, he decides. It took a while.']);
+assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.countdown.lost?.seconds), 12);
+await picture('awake');
+console.log('ok  whoever runs there wakes him, and 12 s are gone');
+assert.deepEqual(errors, []);
+await browser.close();
+await server.close();
+rmSync(outDir, { recursive: true, force: true });

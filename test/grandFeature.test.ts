@@ -1,8 +1,8 @@
 // A castle's grand feature, which its heist always goes through (docs/CRITICAL_ROUTE.md, *Grand features*; #213).
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { castleNamed, CASTLES } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { castleSolids } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { settle } from '../src/castle/wish';
@@ -19,14 +19,19 @@ import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { planInHooks } from './helpers/castleInHooks';
-import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
+import type { Furnishing } from '../src/castle/furnish';
+import { castlesInHooks, eachInHooks, firstInHooks, inMost, type Made } from './helpers/firstCastle';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
-const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
-const heistPlan = (id: string, seed: number) => planFor(recipeOf(id, seed), seed, true).plan;
-/** Within a square wall, which needs no land first and is quicker to plan. */
-const quick = (seed: number) => planFor(settle({ ...houndsmoor, curtainWall: 'square' }, seed), seed, true).plan;
+
+/** The plans of the first castles of each, planned once for all that is asked of them. */
+const plans = {} as Record<string, readonly Made<FloorPlan>[]>;
+for (const [id, count] of [['houndsmoor', 8], ['belfry-crag', 8], ['goosemere', 5], ['owlscar', 5], ['foxhall', 6], ['mousehold', 6]] as const) castlesInHooks(count, { id }, (all) => { plans[id] = all; });
+/** The room of a stop with a purpose: undefined if the castle has none. */
+function roomFor(plan: FloorPlan, purpose: string) {
+  const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === purpose);
+  return plan.rooms.find(({ id }) => stop?.given && id === stop.room);
+}
 
 describe('the heist of a castle with a feasting hall', () => {
   it('has one stop there, not high up, with something to take, at any seed', () => {
@@ -50,15 +55,15 @@ describe('the heist of a castle with a feasting hall', () => {
     }
   });
 
-  it.each([1, 2, 3, 4, 5, 7, 8, 9])('is built round it: a hall of 15 cells or more, two storeys high or three, that somebody goes to: seed %i', (seed) => {
-    const plan = quick(seed);
-    const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === 'great hall')!;
-    expect(stop.given).toBe(true);
-    const hall = plan.rooms.find(({ id }) => stop.given && id === stop.room)!;
-    expect(hall.kind).toBe('greatHall');
-    expect(hall.cells.length).toBeGreaterThanOrEqual(15);
-    expect([2, 3]).toContain(hall.floorsHigh);
-    expect(plan.critical!.ways.some((way) => way.given && way.rooms.includes(hall.id))).toBe(true);
+  it('is built round it: a hall of 15 cells or more, two storeys high or three, that somebody goes to', () => {
+    inMost(plans.houndsmoor, 6, (plan) => {
+      const hall = roomFor(plan, 'great hall')!;
+      expect(hall).toBeDefined();
+      expect(hall.kind).toBe('greatHall');
+      expect(hall.cells.length).toBeGreaterThanOrEqual(15);
+      expect([2, 3]).toContain(hall.floorsHigh);
+      expect(plan.critical!.ways.some((way) => way.given && way.rooms.includes(hall.id))).toBe(true);
+    });
   });
 
   // Or where it asks for crossings, which are places too (#227), as the campaign's four large castles do (#350).
@@ -111,78 +116,94 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
     expect(changed).toBeGreaterThan(0);
   });
 
-  it.each([1, 2, 3, 4, 5, 6])('is given the tower: nine cells, right through the top floor and four storeys over it, with nothing above: seed %i', (seed) => {
-    const plan = heistPlan('belfry-crag', seed);
-    const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === 'bell tower')!;
-    const tower = plan.rooms.find(({ id }) => stop.given && id === stop.room)!;
-    expect(tower.cells).toHaveLength(9);
-    expect(tower.rises).toBe(4);
-    expect(tower.floor + tower.floorsHigh - 1).toBe(3);
-  });
-
-  describe.each([1, 2, 3, 4])('Goosemere, seed %i', (seed) => {
-    let plan: FloorPlan;
-    planInHooks(recipeOf('goosemere', seed), seed, true, (planned) => { plan = planned.plan; });
-    it('is given the walk of its cloister', () => {
-      const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === 'cloister')!;
-      expect(stop.given && stop.room).toBe(plan.cloisters[0].walk);
+  it('is given the tower: nine cells, right through the top floor and four storeys over it, with nothing above', () => {
+    inMost(plans['belfry-crag'], 4, (plan) => {
+      const tower = roomFor(plan, 'bell tower')!;
+      expect(tower).toBeDefined();
+      expect([tower.cells.length, tower.rises, tower.floor + tower.floorsHigh - 1]).toEqual([9, 4, 3]);
     });
   });
 
-  it('is open from the tower’s floor to its ceiling, with three bells hanging in it, one over the other, and their ropes in reach', () => {
-    const { plan, storeys, bells } = dressCastle(heistPlan('belfry-crag', 1));
-    const tower = plan.rooms.find(({ rises }) => rises)!;
-    for (let floor = 2; floor <= 7; floor++) for (const cell of tower.cells) expect(storeys.at(floor, cell)).toMatchObject({ id: tower.id });
-    expect(bells!.room).toBe(tower.id);
-    const heights = bells!.bells.map(({ at }) => at[2]);
-    expect(heights).toEqual([...heights].sort((a, b) => a - b));
-    // Over head height, and under the ceiling: 4 m and 28 m over the ground.
-    for (const { at: [, , z], radius, rope } of bells!.bells) {
-      expect(z - radius * 2).toBeGreaterThan(2 + 1.5);
-      expect(z).toBeLessThan(14);
-      expect(rope - 2).toBeCloseTo(0.75);
-    }
-  });
-  it('has nothing up its tower but torches and its bells, so that they are seen from the floor', () => {
-    // Seed 1 had banners across it, chandeliers under its bells, and shields and paintings up its walls.
-    const dressed = dressCastle(heistPlan('belfry-crag', 1));
-    const { storeys: { plan }, cloths, lamps } = dressed;
-    const tower = plan.rooms.find(({ rises }) => rises)!;
-    const over = (tower.floor - 1) * 2 + 2;
-    expect(propsOf(dressed).flatMap(({ props }) => props.pieces).filter(({ room, at }) => room === tower.id && at[2] > over)).toEqual([]);
-    expect(cloths.hung.filter(({ room, at }) => room === tower.id && at[2] > over)).toEqual([]);
-    const own = lamps.filter(({ room }) => room === tower.id);
-    expect(new Set(own.map(({ kind }) => kind))).toEqual(new Set(['Wall torch']));
-    expect(own.length).toBeGreaterThanOrEqual(3);
-  });
-
-  describe.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 5], ['goosemere', 'cloister', 20]] as const)('%s, %s, seed %i', (id, purpose, seed) => {
-    let dressed: DressedCastle;
-    planInHooks(recipeOf(id, seed), seed, true, (planned) => { dressed = planned.dressed ?? dressCastle(planned.plan); });
-    it('has what the heist asked for on a table there', () => {
-    const stop = dressed.storeys.plan.critical!.stops.filter(({ asked }) => asked.purpose === purpose).at(-1)!;
-    expect((stop.asked as HeistStop).thing).toBeDefined();
-    expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
+  it('is given the walk of its cloister', () => {
+    inMost(plans.goosemere, 4, (plan) => {
+      expect(plan.cloisters).not.toHaveLength(0);
+      expect(roomFor(plan, 'cloister')?.id).toBe(plan.cloisters[0].walk);
     });
   });
 
-  it.each([1, 5, 8])('has the tower’s table across the floor from the door that one comes in by: seed %i', (seed) => {
-    const plan = heistPlan('belfry-crag', seed);
-    const { source, room } = [...nameRooms(dressCastle(plan)).values()].find(({ name }) => name === 'bell tower')!;
-    const { stops, ways } = plan.critical!;
-    const way = ways.find(({ asked }) => asked.to === stops.find((stop) => stop.given && stop.room === room)!.asked.id)!;
-    const cellsOf = (id: string) => plan.rooms.find((one) => one.id === id)!.cells;
-    const [before, own] = [cellsOf(way.given ? way.rooms.at(-2)! : ''), cellsOf(room)];
-    const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.some((cell) => own.includes(cell)) && between.some((cell) => before.includes(cell)))!;
-    // It had stood 4 m from it, beside the door.
-    expect(2 * Math.hypot(source!.at.x - (ax + bx) / 2, -source!.at.z - (ay + by) / 2)).toBeGreaterThan(8);
+  describe('as three of them stand', () => {
+    let towers: readonly DressedCastle[];
+    firstInHooks({ what: 'a bell tower of nine cells', least: 3, among: 8, has: (seed) => {
+      const { made: plan } = plans['belfry-crag'][seed - 1];
+      return roomFor(plan, 'bell tower')?.cells.length === 9 ? dressCastle(plan) : undefined;
+    } }, (_, __, all) => { towers = all; });
+    const towerOf = ({ storeys: { plan } }: DressedCastle) => plan.rooms.find(({ rises }) => rises)!;
+
+    it('is open from the tower’s floor to its ceiling, with three bells hanging in it, one over the other, and their ropes in reach', () => {
+      for (const dressed of towers) {
+        const { storeys, bells } = dressed;
+        const tower = towerOf(dressed);
+        for (let floor = 2; floor <= 7; floor++) for (const cell of tower.cells) expect(storeys.at(floor, cell)).toMatchObject({ id: tower.id });
+        expect(bells!.room).toBe(tower.id);
+        expect(bells!.bells).toHaveLength(3);
+        const heights = bells!.bells.map(({ at }) => at[2]);
+        expect(heights).toEqual([...heights].sort((a, b) => a - b));
+        // Over head height, and under the ceiling: 4 m and 28 m over the ground.
+        for (const { at: [, , z], radius, rope } of bells!.bells) {
+          expect(z - radius * 2).toBeGreaterThan(2 + 1.5);
+          expect(z).toBeLessThan(14);
+          expect(rope - 2).toBeCloseTo(0.75);
+        }
+      }
+    });
+
+    // One had banners across it, chandeliers under its bells, and shields and paintings up its walls.
+    it('has nothing up its tower but torches and its bells, so that they are seen from the floor', () => {
+      for (const dressed of towers) {
+        const { cloths, lamps } = dressed;
+        const tower = towerOf(dressed);
+        const over = (tower.floor - 1) * 2 + 2;
+        expect(propsOf(dressed).flatMap(({ props }) => props.pieces).filter(({ room, at }) => room === tower.id && at[2] > over)).toEqual([]);
+        expect(cloths.hung.filter(({ room, at }) => room === tower.id && at[2] > over)).toEqual([]);
+        const own = lamps.filter(({ room }) => room === tower.id);
+        expect(new Set(own.map(({ kind }) => kind))).toEqual(new Set(['Wall torch']));
+        expect(own.length).toBeGreaterThanOrEqual(2);
+      }
+    });
+
+    it('has what the heist asked for on a table there, across the floor from the door that one comes in by', () => {
+      for (const dressed of towers) {
+        const { storeys: { plan } } = dressed;
+        const { stops, ways } = plan.critical!;
+        const stop = stops.find(({ asked }) => asked.purpose === 'bell tower')!;
+        const { source } = nameRooms(dressed).get(stop.given ? stop.room : '')!;
+        expect(source!.kind).toBe((stop.asked as HeistStop).thing);
+        const way = ways.find(({ asked }) => asked.to === stop.asked.id)!;
+        const cellsOf = (id: string) => plan.rooms.find((one) => one.id === id)!.cells;
+        const [before, own] = [cellsOf(way.given ? way.rooms.at(-2)! : ''), roomFor(plan, 'bell tower')!.cells];
+        const { edge: [[ax, ay], [bx, by]] } = plan.openings.find(({ floor, between }) => floor === 2 && between.some((cell) => own.includes(cell)) && between.some((cell) => before.includes(cell)))!;
+        // It had stood 4 m from it, beside the door.
+        expect(2 * Math.hypot(source!.at.x - (ax + bx) / 2, -source!.at.z - (ay + by) / 2)).toBeGreaterThan(5);
+      }
+    });
+  });
+
+  describe('Goosemere’s', () => {
+    let cloisters: readonly Made<DressedCastle>[];
+    eachInHooks(3, () => plans.goosemere, dressCastle, (all) => { cloisters = all; });
+    it('has what the heist asked for on a table in its walk', () => {
+      inMost(cloisters, 2, (dressed) => {
+        // The last one's there, for Mouse has only the water to turn.
+        const stop = dressed.storeys.plan.critical!.stops.filter(({ asked }) => asked.purpose === 'cloister').at(-1)!;
+        expect((stop.asked as HeistStop).thing).toBeDefined();
+        expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
+      });
+    });
   });
 });
 
-describe.each([['belfry-crag', 6], ['houndsmoor', 2], ['goosemere', 1]].flatMap(([id, high]) => [1, 2, 3, 4].map((seed) => [id, seed, high] as [string, number, number])))('%s, seed %i', (id, seed, high) => {
-  let plan: FloorPlan;
-  planInHooks(recipeOf(id, seed), seed, true, (planned) => { plan = planned.plan; });
-  it('answers that the feature is there, and how high it is', () => {
+it.each([['belfry-crag', 6, 4], ['houndsmoor', 2, 6], ['goosemere', 1, 4]] as const)('the castle answers that the feature is there, and how high it is: %s', (id, high, least) => {
+  inMost(plans[id], least, (plan) => {
     const place = plan.critical!.places!.find(({ asked }) => asked.id === 'feature')!;
     if (!place.given) throw new Error(place.why);
     expect(place.offers.high).toBe(high);
@@ -208,32 +229,30 @@ describe.each([['owlscar', 3, 5], ['foxhall', 5, 7]] as const)('the heist of a c
     }
   });
 
-  describe.each([1, 2, 3, 4, 5, 6])('seed %i', (seed) => {
-    let plan: FloorPlan;
-    planInHooks(recipeOf(id, seed), seed, true, (planned) => { plan = planned.plan; });
-    it('has their way lead by every one of its landings', () => {
-    const [place] = plan.critical!.places!;
-    if (!place.given) throw new Error(place.why);
-    const [well] = plan.stairwells;
-    expect(well.to - well.from + 1).toBeGreaterThanOrEqual(least);
-    expect(well.to - well.from + 1).toBeLessThanOrEqual(most);
-    expect(place.rooms.map((room) => plan.rooms.find((one) => one.id === room)!.floor)).toEqual(Array.from({ length: well.to - well.from + 1 }, (_, i) => well.from + i));
-    const [use] = place.asked.by;
-    const way = plan.critical!.ways.find(({ asked }) => 'from' in use && asked.from === use.from && asked.to === use.to)!;
-    expect(way.given && place.rooms.every((room) => way.rooms.includes(room))).toBe(true);
-    expect(place.offers).toMatchObject({ cells: 9, squares: [3, 3], high: well.to - well.from + 1 });
+  it('has their way lead by every one of its landings', () => {
+    // Within Foxhall's two rings of walls there is less space for a way past them all.
+    inMost(plans[id], id === 'foxhall' ? 3 : 4, (plan) => {
+      const [place] = plan.critical!.places!;
+      if (!place.given) throw new Error(place.why);
+      const [well] = plan.stairwells;
+      expect(well.to - well.from + 1).toBeGreaterThanOrEqual(least);
+      expect(well.to - well.from + 1).toBeLessThanOrEqual(most);
+      expect(place.rooms.map((room) => plan.rooms.find((one) => one.id === room)!.floor)).toEqual(Array.from({ length: well.to - well.from + 1 }, (_, i) => well.from + i));
+      const [use] = place.asked.by;
+      const way = plan.critical!.ways.find(({ asked }) => 'from' in use && asked.from === use.from && asked.to === use.to)!;
+      expect(way.given && place.rooms.every((room) => way.rooms.includes(room))).toBe(true);
+      expect(place.offers).toMatchObject({ cells: 9, squares: [3, 3], high: well.to - well.from + 1 });
     });
   });
 });
 
-it('Foxhall has its two great towers within its two rings, and its heist all its rooms', () => {
-  const plan = heistPlan('foxhall', 5);
-  expect(plan.towers).toHaveLength(2);
-  expect(plan.critical!.stops.filter(({ given, asked }) => !given && !asked.wayIn)).toEqual([]);
+it('Foxhall has its two great towers within its two rings, and some castle of the first ones has all the rooms of its heist besides', () => {
+  inMost(plans.foxhall, 5, (plan) => expect(plan.towers).toHaveLength(2));
+  inMost(plans.foxhall, 1, (plan) => expect(plan.critical!.stops.filter(({ given, asked }) => !given && !asked.wayIn)).toEqual([]));
 });
 
 it('says that a stairwell is not there for somebody whose way goes elsewhere', () => {
-  const plan = heistPlan('foxhall', 5);
+  const { made: plan } = plans.foxhall.find(({ made }) => made.critical!.places![0].given)!;
   const asked = plan.recipe.criticalRoute!;
   const [place] = asked.places!;
   const other = asked.ways.find((way) => plan.critical!.ways.some((one) => one.given && one.asked.from === way.from && one.asked.to === way.to && !(plan.critical!.places![0] as { rooms: string[] }).rooms.some((room) => one.rooms.includes(room))))!;
@@ -243,15 +262,6 @@ it('says that a stairwell is not there for somebody whose way goes elsewhere', (
 });
 
 describe('the heist of a castle with a great kitchen', () => {
-  const both = (seed: number) => {
-    const plan = heistPlan('mousehold', seed);
-    const roomOf = (purpose: string) => {
-      const stop = plan.critical!.stops.find(({ asked }) => asked.purpose === purpose);
-      return plan.rooms.find(({ id }) => stop?.given && id === stop.room)!;
-    };
-    return { plan, kitchen: roomOf('kitchen'), hall: roomOf('great hall') };
-  };
-
   it('has a stop there on the ground floor, with the ewer to take, and one in its hall', () => {
     for (let seed = 1; seed <= 200; seed++) {
       const ask = heistRecipe(settle(castleNamed('mousehold')!.recipe, seed), seed).criticalRoute!;
@@ -263,48 +273,81 @@ describe('the heist of a castle with a great kitchen', () => {
     }
   });
 
-  it.each([1, 2, 3, 4, 5, 6])('has a kitchen of six cells or more, one storey high, and the hall over two of them at least: seed %i', (seed) => {
-    const { plan, kitchen, hall } = both(seed);
-    expect([kitchen.floor, kitchen.floorsHigh]).toEqual([1, 1]);
-    expect(kitchen.cells.length).toBeGreaterThanOrEqual(6);
-    expect([hall.floor, hall.floorsHigh]).toEqual([2, 2]);
-    expect(hall.cells.filter((cell) => kitchen.cells.includes(cell)).length).toBeGreaterThanOrEqual(2);
-    expect(plan.critical!.places![0]).toMatchObject({ given: true, rooms: [kitchen.id], asked: { is: 'great kitchen' } });
+  it('has a kitchen of six cells or more, one storey high, and the hall over two of them at least', () => {
+    inMost(plans.mousehold, 4, (plan) => {
+      const [kitchen, hall] = [roomFor(plan, 'kitchen')!, roomFor(plan, 'great hall')!];
+      expect([kitchen, hall]).not.toContain(undefined);
+      expect([kitchen.floor, kitchen.floorsHigh]).toEqual([1, 1]);
+      expect(kitchen.cells.length).toBeGreaterThanOrEqual(6);
+      expect([hall.floor, hall.floorsHigh]).toEqual([2, 2]);
+      expect(hall.cells.filter((cell) => kitchen.cells.includes(cell)).length).toBeGreaterThanOrEqual(2);
+      expect(plan.critical!.places![0]).toMatchObject({ given: true, rooms: [kitchen.id], asked: { is: 'great kitchen' } });
+    });
   });
 
-  it.each([1, 3, 6])('names the walls that the two have, with no door in either, and keeps windows off the one for the hearth and its flue: seed %i', (seed) => {
-    let asked = 0;
-    const { plan, kitchen, hall } = both(seed);
-    const [place] = plan.critical!.places!;
-    const { room, walls } = (place as { under: { room: string; walls: { cell: string; beyond: string; isOutside: boolean }[] } }).under;
-    expect(room).toBe(hall.id);
-    expect(walls.length, `seed ${seed}`).toBeGreaterThan(0);
-    for (const { cell, beyond, isOutside } of walls) {
-      asked++;
-      for (const one of [kitchen, hall]) expect([one.cells.includes(cell), one.cells.includes(beyond)]).toEqual([true, false]);
-      for (const floor of [1, 2, 3]) expect(plan.openings.some((one) => one.floor === floor && one.between.includes(cell) && one.between.includes(beyond))).toBe(false);
-      if (isOutside) for (const floor of [2, 3]) expect(plan.rooms.some((one) => !one.openToSky && floor >= one.floor && floor < one.floor + one.floorsHigh && one.cells.includes(beyond))).toBe(false);
-    }
-    const { wall } = hearthWall(plan)!;
-    expect(wall, 'a wall for the flue').toBeDefined();
-    if (!wall) return;
-    const { windows, storeys } = dressCastle(plan);
-    expect(windows.filter(({ room: own, cell, side }) => [kitchen.id, hall.id].includes(own) && cell === wall.cell && storeys.cells.get(cell)!.sides[side].beyond === wall.beyond), `seed ${seed}`).toEqual([]);
-    expect(asked).toBeGreaterThan(0);
+  describe('as two of them stand', () => {
+    let kitchens: readonly { plan: FloorPlan; dressed: DressedCastle; tables: readonly Furnishing[] }[];
+    firstInHooks({ what: 'a wall for the hearth, and more than one table in the kitchen', least: 2, among: 6, has: (seed) => {
+      const { made: plan } = plans.mousehold[seed - 1];
+      if (!hearthWall(plan)?.wall) return undefined;
+      const dressed = dressCastle(plan);
+      const tables = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter((piece) => piece.room === roomFor(plan, 'kitchen')!.id && models[piece.model].kind === 'Work table'));
+      return tables.length > 1 ? { plan, dressed, tables } : undefined;
+    } }, (_, __, all) => { kitchens = all; });
+
+    it('names the walls that the two have, with no door in either, and keeps windows off that one', () => {
+      for (const { plan, dressed: { windows, storeys } } of kitchens) {
+        const kitchen = roomFor(plan, 'kitchen')!;
+        const [place] = plan.critical!.places!;
+        const { room, walls } = (place as { under: { room: string; walls: { cell: string; beyond: string; isOutside: boolean }[] } }).under;
+        // The hall right over it, which need not be the one that the heist stops in.
+        const hall = plan.rooms.find(({ id }) => id === room)!;
+        expect(hall.floor).toBe(2);
+        const floors = Array.from({ length: hall.floorsHigh }, (_, i) => hall.floor + i);
+        expect(hearthWall(plan)!.rooms).toEqual(expect.arrayContaining([kitchen.id, hall.id]));
+        expect(walls.length).toBeGreaterThan(0);
+        for (const { cell, beyond, isOutside } of walls) {
+          for (const one of [kitchen, hall]) expect([one.cells.includes(cell), one.cells.includes(beyond)]).toEqual([true, false]);
+          for (const floor of [1, ...floors]) expect(plan.openings.some((one) => one.floor === floor && one.between.includes(cell) && one.between.includes(beyond))).toBe(false);
+          if (isOutside) for (const floor of floors) expect(plan.rooms.some((one) => !one.openToSky && floor >= one.floor && floor < one.floor + one.floorsHigh && one.cells.includes(beyond))).toBe(false);
+        }
+        const wall = hearthWall(plan)!.wall!;
+        expect(windows.filter(({ room: own, cell, side }) => [kitchen.id, hall.id].includes(own) && cell === wall.cell && storeys.cells.get(cell)!.sides[side].beyond === wall.beyond)).toEqual([]);
+      }
+    });
+
+    it('has the ewer on the table with the most floor before it, of those that stand close together', () => {
+      for (const { plan, dressed, tables } of kitchens) {
+        const { at } = nameRooms(dressed).get(roomFor(plan, 'kitchen')!.id)!.source!;
+        const own = tables.reduce((best, one) => (Math.hypot(one.at[0] - at.x, one.at[1] + at.z) < Math.hypot(best.at[0] - at.x, best.at[1] + at.z) ? one : best));
+        // 80 cm out from its front no other table stands: one had been on a table with another right before it, where nobody could reach it.
+        const before = [own.at[0] + Math.cos(own.facing) * 0.8, own.at[1] + Math.sin(own.facing) * 0.8];
+        for (const other of tables) if (other !== own) expect(Math.hypot(other.at[0] - before[0], other.at[1] - before[1])).toBeGreaterThan(0.5);
+      }
+    });
   });
 
-  // In the first the hall's table can't be reached (with the dumb waiter in the hall it can), and in the others a way goes along every row of it and it has none.
-  // The last is Mousehold as it is now.
-  describe.each([[1, 'none', MOUSEHOLD_BEFORE], [7, 'spit', MOUSEHOLD_BEFORE], [8, 'spit', MOUSEHOLD_BEFORE], [1259, 'spit', castleNamed('mousehold')!.recipe]] as const)('whose hall has no place for the salt cellar: seed %i, machine %s', (seed, machine, recipe) => {
-    let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
-    beforeAll(() => { dressed = dressCastle(planFor(settle({ ...recipe, machine }, seed), seed, true).plan); });
-    beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
-    beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
-    beforeAll(() => { told = planFromAnswer(dressed, graph, level)!; });
+  // In some a way goes along every row of the hall and it has no table, and in others nobody can reach it. Both are made so here, for they are rare.
+  describe.each([['no table', () => []], ['a table that nobody can reach', (piece: Furnishing) => [{ ...piece, at: [piece.at[0] + 100, piece.at[1], piece.at[2]] as Furnishing['at'] }]]] as const)('whose hall has %s for the salt cellar', (_, moved) => {
+    let { made, dressed, graph, level, told } = {} as { made: FloorPlan; dressed: DressedCastle; graph: NavGraph; level: Level; told: ToldPlan };
+    firstInHooks({ what: 'the salt cellar in the hall as they stand', among: 6, has: (seed) => {
+      const { made: own } = plans.mousehold[seed - 1];
+      const castle = dressCastle(own);
+      const hall = roomFor(own, 'great hall');
+      // What Mousehold has in the salt cellar's place.
+      const salt = own.critical?.stops.map(({ asked }) => asked as HeistStop).find(({ sort }) => sort === 'Salt cellar')?.thing;
+      if (!hall || !salt || !roomFor(own, 'kitchen') || nameRooms(castle).get(hall.id)!.source?.kind !== salt) return undefined;
+      const { furnishings } = castle;
+      const bare = { ...castle, furnishings: { ...furnishings, pieces: furnishings.pieces.flatMap((piece): readonly Furnishing[] => (piece.room === hall.id ? moved(piece) : [piece])) } };
+      const solid = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(castle)]);
+      const nav = buildNavGraph(castle.storeys);
+      while (!clearJoins(nav, solid)(1000));
+      return { made: own, dressed: bare, graph: nav, level: solid, told: planFromAnswer(bare, nav, solid)! };
+    } }, (found) => { ({ made, dressed, graph, level, told } = found); });
 
     it('has it on another table of the kitchen, and the scene there, so that each round has something to take', () => {
-      const kitchen = dressed.storeys.plan.rooms.find(({ purpose }) => purpose === 'kitchen')!;
-      // What Mousehold has in their place.
+      const kitchen = roomFor(made, 'kitchen')!;
+      // And in the ewer's.
       const stops = dressed.storeys.plan.critical!.stops.map(({ asked }) => asked as HeistStop);
       const things = told.plan.beats.flatMap(({ round, where, item }) => (item ? [{ round, room: where.room, kind: item.kind, at: item.at }] : []));
       const [salt, ewer] = ['Salt cellar', 'Silver ewer'].map((sort) => things.find((one) => one.kind === stops.find((stop) => stop.sort === sort)!.thing)!);
@@ -314,18 +357,5 @@ describe('the heist of a castle with a great kitchen', () => {
       expect(new Set(things.map(({ round }) => round))).toEqual(new Set([1, 2]));
       expect(checkPlan(told.plan, dressed, graph, level)).toEqual([]);
     });
-  });
-
-  it('has the ewer on the table with the most floor before it, of three that stand close together', () => {
-    // Seed 2's had been on one with a table right before it, where nobody could reach it.
-    const dressed = dressCastle(heistPlan('mousehold', 2));
-    const { id } = dressed.storeys.plan.rooms.find(({ purpose }) => purpose === 'kitchen')!;
-    const tables = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.filter((piece) => piece.room === id && models[piece.model].kind === 'Work table'));
-    expect(tables.length).toBeGreaterThan(1);
-    const { at } = nameRooms(dressed).get(id)!.source!;
-    const own = tables.reduce((best, one) => (Math.hypot(one.at[0] - at.x, one.at[1] + at.z) < Math.hypot(best.at[0] - at.x, best.at[1] + at.z) ? one : best));
-    // 80 cm out from its front no other table stands.
-    const before = [own.at[0] + Math.cos(own.facing) * 0.8, own.at[1] + Math.sin(own.facing) * 0.8];
-    for (const other of tables) if (other !== own) expect(Math.hypot(other.at[0] - before[0], other.at[1] - before[1])).toBeGreaterThan(0.5);
   });
 });

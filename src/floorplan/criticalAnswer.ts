@@ -222,6 +222,25 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     return null;
   }
 
+  /** The high bridges with a cell that one goes straight over, with nothing built under it: there is one for a way that wishes for it. */
+  const highBridges = !asked.ways.some(({ hasBridge }) => hasBridge) ? [] : plan.rooms.filter(({ kind, floor, cells }) => kind === 'bridge' && floor > 1 && cells.some((cell) => {
+    if (octagons.has(cell) || isTaken.has(`${floor - 1} ${cell}`)) return false;
+    const [u, v] = cornerOf(cell);
+    const beyond = new Set(plan.openings.flatMap(({ floor: on, between: [one, other] }) => (on !== floor ? [] : one === cell ? [cornerOf(other).join()] : other === cell ? [cornerOf(one).join()] : [])));
+    return [...beyond].some((one) => { const [a, b] = one.split(',').map(Number); return beyond.has([2 * u - a, 2 * v - b].join()); });
+  }));
+  /** The way that passes the fewest things over one of those, never through any room twice. */
+  function overBridge({ mostRooms }: CriticalWay, from: string, to: string, guarded: ReadonlySet<string>): { rooms: string[]; passed: number } | null {
+    let best: { rooms: string[]; passed: number } | null = null;
+    for (const { id } of highBridges) {
+      const into = graph.way(from, id, new Set([...guarded, to]));
+      const on = into && graph.way(id, to, new Set([...guarded, ...into.rooms.slice(0, -1)]));
+      const passed = into && on ? into.passed + 1 + on.passed : Infinity;
+      if (into && on && passed <= mostRooms && passed < (best?.passed ?? Infinity)) best = { rooms: [...into.rooms, ...on.rooms.slice(1)], passed };
+    }
+    return best;
+  }
+
   /**
    * The shortest way by passages of the kinds it asks for, in that order, through no room twice; and the kinds that it goes
    * without. A passage counts as one thing passed.
@@ -284,8 +303,9 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     // Asked to lead through a crossing, it does, wherever that is no longer than was asked.
     const through = throughCrossing(way, from.id, to.id, guarded);
     // Nor is a way by the passages asked for one that is longer than was asked.
-    const { way: passing, without } = byPassages(way, from.id, to.id, guarded);
-    const first = passing ?? (through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id));
+    const bridge = way.hasBridge && !through ? overBridge(way, from.id, to.id, guarded) : null;
+    const { way: passing, without } = bridge ? { way: null, without: (way.kinds ?? []).map((kind) => ({ kind, why: 'It goes over a high bridge instead.' })) } : byPassages(way, from.id, to.id, guarded);
+    const first = bridge ?? passing ?? (through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id));
     const lacking = without.length ? { without } : {};
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);

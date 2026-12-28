@@ -55,7 +55,7 @@ export function forTheEye(line: string): string {
     .replace(/^((?:Left|Right|Straight on|Back the other way)[^:.]*? to the end), then [^.]*\./, '$1.')
     .replace(/^((?:Left|Right|Straight on|Back the other way), then (?:left|right))[^:.]*: the [^.]*\./, '$1.')
     // Where a way goes, unless it is behind them, where they cannot see it.
-    .replace(/((?:^|\. )(?:The|We) (?!([^:.]+ )?behind us)[^:.]+?), (?:into|onto|out|past) [^.]*\./, '$1.')
+    .replace(/((?:^|\. |^Not the one we tried: )(?:[Tt]he|We) (?!([^:.]+ )?behind us)[^:.]+?), (?:into|onto|out|past) [^.]*\./, '$1.')
     // And then, once they are through.
     .replace(/ Then just inside, [^.]*\./, '')
     .replace(/ The one with [^.]*\.(?: After it, [^.]*\.)?$/, '');

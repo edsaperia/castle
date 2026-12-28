@@ -39,7 +39,7 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -116,6 +116,8 @@ export interface FurnishOptions {
   workRooms: WorkRooms;
   /** What the door leaves of a room take up, standing open. */
   leavesIn(room: string): readonly Footprint[];
+  /** Where somebody is to stand at a lever, by the room. */
+  atLevers?: readonly { room: string; own: Footprint }[];
   /** Rooms furnished by something else, such as the chapel: left alone here. */
   apart?: ReadonlySet<string>;
 }
@@ -147,7 +149,8 @@ const LEVELS = { banner: { width: 0.5, height: 1.05 } };
 const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
 const GREAT_ROOM = 0.2;
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set() }: FurnishOptions): RoomFurnishings {
+  const leavesIn = (room: string) => [...leavesOnly(room), ...atLevers.flatMap((one) => (one.room === room ? [one.own] : []))];
   const { plan } = storeys;
   const only = onlyPurposes(plan);
   const models: Model[] = [];
@@ -187,7 +190,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (!lanes.has(room.id)) lanes.set(room.id, lanesOf(storeys, room));
     const own = blockAt([x, y], facing, { width, from, to });
     const { doorways, necks, between } = lanes.get(room.id)!;
-    return ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
+    return !atLevers.some((lever) => lever.room === room.id && overlaps(lever.own, own)) && ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
   }
 
   const baseOf = (floor: number) => (floor - 1) * FLOOR;

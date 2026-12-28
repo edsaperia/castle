@@ -20,7 +20,7 @@ import { createWalkRecord, hearErrors, reportText, showDiagnostic } from './cast
 import { settle } from './castle/wish';
 import { createWorkshop } from './castle/workshop';
 import type { Gaoler } from './guards/gaoler';
-import { gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
+import { asleepIn, gaolerOf, setGaolerInPlay, setGuardsInPlay } from './guards/live';
 import { houseOf, nameHouse } from './houses';
 import { plantOf } from './materials/housePlants';
 import { stoneOf } from './materials/houseStone';
@@ -169,7 +169,7 @@ const sounds = createWorldSounds(deviceStore, speaker);
 sounds.onVolume((volume) => tavernAir.setVolume(volume));
 hits.onHit((struck, point) => sounds.at(struck === 'stone' ? 'bolt on stone' : 'bolt in a target', point));
 let underfoot: ((x: number, y: number, z: number) => Underfoot) | undefined;
-let [guardEars, gaolerEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
+let [guardEars, gaolerEars, sleeperEars]: (ReturnType<typeof createGuardEars> | undefined)[] = [];
 /** How near the gaoler has to be for his snoring to be listened to, in grid units. */
 const GAOLER_HEARD = 12;
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
@@ -364,7 +364,9 @@ let store: ModelStore | undefined;
 // push its room (#94, #234) until the campaign turns them on itself.
 const crossingsAsked = Number(new URLSearchParams(location.search).get('crossings')) || 0;
 const wetAsked = Number(new URLSearchParams(location.search).get('wet')) || 0;
-let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }) } : asked.recipe;
+/** The same for a house that is asleep by day (`&asleep=by+day`, docs/ASLEEP.md), to look at before a castle is so. */
+const isAsleepAsked = new URLSearchParams(location.search).get('asleep') === 'by day';
+let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }), ...(isAsleepAsked && { asleep: 'by day' as const }) } : asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -600,7 +602,7 @@ async function build(seed: number) {
     // With nothing to be played, what is played with is there to be walked by.
     atRest.open(isHeist || new URLSearchParams(location.search).has('minigame') ? undefined : castle);
     underfoot = underfootIn(castle);
-    [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
+    [guardEars, gaolerEars, sleeperEars] = [castle.plan.seed, castle.plan.seed + 1, castle.plan.seed + 2].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     const machines = machinesInPlay(castle.dressed);
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky), machines));
     // Its clock tells the hour that its sky does.
@@ -819,14 +821,19 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const guards = [...guardsPlay.bodies(), ...heistPlay.asleep];
   // The gaoler's snoring is heard about the dungeon, and all but nothing else of him.
   const gaoler = castle && gaolerOf(castle.dressed)?.body;
-  const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
+  const isNear = (one: { x: number; y: number; z: number }) => Math.hypot(one.x - x, one.y - y, one.z - z) < GAOLER_HEARD;
+  const isNearGaoler = gaoler !== undefined && isNear(gaoler);
+  // And so are the others who are asleep: all of them, if any is near, for each is known by its place among them.
+  const sleepers = castle ? asleepIn(castle.dressed).map(({ own }) => own.body) : [];
+  const isNearSleeper = sleepers.some(isNear);
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler || isNearSleeper, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (machineEars) sounds.hear(machineEars());
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
+  if (sleeperEars && isNearSleeper) sounds.hear(sleeperEars(seconds, sleepers, { x, y, z }));
   if (isInMinigame) {
     const heard = minigames.heard(fox.animal.name);
     sounds.hear([...heard, ...smallSounds({ seconds, animal: fox.animal.name, at: { x, y, z }, vy, standing, heard })]);

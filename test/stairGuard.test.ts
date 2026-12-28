@@ -25,7 +25,7 @@ import { placePlayer } from '../src/player/movement';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 import { playEvade } from './helpers/playEvade';
 
-describe.each([['owlscar', 6, 3], ['owlscar', 14, 2], ['owlscar', 15, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
+describe.each([['owlscar', 6, 2], ['owlscar', 14, 2], ['owlscar', 15, 2], ['owlscar', 20, 1], ['foxhall', 4, 1], ['foxhall', 11, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
   beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);

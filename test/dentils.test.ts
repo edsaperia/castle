@@ -18,6 +18,7 @@ import { createMaterialLibrary } from '../src/materials/library';
 import { DENTILS_IN_PICTURE, dentilRelief } from '../src/materials/dentils';
 import { fireplace } from '../src/props/fires';
 import { each } from './helpers/castleChecks';
+import { expectTime, slownessNow } from './helpers/pace';
 
 const SEEDS = [1, 2, 3, 4];
 const middleOf = ({ from, to }: DentilCourse) => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as const;
@@ -271,6 +272,7 @@ describe('placing the dentils', () => {
   const own = FEATURES.find(({ name }) => name === 'dentils') as { make: (castle: Building) => Dentils };
   const { make } = own;
   let quickest = Infinity;
+  let slowness: number;
   beforeAll(() => {
     // Seed 9 has them on nearly every kind of room.
     own.make = (castle) => {
@@ -280,9 +282,11 @@ describe('placing the dentils', () => {
       return made;
     };
     const plan = firstPlan(DEMO_RECIPE, 9);
+    const before = slownessNow();
     for (let i = 0; i < 3; i++) dressCastle(plan);
+    slowness = (before + slownessNow()) / 2;
   }, 60_000);
   afterAll(() => { own.make = make; });
 
-  it('takes under a fifth of a second of a castle\'s making [timed]', () => expect(quickest).toBeLessThan(200));
+  it('takes under a tenth of a second of a castle\'s making [timed]', () => expectTime('the dentils', 100, quickest, slowness));
 });

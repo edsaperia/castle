@@ -61,6 +61,8 @@ export interface CriticalWay {
   rank: Rank;
   /** Kinds of stretches that it is to have besides walking, in the order they come. Only a wish: what the castle has no passage for is walked. */
   kinds?: readonly PassageKind[];
+  /** Whether it is to lead over a high bridge. Only a wish, and the first that is given up. */
+  hasBridge?: true;
   /** Another way, which shares no room with the first. */
   second?: { climb: Climb; mostRooms: number; rank: Rank };
 }

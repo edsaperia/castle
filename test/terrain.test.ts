@@ -4,6 +4,7 @@ import { pointIndex, positionOf, type Heightfield } from '../src/terrain/heightf
 import { findLakes } from '../src/terrain/lakes';
 import { generateTerrain, type Terrain } from '../src/terrain/terrain';
 import { chooseViewpoint } from '../src/terrain/viewpoint';
+import { expectWithin } from './helpers/pace';
 
 /** A square heightfield with spacing 1, from rows of heights written out as the ground looks from above. */
 function field(rows: number[][]): Heightfield {
@@ -629,10 +630,6 @@ describe('the settings', () => {
 describe('time', () => {
   it.each(SITE_KINDS)('makes a full map in under 3 seconds: %s [timed]', (siteKind) => {
     generateTerrain({ seed: 5, siteKind });
-    const start = performance.now();
-    generateTerrain({ seed: 6, siteKind });
-    const taken = performance.now() - start;
-    console.log(`one full map: ${taken.toFixed(0)} ms`);
-    expect(taken).toBeLessThan(3000);
+    expectWithin(`one full map, ${siteKind}`, 3000, () => generateTerrain({ seed: 6, siteKind }));
   });
 });

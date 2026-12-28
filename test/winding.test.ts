@@ -7,14 +7,14 @@ import { placePlayer, STAND_STILL } from '../src/player/movement';
 import { createWalk } from '../src/player/walk';
 import { exitsOf } from '../src/heist/guide';
 import { windingOf } from '../src/player/winding';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const TICK = 1 / 60;
 const FORWARD = { ...STAND_STILL, forward: 1 };
 
 describe('a spiral stair', () => {
   let castle!: HeistCastle;
-  heistInHooks(101, (made) => { castle = made; });
+  firstHeistInHooks({ what: 'three spiral stairs or more', mayHave: ({ stairs }) => stairs.filter(({ kind }) => kind === 'spiral').length > 2, has: (made) => made }, (made) => { castle = made; });
 
   /** On its steps, half way between two floors, facing along them, up or down, and so far off that. */
   function startOn({ at: [cx, cz], foot }: Spiral, way: 1 | -1, off = 0) {
