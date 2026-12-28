@@ -8,7 +8,7 @@ import { createRng, type Rng } from '../rng';
 import { MOTIONS, type Motion } from '../symmetry/symmetry';
 import { findCrossings } from './crossings';
 import { findWayUnder } from './wayUnder';
-import { isWayThrough, type FloorPlan, type LightWell, type Opening, type Room, type RoomKind, type Route, type Spot, type Stair, type SunkenHall } from './floorPlan';
+import { isWayThrough, type FloorPlan, type LightWell, type Opening, type Room, type RoomKind, type Route, type Spot, type Stair, type SunkenHall, type WetCellar } from './floorPlan';
 
 /** How far down the floor of a sunken hall is: 2 m, ten steps of 20 cm. */
 export const SUNK = 1;
@@ -32,6 +32,10 @@ const LEFT_OF_CHAMBER = 3;
 const LEFT_OF_WAY_ROOM = 4;
 /** And of a court that has a house for one: 100 m². */
 const LEFT_OF_COURT = 9;
+/** Where the mill's water stands: so many cells at the foot of its stair, which begins no further than this from the mill's room, in grid units. */
+const WET = { cells: 2, near: 14 } as const;
+/** The strongroom behind it: a stand, and chests round it. */
+const VAULT = { least: 2, most: 4 } as const;
 /** A sunken hall has at least so many walls to the open, for its high windows. */
 const LIT_WALLS = 2;
 
@@ -69,6 +73,16 @@ export function digUnderground(plan: FloorPlan, { keptRoutes = [] }: DigOptions 
   return plan.recipe.floorsBelow === 0 ? plan : new Digger(plan, new Set(keptRoutes)).dig();
 }
 
+/**
+ * A stair down by a room, with a small cellar at its foot, in a castle that is finished but for that: from the room itself if
+ * a chamber next to it has a corner to spare, or else from as near to it as can be. Nothing over the ground changes besides
+ * that corner. Without space for one the plan is as it was. With `hidesVault` the castle's strongroom is dug behind it, with
+ * no way in but through the cellar, and where there is no space for both there is neither: water that hides nothing is a promise broken.
+ */
+export function digWetCellar(plan: FloorPlan, by: Room, busy: ReadonlySet<string> = new Set(), hidesVault = false): FloorPlan {
+  return new Digger(plan, new Set(plan.routes.map((_, i) => i))).digBy(by, busy, hidesVault);
+}
+
 class Digger {
   private readonly cells: ReadonlyMap<string, PlanCell>;
   private readonly beside = new Map<string, Beside[]>();
@@ -89,6 +103,8 @@ class Digger {
   private sunken: SunkenHall[] = [];
   private wells: LightWell[] = [];
   private dips = new Set<number>();
+  /** The one room that a stair is dug in although it is for something. */
+  private sinksIn: string | undefined;
 
   constructor(private readonly plan: FloorPlan, private readonly kept: ReadonlySet<number>) {
     this.cells = planCellsOf(plan.floors[0].cuts);
@@ -110,6 +126,63 @@ class Digger {
     this.stairs = plan.stairs.slice();
     this.routes = plan.routes.slice();
     this.findOwners();
+  }
+
+  /** Whether a stair down can take two cells of a large room that keeps what it is for: none that is `busy`, none with a door, and what is left hangs together. */
+  private canSinkIn(room: Room, { before, head, foot, after }: Shaft, busy: ReadonlySet<string>): boolean {
+    const left = room.cells.filter((cell) => cell !== head && cell !== foot);
+    return [before, head, foot].every((cell) => room.cells.includes(cell)) && [head, foot].every((cell) => this.isSquare(cell) && !busy.has(cell) && this.waysThrough(1, cell).length === 0)
+      && [head, foot, after].every((cell) => this.isFree(0, cell)) && this.isConnected(left) && left.length >= LEFT_OF_WAY_ROOM
+      && !this.routes.some((route) => route.some(({ floor, cell }) => floor === 1 && (cell === head || cell === foot)));
+  }
+
+  digBy(by: Room, busy: ReadonlySet<string>, hidesVault: boolean): FloorPlan {
+    this.motions = MOTIONS.none;
+    const own = new Set(by.cells);
+    const far = (cell: string) => Math.min(...by.cells.map((one) => Math.hypot(this.cells.get(one)!.centre[0] - this.cells.get(cell)!.centre[0], this.cells.get(one)!.centre[1] - this.cells.get(cell)!.centre[1])));
+    // In the room itself first, then beside it.
+    const inside = by.cells.flatMap((head) => this.beside.get(head)!.flatMap(({ id: before }) => {
+      const foot = this.onFrom(before, head);
+      const after = foot && this.onFrom(head, foot);
+      const shaft = foot && after ? { before, head, foot, after } : undefined;
+      return shaft && this.canSinkIn(by, shaft, busy) ? [shaft] : [];
+    }));
+    const beside = this.shaftsFrom(1).filter(({ before, head }) => far(before) < WET.near && this.in(1, head)!.cells.length > 2).sort((a, b) => Number(own.has(b.before)) - Number(own.has(a.before)) || far(a.before) - far(b.before));
+    const shafts = [...inside, ...beside];
+    this.sinksIn = by.id;
+    for (const shaft of shafts) {
+      const taken = [shaft.head, shaft.foot];
+      // With a vault behind it the cellar goes on in the line of the stair, for its door to be what one coming down looks at.
+      const on = hidesVault ? this.onFrom(shaft.foot, shaft.after) : undefined;
+      const cells = this.grow(on !== undefined && this.isFree(0, on) ? [shaft.after, on] : shaft.after, WET.cells, (cell) => !taken.includes(cell) && this.isFree(0, cell));
+      if (cells.length < WET.cells) continue;
+      const vault = hidesVault ? this.vaultBehind(shaft, cells) : undefined;
+      if (hidesVault && !vault) continue;
+      const rooms: DugRoom[] = [{ kind: 'cellar', cells }, ...(vault ? [{ kind: 'storeRoom' as const, cells: vault.cells }] : [])];
+      if (!this.forImages((image) => this.put({ floor: 0, shafts: [shaft], rooms, doors: vault ? [vault.door] : [] }, image))) continue;
+      const strong = vault && this.in(0, vault.door[1])!;
+      const { underground } = this.plan;
+      const wetCellar: WetCellar = { stair: this.in(0, shaft.foot)!.id, room: this.in(0, shaft.after)!.id, from: shaft.before, edge: this.edgeOf(shaft.head, shaft.foot) };
+      return { ...this.plan, wetCellar, ...(strong && { strongroom: { room: strong.id, floor: 0, before: wetCellar.room, between: [vault.door[1], vault.door[0]] as [string, string], edge: this.edgeOf(...vault.door) } }),
+        rooms: strong ? this.rooms.map((room): Room => (room === strong ? { ...room, purpose: 'strongroom' } : room)) : this.rooms, openings: this.openings, stairs: this.stairs, routes: this.routes, underground: { sunkenHalls: [], lightWells: [], dips: [], wayUnder: null, ...underground, lowest: Math.min(0, underground?.lowest ?? 0) } };
+    }
+    return this.plan;
+  }
+
+  /** Where a small room can lie behind a wet cellar: its cells, and the door to it from the cellar. As far from the stair as can be, and its door first where one coming down looks straight at it. */
+  private vaultBehind({ head, foot, after }: Shaft, wet: readonly string[]): { cells: string[]; door: [string, string] } | undefined {
+    const taken = new Set([head, foot, ...wet]);
+    const isFree = (cell: string) => !taken.has(cell) && this.isFree(0, cell);
+    // On in the line of the stair, through the cellar and out of it.
+    let [last, ahead]: [string, string | undefined] = [after, this.onFrom(foot, after)];
+    while (ahead !== undefined && wet.includes(ahead)) [last, ahead] = [ahead, this.onFrom(last, ahead)];
+    const far = (cell: string) => Math.hypot(this.cells.get(cell)!.centre[0] - this.cells.get(foot)!.centre[0], this.cells.get(cell)!.centre[1] - this.cells.get(foot)!.centre[1]);
+    const doors = wet.flatMap((cell) => this.beside.get(cell)!.filter(({ id }) => isFree(id)).map(({ id }): [string, string] => [cell, id])).sort(([, a], [, b]) => Number(b === ahead) - Number(a === ahead) || far(b) - far(a));
+    for (const door of doors) {
+      const cells = this.grow(door[1], VAULT.most, isFree);
+      if (cells.length >= VAULT.least) return { cells, door };
+    }
+    return undefined;
   }
 
   dig(): FloorPlan {
@@ -246,6 +319,8 @@ class Digger {
   /** Whether a stair down could start here. On the ground floor it takes a corner of a chamber, or the whole of a small one, or for a route a stretch of its corridor. */
   private canSink(upper: number, { before, head, foot, after }: Shaft, isRoute = false): boolean {
     const [from, own] = [this.in(upper, before), this.in(upper, head)];
+    // Looked at already (`canSinkIn`).
+    if (own && own.id === this.sinksIn) return true;
     if (!from || !this.isSquare(head) || !this.isSquare(foot) || ![head, foot, after].every((cell) => this.isFree(upper - 1, cell))) return false;
     if (upper < 1) return ['corridor', 'cellar', 'crypt'].includes(from.kind) && from.connection === null && [head, foot].every((cell) => this.isFree(upper, cell));
     if (!own || own.floorsHigh > 1 || own.place !== null || own.purpose !== undefined) return false;

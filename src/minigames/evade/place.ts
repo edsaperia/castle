@@ -18,7 +18,9 @@ import { lengthOf, lookOf, poseAt, type GuardRound, type Spot } from './round';
 import { isClearIn } from './sight';
 
 /** A way through a room: the room, and the middles of the doorways in and out of it, in plan. */
-export interface Through { readonly room: string; readonly from: Point; readonly to: Point }
+export interface Through { readonly room: string; readonly from: Point; readonly to: Point; /** For a way that goes no further than something to be taken there: `to` is where one stands for it. */ readonly prize?: Prize }
+/** Something to be taken, by name, that a guard is by: the scene is over once it is within reach. */
+export interface Prize extends Spot { readonly words: string; readonly reach: number }
 
 export interface Watch {
   readonly round: Round;
@@ -47,8 +49,22 @@ export interface Watch {
   /** Seconds a way past takes, whenever it is begun, on the whole; and seconds for the same walk with nobody there. */
   readonly takes: number;
   readonly walk: number;
+  /** It is on the steps up to a landing and on from it (`landing.ts`): its places are at many heights. */
+  readonly isOnStair?: true;
   /** One who is there for his dinner: he waits for it, or has it, and then hears nobody walk or run for his own noise. */
   readonly dinner?: 'hungry' | 'fed';
+  /** One who looks after a fountain: it runs, or it is dry, and then he has no ear for anything else. */
+  readonly fountain?: 'running' | 'dry';
+  /** What it is for, where that is not the way out. */
+  readonly prize?: Prize;
+}
+/** Whether he has his mind on something, and his back to whoever comes by. */
+export const isTurned = ({ dinner, fountain }: Pick<Watch, 'dinner' | 'fountain'>): boolean => dinner === 'fed' || fountain === 'dry';
+
+/** The level way from one place to another, of length 1. */
+function towards(a: Spot, b: Spot): { x: number; z: number } {
+  const far = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  return { x: (b.x - a.x) / far, z: (b.z - a.z) / far };
 }
 
 /** How far apart the places looked at are, and the furthest two that are next to each other. */
@@ -58,6 +74,8 @@ const NEXT = APART * 1.5;
 const MOMENT = 0.36;
 /** So far outside the room is looked at, for ways to wait in and the ways in and out. */
 const AROUND = metres(5);
+/** Below this is what one is worth that is no trouble to pass. */
+const EASY = -100;
 /** Guards walk lines between these lengths. */
 const LINES = [metres(5), metres(16)] as const;
 /** Nobody waits nearer to a guard's line than this. */
@@ -67,14 +85,20 @@ const NEAR_IN = metres(4);
 /** So many rounds are tried in a room, and out of so many that will do the best is taken. */
 const TRIES = 60;
 const ENOUGH = 3;
+/** By something to be taken more are looked at, for the walk to it is short and few rounds watch it well. */
+const ENOUGH_BY_PRIZE = 8;
 /** Somebody is noticed once a guard is so sure of them, on a walk reckoned a step at a time: rather more than it takes. */
 const NOTICED = tuningOf(1).suspicious * 1.4;
 /** So much is asked of the stone between two stops: under a millisecond of a computer's. */
 const ASKS = 100;
 /** Of the moments to walk straight through at, at least this share are noticed: else there is little to get past. */
 const WATCHED = 0.35;
+/** By something to be taken it is rather more, for the walk to it is short: at 0.35 he was seen to notice one walk in eight, and at 0.4 three or more. */
+const WATCHED_BY_PRIZE = 0.38;
 /** Of a round, some guard is in sight from the start for this share at least, to be learnt. */
 const SHOWN = 0.5;
+/** On a stair it is less, for there one waits under his feet, and it is his coming back that is learnt. */
+const SHOWN_ON_STAIR = 0.3;
 /** Nobody waits longer than this for a way past, on the whole. */
 const LONGEST_WAIT = 22;
 
@@ -90,7 +114,7 @@ const THROUGH = metres(0.7);
 /** The rooms it suits. */
 const KINDS: ReadonlySet<Room['kind']> = new Set(['corridor', 'greatHall', 'courtyard', 'gateHall', 'chamber', 'destinationRoom']);
 
-interface Ground {
+export interface Ground {
   readonly spots: readonly Spot[];
   readonly next: readonly (readonly { to: number; far: number }[])[];
   readonly inside: readonly boolean[];
@@ -231,20 +255,30 @@ function together(rounds: readonly GuardRound[]): GuardRound[] | undefined {
  * milliseconds for a page that has pictures to draw meanwhile. With `asked`, for one guard whose round is one of those, who
  * has something to do there; else his round is any that crosses the way.
  */
-export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to }: Through, howLit: HowLit = ALL_LIT, asked?: readonly GuardRound[]): Generator<void, Watch | undefined> {
+export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to, prize }: Through, howLit: HowLit = ALL_LIT, asked?: readonly GuardRound[]): Generator<void, Watch | undefined> {
   const room = storeys.plan.rooms.find((one) => one.id === id);
-  if (!level.cast || !room || !KINDS.has(room.kind)) return undefined;
-  const rng = createRng((seed * 6113 + round * 7919) ^ 0x6a4d);
-  const own = WATCHING[round];
+  // One that is asked for by its guard's own round is in whatever room he is in.
+  if (!level.cast || !room || !asked && !KINDS.has(room.kind)) return undefined;
   // The same whatever the round is and however hard.
   const ground = yield* measuredFact(storeys, level, id, `past the guards ${from} ${to}`, () => groundOf(storeys, level, room, [from, to]));
-  const { spots, next, inside } = ground;
+  const { spots } = ground;
   const nearest = ([x, y]: Point) => spots.reduce((best, spot, i) => (Math.hypot(spot.x - x, spot.z + y) < Math.hypot(spots[best].x - x, spots[best].z + y) ? i : best), 0);
   if (spots.length < 12) return undefined;
   const [entry, exit] = [nearest(from), nearest(to)];
   for (const [i, [x, y]] of [[entry, from], [exit, to]] as const) if (Math.hypot(spots[i].x - x, spots[i].z + y) > metres(0.8)) return undefined;
-  const out = outOf(storeys, room, to);
+  const out = prize ? towards(spots[exit], prize) : outOf(storeys, room, to);
   yield;
+  return yield* watchOn(level, round, seed, id, { ground, entry, exit, out, ...(prize && { prize }) }, howLit, asked);
+}
+
+/** Where a scene is looked for: places joined to each other, the way in and out among them, and the level way that the way out goes on by. */
+export interface Setting { readonly ground: Ground; readonly entry: number; readonly exit: number; readonly out: Watch['out']; /** On a stair nobody looks at the way out from a room's length off: it is looked at from where one begins. */ readonly isOnStair?: true; readonly prize?: Prize }
+
+/** The same in places that are found already, as on the steps to a landing and from it (`landing.ts`). */
+export function* watchOn(level: Level, round: Round, seed: number, id: string, { ground, entry, exit, out, isOnStair, prize }: Setting, howLit: HowLit, asked?: readonly GuardRound[]): Generator<void, Watch | undefined> {
+  const { spots, next, inside } = ground;
+  const own = WATCHING[round];
+  const rng = createRng((seed * 6113 + round * 7919) ^ 0x6a4d);
   const [fromIn, toOut] = [awayFrom(ground, entry), awayFrom(ground, exit)];
   const straight = fromIn[exit];
   if (straight === Infinity || straight < metres(5)) return undefined;
@@ -254,7 +288,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
   const isClear = isClearIn(level);
   const found: { watch: Watch; worth: number }[] = [];
   for (const one of asked ?? []) {
-    if (found.length >= ENOUGH) break;
+    if (found.filter(({ worth }) => worth > EASY).length >= (prize ? ENOUGH_BY_PRIZE : ENOUGH)) break;
     yield;
     const [p, q] = one.posts;
     if (![p, q].every((post) => fits(level, post)) || !isWalkable(level, p, q)) continue;
@@ -284,8 +318,8 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     return isClear(eye, { x: at.x + (dx / far) * metres(1.8), y: eye.y + metres(0.3), z: at.z + (dz / far) * metres(1.8) });
   }
 
-  function* wayPast(asked: Pick<Watch, 'round' | 'seed' | 'room' | 'guards'>): Generator<void, { watch: Watch; worth: number } | undefined> {
-    const { guards } = asked;
+  function* wayPast(its: Pick<Watch, 'round' | 'seed' | 'room' | 'guards'>): Generator<void, { watch: Watch; worth: number } | undefined> {
+    const { guards } = its;
     const period = lengthOf(guards[0]);
     const moments = Math.round(period / MOMENT);
     const tuning = tuningOf(round);
@@ -366,7 +400,7 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       const worth = shown / moments + room;
       if (worth > best) [start, best, most] = [i, worth, shown];
     }
-    if (start === undefined || most < SHOWN * moments) return undefined;
+    if (start === undefined || most < (isOnStair ? SHOWN_ON_STAIR : SHOWN) * moments) return undefined;
 
     const beat = period / moments;
     // Unseen for a margin before and after each moment.
@@ -396,6 +430,8 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       if (asks > ASKS) { asks = 0; yield; }
       let [when, sure] = [m, 0];
       for (let k = 1; k < direct.length; k++) {
+        // It is over once what they came for is within reach.
+        if (prize && Math.hypot(spots[direct[k - 1]].x - prize.x, spots[direct[k - 1]].z - prize.z) <= prize.reach) break;
         const far = Math.hypot(spots[direct[k]].x - spots[direct[k - 1]].x, spots[direct[k]].z - spots[direct[k - 1]].z);
         const takes = far / WALK_SPEED;
         when += takes / beat;
@@ -403,7 +439,9 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       }
       isCaught[m] = sure > NOTICED;
     }
-    if (isCaught.filter(Boolean).length < WATCHED * moments) return undefined;
+    // One whose rounds are asked for has a story, and is there for that where there is none better: whoever looks where they go is past him.
+    const isEasy = isCaught.filter(Boolean).length < (prize ? WATCHED_BY_PRIZE : WATCHED) * moments;
+    if (isEasy && (!asked || isOnStair)) return undefined;
 
     const steps = next.map((list) => list.map(({ to, far }) => ({ to, takes: Math.max(1, Math.ceil(far / (WALK_SPEED * EVADE.strolls * beat) - 0.02)) })));
     /** Whether a step between two places is unseen all along: at the first for its first half, and at the other from there on. */
@@ -495,11 +533,25 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
     interface Opens { m: number; glance: Watch['glance'] }
     let opens: Opens | undefined;
     let alone: Opens | undefined;
+    let soonest = Infinity;
     for (const isTurning of [false, true]) for (let m = 0; m < moments && !opens; m++) {
-      if (Array.from({ length: waits + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
+      if (!isEasy && Array.from({ length: (isOnStair ? 2 : waits) + 1 }, (_, k) => isCaught[(m + looks + k) % moments]).includes(false)) continue;
       // For a look that is chosen for what it shows, a moment more to either side as well.
-      const isSure = isCaught[(m + looks - 1 + moments) % moments] && isCaught[(m + looks + waits + 1) % moments];
+      const isSure = isEasy || isCaught[(m + looks - 1 + moments) % moments] && isCaught[(m + looks + waits + 1) % moments];
       const about = [0, 0.25, 0.5, 0.75, 1].flatMap((k) => guards.map((guard) => poseAt(guard, m * beat + k * EVADE.looksFor)));
+      if (isOnStair) {
+        // From where one begins, up at his landing, for there is only one way on from it: as nearly as he comes in to it as there is a moment. Then there is less to wait for at first, and more to see.
+        const eye = { x: spots[start].x, y: spots[start].y + metres(1.9), z: spots[start].z };
+        const [landing] = guards[0].posts;
+        const last = about.at(-1)!;
+        const hasGuard = isClear(eye, { x: last.x, y: last.y + tuning.eyeHeight, z: last.z });
+        /** How long from the end of the look until he is there: the moment nearest to that. */
+        const isThere = (pose: { x: number; z: number }) => Math.hypot(pose.x - landing.x, pose.z - landing.z) < metres(0.3);
+        let until = 0;
+        while (until < moments && !isThere(poseAt(guards[0], ((m + looks + until) % moments) * beat))) until++;
+        if (until < soonest) [soonest, alone] = [until, { m, glance: { ...eye, yaw: yawTowards(eye, landing), ...(hasGuard && { hasGuard }) } }];
+        continue;
+      }
       for (const { eye, isIn, isPlain } of views) {
         // From a doorway into it only to turn from him to the way out.
         if (!isIn && !isTurning) continue;
@@ -525,15 +577,16 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
       way.push({ ...spots[here], at: time * beat });
     }
     // And on through the doorway.
-    way.push({ x: spots[exit].x + out.x * THROUGH, y: spots[exit].y, z: spots[exit].z + out.z * THROUGH, at: way.at(-1)!.at + THROUGH / (WALK_SPEED * EVADE.strolls) });
+    if (!prize) way.push({ x: spots[exit].x + out.x * THROUGH, y: spots[exit].y, z: spots[exit].z + out.z * THROUGH, at: way.at(-1)!.at + THROUGH / (WALK_SPEED * EVADE.strolls) });
     // One is the better for places to wait on the way, and for a way that is not all waiting.
     const onTheWay = hides.filter((i) => inside[i] && fromIn[i] > metres(2)).length;
     return {
       watch: {
-        ...asked, period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
-        places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk,
+        ...its, ...(isOnStair && { isOnStair }), period, start: spots[start], exit: spots[exit], out, hides: [spots[start], ...hides.map((i) => spots[i])], glance: opens.glance, begins: opens.m * beat,
+        places: spots.filter((_, i) => fromIn[i] < Infinity), way, straight: direct.map((i) => spots[i]), takes, walk, ...(prize && { prize }),
       },
-      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4,
+      // By something to be taken, the one that watches the way to it most.
+      worth: Math.min(6, onTheWay) - Math.abs(takes - walk - 7) / 4 + (prize ? (8 * isCaught.filter(Boolean).length) / moments : 0) + (isEasy ? 2 * EASY : 0),
     };
   }
 }

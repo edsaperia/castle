@@ -20,7 +20,10 @@ import { flatGround } from './helpers/castleChecks';
 describe('the minigames in a heist', () => {
   let [dressed, level, graph, names, told, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Map<string, NamedRoom>, Plan, Plan];
   beforeAll(() => {
-    dressed = dressCastle(planFor(settle({}, 21), 21, true).plan);
+    // A castle with a room for a minigame in each of its rounds. Seed 21 was one until the vaults started on the rims of
+    // their columns' capitals (#303): with the vault fuller round the columns of the room its round 2 had for the shot,
+    // the shot finds no marks there that are in plain sight and clear of the stone.
+    dressed = dressCastle(planFor(settle({}, 31), 31, true).plan);
     level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));

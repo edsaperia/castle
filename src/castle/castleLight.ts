@@ -14,6 +14,7 @@ import type { Sky } from '../sky/sky';
 import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_UNIFORMS, carriedBy, carriedFlicker, USUAL_LIGHT, type CarriedUniforms, type HeldLight } from './carriedLight';
 import type { RoomLamp } from './daylight';
 import type { Snuffed } from './snuffed';
+import { ON_STONE, SNOW_PARS, snowOn, snowUnder, type SnowUniforms } from './snow';
 import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
@@ -50,8 +51,9 @@ export const CARVED_STONE_RELIEF = 0.25;
 const [GOES_OUT, OUT] = [0.3, 1e-6];
 
 export interface CastleLight {
-  readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
-  setSky(sky: Sky): void;
+  readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms & SnowUniforms;
+  /** `isAsleepByDay`: whoever lives there sleeps by day, and by day it is light indoors (docs/ASLEEP.md). */
+  setSky(sky: Sky, isAsleepByDay?: boolean): void;
   /** The candlelit halls have as many lamps as the open has. */
   setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>, snuffed?: Snuffed, candlelit?: ReadonlySet<string | null>): void;
   setSunThroughGlass(map: THREE.Texture | null): void;
@@ -97,6 +99,8 @@ export function createCastleLight(): CastleLight {
     /** The level way to the bright side of the sky, as long as that counts for. In the drawing's coordinates. */
     brightWay: { value: new THREE.Vector3() },
     seconds: { value: 0 },
+    snowLies: { value: 0 },
+    snowRock: { value: 1e4 },
     carriedAt: { value: new THREE.Vector3() },
     carriedAhead: { value: new THREE.Vector3(0, 0, -1) },
     carriedColour: { value: new THREE.Color() },
@@ -116,7 +120,7 @@ export function createCastleLight(): CastleLight {
     let isOver = true;
     for (const [{ room, light: [x, y], strength }, i] of lamps) {
       // Never quite nothing, which would be the end of the room's list.
-      const goal = snuffed.has(room, x, y) ? OUT : strength;
+      const goal = Math.max(OUT, strength * snuffed.shareOf(room, x, y));
       if (data[i] === goal) continue;
       data[i] = goal > data[i] ? Math.min(goal, data[i] + strength * step) : Math.max(goal, data[i] - strength * step);
       if (Math.abs(data[i] - goal) < 1e-4) data[i] = goal; else isOver = false;
@@ -126,10 +130,11 @@ export function createCastleLight(): CastleLight {
   }
   return {
     uniforms,
-    setSky(sky) {
+    setSky(sky, isAsleepByDay = false) {
       uniforms.throughGlass.value = LET_THROUGH * eyesUsedTo(sky);
-      uniforms.skyIndoors.value = eyesUsedTo(sky);
+      uniforms.skyIndoors.value = eyesUsedTo(sky) * dayIndoors(sky, isAsleepByDay);
       uniforms.stoneOutdoors.value = stoneUnder(sky);
+      uniforms.snowLies.value = snowUnder(sky);
       const { x, y } = sky.direct.direction;
       const { clear, cloud } = FROM_BRIGHT_SIDE;
       uniforms.brightWay.value.set(x, 0, -y).setLength(cloud + (clear - cloud) * sky.sun.visibility);
@@ -225,8 +230,8 @@ const FOG = `
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor * FOG_SHARE);
   #endif`;
 
-/** Lights a material by each corner's own numbers, as `MeshData.light` has them. */
-export function lightByCorner<T extends THREE.Material>(material: T, { uniforms }: CastleLight): T {
+/** Lights a material by each corner's own numbers, as `MeshData.light` has them. Snow lies on it in the open, if it is not water. */
+export function lightByCorner<T extends THREE.Material>(material: T, { uniforms }: CastleLight, isSnowedOn = true): T {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -240,11 +245,12 @@ export function lightByCorner<T extends THREE.Material>(material: T, { uniforms 
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vCornerLight;')
-      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}${isSnowedOn ? SNOW_PARS : ''}`)
+      .replace('#include <lights_lambert_fragment>', `${isSnowedOn ? snowOn(ON_STONE) : ''}\n#include <lights_lambert_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lightCorner('int(vCornerLight.r * 255.0 + 0.5) + 256 * int(vCornerLight.g * 255.0 + 0.5)', 'vCornerLight.b', 'vCornerLight.a')}`)
       .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', `(vCornerLight.r + vCornerLight.g > 0.0 ? ${INDOOR_FOG} : 1.0)`));
   };
-  material.customProgramCacheKey = () => 'light by corner';
+  material.customProgramCacheKey = () => `light by corner${isSnowedOn ? '' : ', with no snow'}`;
   return material;
 }
 
@@ -297,8 +303,16 @@ export function lightInRoom(prop: THREE.Object3D, { uniforms }: CastleLight, roo
   });
 }
 
+/**
+ * How much more of the day comes in by the windows of a castle whose house sleeps by day (Ed's choice X218, #429): so that
+ * from a doorway one knows at once that a room with its curtains drawn is dark, and the rest is day. All other castles are
+ * dim by day as by night.
+ */
+export const DAY_INDOORS = 2.6;
+const dayIndoors = (sky: Pick<Sky, 'direct'>, isAsleepByDay: boolean): number => (isAsleepByDay && sky.direct.source === 'sun' ? DAY_INDOORS : 1);
+
 /** The stained glass from inside: as bright as the sky behind it, and the sun or moon if it shines through. */
-export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMaterial; outside: THREE.ShaderMaterial; setSky(sky: Sky, sunWay: THREE.Vector3): void } {
+export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMaterial; outside: THREE.ShaderMaterial; setSky(sky: Sky, sunWay: THREE.Vector3, isAsleepByDay?: boolean): void } {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     skyGlow: { value: new THREE.Color() }, sunGlow: { value: new THREE.Color() }, sunWay: { value: new THREE.Vector3() },
     lampGlow: { value: new THREE.Color() }, sheen: { value: new THREE.Color() },
@@ -340,9 +354,10 @@ export function glassMaterials(sheet: THREE.Texture): { inside: THREE.ShaderMate
     inside: make('gl_FragColor = vec4(glass * (skyGlow + sunGlow * smoothstep(0.0, 0.35, -dot(out3, sunWay))), 1.0);', String(INDOOR_FOG)),
     // From outside the glass is dark by day, with the sky faintly in it, and by night the candles show through.
     outside: make('gl_FragColor = vec4(glass * (lampGlow + skyGlow * 0.06 * skyShare) + sheen * skyShare, 1.0);', '1.0'),
-    setSky(sky, sunWay) {
+    setSky(sky, sunWay, isAsleepByDay = false) {
       const eyes = eyesUsedTo(sky);
-      uniforms.skyGlow.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.42 * eyes);
+      const day = Math.sqrt(dayIndoors(sky, isAsleepByDay));
+      uniforms.skyGlow.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.42 * eyes * day);
       uniforms.sunGlow.value.setHex(sky.direct.colour).multiplyScalar(sky.direct.strength * 0.4 * eyes);
       uniforms.sunWay.value.copy(sunWay);
       uniforms.sheen.value.setHex(sky.ambient.sky).multiplyScalar(sky.ambient.strength * 0.035 * stoneUnder(sky));

@@ -4,11 +4,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
-import { createFollowCamera, freeShare } from '../src/player/followCamera';
+import { createFollowCamera, FOLLOW, freeShare } from '../src/player/followCamera';
 import type { Level } from '../src/player/level';
+import { EYE_HEIGHT } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { View } from '../src/player/walk';
-import { spiralsOf, walkSpiral } from './helpers/spiralWalk';
+import { piecesOf, withPieces } from '../src/castle/pieceLevel';
+import { isInPicture, spiralsOf, walkSpiral } from './helpers/spiralWalk';
 
 describe('the camera on the spiral stairs of castle 102', () => {
   let [dressed, level] = [] as unknown as [DressedCastle, Level];
@@ -62,5 +64,25 @@ describe('the camera on the spiral stairs of castle 102', () => {
     expect(drawn).toBeGreaterThan(0.85);
     // Never so far down as to see nothing else.
     for (const { seen } of all) expect(seen.pitch).toBeGreaterThan(-0.63);
+  });
+
+  // Strangers saw "mostly a picture of brick, and no telling which way one faces" (#353, #366).
+  it.each([['up', false], ['down', true]] as const)('stands across the well as one goes %s, with the whole animal and the steps before it, and swings round no faster than one can follow', (_, isDown) => {
+    const known = withPieces(level, piecesOf(dressed));
+    let turns = 0;
+    const all = spiralsOf(dressed.storeys).slice(0, 8).flatMap((stair) => {
+      // On the steps themselves, and not on the floor under the first of them.
+      const own = walkSpiral(known, stair, isDown, createFollowCamera(known)).filter(({ eye }) => eye.y - EYE_HEIGHT > stair.base + 0.2 && eye.y - EYE_HEIGHT < stair.base + 1.8).slice(20);
+      const round = own.map(({ eye, seen }) => Math.atan2(Math.sin(seen.yaw - eye.yaw), Math.cos(seen.yaw - eye.yaw)));
+      for (let k = 1; k < own.length; k++) if (Math.abs(round[k] - round[k - 1]) > FOLLOW.swings.fastest / 60 + 1e-6) turns++;
+      return own;
+    });
+    const share = (is: (one: (typeof all)[number]) => boolean) => all.filter(is).length / all.length;
+    expect(all.length).toBeGreaterThan(300);
+    expect(turns).toBe(0);
+    // Two metres off, drawn whole, with its head and its middle in the picture.
+    expect(share(({ seen }) => seen.distance > 0.85 && (seen.body ?? 1) > 0.95)).toBeGreaterThan(0.95);
+    expect(share(({ eye, seen }) => [0.1, -0.35].every((over) => isInPicture(seen, [eye.x, eye.y + over, eye.z])))).toBeGreaterThan(0.95);
+    expect(share(({ shows }) => shows >= 0.25)).toBeGreaterThan(0.95);
   });
 });

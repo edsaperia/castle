@@ -2,7 +2,7 @@
 //   node test/browser/heistSite.ts [folder for pictures, or -]
 // The bare address opens on the campaign's map, and the game is a press away; New castle, a refresh, Try a cut, Copy debug info, the pages'
 // links and Update now all stay in the heist; and each site keeps, opens and updates its own with no connection, whatever
-// the other does. It takes some three minutes without a graphics card, so CI does not run it. It needs a global Playwright, as `offline.ts`.
+// the other does. It takes some three minutes without a graphics card, so GitHub runs it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -86,7 +86,8 @@ try {
   assert.deepEqual(asked.filter((path) => !path.startsWith('/heist/')), []);
   step(`all ${asked.length} files it asked for are its own`);
   const session = await context.newCDPSession(page);
-  assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors, []);
+  // But that a private window, which is what a check has, cannot install anything.
+  assert.deepEqual((await session.send('Page.getInstallabilityErrors')).installabilityErrors.filter(({ errorId }: { errorId: string }) => errorId !== 'in-incognito'), []);
   step('Chrome finds nothing against putting it on the home screen');
 
   await page.goto(`${origin}/castle/?seed=12&floors=2&paths=1&rooms=1`);

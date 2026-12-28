@@ -43,7 +43,7 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
   };
 
   /** What tells whether a room suits. */
-  const measured = plan.rooms.filter((room) => storeys.dropOf(room) === 0 || room.purpose !== undefined).filter(({ kind, openToSky, purpose }) => (kind === 'chamber' && !openToSky) || purpose === 'kitchen' || purpose === 'stables' || purpose === 'store room').map((room) => {
+  const measured = plan.rooms.filter((room) => storeys.dropOf(room) === 0 || room.purpose !== undefined).filter(({ kind, openToSky, purpose }) => (kind === 'chamber' && !openToSky && purpose !== 'strongroom') || purpose === 'kitchen' || purpose === 'stables' || purpose === 'store room').map((room) => {
     let [area, isByCourt] = [0, false];
     const walls: OpenWall[] = [];
     for (const id of room.cells) {
@@ -84,8 +84,10 @@ export function chooseWorkRooms({ storeys, hasWindow }: WorkRoomOptions): WorkRo
     return found?.one;
   }
 
-  // The kitchen is as near a great hall as can be, on its floor.
-  const halls = plan.rooms.filter(({ kind }) => kind === 'greatHall').map((hall) => ({ floor: hall.floor, at: middleOf(hall) }));
+  // The kitchen is as near a great hall as can be, on its floor: one of the castle's own, or where it has none, as a heist's
+  // castle of grand rooms has not (#213), the hall that the heist asked for.
+  const own = plan.rooms.filter(({ kind }) => kind === 'greatHall');
+  const halls = (own.length ? own : plan.rooms.filter(({ purpose }) => purpose === 'great hall')).map((hall) => ({ floor: hall.floor, at: middleOf(hall) }));
   const toHall = ({ room, at }: Measured) => Math.min(Infinity, ...halls.filter(({ floor }) => floor === room.floor).map((hall) => distance(hall.at, at)));
   const kitchen = choose('kitchen', (one) => one.area > SMALLEST.kitchen && one.area < LARGEST && one.walls.length >= 2 && toHall(one) < Infinity,
     (one) => toHall(one) - (one.isByHall ? WORTH.hall : 0) - (one.hasWayOut ? WORTH.way : one.isByCourt ? WORTH.court : 0));

@@ -60,11 +60,10 @@ export function dresser({ width, depth, height, design, timber }: Order): Joiner
     const across = width > 1.2 ? 2 : 1;
     drawers(work, timber, { x: 0, width: width - 0.07, from: 0.13, to: 0.62, count: 2, front: body });
     for (let k = 0; k < across; k++) drawers(work, timber, { x: ((k + 0.5) / across - 0.5) * (width - 0.07), width: (width - 0.07) / across, from: 0.63, to: 0.85, count: 1, front: body });
-    // A bowl on a cloth, and a small box.
+    // A bowl on a cloth, and two books.
     work.solid('linen', box(width * 0.6, 0.006, depth - 0.1, 0, low + 0.003, depth / 2 - 0.01));
     work.add('china', lathe([[0.04, 0], [0.035, 0.012], [0.1, 0.05], [0.115, 0.078], [0.1, 0.072], [0, 0.03]], width * 0.2, low + 0.006, depth * 0.45, 12));
-    work.picture('carved', box(0.2, 0.09, 0.13, -width * 0.24, low + 0.05, depth * 0.45));
-    work.add('gilding', box(0.21, 0.012, 0.14, -width * 0.24, low + 0.1, depth * 0.45), true);
+    work.book(-width * 0.24, low + 0.006, depth * 0.45, 0.2, 'red velvet').book(-width * 0.24, low + 0.05, depth * 0.45, -0.15, 'leather', 0.86);
     return work;
   }
   // Two doors under, and shelves of plates over.
@@ -87,7 +86,7 @@ export function dresser({ width, depth, height, design, timber }: Order): Joiner
     for (let k = 0; k < plates; k++) {
       const x = ((k + 0.5) / plates - 0.5) * (width - 0.14);
       const stuff = (k + row) % 3 === 1 ? 'pewter' : 'china';
-      if (row === 0 && k % 2) work.add('pewter', lathe([[0.04, 0], [0.05, 0.02], [0.042, 0.1], [0.05, 0.13], [0.04, 0.128], [0, 0.03]], x, y, 0.12, 9));
+      if (row === 0 && k % 2) work.add('oak', lathe([[0.04, 0], [0.05, 0.02], [0.042, 0.1], [0.05, 0.13], [0.04, 0.128], [0, 0.03]], x, y, 0.12, 9));
       else work.picture(stuff, new THREE.CircleGeometry(0.11, 14).rotateX(-0.2).translate(x, y + 0.11, 0.075)).add(stuff, new THREE.TorusGeometry(0.1, 0.008, 4, 14).rotateX(-0.2).translate(x, y + 0.11, 0.077), true);
     }
   });
@@ -146,9 +145,10 @@ export function desk({ width, design, timber }: Order): Joinery {
     for (let k = 0; k < 3; k++) work.add('page', new THREE.CylinderGeometry(0.022, 0.022, 0.34, 8).rotateZ(Math.PI / 2).rotateY(0.1 * k).translate(-width * 0.28 + k * 0.015, top + (k === 2 ? 0.06 : 0.024), 0.11 + (k % 2) * 0.05));
     work.candle(width * 0.36, top, 0.16, 0.2);
   } else {
-    work.add('gilding', lathe([[0.08, 0], [0.08, 0.012], [0.018, 0.035], [0.014, 0.1], [0, 0.1]], -width * 0.28, top, 0.2, 10));
+    // Of iron, not of gold, as the astrolabe is.
+    work.add('iron', lathe([[0.08, 0], [0.08, 0.012], [0.018, 0.035], [0.014, 0.1], [0, 0.1]], -width * 0.28, top, 0.2, 10));
     work.cloth('globe', new THREE.SphereGeometry(0.13, 16, 10).rotateZ(-0.4).translate(-width * 0.28, top + 0.235, 0.2));
-    work.add('gilding', new THREE.TorusGeometry(0.143, 0.006, 4, 20).rotateY(0.3).translate(-width * 0.28, top + 0.235, 0.2));
+    work.add('iron', new THREE.TorusGeometry(0.143, 0.006, 4, 20).rotateY(0.3).translate(-width * 0.28, top + 0.235, 0.2));
     work.book(width * 0.32, top, 0.2, 0.2).book(width * 0.32, top + 0.044, 0.2, -0.1, 'green velvet', 0.9);
     work.candle(width * 0.12, top, 0.13, 0.2);
   }
@@ -171,15 +171,15 @@ export function consoleTable({ width, depth, design, timber }: Order): Joinery {
     work.add('pewter', lathe([[0.07, 0], [0.03, 0.02], [0.03, 0.05], [0.15, 0.09], [0.17, 0.12], [0.14, 0.11], [0, 0.07]], 0, top, depth * 0.5, 14));
     for (const [x, z] of [[-0.06, 0], [0.05, 0.03], [0, -0.05]]) work.add('red velvet', ball(0.042, x, top + 0.125, depth * 0.5 + z, 8));
   } else {
-    work.add('china', lathe([[0.05, 0], [0.06, 0.02], [0.1, 0.1], [0.085, 0.19], [0.04, 0.24], [0.055, 0.28], [0.04, 0.275], [0, 0.2]], 0, top, depth * 0.5, 12));
+    work.add('china', lathe([[0.06, 0], [0.075, 0.02], [0.126, 0.1], [0.105, 0.19], [0.04, 0.24], [0.055, 0.28], [0.04, 0.275], [0, 0.2]], 0, top, depth * 0.5, 12));
     // Stems and their flowers, leaning out of its neck.
-    for (const [x, high, along, stuff] of [[-0.13, 0.33, 0.02, 'linen'], [-0.05, 0.41, -0.02, 'red velvet'], [0.04, 0.35, 0.05, 'gilding'], [0.06, 0.42, -0.03, 'linen'], [0.14, 0.33, 0, 'red velvet']] as const) {
+    for (const [x, high, along, stuff] of [[-0.13, 0.33, 0.02, 'linen'], [-0.05, 0.41, -0.02, 'red velvet'], [0.04, 0.35, 0.05, 'blue velvet'], [0.06, 0.42, -0.03, 'linen'], [0.14, 0.33, 0, 'red velvet']] as const) {
       const [from, to] = [new THREE.Vector3(x * 0.15, top + 0.25, depth * 0.5), new THREE.Vector3(x, top + high - 0.02, depth * 0.5 + along)];
       const way = to.clone().sub(from);
       work.add('green velvet', new THREE.ConeGeometry(0.02, way.length(), 4).rotateX(Math.PI).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.clone().normalize())).translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2));
       work.add(stuff, new THREE.SphereGeometry(0.033, 6, 4).translate(to.x, to.y, to.z));
     }
-    work.book(-width * 0.32, top, depth * 0.5, 0.3, 'blue velvet');
+    work.book(-width * 0.32, top, depth * 0.5, 0.3, 'green velvet');
   }
   return work;
 }
@@ -206,10 +206,11 @@ export function vanity({ width, height, design, timber }: Order): Joinery {
     work.add(timber, lathe([[0.03, 0], [0.018, 0.04], [0.022, half], [0.014, half * 1.2], [0.022, half * 1.3], [0, half * 1.36]], side * (half * (isRound ? 1.04 : 0.86) + 0.035), top, 0.09, 8));
     work.add('gilding', ball(0.016, side * half * (isRound ? 1.05 : 0.88), middle, 0.095, 6), true);
   }
-  // A comb, a jar, a scent bottle and a small box.
-  work.add('china', lathe([[0.04, 0], [0.05, 0.03], [0.05, 0.07], [0.03, 0.085], [0.01, 0.1], [0, 0.1]], width * 0.34, top, deep * 0.5, 10));
-  work.add('glass', lathe([[0.026, 0], [0.034, 0.04], [0.012, 0.08], [0.012, 0.1], [0.02, 0.115], [0, 0.13]], width * 0.24, top, deep * 0.36, 8));
-  work.picture('carved', box(0.17, 0.08, 0.12, -width * 0.33, top + 0.04, deep * 0.45));
+  // A comb, a low jar, a pincushion and a dish with a puff in it: no bottle and no box, which are there to be taken (docs/FURNITURE.md, *No doubles*).
+  work.add('china', lathe([[0.04, 0], [0.05, 0.015], [0.05, 0.035], [0.03, 0.045], [0.01, 0.055], [0, 0.055]], width * 0.34, top, deep * 0.5, 10));
+  work.add('red velvet', ball(0.04, width * 0.24, top + 0.018, deep * 0.36, 8));
+  work.add('china', lathe([[0.04, 0], [0.075, 0.02], [0.082, 0.032], [0.07, 0.026], [0, 0.015]], -width * 0.33, top, deep * 0.45, 12));
+  work.add('linen', ball(0.035, -width * 0.33, top + 0.04, deep * 0.45, 7));
   work.solid('ivory', box(0.14, 0.008, 0.045, 0.05, top + 0.008, deep * 0.72), true);
   work.stool(0, 0.72, 'red', timber, 0.45);
   return work;

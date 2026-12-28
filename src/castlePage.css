@@ -42,6 +42,26 @@
   fill: currentColor;
 }
 
+/* Asked before a heist under way is left, for the map or a new castle. The way on is the first, and the one that stands out. */
+.leave-ask {
+  display: grid;
+  gap: 8px;
+}
+
+.leave-ask[hidden] {
+  display: none;
+}
+
+.leave-ask p {
+  margin: 4px 6px 0;
+}
+
+#controls .leave-ask button:first-of-type {
+  border-color: #4d463c;
+  background: #4d463c;
+  color: #fffdf8;
+}
+
 /* `body` makes this outrank the bar's own place in style.css and walkPage.css, whichever the build links last. */
 body #options #controls {
   position: static;

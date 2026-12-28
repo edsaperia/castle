@@ -5,8 +5,8 @@ import { castIn } from '../../play/bolts';
 import { add, length, lookWay, scale, sub, unit, type Vec } from '../../play/vec';
 import type { Level } from '../../player/level';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { BANK, CLANG, CLOSES, FINE, FLIES, FURTHEST, HEEDS, HELPS, LOOKS, RIDES, SHOULDER, SHOWN, SWIPE, TURN_RATE, WHISKER, WIDEST } from './measures';
-import { lengthOf, meets, pathOf, placeOn, type Leg, type Near } from './path';
+import { BANK, CLANG, FINE, FLIES, FURTHEST, HEEDS, HELPS, LOOKS, RIDES, SHOULDER, SHOWN, SWIPE, TURN_RATE, WHISKER, WIDEST } from './measures';
+import { lengthOf, meets, pathOf, placeOn, wideOf, type Leg, type Near, type Wide } from './path';
 import { cameraAt, type Bank } from './place';
 import { clamp, turnTo } from '../../sums';
 
@@ -29,6 +29,14 @@ export interface BankRun {
   /** The dotted line now: the whole path as it would be, of which only so much is to be drawn; and whether it goes to a shield. */
   readonly line: { readonly legs: readonly Leg[]; readonly shown: number } | undefined;
   readonly isOnShield: boolean;
+  /** Which shield it goes to first, if it does. */
+  readonly shield: number | undefined;
+  /** Which rope the line goes to, let go now, as far as it is shown. */
+  readonly isOnRope: number | undefined;
+  /** How far the line goes by the nearest rope, where that is as far as it is shown and it cuts none. */
+  readonly wide: Wide | undefined;
+  /** The same of the last bolt, if it cut nothing, until the next one that does. */
+  readonly wentWide: Wide | undefined;
   readonly isHeld: boolean;
   readonly flight: Flight | undefined;
   /** From 0 to 1: how slow time goes just now. */
@@ -68,20 +76,22 @@ export function startBank(bank: Bank, level: Level): BankRun {
   let flight: { legs: Leg[]; long: number; gone: number; since: number | undefined; nears: (Near & { far: number })[] } | undefined;
   let slow = 0;
   let clang = 0;
-  /** How far the picture has closed in, from 0 to 1. */
-  let closed = 0;
   /** Since the last ride, while the stick is still pushed from before it. */
   let ignored: number | undefined;
   /** The way the camera looks as it rides, which turns after the bolt. */
   let rides: Vec | undefined;
   let line: BankRun['line'];
   let isOnShield = false;
+  let isOnRope: number | undefined;
+  let wide: Wide | undefined;
+  let wentWide: Wide | undefined;
   let result: MinigameResult | undefined;
 
   const tell = (kind: BankKind, at3?: Vec) => {
     happenings.push({ kind, number: (happenings.at(-1)?.number ?? 0) + 1, at: time, ...(at3 && { at3 }) });
     if (happenings.length > 30) happenings.shift();
   };
+  const isUp = (which: number) => cutAt[which] === undefined;
   const help = () => Math.max(0, sinceCut - HELPS.from + 1);
   const cuts = () => cutAt.map((at) => (at === undefined ? Math.min(own.rope * HELPS.most, own.rope * HELPS.rope ** help()) : undefined));
   const showing = () => (time < SHOWN * bank.ropes.length ? Math.floor(time / SHOWN) : undefined);
@@ -99,10 +109,18 @@ export function startBank(bank: Bank, level: Level): BankRun {
     const legs = pathOf(bank, cuts(), cast, eye, aimed(), turning);
     isOnShield = legs[0].ends === 'shield';
     line = { legs, shown: isOnShield ? lengthOf(legs.slice(1, -1)) + own.line + help() * HELPS.line : 0 };
+    // Only as far as the dots go: beyond them it is for the eye.
+    const isShown = (far: number) => isOnShield && far <= legs[0].long + line!.shown;
+    const end = legs.at(-1)!;
+    isOnRope = end.ends === 'rope' && isShown(lengthOf(legs)) ? end.which : undefined;
+    // Of a rope that this shield is for: another that comes near it only leads astray.
+    const near = end.ends === 'rope' ? undefined : wideOf(legs, bank.ropes, (which) => isUp(which) && bank.ways[which].shields[0] === legs[0].which);
+    wide = near && isShown(near.far) ? near : undefined;
   }
 
   function turn(seconds: number, asked: Asked) {
-    const isFine = asked.isHeld;
+    // With nothing to bounce off before it there is nothing to be fine about.
+    const isFine = asked.isHeld && isOnShield;
     let push = Math.hypot(asked.right, asked.up);
     if (ignored !== undefined) {
       ignored += seconds;
@@ -124,11 +142,13 @@ export function startBank(bank: Bank, level: Level): BankRun {
     if (end.ends === 'rope') {
       cutAt[end.which] = time;
       sinceCut = 0;
+      wentWide = undefined;
       tell('cut', at);
       return;
     }
     misses++;
     sinceCut++;
+    wentWide = wideOf(legs, bank.ropes, isUp);
     if (end.ends === 'bell') {
       rangAt[end.which] = time;
       noises++;
@@ -146,7 +166,7 @@ export function startBank(bank: Bank, level: Level): BankRun {
       const isCut = now.legs.at(-1)!.ends === 'rope';
       if (now.since < (isCut ? LOOKS.cut : LOOKS.missed)) return;
       flight = rides = undefined;
-      [closed, ignored] = [0, 0];
+      ignored = 0;
       if (cutAt.every((at) => at !== undefined) || clock > par * LONGEST) finish();
       return;
     }
@@ -206,7 +226,6 @@ export function startBank(bank: Bank, level: Level): BankRun {
     isHeld = asked.isHeld;
     turn(seconds, asked);
     lay();
-    closed += ((isHeld && isOnShield ? 1 : 0) - closed) * Math.min(1, CLOSES.rate * seconds);
     if (wasHeld && !asked.isHeld) {
       if (isOnShield) {
         const legs = line!.legs as Leg[];
@@ -263,12 +282,8 @@ export function startBank(bank: Bank, level: Level): BankRun {
     const at = add(to, way, -far * (1 - 0.06 * ((time / SHOWN) % 1)));
     return { ...at, yaw: Math.atan2(-way.x, -way.z), pitch: Math.atan2(way.y, Math.hypot(way.x, way.z)) };
   }
-  /** Behind the shoulder, and nearer to the shield while the button is held: straight ahead, so that the middle of the picture stays where it is. */
-  function aiming(): Seeing {
-    const from = cameraAt(eye, yaw, pitch);
-    const far = line && isOnShield ? length(sub(add(eye, line.legs[0].way, line.legs[0].long), from)) : 0;
-    return { ...add(from, lookWay(yaw, pitch), far * CLOSES.by * closed), yaw, pitch };
-  }
+  /** Behind the shoulder, and the same with the button held: a picture that moves as one begins to aim loses the place. */
+  const aiming = (): Seeing => ({ ...cameraAt(eye, yaw, pitch), yaw, pitch });
   let loosedFrom: Vec = eye;
   let seen: Seeing = { ...cameraAt(eye, yaw, pitch), yaw, pitch };
   function look() {
@@ -289,8 +304,12 @@ export function startBank(bank: Bank, level: Level): BankRun {
     get pitch() { return pitch; },
     get camera() { return seen; },
     get showing() { return showing(); },
-    get line() { return flight || showing() !== undefined ? undefined : line; },
+    get line() { return result || flight || showing() !== undefined ? undefined : line; },
     get isOnShield() { return isOnShield; },
+    get shield() { return isOnShield ? line?.legs[0].which : undefined; },
+    get isOnRope() { return result || flight ? undefined : isOnRope; },
+    get wide() { return result || flight || showing() !== undefined ? undefined : wide; },
+    get wentWide() { return result || flight ? undefined : wentWide; },
     get isHeld() { return isHeld; },
     get flight() { return flight; },
     get slowed() { return clamp(slow / WHISKER.lasts); },

@@ -11,7 +11,7 @@ import type { CrewName } from '../ask';
 import cells from './pieces.json';
 import type { Answer } from '../offering';
 import { createOfferButtons, type Asks } from './offerButtons';
-import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
+import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, ropeTight } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
 import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
@@ -119,8 +119,14 @@ function head(pen: CanvasRenderingContext2D, who: CrewName) {
   pen.closePath();
 }
 
-function crown(pen: CanvasRenderingContext2D) {
+/** What it is all for: a crown where that is what it is, and else a great cut stone. */
+function prize(pen: CanvasRenderingContext2D, isCrown: boolean) {
   pen.beginPath();
+  if (!isCrown) {
+    pen.moveTo(-0.26, -0.36); pen.lineTo(0.26, -0.36); pen.lineTo(0.5, -0.06); pen.lineTo(0, 0.46); pen.lineTo(-0.5, -0.06);
+    pen.closePath();
+    return;
+  }
   pen.moveTo(-0.45, 0.32); pen.lineTo(-0.5, -0.3); pen.lineTo(-0.22, 0); pen.lineTo(0, -0.42); pen.lineTo(0.22, 0); pen.lineTo(0.5, -0.3); pen.lineTo(0.45, 0.32);
   pen.closePath();
 }
@@ -227,7 +233,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pencil(at, floors.get(floor)!, thick * 0.75);
     pencil(at, outer, thick * 1.35);
     drawBend(at, thick, rubs, draws);
-    progress!.ways.forEach(({ who, thing, isCrown }, i) => {
+    progress!.ways.forEach(({ who, thing, isPrize }, i) => {
       const isLast = i === ways.length - 1;
       const part = [partOf(ways[i], isLast ? way : 1)];
       // Coloured pencil: dark under it, so that ways that cross are told apart, and gone over twice.
@@ -242,8 +248,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       pen.translate(...end.at);
       pen.scale(size, size);
       pen.globalAlpha = 1;
-      if (isCrown) {
-        crown(pen);
+      if (isPrize) {
+        prize(pen, thing === 'Crown');
         pen.fillStyle = GOLD;
         pen.globalAlpha = done;
         pen.fill();
@@ -265,10 +271,10 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       }
       pen.restore();
     });
-    for (const { kind, at: place, from, floor: own, isNew } of links) {
+    for (const { kind, at: place, till, from, floor: own, isNew } of links) {
       const far = isNew ? ease(share(0.15, 0.85, gives)) : 1;
       if (kind === 'door') drawDoor(pen, at, place, blueprint!.floors[Math.max(0, Math.min(blueprint!.floors.length, own) - 1)], INKS[from], thick, far);
-      if (kind === 'rope') drawRope(pen, at, ropeFrom(place, middle, besideColumn()), far);
+      if (kind === 'rope') drawRope(pen, at, till ? ropeTight(place, till) : ropeFrom(place, middle, besideColumn()), far, till !== undefined);
     }
     if (hasMarks) column(at, marks, tick, on, time);
   }
@@ -427,7 +433,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     /** Where what is told now has got to on the sheet, for the paw that does it. */
     let told: { readonly now: OnSheet; readonly from: OnSheet; readonly to: OnSheet } | undefined;
     const isTelling = gives > 0;
-    for (const { kind, from, to, at: works, isNew } of links) {
+    for (const { kind, from, to, at: works, till, isNew } of links) {
       if (kind === 'key') {
         // Pushed over from the one who has it to the one it is for; and to its door, where they are not on the plan.
         const [own, end] = [beside(spot(from) ?? works), spot(to) ? beside(spot(to)!) : works];
@@ -439,11 +445,13 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
         if (isNew) told ??= { now: place, from: own, to: end };
       } else if (kind === 'rope') {
         // What is left of its coil goes with its end, and lies at the foot of the wall.
-        const line = ropeFrom(works, middle, besideColumn());
+        const line = till ? ropeTight(works, till) : ropeFrom(works, middle, besideColumn());
         const end = partOf(line, isNew ? ease(share(0.15, 0.85, gives)) : 1).at(-1)!;
         const coil = at(end);
         const seen = isNew ? share(0, 0.12, gives) : 1;
-        if (coil && stands * seen > 0) lay(cells.thing.coil, coil.at, coil.unit / scale, stands * seen);
+        // Of one that is pulled tight nothing is left over: its coil has gone as it gets there.
+        const left = !till ? 1 : isNew ? 1 - share(0.7, 0.85, gives) : 0;
+        if (coil && stands * seen * left > 0) lay(cells.thing.coil, coil.at, coil.unit / scale, stands * seen * left);
         if (isNew) told ??= { now: end, from: works, to: line.at(-1)! };
       } else if (isNew) told ??= { now: works, from: works, to: works };
     }
@@ -551,7 +559,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pen.restore();
   }
 
-  /** Every scene there is, up the sheet's left side to the crown: done, or to come, with a line between the rounds. */
+  /** Every scene there is, up the sheet's left side to the great prize: done, or to come, with a line between the rounds. */
   function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
     const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
     // A heist of two scenes is a short column, and not one that is stretched up the whole sheet.
@@ -561,7 +569,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
       return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
     };
-    marks.forEach(({ who, round, state, isCrown }, i) => {
+    marks.forEach(({ who, round, state, isPrize, isCrown }, i) => {
       const { own: [x, y], size } = place(i);
       if (i > 0) {
         const isWalked = state === 'done' || state === 'now' || (state === 'next' && on > 0.9);
@@ -585,9 +593,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const grown = size * (isNext ? 1.35 + 0.1 * Math.sin(time * 4) : state === 'now' ? 1 + 0.5 * Math.sin(Math.PI * Math.min(1, fresh)) : 1);
       pen.scale(grown, grown);
       pen.globalAlpha = isDone || isNext ? 1 : 0.5;
-      if (isCrown) crown(pen);
+      if (isPrize) prize(pen, isCrown);
       else head(pen, who);
-      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isCrown ? GOLD : INKS[who], isCrown ? GOLD : LINE, 0.1];
+      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isPrize ? GOLD : INKS[who], isPrize ? GOLD : LINE, 0.1];
       if (isDone || isNext) pen.fill('nonzero');
       else pen.stroke();
       if (isDone) {

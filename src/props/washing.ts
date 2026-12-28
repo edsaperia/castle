@@ -27,7 +27,7 @@ export function washstand({ width, depth, height, design, timber }: Order): Join
       }), false, [1, 0.3]);
     }
     work.level('water', new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2).scale(0.78 * wide, 1, 0.78 * deep).translate(0, 0.79, middle));
-    work.add('gilding', new THREE.SphereGeometry(0.06, 9, 6).scale(1, 1.1, 0.6).translate(0, 1.0, 0.075)).add('gilding', new THREE.CylinderGeometry(0.014, 0.018, 0.1, 8).rotateX(Math.PI / 2 - 0.4).translate(0, 0.98, 0.13));
+    work.add('stone', new THREE.SphereGeometry(0.06, 9, 6).scale(1, 1.1, 0.6).translate(0, 1.0, 0.075)).add('stone', new THREE.CylinderGeometry(0.014, 0.018, 0.1, 8).rotateX(Math.PI / 2 - 0.4).translate(0, 0.98, 0.13));
     return work;
   }
   const top = 0.8;

@@ -81,3 +81,29 @@ const shapeOf = (positions: number[], normals: number[], uvs: number[], index: n
   .setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   .setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   .setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)).setIndex(index);
+
+/** How far it is from one ripple of still water to its own again, in grid units, and how fast they drift. */
+const STILL = { span: 1.1, drifts: 0.018, size: 64 } as const;
+/**
+ * Dark water that stands in a room below the ground, lit as the room is and by whoever carries a light: `drift` moves its
+ * ripples to where they are after so many seconds. Lay it with `uv` in grid units.
+ */
+export function stillWater(): { material: THREE.MeshStandardMaterial; drift(seconds: number): void } {
+  const { span, size } = STILL;
+  const data = new Uint8Array(size * size * 4);
+  // Waves that each come out even at the edge, so that it repeats without a seam.
+  const waves = [[1, 2, 0.3], [2, -1, 1.7], [3, 2, 4.1], [-2, 4, 2.6], [5, 1, 0.9]] as const;
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    let [dx, dy] = [0, 0];
+    for (const [a, b, at] of waves) { const slope = Math.cos(2 * Math.PI * ((a * i + b * j) / size) + at) / Math.hypot(a, b); dx += slope * a; dy += slope * b; }
+    const [nx, ny] = [dx * 0.16, dy * 0.16];
+    const long = Math.hypot(nx, ny, 1);
+    data.set([127.5 + (127.5 * nx) / long, 127.5 + (127.5 * ny) / long, 127.5 + 127.5 / long, 255], (j * size + i) * 4);
+  }
+  const ripples = new THREE.DataTexture(data, size, size);
+  [ripples.wrapS, ripples.wrapT, ripples.magFilter, ripples.minFilter] = [THREE.RepeatWrapping, THREE.RepeatWrapping, THREE.LinearFilter, THREE.LinearMipmapLinearFilter];
+  ripples.generateMipmaps = ripples.needsUpdate = true;
+  ripples.repeat.setScalar(1 / span);
+  const material = new THREE.MeshStandardMaterial({ color: 0x122522, roughness: 0.12, metalness: 0.15, normalMap: ripples, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+  return { material, drift(seconds) { ripples.offset.set((seconds * STILL.drifts) % 1, (seconds * STILL.drifts * 0.6) % 1); } };
+}

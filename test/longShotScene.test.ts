@@ -78,14 +78,18 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     expect(scene.part).toBe('ride');
     expect(scene.ride!.isDone).toBe(true);
     expect(scene.ride!.ride.riders.map(({ who }) => who)).toEqual(['fox', 'mouse', 'dachshund']);
-    // Each where they stepped aside to, Fox a little on and to one side of the foot, Mouse to the other, and Dog, the last,
-    // at the foot itself: √(0.5² + 1.1²) = 1.21 m from it, and 2.2 m between Fox and Mouse.
+    // Each where they stepped aside to, round the foot on ground no more than 0.3 m higher or lower than it, so that
+    // nobody steps off a bank: Fox and Mouse √(0.5² + 1.1²) = 1.21 m from it, where the ground lets them, and apart; and
+    // Dog, the last, at the foot itself.
     const { foot } = ropeLeft(roof).stands!;
     const [fox, mouse, dog] = [scene.ends, ...scene.friends!.map(({ at }) => at)];
     const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-    expect(apart(fox, foot)).toBeCloseTo(metres(Math.hypot(0.5, 1.1)), 6);
-    expect(apart(mouse, foot)).toBeCloseTo(metres(Math.hypot(0.5, 1.1)), 6);
-    expect(apart(fox, mouse)).toBeCloseTo(metres(2.2), 6);
+    for (const one of [fox, mouse]) {
+      expect([0, metres(Math.hypot(0.5, 1.1))].some((far) => Math.abs(apart(one, foot) - far) < 1e-6)).toBe(true);
+      expect(Math.abs(one.y - foot.y)).toBeLessThanOrEqual(metres(0.3));
+      expect(castle.level.surfaceBelow(one.x, one.z, one.y + 0.01, one.y - 0.01)).toBeDefined();
+    }
+    expect(apart(fox, mouse)).toBeGreaterThan(metres(0.8));
     expect(dog).toMatchObject({ x: foot.x, y: foot.y, z: foot.z });
     // The words are the ride's, and nothing is asked of the hands.
     expect([scene.says.task, scene.button, scene.meter]).toEqual([RIDE_TASK, '', undefined]);

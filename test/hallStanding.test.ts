@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isDarkTile, TILE, tileMiddle, tileOver } from '../src/grid/chequer';
 import { H } from '../src/grid/grid';
+import type { NavGraph } from '../src/guards/navigation';
 import { isUsedBefore } from '../src/heist/games';
 import type { Beat } from '../src/heist/plan';
 import { hallStanding, isWalkable, type OnTile } from '../src/minigames/barge/hall';
@@ -81,5 +82,13 @@ describe('a game that shuts the way on', () => {
     expect(isUsedBefore([beat('gallery', 'hall', 'yard'), own], 1, 'hall')).toBe(true);
     expect(isUsedBefore([beat('stair', 'hall', 'yard'), own], 1, 'hall')).toBe(false);
     expect(isUsedBefore([beat('hall', 'gallery'), own, beat('hall', 'gallery')], 0, 'hall')).toBe(false);
+  });
+  it('nor where somebody set out that way from the room they were in already', () => {
+    // Places 0 to 2 in the stairwell, the hall and the yard, with the doorways between them: Owlscar 8, where Mouse set out from the clock and Dog’s wall stood in her way.
+    const graph = { room: ['stairwell', '', 'hall', '', 'yard'] } as unknown as NavGraph;
+    const goes = (...path: number[]) => ({ ...beat(...path.map((id) => graph.room[id]).filter(Boolean).slice(1)), route: { path, through: path.map((id) => graph.room[id]).filter(Boolean).slice(1, -1) } }) as unknown as Beat;
+    const dog = goes(4, 3, 2, 1, 0);
+    expect(isUsedBefore([goes(0, 1, 2), dog], 1, 'hall', graph)).toBe(true);
+    expect(isUsedBefore([goes(4, 3, 2), dog], 1, 'hall', graph)).toBe(false);
   });
 });

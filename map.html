@@ -12,10 +12,17 @@
       <h1>The map</h1>
       <div id="map"></div>
       <nav aria-label="Other ways to play">
-        <a id="free">Free play: any castle</a>
-        <a id="walk">Only walk: no heist</a>
+        <a id="free" title="Any castle, with every choice yours"><span>Free play</span></a>
+        <a id="walk" title="A castle to walk in, with no heist"><span>Only walk</span></a>
       </nav>
       <p id="told" role="status"></p>
+      <section id="card" aria-labelledby="card-name" hidden>
+        <h2 id="card-name"></h2>
+        <p id="card-stars" role="img"></p>
+        <p id="card-next"></p>
+        <a>To the tavern</a>
+        <button type="button" aria-label="Close">×</button>
+      </section>
     </main>
     <script type="module" src="/src/campaign/mapPage.ts"></script>
   </body>

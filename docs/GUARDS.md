@@ -53,7 +53,7 @@ They walk, run, turn, wonder, search, fall and get up by themselves, as their bo
 - **What he puts down** stays where it was put while the clip lasts, and is back in his hand when it is over. `at('lantern')` of a `HouseGuard` says where it is.
 - **Where his fist is**, and how high his helmet: `src/guards/storybook/holds.ts`, for whoever he has by the scruff and whoever bonks him ([CREW.md](CREW.md), *Movements for the scenes*).
 - **What Scratch scratches on** is upright, 0.34 m behind his place, and he has his back to it: a wall, a pillar or a door-post (`RUBS` in `art/guards/acts.py`). `habit begins` takes him back to it, and `habit ends` home again.
-- **`hasNapkin`** ties a napkin round his neck, for one who is at his dinner or waits for it. Its size is a mouse guard's.
+- **`hasNapkin`** ties a napkin round his neck, for one who is at his dinner or waits for it. Its size is a mouse guard's. **`hasCheese`** gives him a wedge of cheese, in his right paw until he eats, and then in place of his biscuit; it gets smaller as he does.
 - **Who does his habit:** the guard who has his dinner, in Mousehold ([HEIST.md](HEIST.md), *A dinner sent up*). Nothing else makes them do theirs yet.
 - **Dangle's bar** (`src/props/hangingBar.ts`) comes with him: give his body a `bar`, the place on the floor under its middle, facing away from the wall, which is 0.45 m behind it. It is 2.6 m up, and drawn whether he hangs from it or not. For the habit he has to stand at that very place, facing that way.
 
@@ -110,7 +110,7 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 | File | What it does |
 |---|---|
 | `src/guards/navigation.ts` | The graph of where guards can walk, from the floor plan alone: the middle of each cell, of each way between cells, and points up each stair, as the castle's route checks walk them. No join crosses a wall, a railing or a closed grille, for those are none of the plan's openings. `clearJoins` then takes away the joins that furniture, a fountain or the crown stands on, a few milliseconds a picture. Paths by A* |
-| `src/guards/wayRound.ts` | Places round what stands on the middle of a room. The joins are straight, so a table there cuts the graph though the player walks round it. Only where that would cut the jail off from the gate, the few cells on the way get one to three such places (`round`); every other castle keeps the graph it had |
+| `src/guards/wayRound.ts` | Places round what stands on the middle of a room. The joins are straight, so a table there cuts the graph though the player walks round it. Only where that would cut the jail off from the gate, the few cells on the way get one to three such places (`round`), or a join straight from one way to another past a middle that is shut in: a bed is hollow, and its inside is as free as a floor (Owlscar 68); every other castle keeps the graph it had |
 | `src/guards/patrols.ts` | How many guards, and each one's round |
 | `src/guards/howLit.ts` | How light it is at any place of a castle, by its lamps that burn and its windows |
 | `src/guards/senses.ts` | Sight and how large its cone is by the light, hearing, and where a bolt meets a guard's body |
@@ -127,9 +127,9 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 ## Checks
 
 - `test/houseGuards.test.ts`: every movement in every file, rounds that close, feet on the floor and nobody under it, falling and getting up, what is put down, and whose arms a castle has.
-- `node test/browser/houseGuards.ts crumb <folder> night`: pictures of a house's guards on their rounds and doing their movements in a real castle, and of its flags. CI does not run it.
+- `node test/browser/houseGuards.ts crumb <folder> night`: pictures of a house's guards on their rounds and doing their movements in a real castle, and of its flags.
 - `test/guardsNavigation.test.ts`: the graph reaches the top room up every route, crosses no grille, and has nothing solid on any level join once cleared; the paths finder on a graph drawn by hand; the patrols.
 - `test/jailWay.test.ts`: a table on the only way to a jail is walked round, a wall or a hole is not, and a graph that needs none of it stays as it is; and in three castles whose jail was cut off, the player’s own movement walks each way round, there and back.
 - `test/darkHides.test.ts`: how light a castle is, and what the dark is to the guards. `test/guardsSenses.test.ts`: sight, the cone, hearing, bolts and every change of mind, with values worked out by hand.
 - `test/guards.test.ts`: guards in a real castle walk their rounds standing on the floors, spot and catch a player who stands before one, lose one who gets away, and fall to a bolt.
-- `node test/browser/guards.ts [folder] [time]`: the same in the built page, with pictures from the player's eye. CI does not run it.
+- `node test/browser/guards.ts [folder] [time]`: the same in the built page, with pictures from the player's eye.

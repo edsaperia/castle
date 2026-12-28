@@ -2,21 +2,21 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { wallsBehind } from '../src/castle/mouseholes';
 import { pointKey } from '../src/castle/storeys';
 import { walls as inHeist } from '../src/heist/games/walls';
-import { placeRough } from '../src/heist/games';
-import type { Beat, Plan } from '../src/heist/plan';
+import type { Beat } from '../src/heist/plan';
+import { bootsBeside } from '../src/minigames/walls/inside';
 import { turnsFrom, type Maze } from '../src/minigames/walls/maze';
 import { metres } from '../src/scale';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([6, 8])('the ways inside the walls of castle %i', (seed) => {
+const having = heistsWithInHooks(2, inHeist);
+
+describe.each([0, 1])('the ways inside the walls, in a heist, the one %i after the first that has them', (nth) => {
   let castle: HeistCastle;
   let beat: Beat;
   let maze: Maze;
-  heistInHooks(seed, (own) => { castle = own; });
   beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [inHeist], graph: castle.graph });
-    let plan: Plan | undefined;
-    while (!plan) { const { done, value } = search.next(); if (done) plan = value; }
+    const { plan, castle: own } = having()[nth];
+    castle = own;
     beat = plan.beats.find(({ game }) => game?.name === 'walls')!;
     maze = beat.game!.laid as Maze;
   });
@@ -64,6 +64,15 @@ describe.each([6, 8])('the ways inside the walls of castle %i', (seed) => {
   it('can be told apart at every corner by one word, and are one tree', () => {
     expect(turnsFrom(maze, maze.way[0], maze.way[1]).length).toBeGreaterThanOrEqual(2);
     expect(maze.nodes.reduce((sum, { links }) => sum + links.length, 0) / 2).toBe(maze.nodes.length - 1);
+  });
+
+  it('have somebody going by outside, on the floor of a room beside them, or nobody', () => {
+    const all = bootsBeside(maze, castle.level, 2);
+    expect(new Set(all.map(({ between }) => between.join())).size).toBe(all.length);
+    for (const [x, y] of all.flatMap(({ from, to }) => [from, to])) {
+      expect(castle.level.surfaceBelow(x, -y, maze.base + 0.1, maze.base - 0.1)).toBeCloseTo(maze.base, 1);
+      expect(castle.dressed.storeys.at(maze.floor, castle.dressed.storeys.cellAt(x, y)!)).toBeTypeOf('object');
+    }
   });
 
   it('let her stand before both holes', () => {

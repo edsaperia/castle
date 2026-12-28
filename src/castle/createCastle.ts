@@ -6,14 +6,16 @@ import { siteEdge } from '../floorplan/siteEdge';
 import { createFloorPlan, NoFloorPlan, type FloorPlanOptions } from '../floorplan/createFloorPlan';
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { HEIST } from '../heist/measures';
-import { CHOICE, walksIn } from '../heist/shortWalks';
+import { ENOUGH, walksIn } from '../heist/shortWalks';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { bothLevels } from './bothLevels';
 import { piecesOf, withLeaves, withPieces } from './pieceLevel';
 import { castleSolids, geometryOf } from './solids';
 import { createGreatDoors, greatDoorsOf, type GreatDoors } from './greatDoors';
+import { openStrongroom, type Strongroom } from './strongroom';
 import { withShutWays, type ShutWay } from './shutWays';
+import { withWetCellar } from './wetCellar';
 import { withCarriers } from './carriers';
 import { carriersIn } from './machines/lift';
 import { withGateWorks } from './machines/gateWorks';
@@ -25,7 +27,8 @@ import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
-import { climbOf, dressCastle, type DressedCastle } from './dressCastle';
+import { climbOf, dressCastle, storeysOf, type DressedCastle } from './dressCastle';
+import { askedMachines } from './drawnBridges';
 import { makersOf } from './machines/makers';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy } from './features';
@@ -85,21 +88,28 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
   }
 }
 
+/** The least garden, in cells, that a fountain stands in the middle of: wanted where Mouse has it to stop (`heistRecipe`). */
+const FOUNTAIN_CELLS = 4;
+const hasFountainsRoom = ({ machine, grandFeature, crossings }: RecipeRequest, { cloisters: [own], rooms }: FloorPlan): boolean =>
+  machine !== 'waterworks' || grandFeature !== 'cloister' || Boolean(crossings) || (own !== undefined && rooms.find(({ id }) => id === own.garth)!.cells.length >= FOUNTAIN_CELLS);
+
 /** How many more times it is laid out then. */
 const LAID_AGAIN = 2;
 
 /**
  * The plan of a castle built round the heist of its seed, or of the first seed after it whose castle has rooms enough for
  * most of its heist, and a window high in a tall wall for the climb it opens with. A small castle may never have, unless it
- * asks for a tower to climb. One that will not do is laid out again first, with other choices, if only a bridge's piers
- * stand before its window, or if its wall follows its land: that takes far less time than another land does.
+ * asks for a tower to climb. One whose heist has its waterworks has a garden large enough for the fountain, too. One that
+ * will not do is laid out again first, with other choices, if only a bridge's piers stand before its window, or if its wall
+ * follows its land: that takes far less time than another land does.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
   const first = nextHeistPlan(recipe, seed, options);
-  if (!recipe.shortWalks) return first;
+  const castles = recipe.shortWalks ?? 0;
+  if (castles <= 1) return first;
   // With its walks to be short, the best of a few, unless one of them is good enough at once.
   let best = { plan: first, cost: walksIn(first).cost };
-  for (let next = first.seed + 1, looked = 1; looked < CHOICE.castles && best.cost > CHOICE.enough; looked++) {
+  for (let next = first.seed + 1, looked = 1; looked < castles && best.cost > ENOUGH; looked++) {
     const plan = nextHeistPlan(recipe, next, options);
     const { cost } = walksIn(plan);
     if (cost < best.cost) best = { plan, cost };
@@ -113,6 +123,7 @@ function nextHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOp
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
     if (!hasJail || beats.filter(({ given }) => given).length < beats.length * HEIST.leastGiven) return { hasJail, has: 'too little' } as const;
+    if (!hasFountainsRoom(recipe, plan)) return { hasJail, has: 'no garden' } as const;
     // A tower built for the climb always has its window, which spares dressing the castle to find out.
     if (plan.climbingTower || (plan.floors.length < LEAST_FLOORS && (recipe.climbingTower ?? 'none') === 'none')) return { hasJail, has: 'all' } as const;
     const { climbTo, isClimbBehindPiers } = plan.floors.length < LEAST_FLOORS ? { climbTo: undefined, isClimbBehindPiers: false } : climbOf(plan);
@@ -193,8 +204,8 @@ export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerra
  * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
  * site has to know the land first; any other does not.
  *
- * A castle's own machine comes before its crossing (#350): a heist's castle that asks for both, and has fewer machines
- * than it asks for, is planned again without its crossings, and is so if that has more.
+ * A castle's own machine comes before the high bridge on Fox's way, and before its crossing (#350): a heist's castle that
+ * has fewer machines than it asks for is planned again without its bridge, and then without its crossings, and is so if that has more.
  */
 export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): Planned {
   const steps = planSteps(recipe, seed, isHeist);
@@ -204,19 +215,34 @@ export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): P
   }
 }
 
-/** `planFor` a step at a time, for what has its own time for each, such as a test's hooks. */
-export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false): Generator<void, Planned> {
+/** `planFor` a step at a time, for what has its own time for each, such as a test's hooks. Between them it gives the castle as it was planned first, with all it asks for. */
+export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false): Generator<Planned, Planned> {
   const own = planOnly(recipe, seed, isHeist);
-  if (!isHeist || !((recipe.crossings ?? 0) > 0) || (recipe.machine ?? 'none') === 'none') return own;
-  yield;
-  const asked = makersOf(recipe.machine!).length;
-  const dressed = dressCastle(own.plan);
-  if (dressed.machines.length >= asked) return { ...own, dressed };
-  yield;
-  const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
-  yield;
-  const plain = dressCastle(without.plan);
-  return plain.machines.length > dressed.machines.length ? { ...without, dressed: plain } : { ...own, dressed };
+  // What is given up for a machine that the castle has no place for, one after the other.
+  const lesser: RecipeRequest[] = [...((recipe.highBridges ?? 0) > 0 ? [{ highBridges: 0 }] : []), ...((recipe.crossings ?? 0) > 0 ? [{ highBridges: 0, crossings: 0 }] : [])];
+  if (!isHeist || !lesser.length || (recipe.machine ?? 'none') === 'none') return own;
+  yield own;
+  const makers = makersOf(recipe.machine!);
+  // Told from the plan where each of them can be, which spares dressing it; else from the castle dressed.
+  const canTell = makers.every(({ canBe }) => canBe);
+  const machinesOf = (plan: FloorPlan): { count: number; dressed?: DressedCastle } => {
+    if (canTell) {
+      const storeys = storeysOf(plan);
+      return { count: makers.filter(({ canBe }) => canBe!(storeys)).length };
+    }
+    const dressed = dressCastle(plan);
+    return { count: askedMachines(dressed).length, dressed };
+  };
+  let best = { made: own, ...machinesOf(own.plan) };
+  for (const less of lesser) {
+    if (best.count >= makers.length) break;
+    yield own;
+    const made = planOnly({ ...recipe, ...less }, seed, isHeist);
+    yield own;
+    const other = machinesOf(made.plan);
+    if (other.count > best.count) best = { made, ...other };
+  }
+  return { ...best.made, dressed: best.dressed };
 }
 
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {
@@ -226,7 +252,7 @@ function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planne
     if (own !== landOf) [terrain, landOf] = [terrainFor(recipe, own), own];
     return { edge: siteEdge(terrain!, turnFor(terrain!)) };
   });
-  return { plan, terrain };
+  return { plan: isHeist ? withWetCellar(plan) : plan, terrain };
 }
 
 /** The castle's stone and all that is in it, and how the player meets it. */
@@ -326,16 +352,18 @@ export interface OpenCastle extends CastleShape {
   shut: Set<ShutWay>;
   /** Its gates' great doors, open until somebody shuts them for the night. */
   greatDoors: GreatDoors;
+  /** Its strongroom, with how far open its door is. */
+  strongroom?: Strongroom;
 }
 
 /** The fires on its hearths, which burn on when their room is put out. */
 export const firesOf = ({ lamps, furnishings }: Pick<DressedCastle, 'lamps' | 'furnishings'>) => [...lamps.filter(({ kind }) => kind === 'Fireplace'), ...furnishings.fires];
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed(firesOf(dressed)), ropes: createRopes() };
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed(firesOf(dressed), new Set(dressed.sleepers.asleep.map(({ room }) => room))), ropes: createRopes() };
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
+  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), strongroom: openStrongroom(shape, shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

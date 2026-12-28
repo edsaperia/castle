@@ -7,7 +7,7 @@
 // thumb is held, and looses when it lets go. The drop is played out,
 // with what comes down on the floor told to the guards. The lock's pieces go in by touch, on an upright page too. Dog's push: the
 // stick walks a square, a tap takes hold, *Begin again* by thumb,
-// and played out it ends with every plate held, heard. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and played out it ends with every plate held, heard. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -117,6 +117,8 @@ assert.equal(await page.locator('#minigame-card').isVisible(), false);
 step('Again begins it afresh');
 
 // On a phone whose own page is upright, the page is drawn sideways, and the right thumb is towards its foot.
+// One castle at a time: the first page would go on drawing its own.
+await page.goto('about:blank');
 const upright = await (await phone(390, 844)).newPage();
 upright.on('pageerror', (error: Error) => errors.push(`upright: ${error.message}`));
 await upright.goto('http://localhost:4396/castle/?minigame=climb&round=1&seed=6&time=noon');
@@ -199,10 +201,17 @@ await point('touchStart', [{ x: 650, y: 200, id: 3 }]);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.steady > 0.95, null, { timeout: 10_000 });
 assert.equal(await run('run.bolts'), 5);
 await picture('minigames-7-steady');
-await point('touchMove', [{ x: 610, y: 200, id: 3 }]);
-await point('touchEnd', []);
+// A thumb that drifts a little as it lifts still shoots; one that slides 6 px or more is looking about (#449).
+await point('touchMove', [{ x: 647, y: 200, id: 3 }]);
+await point('touchEnd', [{ x: 647, y: 200, id: 3 }]);
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.bolts === 4, null, { timeout: 10_000 });
-step('the shot steadies while the right thumb is held, and looses a bolt when it lets go');
+await point('touchStart', [{ x: 650, y: 200, id: 4 }]);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.sight > 0.95, null, { timeout: 10_000 });
+await point('touchMove', [{ x: 610, y: 200, id: 4 }]);
+await point('touchEnd', [{ x: 610, y: 200, id: 4 }]);
+await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.sight === 0, null, { timeout: 10_000 });
+assert.equal(await run('run.bolts'), 4, 'a swipe is a look, and looses nothing');
+step('the shot steadies while the right thumb is held, and looses a bolt when it lets go, but not when it swipes');
 await page.waitForFunction(() => (window as any).castleChecks.sounds.isReady, null, { timeout: 30_000 });
 await listen();
 await playShotOut(page);
@@ -258,7 +267,8 @@ assert.ok(count(pushed.told, 'plate') >= 2);
 assert.ok(count(pushed.heard, 'stone lands') >= 2);
 step(`a push played out holds every plate, and is heard: ${said(pushed.heard)}`);
 // The lock, by real touches: a drag puts a piece in, on a phone held sideways and on one whose own page is upright, and the
-// page's stick and view hear nothing of it.
+// page's stick and view hear nothing of it. The first page draws nothing meanwhile, so that there is one castle at a time.
+await page.goto('about:blank');
 for (const [wide, high] of [[844, 390], [390, 844]]) {
   const own = await (await phone(wide, high)).newPage();
   own.on('pageerror', (error: Error) => errors.push(error.message));

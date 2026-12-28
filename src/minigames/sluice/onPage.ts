@@ -11,7 +11,7 @@ import { createTugEars } from '../tug/sounds';
 import { startTug, type TugRun } from '../tug/tug';
 import { findSluicePlace, HAND_WHEEL, HAULS, millIn, type SluicePlace } from './place';
 import { createSluiceView, type SluiceView } from './view';
-import { resultWords, saysNow, taskOf } from './words';
+import { resultWords, RUNS_OFF, saysNow, taskOf } from './words';
 
 /** In her teeth the chain is so high, and so far before her. */
 const HELD = { high: metres(0.6), before: metres(0.42) } as const;
@@ -19,6 +19,8 @@ const HELD = { high: metres(0.6), before: metres(0.42) } as const;
 const WOUND = { from: 0.92, shifts: 0.08 } as const;
 /** So long after she lets go the picture cuts to the stones. They stand still from about 1.7 s after it. */
 const LOOKS_AFTER = 0.55;
+/** Where its water stands in a cellar, the picture goes on to that as it runs off: from so long after she lets go, and for so long. */
+const LOOKS_DOWN = { from: 2.7, until: 9 } as const;
 const SHAKES: Readonly<Record<string, number>> = { pulls: metres(0.03), dragged: metres(0.06), jerked: metres(0.05), heaves: metres(0.02), 'over the line': metres(0.04), crash: metres(0.09) };
 const SHAKE_LASTS = 0.45;
 
@@ -31,6 +33,10 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
   const far = () => HAULS.from + run.at * HAULS.shifts + (run.dug === undefined ? 0 : run.charge * metres(0.1)) + strains();
   const spot = (): Spot => ({ ...inFrom(place, Math.min(HAULS.from + HAULS.shifts, Math.max(HAULS.from - HAULS.shifts, far()))), yaw });
   const isLetGo = () => run.flungAt !== undefined;
+  /** Seconds since she let go: the tug's own clock stands still once that is over. */
+  let since = 0;
+  const isLookingDown = () => place.down !== undefined && isLetGo() && since > LOOKS_DOWN.from;
+  const isOver = () => run.result !== undefined && (place.down === undefined || since >= LOOKS_DOWN.until);
   // Whoever stopped it before, it goes again for this.
   mill.mend(HAND_WHEEL);
   return {
@@ -39,6 +45,7 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
     isCutTo: true,
     tick(seconds, asked) {
       run.tick(seconds, asked);
+      if (isLetGo()) since += seconds;
       if (!isLetGo()) mill.put(HAND_WHEEL, WOUND.from + WOUND.shifts * Math.max(-1, Math.min(1, run.at)) + strains() * 0.05);
       else if (!mill.faultOf(HAND_WHEEL)) mill.fail(HAND_WHEEL, 'shut');
     },
@@ -53,6 +60,7 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
     },
     camera() {
       // Her first, as she lets go of it, and then what that does.
+      if (isLookingDown()) return place.down!;
       if (place.after && run.flungAt !== undefined && run.time - run.flungAt > LOOKS_AFTER) return place.after;
       let shake = 0;
       for (const { kind, at } of run.happenings) if (kind in SHAKES && run.time - at < SHAKE_LASTS) shake += SHAKES[kind] * (1 - (run.time - at) / SHAKE_LASTS) ** 2;
@@ -60,7 +68,7 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
       return { ...camera, x: camera.x + shake * Math.sin(run.time * 83), y: camera.y + shake * Math.sin(run.time * 97 + 1), z: camera.z + shake * Math.cos(run.time * 89) };
     },
     get says() {
-      const now = saysNow(run);
+      const now = isLookingDown() ? RUNS_OFF : saysNow(run);
       return { task: taskOf(run), ...(now && { now }) };
     },
     intro: 'And Dog stops the mill.',
@@ -71,10 +79,11 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
     par: run.par,
     another: 'Again',
     counts: { clean: ['one pull held', 'pulls held'], mistakes: ['pulled over once', 'times pulled over'] },
-    get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run); },
+    get isSettled() { return run.flungAt !== undefined; },
+    get result() { return isOver() ? run.result : undefined; },
+    get verdict() { return isOver() ? resultWords(run.result!, run) : undefined; },
     get ends() { return spot(); },
-    get leaves() { return run.result && { room: place.room, crates: [], plates: [], fact: 'mill stopped' as const }; },
+    get leaves() { return isOver() ? { room: place.room, crates: [], plates: [], fact: 'mill stopped' as const } : undefined; },
     others: [],
     heard: ears,
     draw(stage) {

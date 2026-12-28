@@ -1,6 +1,7 @@
 import type { CutMap, Point } from '../grid/grid';
 import type { CriticalPlace, CriticalStop, CriticalWay, StopPurpose, WayIn, PassageKind } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
+import type { Strongroom } from './strongroom';
 
 /**
  * What a room is for.
@@ -259,6 +260,17 @@ export interface WayUnder {
 }
 
 /** What lies below ground. Its rooms, openings and stairs are listed with the others, on floors 0 and −1. */
+/** A small cellar by a mill, down a straight stair, that the river's water stands in while the mill goes. */
+export interface WetCellar {
+  /** The stair's room and the cellar's, on floor 0. */
+  readonly stair: string;
+  readonly room: string;
+  /** The cell that one comes to the stair by, over the ground. */
+  readonly from: string;
+  /** The edge half way down the stair, between its two cells, which is as high as the river. */
+  readonly edge: [Point, Point];
+}
+
 export interface Underground {
   /** The lowest floor with a room on it: 1 if there was no space for any below ground. */
   lowest: number;
@@ -421,13 +433,19 @@ export interface FloorPlan {
   walkways: Walkway[];
   /** The ways that are not simply walked, where any was asked for. */
   passages?: Passage[];
+  /** The doorway, one of `openings`, that is walled up until Dog breaks through it, where a heist's way of hers goes by one. */
+  walledUp?: Opening;
   cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;
   /** In a castle that asks for floors below ground. `floors` are only those from the ground up. */
   underground?: Underground;
+  /** In a heist's castle that asks for one, if there was a place for it. */
+  wetCellar?: WetCellar;
   /** In a castle whose critical route asks for one, if there was a place for it. */
   dungeon?: Dungeon;
+  /** In a heist's castle that asks for one, if a room of it would do (`strongroom.ts`). */
+  strongroom?: Strongroom;
   /** In a heist's castle that asks for one, if there was a place for it. */
   climbingTower?: ClimbingTower;
   /** One for each of the topology's paths, in its order. */

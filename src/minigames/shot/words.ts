@@ -17,6 +17,22 @@ export function taskOf({ marks }: Range, hitAt: ShotRun['hitAt'] = []): string {
   return `${all[0].toUpperCase()}${all.slice(1)}.`;
 }
 
+/**
+ * Why a thief shoots at these, said as it begins, the plan's own reasons: too much light, what is in the sack, and the bell
+ * that tells the others the way is clear.
+ */
+export function whyOf({ marks }: Pick<Range, 'marks'>): string {
+  const has = (kind: string) => marks.some((one) => one.kind === kind);
+  const reasons = [
+    has('lantern') ? 'too much light in here' : '',
+    has('rope') ? 'what we need is in that sack' : '',
+    has('bell') ? 'one ring of that bell tells the others the way is clear' : '',
+  ].filter(Boolean);
+  if (!reasons.length) return 'Fox has brought the crossbow.';
+  const all = reasons.length > 1 ? `${reasons.slice(0, -1).join(', ')}, and ${reasons.at(-1)}` : reasons[0];
+  return `${all[0].toUpperCase()}${all.slice(1)}. Fox has brought the crossbow.`;
+}
+
 const SAID_FOR = 1.6;
 const HIT = { lantern: 'Out it goes.', bell: 'There goes the bell.', rope: 'Down comes the sack.' } as const;
 /** Off by less than this, in radians, is not worth a word. */
@@ -29,12 +45,18 @@ function ofMiss({ right, up }: { right: number; up: number }, isFirst: boolean):
   return up > 4 * NEAR ? 'High.' : 'A little high.';
 }
 
+/** What there is only so much of: the bolts, and in the last third of its time, the seconds, for it ends when they are gone, whatever is still to hit. */
+export function leftOf({ bolts, time, par, result }: Pick<ShotRun, 'bolts' | 'time' | 'par' | 'result'>): string {
+  const own = bolts === 1 ? 'one bolt' : bolts ? `${bolts} bolts` : 'no bolts';
+  return time > par * 2 && result === undefined ? `${own} · ${Math.max(0, Math.ceil(par * 3 - time))} s left` : own;
+}
+
 export function saysNow(run: ShotRun): string | undefined {
   const { happenings, time, range, bolts, lastMiss, hitAt } = run;
   /** Whether this was the last thing to come of a bolt or a breath, a moment ago. */
   const outcome = happenings.filter(({ kind }) => kind !== 'wound' && kind !== 'loosed').at(-1);
   const latest = (kind: string) => outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (latest('empty')) return 'No bolts left.';
+  if (latest('empty')) return run.bolts > 0 ? 'Out of time.' : 'No bolts left.';
   if (latest('missed') && lastMiss) return ofMiss(lastMiss, run.misses === 1);
   const struck = range.marks[hitAt.indexOf(Math.max(...hitAt.map((at) => at ?? -1)))];
   if (struck && (latest('centre') || latest('hit'))) return `${latest('centre') ? 'Dead centre. ' : ''}${HIT[struck.kind]}`;
@@ -48,7 +70,7 @@ export function saysNow(run: ShotRun): string | undefined {
       if (run.steady > 0.9) return 'Bring the ring to a mark. Gold, and it will hit.';
     }
   } else if (!has('loosed')) return run.steady > 0.9 ? 'On a mark? Let go to shoot.' : 'No gold ring now. Trust your eye.';
-  if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold to steady, let go to shoot.';
+  if (range.round <= 2 && !has('loosed')) return 'Point at a mark. Hold, and the eye comes to the sight; let go to shoot.';
   if (bolts === 1 && run.winding === 0 && run.hitAt.includes(undefined)) return 'The last bolt.';
   return undefined;
 }

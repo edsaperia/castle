@@ -1,14 +1,17 @@
+import { shutByLinks } from '../src/heist/linksInPlay';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pathLength } from '../src/guards/navigation';
 import type { CrewName } from '../src/heist/ask';
 import { kindOf } from '../src/heist/beats';
-import { COUNTDOWN } from '../src/heist/countdown';
+import { NAMES } from '../src/heist/crewNames';
+import { COUNTDOWN, goesOnWith } from '../src/heist/countdown';
 import { leastFor, LOCKED, onwardSeconds, seekLockedUp, springSeconds, withBackup, type LockedAsk, type LockedUp } from '../src/heist/lockedUp';
 import { HEIST } from '../src/heist/measures';
 import type { NamedRoom } from '../src/heist/places';
 import { crewAfter, type Plan } from '../src/heist/plan';
 import { crewDeeds, endOf } from '../src/heist/rounds';
 import { routeTo } from '../src/heist/route';
+import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { progressOf } from '../src/heist/scenes/progress';
 import { createSlips } from '../src/heist/slips';
 import { caughtWords, doneWords } from '../src/heist/scenes/words';
@@ -100,7 +103,7 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
 
   it('leaves the crew as they were: all of them go home, and the plan’s own friend is still the one who joined', () => {
     for (let done = 0; done <= plan.beats.length; done++) expect(crewAfter(plan, done)).toEqual(castle.plan.crew);
-    expect(new Set(endOf(plan, plan.beats.length, [], 'crown', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
+    expect(new Set(endOf(plan, plan.beats.length, [], 'prize', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
     const deeds = crewDeeds(plan, plan.beats.length, []);
     expect(deeds.join(' ')).toMatch(/ let \w+ out of the dungeon/);
     expect(deeds.join(' ')).not.toContain('still in the dungeon');
@@ -123,6 +126,12 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
     expect(told.next?.who).toBe(locked.springer);
     expect(progressOf(plan, at + 1, graph, spot, extent).sprung).toBe(locked.caught);
     expect(doneWords(plan, at, names)).toMatch(/ (is|am) with (us|you again)\.$/);
+    // What whoever comes is there for; of himself Fox says "me".
+    const errand = (caught: CrewName) => goalOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names).words;
+    expect(errand('mouse')).toMatch(/ Bat springs Mouse from the dungeon\.$/);
+    expect(errand('fox')).toMatch(/ Bat springs me from the dungeon\.$/);
+    expect(everyGoal([], [])).toEqual(expect.arrayContaining([errand('mouse'), errand('fox')]));
+    expect(everyGoal([], []).filter((line) => line.includes(`springs ${NAMES.fox}`))).toEqual([]);
   });
 });
 
@@ -140,11 +149,13 @@ it('the words of it speak of the crew, as a plan does, and Fox of himself', () =
 it('what is kept of the slips by a beat’s number still belongs to that beat once one is put in before it', () => {
   const slips = createSlips();
   for (const [beat, x] of [[0, 1], [1, 2], [2, 3]]) slips.walk(beat, { x, z: 0 });
-  slips.note(0);
-  slips.note(2);
+  slips.note(0, 'missed');
+  slips.note(2, 'loud');
   slips.putIn(1);
   expect([0, 1, 2, 3].map((beat) => slips.walked(beat).map(({ x }) => x))).toEqual([[1], [], [2], [3]]);
   expect([0, 1, 2, 3].map((beat) => slips.nthOf(beat))).toEqual([1, undefined, undefined, 2]);
+  // And why, with it.
+  expect([0, 1, 2, 3].map((beat) => slips.whyOf(beat))).toEqual(['missed', undefined, undefined, 'loud']);
   expect(slips.now()).toBe(3);
 });
 
@@ -156,17 +167,34 @@ it('whatever tells of a later beat by its number means the same one once the bac
     keys: [{ door: 1, hands: [{ who: 'fox', beat: 0 }, { who: 'mouse', beat: 1 }, { who: 'bat', beat: 2 }] }],
     darks: [{ room: 'hall', by: 0, for: 2 }, { room: 'cellar', by: 1, for: 2 }],
     windows: [{ room: 'loft', by: 1, for: 2 }],
+    rope: { bridge: 'bridge 1', by: 0, for: 2 },
     places: [{ id: 'p1', by: [{ who: 'fox', beat: 0 }, { who: 'fox', beat: 2 }], overlooked: { who: 'bat', room: 'loft', beat: 2 } }],
   } as unknown as Plan;
-  const { beats, places, doors, keys, darks, windows } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
+  const { beats, places, doors, keys, darks, windows, rope } = withBackup(before, 1, beat('sprung') as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
   expect(beats.map(({ words }) => words)).toEqual(['a', 'sprung', 'b', 'c']);
   expect(beats[0].links!.map((link) => link.beat)).toEqual([3, 0]);
   expect(places![0].by.map((one) => one.beat)).toEqual([0, 3]);
   expect(doors!.map((door) => [door.by, door.for])).toEqual([[0, 2], [2, 3]]);
   expect(keys![0].hands.map((one) => one.beat)).toEqual([0, 2, 3]);
   expect(darks!.map((one) => [one.by, one.for])).toEqual([[0, 3], [2, 3]]);
+  expect([rope!.by, rope!.for]).toEqual([0, 3]);
   expect(windows!.map((one) => [one.by, one.for])).toEqual([[2, 3]]);
   expect(places![0].overlooked!.beat).toBe(3);
   expect(beats[2].game).toBeUndefined();
   expect(beats[2].route.path).toEqual([7]);
+});
+
+it('the doors that links keep shut are the same ones in the same order once the backup is put in, with one that Dog is to ram between them', () => {
+  const beat = (more: object = {}) => ({ words: '', who: 'fox', kind: 'walk', route: { path: [], length: 0, through: [] }, ...more });
+  const before = { beats: [beat(), beat(), beat(), beat()], doors: [{ room: 'a', by: 0, for: 1 }, { room: 'b', by: 1, for: 2, lock: 'ram' }, { room: 'c', by: 2, for: 3, lock: 'key' }] } as unknown as Plan;
+  const after = withBackup(before, 1, beat() as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
+  expect(shutByLinks(before).map(({ room }) => room)).toEqual(['a', 'c']);
+  expect(shutByLinks(after).map(({ room, by, for: need }) => [room, by, need])).toEqual([['a', 0, 2], ['c', 3, 4]]);
+});
+
+it('nobody goes on with more time than they were caught with, nor with less than their way needs', () => {
+  expect(goesOnWith(123, 96, 60)).toBe(96);
+  expect(goesOnWith(80, 96, 60)).toBe(80);
+  expect(goesOnWith(40, 96, 60)).toBe(60);
+  expect(goesOnWith(40, 20, 60)).toBe(60);
 });

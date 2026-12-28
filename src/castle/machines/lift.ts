@@ -16,7 +16,7 @@ import { entersAt, liftPlaceOf } from './liftPlace';
 /** Half its floor's side, clear of the piers at the shaft's corners; and how far up from the floor it stands at its foot. */
 export const LIFT = { half: 0.6, step: 0.05, weight: 0.075, hangs: 0.74, wheel: 0.08 } as const;
 /** Grid units that it goes in a second: 1.1 m/s, a walk. */
-const SPEED = 0.55;
+export const SPEED = 0.55;
 /** At most so long at once, in seconds, however long a picture took: it goes less far than a step is high, so that nobody is left under it. */
 const AT_ONCE = STEP_HEIGHT / 2 / SPEED;
 /** The middles of its two wheels are so far under the ceiling. */
@@ -41,6 +41,7 @@ export function shaftOf(storeys: Storeys) {
 
 export const lift: MachineMaker = {
   name: 'lift',
+  canBe: (storeys) => typeof shaftOf(storeys)?.room === 'object',
   make({ storeys }): Machine | undefined {
     const shaft = shaftOf(storeys);
     if (!shaft || typeof shaft.room !== 'object') return undefined;

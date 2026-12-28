@@ -1,20 +1,21 @@
 // The things a heist's plan asks the player to pick up (src/heist/), drawn where the plan says they are while a heist is
-// on, and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The crown is the castle's own, on its stand, and is hidden there once taken.
+// on, with their glow (lootGlow.ts), and gone once taken; and the shields that are its signs, by the ways out where the words need them (signs.ts). The great prize is the castle's own, on its stand, and is hidden there once taken.
 import * as THREE from 'three';
 import { heistInPlay } from '../../heist/live';
-import { LOOT } from '../../heist/loot';
+import { prizeOf } from '../../heist/loot';
 import { SIGN_PAINTS } from '../../heist/signColours';
 import type { Sign } from '../../heist/signs';
-import type { ThingKind } from '../../play/carry';
+import { isGreatPrize, type ThingKind } from '../../play/carry';
 import { playStage } from '../../play/stage';
 import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
 import { lightInRoom } from '../castleLight';
+import { AFTER_GLOW, createLootGlow } from '../lootGlow';
+import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
 import { feature } from '../feature';
 
-const KINDS = (Object.keys(LOOT) as ThingKind[]).filter((kind) => kind !== 'Crown');
 const MOST = 8;
 const MOST_SIGNS = 64;
 const NONE: readonly Sign[] = [];
@@ -25,16 +26,23 @@ export const heist = feature({
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const meshes = new Map(KINDS.map((kind) => {
+    // Drawn after their glow, so that each stands out before it, and gleams a little of itself.
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3d3222, transparent: true });
+    // Each kind is made as it is first to be seen: a castle has only its own.
+    const meshes = new Map<ThingKind, THREE.InstancedMesh>();
+    const meshOf = (kind: Exclude<ThingKind, 'Crown'>) => {
+      const known = meshes.get(kind);
+      if (known) return known;
       const mesh = new THREE.InstancedMesh(thingShape(kind), material, MOST);
       mesh.frustumCulled = false;
       mesh.count = 0;
+      mesh.renderOrder = AFTER_GLOW;
       object.add(mesh);
-      return [kind, mesh] as const;
-    }));
+      meshes.set(kind, mesh);
+      return mesh;
+    };
     // The crown once it is off its stand, for as long as it is seen in somebody's paws or on their head.
-    const crown = crownShape(library, CROWN);
+    const crown = prizeOf(plan) === 'Crown' ? crownShape(library, CROWN) : new THREE.Group();
     // Lit as it is on its stand, wherever it goes: gold with nothing to reflect is all but black.
     lightInRoom(crown, light, dressed.roomNumbers.get(plan.rooms.find(({ kind }) => kind === 'topRoom')!.id)!, 0.2);
     crown.visible = false;
@@ -66,13 +74,26 @@ export const heist = feature({
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     };
+    const glow = createLootGlow();
+    object.add(glow.object);
+    let rooms: ReadonlySet<string> | undefined;
+    /** Not through a wall, nor for a room that is not drawn. */
+    const roomAt = new WeakMap<object, string>();
+    const isSeen = (at: { x: number; y: number; z: number }) => {
+      if (!rooms) return true;
+      if (!roomAt.has(at)) { const here = dressed.storeys.under(at.x, at.y, at.z); roomAt.set(at, isRoom(here) ? here.id : ''); }
+      return roomAt.get(at) === '' || rooms.has(roomAt.get(at)!);
+    };
     const place = new THREE.Matrix4();
     const grown = new THREE.Vector3();
     return {
       object,
-      move() {
+      showFor(seen) { rooms = seen.rooms; },
+      move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
+        // It goes as paws lift the thing, and not before.
+        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) < 0.02) })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
@@ -87,16 +108,18 @@ export const heist = feature({
             crown.updateMatrixWorld(true);
             crown.traverse((one) => one.matrixWorld.multiplyMatrices(one.parent!.matrixWorld, one.matrix));
           }
-          const mesh = kind === 'Crown' ? undefined : meshes.get(kind);
-          if (!mesh || (isTaken && !carried) || mesh.count >= MOST) continue;
+          // Until somebody has it in their paws, the great prize is the castle's own.
+          if (kind === 'Crown' || (isTaken || isGreatPrize(kind)) && !carried) continue;
+          const mesh = meshOf(kind);
+          if (mesh.count >= MOST) continue;
           // Taken, but still to be seen in the paws that take it.
           const { x, y, z, turn: turned = turn, size = 1 }: { x: number; y: number; z: number; turn?: number; size?: number } = carried ?? at;
           mesh.setMatrixAt(mesh.count++, place.makeRotationY(turned).scale(grown.setScalar(size)).setPosition(x, y, z));
         }
         for (const mesh of meshes.values()) mesh.instanceMatrix.needsUpdate = true;
-        // The crown is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
+        // The great prize is the castle's own, on its stand: gone from it once the heist has taken it. This feature comes after
         // the prototypes' in the list, so this holds over their putting it back each picture.
-        if (play?.things.some(({ kind, isTaken }) => kind === 'Crown' && isTaken) && playStage.crownOnStand) playStage.crownOnStand.visible = false;
+        if (play?.things.some(({ kind, isTaken }) => isGreatPrize(kind) && isTaken) && playStage.prizeOnStand) playStage.prizeOnStand.visible = false;
       },
       dispose() {
         for (const mesh of meshes.values()) {
@@ -109,6 +132,7 @@ export const heist = feature({
           mesh.geometry.dispose();
           mesh.dispose();
         }
+        glow.dispose();
         painted.dispose();
         rim.dispose();
       },

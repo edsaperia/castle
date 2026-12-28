@@ -1,19 +1,16 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
-import { planFromAnswer } from '../src/heist/fromAnswer';
-import type { Plan } from '../src/heist/plan';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { createTopology } from '../src/topology/createTopology';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
-import { firstCastle } from './helpers/firstCastle';
+import { firstCastleInHooks } from './helpers/firstCastle';
+import { toldIn, type ToldCastle } from './helpers/heistCastles';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
-const asked = (seed: number, crossings: number) => writeAsk(seed, 4, 3, 'chance', null, crossings);
+const asked = (seed: number, crossings: number) => writeAsk(seed, { crew: 4, rounds: 3, loot: 'chance', crossings });
 const recipeOf = (id: string, seed: number, crossings: number): RecipeRequest => settle({ ...CASTLES.find((one) => one.id === id)!.recipe, grandFeature: 'none', crossings }, seed);
 
 describe('a heist that asks for the crew to cross', () => {
@@ -28,12 +25,13 @@ describe('a heist that asks for the crew to cross', () => {
       expect(at('at' in other ? other.at : other.to), `seed ${seed}`).toBeGreaterThan(at((one as { at: string }).at));
       return one.who;
     });
-    expect(first.filter((who) => who === 'dachshund').length).toBeGreaterThan(180);
+    // Fewer since a crossing is only on a way that the plan walks as it is given (#350): 176 of 200, where it was over 180.
+    expect(first.filter((who) => who === 'dachshund').length).toBeGreaterThan(170);
   });
 
   it('leaves something to take in every round that was to have it, and never in a room that both stop in before the second of them', () => {
     for (const seed of SEEDS) {
-      const { stops, places } = writeAsk(seed, 4, 3, 'everyRound', null, 1);
+      const { stops, places } = writeAsk(seed, { crew: 4, rounds: 3, loot: 'everyRound', crossings: 1 });
       const [first, second] = places![0].by;
       if ('at' in first && 'at' in second) expect(stops.find(({ id }) => id === first.at)!.thing, `seed ${seed}`).toBeUndefined();
       for (const round of [1, 2, 3]) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
@@ -61,7 +59,7 @@ describe('a heist that asks for the crew to cross', () => {
 describe('a crossing where somebody is sprung', () => {
   it('has no way through it that nobody walks: whoever is sprung goes on from the jail', () => {
     const wrong = SEEDS.flatMap((seed) => (['mouse', 'bat', 'dachshund'] as const).flatMap((frees) => {
-      const { stops, places = [] } = writeAsk(seed, 3, 2, 'everyRound', frees, 1);
+      const { stops, places = [] } = writeAsk(seed, { crew: 3, rounds: 2, loot: 'everyRound', frees, crossings: 1 });
       const theirs = new Set(stops.filter(({ playedBy }) => playedBy).map(({ id }) => id));
       return places.flatMap(({ by }) => by).filter((use) => theirs.has('at' in use ? use.at : use.to)).map(() => `${seed} ${frees}`);
     }));
@@ -73,13 +71,8 @@ describe('a crossing where somebody is sprung', () => {
 const crossingOf = ({ critical }: FloorPlan) => critical!.places?.find(({ asked: { is } }) => is === 'crossing');
 
 describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where the crew cross, in the first castle of %s that has one', (id) => {
-  let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
-  beforeAll(() => { dressed = dressCastle(made); }, 60_000);
-  beforeAll(() => {
-    graph = buildNavGraph(dressed.storeys);
-    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
-  }, 60_000);
+  let { made, dressed, graph, plan } = {} as ToldCastle;
+  firstCastleInHooks({ what: 'a crossing in their heist', id, wish: { grandFeature: 'none', crossings: 1 }, has: (planned) => (crossingOf(planned.plan)?.given ? toldIn(planned, ({ places }) => places!.some(({ is }) => is === 'crossing')) : undefined) }, (found) => { ({ made, dressed, graph, plan } = found); });
 
   it('is tilted squares, three by three or more, open to each other', () => {
     const place = crossingOf(made)!;

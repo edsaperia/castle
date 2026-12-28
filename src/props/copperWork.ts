@@ -119,3 +119,34 @@ export function gooseHead(high: number, isSinging = false): { shapes: THREE.Buff
   const beak = new THREE.Vector3(0.44 * high, 0, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), tilt).add(new THREE.Vector3(0.07 * high, 0.86 * high, 0));
   return { shapes: [tube, head, knob, ...eyes, ...(isSinging ? [jaw(0.2), jaw(-0.2)] : [jaw(0.05), jaw(-0.05)])], beak };
 }
+
+/**
+ * A whole goose, sitting: `high` from her breast's foot to the top of her head, looking along x, with her middle at 0. She is
+ * made to be known from the side: a breast like a boat, a wing in three rows, a tail that turns up, and a neck in an S.
+ * What is polished, her beak, is apart from the rest, and so are her eyes. The beak's end is `beak`, and `back` is where
+ * a pipe may come in.
+ */
+export function wholeGoose(high: number): { shapes: THREE.BufferGeometry[]; polished: THREE.BufferGeometry[]; eyes: THREE.BufferGeometry[]; beak: THREE.Vector3; back: THREE.Vector3 } {
+  const at = (x: number, y: number, z = 0) => new THREE.Vector3(x * high, y * high, z * high);
+  const ball = (radius: number, [sx, sy, sz]: readonly [number, number, number], tilt: number, [x, y, z]: readonly [number, number, number]) => new THREE.SphereGeometry(radius * high, 20, 14).scale(sx, sy, sz).rotateZ(tilt).translate(x * high, y * high, z * high);
+  const neck = new THREE.CatmullRomCurve3([at(0.27, 0.3), at(0.44, 0.46), at(0.43, 0.62), at(0.36, 0.75), at(0.41, 0.88)]);
+  const rings = 16;
+  const tube = new THREE.TubeGeometry(neck, rings, high * 0.058, 12);
+  const place = tube.getAttribute('position');
+  for (let i = 0; i <= rings; i++) {
+    const [middle, thick] = [neck.getPointAt(i / rings), 2.1 - 1.1 * smoothstep(0, 0.45, i / rings)];
+    for (let j = i * 13; j < (i + 1) * 13; j++) place.setXYZ(j, middle.x + (place.getX(j) - middle.x) * thick, middle.y + (place.getY(j) - middle.y) * thick, place.getZ(j) * thick);
+  }
+  tube.computeVertexNormals();
+  // Three rows of feathers, each lying over the next and ending further back.
+  const wings = [1, -1].flatMap((side) => [0, 1, 2].map((k) => ball(0.21 - k * 0.015, [1.25, 0.42, 0.22], 0.16, [-0.1 - k * 0.1, 0.36 - k * 0.075, side * (0.215 - k * 0.012)])));
+  const tail = [-0.14, 0, 0.14].map((aside) => new THREE.ConeGeometry(0.075 * high, 0.34 * high, 8).scale(1, 1, 0.55).rotateZ(Math.PI / 2 - 0.55).rotateY(aside * 2).translate(-0.5 * high, 0.4 * high, aside * 0.5 * high));
+  const jaw = (open: number) => new THREE.ConeGeometry(0.062 * high, 0.25 * high, 10).scale(1, 1, 0.8).rotateZ(-Math.PI / 2 - 0.3 + open).translate(0.6 * high, (0.865 + open * 0.12) * high, 0);
+  return {
+    shapes: [ball(0.3, [1.4, 0.88, 0.84], 0.14, [-0.08, 0.27, 0]), tube, ball(0.1, [1.2, 0.98, 0.9], -0.15, [0.44, 0.91, 0]), ...wings, ...tail],
+    polished: [jaw(0.09), jaw(-0.09), ball(0.042, [1, 1, 1], 0, [0.53, 0.955, 0])],
+    eyes: [1, -1].map((side) => ball(0.021, [1, 1, 1], 0, [0.475, 0.935, side * 0.082])),
+    beak: at(0.7, 0.83),
+    back: at(-0.12, 0.5),
+  };
+}

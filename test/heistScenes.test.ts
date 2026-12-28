@@ -1,5 +1,6 @@
 // What is shown between two scenes of a heist, and at its end (src/heist/scenes/): when each part is, what is on the plan,
 // what is said, and that no camera goes through the stone of a real castle.
+import { isGreatPrize } from '../src/play/carry';
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -60,6 +61,12 @@ describe('when each part of a change is', () => {
   it('stops over the castle for one who comes in by the air, whose own flight is next', () => {
     expect(timelineOf({ hasThing: false, isLate: false, isFlown: true }).pieces.at(-1)!.part).toBe('above');
   });
+  it('is only the taking, for one who goes straight on: all of it, and nothing of the plan', () => {
+    const { pieces, total } = timelineOf({ hasThing: true, isLate: false, isTake: true, before: 5 });
+    expect(pieces.map(({ part }) => part)).toEqual(['closing']);
+    // By hand: 3.1 s, and a quarter less by the sixth change, as any.
+    expect(total).toBeCloseTo(3.1 * 0.75, 6);
+  });
   it('has no way down for a device set to less motion', () => {
     expect(timelineOf({ hasThing: true, isLate: false, isStill: true }).pieces.map(({ part }) => part)).toEqual(['closing', 'plan', 'opening']);
   });
@@ -112,7 +119,7 @@ describe('what is said', () => {
     expect(doneWords(PLAN, 1, names)).toMatch(/guard room, as planned\.$/);
   });
   it('at the end is never of more than was carried out', () => {
-    expect([homeWords('crown', 4), homeWords('left', 1), homeWords('left', 0)]).toEqual(['And that is exactly how it went.', 'Enough for one night. Home.', 'Not a night for it. Home.']);
+    expect([homeWords('prize', 4), homeWords('left', 1), homeWords('left', 0)]).toEqual(['And that is exactly how it went.', 'Enough for one night. Home.', 'Not a night for it. Home.']);
   });
 });
 
@@ -259,7 +266,7 @@ describe('a camera round somebody', () => {
 
 describe('the goal of a scene', () => {
   const SEEDS = Array.from({ length: 48 }, (_, seed) => seed);
-  const KINDS = ['Silver ewer', 'Salt cellar', 'Reliquary', 'Jewelled book', 'Golden king', 'Astrolabe', 'Scent bottle', 'Jewel casket'] as const;
+  const KINDS = ['Silver ewer', 'Salt cellar', 'Reliquary', 'Jewelled book', 'Golden king', 'Astrolabe', 'Scent bottle', 'Jewel casket', 'Bracelet'] as const;
   /** What rooms are called in these heists, the way they are said. */
   const PLACES = [...new Set(SEEDS.flatMap((seed) => writeAsk(seed).stops.map(({ purpose }) => `the ${purpose === 'way' ? 'great hall' : purpose}`)))];
   const room = (name: string) => ({ room: name, kind: 'hall', name, isOnly: true }) as unknown as NamedRoom;
@@ -286,7 +293,7 @@ describe('the goal of a scene', () => {
         expect(words.split(' ').length, words).toBeLessThanOrEqual(10);
         // *First* was the climb over the wall.
         expect(joins).not.toBe('First,');
-        expect(joins === 'Last of all,').toBe(own.item?.kind === 'Crown');
+        expect(joins === 'Last of all,').toBe(isGreatPrize(own.item?.kind ?? ''));
         // The thing is named if and only if there is one, and no guard, rope or window is.
         for (const kind of KINDS) expect(does.includes(LOOT[kind]!.name), words).toBe(own.item?.kind === kind);
         expect(words).not.toMatch(/guard(?! room)|rope|window|climb|shot|paw\b/);
@@ -324,7 +331,7 @@ describe('the goal of a scene', () => {
   });
   it('is of the guards where a scene has them, whatever else is done there, and of as many as there are', () => {
     const { plan, names } = heistOf(5);
-    const i = plan.beats.findIndex(({ item }) => item && item.kind !== 'Crown');
+    const i = plan.beats.findIndex(({ item }) => item && !isGreatPrize(item.kind));
     const guarded = (count: number) => ({ ...plan, beats: plan.beats.map((one, k) => (k === i ? { ...one, game: { name: 'evade', watch: { guards: Array(count).fill({}) } } as unknown as Beat['game'] } : one)) });
     expect(goalOf(guarded(2), i, names).does).toMatch(/ the guards( the slip)?$/);
     expect(goalOf(guarded(1), i, names).does).toMatch(/ the guard( the slip)?$/);

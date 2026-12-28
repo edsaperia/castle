@@ -66,6 +66,9 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     before = withLinks(told, guide, dressed.doors);
     plan = withLift(before, guide, dressed, stone);
   }, 60_000);
+  // All the other minigames placed as well, which with a crossing has Dog's work looked for too.
+  let whole: Plan;
+  beforeAll(() => { whole = withScenes(plan, dressed, stone, nameRooms(dressed), graph); }, 60_000);
   const at = () => plan.beats.findIndex(({ kind }) => kind === 'mend');
   const mend = (): Beat => plan.beats[at()];
   /** The one who rides it, before and after her scene is put in. */
@@ -140,7 +143,6 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
   });
 
   it('keeps her clockwork when the other minigames are placed, and has no bench of cogs besides', () => {
-    const whole = withScenes(plan, dressed, stone, nameRooms(dressed), graph);
     expect(whole.beats.flatMap(({ game }, i) => (game?.name === 'cogs' ? [i] : []))).toEqual([at()]);
     expect(whole.beats[at()].game!.laid).toBe(laid());
   });
@@ -182,6 +184,11 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     // It has begun to come, and the picture is on it.
     expect(lift().moved).toBeLessThan(0.95);
     playing.dispose();
+    // Whoever stands under it as it comes has stopped it, and is told so; it comes on once they are out.
+    expect(lineAtLift(rider(), dressed, room, atFoot())).toBe(LIFT_LINES.comes);
+    const under = { ...atFoot(), ...inShaft() };
+    pass(under, 20);
+    expect([lift().moved > 0.1, lineAtLift(rider(), dressed, room, under)]).toEqual([true, LIFT_LINES.under]);
     pass(undefined, 20);
     expect([lift().moved, isDriven(dressed)]).toEqual([0, true]);
 
@@ -192,7 +199,16 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     expect(lineAtLift(rider(), dressed, room, player)).toBe(LIFT_LINES.rides);
     const clock = runs.find(({ machine }) => machine.name === 'star clock')!;
     expect(clock.rungAgo('small bell')).toBeGreaterThan(3);
-    for (let t = 0; t < 25 && lift().moved < 1; t += 0.1) player = pass(player, 0.1)!;
+    // Up past the guard on a landing, he is spoken of while he is near, and only then.
+    const landing = player.y + 2;
+    const met = { ...rider(), onStairs: { watch: { guards: [{ posts: [{ y: landing }] }] } } } as unknown as Beat;
+    const said: [number, string | undefined][] = [];
+    for (let t = 0; t < 25 && lift().moved < 1; t += 0.1) {
+      player = pass(player, 0.1)!;
+      if (lift().moved < 1) said.push([player.y - landing, lineAtLift(met, dressed, room, player)]);
+    }
+    expect(new Set(said.filter(([up]) => Math.abs(up) < 0.5).map(([, line]) => line))).toEqual(new Set([LIFT_LINES.past]));
+    expect(new Set(said.filter(([up]) => Math.abs(up) > 0.9).map(([, line]) => line))).toEqual(new Set([LIFT_LINES.rides]));
     // The clock strikes as they come up.
     player = pass(player, 1)!;
     expect(clock.rungAgo('small bell')).toBeLessThan(1);

@@ -10,7 +10,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import type { Level } from '../player/level';
 import type { Beat, Plan } from './plan';
 import type { ThingKind } from '../play/carry';
-import { worth } from './rounds';
+import { byGreatness } from './loot';
 
 /** One this near to its line is on it. */
 const NEAR = 1.5;
@@ -23,7 +23,8 @@ export const RIDE_NAME = 'tray';
 export interface RideSought { readonly beat: number; readonly search: Generator<void, Beat['game'] | undefined> }
 
 export function seekRide(plan: Plan, graph: NavGraph, level: Level, from: number): RideSought | undefined {
-  const beat = plan.beats.findIndex(({ kind, who }, i) => i >= from && kind === 'out' && who === RIDER);
+  // Not where her way out is down the long shot's rope.
+  const beat = plan.beats.findIndex(({ kind, who, game }, i) => i >= from && kind === 'out' && who === RIDER && game?.name !== 'longshot');
   return beat < 0 ? undefined : { beat, search: rideOn(plan.beats[beat], graph, level, plan.seed) };
 }
 
@@ -60,8 +61,8 @@ export function rideFrom(game: NonNullable<Beat['game']>, { x, y, z }: { x: numb
 /** The shield laden with what the crew has: no more than it holds, the best of it, the least of that the first to fall. */
 export function laden(game: NonNullable<Beat['game']>, held: readonly ThingKind[]): NonNullable<Beat['game']> {
   if (held.length === 0) return game;
-  const loot = [...held].sort((a, b) => worth([b]) - worth([a])).slice(0, LOOT).reverse();
+  const loot = [...held].sort(byGreatness).slice(0, LOOT).reverse();
   return { ...game, laid: { ...(game.laid as LaidTray), loot } };
 }
-/** What of it has fallen off. The crown she holds on to. */
+/** What of it has fallen off. The great prize she holds on to. */
 export const fallen = ({ laid }: NonNullable<Beat['game']>, count: number): readonly ThingKind[] => (((laid as LaidTray).loot ?? []) as readonly ThingKind[]).slice(0, count);

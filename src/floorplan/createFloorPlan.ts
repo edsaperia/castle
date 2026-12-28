@@ -13,15 +13,17 @@ import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
 import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
-import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
+import type { Air, Channel, FloorPlan, Gate, GreatArch, Passage, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { CLOSET, layRoomsOnRoutes } from './routeRooms';
 import { withDungeon } from './dungeon';
+import { withStrongroom } from './strongroom';
 import { digUnderground } from './underground';
 import { vary } from './vary';
 import { withPassages } from './passages';
+import { withWalledUp } from './walledUp';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
@@ -158,12 +160,14 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
   let spare: FloorPlan | undefined;
   // First with all the places that were asked for. Without those that were only a wish it is all just as it is for an ask that has none of them.
   let places = asked.places ?? [];
+  // And with a high bridge on the ways that wish for one, which is given up before any place is.
+  let ways = asked.ways;
   for (let round = 0; ; round++) {
     const stops = asked.stops.filter(({ id }) => !dropped.has(id));
     const leastFirst = [...stops].reverse().filter(({ purpose }) => !FOUND_LATER.has(purpose)).sort((x, y) => Number(x.rank === 'must') - Number(y.rank === 'must') || Number(isInMillsWay(y)) - Number(isInMillsWay(x)));
     if (leastFirst.length === 0) break;
     const left = new Set(stops.map(({ id }) => id));
-    const own = { ...recipe, criticalRoute: { stops, ways: asked.ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places: places.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };
+    const own = { ...recipe, criticalRoute: { stops, ways: ways.filter(({ from, to }) => left.has(from) && left.has(to)), ...(places.length ? { places: places.filter(({ by }) => by.every((use) => ('at' in use ? left.has(use.at) : left.has(use.from) && left.has(use.to)))) } : {}) } };
     const topology = createTopology(own, seed);
     try {
       for (let attempt = 0; attempt < (spare ? TRIES_OF_MUSTS : round === 0 ? TRIES : leastFirst[0].rank === 'must' ? TRIES_OF_MUSTS : 1) && effort.left > 0; attempt++) {
@@ -178,6 +182,11 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
       }
     } catch (error) {
       if (!(error instanceof OutOfEffort)) throw error;
+    }
+    if (ways.some(({ hasBridge }) => hasBridge)) {
+      ways = ways.map(({ hasBridge: _, ...way }) => way);
+      [spare, round, effort.left] = [undefined, -1, searches];
+      continue;
     }
     if (places.some(({ rank }) => rank !== 'must')) {
       places = places.filter(({ rank }) => rank === 'must');
@@ -194,20 +203,22 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
     const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
-    const plan: FloorPlan = { ...dungeoned, recipe };
+    const plan = withStrongroom({ ...dungeoned, recipe });
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answerFor = (one: FloorPlan) => { const critical = answerCritical(one, asked, topology, dropped); return { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) }; };
     const answered: FloorPlan = { ...plan, critical: answerFor(plan) };
     const whole = recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
     // The passages are found with the tower there, which cuts some of the cells anew, and then the ways are answered with them.
     const { passages } = withPassages(whole);
-    return passages ? { ...whole, passages, critical: answerFor({ ...plan, passages }) } : whole;
+    if (!passages) return whole;
+    const answerBy = (own: Passage[]) => answerFor({ ...plan, passages: own });
+    return withWalledUp({ ...whole, passages, critical: answerBy(passages) }, answerBy);
   }
 }
 
 /** Stops that every castle has, and those that are found on a finished one. */
 const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
-const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister', 'strongroom']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route
@@ -255,7 +266,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const onWall = topology.crew?.find(({ isOverWall }) => isOverWall);
     const fromWall = onWall && new Set(topology.paths[onWall.path].slice(1, -1));
     const fillWhole = () => {
-      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, besides: recipe.criticalRoute && recipe.roomSizes === 'grand' ? 'large' as const : recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
       const undo = building.remember();
       for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
         try {

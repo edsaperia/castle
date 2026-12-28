@@ -1,5 +1,6 @@
 // Short walks between the things that happen (docs/HEIST.md, *Short walks*), in the first castle of the campaign as its map
 // opens it: three seeds that nobody chose.
+import { LOOT } from '../src/heist/loot';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
@@ -11,7 +12,8 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigati
 import { middlesOf } from '../src/heist/between';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { nameRooms } from '../src/heist/places';
+import { withLinks } from '../src/heist/links';
+import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import { walksIn } from '../src/heist/shortWalks';
 import { withScenes } from '../src/heist/watches';
@@ -19,7 +21,7 @@ import { heistRecipe } from '../src/heist/writeAsk';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 
-const recipeOf = (seed: number, shortWalks = 1) => settle({ ...castleNamed('mousehold')!.recipe, shortWalks }, seed);
+const recipeOf = (seed: number, shortWalks = 12) => settle({ ...castleNamed('mousehold')!.recipe, shortWalks }, seed);
 /** Metres between two places of a graph. */
 const apart = (graph: NavGraph, a: number, b: number) => 2 * Math.hypot(graph.x[a] - graph.x[b], graph.y[a] - graph.y[b]);
 
@@ -37,9 +39,10 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
 
   const purposeOf = (id: string) => dressed.storeys.plan.rooms.find((room) => room.id === id)!.purpose;
 
-  it('goes to the hall, the jail, the kitchen and the crown, and can be carried out', () => {
+  it('goes to the hall, the jail, the kitchen and the cheese, and can be carried out', () => {
     const things = plan.beats.filter(({ kind }) => kind !== 'walk');
-    expect(things.map(({ kind, item }) => item?.kind ?? kind)).toEqual(['Salt cellar', 'spring', 'Silver ewer', 'Crown']);
+    expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['mousehold', 'spring', 'mousehold', 'mousehold']);
+    expect(things.at(-1)!.item!.kind).toBe('Golden cheese');
     expect(purposeOf(things[1].where.room)).toBe('dungeon');
     expect(purposeOf(things[2].where.room)).toBe('kitchen');
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
@@ -79,9 +82,30 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
   });
 });
 
+describe.each([['houndsmoor', 1], ['belfry-crag', 101], ['owlscar', 1]] as const)('a heist of short walks in a larger castle, %s %i', (id, seed) => {
+  let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
+  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
+  let told: Plan;
+  beforeAll(() => {
+    const names = nameRooms(dressed);
+    told = planFromAnswer(dressed, graph, level)!.plan;
+    plan = withScenes(withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors, clearOf(dressed)), dressed, level, names, graph);
+  }, 60_000);
+
+  it('still has a scene past the guards, and a minigame on every way of 60 m or more', () => {
+    expect(plan.beats.some(({ game }) => game?.watch)).toBe(true);
+    for (const { route, game, words } of plan.beats) if (route.length * 2 >= 60) expect(game, words).toBeDefined();
+  });
+  it('has nobody sent further than 150 m for a link', () => {
+    const before = new Set(told.beats.map(({ words }) => words));
+    for (const { route, words } of plan.beats) if (!before.has(words)) expect(route.length * 2, words).toBeLessThanOrEqual(150);
+  });
+});
+
 describe('the choice of a castle by its walks', () => {
   it('takes one that costs no more than the seed’s own', () => {
-    const [own, chosen] = [0, 1].map((shortWalks) => planFor(recipeOf(1000, shortWalks), 1000, true).plan);
+    const [own, chosen] = [0, 12].map((shortWalks) => planFor(recipeOf(1000, shortWalks), 1000, true).plan);
     expect(own.seed).toBe(1000);
     // The seed's own, with the heist that is asked for where walks are short.
     const { cost } = walksIn({ ...own, recipe: chosen.recipe });

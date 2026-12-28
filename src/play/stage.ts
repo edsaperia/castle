@@ -15,15 +15,15 @@ type Painter = (stage: PlayStage, seconds: number) => void;
 
 let latest: PlayStage | undefined;
 let painter: Painter | undefined;
-let crownOnStand: { visible: boolean } | undefined;
+let prizeOnStand: { visible: boolean } | undefined;
 
 export const playStage = {
   /** The stage of the castle the view has put together last. */
   get latest() { return latest; },
   set(stage: PlayStage | undefined) { latest = stage; },
-  /** The castle's own crown on its stand, as last drawn: hidden while the prototypes' crown is away from it. */
-  get crownOnStand() { return crownOnStand; },
-  standCrown(crown: { visible: boolean } | undefined) { crownOnStand = crown; },
+  /** The castle's own great prize on its stand, as last drawn: hidden while the prototypes' own is away from it. */
+  get prizeOnStand() { return prizeOnStand; },
+  standPrize(prize: { visible: boolean } | undefined) { prizeOnStand = prize; },
   /** Who moves what is on the stage before each picture. */
   paintWith(paint: Painter | undefined) { painter = paint; },
   /** Before each picture of the castle whose stage this is. */

@@ -10,7 +10,7 @@ import { createTargets } from '../../prototypes/hits';
 import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import {
-  BREATHES_IN, CENTRE, GASPING, HASTE, LINGERS, ROPE, SETTLES, SHOT, SHOULDER, SIZES, STEADIES_IN, STILLEST, SWINGS_IN, SWIPE_SHARE, TURN_RATE, WIDEST, WIND,
+  BREATHES_IN, CENTRE, GASPING, GRACE, HASTE, LINGERS, ROPE, SETTLES, SHOT, SHOULDER, SIGHT, SIZES, STEADIES_IN, STILLEST, SWINGS_IN, SWIPE_SHARE, TURN_RATE, WIDEST, WIND,
 } from './measures';
 import { cameraAt, middleOf, type Range } from './place';
 import { clamp } from '../../sums';
@@ -25,14 +25,18 @@ export interface ShotRun {
   /** The way the bow points now, sway and all; and as it was first turned. */
   readonly yaw: number;
   readonly pitch: number;
-  /** Where the camera is, looking the way the bow points. */
+  /** Where the camera is over the shoulder, looking the way the bow points: what is in the middle of its picture is aimed at. */
   readonly camera: Vec;
+  /** The eye as it is drawn, from the shoulder to the sight as the button is held, and looking at what is aimed at. */
+  readonly seen: Vec & { readonly yaw: number; readonly pitch: number };
   readonly quarrels: Quarrels;
   readonly bolts: number;
   /** Seconds until the bow is wound. */
   readonly winding: number;
   /** From 0 to 1: the breath that is left; and how steady the bow is held. */
   readonly breath: number;
+  /** How far the eye has come from the shoulder to the sight, 0 to 1: let go before 0.7, nothing is loosed. */
+  readonly sight: number;
   readonly steady: number;
   /** Whether a bolt loosed now would hit, in the rounds that show it. */
   readonly isOn: boolean;
@@ -75,7 +79,9 @@ export function startShot(range: Range, level: Level): ShotRun {
   /** The way it is turned, apart from its sway. */
   let [yaw, pitch] = [range.yaw, range.pitch];
   let [swayYaw, swayPitch] = [0, 0];
-  let [breath, steady, winding] = [1, 0, 0];
+  let [breath, steady, winding, sight] = [1, 0, 0, 0];
+  /** The way it was last pointed while the ring was gold, and when. */
+  let gold: { way: Vec; at: number } | undefined;
   let bolts = marks.length + own.spare;
   let [misses, clean] = [0, 0];
   let wasHeld = false;
@@ -136,8 +142,8 @@ export function startShot(range: Range, level: Level): ShotRun {
   };
 
   const pointing = () => ({ yaw: yaw + swayYaw, pitch: pitch + swayPitch });
-  /** The way a bolt leaves the bow: for whatever is in the middle of the picture. */
-  function aimed(): Vec {
+  /** Where the middle of the picture lies: whatever it is pointed at, a mark looked at nearly enough, or the wall beyond. */
+  function target(): Vec {
     const now = pointing();
     const camera = cameraAt(eye, now.yaw, now.pitch);
     const way = lookWay(now.yaw, now.pitch);
@@ -151,8 +157,23 @@ export function startShot(range: Range, level: Level): ShotRun {
       const off = Math.atan2(length(sub(to, scale(way, along))), along);
       if (hitAt[i] === undefined && along > 0 && off < nearest) [nearest, far] = [off, along];
     });
-    return unit(sub(add(camera, way, far), eye));
+    return add(camera, way, far);
   }
+  /**
+   * The eye as it is drawn: over the shoulder, and as the button is held, coming to the sight over the bow, turned all
+   * the while to what is aimed at, so that coming to the sight moves nothing in the middle of the picture.
+   */
+  function seen(): Vec & { yaw: number; pitch: number } {
+    const now = pointing();
+    const shoulder = cameraAt(eye, now.yaw, now.pitch);
+    const k = sight * sight * (3 - 2 * sight);
+    const at = add(shoulder, sub(add(eye, lookWay(now.yaw, now.pitch), SIGHT.ahead), shoulder), k);
+    if (k === 0) return { ...at, ...now };
+    const to = sub(target(), at);
+    return { ...at, yaw: Math.atan2(-to.x, -to.z), pitch: Math.atan2(to.y, Math.hypot(to.x, to.z)) };
+  }
+  /** The way a bolt leaves the bow: for whatever is in the middle of the picture. */
+  const aimed = (): Vec => unit(sub(target(), eye));
   /** How far off the nearest mark is that is still there, as it is pointed. */
   function nearestOff(): number {
     const now = pointing();
@@ -189,9 +210,11 @@ export function startShot(range: Range, level: Level): ShotRun {
     const isNear = nearestOff() < SETTLES.within;
     // Near a mark a hard push is slowed, and a gentle one is not.
     const pace = steady > 0.5 ? 0.45 : isNear ? Math.min(1, SETTLES.share / (push || 1)) : haste;
-    const rate = TURN_RATE * push * pace * seconds;
-    yaw += -asked.right * rate + (asked.turnLeft ?? 0) * SWIPE_SHARE;
-    pitch += asked.up * rate + (asked.turnUp ?? 0) * SWIPE_SHARE;
+    // At the sight, finely: a thumb that holds the button and drifts a little does not throw the aim.
+    const fine = 1 + (SIGHT.fine - 1) * sight;
+    const rate = TURN_RATE * push * pace * fine * seconds;
+    yaw += -asked.right * rate + (asked.turnLeft ?? 0) * SWIPE_SHARE * fine;
+    pitch += asked.up * rate + (asked.turnUp ?? 0) * SWIPE_SHARE * fine;
     const side = Math.atan2(Math.sin(yaw - range.yaw), Math.cos(yaw - range.yaw));
     yaw = range.yaw + clamp(side, -WIDEST.side, WIDEST.side);
     pitch = clamp(pitch, -WIDEST.down, WIDEST.up);
@@ -215,17 +238,21 @@ export function startShot(range: Range, level: Level): ShotRun {
     swayYaw = size * (0.7 * Math.sin(at * 1.7) + 0.3 * Math.sin(at * 4.1 + 1));
     swayPitch = size * 0.8 * (0.7 * Math.sin(at * 2.3 + 2) + 0.3 * Math.sin(at * 5.3));
 
-    // Let go: the bolt is loosed.
-    if (wasHeld && !asked.isHeld && winding === 0 && bolts > 0 && overAt === undefined) {
-      loose(quarrels, eye, aimed());
+    // Let go with the eye at the sight: the bolt is loosed, where the ring was gold if it was a moment ago. Before the eye
+    // has come there, it was a tap, or a swipe to look round.
+    // A finger that began to swipe is looking round, and its letting go is no letting go (`Playing.swipeLooks`).
+    if (wasHeld && !asked.isHeld && !asked.isLook && winding === 0 && bolts > 0 && overAt === undefined && sight >= SIGHT.ready) {
+      loose(quarrels, eye, !isOn && gold && time - gold.at <= GRACE ? gold.way : aimed());
       bolts--;
       winding = WIND;
       tell('loosed');
     }
     wasHeld = asked.isHeld;
+    sight = clamp(sight + (isHolding ? seconds : -seconds * 2) / SIGHT.takes);
     flyBolts(quarrels, seconds, cast, hits);
     const does = own.shows && winding === 0 && bolts > 0 ? wouldDo() : 'miss';
     [isOn, isShort] = [does === 'hit', does === 'fall short'];
+    if (isOn) gold = { way: aimed(), at: time };
 
     const isFlying = quarrels.bolts.some(({ state }) => state === 'flying');
     if (overAt === undefined && (hitAt.every((one) => one !== undefined) || (bolts === 0 && !isFlying) || time > par * 3)) {
@@ -244,10 +271,12 @@ export function startShot(range: Range, level: Level): ShotRun {
     get yaw() { return pointing().yaw; },
     get pitch() { return pointing().pitch; },
     get camera() { const now = pointing(); return cameraAt(eye, now.yaw, now.pitch); },
+    get seen() { return seen(); },
     get bolts() { return bolts; },
     get winding() { return winding; },
     get breath() { return breath; },
     get steady() { return steady; },
+    get sight() { return sight; },
     get isOn() { return isOn; },
     get isShort() { return isShort; },
     get misses() { return misses; },

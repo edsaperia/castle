@@ -82,6 +82,21 @@ A room that a heist's plan asked for is what it was asked to be, and no other ro
 
 Each purpose has a list of what it would have (`wantsOf`). Without its first piece it is no such room, and another purpose is tried. The rest come in turn until a third of the floor is taken. A floor over 32 m² has a second purpose too: a bedchamber is also a parlour, and a study a games room. That brings only what is not there yet.
 
+## The rooms of state on a grand castle's ways
+
+In a heist's castle of `grand` rooms (Foxhall, #213) every room and corridor that a way goes through, and that is no stop, is a room of state and no spare chamber (`waysLooks` in `src/castle/furnish.ts`). It has none of a chamber's furniture, only a **look**:
+
+- **the family's portraits**, fewer than five, so that it is not taken for the portrait gallery, over a runner
+- **arms**: trophies and the house's shields, and in a room suits of armour
+- **the house's banners**, over a runner in a room
+- **tapestries**, over a large rug in a room
+
+A look is never that of the room before or after it on the same floor of any way. The guide then names each by its look ([HEIST.md](HEIST.md)), so that no two in a row are named alike (`test/foxhallLooks.test.ts`). A corridor of one cell, whose walls are all doorways, shows nothing, and in Foxhall 4 rooms of 197 of two cells or more on 14 seeds' ways have no wall to show it on.
+
+## No doubles
+
+Nothing that stands on the furniture of a room can be taken for the thing that a heist takes from it. So there is no jug on a kitchen's table beside the silver ewer, no gilt cup by the golden salt cellar, no bottle or box on a dressing table, no blue book by the jewelled one. `test/doubles.test.ts` keeps it: it measures every loose part of every piece found in a room with such a thing, and refuses what is of the thing's colour and within half to twice its size, or, for metal and china ware, any pot of nearly its size. A stick with a candle in it is a candle. A new piece, or a new thing to take (`src/heist/loot.ts`), is held to it too.
+
 ## Kitchens, stables, store rooms and libraries
 
 **Work rooms** are chosen first, once the walls and windows are (`workRooms.ts`), for their floors, lamps and doors go by them too. All have flagstones.
@@ -122,7 +137,7 @@ So it works for a room of any size and shape, and for one that is walked through
 
 ## Known limits
 
-- There are no horses. No library has a gallery, and no kitchen's smoke comes out of a chimney.
+- There are no horses. No library has a gallery.
 - A stable may have stained glass, for windows are chosen before it is.
 
 - Furniture throws no shadows, like the other furnishings.

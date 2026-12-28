@@ -26,6 +26,14 @@ export const STILLEST = 0.1;
 export const GASPING = 1.7;
 /** The breath comes back in this long. */
 export const BREATHES_IN = 1.3;
+/**
+ * Holding the button brings the eye from the shoulder to the sight over the bow in this long, as the long shot's to its
+ * glass; let go before it is so far there, it was a tap or a swipe to look round, and nothing is loosed. At the sight the
+ * stick and a swipe turn the bow by this share of what they do at the shoulder, and the eye is so far ahead of it.
+ */
+export const SIGHT = { takes: 0.4, ready: 0.7, fine: 0.5, ahead: metres(0.35) } as const;
+/** Let go this soon after the ring was gold, and the bolt goes where it was gold: a hand is no quicker than that. */
+export const GRACE = 0.25;
 /** The camera: behind the shoulder, to its right and over it. */
 export const CAMERA = { behind: metres(1.35), right: metres(0.85), above: metres(0.45) } as const;
 /** How big things are to shoot at, from their middle. */

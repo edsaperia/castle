@@ -1,7 +1,7 @@
 // The plan blown while Dog is on her tray (docs/HEIST.md, *Rounds*; docs/TRAY.md), in a real Chromium:
 //   node test/browser/blownOnTheTray.ts [folder for pictures]
 // On her way down she rides on to the end, with the word and the bell over it, and is out as she gets off, however long that
-// is; and one who has not set off yet has as long as anybody. CI does not run it. It needs a global Playwright, as `offline.ts`.
+// is; and one who has not set off yet has as long as anybody. GitHub runs it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -68,7 +68,10 @@ for (const isOff of [true, false]) {
   const over = await now();
   assert.equal(over.isRiding, false);
   const tolls = await page.evaluate(() => (window as any).tolls) as number;
-  assert.ok(tolls >= 5, `the bell was struck ${tolls} times`);
+  // Riding, the bell goes on until she is off, every 1.6 s of a ride of many seconds. On foot it is the 3 s scramble, and
+  // the bell is struck at its first moment and 1.6 s on: twice (#161).
+  const least = isOff ? 5 : 2;
+  assert.ok(tolls >= least, `the bell was struck ${tolls} times, and ${least} at least`);
   await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'stopped', null, limit);
   assert.deepEqual(errors, []);
   if (isOff) {

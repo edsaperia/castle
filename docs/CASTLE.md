@@ -8,7 +8,7 @@ The **cog** in the top-right corner holds the page's options: full screen, start
 
 Every visit makes another castle. Where nothing is asked for, its seed chooses its symmetry, its curtain wall and its site, and the rest is the page's own recipe, with magic 2 ([below](#the-castle-where-nothing-is-asked-for)). **Choose a castle** opens a form for the recipe: floors, paths, other destination rooms, the kind of symmetry and how much it holds for, the curtain wall, all the grand things of [FLOORPLAN.md](FLOORPLAN.md), the site and the entrance. The symmetry, the wall and the site are *any* to begin with. What the player sets is kept: a recipe that can't be had is refused there, with the reason. What they leave alone gives way if it has no place, and once the symmetry and the wall are both chosen the form says what the castle goes without.
 
-The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2`, the castle's size and a heist's rounds, scenes past the guards, rooms where the crew cross, how many of them Fox looks down into, whether its walks are to be short, whether the crew go by ways of their own, loot, tower to climb, grand feature and captive as `&size=14&rounds=2&watches=1&crossings=1&overlooks=1&shortwalks=1&ownways=1&loot=everyRound&climb=one&feature=great%20hall&frees=mouse`, and ground that is never under snow as `&ground=green` (the form has none of them; `feature` is *great hall*, *great tower*, *cloister*, *great kitchen* or *stairwell*, which is asked for with `wells=1`), and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. A seed with no floor plan is passed over for the next one, with the same recipe.
+The recipe and the seed can also be set in the address: `?seed=12&floors=5&paths=3&rooms=6&symmetry=quarterTurn&degree=core&wall=octagonal&site=crag&entrance=gatehouse`, with the grand things as `&sizes=grand&chapel=long&arches=2&towers=2&rise=3&wells=1&descents=1&scales=2&magic=1&walkways=many&cloisters=1&buttresses=many&below=2`, the castle's size and a heist's rounds, scenes past the guards, rooms where the crew cross, how many of them Fox looks down into, whether its walks are to be short, whether the crew go by ways of their own, high bridge asked for, loot, tower to climb, grand feature and captive as `&size=14&rounds=2&watches=1&crossings=1&overlooks=1&shortwalks=1&ownways=1&highbridges=1&loot=everyRound&hoard=foxhall&climb=one&feature=great%20hall&frees=mouse`, and ground that is never under snow as `&ground=green` (the form has none of them; `feature` is *great hall*, *great tower*, *cloister*, *great kitchen* or *stairwell*, which is asked for with `wells=1`), and so can the sky: `&season=winter&weather=snow&time=dusk`. What the address leaves out of the sky is rolled from the seed, the six times of day at equal chances. A seed with no floor plan is passed over for the next one, with the same recipe.
 
 The seed shown on the page is a link to that very castle, and *Copy debug info* holds the same address. It always names the symmetry and the wall, and whatever else the seed alone would not give. An address that names a seed and nothing else gives another castle than it did before 27 December 2026; one that names every property still gives the same. One that names its rooms' `sizes` has no long chapel unless it says `chapel=long`, and nothing below the ground unless it says `below=1` or `2`, for there was neither before. *New castle* after such a link rolls the symmetry and the wall afresh, unless the form chose them; an address that names them without a seed asks for them of every castle.
 
@@ -45,6 +45,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `halfWall.ts`, `ceilings.ts`, `stairs.ts`, `roofs.ts` | The shapes |
 | `greatVaults.ts`, `vaultBays.ts`, `undersides.ts` | The wide vaults under great arches and over high halls, and the stone under a tower on a tower; how their bays are laid out; and each cell's share of them |
 | `chapel.ts` | Which room is the chapel (the one that the floor plan laid out as a long chapel, if it did, or else the longest tall destination room, falling back to smaller ones), which way is east in it, and where its altar, pews, pulpit, lectern, font and tomb stand, clear of routes, doors, fireplaces, window sills and the ways between its cells. A pulpit needs a room two storeys high, for its sounding board |
+| `heads.ts` | Where a column's head meets the foot of the vault over it, for both (#303): the abacus under the lowest rib that starts on the column, a springer as wide as it up to the ribs' tops where they start, and a stilt as thick as the column under a rib that only passes over. The vault over it (`ceilings.vault`, told the reach by `dressCastle.reachAt`) lies level out to the abacus's rim and only rises from there, each rib, arch and web in its own direction, so the bundle is as wide as the abacus where it starts. It still starts at the middle beside an octagon (#82's shapes), on a light well (whose shaft is cut where the vault always was) against a wall under a vault a storey high (where furniture stands close by under it) and in a stairwell (where the star clock's shafts go up by the vault); along a wall the web lies level to the rim too |
 | `compoundPier.ts`, `vaultRibs.ts` | Compound pillars in grand rooms (great halls, gate halls, the top room, any room over a storey high), each cell drawing its corner's share, with a shaft under each rib and arch; and the wide vaults' ribs along their creases and arches, springing from those shafts |
 | `overChannel.ts` | The vaults and piers under all that stands over a river or a gorge |
 | `pits.ts`, `cutOut.ts`, `lightWells.ts` | Where the castle goes down through the ground, the holes cut there, and the light wells ([UNDERGROUND.md](UNDERGROUND.md)) |
@@ -65,6 +66,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `planting.ts`, `maze.ts`, `plantingView.ts` | What is planted in those plots ([PLANTING.md](PLANTING.md)) |
 | `weathering.ts`, `outerWalls.ts`, `rainStreaks.ts`, `wallPlants.ts`, `onWallsView.ts` | Weathered stone, and ivy, wisteria and roses on the walls ([WEATHERING.md](WEATHERING.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
+| `sleepers.ts` | Whoever of the house is asleep by day, and their drawn curtains ([ASLEEP.md](ASLEEP.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |
@@ -182,6 +184,12 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 - **What is small on a table** is drawn only within 5 units, on at most two tables of a size.
 - Table candles have flames, but the room's own lamps give the light.
 
+## The kitchen's chimney
+
+A castle whose chimney smokes is a castle with somebody in it. Over the hearth of a castle's kitchen a tall stack of its white stone, with two pots, comes out of the roof (`src/castle/chimneys.ts`): its flue is taken to go up in the hearth's own wall. Where a bridge or a court is in the way it leans aside in its first storey, and goes up through the bay beside. It keeps clear of the spires and of the ropeway's windows. Each of the campaign's castles has one.
+
+Its smoke is one draw (`chimneySmoke.ts`), worked out on the graphics chip from the time: it rises, spreads and goes with the wind that the flags have, darker than a bright sky and paler than a dark one. Where a machine is on the hearth, it smokes as that flue draws ([MACHINES.md](MACHINES.md)).
+
 ## Age
 
 Ed asked for a castle that is "not (entirely) ruined". So age is an accent, and only outside: about one tower in eight has lost its spire and stands open and jagged, with its stones on the ground below; one free wall-top in fourteen is broken; grass, shrubs and flowers grow on some ledges and along the foot of the walls, and ivy hangs or climbs here and there ([WEATHERING.md](WEATHERING.md)). The tower over the crown is always whole. Plants can be walked through.
@@ -193,6 +201,14 @@ Ed asked for "grass texture for surrounds" with a "cheap 3D effect if you think 
 - **Turf** is the material *Meadow grass* (`src/materials/grass.ts`), rough grass seen from above, kept from looking repeated as the stone is ([TEXTURES.md](TEXTURES.md)). It lies wherever the land has grass: each point of the ground carries its shares of dry, plain and lush grass (`grasses` in `groundCover`), and turf fades out into rock, sand, scrub and snow with them. It is not looked up where a pixel covers a whole tuft, about 20 units off, for there it is all one colour.
 - **The season** changes those three grasses' colours (`src/render/grassColours.ts`): fresh green, the land's own green, straw, and a dull grey green. The hills beyond the map follow, and so, a little, do the plants on the ledges. Snow lies above the land's snow line, in every season, as before.
 - **Blades** stand within 5 units of the player, 4 on a phone, in tufts of four. They are plain triangles with no picture, all drawn at once, in the colour of the ground at their feet. With distance there are fewer, and they sink into the ground, so none is seen to come or go. They bend in the sky's wind, the same way as the flags. None stands on paving, indoors, in water or against a wall. They are worked out one square of ground at a time, and always the same.
+
+## Snow
+
+In winter snow lies on all that faces up under the open sky: the land, the trees, the roofs, battlements and ledges, the courts, the garden and its well (`src/castle/snow.ts`; `hasSnow` of a sky, `src/sky/sky.ts`: in winter, unless it rains).
+
+- **It is put on as a thing is drawn,** over whatever that is made of, just before the light falls on it. Every corner of the castle's stone knows already how much of the sky gets to it, and which way it faces, so nothing is painted or built for it, and a castle is the same castle in the snow. In every other season it costs one comparison.
+- **None** under a roof or an arch, on the face of a wall, on water, on cloth that hangs, or on bare earth and sand by the water. On the mountains it is on the ledges, from 3 units over the castle's own ground, for a river's bed is rock too. The blades of grass are not drawn.
+- **Not yet:** none falls, in Owlscar either, though its weather is snow; steps in it sound as on grass; nobody leaves a track.
 
 ## Light
 
@@ -239,12 +255,12 @@ A phone has no console, so the page says it itself.
 - **After that**, a notice over the view tells of a picture that cannot be drawn, of graphics that the browser has taken away, and, for 10 seconds, of furnishings that cannot be made. One failed picture does not stop the walk.
 - **`?debug` in the address** (`&debug` after other things) shows a panel in the top-left corner: how far the making has got, the first errors, where the player is, what the move stick does and what the walk is told, the graphics chip, and the browser. It is made to be screenshot.
 - **Copy debug info**, in the cog, copies all of that as text to paste, with the version, the address and the castle, the sky, the last walk (and whether it got anywhere), the last touches, the sensitivities, and which kept version the page is ([OFFLINE.md](OFFLINE.md)). Where the browser will not copy, the text is shown to be copied by hand. Nothing is sent anywhere.
-- **`node test/browser/iphone.ts [folder for screenshots, or -] [swipes]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes three to five minutes (`swipes` tries only looking round, and `sideways` only the page drawn sideways), so CI does not run it. Run it after a change to the controls or to these messages.
+- **`node test/browser/iphone.ts [folder for screenshots, or -] [swipes]`** checks this in a real Chromium that imitates what is known of an iPhone. It takes three to five minutes (`swipes` tries only looking round, and `sideways` only the page drawn sideways), and GitHub runs only `iphone.ts - heist`, the heist's words. Run it all after a change to the controls or to these messages.
 
 ## Known limits
 
 - On the build machine, which has four processor cores and draws without a graphics chip, the first castle of a visit takes about 3.5 s to make, and the next ones about 2 s. The blueprint is drawn meanwhile, and the page stands still only for about a second at the very end, when the graphics chip is given the new castle.
-- Fireplaces have no chimneys.
+- Fireplaces have no chimneys, but for the kitchen's.
 - The furnishings and the doors throw no shadows.
 - Lamps throw no shadows. Nor does the player's own light, so a little of it can fall on a floor beyond a wall.
 - Blades of grass throw no shadows, and the player walks through them. When it snows, none lies on the grass below the snow line.

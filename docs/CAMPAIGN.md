@@ -8,7 +8,8 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 2. **A press on a castle** goes to its tavern, where the castle is made behind the table as always. There is nothing to choose but the controls: the castle has its own hour, weather and hardness. *Back to the map* is by the plan.
 3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
 4. **Every try is another castle** of the same kind: *Once more*, *Try again: another castle* and the cog's *New castle* all take a new seed, and *Start again* is not there.
-5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it.
+5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it. It and *Only walk* are small slips in the map's corner, smaller than the castle to play next.
+6. **Leaving in the middle:** the cog's *Back to the map* and *New castle* ask first (`leaveAsk.ts`) while a heist is under way (*The heist is not over. Leave now, and nothing is kept of it.*, with *Stay* and *Leave the heist*), for free play too. Before the clock starts, and once it is over, they act at once. *Start again*, which is the same castle again, never asks.
 
 ## The castles
 
@@ -34,7 +35,23 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 - **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each has a drawing of its own, by its id: `castlePictures.ts`, with the small thing to find by it (Mousehold's haystack is a wedge of cheese), and `tavernPictures.ts`. The castles are castles and nothing but, each plainly larger than the last (Ed, 2026-12-27: "They should just look like progressively larger castles"), and the crest says whose each is, its stone has a tint of its own (`STONES`, by its roofs' `ROOFS`), and the eye goes to its one grand feature (#213); how wide and high each may be is `wideOf` and `tall`. Both are made from `shapes.ts`, with the map's pen (`pen.ts`, strokes with a nib's thick and thin). They follow the recipes by eye, not by rule, so a castle that is made larger or moved to other land wants its drawing looked at. A new castle needs a drawing of each: `test/mapPictures.test.ts` says so. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it. The land itself (mountains, woods, coast, river, names, milestones, the rumours) is `land.ts`; what is in it belongs to the castle nearest, and comes with it.
 - **The sheet** is a picture, `parchment.webp`, made by `art/map/parchment.py`, and the lettering is IM Fell English (`fell-italic.woff2`, cut down to plain English letters, figures and stops, so an accented name needs it made again; its licence, `fell-licence.txt`, is beside it). Both are kept offline with the rest of the site.
 - **All but Foxhall ask for `climbingTower`**, a tower outside their wall for the fox to climb, to an open window ([FLOORPLAN.md](FLOORPLAN.md#the-climbing-tower-climbingtowerts)). Foxhall has such a window by itself; with two rings of walls no tower has a place.
-- **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
+- **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take, and for a `hoard` by its own id: its own loot ([HEIST.md](HEIST.md)).
+
+### Why each is empty
+
+Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home (`atHome.ts`; [#429](https://github.com/edsaperia/castle/issues/429)). Fox says it last in the briefing, with the time that it gives: *"They're all out hunting, until the horns come home. That gives us about ten minutes."* What ends it is heard far off at half a minute left and nearer at ten seconds; and as the time runs out it is the word over the picture, in place of *Blown!*, and what is heard for as long as they run. A castle of free play has no such reason, and has *Blown!* and the bell.
+
+| Castle | Where they are, and until when | The word | Heard |
+|---|---|---|---|
+| Mousehold | in bed, until the kitchen gets up to bake | *They're up!* | pans |
+| Belfry Crag | asleep, until the bell at dusk | *The bell!* | its own great bell |
+| Houndsmoor | out hunting, until the horns come home | *The horns!* | a hunting horn |
+| Goosemere | out on the lake, until breakfast | *They're back!* | geese |
+| Bearbridge | asleep until spring, or until one of them turns over | *They're awake!* | a bear |
+| Owlscar | asleep, until the sun goes down | *Sundown!* | owls |
+| Foxhall | at the ball, until midnight | *Midnight!* | the bell |
+
+Each reason has its hour (`at` in `atHome.ts`): by day in Belfry Crag, Houndsmoor and Owlscar, in winter in Bearbridge. While a castle is at another hour (`castles.ts`), nothing is said of it there, and it is *Blown!* and the bell, as in any castle; so a castle whose hour is changed has its reason with it.
 
 ## Winning, and stars
 
@@ -44,10 +61,10 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 |---|---|
 | not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (`story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
-| ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
-| ★★★ | the crown, and three quarters of the rest |
+| ★★ | and something is out from deeper than the first round |
+| ★★★ | and everything is: every thing in its rooms, and the great prize |
 
-The crown is counted by itself, for it is worth more than all the rest.
+There is no sum in it, for no thing has a number ([HEIST.md](HEIST.md)). **The stars are the map's, and nowhere else** (Ed, 2026-12-28: "And the stars aren't diegetic; just UI on the map"): nobody in the story speaks of them, and home shows none. Coming back to the map from a castle won, its new stars land there (`?from=mousehold&had=1`). Pressed, a castle that has been won opens a card (`#card` in `mapPage.ts`) with its stars, what the next would take (`NEXT_STAR`), and the way to its tavern; one that has not goes straight there.
 
 ## What is kept
 
@@ -72,4 +89,4 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 - `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
 - `test/mapPictures.test.ts`: every castle and tavern has a drawing of its own, that keeps to its place on the map.
 - `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
-- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown. CI does not run it.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown.

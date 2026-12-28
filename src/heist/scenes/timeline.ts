@@ -2,11 +2,11 @@
 // table, where the way just walked is inked in and the pen goes on to who is next; down into the drawing, on to the real
 // castle; and whoever it is, from a wide shot in to behind their shoulder. And at the end of a heist, how each of the crew
 // gets away, and the plan as far as they got. Plain numbers, in seconds.
-/** `bells` is up the bell tower that the next scene is for, and down it. `caught` and `stopped` are the end of a plan that is blown: a guard has them by the collar, and there the picture stops. */
-export type Part = 'closing' | 'escape' | 'plan' | 'down' | 'above' | 'opening' | 'caught' | 'stopped' | 'bells';
+/** `stake` is what the next round has, seen in its room before the offer. `bells` is up the bell tower that the next scene is for, and down it. `caught` and `stopped` are the end of a plan that is blown: a guard has them by the collar, and there the picture stops. */
+export type Part = 'closing' | 'escape' | 'plan' | 'down' | 'above' | 'opening' | 'caught' | 'stopped' | 'bells' | 'stake';
 
 /** How long each part is. With a thing taken there is more to see than where a walk only ends. */
-const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 3.1, plan: 3.4, down: 1.1, above: 0.45, opening: 2.2, caught: 0.95, stopped: 3.8, bells: 3.2 };
+const SECONDS: Readonly<Record<Exclude<Part, 'escape'>, number>> = { closing: 3.1, plan: 3.4, down: 1.1, above: 0.45, opening: 2.2, caught: 0.95, stopped: 3.8, bells: 3.2, stake: 2.6 };
 const WALKED = 2.1;
 /** Somebody let out: the door, a few steps, a hug or a bow, and what they say. */
 export const FREED = 5.4;
@@ -78,6 +78,8 @@ export interface TimelineAsk {
   readonly isBend?: boolean;
   /** The next scene is for the bell tower, and that is seen first. */
   readonly hasBells?: boolean;
+  /** Only a thing taken, by one who goes straight on. */
+  readonly isTake?: boolean;
   /** It is blown, and stops at its height. */
   readonly isStopped?: boolean;
   /** The least the plan is shown for, for a line that takes so long to say. */
@@ -86,8 +88,9 @@ export interface TimelineAsk {
   readonly escapes?: readonly number[];
   /** The scene's end has been seen already, before the offer that was just taken. */
   readonly isSeen?: boolean;
-  /** The offer between rounds is made on the plan, which is held for it. */
+  /** The offer between rounds is made on the plan, which is held for it; and before that, what is at stake is seen. */
   readonly isOffer?: boolean;
+  readonly hasStake?: boolean;
   /** The plan is on the picture already, with the offer just answered on it. */
   readonly isAnswered?: boolean;
   /** For whoever has asked their device for less motion: no way down into the drawing. */
@@ -98,14 +101,14 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, escapes = [], isSeen = false, isOffer = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, isTake = false, escapes = [], isSeen = false, isOffer = false, hasStake = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
-  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : [
+  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : isTake ? [one('closing')] : [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
-    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (['plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),
+    ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : ([...(hasStake && isOffer && !isAnswered ? (['stake'] as const) : []), 'plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),
   ]).map((piece) => (piece.part === 'plan' ? { ...piece, seconds: Math.max(piece.seconds, plan) } : piece));
   const starts = pieces.map((_, i) => pieces.slice(0, i).reduce((sum, { seconds }) => sum + seconds, 0));
   const total = pieces.reduce((sum, { seconds }) => sum + seconds, 0);

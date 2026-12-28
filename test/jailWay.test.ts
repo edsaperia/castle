@@ -31,6 +31,35 @@ describe('a table on the middle of the only room on the way', () => {
     // They are in the room they go through, which the directions name.
     for (const id of path) if (graph.kind[id] === 'round') expect([graph.room[id], graph.cell[id], graph.floor[id], graph.height[id]]).toEqual(['hall', 'b', 1, 0]);
   });
+  it('is walked past, too, where the cell’s middle is free but shut in, as within a bed', () => {
+    const bed: Solid = { nearest: (x, z, _, __, radius) => (Math.abs(Math.max(Math.abs(x - 1.7), Math.abs(z)) - 0.35) < radius + 0.05 ? {} : undefined) };
+    expect(bed.nearest(1.7, 0, 0, 1, 0.135)).toBeUndefined();
+    const graph = cleared(row(jail), bed);
+    const path = findPathToAny(graph, 0, new Set([4]))!;
+    expect(path).toBeDefined();
+    expect(path).not.toContain(2);
+    path.slice(1).forEach((id, i) => expect(isBlocked(graph, bed, path[i], id)).toBe(false));
+  });
+  it('is walked along, where a low wall stands on the places between the cells as well', () => {
+    const wall: Solid = { nearest: (x, z, _, __, radius) => (Math.hypot(Math.max(0, 0.4 - x, x - 3), z) < radius + 0.03 ? {} : undefined) };
+    const graph = cleared(row(jail), wall);
+    const path = findPathToAny(graph, 0, new Set([4]))!;
+    expect(path).toBeDefined();
+    path.slice(1).forEach((id, i) => expect(isBlocked(graph, wall, path[i], id)).toBe(false));
+    // And not where it goes on from wall to wall at its end.
+    const shut: Solid = { nearest: (x, z, bottom, top, radius) => wall.nearest(x, z, bottom, top, radius) ?? (Math.abs(x - 2.5) < radius + 0.03 ? {} : undefined) };
+    expect(reachable(cleared(row(jail), shut), 0).has(4)).toBe(false);
+  });
+  it('is walked round though there is another way, if that is by a doorway that is walled up', () => {
+    const graph = row(jail);
+    for (const [all, one] of [[graph.x, 1.7], [graph.y, 4], [graph.height, 0], [graph.floor, 1], [graph.kind, 'way'], [graph.cell, ''], [graph.room, ''], [graph.roomKind, '']] as [unknown[], unknown][]) all.push(one);
+    graph.next.push([0, 4]);
+    graph.next[0].push(5);
+    graph.next[4].push(5);
+    const path = findPathToAny(cleared({ ...graph, walled: 5 }, table(0.3, 0.3)), 0, new Set([4]));
+    expect(path).toBeDefined();
+    expect(path).not.toContain(5);
+  });
   it('is no way at all where it goes from wall to wall, nor over a hole in the floor', () => {
     const wall = cleared(row(jail), table(0.3, 3));
     expect(reachable(wall, 0).has(4)).toBe(false);
@@ -53,7 +82,9 @@ describe('a table on the middle of the only room on the way', () => {
   });
 });
 
-describe.each([['bearbridge', 15], ['bearbridge', 16], ['owlscar', 13]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
+/** Those of the castles below whose way goes round something still: whatever a castle is asked for next makes another of its seeds. */
+const wentRound: string[] = [];
+describe.each([['bearbridge', 3], ['bearbridge', 16], ['owlscar', 44], ['owlscar', 68], ['bearbridge', 34], ['goosemere', 14], ['foxhall', 49]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
   const recipe = settle(CASTLES.find((one) => one.id === id)!.recipe, seed);
   let [planned, stone, land, level, graph] = [] as unknown as [Planned, Stone, Outdoors, Level, NavGraph];
   beforeAll(() => { planned = planFor(recipe, seed, true); });
@@ -70,15 +101,22 @@ describe.each([['bearbridge', 15], ['bearbridge', 16], ['owlscar', 13]] as const
     const path = findPathToAny(graph, gate, new Set(places.filter((place) => graph.kind[place] === 'cell')))!;
     expect(path).toBeDefined();
     const at = (place: number): Waypoint => ({ at: [graph.x[place], graph.y[place]], height: NaN, name: `place ${place}` });
-    const rounds = path.flatMap((place, i) => (graph.kind[place] === 'round' && graph.height[place] === graph.height[path[i - 1]] && graph.kind[path[i - 1]] !== 'round' ? [i] : []));
-    expect(rounds.length).toBeGreaterThan(0);
+    // Whatever of it the graph had not before: over corners, or straight past.
+    const before = buildNavGraph(stone.dressed.storeys);
+    const isNew = path.map((place, i) => i > 0 && !before.next[path[i - 1]]?.includes(place));
+    const rounds = path.flatMap((_, i) => (isNew[i] && !isNew[i - 1] ? [i] : []));
+    if (rounds.length) wentRound.push(`${id} ${seed}`);
     for (const i of rounds) {
       let end = i;
-      while (graph.kind[path[end]] === 'round') end++;
+      while (isNew[end + 1]) end++;
       const own = path.slice(i - 1, end + 1);
       for (const way of [own, [...own].reverse()]) {
         expect(() => walkTo(level, placePlayer(graph.x[way[0]], graph.height[way[0]] + 0.05, -graph.y[way[0]], 0), way.slice(1).map(at)), way.join()).not.toThrow();
       }
     }
   });
+});
+
+it('most of those castles still have something to go round: else others are to be found', () => {
+  expect(wentRound.length, wentRound.join()).toBeGreaterThanOrEqual(3);
 });

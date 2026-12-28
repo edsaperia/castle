@@ -146,10 +146,13 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
   let inSight: readonly Placed[] = [];
   let version = snuffed?.version;
   const spot = new THREE.Vector3();
-  const showFlames = () => flames.show(inSight.filter(({ room, place }) => !snuffed?.has(room, place.x, -place.z)).flatMap(({ model, matrix }) => kinds[model].open.flames.map(({ at, height }): Flame => {
-    spot.copy(at).applyMatrix4(matrix);
-    return [spot.x, spot.y, spot.z, height];
-  })));
+  const showFlames = () => flames.show(inSight.flatMap(({ model, matrix, room, place }) => {
+    const share = snuffed?.shareOf(room, place.x, -place.z) ?? 1;
+    return share === 0 ? [] : kinds[model].open.flames.map(({ at, height }): Flame => {
+      spot.copy(at).applyMatrix4(matrix);
+      return [spot.x, spot.y, spot.z, height * share];
+    });
+  }));
 
   return {
     object,

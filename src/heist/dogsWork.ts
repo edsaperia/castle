@@ -27,7 +27,7 @@ const WHOLE = 10_000;
 /** Places of the navigation graph so near a grille's middle are shut while it is down, in grid units. */
 const GRILLE_SHUTS = 0.4;
 /** Who Dog's work is best for: Mouse first, whose ways keep to Dog's floors, then Bat. */
-const FOR: readonly CrewMember[] = ['mouse', 'bat'];
+export const WORKS_FOR: readonly CrewMember[] = ['mouse', 'bat'];
 
 export interface DogsWork {
   /** Dog's beat, and the later beat it is for, by their places in the plan. */
@@ -95,13 +95,19 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsW
 
   const beats = plan.beats.map((beat, index) => ({ beat, index, cells: cellsOf(beat) }));
   const found: DogsWork[] = [];
-  for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund')) {
+  // Not a beat that has its game already: a way that she breaks open.
+  for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund' && !beat.game)) {
     const near = new Set(around(dog.cells, AROUND).map(({ floor, cell }) => keyAt(floor, cell)));
-    for (const other of beats.filter(({ beat, index }) => index > dog.index && FOR.includes(beat.who))) {
-      const shared = other.cells.filter(({ floor, cell }) => near.has(keyAt(floor, cell)));
-      if (!shared.length) continue;
+    for (const other of beats.filter(({ beat, index }) => index > dog.index && WORKS_FOR.includes(beat.who))) {
       // A crossing laid out for these two (#312): only its squares with nothing on them, and the plate on one off every way.
       const crossing = plan.places?.find(({ is, by }) => is === 'crossing' && by[0]?.beat === dog.index && by.some(({ beat }) => beat === other.index));
+      // They meet near Dog's way, and anywhere in their crossing, which may be wider than that: Dog may end at one end of it, and the other go through the far one.
+      const isInCrossing = ({ floor, cell }: Place) => {
+        const room = crossing && floor === crossing.floor ? storeys.at(floor, cell) : undefined;
+        return isRoom(room) && room.id === crossing!.room;
+      };
+      const shared = other.cells.filter((one) => near.has(keyAt(one.floor, one.cell)) || isInCrossing(one));
+      if (!shared.length) continue;
       // On the crossing's floor, if there is one, for that is where they meet as the castle was laid out.
       const floor = crossing && shared.some((one) => one.floor === crossing.floor) ? crossing.floor : shared[0].floor;
       const onFloor = shared.filter((one) => one.floor === floor);
@@ -124,13 +130,24 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsW
       }
     }
   }
-  // Only where the other has a longer way round to take: otherwise the sacks were in nobody's way. Mouse's first, then the
-  // one that takes most thought.
-  // A crossing's room, which the castle was laid out for, first; then Mouse's, then the one that takes most thought.
+  // Only where the other has a longer way round to take: otherwise the sacks were in nobody's way. The one that the other
+  // comes to soonest in their scene first (#350: in Bearbridge 12 Mouse came to the sacks 220 m on); then a crossing's room,
+  // which the castle was laid out for; then Mouse's; then the one that takes most thought.
   const crossings = new Set((plan.places ?? []).filter(({ is }) => is === 'crossing').map(({ room }) => room));
   const atCrossing = (work: DogsWork) => work.board.cells.some(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) && crossings.has(room.id); });
-  return found.filter(({ longer }) => longer > 0)
-    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || FOR.indexOf(a.forWho) - FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
+  /** How far into the other's scene they come to the board, in grid units. */
+  const intoScene = ({ forBeat, floor, board }: DogsWork) => {
+    const { path } = plan.beats[forBeat].route;
+    const on = new Set(board.cells.map(({ id }) => id));
+    let far = 0;
+    for (let k = 0; k < path.length; k++) {
+      if (k > 0) far += Math.hypot(graph.x[path[k]] - graph.x[path[k - 1]], graph.y[path[k]] - graph.y[path[k - 1]]);
+      if (graph.floor[path[k]] === floor && on.has(storeys.cellAt(graph.x[path[k]], graph.y[path[k]]) ?? '')) return far;
+    }
+    return far;
+  };
+  return found.filter(({ longer }) => longer > 0).map((work) => ({ work, far: intoScene(work) }))
+    .sort((a, b) => a.far - b.far || Number(atCrossing(b.work)) - Number(atCrossing(a.work)) || WORKS_FOR.indexOf(a.work.forWho) - WORKS_FOR.indexOf(b.work.forWho) || b.work.moves - a.work.moves)[0]?.work;
 }
 
 /** Lays the board, its things and its plate at one meeting, or says it will not do. */

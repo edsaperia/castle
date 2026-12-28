@@ -44,7 +44,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 | before the gate | *The road* | a drone, and one player who thinks about it between phrases |
 | the clock running | the five levels | as above, by how far behind the plan |
 | in the crown room for the last beat | *The crown room* | a hush: no drum and no tune, only something that glitters. Not when nearly blown |
-| the plan blown | *It all falls down*, then *Blown* | the collapse, the chase twice round, then nothing until *Start again* |
+| the plan blown | *It all falls down* | the collapse, over the scramble and the guard's hand on the collar, and the band stops dead as the picture does (`stops`). A blown plan is over in some four seconds (#161), which the two bars outlast, so the chase at a scramble is no longer reached; should they ever end first, it is the chase that follows, never the finale (`isBlown` on `HeistToHear`) |
 | done | *Done* | everyone's tune at once with the whole band, twice round, then nothing |
 
 - **What comes next** is decided bar by bar in `game/score.ts`.
@@ -52,7 +52,7 @@ Ed, 2026-12-27: "It should have a few different levels of tension depending how 
 - **At a cut between the crew** one thing is heard at a time: the cut's own cue as it begins, in place of *beat done*, and then the next one's tune from the next bar. Something taken is always heard, and nearly always with a straight cut, whose drum falls under its first note. `node test/music/cuts.ts <folder>` makes a file of a heist's cuts.
 - **Still to come, with those parts of the heist:** a lift for each round, a held moment at the offer between rounds, and music for the way out. Each is a scene to add: its theme in `scenes.ts`, and when it is heard in `score.ts`.
 - **In the cog:** *Music, in a heist* and its volume, kept on the device under `castle music`. While Fox speaks it goes down by 9 decibels ([NARRATOR.md](NARRATOR.md)).
-- **On a phone:** nothing is made, and no sound asked for, until a heist is on and the page is tapped. It keeps quiet when an iPhone's silent switch is on, and stops while the page is hidden. The sounds are made on another thread and take about 40 MB, those of the darker instruments at half the browser's sampling rate.
+- **On a phone:** nothing is made, and no sound asked for, until a heist is on and the page is tapped. It is heard with an iPhone in silent mode too (Ed, 2026-12-28), and stops while the page is hidden. The sounds are made on another thread and take about 40 MB, those of the darker instruments at half the browser's sampling rate.
 
 ## The opening: the tavern and the flight
 
@@ -87,7 +87,7 @@ Whoever shows the tavern and the flight says so to `heistMusic.opening` (`heistM
 
 **Added notes:** a theme may use a note from outside its mode only if it is listed with its reason, as mediaeval singers added them (*musica ficta*): c♯ leading up to d, b♭ falling to a.
 
-**On a phone:** sound starts only after a tap, and stops while the page is hidden. On `music.html` it plays even with the silent switch on. A phone's speaker gives little below 200 Hz, so the bass and drums are made to be heard by their overtones. A theme's sounds take at most some 30 MB there.
+**On a phone:** sound starts only after a tap, and stops while the page is hidden. It plays in silent mode too. A phone's speaker gives little below 200 Hz, so the bass and drums are made to be heard by their overtones. A theme's sounds take at most some 30 MB there.
 
 ## Checking it without ears
 
@@ -97,9 +97,9 @@ It was made by an agent that cannot hear. Nothing here says that it *sounds* goo
 - `test/musicGame.test.ts`: the fox's and the mouse's tunes never sound a semitone apart from each other or from the bass, at any level; each level is busier than the one before; changes come at the bar and the collapse comes once; every level is about as loud as the rest.
 - `test/heistMusic.test.ts`: every scene for each of the crew is in the mode, in reach and as loud as it should be; what follows what; the cues are never a semitone from the bass; and what the heist's clock makes the band do.
 - `test/opening.test.ts`: the flight's last hit is on time for any length and nothing comes after it; the corner is small and dull; the fire crackles, the voices murmur, and both go round without a seam.
-- `node test/browser/opening.ts` plays the opening through on the built `tavern.html`. CI does not run it.
+- `node test/browser/opening.ts` plays the opening through on the built `tavern.html`.
 - `node test/music/castle.ts <folder>` makes files of the opening, a whole heist, the crew's tunes and the cues.
-- `node test/browser/heistMusic.ts [folder for pictures, or -] [short]` plays a heist through in the real castle and measures what is heard. CI does not run it.
+- `node test/browser/heistMusic.ts [folder for pictures, or -] [short]` plays a heist through in the real castle and measures what is heard.
 - `node test/music/heist.ts <folder> <theme> [seed]` makes files of the characters and of the way through the levels.
 - `node test/music/render.ts <folder> [seed] [theme or all] [parts]` makes the WAV files and prints the loudness of each section and part.
 - `node test/music/instruments.ts` prints each instrument's loudness, overtones and decay.

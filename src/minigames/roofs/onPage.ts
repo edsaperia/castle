@@ -13,7 +13,7 @@ import { EYE, KIT } from './measures';
 import { createKitEars } from './sounds';
 import { findRoof } from './start';
 import { createKitView, type KitView } from './view';
-import { BUTTONS, INTRO, saysNow, taskNow } from './words';
+import { buttonOf, INTRO, saysNow, taskNow } from './words';
 
 /** The paws hold a rope so far over the feet, as the crew are drawn on one. */
 const HOLD = metres(1.78);
@@ -23,8 +23,8 @@ const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Mat
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** `ropes` is where the castle keeps the ropes left in it: his stay there, and any there already he can climb. */
-export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes()): Playing & { kit: Kit; faces(yaw: number): void } {
-  const kit = startKit(level, start, ropes);
+export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(), keepsRope = false): Playing & { kit: Kit; faces(yaw: number): void } {
+  const kit = startKit(level, start, ropes, keepsRope);
   const comers = createComers(level, ropes);
   let [yaw, pitch]: [number, number] = [start.yaw, EYE.pitch];
   /** When a swipe last turned the view: for a while after that it is left where it was put. */
@@ -110,13 +110,13 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes())
       yaw += asked.turnLeft ?? 0;
       pitch = clamp(pitch + (asked.turnUp ?? 0), EYE.lowest, EYE.highest);
       comers.tick(seconds);
-      kit.tick(seconds, { right: asked.right, up: asked.up, isHeld: asked.isHeld, yaw });
+      kit.tick(seconds, { right: asked.right, up: asked.up, isHeld: asked.isHeld, yaw, ...(asked.turnLeft && { swiped: asked.turnLeft }), ...(asked.isLook && { isLook: true }) });
     },
     get body() { return doingNow(); },
     camera,
     get says() { const now = saysNow(kit); return { task: taskNow(kit), left: '', ...(now && { now }) }; },
     intro: INTRO,
-    get button() { return BUTTONS[kit.next]; },
+    get button() { return buttonOf(kit); },
     // Only there while they do something: one that did nothing would lie under the thumb that leaps.
     get actions() {
       return [

@@ -22,13 +22,16 @@ import { everyLinkLine } from '../src/heist/links';
 import { everyLastLine } from '../src/heist/scenes/words';
 import type { ThingKind } from '../src/play/carry';
 import { everyTask } from '../src/minigames/bonk/words';
+import { AT_HOME } from '../src/campaign/atHome';
+import { CASTLES } from '../src/campaign/castles';
+import { everyLootLine, toSee } from '../src/heist/scenes/lootWords';
 import { everyIntro } from '../tools/narrator/intros';
 import { LEVER_LINE } from '../src/heist/dinnerWords';
 import { FOR_US } from '../src/minigames/wheel/words';
 import { DINNER, IN_THE_DARK } from '../src/minigames/evade/words';
 import { aloud, beginning, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
-import { CLOCK_LINE, count, everyWayIn, HER_OWN_DOOR, theCastle, whoDoesWhat } from '../src/tavern/briefing';
+import { CLOCK_LINE, count, everyWayIn, HER_OWN_DOOR, theJob, whoDoesWhat } from '../src/tavern/briefing';
 import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
 import { joinPacks, readPack, recordingsFor } from '../src/narrator/pack';
@@ -82,7 +85,7 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kind], 270, 'mouse'), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(36);
-  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: the keys first, and then ${name}’s door.`, `The dungeon: we have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`Mouse picks the lock on ${name}’s door, behind us.`, `Bat flies for the keys, and then ${name}’s door.`, `These are in ${name}’s way. And then Dog is in theirs.`]), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
+  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...everyLootLine(places), ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).flatMap(({ why }) => Array.from({ length: 30 }, (_, i) => `${why} That gives us about ${count(i + 1, 'minute')}.`)), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`The dungeon: the keys first, and then ${name}’s door.`, `The dungeon: we have the keys. Now ${name}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...['Fox', 'Mouse', 'Bat', 'Dog'].flatMap((name) => [`Mouse picks the lock on ${name}’s door, behind us.`, `Bat flies for the keys, and then ${name}’s door.`, `These are in ${name}’s way. And then Dog is in theirs.`]), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
   expect(unsaid(all)).toEqual([]);
   // He tells the plan, and speaks to nobody (Ed, 2026-12-27).
   expect(all.filter((words) => !quoted(words) && /\byour?\b/i.test(words))).toEqual([]);
@@ -105,7 +108,7 @@ describe.each([12, 31])('all that he is given to say in castle %i', (seed) => {
   it('is recorded: its briefing, and each beat’s way, whole and for one who walks [to be recorded]', () => {
     const ways = plan.beats.flatMap(({ route, kind, where, item }) => linesAlong(guide, route, kindOf(kind).act(guide.names.get(where.room)!, item)).map(({ words }) => words));
     expect(ways.length).toBeGreaterThan(20);
-    expect(unsaid([...theCastle(floors), ...whoDoesWhat(plan, guide.names, 30)].map(({ words }) => words))).toEqual([]);
+    expect(unsaid([theJob(seed, floors), ...[...toSee(plan, guide.names), ...whoDoesWhat(plan)].map(({ words }) => words)])).toEqual([]);
     expect(unsaid([...ways, ...ways.map(forTheEar)])).toEqual([]);
   });
 });

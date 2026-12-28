@@ -11,13 +11,13 @@ import { placePlayer, tick as walkOn, type Player } from '../../player/movement'
 import { metres } from '../../scale';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { EVADE, tuningOf } from './measures';
-import { middleOf, type Watch } from './place';
+import { isTurned, middleOf, type Watch } from './place';
 import { lookOf, poseAt, type Spot } from './round';
 import { byTheScarf, type Capture, type OnCaught } from './caught';
 import { isClearIn } from './sight';
 import { withPeople } from './solid';
 
-export type EvadeKind = 'unsure' | 'calm' | 'nearly' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way';
+export type EvadeKind = 'unsure' | 'calm' | 'nearly' | 'caught' | 'put back' | 'hidden' | 'past' | 'another way' | 'looks round';
 
 /** What the plan allows for it: a way past as it was found, once round to learn it, and a little more. */
 export const parOf = ({ takes, period }: Watch): number => Math.round(takes * 1.15 + period * 0.35 + 3 + EVADE.looksFor);
@@ -57,6 +57,8 @@ export interface EvadeRun {
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
   readonly guards: readonly GuardBody[];
+  /** At his dinner, he is looking round, or about to: whoever stands still is not seen. */
+  readonly isLookingRound: boolean;
   /** Whoever is unsure has only heard something, and has seen nobody since. */
   readonly isOnlyHeard: boolean;
   /** Where they go back to when caught. */
@@ -79,12 +81,21 @@ export interface EvadeRun {
 /** `isUnderNoise` is whether something louder hides what they do, such as the castle's bells: then nobody hears them walk or run. */
 export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTheScarf, howLit: HowLit = ALL_LIT, isUnderNoise: () => boolean = () => false): EvadeRun {
   // Whoever hears nothing for his own noise does not feel somebody beside him either, short of being run into.
-  const tuning = { ...tuningOf(watch.round), ...(watch.dinner === 'fed' && { catchReach: metres(0.3) }) };
+  const tuning = { ...tuningOf(watch.round), ...(isTurned(watch) && { catchReach: metres(0.3) }) };
   const low = crouchedTuning(tuning);
+  const roused = { ...tuning, noticeRate: tuning.noticeRate * EVADE.halfTurn.notices };
   const isClear = isClearIn(level);
   const par = parOf(watch);
   const { start, exit } = watch;
-  let player = placePlayer(start.x, start.y, start.z, yawTowards(start, middleOf(watch.guards)));
+  /** Which way they face as it begins: to the guards. But one who has his dinner stands elsewhere than on his round, maybe behind a wall: then as far along the way as can be seen. */
+  function facesFrom(from: Spot): number {
+    const eye = (at: Spot) => ({ x: at.x, y: at.y + tuning.eyeHeight, z: at.z });
+    const middle = middleOf(watch.guards);
+    if (watch.dinner !== 'fed' || isClear(eye(from), eye(middle))) return yawTowards(from, middle);
+    const ahead = [...watch.straight, exit].filter((at) => Math.hypot(at.x - from.x, at.z - from.z) > metres(1) && isClear(eye(from), eye(at))).at(-1);
+    return yawTowards(from, ahead ?? exit);
+  }
+  let player = placePlayer(start.x, start.y, start.z, facesFrom(start));
   let [time, cost, rounds, left] = [0, 0, watch.begins, 0];
   let minds: Mind[] = watch.guards.map(() => CALM);
   /** How far each has turned from his round to look at something. */
@@ -98,6 +109,9 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   let result: MinigameResult | undefined;
   let wentRound = false;
   let isOnlyHeard = false;
+  /** His one half turn with his mouth full: when it began, and how far round from his dinner he looks. */
+  let halfTurn: { readonly at: number; by: number } | undefined;
+  const isLookingRound = () => halfTurn !== undefined && (time - halfTurn.at < EVADE.halfTurn.listens + Math.abs(halfTurn.by) / EVADE.turns + EVADE.halfTurn.looks || aside.some((one) => Math.abs(one) > 1e-3));
   /** Who of them has all but noticed, and is still on his round. */
   let almost = watch.guards.map(() => false);
   /** For how long his light has been on their nose or tail, and not on their middle, by which he sees them. */
@@ -127,6 +141,15 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     const far = Math.hypot(dx, dz);
     if (far < 1e-6 || far > own.sightRange || Math.abs(turnBetween(player.yaw, yawTowards(player, looker))) > IN_PICTURE) return false;
     return [-1, 1].some((side) => sightOf(looker, { ...player, x: player.x - (dz / far) * ASIDE * side, z: player.z + (dx / far) * ASIDE * side }, lights[i], isClear, own) > 0);
+  }
+
+  /** Whether they are going by behind him, where he could see them if he turned. */
+  function goesBy(guard: Spot, pace: Pace): boolean {
+    if (watch.dinner !== 'fed' || halfTurn || pace === 'still') return false;
+    const far = Math.hypot(player.x - guard.x, player.z - guard.z);
+    const nearest = Math.min(...watch.straight.map(({ x, z }) => Math.hypot(x - guard.x, z - guard.z)));
+    return far < Math.min(tuning.sightRange, nearest + EVADE.halfTurn.within)
+      && isClear({ x: guard.x, y: guard.y + tuning.eyeHeight, z: guard.z }, { x: player.x, y: player.y + tuning.chestHeight, z: player.z });
   }
 
   function end(isRound: boolean) {
@@ -169,13 +192,23 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
 
     const pace = paceOf(player);
     const own = player.crouching ? low : tuning;
+    const eater = lookers()[0];
+    const isNew = goesBy(eater, pace);
+    if (isNew) happens('looks round');
+    // After them while they move, and to where they stopped.
+    if (isNew || (halfTurn && pace !== 'still' && time - halfTurn.at < EVADE.halfTurn.listens + EVADE.halfTurn.looks)) {
+      const by = turnBetween(eater.look - aside[0], yawTowards(eater, player));
+      halfTurn = { at: halfTurn?.at ?? time, by: Math.sign(by) * Math.min(Math.abs(by), EVADE.halfTurn.most) };
+    }
+    // With his mouth full he makes out only what moves.
+    const isStatue = pace === 'still' && isLookingRound();
     lookers().forEach((guard, i) => {
       const looker = { x: guard.x, y: guard.y, z: guard.z, yaw: guard.look };
-      const sight = sightOf(looker, player, lights[i], isClear, own);
+      const sight = isStatue ? 0 : sightOf(looker, player, lights[i], isClear, own);
       // Whoever is seen is not heard as well, or close by there would be no time between his ? and his !.
-      const hearing = sight > 0 || watch.dinner === 'fed' || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
+      const hearing = sight > 0 || isTurned(watch) || isUnderNoise() ? 0 : hearingOf(guard, player, pace, isClear, tuning);
       const before = minds[i];
-      const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
+      const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, isLookingRound() ? roused : tuning);
       minds[i] = mind;
       if (sight > 0 && mind.state !== 'patrolling') isOnlyHeard = false;
       if (before.state === 'patrolling' && mind.state === 'suspicious') {
@@ -202,7 +235,9 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     const isCalm = minds.every(({ state }) => state === 'patrolling');
     lookers().forEach((guard, i) => {
       const { state, lastKnown } = minds[i];
-      const want = state === 'patrolling' || !lastKnown ? 0 : turnBetween(guard.look - aside[i], yawTowards(guard, lastKnown));
+      const since = halfTurn ? time - halfTurn.at - EVADE.halfTurn.listens : -1;
+      const round = halfTurn && since > 0 && since < Math.abs(halfTurn.by) / EVADE.turns + EVADE.halfTurn.looks ? halfTurn.by : 0;
+      const want = state === 'patrolling' || !lastKnown ? round : turnBetween(guard.look - aside[i], yawTowards(guard, lastKnown));
       const turn = turnBetween(aside[i], want);
       aside[i] = turnBetween(0, aside[i] + Math.sign(turn) * Math.min(Math.abs(turn), EVADE.turns * STEP));
     });
@@ -221,9 +256,10 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       }
     }
     const isLevel = Math.abs(player.y - exit.y) < metres(1.2);
+    const { prize } = watch;
     const [dx, dz] = [player.x - exit.x, player.z - exit.z];
-    if (isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
-    else if (!isLevel || watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash)) end(true);
+    if (prize ? isLevel && Math.hypot(player.x - prize.x, player.z - prize.z) <= prize.reach : isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
+    else if (watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash || Math.abs(one.y - player.y) >= metres(1.2))) end(true);
   }
 
   return {
@@ -247,6 +283,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         };
       });
     },
+    get isLookingRound() { return isLookingRound(); },
     get isOnlyHeard() { return isOnlyHeard; },
     get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
@@ -275,7 +312,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       });
     },
     joins({ x, y, z }) {
-      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: yawTowards({ x, y, z }, middleOf(watch.guards)) };
+      if (Math.hypot(x - start.x, z - start.z) < JOINS && Math.abs(y - start.y) < metres(0.5)) player = { ...player, x, y, z, yaw: facesFrom({ x, y, z }) };
     },
   };
 }

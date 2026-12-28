@@ -23,7 +23,9 @@ export function forTheEar(line: string): string {
     .replace(/Just here (?:ahead )?(on the (?:left|right)): the ([^:,.]+), (?:out )?(?:into|onto) [^.]*\./, 'The $2 $1.')
     .replace(/Just here ahead: the ([^:,.]+), (up|down) ([^,.]+), to the [^.]*\./, 'The $1 straight ahead, $2 $3.')
     .replace(/Just here (?:ahead )?(on the (?:left|right)): the ([^:,.]+), (up|down) ([^,.]+), to the [^.]*\./, 'The $2 $1, $3 $4.')
-    .replace(/^(?:Up|Down) [^:]+: [^.]*\.(?: (The steps begin [^,]+), and wind [^.]*\.)?/, (_, begins?: string) => (begins ? `${begins}.` : ''))
+    // Told once, before it. On it, only which landing is ours: which side the steps are on changes with every turn.
+    .replace(/^(?:Up|Down) [^:]+: [^.]*\.(?: The steps begin [^.]*\.)?/, '')
+    .replace(/^On (?:up|down), round to [^.]*\./, '')
     .replace(/^The next landing is ours,[^.]*\./, 'The next landing is ours.')
     .replace(/This is our floor, the [^.]*\./, 'This is our floor.');
 }
@@ -32,6 +34,31 @@ export function forTheEar(line: string): string {
 function joined(line: string, { beat, at, mood }: Guiding): string {
   const nth = (beat * 5 + at * 3) % 8;
   return mood !== 'go' || at === 0 || !line.startsWith('The ') || nth > 1 ? line : `${nth ? 'Then' : 'And'}, t${line.slice(1)}`;
+}
+
+/** Stood still for so long, in seconds, whoever plays is given the whole line; and one line stays for at least so long, unless they have gone wrong. */
+export const READS = { after: 0.9, stays: 1.1 } as const;
+/**
+ * A guide's line for the eye of someone on the move: which way, and no more. Two strangers were given a thousand words in
+ * their first three minutes, most of them these lines written anew at each step, and read the first two of each. The whole of
+ * it, with where it leads and the shields and torches to know it by, is for one who stops.
+ */
+export function forTheEye(line: string): string {
+  // On a stair, one line for each floor of it and not for each turn: pushing forward goes round with the steps, and left is right by the next picture.
+  const stair = line.match(/^(?:On )?(up|down)\b[^:]*: ([^,.]+), to the /i);
+  if (stair) return `${stair[1][0].toUpperCase()}${stair[1].slice(1)} ${stair[2]}.`;
+  return forTheEar(line)
+    .replace(/^(That’s not the plan\. Back through the same [^,.]+), [^.]*\./, '$1.')
+    .replace(/^((?:One|Two|Three|Four|Five|Six) more floors?), [^.]*\./, '$1.')
+    .replace(/^(The [^:.]+?): (up|down) ([^,.]+), to the [^.]*\./, '$1, $2 $3.')
+    // Round a corner, only to the corner; what is there is said there.
+    .replace(/^((?:Left|Right|Straight on|Back the other way)[^:.]*? to the end), then [^.]*\./, '$1.')
+    .replace(/^((?:Left|Right|Straight on|Back the other way), then (?:left|right))[^:.]*: the [^.]*\./, '$1.')
+    // Where a way goes, unless it is behind them, where they cannot see it.
+    .replace(/((?:^|\. |^Not the one we tried: )(?:[Tt]he|We) (?!([^:.]+ )?behind us)[^:.]+?), (?:into|onto|out|past) [^.]*\./, '$1.')
+    // And then, once they are through.
+    .replace(/ Then just inside, [^.]*\./, '')
+    .replace(/ The one with [^.]*\.(?: After it, [^.]*\.)?$/, '');
 }
 
 /** The guide's line. In a doorway, where there is no room, the step is still the one before. */
@@ -51,11 +78,11 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe, worth 90 more. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
+ * deeper for the book and the astrolabe. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^We leave now .*?, or we go deeper(?: for (.*?), worth \d+ more)?\. /);
+  const offer = line.match(/^We leave now .*?, or we go deeper(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
   const things = offer[1]?.split(/, | and /) ?? [];
   if (!things.length) return 'We leave now, or we go deeper.';

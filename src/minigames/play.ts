@@ -18,6 +18,7 @@ import { minigameNamed } from './minigames';
 import { crossbowIn } from './fit/crossbow/onPage';
 import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
+import { createStickAfresh } from './walkedIn';
 
 /** How a heist's plan begins one: just as it was found; and, for one that is being tried, with a way out of it. */
 export interface BeginsAs {
@@ -47,6 +48,8 @@ export interface MinigamePlay {
   readonly facing: number | undefined;
   /** The camera's place, given the page's own: the minigame's while it plays, and for a moment after, on the way back. */
   view<Own extends View>(own: Own, seconds: number): Own;
+  /** A scene has the picture now: what comes after it is nowhere near where the last minigame was seen from. */
+  cutAway(): void;
   /** What is new to be heard in it, with which of the crew plays it: up to its end, that moment too. */
   heard(animal: string): readonly HeardAt[];
   /** Draws the minigame's own things. */
@@ -71,6 +74,8 @@ export const LEAVE_AFTER = 30;
 const LEAVE = { name: 'leave it', label: 'Leave it', key: 'KeyL' } as const;
 /** How long over the top before the card comes. */
 const CARD_AFTER = 1.2;
+/** A finger that has pressed and moves so far, in pixels of the page, is swiping, where swipes look round: a still thumb moves less (two fresh players fired by drags of some 10 px, when it was 14). */
+const LOOKS_AFTER = 6;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -99,9 +104,13 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   /** Presses are heeded from this moment on. */
   let heedsFrom = 0;
   const held = new Set<string>();
+  /** Where each finger that pressed on the picture went down, for one whose swipes look round; and whether one has begun to since the last tick. */
+  const pressedAt = new Map<number, { x: number; y: number }>();
+  let isLook = false;
   /** What fingers have done on the picture since the last tick, for a minigame that is played with them. */
   let touches: Touch[] = [];
   let isTurned = false;
+  let stick = createStickAfresh();
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
   let last: Seen | undefined;
   let back = 0;
@@ -158,9 +167,17 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     // Where one walks, the right thumb looks round: only the button itself is a press.
     if (playing?.walksToo) return;
     press(`pointer ${event.pointerId}`);
+    pressedAt.set(event.pointerId, { x: event.clientX, y: event.clientY });
   });
+  // A finger that swipes, where swipes look round, holds no more.
+  window.addEventListener('pointermove', (event) => {
+    const from = pressedAt.get(event.pointerId);
+    if (!from || !playing?.swipeLooks || Math.hypot(event.clientX - from.x, event.clientY - from.y) < LOOKS_AFTER) return;
+    pressedAt.delete(event.pointerId);
+    if (held.delete(`pointer ${event.pointerId}`)) isLook = true;
+  }, { capture: true });
   document.querySelector('#jump')?.addEventListener('pointerdown', (event) => press(`pointer ${(event as PointerEvent).pointerId}`));
-  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => held.delete(`pointer ${pointerId}`));
+  for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, ({ pointerId }) => { held.delete(`pointer ${pointerId}`); pressedAt.delete(pointerId); });
   window.addEventListener('keydown', ({ code, repeat }) => {
     if (code === 'Space' && !repeat) press(code);
     if (code === 'KeyR' && !repeat) isTurned = true;
@@ -199,6 +216,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   function beginAfresh() {
     shut(true);
     [isPressed, isTurned, touches] = [false, false, []];
+    stick = createStickAfresh();
     held.clear();
     if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
   }
@@ -307,8 +325,9 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => guarded(() => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
-        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
-        [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
+        const push = { right: wish.right, up: wish.forward };
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        [isPressed, isTurned, left, up, touches, isLook] = [false, false, 0, 0, [], false];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       }, player));
@@ -350,6 +369,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const k = 1 - back * back * (3 - 2 * back);
       return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false, body: 1 };
     },
+    cutAway() { back = 0; },
     heard: (animal) => guarded(() => playing?.heard?.(animal), undefined) ?? [],
     draw(seconds, paws) {
       const [own, stage] = [playing, minigameStage.latest];

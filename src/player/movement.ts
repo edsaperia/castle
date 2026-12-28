@@ -243,7 +243,10 @@ export function outOfCorner(pieces: Pieces | undefined, { x, y, z }: Player, wan
     // into the corner towards its hinge; past its end on the doorway's side, coming back over its line round the end.
     const [onwards, over] = [(wantX * run[0] + wantZ * run[1]) / want, -(wantX * wall[0] + wantZ * wall[1]) / want];
     const meets = over > 0 ? along + (behind / over) * onwards : Infinity;
-    const isCaught = behind > 0 ? (over > 0 ? meets <= length : onwards < -CORNER.towards) : over < 0 && along - (behind / over) * onwards > length;
+    // Whoever goes by its end, clear of the corner, is let go by: at the slant of their way they are past the corner before they are as far in as the leaf's end.
+    const isIntoCorner = (from: number, deep: number) => over >= 0 || from + (deep / -over) * onwards < length;
+    const back = along - (behind / over) * onwards;
+    const isCaught = behind > 0 ? (over > 0 ? meets <= length : onwards < -CORNER.towards && isIntoCorner(along, CORNER.deep - behind)) : over < 0 && back > length && isIntoCorner(back, CORNER.deep);
     if (!isCaught) continue;
     // Out along it until the body is clear of its end, then across; over its line, only across.
     const out = behind <= 0 ? 0 : Math.min(1, Math.max(0, (length + BODY_RADIUS - along) / BODY_RADIUS));
@@ -253,8 +256,13 @@ export function outOfCorner(pieces: Pieces | undefined, { x, y, z }: Player, wan
   }
   return undefined;
 }
-/** The corner behind an open leaf: its floor so near the feet; going at least so much of the way towards its hinge; over its line by so much more than a body; and no further behind it than this, a body and a little. */
-const CORNER = { floor: 0.05, towards: 0.2, over: 0.05, deep: 0.3 } as const;
+/** Whether the body gets on along a way, a step's length, from where it stands. */
+function isOpenWay(level: Level, player: Player, [wx, wz]: readonly [number, number]): boolean {
+  const moved = tryMove(level, player, wx * CORNER.probe, wz * CORNER.probe, STEP_HEIGHT, true);
+  return moved !== undefined && (moved.x - player.x) * wx + (moved.z - player.z) * wz > CORNER.probe / 2;
+}
+/** The corner behind an open leaf: its floor so near the feet; going at least so much of the way towards its hinge; over its line by so much more than a body; no further behind it than this, a body and a little; and how far its way out is tried before it is taken. */
+const CORNER = { floor: 0.05, towards: 0.2, over: 0.05, deep: 0.3, probe: 0.05 } as const;
 
 /**
  * Up onto something low that stands in a room, a pew, a bed, a chest or a low table, by a hop: from the floor it stands on,
@@ -293,7 +301,10 @@ export function tick(level: Level, player: Player, wish: Wish): Player {
   const [askedX, askedZ] = [(wish.right * cos - wish.forward * sin) * pace, (-wish.right * sin - wish.forward * cos) * pace];
   // Out of the corner behind an open door, at the same pace.
   // Not crouched: whoever creeps behind a door to hide there goes where they mean to.
-  const corner = player.standing && !wish.crouch ? outOfCorner(level.pieces, player, askedX, askedZ) : undefined;
+  const out = player.standing && !wish.crouch ? outOfCorner(level.pieces, player, askedX, askedZ) : undefined;
+  // Only where that way is open: steered into something else, such as the other leaf of a pair, the body would be held
+  // where it could have walked on as it wanted.
+  const corner = out && isOpenWay(level, player, out) ? out : undefined;
   const asked = Math.hypot(askedX, askedZ);
   const [wantX, wantZ] = corner ? [corner[0] * asked, corner[1] * asked] : [askedX, askedZ];
   const change = Math.hypot(wantX - player.vx, wantZ - player.vz);

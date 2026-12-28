@@ -2,7 +2,7 @@
 
 The narrator is Fox, telling his own plan (Ed, 2026-12-27: "Actual spoken instructions would be easier than text", and "Northern friend is the voice of the fox"). One voice carries all the directions, whoever of the crew is played, and the lines of the plan at the table and between scenes. The words are the ones the page shows ([HEIST.md](HEIST.md), [TAVERN.md](TAVERN.md)).
 
-Two switches in the cog, kept on the device and both on at first: *Fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap, and none with its silent switch on.
+Two switches in the cog, kept on the device and both on at first: *Fox's voice, in a heist* and *His words, too*. Under a voice the words are smaller. Switched off, they are still shown whenever a line cannot be heard, so the way is never lost with them. An iPhone lets no sound out before the first tap; after it, he is heard in silent mode too.
 
 **He tells the plan, and gives no orders** (Ed, 2026-12-27: "it was in the plan all along"). The present tense, *we* and *ours*, and each of the crew by name and never spoken to: *"This is our floor."*, *"There's a lock. That's what Mouse is for."* The words that teach the hands (the glide's, the drop's) are on the page and not said. New lines are written so too.
 
@@ -14,9 +14,9 @@ Two switches in the cog, kept on the device and both on at first: *Fox's voice, 
 - **Briefly to one who walks** (`forTheEar`). A room is crossed in about two seconds and a whole line takes four, so a way out close by is only which and where: *"The door on the left."* One in four or so is joined to the one before, *"And, the door on the left."*, always the same ones (`joined`)
 - **The whole line** when the player has stood still for 5 seconds, and once more at 14, as it is by then, with the help it has grown. And at once when they press the words.
 - **A new line cuts off the old one**, but for a phrase that ends within half a second; a wrong turn cuts off even that. A direction that comes a second late is dropped, for late or wrong is worse than silent; a line of the table or the plan is given four.
-- **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his.
+- **A line with a phrase he has not recorded is not said**, and stops the one before. It is shown. No other voice stands in for his. Of a line between scenes he says the whole sentences before that phrase, and the rest is only shown, with time to read it: a direction with a hole in it misleads, and a story does not.
 - **The countdown:** *"Thirty seconds."* and *"Ten seconds. We're quick about it."*, as they pass. A direction that a warning cuts off is said again after it, briefly.
-- **Sums are for the eye** (`aloud`): the offer is *"We leave now, or we go deeper, for the jewelled book, and the astrolabe."*, without the worths and the seconds.
+- **Sums are for the eye** (`aloud`): the offer is *"We leave now, or we go deeper, for the jewelled book, and the astrolabe."*, without the seconds.
 - **In a minigame** he says one line as it begins (its own first words, or `told` where the page has to teach the hands; past the guards, *"And past them, without a sound."*, or where their room is dark, *"It's dark in there. He'll hardly see past his nose."*; the climb over the wall was told of in the air, *"First, I scale the wall."*) and then leaves the hands their quiet, but for the countdown's warnings. Where a guard has led one of them off, that is the task of whoever comes: *"He's got Mouse. So Dog comes up behind him, and bonk."*, once the captive's own cry is over.
 - **Over a cut** to another of the crew, only the cut's own line. A line of the plan (`heist-says`) is said at once, and the directions wait until an event with no words.
 
@@ -53,4 +53,4 @@ The voice is made by [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B
 
 - `test/narratorTurns.test.ts`: when he speaks, and the brief lines. `test/narratorVoice.test.ts`: the file, phrases made of others, what cuts off what, the switches.
 - `test/narratorRecordings.test.ts`: every phrase chosen for him is there and is a sound. Its tests named `[to be recorded]` are not among `npm test`: `npm run test:recorded` runs them, and on a pull request a check of their own, *to be recorded*, which holds nothing back, for new words come before their recordings. He has recorded all that two castles' heists ask of him, and any way to anything a room can be known by.
-- `node test/browser/narrator.ts [folder]`: him in the real castle. CI does not run it.
+- `node test/browser/narrator.ts [folder]`: him in the real castle.

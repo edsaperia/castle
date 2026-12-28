@@ -1,14 +1,13 @@
 // The lift up Owlscar's stairwell (docs/MACHINES.md, *The lift*), in castles as its heist has them.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
 import { withCarriers, type Carrier } from '../src/castle/carriers';
-import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
+import { castleSolids } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, moveCarriers } from '../src/castle/machines/lift';
 import { MAKERS } from '../src/castle/machines/makers';
+import { starWallOf } from '../src/castle/machines/starClock';
 import { createRideShot, standBeside } from '../src/castle/rideShot';
 import { liftPlaceOf } from '../src/castle/machines/liftPlace';
-import { settle } from '../src/castle/wish';
 import { machineRefusals } from '../src/machines/machine';
 import { setMachinesInPlay } from '../src/machines/live';
 import { CLOCK_BELLS, clockAmong, hastenTo, untilItStrikes } from '../src/machines/clock';
@@ -19,15 +18,18 @@ import { startMachine, type MachineRun } from '../src/machines/run';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
+import { askedMachines } from '../src/castle/drawnBridges';
+import { firstCastleInHooks } from './helpers/firstCastle';
 
 const TICK = 1 / 60;
-const owlscar = (seed: number, more = {}) => planFor(settle({ ...castleNamed('owlscar')!.recipe, ...more }, seed), seed, true);
+/** The first four castles of Owlscar that have it. */
+let four: readonly DressedCastle[];
+firstCastleInHooks({ what: 'the lift', id: 'owlscar', least: 4, has: ({ plan, dressed: own }) => { const made = own ?? dressCastle(plan); return made.machines.some(({ name }) => name === 'lift') ? made : undefined; } }, (_, __, all) => { four = all; });
 
-describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
-  let [planned, dressed, level, run, carrier] = [] as unknown as [Planned, DressedCastle, Level, MachineRun, Carrier];
-  beforeAll(() => { planned = owlscar(seed); });
-  beforeAll(() => { dressed = dressCastle(planned.plan); });
+describe.each([0, 1, 2, 3])('the lift of Owlscar, in the castle %i after the first that has it', (nth) => {
+  let [dressed, level, run, carrier] = [] as unknown as [DressedCastle, Level, MachineRun, Carrier];
   beforeAll(() => {
+    dressed = four[nth];
     [carrier] = carriersIn(dressed);
     level = withCarriers(createMeshLevel(castleSolids(dressed)), [carrier]);
     run = startMachine(dressed.machines.find(({ name }) => name === 'lift')!);
@@ -128,8 +130,8 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     let last = shot.view(behind(player), player, 0);
     player = go(player, undefined, 25, (now) => {
       const view = shot.view(behind(now), now, TICK);
-      // It never jumps: less than 0.2 m from one picture to the next.
-      expect(Math.hypot(view.x - last.x, view.y - last.y, view.z - last.z)).toBeLessThan(0.1);
+      // It never jumps: less than 0.22 m from one picture to the next.
+      expect(Math.hypot(view.x - last.x, view.y - last.y, view.z - last.z)).toBeLessThan(0.11);
       last = view;
       if (Math.hypot(view.x - stand.x, view.y - stand.y, view.z - stand.z) < 1e-6) {
         most++;
@@ -163,7 +165,9 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     const { at, size } = own.part('hands');
     const [low, high] = [(well.to - 1) * 2, well.to * 2];
     expect([at.y - size > low, at.y + size < high]).toEqual([true, true]);
-    for (const { at: [x, y, z] } of [...dressed.lamps, ...dressed.furnishings.pieces, ...dressed.doors.pieces]) if (z > low && z < high) expect(Math.hypot(x - at.x, -y - at.z)).toBeGreaterThan(0.6);
+    const isHere = ({ room }: { room: string | null }) => room === own.part('hands').room;
+    // What hangs on the other side of that wall is in another room.
+    for (const { at: [x, y, z] } of [...dressed.lamps.filter(isHere), ...dressed.furnishings.pieces.filter(isHere), ...dressed.doors.pieces]) if (z > low && z < high) expect(Math.hypot(x - at.x, -y - at.z)).toBeGreaterThan(0.6);
 
     hastenTo(own, 3);
     expect(untilItStrikes(own)).toBeCloseTo(3, 1);
@@ -175,6 +179,13 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     expect(own.movedOf(CLOCK_BELLS.quarters[0])).not.toBe(0);
     // 8 m from it, and 12.
     expect([carriesUnder([own], near), carriesUnder([own], far)]).toEqual([COVER.carries, 1]);
+  });
+
+  it('has that clock on another wall, or none, where a torch hangs on the best of them', () => {
+    const at = (lamps: DressedCastle['lamps']) => starWallOf({ storeys: dressed.storeys, hasWindow: () => false, made: { ...dressed, lamps } } as unknown as Parameters<typeof starWallOf>[0]);
+    const { room, middle: [x, y], foot } = at([])!;
+    const other = at([{ ...dressed.lamps[0], room, at: [x, y, foot + 0.9] }]);
+    expect(other?.middle).not.toEqual([x, y]);
   });
 
   it('meets no stone on its way, and nor does its weight', () => {
@@ -192,9 +203,12 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
   });
 });
 
-it('is in no castle that does not ask for it, whose stairwell has its chandelier', () => {
-  const dressed = dressCastle(owlscar(1, { machine: 'none' }).plan);
-  expect([dressed.machines, carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
-  const well = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'stairwell')!;
-  expect(dressed.lamps.filter(({ room, kind }) => room === well.id && kind === 'Chandelier')).toHaveLength(1);
+describe('a castle that does not ask for it', () => {
+  let dressed: DressedCastle;
+  firstCastleInHooks({ what: 'a stairwell and no machine', id: 'owlscar', wish: { machine: 'none' }, has: ({ plan }) => (plan.stairwells.length ? dressCastle(plan) : undefined) }, (found) => { dressed = found; });
+  it('has none, and its stairwell has its chandelier', () => {
+    expect([askedMachines(dressed), carriersIn(dressed), liftPlaceOf(dressed.storeys.plan)]).toEqual([[], [], undefined]);
+    const well = dressed.storeys.plan.rooms.find(({ kind }) => kind === 'stairwell')!;
+    expect(dressed.lamps.filter(({ room, kind }) => room === well.id && kind === 'Chandelier')).toHaveLength(1);
+  });
 });

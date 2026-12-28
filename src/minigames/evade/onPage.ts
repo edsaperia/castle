@@ -31,6 +31,8 @@ import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBel
 
 /** The camera keeps a guard in view who is no further off than this. */
 const KEEPS = metres(12);
+/** How far it turns to one who looks round at his dinner, in radians. */
+const TURNS_TO_HIM = 1.5;
 /** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
 const EATS = { clip: 'habit begins' } as const;
 /** Steps for each grid unit walked, as heard. */
@@ -47,7 +49,7 @@ function sightsIn({ dressed }: Pick<OpenCastle, 'dressed'>, room: string): Sight
   const { storeys, windows } = dressed;
   return [
     // The heist's signs too: where the way out has one, that is what tells it from the other doorways.
-    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
+    ...(marksOf(dressed, heistInPlay(dressed)?.signs).get(room) ?? []).filter(({ words }) => words).map(({ words, x, y }) => ({ words: words.replace(/^an? /, 'the '), x, y })),
     ...windows.filter((window) => window.room === room).map(({ cell, side }) => {
       const { from, to } = storeys.cells.get(cell)!.sides[side];
       return { words: 'the window', x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 };
@@ -103,7 +105,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   }
   const howLit = howLitIn(castle);
   const run = startEvade(watch, level, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at), howLit, isStriking);
-  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)));
+  const follow = createFollowCamera(withPeople(level, () => run.guards.filter(isBehind)), true);
   /** Only who stands behind them, on the camera's side, is in its way: one they have walked up to would push it into their eye. */
   function isBehind({ x, z }: { x: number; z: number }) {
     const { player } = run;
@@ -120,8 +122,10 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   let where = { words: 'straight ahead', at: -Infinity };
   /** The look at the way out, and at a guard, from a little nearer as it goes on. */
   function glance(): View {
-    const { glance: from, exit } = watch;
-    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    // On a stair it is the landing that is looked at, for there is only one way on from it.
+    const { glance: from, exit, guards: [{ posts: [landing] }] } = watch;
+    const looksAt = watch.isOnStair ? landing : exit;
+    const door = { x: looksAt.x, y: looksAt.y + metres(1.2), z: looksAt.z };
     const far = Math.hypot(door.x - from.x, door.z - from.z);
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
     // From him to the way out, where they are not in one picture.
@@ -129,7 +133,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     const turned = k * k * (3 - 2 * k);
     return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: from.from === undefined ? from.yaw : from.yaw + turnBetween(from.yaw, from.from) * (1 - turned), pitch: Math.atan2(door.y - from.y, far) - (from.hasGuard ? 0.1 : 0) };
   }
-  const habit = habitOf(watch, sightsIn(castle, watch.room));
+  // One who has his dinner has no round to be told by.
+  const habit = watch.dinner === 'fed' ? undefined : habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
   const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
@@ -172,8 +177,14 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       if (run.isLooking) return glance();
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
-      if (run.heldFor === undefined) [aside, from] = [0, undefined];
-      else {
+      if (run.heldFor === undefined) {
+        from = undefined;
+        // While he looks round and they are furniture, the picture turns to his face; and as they go on, back to their way.
+        const [he] = run.guards;
+        const isStill = run.isLookingRound && Math.hypot(run.player.vx, run.player.vz) < metres(0.15);
+        const goal = isStill ? Math.max(-TURNS_TO_HIM, Math.min(TURNS_TO_HIM, turnBetween(yaw, yawTowards(run.player, he)))) : 0;
+        aside = Math.abs(goal - aside) < 1e-3 ? goal : aside + (goal - aside) * (1 - Math.exp(-(isStill ? 4 : 9) * seconds));
+      } else {
         from ??= roomiest(level, run.player);
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
@@ -210,7 +221,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { x, y, z, yaw };
     },
     // Whoever has his dinner is at it, until something is the matter.
-    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS } : guard)) : run.guards; },
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (!guard.act && (guard.state === 'patrolling' || run.isLookingRound) ? { ...guard, head: run.isLookingRound ? guard.head : 0, act: EATS, hasCheese: true } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;
@@ -220,7 +231,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         ...guardEars(seconds, run.guards, { x, y, z }).map((one) => heardBehind(one, run.player)),
       ];
     },
-    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking, watch.isOnStair)).draw(run, seconds); },
     dispose() {
       globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();

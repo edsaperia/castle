@@ -9,6 +9,7 @@ import { createModelFigure } from '../../crew/storybook/modelFigure';
 import type { Model } from '../../crew/storybook/readModel';
 import { hangingBar } from '../../props/hangingBar';
 import { napkin } from '../../props/napkin';
+import { cheeseWedge, IN_A_PAW } from '../../props/spitWorks';
 import type { HouseName } from '../../houses';
 import type { Surface } from '../../materials/surface';
 import { METRES_PER_UNIT, metres } from '../../scale';
@@ -26,6 +27,8 @@ const FLAME = -0.2;
 const GONE = 1e-4;
 /** How long his treat takes to come out. */
 const COMES_OUT = 0.22;
+/** A wedge of cheese is eaten down to this much of it in so many seconds. He makes that last. */
+const [EATEN, EATS_IN] = [0.45, 40];
 
 /** Which corners are of his lantern's glass, whose colour nothing else of the lantern comes near. */
 function glassOf({ bones, triangles, joints, faces }: Model): Float32Array {
@@ -64,13 +67,16 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   const acting = createGuardActing(model, nth);
 
   const rest = Object.fromEntries(model.bones.map(({ name, at }) => [name, at]));
-  const things = THINGS.map((name) => ({ name, bone: bones[name], key: '', way: 1, from: new THREE.Matrix4(), now: new THREE.Matrix4() }));
-  const [held, wanted, toHand] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
+  const things = THINGS.map((name) => ({ name, bone: bones[name], key: '', yaw: 0, way: 1, from: new THREE.Matrix4(), now: new THREE.Matrix4() }));
+  const [held, wanted, toHand, turned] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
   const [p, q, s, p1, q1] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Quaternion()];
   const one = new THREE.Vector3(1, 1, 1);
   let out = 0;
   /** Round his neck, on the bone of his chest: made the first time he has one. */
   let bib: THREE.Mesh | undefined;
+  /** And his cheese, for how long he has been at it. */
+  let cheese: THREE.Mesh | undefined;
+  let nibbled = 0;
 
   /** Where a bone is from his feet, as his pose has it. */
   function placeOf(bone: THREE.Object3D, into: THREE.Matrix4) {
@@ -83,7 +89,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   }
 
   /** What he has put down stays where it is, whatever he does; between that and his hand it goes over quickly. */
-  function carry(seconds: number) {
+  function carry(seconds: number, yaw: number) {
     for (const thing of things) {
       const { name, bone } = thing;
       bone.position.fromArray(rest[name]);
@@ -92,11 +98,12 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       const key = put?.join() ?? '';
       if (key !== thing.key) {
         thing.from.copy(thing.now);
-        [thing.key, thing.way] = [key, 0];
+        [thing.key, thing.yaw, thing.way] = [key, yaw, 0];
       }
       thing.way = Math.min(1, thing.way + seconds / HANDS_OVER);
       placeOf(bone.parent!, toHand);
-      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one);
+      // On the floor, however he turns where he stands.
+      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one).premultiply(turned.makeRotationY(thing.yaw - yaw));
       else wanted.multiplyMatrices(toHand, held.compose(bone.position, bone.quaternion, one));
       if (thing.way < 1) {
         const k = thing.way * thing.way * (3 - 2 * thing.way);
@@ -118,8 +125,9 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (!isSeen) return;
       figure.place(body.x, body.y, body.z, body.yaw);
       figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
-      carry(seconds);
+      carry(seconds, body.yaw);
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
+      if (body.isUnarmed) bones.halberd.scale.setScalar(GONE);
       if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
       else bones.keys.scale.setScalar(1);
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
@@ -131,10 +139,21 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (bib) bib.visible = body.hasNapkin === true;
       // Out of a pocket.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
-      bones.treat.scale.setScalar(Math.max(GONE, out * (2 - out)));
+      bones.treat.scale.setScalar(body.hasCheese ? GONE : Math.max(GONE, out * (2 - out)));
       material.color.setRGB(light, light * (body.hasLantern ? 0.96 : 1), light * (body.hasLantern ? 0.86 : 1));
       byLantern.value = body.hasLantern || body.isByCandle ? LANTERN_LIGHTS : 0;
       figure.object.updateMatrixWorld(true);
+      if (body.hasCheese && !cheese) figure.object.add(cheese = new THREE.Mesh(cheeseWedge(), material));
+      if (cheese) {
+        cheese.visible = body.hasCheese === true;
+        nibbled = !body.hasCheese ? 0 : acting.showsTreat ? nibbled + seconds : nibbled;
+        // Between his two paws at his mouth, or till then in the right one.
+        (acting.showsTreat ? bones.treat : figure.attach('handR')).getWorldPosition(p);
+        cheese.position.copy(figure.object.worldToLocal(p));
+        cheese.rotation.y = body.yaw;
+        cheese.scale.setScalar(IN_A_PAW * (1 - (1 - EATEN) * Math.min(1, nibbled / EATS_IN)));
+        cheese.updateMatrixWorld();
+      }
       // Under him, wherever a movement has taken him from his place, as to a stool.
       bones.hips.getWorldPosition(p);
       shadow.position.set(p.x, shadow.position.y, p.z);
@@ -144,6 +163,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
     dispose() {
       figure.dispose();
       bib?.geometry.dispose();
+      cheese?.geometry.dispose();
       material.dispose();
     },
   };

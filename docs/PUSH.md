@@ -148,15 +148,27 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
 - **Where** (`src/heist/dogsWork.ts`): nothing stands at first on the way of anyone before Dog, nothing is left on the way
   of anyone after, and the one it is for has a longer way round, which they would take without it. The plate lifts a grille
   in a doorway of their way, next to the board.
-- **The castles it is in** (#227, #312): a heist that asks for crossings, as the campaign's four large castles do
-  (Goosemere, Bearbridge, Owlscar and Foxhall, `crossings: 1` in `castles.ts`; any castle by `&crossings=1`). Where Dog
+- **The castles it is in** (#227, #312): a heist that asks for crossings, as Bearbridge and Owlscar do
+  (`crossings: 1` in `castles.ts`; any castle by `&crossings=1`). Where Dog
   comes to a crossing first and Mouse or Bat later, the board is laid on the crossing's floor, on its squares with nothing
   on them (`clear`), with the plate on one off every way (`aside`), and the whole board searched; where the crossing gives
   none, by the plain rules round where their ways first meet, still never on a crossing's furnished square. A castle's own
-  machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`).
+  machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`). Goosemere asks for none: its
+  crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
+  fountain stopped*), and none of its seeds 1 to 20 has the push.
   In Bearbridge the crossing is mostly its hall over the river, where two of the crew stop one after the other.
-  Before that hall, in ten seeds of each of the four, Dog's push lies in 23 of 40, 15 of them on the crossing. (Before crossings, a table of
+  Where they meet is near Dog's way, and anywhere in their crossing, which may be wider: Dog may end at one end of it and
+  the other go through the far one. Of all such places, the one that the other comes to soonest in their scene is taken;
+  then a crossing's, then Mouse's, then the one that takes most thought. On the page's own plan, with its links (#350): in
+  24 seeds of Bearbridge Dog's push is in 9, 5 of them on the crossing, a mean of 88 m into the other's scene; in 20 of
+  Owlscar, in 12, 8 on the crossing, 9 m in. Bearbridge 12 has it 219 m in: there the crossing is the only place their ways
+  meet, for Dog's earlier beat is the mill's. (Before crossings, a table of
   seeds found by script had doorways made arches for it; it went once crossings were on.)
+- **It is a link** (`src/heist/dogsPlace.ts`, #273): *"Dog shifts the sacks, so that Mouse can come through."* It is said at the
+  table after her scene, is the goal of it (but where she has come for the crown, or for a friend), and is drawn on the plan. And
+  Mouse, come to the board: *"Dog has been here."*, with the way after it, as where the ram has been ([RAM.md](RAM.md)). It is put
+  on where the board is laid, and only where the other comes to where the sacks stood within 80 m of where their scene begins (`SHIFT`): a promise is
+  kept soon, or not made. Never on a scene of hers that has a game already, such as the ram.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
   solid and drawn, with the grille down, as Dog's other games stand (`src/minigames/standing.ts`): Dog's beat lays the
@@ -219,7 +231,7 @@ both once, at the start.
   one off every way, in 5 to 12 moves.
 - `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=owlscar:2` for another): Bearbridge at seed 5 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
   the cells and Mouse through after; with `push`, only as far as the push.
-- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=6&dogs&out=…`: the heist played by script
+- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=7&dogs&out=…`: the heist played by script
   up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.
