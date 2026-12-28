@@ -8,7 +8,7 @@ import { BODY_HEIGHT } from '../player/measures';
 export type ShutWants = 'key' | 'works' | 'dog' | 'mouse' | 'other side';
 
 /** The middle of its foot (in plan, and its height), the way through it in plan, of length 1, half its width, its height and how thick what shuts it is. */
-export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number; /** The camera goes through it, as through an open leaf: whatever is drawn there goes while it is between them. */ isSeenPast?: true; /** What it wants before it opens, where that is known. */ wants?: ShutWants; /** What it is made of, for the sound it gives when pushed. */ stuff?: 'wood' | 'iron' | 'stone' }
+export interface ShutWay { at: readonly [x: number, y: number, z: number]; out: Point; half: number; high: number; thick: number; /** The camera goes through it, as through an open leaf: whatever is drawn there goes while it is between them. */ isSeenPast?: true; /** What it wants before it opens, where that is known. */ wants?: ShutWants; /** What it is made of, for the sound it gives when pushed. */ stuff?: 'wood' | 'iron' | 'stone'; /** It stands about, and shuts nothing: whoever walks into it is told nothing. */ isOnlyThere?: true }
 
 const isShutWay = (one: object): one is ShutWay => 'at' in one && 'out' in one && 'half' in one && 'thick' in one && 'high' in one;
 

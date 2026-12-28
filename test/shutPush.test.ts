@@ -33,6 +33,8 @@ describe('pushing at something shut', () => {
     // Past its end: 1.3 along.
     expect(pushedAgainst([door], { x: 11.3, y: 0, z: -4.6, yaw: north })).toBeUndefined();
     expect(pushedAgainst([door], { x: 10, y: 4, z: -4.6, yaw: north })).toBeUndefined();
+    // Nor what only stands about, as a chest does.
+    expect(pushedAgainst([{ ...door, isOnlyThere: true }], { x: 10, y: 0, z: -4.6, yaw: north })).toBeUndefined();
   });
 
   it('gives once it has been pushed for a while, and again later, never every tick', () => {

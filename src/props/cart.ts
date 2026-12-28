@@ -16,6 +16,17 @@ export const EARTH = 0x4b3826;
 const box = (wide: number, high: number, deep: number, x: number, y: number, z: number) => new THREE.BoxGeometry(wide, high, deep).translate(x, y, z);
 
 
+/** An open chest on the floor of a room, in metres, its front towards +z and its lid up behind it (src/heist/ridesIn.ts). */
+export const packingChest = (): THREE.BufferGeometry => mergeGeometries([
+  tinted(box(0.9, 0.05, 0.68, 0, 0.03, 0), WOOD),
+  ...[-0.46, 0.46].map((x) => tinted(box(0.05, 0.5, 0.75, x, 0.25, 0), DARK)), ...[-0.35, 0.35].map((z) => tinted(box(0.9, 0.5, 0.05, 0, 0.25, z), DARK)),
+  // Its iron: two bands down its front and its back, and a rim.
+  ...[-0.3, 0.3].flatMap((x) => [-0.38, 0.38].map((z) => tinted(box(0.06, 0.5, 0.012, x, 0.25, z), IRON))),
+  ...[-0.37, 0.37].map((z) => tinted(box(0.98, 0.03, 0.03, 0, 0.5, z), IRON)), ...[-0.475, 0.475].map((x) => tinted(box(0.03, 0.03, 0.75, x, 0.5, 0), IRON)),
+  // A rounded lid, hinged along its back and leant a little past upright.
+  tinted(new THREE.CylinderGeometry(0.37, 0.37, 0.96, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, 0, 0.37).rotateX((-105 * Math.PI) / 180).translate(0, 0.51, -0.37), WOOD),
+])!;
+
 /** A handcart with an open chest on it, in metres, its shafts towards +z. */
 export function handcart(): THREE.BufferGeometry {
   const wheel = (x: number) => [tinted(new THREE.TorusGeometry(0.42, 0.045, 5, 18).rotateY(Math.PI / 2).translate(x, 0.45, 0), DARK), ...[0, 1, 2].map((k) => tinted(box(0.03, 0.8, 0.05, 0, 0, 0).rotateX((k * Math.PI) / 3).translate(x, 0.45, 0), WOOD))];

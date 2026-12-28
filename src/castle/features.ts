@@ -43,6 +43,7 @@ import { mouldings } from './features/mouldings';
 import { mouseholes } from './features/mouseholes';
 import { openWindow } from './features/openWindow';
 import { overChannel } from './features/overChannel';
+import { packingChest } from './features/packingChest';
 import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
@@ -68,6 +69,7 @@ export const FEATURES: readonly AnyFeature[] = [
   bells,
   corbelledTowers,
   overChannel,
+  packingChest,
   wideHalls,
   walkways,
   ledges,
