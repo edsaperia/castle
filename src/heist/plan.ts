@@ -131,6 +131,8 @@ export interface LinkDoor {
   /** The room on the barred side, from which it is opened, and the other. */
   room: string;
   other: string;
+  /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
+  isMouses?: true;
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;

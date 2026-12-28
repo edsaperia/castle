@@ -59,7 +59,8 @@ function walk(level: Level, graph: NavGraph, path: readonly number[], door: Link
 
 const found: string[] = [];
 
-describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
+// Mouse is sent wherever she can be, to her own door. With her left out of it, the others open doors as they did.
+describe.each(CASTLES.flatMap(([name, recipe, seed]) => [true, false].map((hasMouse) => [`${name}, ${hasMouse ? 'with Mouse to send' : 'without her'}`, recipe, seed, hasMouse] as const)))('a link in a castle %s', (name, recipe, seed, hasMouse) => {
   let [dressed, graph, level, plan, linked, guide] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Plan, Guide];
   let door: LinkDoor | undefined;
   let isShared = false;
@@ -70,9 +71,10 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
     guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
+    if (!hasMouse) plan = { ...plan, crew: plan.crew.filter((who) => who !== 'mouse') };
     linked = withLinks(plan, guide);
     door = linked.doors?.[0];
-    isShared = findDoorLink(plan, graph, dressed.storeys.plan) !== undefined;
+    isShared = !door?.isMouses && findDoorLink(plan, graph, dressed.storeys.plan) !== undefined;
     if (door) found.push(`${name} (${isShared ? 'a door both go through' : `${linked.beats[door.by].who} sent to unbar it`})`);
   }, 60_000);
 
@@ -83,9 +85,11 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     expect(opener.who).not.toBe(other.who);
     if (isShared) expect(crossingOf(graph, opener.route.path, door)).toEqual({ from: door.room, to: door.other });
     else {
-      // Sent to it: a beat of its own, ending in the barred side's place next to it, by a way that does not go through it.
+      // Sent to it: a beat of its own, ending in the barred side's place next to it, by a way that does not go through it;
+      // or, Mouse's, through her own door in it, from the side that the other comes to.
       expect(opener.kind).toBe('unbar');
-      expect(crossingOf(graph, opener.route.path, door)).toBeUndefined();
+      expect(door.isMouses === true).toBe(opener.who === 'mouse');
+      expect(crossingOf(graph, opener.route.path, door)).toEqual(door.isMouses ? { from: door.other, to: door.room } : undefined);
       expect(graph.room[opener.route.path.at(-1)!]).toBe(door.room);
       // From where their last beat left them, or where they came in.
       const last = linked.beats.slice(0, door.by).filter((beat) => beat.who === opener.who).at(-1);
@@ -107,7 +111,10 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
     if (!door) return;
     const shut = withShutWays(level, [door]);
     // The opener comes within reach of it (0.6, as play.ts opens it) before it stops them.
-    expect(walk(shut, graph, linked.beats[door.by].route.path, door).nearest).toBeLessThanOrEqual(0.6);
+    // Mouse goes in at her own from 0.85, and gets no further by walking.
+    const opener = walk(shut, graph, linked.beats[door.by].route.path, door);
+    expect(opener.nearest).toBeLessThanOrEqual(door.isMouses ? 0.85 : 0.6);
+    if (door.isMouses) expect(opener.isThrough).toBe(false);
     // The other is stopped by it while it is shut, and goes through once it is open.
     expect(walk(shut, graph, linked.beats[door.for].route.path, door).isThrough).toBe(false);
     expect(walk(level, graph, linked.beats[door.for].route.path, door).isThrough).toBe(true);
@@ -132,8 +139,9 @@ describe.each(CASTLES)('a link in a castle %s', (name, recipe, seed) => {
 describe('links over the castles', () => {
   it('find a door to link in every one of them', () => {
     // Said, so that how often is known; the castles that have none are left as they were.
-    console.log(`a door to link in ${found.length} of ${CASTLES.length}: ${found.join('; ')}`);
-    expect(found.length).toBe(CASTLES.length);
+    console.log(`a door to link in ${found.length} of ${CASTLES.length * 2}: ${found.join('; ')}`);
+    expect(found.length).toBe(CASTLES.length * 2);
+    expect(found.filter((one) => one.includes('mouse sent')).length).toBeGreaterThan(0);
   });
 });
 
@@ -146,8 +154,8 @@ describe('the words of a link', () => {
 
   it('are all listed for whoever records them: each of the crew for each other, and the line at the door', () => {
     const lines = everyLinkLine();
-    expect(lines).toHaveLength(4 * 3 + 1);
+    expect(lines).toHaveLength(4 * 3 + 2);
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
-    expect(lines.at(-1)).toBe('Unbar the door.');
+    expect(lines.slice(-2)).toEqual(['Unbar the door.', 'In at the mouse door.']);
   });
 });
