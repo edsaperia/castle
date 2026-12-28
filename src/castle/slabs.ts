@@ -61,7 +61,7 @@ export function slabsOver(centre: Point, outline: readonly Point[]): { column: n
  * that nobody sees under a wall along a joint, and that no foot finds a crack; and far enough that it never shows through
  * them, down a long room or corridor, for want of a difference in depth.
  */
-const BED = metres(0.003);
+export const BED = metres(0.003);
 
 /** Lays them in a cell, their tops at `height`. */
 export function laySlabs(maker: MeshMaker, centre: Point, outline: readonly Point[], height: number): void {
