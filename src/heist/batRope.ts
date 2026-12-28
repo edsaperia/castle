@@ -92,6 +92,10 @@ export function withBatRope(plan: Plan, { over, seed, passage }: BatRope): Plan 
   }) };
 }
 
+/** The plan `linked`, unless what has been put in it takes somebody over the bridge that he comes to before Fox walks his rope: then as it was. */
+export const withRopeKept = (plan: Plan, linked: Plan, way: BatFlight | BatRope | undefined, dressed: OpenCastle['dressed'], graph: NavGraph): Plan =>
+  (isByRope(way) && way.bridge !== undefined && withRopeWalk(linked, dressed, graph).rope?.bridge !== way.bridge ? plan : linked);
+
 /** The same for either way in, or for none. */
 export const startsIn = (starts: readonly Start[], way: BatFlight | BatRope | undefined, graph: NavGraph): Start[] =>
   (way === undefined ? [...starts] : isByRope(way) ? startsOverRoofs(starts, way, graph) : startsFlown(starts, way, graph));
