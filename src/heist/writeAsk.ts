@@ -6,6 +6,7 @@ import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, 
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
 import { ROUNDS } from './measures';
+import { withOwnWays } from './ways';
 
 /** How each of the crew gets in (#94): the fox climbs, the mouse hides in a chest, the bat flies and the dachshund digs. */
 const WAY_IN: Record<CrewName, { wayIn: WayIn; purpose: StopPurpose; height: Height }> = {
@@ -182,20 +183,53 @@ function sharedPlaceFor(is: RoomFeature, stops: HeistStop[]): CriticalPlace | un
   return { id: 'feature', is, by: [first, second].map(({ who, id }) => ({ who, at: id })), where: { height }, ...(least ? { least } : {}), rank: 'must' };
 }
 
+/** What a heist is asked to be besides its seed, each by name (#386): one left out is as a castle has it when nothing asks. */
+export interface HeistAsked {
+  /** So many of the crew, the fox first. */
+  readonly crew?: number;
+  /** So many rounds, at most `ROUNDS.length`. */
+  readonly rounds?: number;
+  readonly loot?: LootChoice;
+  /** Whom the heist springs from the dungeon. */
+  readonly frees?: Captive | null;
+  /** So many places where one of the crew stops and another comes later. */
+  readonly crossings?: number;
+  readonly feature?: GrandFeature;
+  /** A climbing tower for the window, as the campaign's small castles have: the fox's way in is low. */
+  readonly hasClimbingTower?: boolean;
+  /** The great wheel by the gate, for Dog once she is sprung. */
+  readonly hasWheel?: boolean;
+  /** A clock in the bell tower to be mended: the first round is as long as it can be. */
+  readonly isToMend?: boolean;
+  /** Short walks: each round as short as it can be. */
+  readonly isShort?: boolean;
+  /** A lift in the stairwell. */
+  readonly hasLift?: boolean;
+  /** A mill by the river. */
+  readonly hasMill?: boolean;
+}
+type Asked = Required<HeistAsked>;
+const ASKED_NOTHING: Asked = {
+  crew: CREW_NAMES.length, rounds: ROUNDS.length, loot: DEFAULT_RECIPE.loot, frees: null, crossings: 0, feature: 'none',
+  hasClimbingTower: false, hasWheel: false, isToMend: false, isShort: false, hasLift: false, hasMill: false,
+};
+
 /**
  * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
  * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
-export function writeAsk(seed: number, crewSize: number = CREW_NAMES.length, roundsAsked: number = ROUNDS.length, loot: LootChoice = DEFAULT_RECIPE.loot, frees: Captive | null = null, crossings = 0, feature: GrandFeature = 'none', hasClimbingTower = false, hasWheel = false, isToMend = false, isShort = false, hasLift = false, hasMill = false): HeistAsk {
-  const ask = (order: readonly CrewName[] | null, passedOver: number | null) => askIn(order, seed, crewSize, roundsAsked, loot, frees, crossings, feature, hasClimbingTower, passedOver, hasWheel, isToMend, isShort, hasLift, hasMill);
+export function writeAsk(seed: number, asked: HeistAsked = {}): HeistAsk {
+  const own: Asked = { ...ASKED_NOTHING, ...Object.fromEntries(Object.entries(asked).filter(([, value]) => value !== undefined)) };
+  const { crew: crewSize, crossings, feature, hasLift } = own;
+  const ask = (order: readonly CrewName[] | null, passedOver: number | null) => askIn(order, seed, passedOver, own);
   // With an open stairwell to come through, somebody on their path is to go far enough up or down; that comes first.
   const scoreOf = (one: HeistAsk) => (crossings ? goodOf(one) : BEST) + (feature !== 'stairwell' || isUpStairwell(one) ? BEST + 1 : 0) + Number(hasLift && isForLift(one));
-  const own = ask(null, crossings > 0 ? null : 0);
-  if (scoreOf(own) === BEST * 2 + 1 + Number(hasLift)) return own;
+  const rolled = ask(null, crossings > 0 ? null : 0);
+  if (scoreOf(rolled) === BEST * 2 + 1 + Number(hasLift)) return rolled;
   // With somebody to cross, another order of turns than the one rolled, if that has Dog and another of them stop in one room, or two of them in the grand feature.
   const others = [null, ...ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize)))].flatMap((order) => (feature === 'none' || feature === 'stairwell' ? [ask(order, 0)] : [null, 0, 1, 2, 3, 4].map((passedOver) => ask(order, passedOver))));
-  return others.reduce((one, other) => (scoreOf(other) > scoreOf(one) ? other : one), own);
+  return others.reduce((one, other) => (scoreOf(other) > scoreOf(one) ? other : one), rolled);
 }
 
 /** Whether the way through its stairwell is a deep one, from a stop that is on somebody's path. */
@@ -224,7 +258,7 @@ const BEST = 3;
 const ordersOf = <T,>(items: readonly T[]): T[][] => (items.length ? items.flatMap((one, i) => ordersOf([...items.slice(0, i), ...items.slice(i + 1)]).map((rest) => [one, ...rest])) : [[]]);
 
 /** The ask with the turns after the first of them in an order, or as they are rolled; and the grand feature for two of them if it can be, or for the one whose stop is left when so many are passed over. */
-function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number, roundsAsked: number, loot: LootChoice, frees: Captive | null, crossings: number, feature: GrandFeature, hasClimbingTower: boolean, passedOver: number | null, hasWheel: boolean, isToMend: boolean, isShort: boolean, hasLift: boolean, hasMill: boolean): HeistAsk {
+function askIn(order: readonly CrewName[] | null, seed: number, passedOver: number | null, { crew: crewSize, rounds: roundsAsked, loot, frees, crossings, feature, hasClimbingTower, hasWheel, isToMend, isShort, hasLift, hasMill }: Asked): HeistAsk {
   const rounds = ROUNDS.slice(0, Math.max(1, roundsAsked));
   const rng = createRng((seed * 104_729) ^ 0x5a17);
   const crew = CREW_NAMES.slice(0, Math.max(1, crewSize));
@@ -433,6 +467,15 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none', recipe.machine === 'treadwheel', recipe.grandFeature === 'great tower' && hasClock(recipe), (recipe.shortWalks ?? 0) > 0, recipe.grandFeature === 'stairwell' && recipe.machine === 'lift', recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'));
-  return { ...made, criticalRoute: recipe.overlooks ? withLookout(ask) : ask };
+  const ask = writeAsk(seed, {
+    crew: Math.min(CREW_NAMES.length, paths), rounds: recipe.rounds, loot: recipe.loot, frees: recipe.frees, crossings: recipe.crossings, feature: recipe.grandFeature,
+    hasClimbingTower: (recipe.climbingTower ?? 'none') !== 'none',
+    hasWheel: recipe.machine === 'treadwheel',
+    isToMend: recipe.grandFeature === 'great tower' && hasClock(recipe),
+    isShort: (recipe.shortWalks ?? 0) > 0,
+    hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
+    hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
+  });
+  const seen = recipe.overlooks ? withLookout(ask) : ask;
+  return { ...made, criticalRoute: recipe.ownWays ? withOwnWays(seen) : seen };
 }

@@ -80,7 +80,7 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   gateHall: { name: 'gate hall', landmark: 'the armour by the gate' },
   courtyard: { name: 'court', landmark: 'the open sky' },
   cloister: { name: 'cloister', landmark: 'the garden through the arches', take: { kind: 'Jewelled book', from: ['Desk', 'Reading table', 'Console table'], on: 'the desk' } },
-  wallWalk: { name: 'wall-walk', landmark: 'the battlements' },
+  wallWalk: { name: 'walk along the wall', landmark: 'the battlements' },
   bridge: { name: 'bridge', landmark: 'the drop on either side' },
   stairTower: { name: 'spiral stair', landmark: 'the turning steps' },
   straightStair: { name: 'stair', landmark: 'the steps' },

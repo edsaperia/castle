@@ -366,7 +366,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      return [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand).filter(isHere)][i - known.length];
+      return [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan, names).filter(isHere)][i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
       page.tell(said?.words);

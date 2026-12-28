@@ -52,6 +52,8 @@ describe('the bank shot', () => {
     const played = bankOut(table(), hall, banker('master', 1));
     expect(kinds(played)).toEqual(['loosed', 'bounced', 'cut']);
     expect(played.result!.grade).toBe('well');
+    // The dotted line goes with it: it hung in the air for the rest of a stranger's heist, and was taken for a way to follow.
+    expect(played.line).toBeUndefined();
   });
 
   it('gives a second back for a bell passed by a whisker, and none for one well clear; a bell struck is heard', () => {

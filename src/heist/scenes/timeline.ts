@@ -78,6 +78,8 @@ export interface TimelineAsk {
   readonly isBend?: boolean;
   /** The next scene is for the bell tower, and that is seen first. */
   readonly hasBells?: boolean;
+  /** Only a thing taken, by one who goes straight on. */
+  readonly isTake?: boolean;
   /** It is blown, and stops at its height. */
   readonly isStopped?: boolean;
   /** The least the plan is shown for, for a line that takes so long to say. */
@@ -98,11 +100,11 @@ export interface TimelineAsk {
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, escapes = [], isSeen = false, isOffer = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, isTake = false, escapes = [], isSeen = false, isOffer = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
-  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : [
+  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : isTake ? [one('closing')] : [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
     ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : (['plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),

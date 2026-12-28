@@ -135,7 +135,7 @@ export function showOutcome(into: HTMLElement, { words, stars, beats, haul, deed
     }));
     if (haul.things.length) {
       const all = make('li', 'tavern-haul-all');
-      all.append(make('span', '', 'In all'), make('span', 'tavern-time', `${haul.worth}`));
+      all.append(make('span', '', 'In all'), make('span', 'tavern-time', `${haul.worth} coins`));
       table.append(all);
     }
     above.push(table);
