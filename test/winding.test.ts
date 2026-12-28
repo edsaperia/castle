@@ -90,9 +90,10 @@ describe('a spiral stair', () => {
     expect(windingOf(castle.level, { ...start, standing: false }, FORWARD, TICK)).toBe(0);
   });
 
-  it('has the camera look down the steps still, once one stands there and turns to the wall, on every stair', () => {
+  // Every stair of the castle, a third of them at a time.
+  it.each([0, 1, 2])('has the camera look down the steps still, once one stands there and turns to the wall: stairs %i', (third) => {
     let tried = 0;
-    for (const stair of spiralsOf(castle.dressed)) {
+    for (const stair of spiralsOf(castle.dressed).filter((_, i) => i % 3 === third)) {
       const start = startOn(stair, -1);
       if (!start) continue;
       tried++;
@@ -110,6 +111,6 @@ describe('a spiral stair', () => {
         else expect(pitch, `${stair.at} turned round`).toBeGreaterThan(least);
       }
     }
-    expect(tried).toBeGreaterThan(5);
+    expect(tried).toBeGreaterThan(2);
   });
 });
