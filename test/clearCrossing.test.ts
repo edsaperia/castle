@@ -55,8 +55,9 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the 
       dressed = dressCastle(made);
       graph = buildNavGraph(dressed.storeys);
       plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
-      const { clear = [], aside = [] } = plan.places?.find(({ is }) => is === 'crossing') ?? {};
-      return clear.length >= 11 && aside.length >= 6;
+      const { clear = [], aside = [], by = [] } = plan.places?.find(({ is }) => is === 'crossing') ?? {};
+      // In a few no desk finds a place at all, and there is nothing to take.
+      return clear.length >= 11 && aside.length >= 6 && plan.beats[by[1].beat].item !== undefined;
     });
   }, 60_000);
   const place = () => plan.places!.find(({ is }) => is === 'crossing')!;
