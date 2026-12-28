@@ -17,6 +17,7 @@ import { isLiftStuck, LIFT_GOES, lineAtClock, lineAtLift, riderIn, standForHeist
 import { everyLiftLine, LIFT_LINES, liftWords } from '../src/heist/liftWords';
 import { withLinks } from '../src/heist/links';
 import { marksOf, nameRooms } from '../src/heist/places';
+import { isVault } from '../src/heist/vault';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goalOf } from '../src/heist/scenes/goals';
 import { beginsAt, withScenes } from '../src/heist/watches';
@@ -49,7 +50,7 @@ it('says who rides, and has every such line to be recorded', () => {
   expect(everyLiftLine()).toEqual(expect.arrayContaining([liftWords('mouse', 'dachshund'), ...Object.values(LIFT_LINES)]));
 });
 
-describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20, 'dachshund']] as const)('the lift found stuck, Owlscar %i', (seed, rides) => {
+describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [22, 'dachshund']] as const)('the lift found stuck, Owlscar %i', (seed, rides) => {
   let [dressed, stone, level, graph, before, plan] = [] as unknown as [DressedCastle, Level, Level, NavGraph, Plan, Plan];
   let runs: MachineRun[];
   let tends: ((seconds: number) => void)[];
@@ -131,7 +132,8 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
       expect([own.kind, own.who, own.where, own.item]).toEqual([beat.kind, beat.who, beat.where, beat.item]);
       beat.links?.forEach((link, k) => expect(own.links![k].beat).toBe(moved(link.beat)));
     });
-    before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([moved(door.by), moved(door.for)]));
+    // But the vault's door, which the clock that she sets going opens (vault.ts).
+    before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([isVault(door) && moved(door.for) > at() ? at() : moved(door.by), moved(door.for)]));
     before.places?.forEach((place, k) => place.by.forEach((use, j) => expect(plan.places![k].by[j].beat).toBe(moved(use.beat))));
     // Her next beat goes on from the clock, by no longer a way than it had, or 40 m.
     const next = plan.beats.findIndex(({ who }, i) => i > at() && who === 'mouse');

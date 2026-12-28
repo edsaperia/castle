@@ -23,7 +23,7 @@ export const crown = feature({
   solids: (place) => [prizeStand(place)],
 
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed }, rooms }) => {
-    const room = prizeRoomOf(plan);
+    const room = prizeRoomOf(plan)!;
     const object = standingPrize(library, dressed.crown, prizeOf(plan));
     lightInRoom(object, light, dressed.roomNumbers.get(room)!, 0.2);
     rooms.get(room)!.add(object);

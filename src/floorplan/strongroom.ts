@@ -17,7 +17,7 @@ export interface Strongroom {
 }
 
 /** The room that the castle's great prize is in: its strongroom, or in a castle with none its top room. */
-export const prizeRoomOf = ({ rooms, strongroom }: Pick<FloorPlan, 'rooms' | 'strongroom'>): string => strongroom?.room ?? rooms.find(({ kind }) => kind === 'topRoom')!.id;
+export const prizeRoomOf = ({ rooms, strongroom }: Pick<FloorPlan, 'rooms' | 'strongroom'>): string | undefined => strongroom?.room ?? rooms.find(({ kind }) => kind === 'topRoom')?.id;
 
 const KINDS: ReadonlySet<RoomKind> = new Set(['chamber', 'storeRoom', 'cellar']);
 /** Its door is met by whoever walks by: not in the open, nor where nobody stops. */

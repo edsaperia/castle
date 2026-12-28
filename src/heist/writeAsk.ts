@@ -138,8 +138,9 @@ const RIDERS: readonly CrewName[] = ['bat', 'fox', 'dachshund'];
  * Dog if it can be, for whom the stairs are longest.
  */
 function stairwellFor(stops: HeistStop[], hasLift = false): CriticalPlace {
-  // Whoever begins a later round goes on from where the last one ended, and not from their own stop (`fromAnswer.ts`).
-  const startsRound = ({ id, round = 1 }: HeistStop) => round > 1 && stops.find((stop) => stop.round === round)!.id === id;
+  // Whoever begins a later round goes on from where the last one ended, and not from their own stop (`fromAnswer.ts`). Nor is
+  // a lift ridden in the first scene of all, for Mouse is to set it going before.
+  const startsRound = ({ id, round = 1 }: HeistStop) => (round > 1 || hasLift) && stops.find((stop) => stop.round === round)!.id === id;
   const legs = () => CREW_NAMES.flatMap((who) => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => ({ who, from: own[i], to, isOnPath: !OFF_PATH.has(own[i].purpose), levels: Math.abs(level(to) - level(own[i])),
@@ -232,9 +233,9 @@ export function writeAsk(seed: number, asked: HeistAsked = {}): HeistAsk {
   // With an open stairwell to come through, somebody on their path is to go far enough up or down; that comes first.
   /** Where Mouse has the water to turn, somebody is to come to the cloister after her. */
   const isWatered = feature === 'cloister' && own.isToMend;
-  const scoreOf = (one: HeistAsk) => (isWatered && one.places?.some(({ is, by }) => is === 'cloister' && by.length > 1) ? 100 : isWatered ? -100 : 0) + (crossings ? goodOf(one) : BEST) + (feature !== 'stairwell' || isUpStairwell(one) ? BEST + 1 : 0) + Number(hasLift && isForLift(one));
+  const scoreOf = (one: HeistAsk) => (isWatered && one.places?.some(({ is, by }) => is === 'cloister' && by.length > 1) ? 100 : isWatered ? -100 : 0) + (crossings ? goodOf(one) : BEST) + (feature !== 'stairwell' || isUpStairwell(one) ? BEST + 1 : 0) + 4 * Number(hasLift && isForLift(one));
   const rolled = ask(null, crossings > 0 ? null : 0);
-  if (scoreOf(rolled) === BEST * 2 + 1 + Number(hasLift) + (isWatered ? 100 : 0)) return rolled;
+  if (scoreOf(rolled) === BEST * 2 + 1 + 4 * Number(hasLift) + (isWatered ? 100 : 0)) return rolled;
   // With somebody to cross, another order of turns than the one rolled, if that has Dog and another of them stop in one room, or two of them in the grand feature.
   const others = [null, ...ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize)))].flatMap((order) => (feature === 'none' || feature === 'stairwell' ? [ask(order, 0)] : [null, 0, 1, 2, 3, 4].map((passedOver) => ask(order, passedOver))));
   return others.reduce((one, other) => (scoreOf(other) > scoreOf(one) ? other : one), rolled);

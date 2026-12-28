@@ -31,7 +31,7 @@ export function makePlan(dressed: DressedCastle, graph: NavGraph, level: Solid, 
   const inside = reachable(graph, gate);
 
   // The rooms a beat can be in, each once: named only by itself, with something to know it by, and somewhere to stand.
-  const crownRoom = names.get(prizeRoomOf(dressed.storeys.plan));
+  const crownRoom = names.get(prizeRoomOf(dressed.storeys.plan) ?? '');
   const candidates = [...names.values()].filter((place) => place.isOnly && place.isNotable && place.landmark && !ONLY_WAYS.has(place.kind) && place !== crownRoom
     && placesIn(graph, place.room, inside).length > 0);
   // Shuffled by the seed, so that of rooms as near as each other, which comes first is the seed's.
