@@ -302,8 +302,8 @@ describe('the words of it', () => {
     expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver jug, worth 10 coins. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {
-    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon, and went ahead to one place.', 'Mouse came out of the dungeon, and took the crown.']);
-    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Fox went ahead to one place.', 'Mouse is still in the dungeon.']);
+    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon.', 'Mouse came out of the dungeon, and took the crown.']);
+    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Fox went on ahead.', 'Mouse is still in the dungeon.']);
   });
   it('count them as one of the crew from the beat that lets them out', () => {
     expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);

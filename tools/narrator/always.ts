@@ -29,7 +29,7 @@ export const ALWAYS: readonly string[] = [
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
   ...THINGS.flatMap((thing) => [`The ${thing}.`, `The ${thing} is ours.`]),
   ...NAMES.flatMap((name) => [`Meanwhile, ${name}.`, `Next, ${name}.`, `${name}.`]),
-  'Next, Mouse borrows the scent bottle.', 'I go over the wall. I walk in at the gate, and wait. There may yet be need of me.', 'You walk in at the gate, and wait. There may yet be need of you.',
+  'Next, Mouse borrows the scent bottle.', 'I go over the wall. I walk in at the gate, and wait. There may yet be need of me.', 'Mouse walks in at the gate, and waits. There may yet be need of Mouse.',
   'Over the wall. The clock starts at the top.',
   ...THINGS.map((thing) => `And the ${thing}.`), 'Leave now, or go deeper.', 'Leave now, or go deeper, and so on.', 'Blown!',
   ...EVERY_WORD.rooms.map(({ name }) => `Or deeper, to the ${name},`), 'Deeper, to the chapel.',

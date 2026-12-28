@@ -175,13 +175,14 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
     const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
     const took = own.flatMap(({ kind, item }) => (kind !== 'out' && item && taken.includes(item.kind) ? [item.kind] : []));
     const sprung = own.flatMap(({ friend }) => (friend ? [friend.who] : []));
-    const walks = own.filter(({ kind, item }) => kind !== 'out' && kind !== 'spring' && !(item && taken.includes(item.kind))).length;
+    const walks = own.some(({ kind, item }) => kind !== 'out' && kind !== 'spring' && !(item && taken.includes(item.kind)));
     const out = own.find(({ kind }) => kind === 'out');
     const deeds = [
       ...(who === plan.friend ? ['came out of the dungeon'] : []),
       ...sprung.map((friend) => `let ${NAMES[friend]} out of the dungeon`),
       ...(took.length ? [`took ${listed(took)}`] : []),
-      ...(walks ? [`went ahead to ${walks === 1 ? 'one place' : `${walks} places`}`] : []),
+      // Said only of one who did nothing else: nobody who has just played it wonders about the rest.
+      ...(walks && !took.length && !sprung.length ? ['went on ahead'] : []),
       ...(out ? [`got ${out.words[0].toLowerCase()}${out.words.slice(1, -1)}`] : []),
     ];
     if (!deeds.length) return `${NAMES[who]} never had to stir.`;

@@ -94,9 +94,9 @@ describe('the heist in rounds', () => {
     } as unknown as Plan;
     // Done: all but the bat's reliquary, which was passed by (it is not among what was taken).
     expect(crewDeeds(plan, 5, ['Silver ewer'])).toEqual([
-      'Fox took the silver jug, went ahead to one place, and got out by the gate.',
+      'Fox took the silver jug, and got out by the gate.',
       'Mouse never had to stir.',
-      'Bat went ahead to one place, and got out by the way they came.',
+      'Bat went on ahead, and got out by the way they came.',
     ]);
     // Only the first two beats done.
     expect(crewDeeds(plan, 2, ['Silver ewer'])[2]).toBe('Bat never had to stir.');

@@ -42,8 +42,14 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
 export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
 export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
 
-const WAYS: Readonly<Record<WayIn, string>> = {
-  'over the wall': 'You go over the wall', 'by a window': 'You climb, to an open window high up', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',
+/** Whoever is looked at has their name under them, and *You ride in* was taken for the mouse's own words: so they are spoken of, and only Fox says *I*. */
+const WAYS: Readonly<Record<WayIn | 'at the gate', readonly [i: string, they: string]>> = {
+  'over the wall': ['I go over the wall', 'goes over the wall'],
+  'by a window': ['I climb, to an open window high up', 'climbs, to an open window high up'],
+  'in a chest': ['I ride in at the gate, shut up in a chest', 'rides in at the gate, shut up in a chest'],
+  'from above': ['I fly in, high up', 'flies in, high up'],
+  underneath: ['I dig, and come up inside', 'digs, and comes up inside'],
+  'at the gate': ['I walk in at the gate', 'walks in at the gate'],
 };
 
 /** Why the dungeon. Two strangers had walked for three minutes and more before they learnt it from a whisper through the bars. */
@@ -55,7 +61,8 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>): 
   const crew = order.map((who): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by;
     // It is Fox who tells it.
-    const way = (by ? WAYS[by] : 'You walk in at the gate').replace(/^You/, who === 'fox' ? 'I' : 'You');
+    const [own, theirs] = WAYS[by ?? 'at the gate'];
+    const way = who === 'fox' ? own : `${NAMES[who]} ${theirs}`;
     // What they are there for; or where they go, if it is only to go there.
     const all = plan.beats.filter((beat) => beat.who === who);
     const why = all.filter(({ item, friend }) => item || friend);
@@ -64,7 +71,7 @@ export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>): 
       const room = place ? called(place) : 'a room';
       return friend ? `${room}, for ${friend.who === 'fox' ? 'me' : NAMES[friend.who]}` : item ? `${room}, for the ${thingName(item.kind)}` : room;
     });
-    if (!stops.length) return { who, words: `${way}, and wait. There may yet be need of ${who === 'fox' ? 'me' : 'you'}.` };
+    if (!stops.length) return { who, words: `${way}, and ${who === 'fox' ? 'wait' : 'waits'}. There may yet be need of ${who === 'fox' ? 'me' : NAMES[who]}.` };
     return { who, words: `${way}. ${capital(stops.join('; then '))}.` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));

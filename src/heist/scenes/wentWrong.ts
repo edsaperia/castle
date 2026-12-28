@@ -18,7 +18,7 @@ export const JUST_SO = 'And that is exactly how it went.';
 
 /** Of the first slip in a heist, and of the second: by the castle's seed, so that a castle tells it the same way twice. */
 const BACKUPS: readonly (readonly string[])[] = [
-  ['Luckily, Fox has a backup plan.', 'Luckily, there was another line under that one.', 'Which is why Fox always draws two.'],
+  ['Luckily, Fox has a backup plan.', 'Luckily, there was another line under that one.', 'Which is why Fox always draws two plans.'],
   ['Luckily, there is a backup to the backup.', 'No matter. Fox had thought of that.', 'And that is what the pencil is for.'],
 ];
 /** The third is said with a sigh; after that there is nothing left to say, and it is only drawn. */

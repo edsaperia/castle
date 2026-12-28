@@ -29,9 +29,9 @@ describe('the briefing', () => {
 
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
     expect(whoDoesWhat(PLAN, NAMES)).toEqual([
-      { who: 'mouse', words: 'You ride in at the gate, shut up in a chest. A guard room.' },
+      { who: 'mouse', words: 'Mouse rides in at the gate, shut up in a chest. A guard room.' },
       { who: 'fox', words: 'I go over the wall. The library, for the book; then the crown room, for the crown.' },
-      { who: 'bat', words: 'You fly in, high up, and wait. There may yet be need of you.' },
+      { who: 'bat', words: 'Bat flies in, high up, and waits. There may yet be need of Bat.' },
       { words: 'About three minutes, if all goes well. If the time runs out, the plan is blown.' },
     ]);
   });
