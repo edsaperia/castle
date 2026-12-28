@@ -21,6 +21,7 @@ import { placePlayer, tick as step } from '../src/player/movement';
 import { teethOf } from '../src/props/machineParts';
 import { metres } from '../src/scale';
 import { SPIT } from '../src/spitMeasures';
+import { askedMachines } from '../src/castle/drawnBridges';
 
 const yaw = 0.7;
 const hearth = { foot: { x: 3, y: 0, z: -2 }, yaw };
@@ -279,7 +280,7 @@ describe.each([1, 4, 7, 11, 16, 17])('the kitchen of Mousehold, seed %i', (seed)
 
   it('has the great spit on a wall of its own, with nothing else in its way', () => {
     const { kitchen, hearth: wall, hall, waiter } = spitWallsOf(castle.storeys)!;
-    expect(castle.machines.map(({ name }) => name)).toEqual(['spit']);
+    expect(askedMachines(castle).map(({ name }) => name)).toEqual(['spit']);
     const { models, pieces } = castle.furnishings;
     const inKitchen = pieces.filter(({ room }) => room === kitchen.id);
     const hearths = inKitchen.filter(({ model }) => models[model].kind === 'Kitchen hearth');

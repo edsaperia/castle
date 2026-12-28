@@ -44,7 +44,8 @@ describe('the compound pillars of a grand room with plain vaults', () => {
     expect(corners.length).toBeGreaterThan(0);
     const base = (hall.floor - 1) * 2;
     const { springing } = vaultHeights(hall.floorsHigh);
-    const top = base + (hall.floorsHigh - 1) * 2 + springing;
+    // The abacus is under the feet of the ribs (#303): the deepest that start on an inner corner are the arches over its open edges, 0.12 deep.
+    const top = base + (hall.floorsHigh - 1) * 2 + springing - 0.12;
     const reach = shaftReach(FREE_PILLAR) + FREE_PILLAR.shaft;
     for (const at of corners) {
       // The cells round it, and the ways to their middles and along their sides.
@@ -62,7 +63,7 @@ describe('the compound pillars of a grand room with plain vaults', () => {
         return rib + Math.atan2(Math.sin(nearest - rib), Math.cos(nearest - rib)) / 2;
       });
       for (const angle of between) expect(reachAt(see, at, base + 1, angle)).toBeLessThan(reach - 0.012);
-      // Each shaft's capital, its abacus out past the shaft, is right under the springing of the ribs.
+      // Each shaft's capital, its abacus out past the shaft, is right under the feet of the ribs.
       for (const angle of ribs) {
         expect(reachAt(see, at, top - 0.02, angle)).toBeGreaterThan(reach + 0.03);
         expect(reachAt(see, at, top - 0.25, angle)).toBeLessThan(reach + 0.005);
@@ -89,7 +90,9 @@ describe('the compound pillars of a wide vault', () => {
       for (const at of piers) {
         const pillar = pillars.find((one) => one.room === hall.id && pointKey(one.at) === pointKey(at))!;
         expect(pillar).toBeDefined();
-        expect(pillar.top).toBe(springing);
+        // Its abacus is under the wide ribs' feet, 0.09 deep, and the springer on it rises to the springing (#303).
+        expect(pillar.top).toBeCloseTo(springing - 0.09, 9);
+        expect(pillar.springer).toBe(springing);
         expect(pillar.shafts.map(({ angle, part }) => [degrees(angle), part])).toEqual([0, 45, 90, 135, 180, 225, 270, 315].map((d) => [d, 'whole']));
         // In the stone: out to each shaft's face, and less between them.
         const z = pillar.foot + 1.2;
@@ -112,8 +115,8 @@ describe('the compound pillars of a wide vault', () => {
         const foot = shaftAt(pillar.at, GREAT_PILLAR, angle);
         const meeting = starts.filter((p) => at(p) === pointKey(foot));
         expect(meeting).toHaveLength(1);
-        // It springs from the capital's top.
-        expect(meeting[0][2]).toBeCloseTo(pillar.top, 6);
+        // Its underside starts on the abacus.
+        expect(meeting[0][2] - 0.09).toBeCloseTo(pillar.top, 6);
         const rib = ribs.find(({ line }) => at(line[0]) === pointKey(foot) || at(line.at(-1)!) === pointKey(foot))!;
         expect(rib.kind).toBe(degrees(angle) % 90 === 0 ? 'crease' : 'arch');
       }

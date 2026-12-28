@@ -3,6 +3,7 @@
 // a little under it.
 import type { FloorPlan, Room } from '../floorplan/floorPlan';
 import { H, type Point } from '../grid/grid';
+import { headUnder, type Head } from './heads';
 import { HALF_BAND, heightOver, type Facet, type Rows } from './greatVaults';
 import type { MeshMaker, Place } from './meshData';
 import { pointKey, type Storeys } from './storeys';
@@ -10,6 +11,9 @@ import { shapeOfHall } from './vaultBays';
 
 /** How broad and how deep a wide vault's ribs are. */
 export const WIDE_RIB = { half: 0.06, deep: 0.09 };
+
+/** The head of a pillar under a wide vault whose ribs start on it at a springing (heads.ts). */
+export const wideHead = (springing: number): Head => headUnder([{ under: springing - WIDE_RIB.deep, top: springing }], springing);
 
 /** A rib, as places along its top, which lies against the vault. */
 export interface VaultRib { kind: 'crease' | 'arch'; line: Place[] }
@@ -31,7 +35,7 @@ export function vaultRibs(rows: Rows, bays: readonly Bay[], facets: readonly Fac
     const z = heightOver(facets, p);
     return Number.isFinite(z) ? z : springing;
   };
-  const ribs: VaultRib[] = [];
+  const ribs: (VaultRib & { kept?: number })[] = [];
   for (const { a: [a0, a1], b: [b0, b1] } of bays) {
     const [ma, mb] = [(a0 + a1) / 2, (b0 + b1) / 2];
     const [ra, rb] = [(a1 - a0) / 2 - HALF_BAND, (b1 - b0) / 2 - HALF_BAND];
@@ -43,7 +47,8 @@ export function vaultRibs(rows: Rows, bays: readonly Bay[], facets: readonly Fac
         const core = coreAt(at(...corner));
         const start = core === undefined ? [] : [[corner[0] - (sa * core) / Math.SQRT2, corner[1] - (sb * core) / Math.SQRT2] as const];
         const crease = Array.from({ length: PIECES + 1 }, (_, i) => [ma + sa * ra * (1 - i / PIECES), mb + sb * rb * (1 - i / PIECES)] as const);
-        ribs.push({ kind: 'crease', line: [...start, ...crease].map(([a, b]): Place => [...at(a, b), height(at(a, b))]) });
+        // Over its pillar's head counts as under the vault, even where the pillar stands in a wall.
+        ribs.push({ kind: 'crease', line: [...start, ...crease].map(([a, b]): Place => [...at(a, b), height(at(a, b))]), kept: start.length });
       }
     }
   }
@@ -61,31 +66,42 @@ export function vaultRibs(rows: Rows, bays: readonly Bay[], facets: readonly Fac
   };
   for (const a of linesA.slice(1, -1)) linesB.slice(1).forEach((b, j) => along(a, linesB[j], b, true));
   for (const b of linesB.slice(1, -1)) linesA.slice(1).forEach((a, j) => along(b, linesA[j], a, false));
-  return ribs.flatMap(({ kind, line }) => partsInside(line, isIn).map((part): VaultRib => ({ kind, line: part })));
+  return ribs.flatMap(({ kind, line, kept = 0 }) => partsInside(line, isIn, kept).map((part): VaultRib => ({ kind, line: part })));
 }
 
 /** How finely a rib is looked along for where it leaves its hall: into this many steps for each of its pieces. */
 const STEPS = 12;
 
-/** The parts of a line under the vault. A hall need not fill all of its bays, and a rib ends at the wall where it does not. */
-function partsInside(line: readonly Place[], isIn: (at: Point) => boolean): Place[][] {
-  const parts: Place[][] = [[]];
+/**
+ * The parts of a line under the vault. A hall need not fill all of its bays, and a rib ends at the wall where it does
+ * not. The first `kept` pieces count as under the vault whatever is under them, but only as the start of a part that
+ * goes on past them.
+ */
+function partsInside(line: readonly Place[], isIn: (at: Point) => boolean, kept = 0): Place[][] {
+  const parts: { places: Place[]; reaches: number }[] = [{ places: [], reaches: -1 }];
   line.slice(1).forEach((q, i) => {
     const p = line[i];
     const at = (step: number): Place => [0, 1, 2].map((axis) => p[axis] + ((q[axis] - p[axis]) * step) / STEPS) as unknown as Place;
-    const isInside = Array.from({ length: STEPS }, (_, step) => { const [x, y] = at(step + 0.5); return isIn([x, y]); });
+    const isInside = Array.from({ length: STEPS }, (_, step) => { const [x, y] = at(step + 0.5); return i < kept || isIn([x, y]); });
     isInside.forEach((inside, step) => {
       const part = parts.at(-1)!;
       if (!inside) {
-        if (part.length) parts.push([]);
-      } else if (part.length === 0) part.push(at(step), at(step + 1));
+        if (part.places.length) parts.push({ places: [], reaches: -1 });
+        return;
+      }
+      part.reaches = i;
+      if (part.places.length === 0) part.places.push(at(step), at(step + 1));
       // On from the piece before, or a step further along this one.
-      else if (step === 0) part.push(at(1));
-      else part[part.length - 1] = at(step + 1);
+      else if (step === 0) part.places.push(at(1));
+      else part.places[part.places.length - 1] = at(step + 1);
     });
   });
-  return parts.filter(({ length }) => length > 1);
+  return parts.filter(({ places, reaches }) => places.length > 1 && reaches >= kept).map(({ places }) => places);
 }
+
+/** How far from its middle the shafts stand of whichever of some pillars stands at a place: matched by distance, as places worked out two ways round may not round alike. */
+export const coresAt = (pillars: readonly { at: Point; core: number }[]) => ([x, y]: Point): number | undefined =>
+  pillars.find(({ at }) => Math.hypot(at[0] - x, at[1] - y) < 1e-4)?.core;
 
 /** Draws a rib: its underside and both its sides, hanging from its line. */
 export function drawRib(maker: MeshMaker, { line }: VaultRib, { half, deep } = WIDE_RIB) {

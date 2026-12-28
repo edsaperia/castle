@@ -11,7 +11,7 @@ import type { CrewName } from '../ask';
 import cells from './pieces.json';
 import type { Answer } from '../offering';
 import { createOfferButtons, type Asks } from './offerButtons';
-import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom } from './links';
+import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, ropeTight } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
 import { partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
@@ -265,10 +265,10 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       }
       pen.restore();
     });
-    for (const { kind, at: place, from, floor: own, isNew } of links) {
+    for (const { kind, at: place, till, from, floor: own, isNew } of links) {
       const far = isNew ? ease(share(0.15, 0.85, gives)) : 1;
       if (kind === 'door') drawDoor(pen, at, place, blueprint!.floors[Math.max(0, Math.min(blueprint!.floors.length, own) - 1)], INKS[from], thick, far);
-      if (kind === 'rope') drawRope(pen, at, ropeFrom(place, middle, besideColumn()), far);
+      if (kind === 'rope') drawRope(pen, at, till ? ropeTight(place, till) : ropeFrom(place, middle, besideColumn()), far, till !== undefined);
     }
     if (hasMarks) column(at, marks, tick, on, time);
   }
@@ -427,7 +427,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     /** Where what is told now has got to on the sheet, for the paw that does it. */
     let told: { readonly now: OnSheet; readonly from: OnSheet; readonly to: OnSheet } | undefined;
     const isTelling = gives > 0;
-    for (const { kind, from, to, at: works, isNew } of links) {
+    for (const { kind, from, to, at: works, till, isNew } of links) {
       if (kind === 'key') {
         // Pushed over from the one who has it to the one it is for; and to its door, where they are not on the plan.
         const [own, end] = [beside(spot(from) ?? works), spot(to) ? beside(spot(to)!) : works];
@@ -439,11 +439,13 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
         if (isNew) told ??= { now: place, from: own, to: end };
       } else if (kind === 'rope') {
         // What is left of its coil goes with its end, and lies at the foot of the wall.
-        const line = ropeFrom(works, middle, besideColumn());
+        const line = till ? ropeTight(works, till) : ropeFrom(works, middle, besideColumn());
         const end = partOf(line, isNew ? ease(share(0.15, 0.85, gives)) : 1).at(-1)!;
         const coil = at(end);
         const seen = isNew ? share(0, 0.12, gives) : 1;
-        if (coil && stands * seen > 0) lay(cells.thing.coil, coil.at, coil.unit / scale, stands * seen);
+        // Of one that is pulled tight nothing is left over: its coil has gone as it gets there.
+        const left = !till ? 1 : isNew ? 1 - share(0.7, 0.85, gives) : 0;
+        if (coil && stands * seen * left > 0) lay(cells.thing.coil, coil.at, coil.unit / scale, stands * seen * left);
         if (isNew) told ??= { now: end, from: works, to: line.at(-1)! };
       } else if (isNew) told ??= { now: works, from: works, to: works };
     }
