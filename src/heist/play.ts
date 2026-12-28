@@ -48,7 +48,7 @@ import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Frie
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
-import { begunFrom, isGathered, onwardFrom, standsBeside } from './goingOn';
+import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
 import { createScramble } from './blown';
@@ -56,7 +56,7 @@ import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
 import { guided, meanwhile, offered } from './spoken';
 import { createSlips, TOO_LOUD } from './slips';
-import { backupWords, NOTHING_LOST, WHY_NOT } from './scenes/wentWrong';
+import { backupWords, NOTHING_LOST, RUN, WHY_NOT } from './scenes/wentWrong';
 import { gatePlace, routeTo } from './route';
 import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
@@ -199,8 +199,6 @@ const OFFER_RISK = new URLSearchParams(globalThis.location?.search ?? '').has('c
 /** Whoever is next stands this near to the one before, 2 m, or not beside them at all; and where that one steps to then, to the side and ahead. */
 const CLOSE_BY = 1;
 const BESIDE = [[0.6, 0.15], [-0.6, 0.15], [0.6, 0.5], [-0.6, 0.5], [0.45, -0.1], [-0.45, -0.1]] as const;
-/** Tried by the address, a minigame is begun by walking into its room from so many places of the graph before it. */
-const SHORT_OF = 2;
 const LOOKING = { 'not yet': 'Looking for a place to try it.', 'no place': 'This castle has no place for it. Another is on its way.', nowhere: 'No place for it was found. Try another castle.' } as const;
 
 /** How long a line of theirs is on the screen, in seconds, as the page has it. */
@@ -1161,7 +1159,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     }
     // A few steps before the room, or where the beat begins if that is nearer, facing along the way.
     const into = route.path.findIndex((id) => graph!.room[id] === own.room);
-    const at = Math.max(0, into - SHORT_OF);
+    const at = shortOf(graph, route.path, into);
     clock = { state: 'running', beat: i, elapsed: 0, took: plan!.beats.slice(0, i).map(({ target }) => target) };
     if (comesIn) flown = 'done';
     playing = who;
@@ -1747,6 +1745,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         arrived = undefined;
         return;
       }
+      // Blown, there is no way that lets anybody out, so none is told: only to run.
+      if (leaving?.isBlown && clock.state === 'running') {
+        guiding = undefined;
+        toSay = { words: RUN, step: 'blown' };
+        hud.show(plan, clock, held(), { words: RUN, mood: 'go', isRun: true });
+        return showCountdown();
+      }
       // Before they set out, the first line, as the player stands and faces there: told anew each picture, for nothing is done yet.
       let setting: Guiding | undefined;
       if (clock.state === 'running' || (clock.state === 'waiting' && playing && before === undefined)) {
@@ -1760,18 +1765,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (clock.state === 'running') for (const one of told.cues) if (one !== 'arrived') cue(one);
       }
       showCountdown();
-      // Blown, the way out is a scramble, and said so.
       // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
       // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
-      const isAtDoor = clock.state === 'running' && doors.some(({ door, share }) => door.lock !== 'key' && door.by === clock.beat && share === 0 && room === door.room);
+      const isAtDoor = clock.state === 'running' && !leaving?.isBlown && doors.some(({ door, share }) => door.lock !== 'key' && door.by === clock.beat && share === 0 && room === door.room);
       const keyWords = clock.state === 'running' && !leaving ? keyLine(player, room) : undefined;
       keyLineNow = keyWords;
-      const words = guiding && (keyWords ?? (isAtDoor ? DOOR_LINES.near : leaving?.isBlown && clock.state === 'running' ? `Blown! ${guiding.words}` : guiding.words));
+      const words = guiding && (keyWords ?? (isAtDoor ? DOOR_LINES.near : guiding.words));
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
-      // Aloud, that it is blown is said once, with the first step of the way out.
-      const isFirstOut = guiding?.at === 0 && leaving?.isBlown && clock.beat === (leaving.blownOn ?? clock.beat - 1) + 1;
       // Near a link's door or key, what to do is shown in place of the way's line, and not said: Fox tells the plan, and orders nobody (#94).
-      if (shown) toSay = guided(shown, isFirstOut ? words! : shown.words, player.y);
+      if (shown) toSay = guided(shown, shown.words, player.y);
       hud.show(plan, clock, held(), (setting && { words: setting.words, mood: setting.mood }) ?? (guiding && { words: words!, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
     },
     reset: () => reset(),

@@ -58,5 +58,6 @@ export const withPieces = (level: Level, pieces: Pieces): Level => ({
   surfaceBelow: (x, z, top, bottom) => level.surfaceBelow(x, z, top, bottom),
   nearest: (x, z, bottom, top, radius) => level.nearest(x, z, bottom, top, radius),
   ...(level.cast && { cast: level.cast.bind(level) }),
+  ...(level.changing && { changing: level.changing.bind(level) }),
   pieces,
 });

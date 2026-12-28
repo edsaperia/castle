@@ -689,7 +689,7 @@ assert.ok(low.size > big, `larger in the last ten seconds: ${low.size} px agains
 await picture('heist-countdown-low');
 await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(20, heist.player); });
 await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving, null, { timeout: 10_000 });
-await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.textContent ?? '').startsWith('Blown! '), null, { timeout: 10_000 });
+await page.waitForFunction(() => (document.querySelector('#heist .heist-line')?.textContent ?? '')=== 'Blown! Run!', null, { timeout: 10_000 });
 assert.equal(await page.isVisible('#heist-countdown'), false);
 await picture('heist-8-blown');
 step(`the countdown warns at half a minute and ten seconds left (${warnings.slice(-2).join(', ')}); it reads ${low.face} in its last seconds, at ${low.size} px against ${big} px; at 0:00 the plan is blown, it goes, and the line says so: "${await page.textContent('#heist .heist-line')}"`);

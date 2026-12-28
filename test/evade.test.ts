@@ -194,6 +194,21 @@ describe('past the guards', () => {
     }
   });
 
+  it('lets nobody hear who runs while something louder is heard, such as the castle’s bells', () => {
+    /** Behind his back, running away from him, at eight moments of his round: in how many he notices. */
+    const noticed = (isUnderNoise: () => boolean) => Array.from({ length: 8 }, (_, k) => {
+      const begins = watch.begins + (k * watch.period) / 8;
+      const { x, y, z, yaw } = poseAt(watch.guards[0], begins + EVADE.looksFor);
+      const run = startEvade({ ...watch, begins, start: { x: x + Math.sin(yaw) * 0.9, y, z: z + Math.cos(yaw) * 0.9 } }, castle.level, undefined, undefined, isUnderNoise);
+      while (run.isLooking) run.tick(TICK, STILL);
+      for (const until = run.time + 1.5; run.time < until && !run.result;) run.tick(TICK, { ...STILL, up: -1, fast: true });
+      return run.happenings.some(({ kind }) => kind === 'unsure');
+    }).filter(Boolean).length;
+    expect(noticed(() => false)).toBe(8);
+    // He still has eyes: twice he turns round and sees them.
+    expect(noticed(() => true)).toBe(2);
+  });
+
   it('has the guards wait while one of them is unsure, so that their rounds stay as they were learnt', () => {
     const run = blunder();
     const unsure = run.happenings.find(({ kind }) => kind === 'unsure')!;
@@ -249,7 +264,8 @@ describe('past the guards', () => {
     expect(taskOf(watch, 'the kitchen', 'on your left')).toBe('Past the guard, unseen, and out by the doorway on your left, to the kitchen.');
     const { exit } = watch;
     const seen = (yaw: number) => wayOutOf(watch, { x: exit.x, z: exit.z + 4, yaw });
-    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['ahead', 'behind you', 'on your left', 'on your right']);
+    expect([seen(0), seen(Math.PI), seen(-Math.PI / 2), seen(Math.PI / 2)]).toEqual(['straight ahead', 'behind you', 'on your left', 'on your right']);
+    expect([seen(-0.5), seen(0.5)]).toEqual(['ahead on your left', 'ahead on your right']);
     const [post] = watch.guards[0].posts;
     expect(habitOf(watch, [{ words: 'the window', x: post.x, y: -post.z }])).toBe('He always stops by the window.');
     // Two of them, and nobody could tell which.
@@ -263,6 +279,7 @@ describe('past the guards', () => {
     const run = blunder();
     while (run.heldFor! < 1) run.tick(TICK, STILL);
     expect(saysNow(run)).toBe('“Got you!” By the scarf, too.');
+    expect(saysNow(run, undefined, { isStriking: true })).toBe('“Got you!” By the scarf, too.');
   });
 });
 

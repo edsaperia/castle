@@ -2,7 +2,7 @@
 // it, one over the other, each large enough to be seen from the floor, with their ropes hanging down.
 import * as THREE from 'three';
 import { bellRope } from '../../props/bellRope';
-import { bell } from '../../props/shotTargets';
+import { bell } from '../../props/bell';
 import { CLOCK_BELLS } from '../../machines/clock';
 import { machinesInPlay } from '../../machines/live';
 import { metres } from '../../scale';

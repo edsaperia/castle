@@ -185,6 +185,10 @@ export interface PlanPlaceShared {
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
   by: { who: CrewMember; beat: number; endsThere: boolean }[];
   offers: PlaceGiven['offers'];
+  /** Its cells that are on nobody's way, in or out, all joined to each other: where a puzzle can have things put aside. */
+  aside: string[];
+  /** Its cells that nothing stands on, if it was to be clear. */
+  clear?: readonly string[];
   /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
   overlooked?: { who: CrewMember; room: string; beat: number };
 }
