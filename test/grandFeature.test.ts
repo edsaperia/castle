@@ -64,17 +64,21 @@ describe('the heist of a castle with a feasting hall', () => {
 });
 
 describe('the heist of a castle with a bell tower, or a cloister', () => {
-  it.each([['belfry-crag', 'bell tower'], ['goosemere', 'cloister']] as const)('has one stop there, and still something to take in every round, and its crown: %s', (id, purpose) => {
+  // In the cloister Mouse has the water to turn, and somebody comes there after her for what there is to take (#263).
+  it.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 2]] as const)('has its stops there, and still something to take in every round, and its crown: %s', (id, purpose, many) => {
     const { recipe } = castleNamed(id)!;
     for (let seed = 1; seed <= 200; seed++) {
       const ask = heistRecipe(settle(recipe, seed), seed).criticalRoute!;
       const stops = ask.stops as readonly HeistStop[];
       expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
-      for (const one of [purpose, 'crown room']) expect(stops.filter((stop) => stop.purpose === one), `seed ${seed}, ${one}`).toHaveLength(1);
+      const there = stops.filter((stop) => stop.purpose === purpose);
+      expect(there, `seed ${seed}`).toHaveLength(many);
+      if (many === 2) expect([there[0].who, there[0].thing, there[1].who === 'mouse'], `seed ${seed}`).toEqual(['mouse', undefined, false]);
+      expect(stops.filter((stop) => stop.purpose === 'crown room'), `seed ${seed}`).toHaveLength(1);
       if (recipe.frees) expect(stops.some((stop) => stop.purpose === 'dungeon'), `seed ${seed}`).toBe(true);
       for (let round = 1; round <= recipe.rounds!; round++) expect(stops.some((stop) => stop.round === round && stop.thing), `seed ${seed}, round ${round}`).toBe(true);
       // Something in the feature itself, and never what is in another room as well.
-      const thing = stops.find((stop) => stop.purpose === purpose)!.thing;
+      const { thing } = there.at(-1)!;
       expect(thing, `seed ${seed}`).toBeDefined();
       expect(stops.filter((stop) => stop.thing === thing), `seed ${seed}, ${thing}`).toHaveLength(1);
     }
@@ -135,7 +139,8 @@ describe('the heist of a castle with a bell tower, or a cloister', () => {
 
   it.each([['belfry-crag', 'bell tower', 1], ['goosemere', 'cloister', 5], ['goosemere', 'cloister', 20]] as const)('has what the heist asked for on a table there: %s, %s, seed %i', (id, purpose, seed) => {
     const dressed = dressCastle(heistPlan(id, seed));
-    const stop = dressed.storeys.plan.critical!.stops.find(({ asked }) => asked.purpose === purpose)!;
+    const stop = dressed.storeys.plan.critical!.stops.filter(({ asked }) => asked.purpose === purpose).at(-1)!;
+    expect((stop.asked as HeistStop).thing).toBeDefined();
     expect(stop.given && nameRooms(dressed).get(stop.room)!.source?.kind).toBe((stop.asked as HeistStop).thing);
   });
 

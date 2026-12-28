@@ -87,8 +87,8 @@ export function firstPlan(recipe: RecipeFor, seed: number, options: FloorPlanOpt
 
 /** The least garden, in cells, that a fountain stands in the middle of. */
 const FOUNTAIN_CELLS = 4;
-const hasFountainsRoom = ({ machine }: RecipeRequest, { cloisters: [own], rooms }: FloorPlan): boolean =>
-  machine !== 'waterworks' || (own !== undefined && rooms.find(({ id }) => id === own.garth)!.cells.length >= FOUNTAIN_CELLS);
+const hasFountainsRoom = ({ machine, grandFeature }: RecipeRequest, { cloisters: [own], rooms }: FloorPlan): boolean =>
+  machine !== 'waterworks' || grandFeature !== 'cloister' || (own !== undefined && rooms.find(({ id }) => id === own.garth)!.cells.length >= FOUNTAIN_CELLS);
 
 /** How many more times it is laid out then. */
 const LAID_AGAIN = 2;

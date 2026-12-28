@@ -20,7 +20,7 @@ const none = { nearest: () => undefined, cast: () => undefined } as unknown as P
 const STAIRS = ['stairTower', 'straightStair', 'stairwell'];
 
 let made: FloorPlan;
-beforeAll(() => { made = planFor(settle(castleNamed('goosemere')!.recipe, 1), 1, true).plan; }, 60_000);
+beforeAll(() => { made = planFor(settle(castleNamed('goosemere')!.recipe, 10), 10, true).plan; }, 60_000);
 
 /** The castle with a kind asked for on the first way of one of the crew that has rooms enough, and a passage of it there: from the first room on the way that is no stair to the stop at its end. */
 function withOne(who: string, kind: PassageKind, isThere = true): { plan: FloorPlan; to: string; passage: Passage } {

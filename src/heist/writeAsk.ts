@@ -375,6 +375,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none', recipe.machine === 'treadwheel', (recipe.grandFeature === 'great tower' && hasClock(recipe)) || (recipe.grandFeature === 'cloister' && recipe.machine === 'waterworks'));
+  // Mouse has the water to turn, but not where a crossing is asked for: few heists have beats enough for both.
+  const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none', recipe.machine === 'treadwheel', (recipe.grandFeature === 'great tower' && hasClock(recipe)) || (recipe.grandFeature === 'cloister' && recipe.machine === 'waterworks' && !recipe.crossings));
   return { ...made, criticalRoute: recipe.overlooks ? withLookout(ask) : ask };
 }
