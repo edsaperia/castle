@@ -16,7 +16,7 @@ type Place = { readonly x: number; readonly y: number; readonly z: number };
 /** One of a row of spots: where, how high over it, how big and which colour. */
 export interface SpotLight { readonly at: Place; readonly up: number; readonly size: number; readonly colour: THREE.Color }
 
-const LAMP = { strength: 5, high: 1.9 };
+const LAMP = { strength: 7.5, high: 1.9 };
 /** The front of the room goes from a knee's height; what stands on its floor is seen whole. */
 const [KNEE, FRONT] = [metres(1.35), metres(0.45)];
 /** So much of what is round about the hall is seen; the rest is dark. */
@@ -188,8 +188,8 @@ export function createDogsSet({ group, carried, litAt }: MinigameStage, floor: B
     }),
     /** A row of them over somebody: how many are lit, and how many there are. */
     overHead: (over: Place, count: number, isLit: (i: number) => boolean): SpotLight[] => Array.from({ length: count }, (_, i) => {
-      const [c, r] = [(i - (count - 1) / 2) * 0.3, 0.1];
-      return { at: { x: over.x + (floor.right.x * c + floor.away.x * r) * TILE, y: over.y, z: over.z + (floor.right.z * c + floor.away.z * r) * TILE }, up: TILE * 1.15, size: isLit(i) ? 1.25 : 0.8, colour: isLit(i) ? lit : dull };
+      const [c, r] = [(i - (count - 1) / 2) * 0.38, 0.1];
+      return { at: { x: over.x + (floor.right.x * c + floor.away.x * r) * TILE, y: over.y, z: over.z + (floor.right.z * c + floor.away.z * r) * TILE }, up: TILE * 1.15, size: isLit(i) ? 1.7 : 1.2, colour: isLit(i) ? lit : dull };
     }),
     /** Shows these spots, each on a dark one, to stand out. */
     spots(spots: readonly SpotLight[]) {

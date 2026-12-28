@@ -166,7 +166,7 @@
 
 #tavern .tavern-choices button {
   flex: 1;
-  padding: 0 8px;
+  padding: 5px 8px;
 }
 
 #tavern .tavern-choices button:first-child {
@@ -190,4 +190,12 @@
 .tavern-stars small {
   display: block;
   color: #cdb58c;
+}
+
+/* What a button does, under words that do not say it. */
+.tavern-choices small {
+  display: block;
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: normal;
 }

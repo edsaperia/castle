@@ -5,9 +5,11 @@ import { everyLastLine } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning } from '../../src/heist/spoken';
 import { everyTask } from '../../src/minigames/bonk/words';
+import { IN_THE_DARK } from '../../src/minigames/evade/words';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyIntro } from './intros';
 import { LOOT } from '../../src/heist/loot';
+import { CLOCK_LINE } from '../../src/tavern/briefing';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
 const NAMES = ['Fox', 'Mouse', 'Bat', 'Dog'];
@@ -38,7 +40,9 @@ export const ALWAYS: readonly string[] = [
   // Springing a friend (`beats/`), and home with them.
   ...NAMES.flatMap((name) => [`Find the keys, and let ${name} out.`, `You have the keys. Now ${name}’s door.`, `Out after round 1 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'Look for the barred cells.',
   // As a minigame begins.
-  beginning(undefined), ...everyTask(), ...everyIntro(),
+  beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
+  // Of a castle's machines, at the table.
+  CLOCK_LINE,
   'Thirty seconds.', 'Ten seconds. Quickly, now.',
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   '60 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.', '30 seconds in hand to begin with, 20 seconds in hand to begin with, and so on.', 'The time ran out.', 'As planned.',

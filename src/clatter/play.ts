@@ -16,6 +16,9 @@ import { setClatterInPlay } from './live';
 import { createNotice, NOTICES } from './notice';
 import { standing, type Lying } from './pieces';
 import { placeFallible, suitsOf } from './place';
+import type { Plan } from '../heist/plan';
+import type { Storeys } from '../castle/storeys';
+import { heightOf } from '../guards/navigation';
 import { heardOf } from './sounds';
 import { breakagesTold, type Broken } from './words';
 
@@ -66,6 +69,7 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
   let placing: ReturnType<typeof placeFallible> | undefined;
   /** The plan that they were placed for, and the going at it that they are standing for. */
   let [placedFor, placedAt, attempt]: [object | undefined, Hardness, number] = [undefined, 'usual', -1];
+  let placedWithBoard = false;
   let face: { feels: Doing['feels']; left: number } | undefined;
   let broken: Broken[] = [];
   let version = 0;
@@ -127,12 +131,15 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       }
       // The plan is copied as its times change: its seed's ways are the same, whatever they are.
       const [key] = plan.beats;
-      if ((placedFor !== castle || (placedAt !== hardness && heist.clock.state === 'waiting')) && key) {
-        [placedFor, placedAt] = [castle, hardness];
+      // Placed again, before the heist starts, once Dog's board is laid in the plan, for nothing stands on it.
+      const hasBoard = plan.beats.some(({ game }) => game?.work);
+      if ((placedFor !== castle || (heist.clock.state === 'waiting' && (placedAt !== hardness || hasBoard !== placedWithBoard))) && key) {
+        [placedFor, placedAt, placedWithBoard] = [castle, hardness, hasBoard];
         placing = placeFallible(graph, castle.dressed.storeys, castle.level, {
           harder: HARDER[hardness], suits: suitsOf(castle.dressed),
           ways: plan.beats.map(({ route, round }) => ({ path: route.path, round: round ?? 1 })), seed: plan.seed,
           keepOff: [...plan.beats.flatMap(({ item }) => (item ? [item.at] : [])), ...(plan.signs ?? []).map(({ at }) => at)], starts: (plan.starts ?? []).map(({ at }) => at),
+          keepOffCells: keptCellsOf(plan, castle.dressed.storeys),
         });
       }
       if (placing) {
@@ -187,4 +194,12 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       return events.flatMap((event) => heardOf(event, clatter!.things[event.of].placed.kind));
     },
   };
+}
+
+/** The cells where nothing that can fall stands: every cell of a place the heist asked for, such as a crossing, and of Dog's board. */
+export function keptCellsOf(plan: Pick<Plan, 'beats' | 'places'>, storeys: Pick<Storeys, 'plan'>): { cell: string; height: number }[] {
+  const rooms = (plan.places ?? []).flatMap(({ room }) => storeys.plan.rooms.filter(({ id }) => id === room))
+    .flatMap(({ cells, floor }) => cells.map((cell) => ({ cell, height: heightOf(floor) })));
+  const boards = plan.beats.flatMap(({ game }) => (game?.work ? game.work.board.cells.map(({ id, y }) => ({ cell: id, height: y })) : []));
+  return [...rooms, ...boards];
 }

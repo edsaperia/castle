@@ -1,12 +1,11 @@
-// The shapes of the shot's marks (docs/MINIGAMES.md): the iron bracket they hang on, a lantern, a bell, and a sack on a
-// rope. Each hangs from the origin, down; the wall is behind it, at -z. Colours are in the corners.
+// The shapes of the shot's marks (docs/MINIGAMES.md): the iron bracket they hang on, a lantern, and a sack on a
+// rope; the bell is `bell.ts`. Each hangs from the origin, down; the wall is behind it, at -z. Colours are in the corners.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { metres } from '../scale';
-import { box, post, turned } from './parts';
+import { box, post } from './parts';
 
 const IRON = 0x3a3a40;
-const BRONZE = 0xe0aa48;
 const SACK = 0xa98c5e;
 const CORD = 0xe0c68c;
 
@@ -62,13 +61,6 @@ export function lanternFrame(radius: number): THREE.BufferGeometry {
   ]);
 }
 export const lanternGlass = (radius: number): THREE.BufferGeometry => box(radius * 0.98, radius * 1.6, radius * 0.98);
-
-export function bell(radius: number): THREE.BufferGeometry {
-  return joined([
-    tinted(turned([[0, radius * 0.95], [radius * 0.3, radius * 0.9], [radius * 0.52, radius * 0.6], [radius * 0.6, 0], [radius * 0.75, -radius * 0.6], [radius * 1, -radius * 0.9], [radius * 0.92, -radius * 0.9], [radius * 0.6, -radius * 0.3], [0, radius * 0.6]], 0, 0, 0, 14), BRONZE),
-    tinted(new THREE.SphereGeometry(radius * 0.17, 7, 5).translate(0, -radius * 0.95, 0), IRON),
-  ]);
-}
 
 /** A heavy sack, its neck at the origin. */
 export const sack = (): THREE.BufferGeometry => joined([

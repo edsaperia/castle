@@ -34,6 +34,12 @@ export interface Pieces {
 export interface Level {
   /** The pieces that stand in it, where it knows them: what one may hop onto, and the doors that stand open. */
   readonly pieces?: Pieces;
+  /**
+   * What in it may change from one moment to the next, such as the ways that are shut now: what is measured in it holds
+   * only while these are the same, thing for thing. `undefined` from it: it changes all the time, and nothing measured in
+   * it holds. Without it, it always answers the same.
+   */
+  readonly changing?: () => readonly object[] | undefined;
   /** The height of the highest surface at (x, z) that is no higher than `top` and no lower than `bottom`. */
   surfaceBelow(x: number, z: number, top: number, bottom: number): number | undefined;
   /** The nearest thing within `radius` of the upright line at (x, z), looking only between heights `bottom` and `top`. */

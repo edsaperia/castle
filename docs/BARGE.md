@@ -11,7 +11,7 @@ A minigame (`src/minigames/barge/`, `?minigame=barge&round=1..5`), from the clas
 - A **crate** takes all the force she has left, and flies on with it, breaking jars in its turn, or striking another crate.
 - The **barricade** over the way out has 2 or 3 **bars**, shown as red spots, and bursts for a force of as many: hers, or a crate's. Held to less, it holds.
 - Before she goes, in rounds 1 and 2, chevrons show how far she would get, a frame is round each thing that would break, a gold paw print lies where she would stop, and the barricade's spots light up. From round 3 only her way to the first thing she would hit is shown.
-- *Undo* takes back a charge, as many as there are; *Again* begins afresh. After twice the par, the next charge is told.
+- *Undo* takes back a charge, as many as there are; *Again* begins afresh. After twice the par, the next charge is told: which way to point her, and how hard.
 
 ## What stands on the floor (`lay.ts`)
 

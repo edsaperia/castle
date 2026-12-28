@@ -84,6 +84,10 @@ export interface CriticalPlace {
   where: { height: Height };
   /** The least it has to offer: a floor of so many tilted squares by so many, joined by arches; how many floors high; and whether another way looks down into it. */
   least?: { squares?: readonly [number, number]; high?: number; isOverlooked?: boolean };
+  /** What a puzzle there would like besides, as far as there is space: so many of its squares off everybody's way, to put things aside in; and squares that nothing stands on. */
+  wants?: { aside?: number; isClear?: boolean };
+  /** Whose own room, a floor above, is to look down into it from a gallery. Only a wish: the place is given without. */
+  overlookedBy?: string;
   rank: Rank;
 }
 
@@ -126,7 +130,7 @@ export function criticalRefusals(route: unknown): string[] {
   const { places = [] } = route as CriticalRoute;
   if (!Array.isArray(places)) return [...refusals, 'The places of a critical route are a list.'];
   const called = new Set<string>();
-  for (const { id, is, by, where, least } of places as CriticalPlace[]) {
+  for (const { id, is, by, where, least, overlookedBy, wants } of places as CriticalPlace[]) {
     const refuse = (why: string) => refusals.push(`The critical route's place "${id}" ${why}.`);
     if (called.has(id)) refusals.push(`Two places of the critical route are called "${id}".`);
     called.add(id);
@@ -139,6 +143,8 @@ export function criticalRefusals(route: unknown): string[] {
       } else if (byId.get(use.from)?.who !== use.who || !(ways as CriticalWay[]).some(({ from, to }) => from === use.from && to === use.to)) refuse(`is on ${use.who}'s way from "${use.from}" to "${use.to}", and there is none`);
     }
     if (is === 'crossing' && Array.isArray(by) && new Set(by.map(({ who }) => who)).size < 2) refuse('is a crossing, which takes two of the crew');
+    if (overlookedBy !== undefined && !(stops as CriticalStop[]).some(({ who }) => who === overlookedBy)) refuse(`is to be looked down into by ${overlookedBy}, who has no stops`);
+    if (wants?.aside !== undefined && (!Number.isInteger(wants.aside) || wants.aside < 1)) refuse('wants squares off the ways that are no whole number of them');
     const sides = [...(least?.squares ?? [1, 1]), least?.high ?? 1];
     if (sides.length !== 3 || sides.some((side) => !Number.isInteger(side) || side < 1)) refuse('asks for less than nothing: its squares are two whole numbers, and its height is one');
   }

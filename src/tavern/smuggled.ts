@@ -20,12 +20,43 @@ export const SMUGGLED: Readonly<Partial<Record<TavernName, Readonly<Record<Piece
     skis: { at: [-2.05, 0, 0.1], turn: Math.PI / 2 },
     // Propped by the crate in the corner, its belly to the room.
     lute: { at: [2.0, 0, -0.15], turn: -0.6 },
-    // On the table, by Fox's paw.
-    bottle: { at: [-0.34, 0.74, 0.3], turn: 0 },
+    // On the table by Fox's paw, a hand's breadth off the plan, where its pawns and lines come later.
+    bottle: { at: [-0.66, 0.74, 0.3], turn: 0 },
     // Hung on the wall by the life ring, as if it were the harbour's own.
     line: { at: [-2.0, 1.1, -1.78], turn: 0, isHung: true },
     // Leaning beside the lute.
     umbrella: { at: [2.45, 0, -0.45], turn: 0.3 },
+  },
+  inn: {
+    // By the hearth, among the pans.
+    skis: { at: [2.4, 0, -1.35], turn: -0.5 },
+    // In the corner that the fire does not reach.
+    lute: { at: [-2.05, 0, -0.35], turn: 0.6 },
+    // Among the innkeeper's own, on the mantel.
+    bottle: { at: [1.62, 1.12, -1.55], turn: 0 },
+    line: { at: [-2.35, 1.2, -1.72], turn: 0, isHung: true },
+    // Drying before the fire.
+    umbrella: { at: [1.55, 0, -1.0], turn: 0.3 },
+  },
+  lodge: {
+    // Beside the lodge's own pair, which are crossed on the wall: here nobody would look twice.
+    skis: { at: [2.45, 0, -1.6], turn: -0.2 },
+    // Before the logs.
+    lute: { at: [1.72, 0, -0.95], turn: -0.4 },
+    // Behind the candle, among the supper.
+    bottle: { at: [-0.28, 0.74, -0.52], turn: 0 },
+    line: { at: [1.28, 1.15, -1.75], turn: 0, isHung: true },
+    umbrella: { at: [-2.1, 0, -0.55], turn: 0.3 },
+  },
+  hotel: {
+    // Against the white panels, as if a porter had only just put them down.
+    skis: { at: [-2.0, 0, -1.3], turn: 0.6 },
+    // Under the palm.
+    lute: { at: [1.75, 0, -1.3], turn: -0.5 },
+    // In the ice bucket, before Dog's nose.
+    bottle: { at: [0.42, 0.8, -0.3], turn: 0 },
+    line: { at: [2.3, 1.5, -1.7], turn: 0, isHung: true },
+    umbrella: { at: [-2.35, 0, -0.7], turn: 0.3 },
   },
 };
 

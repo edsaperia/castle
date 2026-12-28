@@ -11,6 +11,7 @@ import { AHEAD, makePuzzle, type Way } from './puzzle';
 import { PROUD, startPush, type PushRun } from './run';
 import { detoursOf, playGreedily } from './greedy';
 import { createPushEars } from './sounds';
+import { cellPushing, standCells, type LaidCells } from './cellsOnPage';
 import { createPushView, type PushView } from './view';
 import { leftOf, resultWords, saysNow, taskOf } from './words';
 
@@ -159,4 +160,7 @@ export const push: Minigame = {
     const puzzle = floor && puzzleOn(floor, round, seed);
     return floor && puzzle && pushing(floor, startPush(puzzle, round, PUSH[round].par));
   },
+  // In a heist, on the castle's own cells where the crew's ways meet (#94): laid by src/heist/dogsPlace.ts.
+  beginLaid: (castle, laid) => cellPushing(castle, laid as LaidCells),
+  stand: (laid) => standCells(laid as LaidCells),
 };
