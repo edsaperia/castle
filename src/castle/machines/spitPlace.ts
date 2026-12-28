@@ -6,7 +6,8 @@ import type { FloorPlan, Room } from '../../floorplan/floorPlan';
 import type { Point } from '../../grid/grid';
 import { metres } from '../../scale';
 import { SPIT } from '../../spitMeasures';
-import { overlaps, type Footprint } from '../footprint';
+import { walksOf } from '../askedRooms';
+import { overlaps, strip, type Footprint } from '../footprint';
 import { lanesOf } from '../lanes';
 import { HALF_WALL } from '../measures';
 import type { Storeys } from '../storeys';
@@ -19,6 +20,8 @@ export interface SpitWalls { readonly kitchen: Room; readonly hearth: SpitWall; 
 const BEFORE = 0.35;
 /** From the front of one to that of the other there is at least so much. */
 const APART = 0.9;
+/** Half of what one needs to walk by, 60 cm with a little to spare. */
+const WALKED = 0.34;
 /** What a unit nearer to the waiter is worth, against how squarely the hearth faces whoever comes in, from -1 to 1. */
 const NEARER = 0.4;
 const known = new WeakMap<FloorPlan, SpitWalls | undefined>();
@@ -55,12 +58,25 @@ function find(storeys: Storeys): SpitWalls | undefined {
   // Nobody's way through either room is stood in.
   const lanes = [kitchen, ...(hall ? [hall] : [])].map((room) => { const { doorways, necks, between } = lanesOf(storeys, room); return [...doorways, ...necks, ...between]; });
   const isClear = (own: Footprint, room: number) => lanes[room].every((lane) => !overlaps(lane, own));
+  /** The ways that are walked across each room, from door to door through the middles of its cells: off those as well, wherever another wall will do. */
+  const walked = [kitchen, ...(hall ? [hall] : [])].map((room) => walksOf(plan).flatMap((route) => route.flatMap((spot, i): Footprint[] => {
+    const next = route[i + 1];
+    if (!next || spot.floor !== room.floor || next.floor !== room.floor) return [];
+    return [[spot.cell, next.cell], [next.cell, spot.cell]].flatMap(([one, other]) => {
+      if (!room.cells.includes(one)) return [];
+      const { centre, sides } = storeys.cells.get(one)!;
+      const [side] = sides.filter(({ beyond }) => beyond === other).sort((a, b) => b.length - a.length);
+      return side ? [strip([...centre], [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2], WALKED)] : [];
+    });
+  })));
+  const isOffWays = (own: Footprint, room: number) => walked[room].every((way) => !overlaps(way, own));
+  const offWays = <T,>(all: T[], isOff: (one: T) => boolean) => { const off = all.filter(isOff); return off.length ? off : all; };
   const walls = kitchen.cells.flatMap((cell) => storeys.cells.get(cell)!.sides.flatMap((side, i): SpitWall[] => {
     if (side.length < 1.5 || !isPlain(kitchen, cell, i)) return [];
     const inwards = leftOf(direction(side.from, side.to));
     return [{ room: kitchen, cell, side: i, beyond: side.beyond, inwards, length: side.length, middle: [(side.from[0] + side.to[0]) / 2 + inwards[0] * HALF_WALL, (side.from[1] + side.to[1]) / 2 + inwards[1] * HALF_WALL] }];
   }));
-  const hearths = walls.filter((wall) => isClear(hearthOn(wall), 0));
+  const hearths = offWays(walls.filter((wall) => isClear(hearthOn(wall), 0)), (wall) => isOffWays(hearthOn(wall), 0));
   const waiters = hall ? walls.filter((wall) => under!.walls.some(({ cell, beyond }) => cell === wall.cell && beyond === wall.beyond) && isPlain(hall, wall.cell, wall.side) && isClear(waiterOn(wall), 0) && isClear(waiterOn(wall), 1)) : [];
   /** How squarely it faces whoever comes in, on average. */
   const shown = (wall: SpitWall) => ways[0].reduce((sum, way) => {
@@ -73,7 +89,7 @@ function find(storeys: Storeys): SpitWalls | undefined {
     return !overlaps(hearthOn(a, BEFORE), waiterOn(b, BEFORE)) && distance(from, to) > APART && Array.from({ length: 21 }, (_, k) => k / 20).every((t) => kitchen.cells.includes(storeys.cellAt(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t) ?? ''));
   };
   const pairs = hearths.flatMap((hearth) => waiters.filter((waiter) => waiter !== hearth && isJoined(hearth, waiter)).map((waiter) => ({ hearth, waiter, worth: shown(hearth) - NEARER * distance(hearth.middle, waiter.middle) })));
-  const best = pairs.sort((a, b) => b.worth - a.worth)[0];
+  const best = offWays(pairs, ({ waiter }) => isOffWays(waiterOn(waiter), 0) && isOffWays(waiterOn(waiter), 1)).sort((a, b) => b.worth - a.worth)[0];
   if (best) return { kitchen, hall, hearth: best.hearth, waiter: best.waiter };
   const alone = hearths.sort((a, b) => shown(b) - shown(a))[0];
   return alone && { kitchen, hearth: alone };
