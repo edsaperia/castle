@@ -17,6 +17,7 @@ import { crypts } from './features/crypts';
 import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { dungeon } from './features/dungeon';
+import { linkDoors } from './features/linkDoors';
 import { gaoler } from './features/gaoler';
 import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
@@ -74,6 +75,7 @@ export const FEATURES: readonly AnyFeature[] = [
   furnishings,
   candlelit,
   dungeon,
+  linkDoors,
   gaoler,
   garden,
   cloths,
