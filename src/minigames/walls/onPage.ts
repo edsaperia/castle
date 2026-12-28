@@ -8,7 +8,7 @@ import { bowSeat } from '../bowSeat';
 import { ease } from '../crane';
 import type { Body, Minigame, Playing, Seen, Spot } from '../minigame';
 import { findMaze, type Beside, type Maze } from './maze';
-import { bootsBeside, ducksAt, guardAt, placeOf } from './inside';
+import { ducksAt, guardAt, placeOf, whoIsOutside } from './inside';
 import { BEAM, BORE, HEARS, TAKES, WALLS } from './measures';
 import { createWallsEars } from './sounds';
 import { createWallsView, type WallsView } from './view';
@@ -25,8 +25,8 @@ const AFTER_HIM = { back: metres(0.1), most: 0.6, up: 0.2, turns: 6 } as const;
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & { run: WallsRun } {
-  const boots = bootsBeside(maze, level, WALLS[maze.round].passers);
-  const run = startWalls(maze, WALLS[maze.round].isKept, boots);
+  const { boots, nose } = whoIsOutside(maze, level, WALLS[maze.round].passers);
+  const run = startWalls(maze, WALLS[maze.round].isKept, boots, nose);
   const { nodes, way, base, begins, ends } = maze;
   const [inAt, outAt] = [nodes[way[0]].at, nodes[way[way.length - 1]].at];
   const outYaw = Math.atan2(-(ends.x - outAt[0]), -(ends.z + outAt[1]));
@@ -135,6 +135,8 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
     get result() { return run.result; },
     get verdict() { return run.result && resultWords(run.result); },
     ends,
+    // Dog, up against the wall outside.
+    ...(nose && { friends: [{ who: 'dachshund', at: { x: nose.stands[0], y: base, z: -nose.stands[1], yaw: Math.atan2(-nose.into[0], nose.into[1]) }, doing: { play: 'crouch', feels: 'alert' } }] }),
     // Somebody goes by outside: from in here, a pair of boots.
     get others() { return outside(); },
     // A light on whoever she is keeping still for: his boots are black.
@@ -146,7 +148,7 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
       return { x: x + ix * metres(0.35), y: base + metres(0.55), z: -(y + iy * metres(0.35)), strength: 0.22 };
     },
     heard: createWallsEars(run, () => { const him = run.beside ?? run.passers.find(({ hasSetOut, outside: { share } }) => hasSetOut && share < 1); return him && guardAt(him.boots, base, him.outside, true); }),
-    draw(stage, seconds) { (view ??= createWallsView(stage, maze, run.lost, boots)).draw(run, seconds, isIn(), outside()); },
+    draw(stage, seconds) { (view ??= createWallsView(stage, maze, run.lost, boots, nose)).draw(run, seconds, isIn(), outside()); },
     dispose() {
       view?.dispose();
       view = undefined;
@@ -171,7 +173,7 @@ export const walls: Minigame = {
   label: 'Inside the walls',
   begin(castle, round, seed, room) {
     const maze = wallsIn(castle, round, seed, room);
-    return maze && throughWalls(maze, castle.level);
+    return maze && throughWalls({ ...maze, hasDog: true }, castle.level);
   },
   beginLaid: (castle, laid) => throughWalls(laid as Maze, castle.level),
 };

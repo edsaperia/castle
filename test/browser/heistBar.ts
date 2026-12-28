@@ -84,8 +84,11 @@ await page.waitForTimeout(250);
 await picture('heist-bar-lifted');
 await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
 await page.keyboard.up('Space');
+await page.waitForFunction((by: number) => (window as any).castleChecks.heist.doors.find(({ door }: any) => door.by === by).share === 1, door.by, limit);
+// One sent to it has done their scene; one whose way only goes through it walks on to where it ends.
+if (await heist<string>(`heist.plan.beats[${door.by}].kind`) !== 'unbar') await placeAt(await heist<{ x: number; y: number; z: number }>(`heist.endOf(${door.by})`));
 await page.waitForFunction((by: number) => (window as any).castleChecks.heist.clock.beat > by, door.by, limit);
-step('held, the bar comes up, the door swings open, and the scene is done');
+step('held, the bar comes up, the door swings open, and the scene goes on to its end');
 
 assert.deepEqual(errors, [], 'no errors on the page');
 step('no errors on the page');

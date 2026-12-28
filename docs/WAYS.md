@@ -52,7 +52,7 @@ There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's
 **In a heist** they are asked for with the recipe's `ownWays`, on each of Dog's ways, and one wall in a castle is broken: the first that a way of hers would go by, and never one that Mouse crawls inside.
 
 - **It becomes a doorway** (`src/floorplan/walledUp.ts`): one more of the plan's `openings`, which `plan.walledUp` names. The castle is dressed for it like for any other, so no picture, blind door or furniture is in the way, but no door is hung in it. The ways are answered again, and Dog's way by it is then simply walked.
-- **Her ram shuts it** with loose stones from the heist's start (`placeAtWall`, `src/heist/walledUp.ts`; [RAM.md](RAM.md)), and once she is through it is a way for everybody.
+- **Her ram shuts it** with loose stones from the heist's start (`placeAtWall`, `src/heist/walledUp.ts`; [RAM.md](RAM.md)), and once she is through it is a way for everybody. The first of the others whose way goes through it after her is told so as where she is sent to open one (`withBroken`, `links.ts`): on the plan, *Dog breaks through a wall, so that Mouse can come through*, and there, *Dog has been here*.
 - **Until then nobody is sent through it:** the plan's ways before hers go round (`setWalled`, `src/heist/fromAnswer.ts`), and so do the directions after a wrong turn (`roundShut`), as past anything that another's minigame shuts. No guard walks through it at all.
 - **If her ram finds no place there,** or in *Only walk*, it is an open doorway from the start.
 
