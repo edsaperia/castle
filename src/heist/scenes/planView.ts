@@ -14,7 +14,7 @@ import { createOfferButtons, type Asks } from './offerButtons';
 import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, ropeTight } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
 import { marksShown, partOf, type OnSheet, type Progress } from './progress';
-import { sketched, wandering, type Piece } from './sketch';
+import { goneOver, PRESSED, sketched, thickAt, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
 import { INKS } from './words';
 import above from './pictures/above.webp';
@@ -52,7 +52,6 @@ const LAID = 1000;
 const DEEPER = 0.4;
 /** Pencil on blue: white for the castle, by how hard it is pressed. */
 const LINE = '#dbe9f5';
-const PRESSED = [0.58, 0.76, 0.95] as const;
 const GOLD = '#ffd98a';
 /** A press so near to a way or its words is on it, unless it is as near to the other by no more than this, in pixels. */
 const [THUMB, PLAIN] = [24, 14];
@@ -222,7 +221,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
   }
   /** Walls, by how hard the pencil is pressed. */
   function pencil(at: At, all: readonly Piece[], width: number) {
-    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * (0.85 + 0.12 * press), alpha));
+    PRESSED.forEach((alpha, press) => stroke(at, all.filter((one) => one.press === press).map(({ points }) => points), LINE, width * thickAt(press), alpha));
   }
 
   /** Everything on the sheet, but for what stands on it. */
@@ -241,7 +240,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       // Coloured pencil: dark under it, so that ways that cross are told apart, and gone over twice.
       stroke(at, part, '#142a4a', thick * 2.8, isLast ? 0.5 : 0.3);
       stroke(at, part, INKS[who], thick * (isLast ? 1.7 : 1.2), isLast ? 0.95 : 0.6);
-      stroke(at, [part[0].map(([u, v], k): OnSheet => [u + 0.07 * Math.sin(k * 2.3), v + 0.07 * Math.cos(k * 1.7)])], INKS[who], thick * 0.7, isLast ? 0.6 : 0.35);
+      stroke(at, [goneOver(part[0])], INKS[who], thick * 0.7, isLast ? 0.6 : 0.35);
       const end = at(ways[i].at(-1)!);
       const done = isLast ? tick : 1;
       if (!end || done <= 0) return;

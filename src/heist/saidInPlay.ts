@@ -33,8 +33,8 @@ export interface SaidTools {
 export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGameToCome, isToGoUp, waysFor, linksNow, ending }: SaidTools) {
   /** Where the star clock is, as it was first told on the landing: it stays so, however she turns. */
   let saidAtClock: string | undefined;
-  /** The first line, told before they set out: it stays so while they look round, and as they go. */
-  let waiting: { of: Plan; state: Guiding } | undefined;
+  /** The first line, told before they set out: it stays so while they look round, and as they go. It is of the way, and not of the plan, which is a new one as its minigames are placed. */
+  let waiting: { of: Plan['beats'][number]['route']; state: Guiding } | undefined;
   function read({ words, at, mood }: Guiding, seconds: number): string {
     // The whole of it, moving or not: it flickered between a short one and a long one as two players turned (#477). But on a
     // stair one line for each floor, for there it would change with every turn of the steps.
@@ -68,11 +68,11 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
-      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === heist.plan ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === beat.route ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
       if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
       else {
         setting = told.state;
-        waiting = { of: heist.plan, state: setting };
+        waiting = { of: beat.route, state: setting };
       }
       if (heist.guiding?.room && heist.guiding.from.as === 'in') heist.cameIn = { room: heist.guiding.room, from: heist.guiding.from };
       // A beat's place reached ends a walk at once: its own cue is the beat's.
@@ -98,7 +98,7 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
     const words = heist.guiding && (near ?? after(read(heist.guiding, seconds)));
     const shown = setting ?? (heist.clock.state === 'running' ? heist.guiding : undefined);
     if (shown) heist.toSay = guided(shown, near ?? after(shown.words), player.y);
-    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
+    hud.show(heist.plan, heist.clock, (setting && { words: setting.words, mood: setting.mood }) ?? (heist.guiding && { words: words!, mood: heist.guiding.mood, ticked: heist.guiding.ticked?.words, arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, isThere: heist.clock.state === 'running' && heist.here === heist.plan.beats[heist.clock.beat].where.room }), before, ending());
   }
 
   return { tell };

@@ -1,8 +1,10 @@
 // Foxhall's vault (#407): where one of the family sleeps at a table against its wall, with the crown on a crooked hook behind
 // him. It is chosen from the plan alone, before the room is furnished, so that the floor there is kept clear for him, and for
-// a fox behind him. Plain data; the steady paw (`src/minigames/paw/`) plays there.
+// a fox behind him. Plain data, and whether the steady paw (`src/minigames/paw/`) is just then played there, which draws the
+// hook and the crown itself meanwhile.
 import { direction, distance, leftOf } from '../architecture/plan';
 import type { Point } from '../grid/grid';
+import { ACROSS, OUT, TABLE } from '../minigames/paw/measures';
 import { metres } from '../scale';
 import { away, type Footprint } from './footprint';
 import { FLOOR, HALF_WALL } from './measures';
@@ -53,6 +55,19 @@ function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(ax + dx * t - x, ay + dy * t - y);
 }
+
+/** A place by it: so far out from the wall, and so far to the right of whoever stands behind him. */
+export const byHook = ({ at: [x, y], out: [ox, oy] }: Pick<CrownHook, 'at' | 'out'>, far: number, right = 0): Point => [x + ox * far - oy * right, y + oy * far + ox * right];
+/** Under the crown, on the floor, as it hangs in the hook's first dip; and how high its foot is. */
+export const crownPlace = (own: CrownHook): Point => byHook(own, OUT.hook, ACROSS.from + metres(0.04));
+export const CROWN_UP = metres(0.54);
+/** What he sits at, with its stool, as the furniture has it: so wide, deep and high. */
+export const COUSINS_TABLE = { wide: TABLE, deep: metres(1), high: metres(0.96) } as const;
+
+let played: object | undefined;
+/** The crown is being played for in this castle: until it is not, its own hook and crown are not to be seen. */
+export const setCrownPlayed = (dressed: object, isPlayed: boolean): void => { if (isPlayed) played = dressed; else if (played === dressed) played = undefined; };
+export const isCrownPlayed = (dressed: object): boolean => played === dressed;
 
 /** The floor that is his and Fox's. */
 export const keptFor = ({ at: [x, y], out }: CrownHook): Footprint => ({ at: [x + (out[0] * CLEAR.out) / 2, y + (out[1] * CLEAR.out) / 2], run: out, long: CLEAR.out / 2, wide: CLEAR.side });

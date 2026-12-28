@@ -6,7 +6,7 @@ import { isRoom } from '../src/castle/storeys';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { dogsWorkIn, DOG_MOVES } from '../src/heist/dogsWork';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/cellsOnPage';
+import { BESIDE, cellFloorOf, cellPushing, type CellFloor } from '../src/minigames/push/cellsOnPage';
 import type { CellRun } from '../src/minigames/push/cellRun';
 import { roomInPicture } from '../src/minigames/push/place';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -43,17 +43,19 @@ type Pushed = NonNullable<ReturnType<typeof pushOf>>;
 // Bearbridge's castles, with crossings, each planned and its push laid once for all the describes below, which each look
 // among them for the first that have what they are about: planned again for each, the file took over two minutes.
 // Each push is laid only when a search asks for it, and then once: most castles are passed over by their plan alone.
-const firstOf = sharedFirstCastles({ id: 'bearbridge', wish: { crossings: 1 }, among: 40 }, (planned) => {
+// Where Bearbridge's heist ends in its vault (#407) the first two of these cases are found in other castles.
+const castlesOf = (id: string) => sharedFirstCastles({ id, wish: { crossings: 1 }, among: 40 }, (planned) => {
   let pushed: Pushed | undefined | null = null;
   return { planned, pushed: () => (pushed === null ? (pushed = pushOf(planned)) : pushed) };
 });
+const firstOf = castlesOf('bearbridge');
 
-// Dog's push on a crossing laid out for it (#227, #312), in the first of Bearbridge's castles that have one. Without the
+// Dog's push on a crossing laid out for it (#227, #312), in the first of Owlscar's castles that have one. Without the
 // rule that they meet anywhere in a wide one (#350), where Dog's way ends at one end and the other's goes through the far
 // one, the first forty have it only once.
 describe('Dog’s push on a crossing', () => {
   let found: readonly NonNullable<ReturnType<typeof pushOnCrossing>>[];
-  firstOf({ what: 'Dog’s push on their crossing, with the plate off every way', least: 2, among: 40, has: (made) => { const own = pushOnCrossing(made); return own?.isAside ? own : undefined; } }, (all) => { found = all; });
+  castlesOf('owlscar')({ what: 'Dog’s push on their crossing, with the plate off every way', least: 2, among: 40, has: (made) => { const own = pushOnCrossing(made); return own?.isAside ? own : undefined; } }, (all) => { found = all; });
 
   it('lays its board on the crossing’s squares with nothing on them', () => {
     for (const { crossing, work, inCrossing } of found) {
@@ -81,7 +83,7 @@ function farInto(heist: ReturnType<typeof planFromAnswer> & object, graph: Retur
 // Taking the crossing first, as was done, no castle has it.
 describe('Dog’s push nearer than her crossing', () => {
   let found: readonly { far: number; crossingFar: number }[];
-  firstOf({ what: 'Dog’s push off her crossing, nearer the start of its scene', least: 1, among: 20, has: (made) => {
+  castlesOf('goosemere')({ what: 'Dog’s push off her crossing, nearer the start of its scene', least: 1, among: 20, has: (made) => {
     const own = made.pushed();
     const crossing = own?.told.plan.places?.find(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund');
     if (!own || !crossing) return undefined;
@@ -118,7 +120,11 @@ describe('the floor round Dog’s board', () => {
       const on = new Set(work.board.cells.map(({ id }) => id));
       const rooms = new Set(work.board.cells.flatMap(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) ? [room.id] : []; }));
       const isInRooms = (id: string) => { const room = storeys.at(work.floor, id); return isRoom(room) && rooms.has(room.id); };
-      const off = [...storeys.cells.values()].filter(({ id }) => !on.has(id) && isInRooms(id));
+      // As far as the picture is dark: a wall-walk goes on beyond that.
+      const { cells } = work.board;
+      const [mx, mz] = [cells.reduce((sum, { x }) => sum + x, 0) / cells.length, cells.reduce((sum, { z }) => sum + z, 0) / cells.length];
+      const off = [...storeys.cells.values()].filter(({ id, centre: [x, y] }) => !on.has(id) && isInRooms(id) && Math.hypot(x - mx, -y - mz) < BESIDE);
+      expect(off.length).toBeGreaterThan(0);
       const corners = new Set(beside.map((rim) => rim.map(([x, z]) => `${x.toFixed(3)} ${z.toFixed(3)}`).join()));
       for (const { sides } of off) expect(corners.has(sides.map(({ from: [x, y] }) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join())).toBe(true);
     }

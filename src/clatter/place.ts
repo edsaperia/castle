@@ -4,6 +4,7 @@
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Storeys } from '../castle/storeys';
 import { heightOf as heightOfFloor, type NavGraph } from '../guards/navigation';
+import { isInStone } from '../houses';
 import { FOLLOW } from '../player/followCamera';
 import type { Level } from '../player/level';
 import { BODY_RADIUS, EYE_HEIGHT } from '../player/measures';
@@ -196,7 +197,9 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           .some(([dx, dy]) => { const cell = storeys.cellAt(x + dx, y + dy); return keepOffCells.some((one) => one.cell === cell && Math.abs(one.height - height) < 1); });
         /** Puts one there, on the side that is asked for if one is: the nearest to where corners are cut of the places that will do. */
         const put = (beside?: Vec): Vec | undefined => {
-          const kind = kinds[Math.floor(rng() * kinds.length)];
+          const rolled = kinds[Math.floor(rng() * kinds.length)];
+          // A house's statues are of its own animal.
+          const kind = rolled === 'statue' && isInStone(storeys.plan.recipe.house) ? 'beast' : rolled;
           const { radius, height } = FALLS[kind];
           const off = free + BODY_RADIUS + radius;
           const spin = rng() * 2 * Math.PI;
@@ -215,7 +218,7 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
           // On the paving of a court, which is a finger's breadth over the ground.
           const spot = { x: best.x, y: OUTSIDE_ROOMS.has(room.kind) ? level.surfaceBelow(best.x, -best.y, floor + 0.05, floor - 0.1) ?? floor : floor, z: -best.y };
           // Armour and statues look at whoever comes by.
-          placed.push({ kind, at: spot, turn: kind === 'armour' || kind === 'statue' ? -Math.atan2(on.x - best.x, on.y - best.y) : rng() * 6, room: on.room, ...(OUTSIDE_ROOMS.has(room.kind) && { isOutside: true }) });
+          placed.push({ kind, at: spot, turn: kind === 'armour' || rolled === 'statue' ? -Math.atan2(on.x - best.x, on.y - best.y) : rng() * 6, room: on.room, ...(OUTSIDE_ROOMS.has(room.kind) && { isOutside: true }) });
           return spot;
         };
 

@@ -247,7 +247,6 @@ body.minigame-walks #minigame-now {
 /* One button, and a large one. What else is on the page keeps out of the way. */
 body.minigame:not(.minigame-walks) #crouch,
 body.minigame-bare #jump,
-body.minigame-done #jump,
 body.minigame:not(.minigame-walks) #look-hint,
 body.minigame #play-buttons,
 body.minigame #crosshair,
@@ -268,10 +267,18 @@ body.minigame-ready #jump {
   border-color: #fff6dc;
 }
 
-/* Played with fingers on the picture: no stick and no button; nor once it is done, when there is nothing left to do (#466). */
+/* Played with fingers on the picture: no stick and no button. */
 body.minigame-by-touch #jump,
 body.minigame-by-touch #move-stick,
-body.minigame-done #move-stick {
+body.minigame-all-button #move-stick {
+  display: none;
+}
+
+/* It only plays, and asks for nothing: nothing to press, until there is something to do again (onlyPlays.ts). */
+body.minigame-plays #move-stick,
+body.minigame-plays #look-hint,
+body.minigame-plays #crouch,
+body.minigame-plays #jump {
   display: none;
 }
 

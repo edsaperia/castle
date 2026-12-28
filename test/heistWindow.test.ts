@@ -9,6 +9,7 @@ import { settle } from '../src/castle/wish';
 import { castleNamed } from '../src/campaign/castles';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
+import { isGathered } from '../src/heist/goingOn';
 import { planFromAnswer, startsOf } from '../src/heist/fromAnswer';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../src/heist/openingClimb';
 import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from '../src/heist/batRope';
@@ -62,9 +63,11 @@ describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes'
     const inside = opener.route.path.at(-1)!;
     expect(graph.room[inside]).toBe(window.room);
     expect(opener.route.length).toBeLessThanOrEqual(LINK_WINDOW.farthest);
-    // From where their last beat left them, or where they came in.
+    // From where their last beat left them, or where they came in; and never as a round's first scene, which would go on from
+    // where the crew gathered instead (#498: Dog went from where she began, at the first of Bat's round).
     const last = linked.beats.slice(0, window.by).filter(({ who }) => who === opener.who).at(-1);
     expect(opener.route.path[0]).toBe(last ? last.route.path.at(-1) : linked.starts!.find(({ who }) => who === opener.who)!.node);
+    expect(isGathered(linked, window.by)).toBe(false);
     // Through no door that is still shut then.
     for (const door of linked.doors ?? []) {
       if (door.by < window.by) continue;

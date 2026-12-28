@@ -53,9 +53,12 @@ export function createLeaving(heist: HeistNow, { minigames, tried, scramble, hel
     // Each way named by where it goes, for the two may start through the same door.
     const outBy = outByWords(way!);
     const place = heist.names?.get(next.where.room);
-    const [now, further, inHand] = [held(), nextRoundThings(heist.plan, done), takenOn(heist.countdown.left, keptNow())];
+    const [now, inHand] = [held(), takenOn(heist.countdown.left, keptNow())];
+    // Of a set, some may be ours already.
+    const further = notHeld(nextRoundThings(heist.plan, done), now);
+    const { set } = heist.plan;
     const vault = vaultNext(heist.plan, done);
-    const view = { title: vault ? TO_THE_VAULT : DEEPER, held: offerHeld(now, sprung()), next: offerNext(further), time: inHandWords(inHand) };
+    const view = { title: vault ? TO_THE_VAULT : DEEPER, held: offerHeld(now, sprung(), set && { kind: set.kind, all: set.pieces.length }), next: offerNext(further), time: inHandWords(inHand) };
     return { words: offerWords(now, further, inHand, sprung(), vault && (vault.item ? [vault.item.kind] : [])), view, out, outBy, deeper, deeperTo: place ? called(place) : 'the next room' };
   }
 

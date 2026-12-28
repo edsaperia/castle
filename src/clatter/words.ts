@@ -8,7 +8,7 @@ import type { FallKind } from './kinds';
 export interface Broken { readonly who: string; readonly kind: FallKind }
 
 const CALLED: Readonly<Record<FallKind, readonly [one: string, more: string]>> = {
-  vase: ['a vase', 'vases'], armour: ['a suit of armour', 'suits of armour'], candlestick: ['a tall candlestick', 'tall candlesticks'], pans: ['a stack of pans', 'stacks of pans'], flowers: ['a pot of flowers', 'pots of flowers'], statue: ['a statue', 'statues'],
+  vase: ['a vase', 'vases'], armour: ['a suit of armour', 'suits of armour'], candlestick: ['a tall candlestick', 'tall candlesticks'], pans: ['a stack of pans', 'stacks of pans'], flowers: ['a pot of flowers', 'pots of flowers'], statue: ['a statue', 'statues'], beast: ['a statue', 'statues'],
 };
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 

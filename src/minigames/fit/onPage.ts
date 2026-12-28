@@ -3,6 +3,7 @@
 import { castIn } from '../../play/bolts';
 import { roomBehind } from '../cameras';
 import type { OpenCastle } from '../../castle/createCastle';
+import { putLantern } from '../../castle/doorLantern';
 import type { Level } from '../../player/level';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
@@ -10,6 +11,7 @@ import type { Minigame, Playing, Seen } from '../minigame';
 import { layPuzzle, type Puzzle } from './cut';
 import { startFit, type FitRun } from './fit';
 import { AT_WORK, EYE, FACE, HAND, LOOKS } from './measures';
+import { greatLock, type LaidLock } from './greatDoor';
 import { doorFor, lockPlace, type LockedDoor } from './place';
 import { createFitEars } from './sounds';
 import { createFitView, type FitView } from './view';
@@ -88,11 +90,11 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
     },
     camera,
     get says() {
-      const now = waited < comesIn ? undefined : saysNow(run, locked.cell !== undefined);
+      const now = waited < comesIn ? undefined : saysNow(run, locked.cell !== undefined, locked.opens);
       const left = puzzle.pieces.length - run.homes;
       return { task: TASK, left: left === 0 ? 'full' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
-    intro: INTRO,
+    intro: locked.intro ?? INTRO,
     button: 'Take',
     meter: undefined,
     meterName: '',
@@ -101,10 +103,12 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
     another: 'Another lock',
     counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one found its own place', 'found their own places'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, puzzle.pieces.length); },
+    get verdict() { return run.result && resultWords(run.result, puzzle.pieces.length, locked.opens !== undefined); },
     ends: stand,
     ...(locked.way && { shuts: locked.way }),
     others: [],
+    // Not on the lock itself, close to.
+    get shines() { return locked.isLit === undefined || isClose ? undefined : { x: mix(stand.x, far.x, 0.6), y: stand.y + metres(1.1), z: mix(stand.z, far.z, 0.6), strength: locked.isLit }; },
     heard: ears,
     draw(stage, seconds) { (view ??= createFitView(stage, run, locked)).draw(run, seconds, isClose); },
     dispose() {
@@ -121,11 +125,19 @@ export function fitIn(castle: Pick<OpenCastle, 'dressed' | 'level' | 'dungeon'>,
   return locked && { locked, puzzle: layPuzzle(round, seed) };
 }
 
+function began({ dressed, level }: Pick<OpenCastle, 'dressed' | 'level'>, { locked, puzzle, isByLantern }: LaidLock) {
+  if (isByLantern) putLantern(dressed, true);
+  return fitting(locked, puzzle, level);
+}
+
 export const fit: Minigame = {
   name: 'fit',
   label: 'The lock',
   begin(castle, round, seed, room) {
-    const own = fitIn(castle, round, seed, room);
-    return own && fitting(own.locked, own.puzzle, castle.level);
+    // Where the castle's vault is the family's, it is that one's, unless another room is asked for.
+    const great = greatLock(castle, round, seed);
+    const own = great && (room === undefined || room === great.locked.before) ? great : fitIn(castle, round, seed, room);
+    return own && began(castle, own);
   },
+  beginLaid: (castle, laid) => began(castle, laid as LaidLock),
 };

@@ -70,7 +70,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       // A dinner sent up for the one who waits for it (dinner.ts).
       ...CREW_NAMES.map((other) => dinnerDoes(who, other)),
       ...(who === 'mouse' ? CREW_NAMES.filter((other) => other !== 'mouse').map(ridesDoes) : []),
-      ...(who === 'dachshund' ? [STOPS_THE_MILL] : []),
+      ...(who === 'dachshund' ? [STOPS_THE_MILL, HAULS_IT_OPEN] : []),
+      ...(who === 'mouse' ? [PICKS_THE_VAULT] : []),
       // The water turned off under the guard who looks after a fountain (fountain.ts).
       ...(who === 'mouse' ? CREW_NAMES.map((other) => waterDoes(other)) : []),
     ];
@@ -81,13 +82,17 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
   });
 }
 
+/** At the door of the family's vault, one after another (allFour.ts). */
+export const [PICKS_THE_VAULT, HAULS_IT_OPEN] = ['picks the lock of the vault', 'hauls the vault open'] as const;
 /** Dog's, in a castle whose vault is behind the mill's water. */
 export const STOPS_THE_MILL = 'stops the mill, for the river stands before the vault';
 
 const isPrize = ({ item }: Beat) => item !== undefined && isGreatPrize(item.kind);
 
+/** At one door, one after another, within the hour. */
+const IN_TURN: ReadonlySet<string> = new Set(['lock', 'haul']);
 /** Whether a beat begins no later than the one before it, by the plan's own hours. Its targets would not do: a minigame on the way makes one longer, and nothing begins sooner for that. */
-export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour;
+export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i > 0 && plan.beats[i].hour <= plan.beats[i - 1].hour && !IN_TURN.has(plan.beats[i].kind);
 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
@@ -126,6 +131,8 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : dark ? darkDoes(dark.for)
     : shifted ? shiftDoes(shifted.for)
     : lift ? liftDoes(lift.for)
+    : beat.kind === 'lock' ? PICKS_THE_VAULT
+    : beat.kind === 'haul' ? HAULS_IT_OPEN
     // Before what she takes from the mill's chest, for without a word of why nobody knows what the mill is to them.
     : beat.game?.name === 'sluice' && (beat.game.laid as LaidSluice | undefined)?.isBeforeVault && !isPrize(beat) ? STOPS_THE_MILL
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)

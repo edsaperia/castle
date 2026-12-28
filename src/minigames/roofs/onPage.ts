@@ -1,5 +1,6 @@
 // Bat's kit as the page plays it (`?bat`): set down on a roof of the castle, to go where he likes. No task and no clock.
 import type { OpenCastle } from '../../castle/createCastle';
+import type { Doing } from '../../crew/acts';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { add, sub, unit } from '../../play/vec';
@@ -19,6 +20,8 @@ import { buttonOf, INTRO, saysNow, taskNow } from './words';
 const HOLD = metres(1.78);
 /** So far under where he began, he may be put back there: it is a long climb. */
 const LOW = metres(6);
+/** The paw goes out after the hook for so long, before both have hold of the rope. */
+const THROWS = 0.45;
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -85,6 +88,12 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
     const spot = blocked ? place : on;
     return (eye = { ...spot, yaw, pitch });
   }
+  /** What his paws do with a rope across: one points where it is to go, and whirls the hook; and both have hold of it once it is thrown. */
+  function stringing(): Doing {
+    if (kit.doing === 'aims across') return { aim: { yaw: kit.yaw, pitch: 0.12 }, feels: 'sly' };
+    if (kit.doing === 'throws across' && kit.time - kit.since < THROWS) return { threw: kit.time - kit.since < 0.1, feels: 'sly' };
+    return { isCarrying: true, feels: kit.next === 'pull' ? 'straining' : 'sly' };
+  }
   function doingNow(): Body {
     const { at, velocity: v, yaw: faces, doing, out, rope, lean, slope } = kit;
     const place = { ...at, yaw: faces };
@@ -97,7 +106,7 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(),
       return { ...place, y: at.y + KIT.chest - HOLD + metres(0.5), standing: false, vy: 0, doing: { hold: { on: 'rope', up: [up.x, up.y, up.z], isPulled: false }, feels: 'delighted' } };
     }
     if (doing === 'glides') return { ...place, standing: false, vy: -1, doing: { flies: { left: lean, up: slope * 0.8 }, play: 'glide', banks: clamp(lean / KIT.glide.leans, -1, 1), feels: 'delighted' } };
-    if (kit.next === 'throw' || kit.next === 'pull') return { ...place, standing: true, vy: 0, doing: { feels: kit.next === 'pull' ? 'straining' : 'sly' } };
+    if (kit.next === 'throw' || kit.next === 'pull') return { ...place, standing: true, vy: 0, doing: stringing() };
     return { ...place, standing: false, vy: v.y, doing: { feels: 'delighted' } };
   }
 

@@ -4,6 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spiralSteps } from '../src/architecture/stairs';
 import { castleNamed } from '../src/campaign/castles';
+import type { Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { landingOf, stepBefore } from '../src/castle/stairs';
 import { settle } from '../src/castle/wish';
@@ -17,10 +18,10 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
   /** What each wall of each turn has, by `room floor side`: a window, an opening or a niche. */
   let has: Map<string, 'window' | 'opening' | 'niche'>;
   // Whose castle it is, as the page tells it, for its livery.
-  planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (planned) => {
-    nameHouse(planned.plan.seed, 'swank');
-    dressed = dressCastle(planned.plan);
-  });
+  // The house by the seed that it was planned with in the end; and dressed in a hook of its own, in that house's livery.
+  let planned: Planned;
+  planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (own) => { planned = own; });
+  beforeAll(() => { nameHouse(planned.plan.seed, 'swank'); dressed = dressCastle(planned.plan); });
   beforeAll(() => {
     const stairs = new Set(dressed.plan.rooms.filter(({ kind }) => kind === 'stairTower').map(({ id }) => id));
     has = new Map([

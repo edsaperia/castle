@@ -5,7 +5,7 @@ import { frameOf } from './halfWall';
 import { FLOOR, HALF_WALL } from './measures';
 import type { CastleWindow, DressedCastle } from './dressCastle';
 import { sideOf, type Side as LandingSide } from '../lighting/pools';
-import { shaftThrough, type WindowPane } from '../lighting/shaft';
+import { rightOf, shaftThrough, type DirectLight, type WindowPane } from '../lighting/shaft';
 import { createWindowLights, type WindowLights } from '../lighting/windowLights';
 import { CURTAINS } from '../props/curtains';
 import { metres } from '../scale';
@@ -29,6 +29,21 @@ export function paneOf({ cell, side, foot, top, width }: CastleWindow, storeys: 
   const { at, length } = frameOf(from, to, 0);
   const [[x, y], [ix, iy]] = [at(length / 2, 0, 0), at(length / 2, 1, 0)];
   return { foot: { x, y, z: foot }, inward: { x: ix - x, y: iy - y }, width, height: top - foot, reveal: HALF_WALL };
+}
+
+/** How far aside, to the right as seen from the room, light goes as it crosses so much of a window's wall; and how far down. Nothing if it is not on that side. */
+export function slantIn(pane: WindowPane, { x, y, z }: { x: number; y: number; z: number }, deep: number): { aside: number; down: number } | undefined {
+  const [inwards, right] = [-(x * pane.inward.x + y * pane.inward.y), rightOf(pane)];
+  return inwards > 1e-3 && z > 0 ? { aside: (-(x * right.x + y * right.y) * deep) / inwards, down: (z * deep) / inwards } : undefined;
+}
+
+/** All that the light has of a window whose curtains are drawn: the line between them, at the wall's inner face where they hang. None if what comes to the middle there has not come in by the window. */
+export function betweenCurtains(window: CastleWindow, storeys: Storeys, { direction }: Pick<DirectLight, 'direction'>): WindowPane | undefined {
+  const pane = paneOf(window, storeys);
+  const slant = slantIn(pane, direction, 2 * HALF_WALL);
+  if (!slant || Math.abs(slant.aside) >= pane.width / 2 || slant.down >= pane.height) return undefined;
+  const { foot, inward } = pane;
+  return { ...pane, foot: { x: foot.x + inward.x * HALF_WALL, y: foot.y + inward.y * HALF_WALL, z: foot.z }, width: metres(CURTAINS.gap), height: pane.height - slant.down, reveal: 0 };
 }
 
 /**
@@ -93,11 +108,10 @@ export interface Shafts {
 export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pictureOf: (tile: number) => THREE.DataTexture, most: number): Shafts {
   const object = new THREE.Group();
   object.name = 'Light shafts';
-  // An open window has no picture for the light to bring in.
-  // None through a spiral stair's clear windows: the sky's own light shows on the steps before them (`daylight` in dressCastle.ts).
-  const lit = windows.filter(({ isOpen, isClear }) => !isOpen && !isClear).flatMap((window) => {
-    // Only a line of it, where the curtains are drawn.
-    const pane = { ...paneOf(window, storeys), ...(window.isCurtained && { width: metres(CURTAINS.gap) }) };
+  // An open window has no picture for the light to bring in, and between drawn curtains it is a line (sleepersInTheSun.ts).
+  // None through a spiral stair's clear windows either: the sky's own light shows on the steps before them (`daylight` in dressCastle.ts).
+  const lit = windows.filter(({ isOpen, isCurtained, isClear }) => !isOpen && !isCurtained && !isClear).flatMap((window) => {
+    const pane = paneOf(window, storeys);
     const shaft = shaftThrough(pane, sky.direct);
     return shaft ? [{ window, pane, shaft, middle: new THREE.Vector3(pane.foot.x, pane.foot.z + pane.height / 2, -pane.foot.y) }] : [];
   });

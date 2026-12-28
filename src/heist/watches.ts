@@ -1,6 +1,7 @@
 // The scenes past the guards in a heist's plan (docs/HEIST.md, *Minigames*): at most one in each round, in a room that one
 // of its beats goes through, and never in the first beat. Whoever's beat it is gets past them on their own way, which the
 // guards' rounds cross. Only where a way past has been found, and never where there is another minigame.
+import { placeMillStop } from './millStop';
 import { placeOwnWays } from './ownWays';
 import { placeAtWall } from './walledUp';
 import type { DressedCastle } from '../castle/dressCastle';
@@ -16,7 +17,7 @@ import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
 import { placeBetween } from './between';
 import { withLedges, withRopeWalk, withWindowRope } from './games/balance';
-import { placeGames, placeRough, type RoughAsked } from './games';
+import { placeGames, placeInstead, placeRough, type RoughAsked } from './games';
 import { HEIST_GAMES } from './games/list';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
@@ -57,7 +58,8 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
   // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
-  const bare = withClockwork(yield* placeAtWall(yield* placeOwnWays(withRopeWalk(withWindowRope(withLedges(plan, dressed, level, graph), dressed, level, graph), dressed, graph), dressed, level, names, graph), dressed, level, names, graph), dressed, level, names);
+  // And where a vault is behind the mill's water, Dog is at the mill before anything else is asked of her there.
+  const bare = yield* placeMillStop(withClockwork(yield* placeAtWall(yield* placeOwnWays(withRopeWalk(withWindowRope(withLedges(plan, dressed, level, graph), dressed, level, graph), dressed, graph), dressed, level, names, graph), dressed, level, names, graph), dressed, level, names), dressed, level, names);
   // The castle's own story first: the guard who waits for his dinner, or the one who looks after the fountain.
   const hungry = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
   const waiting = yield* placeFountain(hungry, dressed, level, names, graph);
@@ -72,7 +74,9 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   yield;
   // The pipes are one of the rough ones, and stay where the story has them.
   const own: Plan = { ...bare, beats: bare.beats.map((beat, i) => (settled.beats[i].game?.name === 'pipes' ? { ...beat, game: settled.beats[i].game } : beat)) };
-  const played = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
+  const tried = isShort && !rough?.wants ? settled : yield* placeRough(settled, own, dressed, level, names, { ...rough, graph });
+  yield;
+  const played = isShort ? tried : yield* placeInstead(tried, dressed, level, names, { ...rough, graph });
   yield;
   // The guard on a stairwell's landing is besides all those.
   return yield* placeStairGuards(played, dressed, level, graph);

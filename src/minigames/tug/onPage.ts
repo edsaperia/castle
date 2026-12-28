@@ -25,7 +25,7 @@ const COMES_FROM = metres(0.6);
 const AFTER = 1.9;
 const WALKS = 0.95;
 const BEHIND = { back: metres(1.9), high: metres(1.65), pitch: -0.3 } as const;
-/** The chain is so high over the floor, in her teeth and in his paw; and so far before each of them. */
+/** The chain is so high over the floor, in her paws and in his; and so far before each of them. Drawn, hers is where her paws are. */
 const HELD = { hers: metres(0.6), his: metres(1.05), before: metres(0.42) } as const;
 /** The portcullis is so far up with him so far over that he loses his temper, as a share of its way; the last of it is his own doing. */
 const UP = 0.62;
@@ -85,8 +85,8 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
       const isDragged = phase === 'pulls' && dug === undefined;
       return {
         ...spot(), standing: true, vy: 0,
-        doing: flungAt !== undefined ? { feels: 'delighted' as const, ...(isOut() ? { play: time - flungAt < AFTER + WALKS ? 'run' : 'proud' } : { play: 'sit' }) }
-          : isDown ? { feels: 'afraid' as const, play: 'sit' }
+        doing: flungAt !== undefined ? { feels: 'delighted' as const, ...(isOut() ? { play: time - flungAt < AFTER + WALKS ? 'run' : 'proud' } : { play: 'sit', seat: 0 }) }
+          : isDown ? { feels: 'afraid' as const, play: 'sit', seat: 0 }
           : { feels: isDragged ? 'afraid' as const : 'straining' as const, play: 'pull' },
       };
     },
@@ -130,9 +130,10 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
       }];
     },
     heard: ears,
-    draw(stage) {
+    draw(stage, _seconds, paws) {
       if (standing) standing.isPlayed = true;
-      (standing?.view ?? (view ??= createTugView(stage, place))).draw(run, spots());
+      const now = spots();
+      (standing?.view ?? (view ??= createTugView(stage, place))).draw(run, now.hers ? { ...now, hers: paws } : now);
     },
     dispose() {
       if (standing) standing.isPlayed = false;
