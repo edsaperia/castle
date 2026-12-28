@@ -22,6 +22,7 @@ export type EffectName =
   | 'armour clinks' | 'armour lands' | 'vase chinks' | 'vase breaks' | 'lid rings'
   | 'guard mutters' | 'guard shouts' | 'guard grumbles' | 'guard groans' | 'bonk' | 'guard snores' | 'thunder'
   | HouseSound
+  | 'horn calls'
   | 'blackbird' | 'sparrows' | 'rook' | 'owl' | 'owl calls';
 export type LoopName = 'fire' | 'torch' | 'wind' | 'rain' | 'river' | 'lapping' | 'sea' | 'fountain' | 'millstones';
 
@@ -38,6 +39,7 @@ export const VERSIONS: Readonly<Record<EffectName, number>> = {
   'armour clinks': 3, 'armour lands': 4, 'vase chinks': 2, 'vase breaks': 2, 'lid rings': 2,
   'guard mutters': 4, 'guard shouts': 3, 'guard grumbles': 3, 'guard groans': 2, bonk: 2, 'guard snores': 3, thunder: 2,
   ...mapped(({ versions }) => versions),
+  'horn calls': 2,
   blackbird: 4, sparrows: 3, rook: 2, owl: 2, 'owl calls': 1,
 };
 /** The sampling rate they are made at: enough for all they have. */
@@ -49,17 +51,18 @@ export const LOOPS: Readonly<Record<LoopName, { readonly seconds: number; readon
   millstones: { seconds: 14, rate: 8000 },
 };
 /** Those with nothing high in them are made at a lower rate, for a phone's memory. */
-const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, 'guard snores': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, owl: 12000 };
+const LOWER: Readonly<Partial<Record<EffectName, number>>> = { 'who is there': 12000, 'guard mutters': 12000, 'guard shouts': 12000, 'guard grumbles': 12000, 'guard groans': 12000, 'guard snores': 12000, thunder: 8000, 'heart beats': 8000, 'bell rings': 12000, 'horn calls': 12000, owl: 12000 };
 export const rateOf = (name: EffectName): number => (isHouseSound(name) ? HOUSE_SOUNDS[name].rate : LOWER[name]) ?? EFFECT_RATE;
 
 /** Which are made only when there is something to make them: most players never have a guard or a minigame near. */
-export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter' | 'machines';
-const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter' | 'machines', readonly EffectName[]>> = {
+export type EffectGroup = 'always' | 'minigames' | 'guards' | `guards of ${HouseName}` | 'storm' | 'clatter' | 'machines' | 'hunt';
+const GROUPED: Readonly<Record<'minigames' | 'guards' | 'storm' | 'clatter' | 'machines' | 'hunt', readonly EffectName[]>> = {
   minigames: ['paws catch', 'clean spring', 'leap', 'paws scrabble', 'leaves', 'ivy tears', 'stone breaks', 'stone lands', 'rope falls', 'breath in', 'breath out', 'gasps', 'heart beats', 'glass breaks', 'flame goes out', 'rope is cut', 'sack lands'],
   // A clock's tick is a catch that falls to, as a crossbow's is; a chain is armour, and a bridge a sack and a stone, played low. Minigames have them too.
   machines: ['bow is ready', 'bell rings', 'armour clinks', 'armour lands', 'lid rings', 'sack lands', 'stone lands'],
   guards: ['who is there', 'guard mutters', 'guard shouts', 'guard grumbles', 'guard groans', 'bonk', 'guard snores'],
   storm: ['thunder'],
+  hunt: ['horn calls'],
   clatter: ['armour clinks', 'armour lands', 'vase chinks', 'vase breaks', 'lid rings'],
 };
 export const effectsIn = (group: EffectGroup): readonly EffectName[] => {
@@ -69,6 +72,9 @@ export const effectsIn = (group: EffectGroup): readonly EffectName[] => {
   const others = new Set<EffectName>([...Object.values(GROUPED).flat(), ...(Object.keys(HOUSE_SOUNDS) as HouseSound[])]);
   return (Object.keys(VERSIONS) as EffectName[]).filter((name) => !others.has(name));
 };
+
+/** The group that has a sound, for a castle that is sure to need it. */
+export const groupWith = (name: EffectName): EffectGroup => (isHouseSound(name) ? `guards of ${HOUSE_SOUNDS[name].house}` : (Object.keys(GROUPED) as (keyof typeof GROUPED)[]).find((group) => GROUPED[group].includes(name)) ?? 'always');
 
 /** Makes one version of a sound. */
 export function effect(name: EffectName, version: number, rate = rateOf(name)): Float32Array {
@@ -381,6 +387,22 @@ function raw(name: EffectName, rate: number, rng: Rng): Float32Array {
       burst(out, rate, rng, { size: 0.5, dies: 0.006, filter: bandPass(rate, 3200, 0.7) });
       const fades = 1.2 * rate;
       return out.map((x, k) => x * Math.min(1, (out.length - k) / fades));
+    }
+    // A hunting horn, over the moor and coming home: three short notes and a long one a fourth up, each with a push at its
+    // start; a round tone, with the brass in it only while it is blown hard.
+    case 'horn calls': {
+      const out = blank(2.9, rate);
+      const note = about(233, 0.01);
+      for (const [at, seconds, step, size] of [[0.02, 0.2, 0, 0.8], [0.3, 0.2, 0, 0.8], [0.58, 0.2, 0, 0.85], [0.86, 1.7, 5, 1]]) {
+        const hertz = note * 2 ** (step / 12);
+        [1, 0.62, 0.42, 0.24, 0.13, 0.06].forEach((loud, n) => {
+          const own = hertz * (n + 1);
+          const soft = n === 0 ? 0.75 : 0.45;
+          whistle(out, rate, at, [[0, own * 0.965, 0], [0.05, own, loud * size], [seconds * 0.45, own, loud * size * soft], [seconds * 0.85, own, loud * size * soft * 0.8], [seconds, own * 0.985, 0]]);
+        });
+        sigh(out, rate, rng, at, 0.09, [about(700), 1400], 0.25 * size);
+      }
+      return out;
     }
     // Plates of steel that only touch: a small dry tick or three, of a thin sheet that is held.
     case 'armour clinks': {
