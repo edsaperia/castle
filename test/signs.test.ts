@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -14,16 +14,20 @@ import { EYE_HEIGHT } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { signShield } from '../src/props/signShield';
 import { flatGround } from './helpers/castleChecks';
+import { dressedInHooks } from './helpers/castleInHooks';
+
+let black = 0;
+afterAll(() => expect(black).toBeGreaterThan(0));
 
 /** Castles as the page rolls them. */
 describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed) => {
   let [dressed, graph, level, plan, plain, signed] = [] as unknown as [DressedCastle, NavGraph, Level, Plan, Guide, Guide];
   let signs: readonly Sign[] = [];
+  // A step in each hook.
+  dressedInHooks(settle({}, seed), seed, true, (own) => { dressed = own; });
+  beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => {
-    dressed = dressCastle(planFor(settle({}, seed), seed, true).plan);
-    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
-    graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
     signs = plan.signs!;
     plain = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed) };
@@ -48,6 +52,14 @@ describe.each([102, 104, 107, 111])('the signs at the forks of castle %i', (seed
     // Never one alone, which would mark the right door without a word.
     for (const own of roomed()) expect(own.length).toBeGreaterThan(1);
     for (const own of roomed()) own.forEach((a, i) => own.slice(i + 1).forEach((b) => expect(areUnlike(a.colour, b.colour), `${a.colour} and ${b.colour}`).toBe(true)));
+  });
+
+  it('are black only by a lamp of that room, for a black one is not seen in the dark', () => {
+    for (const { colour, room, at } of signs) {
+      if (colour !== 'black') continue;
+      black++;
+      expect(Math.min(...dressed.lamps.filter((lamp) => lamp.room === room).map(({ light: [x, y, z] }) => Math.hypot(x - at.x, z - at.y, -y - at.z))), room).toBeLessThan(2.5);
+    }
   });
 
   it('are nearer their own way out than any other, and those the words name much nearer', () => {

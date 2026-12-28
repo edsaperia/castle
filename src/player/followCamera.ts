@@ -433,6 +433,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     lostAgo = isLost ? 0 : lostAgo + FOLLOW.tryEvery;
     if (!wanted.length || lostFrom(PLACES[chosen], pivot, eye, chosen ? freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch)) : share) <= 0.25) hiddenFor = 0;
     const isShort = isLost || (room < (chosen ? FOLLOW.enough : FOLLOW.short) && isRoofed());
+    // With no room left where it is going, all the others are tried at once, and it may cross over.
+    const isLosing = !kept.length && freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch)) * lengthOf(PLACES[chosen]) < FOLLOW.roomy;
     const isSettled = isFirst || sinceChosen > FOLLOW.settled;
     if (!isShort) {
       shortFor = 0;
@@ -449,12 +451,12 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     // One more at a time, or all at once in the first picture.
     const count = kept.length ? WELL : USUAL;
     // The well's own is not one of these.
-    for (let k = 1; k < WELL; k++) if (k >= count) scores[k] = 0; else if (isFirst || k === next) scores[k] = scoreOf(PLACES[k], pivot, eye);
+    for (let k = 1; k < WELL; k++) if (k >= count) scores[k] = 0; else if (isFirst || isLosing || k === next) scores[k] = scoreOf(PLACES[k], pivot, eye);
     next = (next % (count - 1)) + 1;
     // A place on the other side of the player counts for less, so that a doorway does not swing it to and fro, and for less
     // again just after it has crossed, so that it does not swing straight back.
     const crosses = (k: number) => Math.sign(PLACES[k].right) * Math.sign(PLACES[chosen].right) < 0;
-    const worth = (k: number) => (crosses(k) && !isFirst && shortFor < FOLLOW.crossAfter && hiddenFor < FOLLOW.keepAfter ? -Infinity : scores[k] - (crosses(k) ? FOLLOW.crossing + FOLLOW.recross * Math.exp(-sinceCrossed / FOLLOW.forget) : 0));
+    const worth = (k: number) => (crosses(k) && !isFirst && !isLosing && shortFor < FOLLOW.crossAfter && hiddenFor < FOLLOW.keepAfter ? -Infinity : scores[k] - (crosses(k) ? FOLLOW.crossing + FOLLOW.recross * Math.exp(-sinceCrossed / FOLLOW.forget) : 0));
     let best = 0;
     for (let k = 1; k < PLACES.length; k++) if (worth(k) > worth(best)) best = k;
     if (best !== chosen && isSettled && (isFirst || worth(best) > scores[chosen] + FOLLOW.better)) {
@@ -478,6 +480,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     follow(own, seconds, isAiming = false, isPeeking = false, kept = []) {
       const lacks = FOLLOW.tall - (this.tall ?? FOLLOW.tall);
       pivotOver = FOLLOW.pivot - lacks;
+      // A small one takes no more of the picture from nearer: 1 m from the dog is as 1.4 m from the fox.
+      const size = 1 - lacks / FOLLOW.tall;
       const spiral = level.cast && spiralUnder(whole, { x: own.x, y: own.y - EYE_HEIGHT, z: own.z });
       const isAtHead = spiral !== undefined && this.on === -1 && isOnLandingOf(spiral, own.y - EYE_HEIGHT);
       const rather = spiral && !isAiming ? swingOn(spiral, own, swing ?? 0, this.on, isAtHead) : 0;
@@ -568,10 +572,12 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       }
       lastEye = eye;
       // In at once, so that nothing ever comes between, and a little early where it will soon be cut; out gently, so that it does not jump about by doorways.
-      const target = Math.min(free, Math.max(soon, FOLLOW.tight / Math.max(length, 1e-9)));
+      // For what is only foreseen, no nearer than where the animal is still whole; past guards, where a steady picture counts for more, all the way.
+      const nearest = (kept.length ? FOLLOW.tight : FOLLOW.whole * size) / Math.max(length, 1e-9);
+      const target = Math.min(free, Math.max(soon, nearest));
       const before = shown ?? free;
       shown = shown === undefined || free < shown ? free : shown > target ? Math.max(target + (shown - target) * FOLLOW.comeIn ** seconds, shown - (FOLLOW.comeInFastest * seconds) / Math.max(length, 1e-9)) : target - (target - shown) * (spiral || wasOut < FOLLOW.thinnedAt ? FOLLOW.easeOutOnStair : FOLLOW.easeOut) ** seconds;
-      shown = Math.min(shown, Math.max(inTime, before - (FOLLOW.comeInHurried * seconds) / Math.max(length, 1e-9), Math.min(free, FOLLOW.tight / Math.max(length, 1e-9))));
+      shown = Math.min(shown, Math.max(inTime, before - (FOLLOW.comeInHurried * seconds) / Math.max(length, 1e-9), Math.min(free, nearest)));
       const room = free * length;
       const isFirst = !hasStarted;
       hasStarted = true;
@@ -599,17 +605,18 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
       const out = shown * (1 - eyeShare);
       const distance = out * length;
       wasOut = distance;
-      const near = Math.min(1, Math.max(0, (distance - FOLLOW.gone) / (FOLLOW.whole - FOLLOW.gone)));
+      const near = Math.min(1, Math.max(0, (distance / size - FOLLOW.gone) / (FOLLOW.whole - FOLLOW.gone)));
       const x = pivot[0] + way[0] * out + (eye.x - pivot[0]) * eyeShare;
       const y = pivot[1] + way[1] * out + (eye.y - pivot[1]) * eyeShare;
       const z = pivot[2] + way[2] * out + (eye.z - pivot[2]) * eyeShare;
       const inside = Math.min(1, hiddenByFigure([x, y, z], eye, FOLLOW.figure.height - lacks) / FOLLOW.thinBy);
-      const closer = Math.min(1, Math.max(0, (FOLLOW.thinFrom - distance) / (FOLLOW.thinFrom - FOLLOW.thinnedAt)));
+      const closer = Math.min(1, Math.max(0, (FOLLOW.thinFrom - distance / size) / (FOLLOW.thinFrom - FOLLOW.thinnedAt)));
       // Going down a stair, or looking past a corner, something of the animal is always there, or there is nobody in the picture.
       const leastBody = Math.max(chosen >= WELL ? Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.wellWhole - FOLLOW.tight))) : 0, FOLLOW.downhill.body * Math.min(1, downhill / 0.2), chosen && wanted.length ? FOLLOW.keepBody : 0) * Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.roomy - FOLLOW.tight)));
       const clear = 1 - (1 - (kept.length ? FOLLOW.thinnestBefore : FOLLOW.thinnest)) * (kept.length ? 1 : going) * inside * inside * (3 - 2 * inside) * closer * closer * (3 - 2 * closer);
+      const over = level.surfaceBelow(x, z, y, y - EYE_HEIGHT);
       return {
-        x, y, z, yaw: yaw - (swing ?? 0) * eyeShare, pitch: looking + (pitch - looking) * eyeShare, distance, isFirstPerson: eyeShare > 0.5,
+        x, y, z, ...(over !== undefined && { over }), yaw: yaw - (swing ?? 0) * eyeShare, pitch: looking + (pitch - looking) * eyeShare, distance, isFirstPerson: eyeShare > 0.5,
         body: (1 - eyeShare) * Math.max(near * near * (3 - 2 * near) * clear, leastBody), place: chosen,
       };
     },

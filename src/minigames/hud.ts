@@ -149,7 +149,10 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.add('minigame');
       const { says } = playing;
       put(task, says.task);
-      put(clock, [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · '));
+      const counts = [says.left, isAlone && seconds(playing.seconds)].filter(Boolean).join(' · ');
+      put(clock, counts);
+      // One that has nothing more to ask, as it plays to its end, has no empty box.
+      box.hidden = !says.task && !counts;
       clock.classList.toggle('is-behind', isAlone && !playing.isUnhurried && playing.seconds > playing.par);
       const words = intro ?? says.now;
       if (words) put(now, words);
@@ -173,6 +176,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.toggle('minigame-walks', playing.isSteered === true || playing.walksToo === true);
       page.classList.toggle('minigame-bare', playing.button === '');
       page.classList.toggle('minigame-plays', onlyPlays(playing));
+      page.classList.toggle('minigame-all-button', playing.isAllButton === true);
       page.classList.toggle('minigame-ready', playing.isReady === true);
       page.classList.toggle('minigame-idle', playing.isIdle === true);
       page.classList.toggle('minigame-low', playing.saysLow === true);
@@ -232,7 +236,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       aim.classList.remove('shown');
       // Every one that `show` has put there: one left behind would hide the stick from whoever walks on.
       page.classList.remove(...[...page.classList].filter((name) => name === 'minigame' || name.startsWith('minigame-')));
-      if (jump) put(jump, jumpWords);
+      if (jump) put(jump, jump.dataset?.walks ?? jumpWords);
     },
   };
 }

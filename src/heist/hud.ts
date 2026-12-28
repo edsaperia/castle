@@ -8,6 +8,7 @@ import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
 import { endsWith, stopsOf, type Plan } from './plan';
 import { called, whereIs, type NamedRoom } from './places';
+import { MORE_TIME } from './rounds';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
@@ -57,6 +58,11 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
   face.append(digits, plus, why);
   page.append(face);
   let [faceShown, left] = ['', 0];
+  /** The page knows whether the clock is there by a word of its own, for what has to keep clear of it. */
+  const show = (isShown: boolean) => {
+    face.hidden = !isShown;
+    page.classList.toggle('heist-counts', isShown);
+  };
   let fading: ReturnType<typeof setTimeout> | undefined;
 
   /**
@@ -120,7 +126,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill(`offer ${title} ${way.join('|')} ${inHand}`, () => [
           line(`Leave now, or ${title[0].toLowerCase()}${title.slice(1)}?`, 'heist-line'),
           ...way.map((words) => line(words, 'heist-offer-way')),
-          line(inHand, 'heist-clock'),
+          line(`${inHand}, ${MORE_TIME}`, 'heist-clock'),
         ]);
       }
       if (clock.state === 'running' && told?.isRun) return fill('run', () => [line(told.words, 'heist-line is-go')]);
@@ -160,7 +166,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       return fill(`done ${clock.took.length} ${ending ?? ''} ${spare}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(spare), results(), button()]);
     },
     countdown(view) {
-      face.hidden = !view;
+      show(view !== undefined);
       if (!view) return;
       left = view.left;
       const isAdded = view.added !== undefined && view.added.ago < COUNTDOWN.shown;
@@ -187,7 +193,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       face.classList.toggle('is-low', view.left <= COUNTDOWN.low);
     },
     hide() {
-      face.hidden = true;
+      show(false);
       box.hidden = true;
       shown = '';
       clearTimeout(fading);

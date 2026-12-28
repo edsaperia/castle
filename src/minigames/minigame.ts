@@ -12,7 +12,7 @@ import type { ClubKind } from './bonk/view';
 import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'pipes' | 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'over' | 'brew' | 'tug' | 'sluice' | 'haul' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
+export type Name = 'stopped' | 'pipes' | 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'roofs' | 'over' | 'brew' | 'tug' | 'sluice' | 'haul' | 'sweep' | 'balance' | 'walls' | 'longshot' | 'wheel' | 'ram';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -60,6 +60,8 @@ export interface Playing {
   readonly isDone?: boolean;
   /** The stick points something in it, so the push of one who was walking as it began is not heard until it is let go. */
   readonly isPointed?: true;
+  /** It is all in the button: there is no stick, which would do nothing. */
+  readonly isAllButton?: true;
   /** It has no button, and is walked with the stick, crouched too. */
   readonly isSteered?: true;
   /** It is walked, crouched too, and has a button besides. */

@@ -115,6 +115,33 @@ def of(F):
         for S, g in (('L', 1), ('R', -1)): a.free(S, a.on(A(g * X * .80, -.10 - g * .15 * c, s - b['arm'] * 1.05)), (g * .6, .8, -.3), (-g * .1, -.8, -.5), (-g, 0, -.2))
         return a.tail_(.6 * wave(t, .2)).wings(6)
 
+    # What he tends has stopped: his things down on the floor beside him, for he means it; and his whole weight against it.
+    LAID = {'halberd': (A(-X - .30, .10, .03), rz(12) @ rx(-90)), 'lantern': (A(X * .98 + .10, -.34, .305), UP)}
+    LAYS = .9
+
+    def empty(t=0.):
+        """At his post, with nothing in his paws."""
+        a = G(at=(0, 0, -.006 + .004 * wave(t)), chest=(-2, 0, 0), neck=(2, 0, 0), head=(2, 0, 0)); a.feet()
+        for S, g in (('L', 1), ('R', -1)): a.free(S, a.on(A(g * X * .98, -.03, s - b['arm'] * 1.55)), (g * .6, .8, 0), (0, -.25, -1), (-g, 0, 0))
+        return a.tail_(wave(t, .3)).wings()
+
+    def lays(t=0.):
+        a = G(at=(.01, .05, -L * .36), hips=(26, 0, 0), chest=(20, 0, 0), head=(-6, 0, 0)); a.feet((-.04, 0, 0), (.04, 0, 0), .03)
+        a.lamp(LAID['lantern'][0], bend=(.6, .3, .2)); a.free('R', A(-X - .22, -.16, .16), (-.6, .5, .2), (-.4, -.3, -1), (0, 0, -1)); return a.tail_().wings()
+
+    @clip('lays down', LAYS, 27, puts={'halberd': (LAYS * .42, LAYS, *LAID['halberd']), 'lantern': (LAYS * .50, LAYS, *LAID['lantern'])})
+    def lays_down(t): return through(t, B.rig, (0, post(0)), (.50, lays()), (1, empty(0)))
+
+    @clip('heaves', 1.1, 26, loops=True, face='awake')
+    def heaves(t):
+        """In a wheel that will not go: all he has, his feet sliding back from under him."""
+        q = wave(t); rise = lambda y: WHEEL - math.sqrt(WHEEL ** 2 - min(abs(y), WHEEL * .9) ** 2)
+        a = G(at=(0, -.10 - .012 * q, -.075 - .010 * q), hips=(17, 0, 0), spine=(8, 0, 2 * q), chest=(13 + 1.5 * q, 0, 0), neck=(-6, 0, 0), head=(8 + 3 * q, 0, 5 * wave(t, .2)))
+        slides = .05 * (t % 1)
+        for S, y, lift in (('L', -.13, 0), ('R', .19 + slides, 0)): a.foot(S, FX * 1.05, y, rise(y), -math.degrees(math.asin(max(-.9, min(.9, y / WHEEL)))) + (14 if S == 'R' else 0), 6, 6)
+        for S, g in (('L', 1), ('R', -1)): a.free(S, a.on(A(g * w * .72, -b['arm'] * 1.95 - .03, s - .02)), (g * .7, .3, -.7), (0, -.45, 1), (0, -1, 0))
+        return a.tail_(2 * q, 3).wings(8)
+
     R_ = (far * 1.0, far * 1.45, .36); RGOES = (R_[0] + R_[1]) / R_[2]
 
     @clip('run', RGOES / 2.9, 24, loops=True, goes=RGOES, face='awake')

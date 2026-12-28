@@ -21,6 +21,7 @@ import { placePlayer, tick as step, type Player } from '../src/player/movement';
 import type { RecipeRequest } from '../src/recipe/recipe';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 import { flatGround } from './helpers/castleChecks';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 
 /** A plan drawn by hand: three beats of 10, 20 and 30 s. */
 const HAND: Plan = {
@@ -89,16 +90,16 @@ const CASTLES: [RecipeRequest, number][] = [
   [{ floors: 7, pathsToTopRoom: 5, otherDestinationRooms: 12 }, 8],
 ];
 interface Heist { dressed: DressedCastle; level: Level; graph: NavGraph; plan: Plan }
-let heists: Heist[] = [];
-beforeAll(() => {
-  heists = CASTLES.map(([recipe, seed]) => {
-    const dressed = dressCastle(firstPlan(recipe, seed));
-    const level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
-    const graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
-    return { dressed, level, graph, plan: makePlan(dressed, graph, level) };
-  });
-}, 120_000);
+const heists: Heist[] = [];
+// Each castle a step in each hook, for all six in one took over twenty seconds.
+CASTLES.forEach(([recipe, seed], i) => {
+  let [plan, dressed, level, graph] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph];
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { dressed = dressCastle(plan); });
+  beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
+  beforeAll(() => { heists[i] = { dressed, level, graph, plan: makePlan(dressed, graph, level) }; });
+});
 
 /** Checks one castle's heist, and says which it was if it fails. */
 const of = (heist: Heist, check: (heist: Heist) => void) => {
@@ -459,7 +460,7 @@ describe('the words of a plan', () => {
           if (!spot) return;
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
-          const from = { ...spot, facing: 0, as: 'start' as const };
+          const from = { ...spot, facing: 0 };
           const { words } = wayOut(guide, { room: room.id, floor: segment.out }, from, segments[i + 1].room, door);
           // With no sign here, only what says that there is a corner can be right.
           expect(words, `${room.id}: "${words}"`).toMatch(/, (then )?round the corner[,.:]/);

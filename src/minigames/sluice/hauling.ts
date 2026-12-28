@@ -23,6 +23,8 @@ export interface Hauled {
   readonly goesOn?: number;
   /** She is called off before she has let go. */
   leftOff?(): void;
+  /** A light on her, so strong, from the side that she is seen from: where one stands on the floor there. */
+  readonly isLit?: number;
   readonly intro: string;
   readonly meterName: string;
   task(run: TugRun): string;
@@ -32,6 +34,8 @@ export interface Hauled {
 }
 
 const SHAKES: Readonly<Record<string, number>> = { pulls: metres(0.03), dragged: metres(0.06), jerked: metres(0.05), heaves: metres(0.02), 'over the line': metres(0.04), crash: metres(0.09) };
+/** That light is so far from her and so high. */
+const LIT = { off: metres(1), up: metres(0.9) } as const;
 const SHAKE_LASTS = 0.45;
 
 export function hauling<Place extends HaulPlace>(place: Place, run: TugRun, what: Hauled): Playing & { run: TugRun; place: Place } {
@@ -90,12 +94,21 @@ export function hauling<Place extends HaulPlace>(place: Place, run: TugRun, what
     par: run.par,
     another: 'Again',
     counts: { clean: ['one pull held', 'pulls held'], mistakes: ['pulled over once', 'times pulled over'] },
+    isAllButton: true,
+    get isDone() { return isLetGo(); },
     get isSettled() { return run.flungAt !== undefined; },
     get result() { return isOver() ? run.result : undefined; },
     get verdict() { return isOver() ? what.result(run.result!, run) : undefined; },
     get ends() { return spot(); },
     get leaves() { return isOver() ? what.leaves : undefined; },
     others: [],
+    get shines() {
+      if (what.isLit === undefined) return undefined;
+      const [at, { camera }] = [spot(), place];
+      const [dx, dz] = [camera.x - at.x, camera.z - at.z];
+      const far = Math.hypot(dx, dz);
+      return { x: at.x + (dx / far) * LIT.off, y: at.y + LIT.up, z: at.z + (dz / far) * LIT.off, strength: what.isLit };
+    },
     heard: ears,
     draw(stage, _seconds, paws) {
       const at = spot();

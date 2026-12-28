@@ -18,6 +18,9 @@ export interface Course extends LevelWay {
   readonly ends: Spot;
 }
 
+/** How many there are of the kind that there are fewer of. */
+const fewerOf = (things: readonly Across[]) => { const hung = things.filter(({ hangs }) => hangs).length; return Math.min(hung, things.length - hung); };
+
 export function* layAcross(level: Level, graph: NavGraph, path: readonly number[], round: Round, seed: number): Generator<void, Course | undefined> {
   const { verse, things: [least, most] } = MEASURES[round];
   const shortest = THINGS.first + (least - 1) * THINGS.apart[0] + THINGS.last;
@@ -39,7 +42,7 @@ export function* layAcross(level: Level, graph: NavGraph, path: readonly number[
     }
     // A cry for one thing alone is no feat of memory.
     if (things.length > verse && things.length % verse === 1) things.pop();
-    if (things.length > best.length && things.some(({ hangs }) => hangs) && things.some(({ hangs }) => !hangs)) best = things;
+    if (fewerOf(things) >= Math.max(1, Math.round(things.length * THINGS.fewer)) && things.length > best.length) best = things;
   }
   if (best.length < least) return undefined;
   const end = Math.min(way.length, best.at(-1)!.s + THINGS.last + 0.6);

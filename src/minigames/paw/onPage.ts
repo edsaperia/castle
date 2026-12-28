@@ -2,6 +2,7 @@
 import type { OpenCastle } from '../../castle/createCastle';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { asleepIn } from '../../guards/live';
+import { putLantern } from '../../castle/doorLantern';
 import { setCrownPlayed } from '../../castle/crownHook';
 import { playStage } from '../../play/stage';
 import type { GuardBody } from '../../guards/guards';
@@ -21,7 +22,7 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
   const canSit = house !== undefined && GUARD_MODELS[house] !== undefined;
   const isCrown = table.takes === 'crown';
   // Whoever is at the crown has come in by the great door, and it stands open behind them.
-  if (isCrown) strongroom?.put(true);
+  if (isCrown) { strongroom?.put(true); putLantern(dressed, true); }
   const feet = isCrown ? feetAt(table, level) : placeAt(table, OUT.feet);
   const eye = placeAt(table, OUT.camera, 0, CAMERA_UP);
   let view: PawView | undefined;

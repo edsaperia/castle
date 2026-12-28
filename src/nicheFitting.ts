@@ -32,13 +32,17 @@ const NICHE_KINDS: readonly (readonly [NicheKind, number])[] = [['Niche candle',
 
 /**
  * What is in the next niche up a stair, from a chance in [0, 1) and what is in those below it: never what is in the one
- * just below, never the shield if it is in one of the three below, never the beast for a castle that is nobody's, and
- * no more lights once a stair has `MOST_NICHE_LIGHTS`, for a room is lit by six lamps at most; and no shield where it would
- * hang too high.
+ * just below, never the shield if it is in one of the three below, never the beast for a castle that is nobody's, no
+ * more lights once a stair has `MOST_NICHE_LIGHTS`, for a room is lit by six lamps at most, and no shield where it would
+ * hang too high. But a light, whatever the stair has, where `mustLight` (the last niche of a turn with none yet) or where
+ * neither of the two below has one, so that one in three at least has.
  */
-export function nicheKind(roll: number, below: readonly NicheKind[], hasHouse: boolean, fitsShield = true): NicheKind {
+export function nicheKind(roll: number, below: readonly NicheKind[], hasHouse: boolean, fitsShield = true, mustLight = false): NicheKind {
   const lights = below.filter(isLight).length;
-  const allowed = NICHE_KINDS.filter(([kind]) => kind !== below.at(-1) && !(kind === 'Shield' && below.slice(-3).includes('Shield')) && (hasHouse || kind !== 'Stone beast') && (fitsShield || kind !== 'Shield') && !(isLight(kind) && lights >= MOST_NICHE_LIGHTS));
+  const isDark = mustLight || (below.length >= 2 && !below.slice(-2).some(isLight));
+  const allowed = NICHE_KINDS.filter(([kind]) => kind !== below.at(-1) && (isDark
+    ? isLight(kind)
+    : !(kind === 'Shield' && below.slice(-3).includes('Shield')) && (hasHouse || kind !== 'Stone beast') && (fitsShield || kind !== 'Shield') && !(isLight(kind) && lights >= MOST_NICHE_LIGHTS)));
   let left = roll * allowed.reduce((sum, [, weight]) => sum + weight, 0);
   for (const [kind, weight] of allowed) if ((left -= weight) < 0) return kind;
   return allowed.at(-1)![0];

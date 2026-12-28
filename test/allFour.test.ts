@@ -6,6 +6,9 @@ import { planFor, type OpenCastle } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withShutWays, type ShutWay } from '../src/castle/shutWays';
 import { openStrongroom, type Strongroom } from '../src/castle/strongroom';
+import { isLanternDown } from '../src/castle/doorLantern';
+import { lightsOf } from '../src/castle/features';
+import { MOST_LAMPS } from '../src/castle/lamps';
 import { settle } from '../src/castle/wish';
 import type { NavGraph } from '../src/guards/navigation';
 import { kindOf } from '../src/heist/beats';
@@ -28,14 +31,15 @@ import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 
 const wishOf = (seed: number) => settle(castleNamed('foxhall')!.recipe, seed);
 
-it('is asked for of Bat, who comes to the door for the others', () => {
+it('asks no other castle than it did: its last stop is the crown room, and its heist is turned to the vault as it is told', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const { stops } = heistRecipe(wishOf(seed), seed).criticalRoute!;
-    expect([seed, stops.at(-1)!.purpose, stops.at(-1)!.who]).toEqual([seed, 'strongroom', 'bat']);
+    expect([seed, stops.at(-1)!.purpose, stops.some(({ purpose }) => purpose === 'strongroom')]).toEqual([seed, 'crown room', false]);
   }
 });
 
-describe.each([4, 7])('Foxhall %i', (seed) => {
+// In the last of them crates stood just within the door, and no way that a plan goes by led to the crown.
+describe.each([4, 7, 18])('Foxhall %i', (seed) => {
   let [dressed, level, graph, ways, plan, strong] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Plan, Strongroom];
   const shut = new Set<ShutWay>();
   beforeAll(() => { dressed = dressCastle(planFor(wishOf(seed), seed, true).plan); }, 60_000);
@@ -127,6 +131,23 @@ describe.each([4, 7])('Foxhall %i', (seed) => {
     other.dispose?.();
     for (let t = 0; t < 4; t += 1 / 60) strong.tick(1 / 60, outside);
     expect(strong.share).toBe(0);
+  });
+
+  it('has Bat’s lantern on the floor by it, clear of whoever stands there, once Bat has been', () => {
+    const own = dressed.doorLantern!;
+    const { door, before } = strong.place;
+    const [x, y] = own.at;
+    expect(own.room).toBe(before);
+    expect(level.surfaceBelow(x, -y, own.base + 0.2, own.base - 0.2)).toBeCloseTo(own.base, 2);
+    const aside = Math.abs((x - door.at[0]) * -door.out[1] + (y - door.at[1]) * door.out[0]);
+    expect(aside).toBeGreaterThan(door.half);
+    // Its light is among the room's, and none of them is one too many to be lit by.
+    const lamps = lightsOf(dressed).filter(({ room }) => room === before);
+    expect(lamps.some(({ light }) => light[0] === x && light[1] === y)).toBe(true);
+    expect(lamps.length).toBeLessThanOrEqual(MOST_LAMPS);
+    const heist = { plan, castle: { dressed, strongroom: strong }, clock: { state: 'running', beat: 0 } } as unknown as HeistNow;
+    const first = plan.beats.length - 4;
+    expect([0, first, first + 1, first + 3].map((i) => { VAULT.backTo!(heist, i); return isLanternDown(dressed); })).toEqual([false, false, true, true]);
   });
 
   it('is hauled open for an eye on the side away from its hinges, which it does not swing across', () => {

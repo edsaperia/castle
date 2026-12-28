@@ -84,7 +84,7 @@ describe('a table on the middle of the only room on the way', () => {
 
 /** Those of the castles below whose way goes round something still: whatever a castle is asked for next makes another of its seeds. */
 const wentRound: string[] = [];
-describe.each([['bearbridge', 12], ['bearbridge', 27], ['owlscar', 44], ['owlscar', 68], ['bearbridge', 31], ['goosemere', 14], ['foxhall', 49]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
+describe.each([['bearbridge', 12], ['bearbridge', 27], ['owlscar', 44], ['owlscar', 68], ['bearbridge', 31], ['goosemere', 14], ['foxhall', 49], ['bearbridge', 59], ['foxhall', 57]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
   const recipe = settle(CASTLES.find((one) => one.id === id)!.recipe, seed);
   let [planned, stone, land, level, graph] = [] as unknown as [Planned, Stone, Outdoors, Level, NavGraph];
   beforeAll(() => { planned = planFor(recipe, seed, true); });

@@ -18,19 +18,16 @@ export function taskOf({ marks }: Range, hitAt: ShotRun['hitAt'] = []): string {
 }
 
 /**
- * Why a thief shoots at these, said as it begins, the plan's own reasons: too much light, what is in the sack, and the bell
- * that tells the others the way is clear.
+ * Said as it begins: what is to be done, and what for, the plan's own reasons, in a breath (#161: two fresh players did not
+ * know what the shot was for, nor whether it went well): *"Put out the lantern and ring the bell: we want the dark, and
+ * the others to hear it."*
  */
-export function whyOf({ marks }: Pick<Range, 'marks'>): string {
-  const has = (kind: string) => marks.some((one) => one.kind === kind);
-  const reasons = [
-    has('lantern') ? 'too much light in here' : '',
-    has('rope') ? 'what we need is in that sack' : '',
-    has('bell') ? 'one ring of that bell tells the others the way is clear' : '',
-  ].filter(Boolean);
-  if (!reasons.length) return 'Old fox has brought the crossbow.';
-  const all = reasons.length > 1 ? `${reasons.slice(0, -1).join(', ')}, and ${reasons.at(-1)}` : reasons[0];
-  return `${all[0].toUpperCase()}${all.slice(1)}. Old fox has brought the crossbow.`;
+export function whyOf(range: Pick<Range, 'marks'>): string {
+  const has = (kind: string) => range.marks.some((one) => one.kind === kind);
+  const wants = [has('lantern') ? 'the dark' : '', has('rope') ? 'that sack' : '', has('bell') ? 'the others to hear it' : ''].filter(Boolean);
+  const task = taskOf(range as Range).slice(0, -1);
+  if (!wants.length) return `${task}.`;
+  return `${task}: we want ${wants.length > 1 ? `${wants.slice(0, -1).join(', ')}, and ${wants.at(-1)}` : wants[0]}.`;
 }
 
 const SAID_FOR = 1.6;
@@ -75,10 +72,24 @@ export function saysNow(run: ShotRun): string | undefined {
   return undefined;
 }
 
-export function resultWords({ grade, mistakes, clean, seconds: took, par }: MinigameResult, left: number, all: number): string {
-  if (left === all) return 'Not one. We’ll think of something.';
-  if (left > 0) return `${left === 1 ? 'One' : String(left)} still there. It will have to do.`;
-  if (mistakes === 0) return clean === all ? 'Every one, dead centre.' : 'Every one, and not a bolt wasted.';
-  if (grade === 'slowly' && took <= par) return 'Done, for a bolt or two more than we’d planned.';
-  return grade === 'well' ? 'Done, and quick about it.' : grade === 'slowly' ? 'Done, in the end.' : 'Done. They will have heard that.';
+/** What came of each kind of mark: hit, and not. */
+const CAME_OF = {
+  lantern: { hit: 'out goes the light', missed: 'that light still burns' },
+  rope: { hit: 'down comes the sack', missed: 'the sack still hangs' },
+  bell: { hit: 'the bell rings out', missed: 'the bell never rang' },
+} as const;
+
+/**
+ * Said as it is over: what came of it, mark by mark, and not how well it was shot, which the tally says: *"Out goes the
+ * light, and the bell rings out."*, or on a slip *"Out goes the light, but the bell never rang. It will have to do."*
+ */
+export function resultWords(_result: MinigameResult, marks: readonly Pick<Range['marks'][number], 'kind'>[], hitAt: ShotRun['hitAt']): string {
+  const kinds = (isHit: boolean) => [...new Set(marks.flatMap(({ kind }, i) => ((hitAt[i] !== undefined) === isHit ? [kind] : [])))];
+  const [hit, missed] = [kinds(true), kinds(false)];
+  if (!hit.length) return 'Not one. We’ll think of something.';
+  const said = (all: readonly string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')}, and ${all.at(-1)}` : all[0]);
+  const done = said(hit.map((kind) => CAME_OF[kind].hit));
+  const capital = `${done[0].toUpperCase()}${done.slice(1)}`;
+  // A lantern still lit where another went out is a slip too, and said.
+  return missed.length ? `${capital}, but ${said(missed.map((kind) => CAME_OF[kind].missed))}. It will have to do.` : `${capital}.`;
 }

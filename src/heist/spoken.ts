@@ -46,7 +46,9 @@ export const READS = { stays: 1.1 } as const;
 export function forTheEye(line: string): string {
   // On a stair, one line for each floor of it and not for each turn: pushing forward goes round with the steps, and left is right by the next picture.
   const stair = line.match(/^(?:On )?(up|down)\b[^:]*: ([^,.]+), to the /i);
-  if (stair) return `${stair[1][0].toUpperCase()}${stair[1].slice(1)} ${stair[2]}.`;
+  // But where they begin, which one searched for (#414).
+  const [, begin] = line.match(/ (The steps begin [^,.]+)/) ?? [];
+  if (stair) return `${stair[1][0].toUpperCase()}${stair[1].slice(1)} ${stair[2]}.${begin ? ` ${begin}.` : ''}`;
   return forTheEar(line)
     .replace(/^(That’s not the plan\. Back through the same [^,.]+), [^.]*\./, '$1.')
     .replace(/^((?:One|Two|Three|Four|Five|Six) more floors?), [^.]*\./, '$1.')
@@ -78,7 +80,7 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
+ * deeper for the book and the astrolabe. 40 seconds, and more with each scene." is "We leave now, or we go deeper, for the book, and the
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {

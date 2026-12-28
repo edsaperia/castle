@@ -1,5 +1,5 @@
 // The last scene of Foxhall (#407, docs/STRONGROOM.md): the family's vault, whose door takes all four of the crew. The
-// castle is asked for one stop there, and for Bat's way to it; here that becomes four scenes, one after another at the one
+// plan is told with one stop there, Bat's; here that becomes four scenes, one after another at the one
 // door, so that nobody but Bat has to walk there: Bat brings a key, Mouse picks the lock, Dog hauls the door open, and Fox
 // goes in and lifts the crown from over a sleeping cousin. A castle with no floor for one of them has the others.
 import type { DressedCastle } from '../castle/dressCastle';
@@ -85,7 +85,7 @@ export function withAllFour(plan: Plan, guide: Guide, dressed: DressedCastle, le
   beats.push(beat(key ? 'pass' : 'walk', 'bat', door.room, come, Math.round(come.length / HEIST.pace + HEIST.allowance.walk),
     key ? 'Down to the vault with its key, for the mouse at its door.' : 'Down to the door of the vault.', key ? { hand: 2, links: [...(whole.links ?? []), link], leaves: [KEYED] } : { ...(whole.links && { links: whole.links }) }));
 
-  const lock = plan.crew.includes('mouse') ? greatLock({ dressed, level }, FOURS_ROUNDS.lock, seed) : undefined;
+  const lock = plan.crew.includes('mouse') ? greatLock({ dressed, level }, FOURS_ROUNDS.lock, seed, key !== undefined) : undefined;
   if (lock) {
     const { yaw, ...stand } = lock.locked.stand;
     beats.push(beat('lock', 'mouse', door.room, beside, FIT[FOURS_ROUNDS.lock].par + LOOKS, 'The lock of the vault, by its key and then by hand.', {

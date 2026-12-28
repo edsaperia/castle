@@ -27,13 +27,19 @@ export interface GuardBody {
   readonly isBareheaded?: boolean;
   /** One without his halberd, for he is off to bed. */
   readonly isUnarmed?: boolean;
+  /** His tail is turned so far to his left from where his movement has it. */
+  readonly tailAside?: number;
   /** One with a ring of keys on his belt, and one who sits by a candle, and has its light on him in place of a lantern's. */
   readonly hasKeys?: boolean;
   readonly isByCandle?: boolean;
   /** One who is at his dinner, or waits for it: a napkin round his neck. */
   readonly hasNapkin?: boolean;
+  /** Or to bed, in a cap. */
+  readonly hasNightcap?: boolean;
   /** One with a wedge of cheese: in his right paw, or, once he eats, what he eats. */
   readonly hasCheese?: boolean;
+  /** Where he stood, and faced, as he put his lantern and halberd down on the floor by his movement `lays down`: there they lie, whatever he does, until this is gone again. */
+  readonly laidFrom?: Place & { readonly yaw: number };
   /** Where his bar is, for one who hangs from it: on the floor under its middle, facing away from the wall it is on. */
   readonly bar?: Place & { readonly yaw: number };
   /** A movement by name, for a scene that tells it what to do (docs/GUARDS.md): how far through it, 0 to 1, or by its own clock. */

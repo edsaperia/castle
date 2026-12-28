@@ -213,14 +213,26 @@ const choose = async (way: 'out' | 'deeper') => {
   throw new Error(`walked the whole way ${way} and the offer still stands`);
 };
 // Into the next room of the way: the step is ticked.
-const segments = await heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
-if (segments.length >= 3) {
+const waySegments = () => heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
+let segments = await waySegments();
+// A minigame in that room begins as one comes in. It is played first, and the way told anew from there, with nothing to tick yet.
+if (segments.length >= 3 && await heist<string | undefined>('heist.plan.beats[0].game?.room') === segments[1].room) {
   await intoRoom(segments[1].room, segments[1].floor);
-  // Read as it shows: it is gone again after a few seconds.
-  const ticked = await (await page.waitForFunction(() => {
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, { timeout: 10_000 });
+  await playOut(page);
+  await page.waitForFunction((room: string) => { const { heist, minigames } = (window as any).castleChecks; return !minigames.isPlaying && heist.guiding?.segments[0].room === room; }, segments[1].room, { timeout: 10_000 });
+  segments = await waySegments();
+}
+if (segments.length >= 3) {
+  // A minigame that the beat has in that room would begin instead, and whether its place has been found by now hangs on the machine.
+  await page.evaluate((room: string) => { const { heist } = (window as any).castleChecks; const beat = heist.plan.beats[heist.clock.beat]; if (beat.game?.room === room) delete beat.game; }, segments[1].room);
+  // Looked for from before they step in: it is gone again after 2.5 s, which a slow page can take to begin looking.
+  const isTicked = page.waitForFunction(() => {
     const [done, next] = ['#heist .heist-done', '#heist .heist-line'].map((selector) => document.querySelector(selector)?.textContent ?? '');
     return done.startsWith('✓ ') && `"${done}", then "${next}"`;
-  }, null, { timeout: 10_000 })).jsonValue();
+  }, null, { timeout: 20_000 });
+  await intoRoom(segments[1].room, segments[1].floor);
+  const ticked = await (await isTicked).jsonValue();
   await picture('heist-1-a-step-ticked');
   step(`in the next room of the way, the step is ticked: ${ticked}`);
   // Into a room off the way, next to one on it: said at once, and how to put it right. The first room on the way, after
@@ -509,9 +521,9 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ seconds?|[\d½]+ minutes?), and more with each scene\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
-    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
+    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ seconds?|[\d½]+ minutes?), and more with each scene$/);
     const clear = await page.evaluate(() => {
       const box = document.querySelector('#heist')!.getBoundingClientRect();
       const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });

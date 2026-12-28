@@ -4,6 +4,7 @@
 // again soon after, though not for so long. In Bearbridge it is once Dog
 // has stopped the mill, whose river stands before it (millStop.ts). The door itself is the castle's (`src/castle/strongroom.ts`).
 import { putTogether, trainIn, trainOf } from '../castle/machines/clockTrain';
+import { putLantern } from '../castle/doorLantern';
 import { OPENS, strongroomIn } from '../castle/strongroom';
 import type { DressedCastle } from '../castle/dressCastle';
 import { hastenOn, strikeTwelveIn, untilItStrikes } from '../machines/clock';
@@ -13,6 +14,7 @@ import { isVaultInHeists } from '../recipe/recipe';
 import { HAND_WHEEL, millIn } from '../minigames/sluice/place';
 import type { LinkKind } from './linksInPlay';
 import type { HeistNow } from './play';
+import { metres } from '../scale';
 import { HEIST } from './measures';
 import type { Beat, LinkDoor, Plan } from './plan';
 import { VAULT_LINES, type VaultLines } from './vaultWords';
@@ -56,6 +58,14 @@ export function comesToDoor({ beats, doors }: Pick<Plan, 'beats' | 'doors'>): nu
   return first;
 }
 
+/** How near the great door what it waits for is told, in place of the way to it. */
+const AT_DOOR = metres(4);
+/** Before the great door, on its outside: by the door and not by the room, for some open off a stairwell, which is all one room over every floor, and others off a hall where it is far from the way in. */
+export function isAtDoor({ at: [x, y, z], out: [ox, oy] }: Pick<LinkDoor, 'at' | 'out'>, player: { readonly x: number; readonly y: number; readonly z: number }): boolean {
+  const [dx, dy] = [player.x - x, -player.z - y];
+  return dx * ox + dy * oy > 0 && Math.hypot(dx, dy) < AT_DOOR && Math.abs(player.y - z) < metres(1.5);
+}
+
 const linesOf = ({ plan }: Pick<HeistNow, 'plan'>): VaultLines => VAULT_LINES[vaultOf(plan)?.opener ?? 'clock'];
 
 /** The strongroom's door, as a link of the plan's: what opens it, and what is said there. */
@@ -66,6 +76,7 @@ export const VAULT: LinkKind = {
     const door = vaultOf(heist.plan);
     // The family's is hauled open for good, by the beat that does it.
     if (door && i <= door.for) heist.castle?.strongroom?.put(door.opener === 'family' && door.by < i);
+    if (door?.opener === 'family') putLantern(heist.castle!.dressed, i > comesToDoor(heist.plan!));
     now = undefined;
   },
   toBegin(heist, seconds) {
@@ -73,6 +84,8 @@ export const VAULT: LinkKind = {
     if (!door || !strong || heist.clock.state !== 'running') return;
     if (door.opener === 'family') {
       const first = comesToDoor(heist.plan!);
+      // Set down by whoever comes to it first, for all who are there after.
+      putLantern(heist.castle!.dressed, heist.clock.beat > first);
       if (heist.clock.beat === first && (now?.heist !== heist || now.beat !== first)) now = { heist, beat: first, seconds: 0, within: undefined, isMissed: false };
       if (now?.beat === heist.clock.beat) now.seconds += seconds;
       // Whoever goes in finds it open, though nobody could haul at it there, or did.
@@ -93,7 +106,7 @@ export const VAULT: LinkKind = {
     if (now.within === undefined) {
       // Not while there is something to be played on the way, whose end nobody knows: but at the door it is time.
       const { game } = heist.plan!.beats[door.for];
-      if (game && heist.game?.beat !== door.for && (heist.here !== door.room || game.room === door.room)) return;
+      if (game && heist.game?.beat !== door.for && (!heist.seen || !isAtDoor(door, heist.seen) || game.room === heist.here)) return;
       // Left standing still, somebody has seen to it since: the plan always had that in it.
       const train = trainIn(dressed.machines);
       if (train && trainOf(train).isMissing) putTogether(train);
@@ -113,9 +126,9 @@ export const VAULT: LinkKind = {
   first(heist) {
     return now && now.heist === heist && heist.clock.beat === now.beat && now.seconds < TOLD && !heist.leaving ? linesOf(heist).told : undefined;
   },
-  near(heist, _links, _player, room) {
+  near(heist, _links, player, room) {
     const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
-    if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || room !== door.room) return undefined;
+    if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || !(isAtDoor(door, player) || (door.opener === 'family' && room === door.room))) return undefined;
     const lines = linesOf(heist);
     if (door.opener === 'family') return heist.clock.beat === door.for ? lines.open : heist.clock.beat === comesToDoor(heist.plan!) ? lines.waits : undefined;
     if (heist.clock.beat !== door.for || strong.isEntered) return undefined;

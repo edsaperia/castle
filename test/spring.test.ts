@@ -311,14 +311,14 @@ describe('the words of it', () => {
     const friend = { who: 'bat', cell: 1, by: 'keys', node: 0 } as const;
     const act = (door?: string) => kindOf('spring').act({} as NamedRoom, undefined, friend, door);
     expect(act()).toBe('the keys first, and then the bat’s door');
-    expect(act(sideFrom({ x: 0, y: 0, facing: 0, as: 'in' }, { x: -3, y: 0 }))).toBe('we have the keys. Now the bat’s door, on the left as we come in');
-    expect(act(sideFrom({ x: 0, y: 0, facing: 0, as: 'in' }, { x: 0, y: -3 }))).toBe('we have the keys. Now the bat’s door, behind us as we come in');
+    expect(act(sideFrom({ x: 0, y: 0, facing: 0 }, { x: -3, y: 0 }))).toBe('we have the keys. Now the bat’s door, on the left');
+    expect(act(sideFrom({ x: 0, y: 0, facing: 0 }, { x: 0, y: -3 }))).toBe('we have the keys. Now the bat’s door, behind us');
   });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {
-    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with our mouse, or we go deeper for the crown. 40 s in hand.');
-    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with our bat, and the swan-necked jug, or we go deeper. 40 s in hand.');
+    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with our mouse, or we go deeper for the crown. 40 seconds, and more with each scene.');
+    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with our bat, and the swan-necked jug, or we go deeper. 40 seconds, and more with each scene.');
     expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['We keep our dog', 'We keep our dog and the swan-necked jug']);
     expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with our mouse.');
     expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with our mouse, and the swan-necked jug. Left further in: the crown.');

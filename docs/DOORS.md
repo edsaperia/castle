@@ -48,6 +48,8 @@ In the castle:
 - the sides within a room that a route goes through; any other long one keeps at least 1.1 m clear
 - lamps, the crown, and other leaves
 
+**A leaf hides its own doorway only where it can't be helped** (#414): the places tried first are those where it is not between this doorway and another way out of the room, within 18 m (`hides`), and lies across no open side of the room, where one would have less room to go by (`isAcross`). A fresh player had walked past a door twice with the open leaf before it. Of 5,027 doorways as another way sees them, 136 are hidden so, where it was 338, with as many doors hung.
+
 What furnishes a room gives way to doors: a piece that a leaf would touch is left out (`clearOfDoors`), and so is a table that a door leaves no room to pass.
 
 ## Closed doors of wood

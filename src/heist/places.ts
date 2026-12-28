@@ -158,8 +158,9 @@ export interface Mark {
   words: string;
   x: number;
   y: number;
-  /** For a sign (signs.ts), which is named wherever it is by the way out. */
+  /** For a sign (signs.ts), which is named wherever it is by the way out; and where it hangs itself. */
   isSign?: true;
+  at?: { readonly x: number; readonly y: number };
   /** For a sign or a door: the room beyond the way out it hangs by, or in. */
   to?: string;
   /** A picture that takes looking for: three players of three did not find the one a line named. */
@@ -214,7 +215,7 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
     if (isRoom(a) && isRoom(b)) for (const [room, to] of [[a.id, b.id], [b.id, a.id]]) marks.set(room, [...marks.get(room) ?? [], { words: '', x, y, hangs: kind, to, floor }]);
   }
   for (const { floor, cell, edge: [p, q] } of plan.gates) noWay(floor, cell, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
-  for (const { room, floor, to, colour, door } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, to, floor }]);
+  for (const { room, floor, to, colour, door, at } of signs) marks.set(room, [...marks.get(room) ?? [], { words: `the ${colour} shield`, ...door, isSign: true, at: { x: at.x, y: -at.z }, to, floor }]);
   return marks;
 }
 
@@ -240,7 +241,8 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
     // The house's arms over every doorway of a grand castle's ways tell no room from another.
-    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    // Nor does what is under a dust sheet, of which nobody can tell what it is; but a long table is one all the same.
+    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway && (!models[piece.model].isPutUp || models[piece.model].kind === 'Trestle table')) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
   const isGrand = plan.recipe.roomSizes === 'grand';

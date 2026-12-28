@@ -5,7 +5,8 @@ import { sinceFree, type PawRun } from './paw';
 
 export const TASK = 'The keys, off his hook, and not a clink.';
 export const CROWN_TASK = 'The crown, off its hook, and not a clink.';
-export const INTRO = 'Fast asleep, with our keys on his hook.';
+/** Said as it begins: what is to be done, and what for (#161). */
+export const INTRO = 'Fast asleep, with our keys on his hook. Off they come, for the door ahead.';
 export const CROWN_INTRO = 'My cousin. Asleep, with the crown on his hook.';
 const SAID_FOR = 1.6;
 export function saysNow(run: PawRun, isCrown = false): string | undefined {
@@ -25,13 +26,14 @@ export function saysNow(run: PawRun, isCrown = false): string | undefined {
   // Until it has been done twice, what the hook's colour says is said in words too.
   if (run.dip >= 2) return undefined;
   if (run.heave > 0 || run.nears > 0) return isCrown ? 'He breathes. Let it hang.' : 'He breathes, and the hook heaves. Let it.';
-  // By the crown it has been done before, and more words would be over the wire.
-  return isCrown ? 'He is still: hold, and lift.' : 'He is still: hold to lift the ring, and steer it along.';
+  return isCrown ? 'He is still: hold, and steer the ring along the wire.' : 'He is still: hold to lift the ring, and steer it along.';
 }
 
 export function resultWords({ grade, mistakes, clean }: MinigameResult, isFree: boolean, stirs: number, isCrown = false): string {
   if (!isFree) return isCrown ? 'He rolled over, and it slid off by itself. We’ll take it.' : 'He has rolled over on them. We’ll find another way.';
-  if (mistakes === 0) return clean ? 'Not a clink, and by a whisker.' : 'Not a clink.';
-  if (stirs === 0) return grade === 'well' ? 'Off, and he never stirred.' : 'Off, in the end, and he never stirred.';
-  return 'Off. He will say he dreamed it.';
+  // What came of it, the keys or the crown ours (#161: a fresh player could not tell whether the keys were got).
+  const ours = isCrown ? 'The crown is ours' : 'The keys are ours';
+  if (mistakes === 0) return clean ? `${ours}: not a clink, and by a whisker.` : `${ours}: not a clink.`;
+  if (stirs === 0) return grade === 'well' ? `${ours}, and he never stirred.` : `${ours}, in the end, and he never stirred.`;
+  return `${ours}. He will say he dreamed it.`;
 }
