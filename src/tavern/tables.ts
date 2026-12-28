@@ -15,15 +15,15 @@ export interface Table {
   readonly outfit: Outfit;
 }
 
-export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 2 };
+export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 3 };
 
-/** One that is not here has the corner, in what they have always worn. */
+/** One that is not here has the corner, in their leathers. */
 const NEAR: Readonly<Record<string, Pick<Table, 'at' | 'outfit'>>> = {
   mousehold: { at: 'barn', outfit: 1 },
   'belfry-crag': { at: 'corner', outfit: 2 },
   houndsmoor: { at: 'shepherds', outfit: 3 },
   goosemere: { at: 'harbour', outfit: 3 },
-  'peacock-bridge': { at: 'inn', outfit: 4 },
+  bearbridge: { at: 'inn', outfit: 4 },
   owlscar: { at: 'lodge', outfit: 4 },
   foxhall: { at: 'hotel', outfit: 5 },
 };

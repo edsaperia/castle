@@ -10,8 +10,9 @@ import * as THREE from 'three';
 import { eyesUsedTo } from '../lighting/shaft';
 import type { View } from '../player/walk';
 import type { Sky } from '../sky/sky';
-import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_STRENGTH, CARRIED_UNIFORMS, carriedBy, carriedFlicker, type CarriedUniforms } from './carriedLight';
+import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_UNIFORMS, carriedBy, carriedFlicker, USUAL_LIGHT, type CarriedUniforms, type HeldLight } from './carriedLight';
 import type { RoomLamp } from './daylight';
+import type { Snuffed } from './snuffed';
 import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
 
 /** Candlelight, as the props' own lamps have it. */
@@ -44,29 +45,38 @@ function stoneUnder({ ambient, gradient, sun }: Sky): number {
 /** The carved stone's chisel marks are kept faint: a candle close by throws them into relief like the grain of wood. */
 export const CARVED_STONE_RELIEF = 0.25;
 
+/** A lamp's light goes in so long as it is put out; and what is left of it. */
+const [GOES_OUT, OUT] = [0.3, 1e-6];
+
 export interface CastleLight {
   readonly uniforms: Record<string, { value: unknown }> & CarriedUniforms;
   setSky(sky: Sky): void;
-  setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>): void;
+  /** The candlelit halls have as many lamps as the open has. */
+  setLamps(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>, snuffed?: Snuffed, candlelit?: ReadonlySet<string | null>): void;
   setSunThroughGlass(map: THREE.Texture | null): void;
   /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
+  /** Which light the player carries. */
+  hold(light: HeldLight): void;
   /** Puts the player's own light where they hold it, for a camera that is in its place already. */
   carry(view: View, camera: THREE.Camera): void;
 }
 
 /** Each lamp takes two pixels of its room's row: where it is and how strong, then its reach and its own flicker. */
-export function lampPixels(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>): { width: number; height: number; data: Float32Array<ArrayBuffer> } {
+export function lampPixels(lamps: readonly RoomLamp[], roomNumbers: ReadonlyMap<string, number>, candlelit: ReadonlySet<string | null> = new Set()): { width: number; height: number; data: Float32Array<ArrayBuffer>; /** Where each lamp that lights a room has its strength in there. */ at: Map<RoomLamp, number> } {
   const [width, height] = [MOST_LAMPS_OUTSIDE * 2, roomNumbers.size + 1];
   const data = new Float32Array(width * height * 4);
   const counts = new Uint8Array(height);
-  lamps.forEach(({ room, light: [x, y, z], strength, reach }, i) => {
+  const places = new Map<RoomLamp, number>();
+  lamps.forEach((lamp, i) => {
+    const { room, light: [x, y, z], strength, reach } = lamp;
     const row = room === null ? 0 : roomNumbers.get(room);
-    if (row === undefined || counts[row] >= (row === 0 ? MOST_LAMPS_OUTSIDE : MOST_LAMPS)) return;
+    if (row === undefined || counts[row] >= (row === 0 || candlelit.has(room!) ? MOST_LAMPS_OUTSIDE : MOST_LAMPS)) return;
     const at = (row * width + counts[row]++ * 2) * 4;
     data.set([x, z, -y, strength, reach, (i * 0.618034) % 1, 0, 0], at);
+    if (room !== null) places.set(lamp, at + 3);
   });
-  return { width, height, data };
+  return { width, height, data, at: places };
 }
 
 const BLANK = (() => {
@@ -89,8 +99,30 @@ export function createCastleLight(): CastleLight {
     carriedAt: { value: new THREE.Vector3() },
     carriedAhead: { value: new THREE.Vector3(0, 0, -1) },
     carriedColour: { value: new THREE.Color() },
+    carriedNear: { value: USUAL_LIGHT.near },
   };
   uniforms.lamps.value.needsUpdate = true;
+  let { strength } = USUAL_LIGHT;
+  /** What burns in the rooms, for its light to go as it is put out. */
+  let burning: { lamps: ReadonlyMap<RoomLamp, number>; data: Float32Array; snuffed: Snuffed; version: number; at: number } | undefined;
+  /** Lets each lamp's light go, or come, as its candles have. */
+  function fade(seconds: number) {
+    if (!burning) return;
+    const { lamps, data, snuffed, at } = burning;
+    burning.at = seconds;
+    if (burning.version === snuffed.version) return;
+    const step = Math.min(0.1, Math.max(0, seconds - at)) / GOES_OUT;
+    let isOver = true;
+    for (const [{ room, light: [x, y], strength }, i] of lamps) {
+      // Never quite nothing, which would be the end of the room's list.
+      const goal = snuffed.has(room, x, y) ? OUT : strength;
+      if (data[i] === goal) continue;
+      data[i] = goal > data[i] ? Math.min(goal, data[i] + strength * step) : Math.max(goal, data[i] - strength * step);
+      if (Math.abs(data[i] - goal) < 1e-4) data[i] = goal; else isOver = false;
+    }
+    if (isOver) burning.version = snuffed.version;
+    uniforms.lamps.value.needsUpdate = true;
+  }
   return {
     uniforms,
     setSky(sky) {
@@ -101,8 +133,9 @@ export function createCastleLight(): CastleLight {
       const { clear, cloud } = FROM_BRIGHT_SIDE;
       uniforms.brightWay.value.set(x, 0, -y).setLength(cloud + (clear - cloud) * sky.sun.visibility);
     },
-    setLamps(lamps, roomNumbers) {
-      const { width, height, data } = lampPixels(lamps, roomNumbers);
+    setLamps(lamps, roomNumbers, snuffed, candlelit) {
+      const { width, height, data, at } = lampPixels(lamps, roomNumbers, candlelit);
+      burning = snuffed && { lamps: at, data, snuffed, version: -1, at: 0 };
       uniforms.lamps.value.dispose();
       const texture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.FloatType);
       texture.needsUpdate = true;
@@ -110,8 +143,13 @@ export function createCastleLight(): CastleLight {
     },
     setSunThroughGlass(map) { uniforms.sunThroughGlass.value = map ?? BLANK; },
     flicker(seconds) {
+      fade(seconds);
       uniforms.seconds.value = seconds % 1000;
-      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * CARRIED_STRENGTH * carriedFlicker(seconds % 1000));
+      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * strength * carriedFlicker(seconds % 1000));
+    },
+    hold(light) {
+      strength = light.strength;
+      uniforms.carriedNear.value = light.near;
     },
     carry(view, { matrixWorldInverse }) {
       const { at, ahead } = carriedBy(view);

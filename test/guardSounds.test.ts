@@ -61,6 +61,18 @@ describe('what is heard of a guard', () => {
     expect(said('stunned')).toEqual([]);
   });
 
+  it('is a bonk where another of the crew has come up behind him, and then a snore with each breath', () => {
+    const hear = ears();
+    hear(0, [guard()], HERE);
+    const lies = (clip: string) => [guard({ state: 'stunned', down: 1, act: { clip } })];
+    expect(names(hear(0, lies('fall'), HERE))).toEqual(['bonk']);
+    const night = Array.from({ length: 1200 }, () => names(hear(0.05, lies('asleep'), HERE))).flat();
+    expect(new Set(night)).toEqual(new Set(['guard snores']));
+    // In a minute.
+    expect(night.length).toBeGreaterThan(14);
+    expect(night.length).toBeLessThan(21);
+  });
+
   it('is nothing from far off, and nothing all at once as he comes near', () => {
     const hear = ears();
     hear(0, [guard({ x: 30 })], HERE);
@@ -85,7 +97,7 @@ describe('what is heard of a guard', () => {
 });
 
 describe('what is heard of the guards of a house', () => {
-  const HOUSES = ['crumb', 'dangle', 'drool', 'honk', 'preen', 'hoot', 'swank'] as const;
+  const HOUSES = ['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank'] as const;
   /** Everything heard of one who does `clip`, a sixtieth at a time, with when. */
   const during = (house: HouseName, clip: string, seconds: number, change: Partial<GuardBody> = {}) => {
     const hear = createGuardEars(() => ({ surface: 'stone', room: 'hall', size: 4 }), 1, house);
@@ -128,7 +140,10 @@ describe('what is heard of the guards of a house', () => {
     expect(honks.length).toBe(6);
     expect(honks[2]).toBeLessThan(1.6);
     expect(honks[3] - honks[2]).toBeGreaterThan(2);
-    expect(names(during('preen', 'habit ends', 1))).toEqual(['quills rattle']);
+    // Up and down his pillar twice in 2.4 seconds, and a hum over it that leaves him breath.
+    const bliss = during('scratch', 'habit', 9.6);
+    expect(bliss.filter(({ name }) => name === 'back rubs').length).toBe(8);
+    expect(bliss.filter(({ name }) => name === 'scratch hums').length).toBe(2);
     // Round once in seven seconds, a tooth at a time, slowly at first and at last, and nothing while he stops to look.
     const clicks = during('hoot', 'habit', 7).map(({ when }) => when);
     expect(clicks.length).toBe(23);

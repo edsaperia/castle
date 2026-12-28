@@ -14,14 +14,15 @@ An iPhone lets no sound out before the first tap, and none of this is heard with
 | Climbing | every 0.6 m along a wall or a ceiling | |
 | The hook | thrown, bites, and then the rope creaks | |
 | The crossbow | looses, and is wound again | a bolt strikes stone or a target, where it strikes |
+| A grunt, a gasp | whoever is played, at most once in half a minute: a grunt at a crate or a hard landing, a gasp at a slip or when a guard near by has heard something (`smallSounds.ts`) | who it is: the mouse and the dachshund high, the fox low |
 | Something taken or put down | carried, or taken in the heist | |
 | Fires, torches | the nearest two fires (14 m) and three torches (7 m) | how far, which side, and duller through a wall |
 | The wind | always, but in a mist | the weather, how high the player is, and whether indoors |
 | Rain | in the rain, and harder in a storm. Snow falls without a sound | under a roof, quieter and dull |
 | Thunder | in a storm, 14 to 48 s apart | how near it is: the nearer, the sharper. There is no lightning to go with it |
 | Water | a river 52 m off or nearer, the sea 220 m, a moat or a lake 16 m, a fountain 22 m | how far the nearest place on it is, and which side. A river rushes, still water laps now and then, waves break, a fountain splashes |
-| Guards | with the prototypes on, or wherever guards are | their boots, on whatever they walk on, louder as they run. On their rounds they mutter; *Who's there?*, a shout as they give chase and every few seconds of it, a grumble when they have lost the player, a groan when a bolt hits. Each has a voice of his own, never a word, and a wall takes most of it |
-| A house's guards | they are asleep, or at their habit | **a snore of their own**, one for each breath that is seen: Crumb's whistles, Dangle's squeaks on the way out, Drool's shakes his lips, Honk's ends in a small honk, Preen's can hardly be heard, Hoot's is *hoo*, Swank's is in tune. **Their habits**: Crumb's biscuit, Dangle's claws on the bar, Drool's sniffing, Preen's quills, the clicking of Hoot's neck, Swank's humming; and **Honk's honk**, three at a time with a rest after, heard further off than anything else a guard does, and which no wall keeps in. The dungeon's gaoler is heard snoring too |
+| Guards | with the prototypes on, or wherever guards are | their boots, on whatever they walk on, louder as they run. On their rounds they mutter; *Who's there?*, a shout as they give chase and every few seconds of it, a grumble when they have lost the player, a groan when a bolt hits; a hollow bonk and then a snore with each breath when another of the crew has come up behind him. Each has a voice of his own, never a word, and a wall takes most of it |
+| A house's guards | they are asleep, or at their habit | **a snore of their own**, one for each breath that is seen: Crumb's whistles, Dangle's squeaks on the way out, Drool's shakes his lips, Honk's ends in a small honk, Scratch's comes from the back of a cave, Hoot's is *hoo*, Swank's is in tune. **Their habits**: Crumb's biscuit, Dangle's claws on the bar, Drool's sniffing, Scratch's back on the stone, and his humming, the clicking of Hoot's neck, Swank's humming; and **Honk's honk**, three at a time with a rest after, heard further off than anything else a guard does, and which no wall keeps in. The dungeon's gaoler is heard snoring too |
 | Birds | blackbird, sparrows and rooks by day, and a tawny owl by night | the season and the weather: none in a storm, the blackbird most at dawn and dusk and not in autumn or winter |
 
 In a minigame ([MINIGAMES.md](MINIGAMES.md)) those of the player's own give way to the minigame's. In the climb:
@@ -46,6 +47,18 @@ In the glide, with sounds from the others until it has its own:
 | Paws scrabble, a little stone breaks | flying at stone |
 | *Who's there?* | in the lantern's light |
 
+In the drop, with sounds from the others until it has its own:
+
+| Sound | When |
+|---|---|
+| A leap, low | a wingbeat |
+| A breath out | something is let go |
+| *Taken*, a clean spring | a friend catches it |
+| A bolt in a target, a guard's groan | it lands on a guard's head; a flowerpot breaks as well |
+| Armour clinks, a rope falls, a sack lands, a vase breaks | keys, a rope, a ham or flour, or a flowerpot on the floor |
+| *Who's there?* | a guard near by looks up |
+| Leaves | a draught |
+
 At Mouse's lock, with sounds from the others until it has its own:
 
 | Sound | When |
@@ -55,6 +68,8 @@ At Mouse's lock, with sounds from the others until it has its own:
 | A bolt on stone, soft | a piece slides back |
 | The bow winds, the hook bites, the sack lands | the bolt goes back, and its clunk |
 | A board creaks, three times | the door |
+
+Mouse's other games borrow in the same way until they have sounds of their own (each one's `sounds.ts`): on the trap floor a click for every false stone that is heard; at the puzzle box a click for every square a bolt goes over, and a knock where it is stopped; at the clockwork its ticking, the louder the more of it turns; at the recipe a note for every bottle that is right, higher for one in its place.
 
 In the shot:
 

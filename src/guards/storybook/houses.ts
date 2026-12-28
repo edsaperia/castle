@@ -8,7 +8,7 @@ export const GUARD_MODELS: Partial<Record<HouseName, ModelSource>> = {
   dangle: modelSource(new URL('./dangle.glb', import.meta.url).href),
   drool: modelSource(new URL('./drool.glb', import.meta.url).href),
   honk: modelSource(new URL('./honk.glb', import.meta.url).href),
-  preen: modelSource(new URL('./preen.glb', import.meta.url).href),
+  scratch: modelSource(new URL('./scratch.glb', import.meta.url).href),
   hoot: modelSource(new URL('./hoot.glb', import.meta.url).href),
   swank: modelSource(new URL('./swank.glb', import.meta.url).href),
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planningShare } from '../src/heist/measures';
 import type { Beat, Plan } from '../src/heist/plan';
-import { crewDeeds, endingHeadline, endingWords, inHandWords, endOf, furtherIn, offerHeld, offerNext, offerTaken, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
+import { crewDeeds, outAct, endingHeadline, endingWords, inHandWords, endOf, furtherIn, offerHeld, offerNext, offerTaken, offerWay, isRoundEnd, listed, nextRoundThings, offerWords, worth } from '../src/heist/rounds';
 import type { ThingKind } from '../src/play/carry';
 
 /** A beat with only what the rounds read: its kind, round and thing. */
@@ -28,11 +28,26 @@ describe('the heist in rounds', () => {
     expect(offerTaken(on(0, 4), on(0, 3))).toBeUndefined();
     expect(offerTaken(on(1, 4), on(1, 3))).toBeUndefined();
     expect([offerTaken(on(2, 4), on(0, 3)), offerTaken(on(0, 4), on(2, 3))]).toEqual(['out', 'deeper']);
-    // The way deeper goes on through the way out: only by going up to it.
-    expect([offerTaken(on(2, 3), on(2, 6)), offerTaken(on(2, 3, { isAtEnd: true }), on(2, 6))]).toEqual([undefined, 'out']);
+    // The way deeper goes on past the way out: only by stopping there, and not by passing.
+    const outBy = { isAtEnd: true, still: 0.1 };
+    expect([offerTaken(on(2, 3), on(2, 6)), offerTaken(on(2, 3, outBy), on(2, 6)), offerTaken(on(2, 3, { ...outBy, still: 0.6 }), on(2, 6))]).toEqual([undefined, undefined, 'out']);
     // The way out goes on through the place further in: only by stopping there, and not by passing.
     const passing = on(3, 4, { isAtEnd: true, still: 0.1 });
     expect([offerTaken(on(3, 9), on(3, 4)), offerTaken(on(3, 9), passing), offerTaken(on(3, 9), { ...passing, still: 0.6 })]).toEqual([undefined, undefined, 'deeper']);
+  });
+
+  it('has whoever is out of the castle altogether leave, wherever the way out was to be, and nobody inside it', () => {
+    const lost = { at: 4, segments: Array.from({ length: 5 }), isAtEnd: false, still: 0 };
+    const deeper = { ...lost, segments: Array.from({ length: 17 }) };
+    expect(offerTaken({ ...lost, isOutside: true }, deeper)).toBe('out');
+    expect(offerTaken({ ...lost, isOutside: false }, deeper)).toBeUndefined();
+  });
+
+  it('says where the way out is, once in its room, and that they are to stop there', () => {
+    expect(outAct('by the gate', 'on your left', false)).toBe('the gate is on your left; stop there, and away');
+    expect(outAct('over the wall', 'straight ahead', false)).toBe('your way over the wall is straight ahead; stop there, and away');
+    expect(outAct('the way you came', 'behind you', false)).toBe('the way you came is behind you; stop there, and away');
+    expect(outAct('by the gate', 'straight ahead', true)).toBe('stop here, and away');
   });
 
   it('counts the loot: silver ewer 10 + reliquary 35 + jewelled book 30 = 75; what has no worth, 0', () => {

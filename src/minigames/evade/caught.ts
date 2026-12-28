@@ -15,6 +15,8 @@ export interface Capture {
   readonly since: number;
   /** Over: they are free again, and go on from where they last hid. */
   readonly isOver: boolean;
+  /** Or he keeps hold of them, and the scene is over with it. */
+  readonly isTaken?: boolean;
   /** Where the two of them are, the guard running at first. */
   readonly player: Player;
   readonly guard: Spot & { readonly yaw: number; readonly isRunning: boolean; readonly stride: number };
@@ -29,14 +31,14 @@ const DASH = 0.35;
 const LIFT = metres(0.45);
 const HOLDS = metres(0.75);
 
-export const byTheScarf: OnCaught = (from, at) => {
+const holding = (costs: number, holds: number, isTaken?: boolean): OnCaught => (from, at) => {
   const yaw = yawTowards(from, at);
   const far = Math.hypot(at.x - from.x, at.z - from.z);
   let since = 0;
   return {
-    costs: EVADE.caughtCosts,
+    costs, ...(isTaken && { isTaken }),
     get since() { return since; },
-    get isOver() { return since >= EVADE.heldFor; },
+    get isOver() { return since >= holds; },
     get player() {
       const lifted = Math.min(1, Math.max(0, (since - DASH) / 0.25));
       return { ...at, vx: 0, vz: 0, vy: lifted > 0 ? -0.5 : 0, standing: lifted === 0, y: at.y + LIFT * lifted * (2 - lifted) + (lifted === 1 ? 0.02 * Math.sin(since * 9) : 0) };
@@ -50,3 +52,7 @@ export const byTheScarf: OnCaught = (from, at) => {
     tick(seconds) { since += seconds; },
   };
 };
+
+export const byTheScarf: OnCaught = holding(EVADE.caughtCosts, EVADE.heldFor);
+/** Somebody comes for them (src/heist/capture.ts): they are held up for long enough to be told so, and what it costs is in the coming. */
+export const ledOff: OnCaught = holding(0, EVADE.takenFor, true);

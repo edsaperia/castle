@@ -1,6 +1,7 @@
 // The castle's doors, gates and portcullises, as plain data (docs/DOORS.md). In the ways that people walk they stand
 // open, wholly beside the way. Closed ones of wood stand in blind arches: shallow recesses in walls that lead nowhere. Closed
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
+import { isGateWound } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
@@ -113,7 +114,7 @@ const LOWEST_VAULT = 0.85;
 /** What a shaft or pier takes up, its base and capital with it. */
 const SHAFT = PIER + 0.05;
 /** A lamp's middle keeps this far from a door. */
-const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, 'Floor candelabrum': 0.18, Chandelier: 0.36, Fireplace: 0.7 };
+const LAMP: Record<Lamp['kind'], number> = { 'Wall torch': 0.08, Lantern: 0.08, 'Floor candelabrum': 0.18, Chandelier: 0.36, Fireplace: 0.7 };
 /**
  * How far out from the wall its hinges may be, beyond the moulding: more where a shaft's base is in the way, or for a leaf to lie
  * back in front of a whole shaft. */
@@ -150,7 +151,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   /** What the leaves hung so far take up, by floor. */
   const taken = new Map<number, Footprint[]>();
 
-  function add(part: DoorPart, room: string, at: Point, floor: number, facing: number, isSolid: boolean) {
+  function add(part: DoorPart, room: string, at: Point, floor: number, facing: number, isSolid: boolean, leaf?: Furnishing['leaf']) {
     const { way } = part;
     const width = part.kind === 'portcullis' ? way.width : fitLeaves(way, part.leaves)!.width;
     const model: Model = { kind: part.kind === 'door' ? 'Door leaf' : part.kind === 'iron gate' ? 'Iron gate leaf' : 'Portcullis', width, length: way.top, version: 0, door: part };
@@ -162,6 +163,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const piece: Furnishing = {
       model: numbers.get(key)!, room, at: [...at, baseOf(floor)], facing,
       block: isSolid ? { width, from: -LEAF.back, to: LEAF.front, height: way.top } : null,
+      ...(isSolid && leaf && { leaf }),
     };
     pieces.push(piece);
   }
@@ -316,8 +318,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     if ([...corners, ...middles, leaf.at].some(([x, y]) => storeys.at(floor, storeys.cellAt(x, y)) !== room)) return false;
     return !lamps.some(({ kind, room: lit, at: [x, y, z], facing }) => {
       if (lit !== (isIndoors(room) ? room.id : null) || z > baseOf(floor) + (kind === 'Chandelier' ? top + 0.7 : top) || z < baseOf(floor) - 0.1) return false;
-      const out = kind === 'Wall torch' ? 0.15 : 0;
-      return away(leaf, [x + Math.cos(facing) * out, y + Math.sin(facing) * out]) < LAMP[kind];
+      // A torch is its bracket and, further out, its flame.
+      return (kind === 'Wall torch' ? [0.15, 0.3] : [0]).some((out) => away(leaf, [x + Math.cos(facing) * out, y + Math.sin(facing) * out]) < LAMP[kind]);
     });
   }
 
@@ -343,7 +345,9 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
       const middle: Point = [hx + (run[0] * fit.width) / 2, hy + (run[1] * fit.width) / 2];
       const [long, wide, shift] = [(fit.width + LEAF.pin) / 2, (LEAF.front + LEAF.back) / 2, (LEAF.front - LEAF.back) / 2];
       const leaf: Footprint = { at: [middle[0] + front[0] * shift - (run[0] * LEAF.pin) / 2, middle[1] + front[1] * shift - (run[1] * LEAF.pin) / 2], run, long, wide };
-      return { hand, middle, front, leaf };
+      // Which side of it the wall beside the way is, where the corner behind an open door is (`src/castle/pieceLevel.ts`).
+      const wallOnFront = along[0] * way1 * front[0] + along[1] * way1 * front[1] > 0;
+      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront } };
     };
     /** Places along a leaf and its height there, where that is over the lowest that a vault comes down to. */
     const tops = Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).map((from) => [from, heightIn(way, from + DOOR.gap)] as const).filter(([, top]) => top > LOWEST_VAULT);
@@ -367,8 +371,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
       for (const hands of choices) {
         const leaves = hands.map((hand) => stand(hand, lean, off));
         if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
-        for (const { hand, middle, front, leaf } of leaves) {
-          add(partOf(style, way, hand), idOf(room), middle, floor, Math.atan2(front[1], front[0]), true);
+        for (const { hand, middle, front, leaf, open } of leaves) {
+          add(partOf(style, way, hand), idOf(room), middle, floor, Math.atan2(front[1], front[0]), true, open);
           taken.set(floor, [...(taken.get(floor) ?? []), leaf]);
         }
         return true;
@@ -388,15 +392,16 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
 
   for (const [i, { floor, cell, edge }] of plan.gates.entries()) {
     const { gatehouse, kind, out, ...frame } = entrancesOf(plan)[i];
-    // A palace has none.
-    if (kind !== 'porch') raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
+    // A palace has none. Those that a machine winds up and lets down are drawn with it.
+    const isWound = i === 0 && isGateWound(storeys);
+    if (kind !== 'porch' && !isWound) raise(floor, cell, edge, wayThrough('gate', distance(...edge)));
     // Outwards, for inside it every route turns aside at once, past where the leaves would stand.
     const { beyond } = sideOf(floor, cell, edge)!.side;
     // In a passage they stand straight out along its walls, and another portcullis hangs in its front arch.
     if (beyond) hang(GREAT_DOORS, floor, beyond, edge, `gate ${i}`, kind === 'gatehouse' ? { fixed: [0, BACK_FACE - HALF_WALL - SURROUND.proud] } : {});
     if (!gatehouse) continue;
     const { passage, arch } = gatehouse;
-    add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
+    if (!isWound) add(partOf(PORTCULLIS, { width: arch.half * 2, springing: arch.springing, top: arch.top }, 'left', true), OUTDOORS, outOfFrame({ ...frame, out }, 0, passage.length - 0.38), floor, Math.atan2(out[1], out[0]), false);
   }
 
   /** Which of a way's two cells its door opens into: a room rather than a corridor, and the grander of two rooms. */

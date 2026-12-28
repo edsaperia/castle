@@ -42,8 +42,12 @@ export interface MinigameResult {
   readonly mistakes: number;
   /** Seconds of those that were lost at one go and not played, for a countdown that ran meanwhile. */
   readonly lost?: number;
+  /** It was gone round, and never played to its end. */
+  readonly isMissed?: boolean;
   /** Clean springs, or shots on the mark. */
   readonly clean: number;
+  /** It ended with them in a guard's hands: he leads them off. */
+  readonly isTaken?: boolean;
 }
 
 const WELL = 0.7;
@@ -52,11 +56,13 @@ const SLOWLY = 0.35;
 const EACH_NOISE = 0.07;
 const EACH_MISTAKE = 0.05;
 
+export const gradeOf = (quality: number): MinigameResult['grade'] => (quality >= WELL ? 'well' : quality >= SLOWLY ? 'slowly' : 'badly');
+
 /** Works out the grade: 1 in half the par, 0.75 on it, and nothing in two and a half times it. Help caps it below *slowly*. */
 export function judge({ seconds, par, noises, mistakes, clean, lost }: Omit<MinigameResult, 'quality' | 'grade'>, isHelped = false): MinigameResult {
   const raw = Math.min(1, 1.25 - 0.5 * (seconds / par)) - EACH_NOISE * noises - EACH_MISTAKE * mistakes;
   const quality = Math.max(0, Math.min(raw, isHelped ? SLOWLY / 2 : 1));
-  return { quality, grade: quality >= WELL ? 'well' : quality >= SLOWLY ? 'slowly' : 'badly', seconds, par, noises, mistakes, clean, ...(lost !== undefined && { lost }) };
+  return { quality, grade: gradeOf(quality), seconds, par, noises, mistakes, clean, ...(lost !== undefined && { lost }) };
 }
 
 /** Something that happened in a tick, for the drawing, the sounds and the words. */

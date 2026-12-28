@@ -32,10 +32,9 @@ const siteOf = (folder: string) => JSON.parse(/^const SITE = (.*);$/m.exec(readF
 };
 const text = (folder: string, file: string) => readFileSync(join(folder, file), 'utf8');
 
-beforeAll(async () => {
-  await buildSite(first);
-  await buildSite(second, true);
-});
+// A build in each hook, which each have their own time.
+beforeAll(() => buildSite(first));
+beforeAll(() => buildSite(second, true));
 afterAll(() => rmSync(temporary, { recursive: true, force: true }));
 
 describe('the files kept for offline', () => {

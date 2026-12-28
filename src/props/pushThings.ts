@@ -11,7 +11,7 @@ const PLATE = 0x9c968a;
 const PLATE_LIT = 0xd9b45a;
 const PAW = 0xf3d27a;
 
-function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
+export function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeometry {
   const loose = geometry.index ? geometry.toNonIndexed() : geometry;
   for (const name of Object.keys(loose.attributes)) if (name !== 'position' && name !== 'normal') loose.deleteAttribute(name);
   const { r, g, b } = new THREE.Color(colour);
@@ -20,7 +20,7 @@ function tinted(geometry: THREE.BufferGeometry, colour: number): THREE.BufferGeo
   return loose;
 }
 
-const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
+export const joined = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
   const geometry = mergeGeometries(parts)!;
   for (const part of parts) part.dispose();
   return geometry;
@@ -154,4 +154,48 @@ export function stoneSquaresShape(open: Uint8Array, width: number, height: numbe
     parts.push(tinted(new THREE.PlaneGeometry(size * 0.96, size * 0.96).rotateX(-Math.PI / 2).translate(column * size, 0, -row * size), 0x15120f));
   }
   return parts.length > 0 ? joined(parts) : undefined;
+}
+
+/**
+ * Three barrels standing together on a square `size` across, too heavy for Dog to shift: round and taller than a crate, so
+ * that what can't be moved is never taken for what can. It stands on the origin.
+ */
+export function barrelsShape(size: number): THREE.BufferGeometry {
+  const radius = size * 0.22;
+  const tall = size * 0.78;
+  // Wider at the middle than at the ends, as a barrel is.
+  const profile = [0, 0.18, 0.5, 0.82, 1].map((k) => new THREE.Vector2(radius * (0.86 + 0.14 * Math.sin(Math.PI * k)), tall * k));
+  const parts: THREE.BufferGeometry[] = [];
+  for (const turn of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+    const [x, z] = [Math.cos(turn) * radius * 1.15, Math.sin(turn) * radius * 1.15];
+    parts.push(tinted(new THREE.LatheGeometry(profile, 12).translate(x, 0, z), PLANK));
+    parts.push(tinted(new THREE.CircleGeometry(radius * 0.86, 12).rotateX(-Math.PI / 2).translate(x, tall, z), DARK_PLANK));
+    for (const k of [0.16, 0.84]) {
+      const at = radius * (0.86 + 0.14 * Math.sin(Math.PI * k)) + 0.002;
+      parts.push(tinted(new THREE.CylinderGeometry(at, at, tall * 0.05, 12, 1, true).translate(x, tall * k, z), IRON));
+    }
+  }
+  return joined(parts);
+}
+
+const SACKCLOTH = 0xf2e2bc;
+const SACK_SHADE = 0xe0c896;
+const CORD = 0x6b4f2e;
+
+/**
+ * Two full sacks lying together on a square `size` across, which the dog drags by their necks: soft, round and pale, so that
+ * what is pulled is never taken for a crate, which is pushed. It lies on the origin, the necks toward -z.
+ */
+export function sackShape(size: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [x, z, r, tone] of [[-0.16, 0.05, 0.27, SACKCLOTH], [0.17, -0.02, 0.25, SACK_SHADE]] as const) {
+    const radius = size * r;
+    // A plump body, flattened where it lies, and gathered to a neck tied with cord.
+    const body = new THREE.SphereGeometry(radius, 14, 10).scale(1, 0.62, 1.25).translate(x * size, radius * 0.6, z * size);
+    parts.push(tinted(body, tone));
+    const neck = new THREE.CylinderGeometry(radius * 0.18, radius * 0.4, radius * 0.5, 8).rotateX(-Math.PI / 2.4).translate(x * size, radius * 0.75, z * size - radius * 1.35);
+    parts.push(tinted(neck, tone));
+    parts.push(tinted(new THREE.TorusGeometry(radius * 0.22, radius * 0.06, 6, 10).translate(x * size, radius * 0.78, z * size - radius * 1.2), CORD));
+  }
+  return joined(parts);
 }

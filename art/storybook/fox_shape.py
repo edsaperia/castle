@@ -6,11 +6,11 @@ from crewkit import *
 from guild import *
 
 # How he is built, beside the first drawing of him: how long his legs, his trunk and his arms are, how wide his shoulders and how narrow his
-# waist, and how large his head. A is about five heads tall and B about six; '' is what he has been till now.
+# waist, and how large his head. A is about five heads tall and B about six; A is what he has.
 BUILDS = {'': dict(legs=1.03, trunk=1., arms=1., shoulders=1., waist=1., head=.95, scale=1.13),
           'A': dict(legs=1.20, trunk=.90, arms=1.10, shoulders=1.14, waist=.95, head=.86, scale=1.155),
           'B': dict(legs=1.36, trunk=.82, arms=1.20, shoulders=1.24, waist=.94, head=.735, scale=1.175)}
-BUILD = BUILDS[os.environ.get('FOX_BUILD', '')]
+BUILD = BUILDS[os.environ.get('FOX_BUILD', 'A')]
 HEAD = BUILD['head']
 SCALE = BUILD['scale']           # metres in a unit
 # the sole: the ball it rolls over, the heel it lands on, the ankle, and the tips of its toes, from the point under the ankle
@@ -78,8 +78,8 @@ def moved(bone, p):
 
 def place_of(bone, p):
     if bone.startswith('ear'):
-        o = RIG0.at('head')
-        return moved('head', o) + (A(*p) - o) * HEAD
+        # Where its root is, on a head of this size.
+        return moved('head', A(math.copysign(.112, p[0]) * HEAD, -.012 + .030 * HEAD, 1.12 + .258 * HEAD))
     return moved(bone, p)
 
 

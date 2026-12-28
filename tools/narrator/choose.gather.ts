@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { recordingsFor } from '../../src/narrator/pack';
+import { everyOwnLine, ownKey } from '../../src/narrator/crew';
 import { forTheEar } from '../../src/heist/spoken';
 import { choosePhrases } from './choose';
 import { ALWAYS, SELDOM } from './always';
@@ -10,6 +11,7 @@ import { ALWAYS, SELDOM } from './always';
 it('chooses the phrases', () => {
   const castles = readdirSync('narrator-lines').filter((file) => file.endsWith('.json')).sort((a, b) => parseInt(a) - parseInt(b)).map((file) => JSON.parse(readFileSync(`narrator-lines/${file}`, 'utf8')) as string[]).map((lines) => [...new Set(lines.flatMap((line) => [line, forTheEar(line)]))]);
   const phrases = choosePhrases(castles, ALWAYS, SELDOM);
+  writeFileSync('tools/narrator/own.json', `${JSON.stringify(everyOwnLine().map(ownKey), undefined, 1)}\n`);
   writeFileSync('tools/narrator/phrases.json', `${JSON.stringify(phrases, undefined, 1)}\n`);
   console.log(`${phrases.length} phrases, about ${Math.round(phrases.join('').length / 15 / 60)} minutes, from ${castles.length} castles`);
   // How well phrases chosen from all but the last few castles say those: how many of their lines would go unsaid.

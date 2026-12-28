@@ -18,8 +18,22 @@ export interface Hit {
   readonly nz: number;
 }
 
+/** Something one may hop up onto from the floor it stands on: a level rectangle, `half` its two half lengths along `along` and across it. */
+export interface HopBox { readonly at: readonly [x: number, z: number]; readonly along: readonly [x: number, z: number]; readonly half: readonly [number, number]; readonly base: number; readonly top: number }
+
+/** A door's leaf standing open: its hinge, the way it runs from there, how long it is, the side the wall is on, and its foot. */
+export interface OpenLeaf { readonly hinge: readonly [x: number, z: number]; readonly run: readonly [x: number, z: number]; readonly length: number; readonly wall: readonly [x: number, z: number]; readonly base: number }
+
+/** What the movement knows of the things that stand in rooms, besides their being solid: near a place, by a grid. */
+export interface Pieces {
+  hopsNear(x: number, z: number): readonly HopBox[];
+  leavesNear(x: number, z: number): readonly OpenLeaf[];
+}
+
 /** Places are in the drawing's coordinates, in grid units: x and z are level and y is up. */
 export interface Level {
+  /** The pieces that stand in it, where it knows them: what one may hop onto, and the doors that stand open. */
+  readonly pieces?: Pieces;
   /** The height of the highest surface at (x, z) that is no higher than `top` and no lower than `bottom`. */
   surfaceBelow(x: number, z: number, top: number, bottom: number): number | undefined;
   /** The nearest thing within `radius` of the upright line at (x, z), looking only between heights `bottom` and `top`. */

@@ -15,8 +15,8 @@ SCARF, SCARF_D, SCARF_L = '#2e7472', '#205556', '#44908b'
 OLIVE, OLIVE_D = '#5b6140', '#3f442d'
 COAT, COAT_L, EDGE = '#43352c', '#53423a', '#80633f'
 FURRY, PAWS = '#b9521f', '#8a4322'       # his thighs, and his paws
-HOODS = {1: (SACK, SACK_D), 3: (OLIVE, OLIVE_D), 5: ('#3d4231', '#2b2f24')}
-COATS = {1: (SACK, SACK_D), 3: (COAT, COAT_L), 5: (SOOT, UMBER)}
+HOODS = ByStep({1: (SACK, SACK_D), 3: (OLIVE, OLIVE_D), 5: ('#3d4231', '#2b2f24')})
+COATS = ByStep({1: (SACK, SACK_D), 3: (COAT, COAT_L), 5: (SOOT, UMBER)})
 STUFFS.update({OLIVE, OLIVE_D, COAT, COAT_L, EDGE, SCARF, SCARF_D, SCARF_L, *HOODS[5]})
 ROWS = [(.50, .118, .098, .110), (.56, .134, .112, .124), (.63, .136, .114, .124), (.71, .114, .098, .100), (.79, .108, .092, .092), (.87, .130, .105, .106),
         (.94, .142, .106, .108), (1.02, .116, .088, .092), (1.09, .066, .058, .06)]
@@ -25,7 +25,7 @@ WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'spine': .2}, {'hips': .3, 'sp
 WAIST = {'hips': .6, 'spine': .4}
 
 
-LONG = float(os.environ.get('FOX_MUZZLE', '1'))
+LONG = float(os.environ.get('FOX_MUZZLE', '.8'))
 REST = dict(up=20, low=-34, tilt=11, browL=6, browR=-6, browtilt=-17, browbend=0, smile=.35, skew=.65)       # sly, when nothing is the matter
 SKIN = dict(white='#eadcc2', fur='#c8602a', deep='#8f3f1c', light='#d5742f')
 
@@ -40,7 +40,7 @@ def make(F, step):
         body = trunk(F, M, step)
         limbs(F, M, G, step, body, curl)
         coat(F, M, G, step)
-        {1: rags, 3: leather, 5: mail}[step](F, M, G)
+        ByStep({1: rags, 3: leather, 4: hard, 5: mail})[step](F, M, G)
         tail(F, M, G, step, body)
         k = F.HEAD
         mid = A(0, -.012, 1.12 + .150 * k)
@@ -61,7 +61,7 @@ def trunk(F, M, step):
     th = np.arange(n) * 2 * math.pi / n
     P = [np.stack([np.sin(th) * w, .01 - np.cos(th) * np.where(np.cos(th) > 0, fr, bk), np.full(n, z)], 1) for z, w, fr, bk in ROWS]
     skip = {(r, c) for r in (5, 6) for c in (2, 3, 8, 9)} | {(r, c) for r in (1, 2) for c in (5, 6)}
-    shirt = {1: LINEN, 3: COAT, 5: SOOT}[step]
+    shirt = ByStep({1: LINEN, 3: COAT, 5: SOOT})[step]
     bib = {(6, 0), (6, 11), (7, 0), (7, 1), (7, 10), (7, 11)}
     s = M.grid(P, WEIGHTS, lambda r, c: FURRY if r < 2 else (F.WHITE if (r, c) in bib else shirt), True, CLOTH, skip=skip)
     P = [np.stack([np.sin(th) * w, y - np.cos(th) * d, np.full(n, z)], 1) for z, w, d, y in ((1.060, .088, .078, .012), (1.105, .080, .072, .010), (1.150, .092, .084, .004), (1.190, .110, .100, -.004))]
@@ -94,13 +94,13 @@ def limbs(F, M, G, step, body, curl):
         a, b, c = (rig.at(k) for k in F.ARM[s])
         u, v, w = F.ARM[s]
         d = unit(c - b)
-        sleeve = {1: LINEN, 3: COAT_L, 5: SOOT}[step]
+        sleeve = ByStep({1: LINEN, 3: COAT_L, 5: SOOT})[step]
         bare = step == 1
         path = [a, lerp(a, b, .30), lerp(a, b, .62), lerp(a, b, .92), lerp(b, c, .14), lerp(b, c, .34), lerp(b, c, .74), c]
         M.tube(path, [0, .068, .060, .066, .058, .047, .039, .033],
                [{}, {u: .75, 'chest': .25}, u, {u: .62, v: .38}, {u: .2, v: .8}, v, v, {v: .6, w: .4}],
                [sleeve, sleeve, sleeve, F.ORANGE if bare else sleeve, F.ORANGE if bare else sleeve, PAWS, PAWS], first=loop, up=(0, -1, 0), tip=.005, mat=CLOTH)
-        F.paw(M, sg, c, d, (-sg * .8, 0, -.4), w, PAWS, curl[i], 1.0, fbone=f'fing{s}')
+        F.paw(M, sg, c, d, (-sg * .8, 0, -.4), w, PAWS, curl[i], 1.04 / F.BUILD['arms'], fbone=f'fing{s}')
         if step == 1:
             G.round(a, b, (.55, .94, 1.10 if sg > 0 else 1.0), (.064, .073, .078), {u: .7, v: .3}, LINEN)
             G.wraps(b, c, .34, .92, .049, .043, v, LINEN_D if sg > 0 else SACK, 4, seed=5 + sg)
@@ -114,22 +114,22 @@ def limbs(F, M, G, step, body, curl):
 def bracer(M, G, elbow, wrist, bone, sg, step):
     """Straps round the forearm, and over them one long plate that flares at the elbow."""
     for t in (.30, .52, .74):
-        G.round(elbow, wrist, (t - .055, t + .055), (.058 - .014 * t, .056 - .014 * t), bone, BROWN if step == 3 else UMBER)
+        G.round(elbow, wrist, (t - .055, t + .055), (.058 - .014 * t, .056 - .014 * t), bone, BROWN if step in (2, 3, 4) else UMBER)
     d = unit(wrist - elbow)
     out = unit(A(sg * .92, -.40, .10) - d * A(sg * .92, -.40, .10).dot(d))
     side = unit(np.cross(d, out))
-    col, lip = ('#3d2925', WORN) if step == 3 else (IRON_D, IRON)
+    col, lip = ('#3d2925', WORN) if step in (2, 3, 4) else (IRON_D, IRON)
     rows = ((-.02, .078, .030), (.10, .068, .044), (.45, .057, .046), (.86, .050, .040), (.94, .053, .030))
     P = np.array([[lerp(elbow, wrist, t) + out * math.cos(rad(u)) * r + side * math.sin(rad(u)) * r for u in (-78, -40, 0, 40, 78)] for t, r, _ in rows])
     flip = np.dot(np.cross(P[1][3] - P[1][2], P[2][2] - P[1][2]), out) < 0
-    M.grid(P, bone, lambda r, c: lip if r in (0, 3) else col, False, CLOTH if step == 3 else METAL, soft=.3, flip=flip)
+    M.grid(P, bone, lambda r, c: lip if r in (0, 3) else col, False, CLOTH if step in (2, 3, 4) else METAL, soft=.3, flip=flip)
     for c in (0, -1):
         M.tube([p[c] for p in P], [.0045] * 5, bone, lip, n=4, mat=CLOTH, soft=.4)
 
 
 def boot(M, G, knee, ankle, sg, k, q, t, step):
     """Laced up the front, its top folded down, with a sole and a heel."""
-    col, fold, lace = (BROWN, TAN, '#2b211b') if step == 3 else (UMBER, BROWN, IRON)
+    col, fold, lace = (BROWN, TAN, '#2b211b') if step in (2, 3, 4) else (UMBER, BROWN, IRON)
     f = A(ankle[0], ankle[1], 0)
     leg = [lerp(knee, ankle, x) for x in (.26, .45, .72, .98)] + [f + A(0, .006, .046)]
     M.tube(leg, [(.062, .067), (.059, .064), (.052, .058), (.051, .060), (.048, .066)], [k, k, k, {k: .4, q: .6}, q], col, n=8, up=(0, -1, 0), mat=CLOTH, soft=.4)
@@ -137,8 +137,8 @@ def boot(M, G, knee, ankle, sg, k, q, t, step):
     M.tube([f + A(0, .046, .050), f + A(0, .0, .052), f + A(sg * .004, -.055, .046), f + A(sg * .008, -.108, .036), f + A(sg * .010, -.146, .027)],
            [(.030, .040), (.047, .050), (.051, .043), (.050, .033), (.032, .022)], q, col, n=8, tip=.012, base=True, phase=math.pi / 8, mat=CLOTH, soft=.4)
     M.tube([f + A(sg * .008, -.112, .037), f + A(sg * .010, -.148, .028)], [(.052, .035), (.034, .0235)], q, fold, n=8, tip=.012, phase=math.pi / 8, mat=CLOTH, soft=.4)
-    M.box(f + A(0, .030, .009), (.064, .050, .018), q, BLACK, mat=CLOTH)
-    M.box(f + A(sg * .007, -.070, .006), (.074, .110, .012), q, BLACK, mat=CLOTH)
+    M.box(f + A(0, .016, .009), (.064, .050, .018), q, BLACK, mat=CLOTH)
+    M.box(f + A(sg * .007, -.068, .006), (.074, .106, .012), q, BLACK, mat=CLOTH)
     # The laces cross four times.
     for j in range(4):
         z0, z1 = .50 + .125 * j, .50 + .125 * (j + 1)
@@ -152,11 +152,11 @@ def boot(M, G, knee, ankle, sg, k, q, t, step):
 def coat(F, M, G, step):
     """Split before and behind, each side going with its own leg."""
     col, light = COATS[step]
-    low = {1: .40, 3: .205, 5: .215}[step]
+    low = ByStep({1: .40, 3: .205, 5: .215})[step]
     hem = [low + (.07 if step == 1 else .035) * v for v in ((0, .9, .3, 1.0, .2, .8, .1) if step == 1 else (-.8, .3, .8, 1.0, .9, .4, -.5))]
     for sg, s in ((1, 'L'), (-1, 'R')):
         ang = np.linspace(26, 157, 7)
-        rows = [(.730, .016), (.655, .040), (.560, .054), (.440, .072), (.320, .092), (low, .112)]
+        rows = [(.730, .016), (.655, .040), (.560, .054), (.440, .064), (.320, .076), (low, .088)]
         P = []
         for i, (z, off) in enumerate(rows):
             P.append([G.B.at(hem[j] if i == len(rows) - 1 else max(z, low + .03 * (len(rows) - 1 - i)), sg * a, off + (.004 + .010 * i / 5) * math.cos(j * 2.5)) for j, a in enumerate(ang)])
@@ -168,7 +168,7 @@ def coat(F, M, G, step):
             return {b: v for b, v in {'hips': 1 - k, f'thigh{s}': k - n, f'shin{s}': n}.items() if v > .02} if r else WAIST
         P = np.array(P)
         g = M.grid(P, w, col, False, CLOTH, soft=.42, flip=sg > 0)
-        edge = {1: None, 3: EDGE, 5: IRON_D}[step]
+        edge = ByStep({1: None, 3: EDGE, 5: IRON_D})[step]
         if edge:
             way = [P[r][0] for r in range(6)] + [P[5][c] for c in range(1, 7)] + [P[r][6] for r in (4, 3, 2, 1, 0)]
             ww = [w(r, 0) for r in range(6)] + [w(5, c) for c in range(1, 7)] + [w(r, 6) for r in (4, 3, 2, 1, 0)]
@@ -196,11 +196,11 @@ def jerkin(M, G, col, off, rows=(3, 8), open_at=6):
     return M.grid(np.array(P), lambda r, c: W[r], col, True, CLOTH, skip=skip, soft=.35), np.array(P)
 
 
-def yoke(M, G, col, edge, wide=.052):
+def yoke(M, G, col, edge, wide=.028):
     """A broad collar of leather that lies over both shoulders."""
     ang = np.linspace(24, 336, 15)
     P = []
-    for z, o in ((1.070, .014), (1.030, .040), (.975, wide + .012)):
+    for z, o in ((1.070, .012), (1.030, .028), (.975, wide + .012)):
         P.append([G.B.at(z - .010 * abs(math.cos(rad(a))) * (o > .05), a, o * (1 + .22 * abs(math.sin(rad(a))))) for a in ang])
     P = np.array(P)
 
@@ -209,6 +209,11 @@ def yoke(M, G, col, edge, wide=.052):
         return {b: v for b, v in {'chest': 1 - k, 'armL' if ang[c] < 180 else 'armR': k}.items() if v > .02}
     M.grid(P, w, col, False, CLOTH, soft=.35, flip=True)
     M.tube(list(P[-1]), [.0068] * 15, [w(2, c) for c in range(15)], edge, n=4, base=True, tip=.004, mat=CLOTH, soft=.5)
+
+
+def hard(F, M, G):
+    leather(F, M, G)
+    G.hardened(lambda s: [(F.RIG0.at('shin' + s) + A(0, -.010, .034), {'thigh' + s: .5, 'shin' + s: .5}, .070)], None, [(.806, .070, .018)], .108)
 
 
 def rags(F, M, G):
@@ -251,19 +256,19 @@ def sash(M, G, step):
         return {b: v for b, v in {'hips': 1 - k, 'thighL': k * x, 'thighR': k * (1 - x)}.items() if v > .02}
     M.grid(P, w, lambda r, c: (SCARF, SCARF_D, SCARF, SCARF_L, SCARF)[c], False, CLOTH, soft=.4, flip=False)
     # The belt over it.
-    G.band([(.752, .036), (.746, .042), (.706, .043), (.700, .036)], BROWN if step == 3 else UMBER, -180, 180, 16, w=lambda z, a: WAIST, soft=.2)
-    G.buckle(G.B.at(.726, 4, .049), .058, WAIST, (0, -1, 0), IRON_L if step == 3 else R.BRASS, gem=step == 5)
+    G.band([(.752, .036), (.746, .042), (.706, .043), (.700, .036)], BROWN if step in (2, 3, 4) else UMBER, -180, 180, 16, w=lambda z, a: WAIST, soft=.2)
+    G.buckle(G.B.at(.726, 4, .049), .058, WAIST, (0, -1, 0), IRON_L if step in (2, 3, 4) else R.BRASS, gem=step == 5)
 
 
 def satchel(M, G, col, flap, strap, metal):
     w = {'hips': .82, 'thighR': .18}
     a = -76
     n = A(math.sin(rad(a)), -math.cos(rad(a)), 0)
-    c = G.B.at(.600, a, .062)
-    G.pouch(c, .128, w, n, col, flap, metal or ROPE, deep=.42)
+    c = G.B.at(.600, a, .036)
+    G.pouch(c, .114, w, n, col, flap, metal or ROPE, deep=.36)
     if metal:
-        G.strap([c + n * .060 + A(0, 0, .055), c + n * .066 + A(0, 0, -.012)], .018, col, w, normal=n)
-        G.buckle(c + n * .070 + A(0, 0, -.006), .020, w, n, metal)
+        G.strap([c + n * .054 + A(0, 0, .050), c + n * .059 + A(0, 0, -.011)], .018, col, w, normal=n)
+        G.buckle(c + n * .062 + A(0, 0, -.005), .020, w, n, metal)
     front = [(1.062, 128, .030), (1.060, 92, .046), (1.030, 58, .050), (.965, 34, .034), (.890, 8, .028), (.810, -22, .034), (.735, -50, .050), (.665, -70, .064)]
     back = [(1.062, 128, .030), (1.030, 160, .040), (.950, 184, .032), (.860, 208, .028), (.770, 236, .040), (.690, 266, .058), (.660, 284, .064)]
     on = lambda z: w if z < .70 else G.B.on(z)
@@ -276,7 +281,7 @@ def satchel(M, G, col, flap, strap, metal):
 def sword(M, G, step):
     """Broad and plain, at the left hip, its point behind his knee."""
     w = {'hips': .78, 'thighL': .22}
-    hilt, foot = A(.118, -.182, .770), A(.292, .060, .345)
+    hilt, foot = A(.122, -.136, .745), A(.190, .085, .350)
     d = unit(hilt - foot)
     flat = unit(np.cross(d, A(.85, -.52, .0)))
     out = np.cross(flat, d)
@@ -287,8 +292,8 @@ def sword(M, G, step):
         slab(foot + d * .05, hilt - d * .03, .017, .023, .005, RUST, METAL)
         M.tube([foot + d * .05, foot], [(.017, .005), (.002, .002)], w, RUST, n=6, up=out, mat=METAL, soft=.2)
     else:
-        slab(foot + d * .02, hilt - d * .030, .021, .030, .012, BROWN if step == 3 else BLACK, CLOTH)
-        slab(foot - d * .025, foot + d * .040, .010, .0235, .013, IRON_L if step == 3 else R.BRASS, METAL)
+        slab(foot + d * .02, hilt - d * .030, .021, .030, .012, BROWN if step in (2, 3, 4) else BLACK, CLOTH)
+        slab(foot - d * .025, foot + d * .040, .010, .0235, .013, IRON_L if step in (2, 3, 4) else R.BRASS, METAL)
         slab(hilt - d * .085, hilt - d * .040, .033, .034, .015, UMBER, CLOTH)
     guard, grip, end = (RUST, ROPE, RUST) if step == 1 else (IRON_L, UMBER, IRON_L)
     M.box(hilt - d * .012, (.110, .020, .020), w, guard, np.stack([flat, out, d], 1), METAL, taper=.9)
@@ -314,7 +319,7 @@ def mail(F, M, G):
     for sg, s in ((1, 'L'), (-1, 'R')):
         for j, (z, o) in enumerate(((.540, .070), (.612, .058))):
             G.lame(z, .078, o, *sorted((sg * 34, sg * 146)), UMBER if j else SOOT, 6, lip=IRON, w=lambda zz, a, s=s: {'hips': 1 - .5 * float(np.clip((.70 - zz) / .2, 0, 1)), f'thigh{s}': .5 * float(np.clip((.70 - zz) / .2, 0, 1)) + .001})
-    yoke(M, G, UMBER, IRON, .048)
+    yoke(M, G, UMBER, IRON)
     sash(M, G, 5)
     satchel(M, G, UMBER, BROWN, UMBER, R.BRASS)
     sword(M, G, 5)
@@ -359,7 +364,7 @@ def scarf(F, M, G, step):
         M.disc(at, .031, 10, 'chest', R.BRASS, n)
         G.gem(at + n * .014, .017, 'chest', n)
     # Its other end, over the left shoulder, down his back.
-    rows, long = 10, {1: .34, 3: .60, 5: .60}[step]
+    rows, long = 10, ByStep({1: .34, 3: .60, 5: .60})[step]
     tear = (.0, .06, .015, .075, -.01)
     P = []
     for r in range(rows):

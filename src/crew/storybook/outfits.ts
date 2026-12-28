@@ -1,11 +1,11 @@
-// What the storybook crew wear, from rags to fine leather armour: five outfits on the same bodies and bones, made by
-// art/storybook/outfits.py. The second is in an animal's own file, with its clips. Each of the others is a file with no clips,
+// What the storybook crew wear, from rags to banded mail: five outfits on the same bodies and bones, made by
+// art/storybook/export.py. The third, their leathers, is in an animal's own file, with its clips. Each of the others is a file with no clips,
 // fetched only when it is worn, which takes them from the first (docs/CREW.md, *Outfits*).
 import { readModel, type Model } from './readModel';
 
 export type Outfit = 1 | 2 | 3 | 4 | 5;
 /** The one in the animal's own file. */
-export const OWN_OUTFIT: Outfit = 2;
+export const OWN_OUTFIT: Outfit = 3;
 
 const FILES = import.meta.glob<string>('./outfits/*.glb', { eager: true, import: 'default', query: '?url' });
 

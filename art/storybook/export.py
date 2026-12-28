@@ -17,10 +17,9 @@ from crewkit import CLOTH, FUR, hexrgb, unit, A
 Q = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # to the game's axes: it faces -z, its right is +x, up is +y
 F, MOVES = load(sys.argv[1])
 # An outfit's file has no clips: the game takes them from the animal's own.
-OUTFIT = int(sys.argv[sys.argv.index('--outfit') + 1]) if '--outfit' in sys.argv else 2
-if OUTFIT != 2:
-    from outfits import dressed
-    dressed(F, OUTFIT)
+OUTFIT = int(sys.argv[sys.argv.index('--outfit') + 1]) if '--outfit' in sys.argv else 3
+from outfits import OWN, dressed
+dressed(F, OUTFIT)
 CLIPS = MOVES.CLIPS
 place = lambda p: (np.asarray(p, float) @ Q.T) * F.SCALE
 SIZE = 512
@@ -31,7 +30,7 @@ N = F.FACES['neutral']
 SHAPES = {k: F.FACES[k] for k in getattr(F, 'FEELINGS', ('alert', 'sly', 'afraid', 'delighted', 'straining'))}
 SHAPES['blink'] = {**N, 'up': -14, 'low': -16, 'tilt': 0, 'ltilt': 0, 'browL': 10, 'browR': -2}
 if not hasattr(F, 'FEELINGS'):      # one whose file names its own has those alone, and a blink
-  SHAPES['look left'] = {**N, 'look': (.5, 0)}
+  SHAPES['look left'] = {**N, 'look': (min(.9, N.get('look', (0, 0))[0] + .5), 0)}
   SHAPES['look up'] = {**N, 'look': (0, .42), 'up': 40}
   SHAPES['speak'] = {**N, 'jaw': 17, 'smile': .3, 'skew': .2}
 
@@ -267,7 +266,7 @@ def main(out):
     # one bone's turns or its moves in one clip: the bone (and 32768 if it is its moves), how many keys it has, and where they
     # begin. Its keys are evenly spread over the clip, and one alone stands for all of it.
     about, told, tracks, turns, moves = {}, {}, [], [], []
-    for name, c in (CLIPS if OUTFIT == 2 else {}).items():
+    for name, c in (CLIPS if OUTFIT == OWN else {}).items():
         n = c['frames'] + 1
         R, move = {b: [] for b in bones}, []
         for i in range(n):

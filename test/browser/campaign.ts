@@ -55,19 +55,23 @@ async function setOff() {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 const now = () => page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, isOffered: heist.offer !== undefined, isInMinigame: minigames.isPlaying }; }) as Promise<{ beat: number; state: string; isOffered: boolean; isInMinigame: boolean }>;
-/** Puts the player at the end of a beat, and plays what is in the way of it, until it is over or the offer is made. */
+/** Plays the minigame under way to its end. The guards' rounds take their time, and longer on a slow machine. */
+async function playGame() {
+  if (await letBatIn(page)) return 'glide';
+  const name = await page.evaluate(() => ((window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot')) as string;
+  await playOut(page);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
+  await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 300_000 });
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+  return name;
+}
+/** Plays a beat of a round, or somebody's way out, until it is over. The last of a round ends at the offer. */
 async function doBeat(i: number) {
   for (const end = Date.now() + limit.timeout; Date.now() < end;) {
     await skipChange(page);
-    const { beat, state, isOffered, isInMinigame } = await now();
+    const { beat, state, isOffered } = await now();
     if (beat > i || state !== 'running' || isOffered) return;
-    if (!isInMinigame) {
-      await page.evaluate((i: number) => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.endOf(i); placePlayer(x, y + 0.02, z); }, i);
-      await page.waitForTimeout(200);
-    } else if (!await letBatIn(page)) {
-      await playOut(page);
-      await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, limit);
-    }
+    if (await playBeat(page, i, true) === 'minigame') await playGame();
   }
   assert.fail(`beat ${i} is never over`);
 }
@@ -116,18 +120,36 @@ try {
   const firstSeed = await tried();
   // Every beat of the first round, and then the offer is taken.
   while (!(await now()).isOffered) await doBeat((await now()).beat);
-  await page.waitForFunction(() => (window as any).castleChecks.heist.offerWays, null, limit);
+  // On the plan, held until it is answered: a press anywhere else answers nothing.
+  // Whoever presses to hurry it on, though it be where *Go deeper* will be, has chosen nothing.
+  for (let i = 0; i < 60 && !await page.evaluate(() => (window as any).castleChecks.scenes.isAsking); i++) {
+    await page.touchscreen.tap(700, 350);
+    assert.ok((await now()).isOffered, `hurried on by ${i + 1} presses, the offer still stands`);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.isAsking, null, limit);
   await picture('mousehold-offer');
-  await page.evaluate(() => { const { heist, placePlayer } = (window as any).castleChecks; const { x, y, z } = heist.offerWays.outAt; placePlayer(x, y + 0.02, z); });
+  await page.touchscreen.tap(30, 60);
+  await page.waitForTimeout(1200);
+  assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
+  const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
+  assert.match(answers[0].words, /^Leave\nMouse/);
+  assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more\nOut of time, and the castle is not won$/);
+  assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
+  await page.tap('.offer-answer[data-answer=out]');
+  // The first of the way is told as the picture opens, before anybody can walk.
+  await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'opening' && getComputedStyle(document.querySelector('#heist')!).visibility === 'visible', null, limit);
+  assert.match((await page.textContent('#heist .heist-line'))!, /\w.*[.,]/);
   await page.waitForFunction(() => (window as any).castleChecks.heist.isLeaving || (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.story?.freed), true, 'Mouse is out of the jail');
   assert.equal(await page.getAttribute('.tavern-stars span', 'aria-label'), '1 of 3 stars');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
   assert.equal(await seated(), 'A fox and a mouse', 'the friend who was freed sits down at home');
-  step('leaving after the first round wins the castle, with one star, which is kept');
+  step('Mouse is let out of the jail, and leaving after that first round wins the castle, with one star, which is kept');
 
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
   await page.waitForSelector('#map svg', limit);
@@ -151,13 +173,19 @@ try {
   assert.deepEqual(await page.evaluate(() => (window as any).castleChecks.heist.plan.crew), ['fox', 'mouse']);
   assert.notEqual(secondSeed, firstSeed);
   await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
+  // The word, and the scramble: whoever only stands there is out all the same, after so long.
+  await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === 'Blown!', null, { timeout: 10_000 });
+  await picture('belfry-blown');
+  assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.filter(({ kind }: { kind: string }) => kind === 'out').length), 1, 'only one has to run for it');
+  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);
+  assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Belfry Crag is not won\. /);
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
   assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
-  await page.tap('.tavern-outcome button:has-text("Try again")');
+  await page.tap('.tavern-outcome button:has-text("Try again: another castle")');
   await until('table');
   await page.waitForFunction((seed: number) => { const seedNow = (window as any).castleChecks.castle()?.plan.seed; return seedNow !== undefined && seedNow !== seed; }, secondSeed, limit);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.footprint.radius), 16);
@@ -195,15 +223,8 @@ try {
         }
       }
       while (await playBeat(page, i) === 'minigame') {
-        if (await letBatIn(page)) { played.push('glide'); continue; }
-        const name = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined ? 'evade' : 'shot') as string;
-        if (name === 'evade') await picture(`${id}-guards`);
-        await playOut(page);
-        played.push(name);
-        // The guards' rounds take their time, and longer on a slow machine.
-        await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 3; });
-        await page.waitForFunction(() => !(window as any).castleChecks.minigames.isPlaying, null, { timeout: 200_000 });
-        await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+        if (beats[i].game === 'evade') await picture(`${id}-guards`);
+        played.push(await playGame());
       }
     }
     await getOut();

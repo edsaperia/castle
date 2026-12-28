@@ -4,7 +4,7 @@ import numpy as np
 from crewkit import *
 from guild import *
 
-SCALE = 1.25           # metres in a unit
+SCALE = 1.30           # metres in a unit
 # the sole: the ball it rolls over, the heel it lands on, the ankle, and the tips of its toes, from the point under the ankle
 SOLE = A(0, -.120, 0), A(0, .036, 0), A(0, 0, .042), A(0, -.134, .002)
 NEAR = .009           # how near its clips' keys keep what trails, in the file
@@ -18,7 +18,7 @@ H = A(0, -.01, .665)
 RIG = Rig({
     'root': (None, (0, 0, .21)), 'hips': ('root', (0, 0, .21)), 'spine': ('hips', (0, 0, .28)), 'chest': ('spine', (0, 0, .36)),
     'neck': ('chest', (0, 0, .46)), 'head': ('neck', (0, 0, .50)),
-    'earL': ('head', (.150, .045, .83)), 'tipL': ('earL', (.225, .045, .97)), 'earR': ('head', (-.150, .045, .83)), 'tipR': ('earR', (-.225, .045, .97)),
+    'earL': ('head', (.102, .022, .690)), 'tipL': ('earL', (.200, .030, .800)), 'earR': ('head', (-.102, .022, .690)), 'tipR': ('earR', (-.200, .030, .800)),
     'hoodtip': ('head', (.02, .235, .675)),
     'armL': ('chest', (.085, 0, .425)), 'foreL': ('armL', (.165, .005, .345)), 'handL': ('foreL', (.215, -.03, .26)),
     'armR': ('chest', (-.085, 0, .425)), 'foreR': ('armR', (-.165, .005, .345)), 'handR': ('foreR', (-.215, -.03, .26)),
@@ -30,7 +30,7 @@ RIG = Rig({
     **{f'cape{s}2': (f'cape{s}1', (x, y, .31)) for s, x, y in (('L', .195, .02), ('M', 0, .200), ('R', -.195, .02))},
     'keys': ('tail7', (0, .73, .19)),
 })
-LIFT = .105            # how much longer its legs are than in the first drawing of it, for a stride
+LIFT = .078            # how much longer its legs are than in the first drawing of it, for a stride
 
 
 def tall(z):

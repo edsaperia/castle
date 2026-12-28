@@ -17,7 +17,7 @@ const AROUND = 0.75;
 const BY = 4;
 
 /** The light where something stands, as the stone near it has it: its room's number, lamplight from other rooms, and the sky's share. */
-function lightAt({ rooms, roomNumbers }: DressedCastle, room: string | undefined, { x, y, z }: Vec): CornerLight {
+export function lightAt({ rooms, roomNumbers }: DressedCastle, room: string | undefined, { x, y, z }: Vec): CornerLight {
   const number = (room !== undefined && roomNumbers.get(room)) || 0;
   let [sum, spill, sky] = [1e-6, 0, 0];
   for (const { positions, light } of (room !== undefined && rooms.get(room)) || []) {

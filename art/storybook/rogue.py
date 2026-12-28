@@ -11,9 +11,20 @@ BLACK, SOOT, UMBER, BROWN, TAN, WORN = '#211d1e', '#2f2929', '#3b2b24', '#523a2b
 LINEN, LINEN_D, SACK, SACK_D, ROPE = '#a3967c', '#7d725d', '#7f6c4d', '#5d4e39', '#9a8560'
 WOOL, WOOL_D = '#3d3d43', '#323238'
 IRON, IRON_L, IRON_D, RUST = '#6f7379', '#9ea3a8', '#43464c', '#6d4a38'
+HIDE_ = '#4a382e'
 STEEL = '#595d63'       # iron along an edge, rubbed and oiled
 BRASS = '#8f7444'
-STUFFS = {BLACK, SOOT, UMBER, BROWN, TAN, WORN, LINEN, LINEN_D, SACK, SACK_D, ROPE, WOOL, WOOL_D, IRON, IRON_D, STEEL, RUST, BRASS}
+STUFFS = {BLACK, SOOT, UMBER, BROWN, TAN, WORN, LINEN, LINEN_D, SACK, SACK_D, ROPE, WOOL, WOOL_D, IRON, IRON_D, STEEL, RUST, BRASS, HIDE_}
+
+
+NEAREST = {2: 1, 4: 3}
+
+
+class ByStep(dict):
+    """What goes by the outfit. The second and the fourth are made from the one before, where they have nothing of their own."""
+
+    def __missing__(self, step):
+        return self[NEAREST[step]]
 
 
 def shade(col, k, warm=0.):
@@ -102,7 +113,10 @@ class Wardrobe:
             lean = A(*rng.uniform(-.25, .25, 3))
             c = lerp(a, b, t)
             e = unit(d + lean)
+            since = len(self.M.V)
             self.M.tube([c - e * h, c + e * h], [(r * 1.03, r * 1.03 * oval), (r * .97, r * .97 * oval)], w, shade(col, 1 + rng.uniform(-.14, .10)), n=7, mat=CLOTH, soft=.25, up=(0, -1, 0))
+            for i in range(since, len(self.M.V)):        # nothing wound round a foot is under its sole
+                self.M.V[i][2] = max(self.M.V[i][2], .006)
 
     def strap(self, pts, wide, col, w, thick=.007, normal=None, edge=None):
         """A flat strap through places, its flat side to the body's middle."""
@@ -154,6 +168,16 @@ class Wardrobe:
                 for i in (1, 5):
                     p = lerp(P[-2][i], P[-1][i], .3)
                     self.M.ball(p + unit(p - c) * .002, r * .07, w, stud, n=5, rows=3, mat=METAL)
+
+    def hardened(self, legs, waist, chest, size, col=HIDE_, stud=IRON):
+        """What the fourth outfit has over the third: boiled leather, studded, at the shoulders, about the ribs and down the shins."""
+        for s, sg in (('L', 1), ('R', -1)):
+            a, b = self.R.at('arm' + s), self.R.at('fore' + s)
+            self.plates(a + A(0, 0, .10 * size), b, (sg * .74, 0, .68), size, 3, {'arm' + s: .45, 'chest': .55}, {'arm' + s: .92, 'chest': .08}, col, lip=WORN, stud=stud, drop=.42)
+            for z, w, r in legs(s):
+                self.plates(z, z - A(0, 0, .1), (sg * .10, -1, .1), r, 2, w, w, col, lip=WORN, stud=stud, drop=.40, spread=62)
+        for z, high, off in chest:
+            self.lame(z, high, off, 9, 351, col, 14, lip=WORN, w=waist)
 
     # -- small things
     def buckle(self, c, size, w, normal=(0, -1, 0), col=BRASS, gem=None):

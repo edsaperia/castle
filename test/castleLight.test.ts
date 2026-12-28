@@ -34,7 +34,7 @@ describe('lamps', () => {
       const counts = new Map<string | null, number>();
       for (const { room } of lamps) counts.set(room, (counts.get(room) ?? 0) + 1);
       expect(Math.max(...counts.values())).toBeLessThanOrEqual(LAMPS_IN_A_ROOM);
-      expect(counts.get(null)).toBe(2); // beside the gate
+      expect(counts.get(null)).toBe(4); // two torches and two lanterns at the gate
       // Enough of them to find the way by, and dark rooms too.
       const share = (counts.size - 1) / plan.rooms.length;
       expect(share).toBeGreaterThan(0.25);

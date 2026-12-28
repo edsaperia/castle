@@ -1,16 +1,18 @@
 // The campaign's addresses. A castle's tavern is the front page with its castle named; the map is a page of its own, light
-// enough to open at once, and is what the heist's own site opens on (src/site/frontPage.ts).
+// enough to open at once, and is what both sites open on (src/site/frontPage.ts).
 import { markHeist } from '../heist/mode';
 import type { Site } from '../site/sites';
 import type { CampaignCastle } from './castles';
 
 export const MAP_PAGE = 'map.html';
-/** The word that asks the heist's front page for the game itself, and not the map. */
+/** The word that asks for a castle by chance, and not the map: on the heist's site with a heist, on the castle's only to walk in. */
 export const FREE_PLAY = 'free';
 
 /** To a castle's tavern, for a new castle at each visit. */
 export const tavernOf = ({ id }: Pick<CampaignCastle, 'id'>, site: Pick<Site, 'isHeist'>): string => `./?${markHeist(new URLSearchParams({ castle: id }), true, site)}`;
-/** To any castle, by its seed or by chance. On the castle's own site the bare page is that already, but for the heist. */
+/** To a heist in any castle, by its seed or by chance. */
 export const freePlay = (site: Pick<Site, 'isHeist'>): string => (site.isHeist ? `./?${FREE_PLAY}` : './?heist');
+/** To a castle only to walk in, which the heist's site has none of. */
+export const onlyWalk = (site: Pick<Site, 'isHeist'>): string | undefined => (site.isHeist ? undefined : `./?${FREE_PLAY}`);
 /** Back to the map; from a castle that has just opened the next, the crew walk on there. */
 export const mapFrom = (castle?: Pick<CampaignCastle, 'id'>): string => (castle ? `${MAP_PAGE}?from=${castle.id}` : MAP_PAGE);

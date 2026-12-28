@@ -411,7 +411,7 @@ def under(t, going):
         lift = lifted(u, duty) * going
         # Turned over and about, its left is still +x.
         sg = 1 if q == 'L' else -1
-        a.hand(q, (.155, -.215 - r * off, top - .046 - .05 * lift), (.9, .1, -.5), (0, -1, .05), (0, 0, 1), of='world')
+        a.hand(q, (.155, -.215 - r * off, top - .050 - .05 * lift), (.9, .1, -.5), (0, -1, .05), (0, 0, 1), of='world')
         u = (t + ph + .5 + .06) % 1
         off = _hold(u, duty)
         lift = lifted(u, duty) * going

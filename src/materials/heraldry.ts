@@ -1,3 +1,5 @@
+import type { Arms } from './flags';
+import { deeper } from './livery';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import { brushwork } from './brushwork';
@@ -55,16 +57,27 @@ export const HERALDIC_COLOURS: readonly Colour[] = [[138, 28, 34], [30, 52, 108]
 export const HERALDIC_METALS: readonly Colour[] = [[214, 170, 74], [222, 212, 188]];
 export const FIGURES: readonly Figure[] = [fleurDeLis, cross, tower, star, quatrefoil];
 
-/** Painted cloth, twice as tall as it is wide: a divided field with one figure on it. It does not repeat. */
-export function bannerCloth(seed: number): Surface {
-  const [width, height] = [256, 512];
+/**
+ * Painted cloth, twice as tall as it is wide: a divided field with one figure on it. It does not repeat. Given a house's
+ * arms, it carries those, deeper as cloth indoors is (#213); otherwise its own, rolled from the seed.
+ */
+export function bannerCloth(seed: number, arms?: Arms): Surface {
+  // A house's banners are painted for each castle of theirs, so at half the pixels; a seed's own once for every castle.
+  const [width, height] = arms ? [128, 256] : [256, 512];
   const surface = createSurface(width, height, metres(1), { tiles: false, roughness: 1 });
   const rng = createRng(deriveSeed(seed, 'design'));
-  const field = pick(HERALDIC_COLOURS, rng());
-  const second = pick(HERALDIC_COLOURS.filter((colour) => colour !== field), rng());
-  const metal = pick(HERALDIC_METALS, rng());
-  const division = pick(['plain', 'halves', 'quarters', 'chevron', 'slope'] as const, rng());
-  const figure = pick(FIGURES, rng());
+  const rolledField = pick(HERALDIC_COLOURS, rng());
+  const rolled = {
+    field: rolledField,
+    second: pick(HERALDIC_COLOURS.filter((colour) => colour !== rolledField), rng()),
+    metal: pick(HERALDIC_METALS, rng()),
+    division: pick(['plain', 'halves', 'quarters', 'chevron', 'slope'] as const, rng()),
+    figure: pick(FIGURES, rng()),
+  };
+  // A house's banner: its field and second deeper, its metal, and its beast, the field divided by a chevron of the second.
+  const { field, second, metal, division, figure } = arms
+    ? { field: deeper(arms.field, 0.82), second: deeper(arms.second, 0.82), metal: arms.metal, division: 'chevron' as const, figure: arms.figure }
+    : rolled;
   const threads = noiseField(width, height, deriveSeed(seed, 'threads'), { cells: [100, 200], octaves: 1 });
   const fade = noiseField(width, height, deriveSeed(seed, 'fade'), { cells: [2, 4], octaves: 5 });
   for (let row = 0; row < height; row++) {

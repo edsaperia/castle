@@ -1,0 +1,36 @@
+// What a minigame gives a heist, for the heist to place it on somebody's way (docs/HEIST.md, *Minigames*). Each has a file
+// of its own here and a line in `list.ts`; nothing else has to know of a new one. Plain data.
+import type { DressedCastle } from '../../castle/dressCastle';
+import type { NavGraph } from '../../guards/navigation';
+import type { Round } from '../../minigames/frame';
+import type { Name } from '../../minigames/minigame';
+import type { Level } from '../../player/level';
+import type { Beat, CrewMember } from '../plan';
+
+/** The castle as the heist has it, with its furniture. */
+export interface GameCastle { readonly dressed: DressedCastle; readonly level: Level; /** The ways through it, as the plan has them. */ readonly graph?: NavGraph }
+
+/** Where one is asked for: a room that a beat goes through or ends in, how hard, and from which seed. */
+export interface AskedPlace { readonly room: string; readonly round: Round; readonly seed: number; readonly beat: Beat }
+
+/** A place for it: the seconds it is meant to take, its task in a sentence, and, if it is to begin just as it was found, all of that, for its `beginLaid`. */
+export interface GamePlace { readonly par: number; readonly task: string; readonly laid?: unknown }
+
+export interface HeistGame {
+  readonly name: Name;
+  /** Whose it is: it is placed only in a beat of theirs. Without it, in anybody's. */
+  readonly who?: CrewMember;
+  /**
+   * A new one, being tried where it will be played (Ed: "Put the rough puzzles in the game - better to test in situ"). Every
+   * heist has one of these where its castle has a place for any, besides the rest; it can be left after half a minute, an
+   * error in it ends it and not the heist, and its noises cost nothing.
+   */
+  readonly isRough?: boolean;
+  /** The minigame's own rounds that each round of the heist may ask for, the wished one first. */
+  readonly harder: readonly (readonly Round[])[];
+  /**
+   * Whether the room will do. It stops every few milliseconds, for a page that has pictures to draw meanwhile, and says no
+   * as soon as it can: it is asked of many rooms. The same always gives the same.
+   */
+  place(castle: GameCastle, asked: AskedPlace): Generator<void, GamePlace | undefined>;
+}

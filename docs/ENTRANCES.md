@@ -39,7 +39,7 @@ In grid units, 2 m each. The second number is for gates other than the front one
 - **Machicolations:** the battlements of the towers and the block stand out 0.27 on small stones, with dark holes between them.
 - **A gatehouse's towers** have pointed roofs inside their battlements in 55% of castles, at the front gate only.
 - **The doors** stand straight out along the passage's walls. One portcullis hangs in the gate's own arch as before, and another in the front arch. A porch has no portcullis, and its doors open as the castle's others do.
-- **The two torches of each gate** light the passage, or stand either side of the porch's door.
+- **The two torches of each gate** light the passage, or stand either side of the porch's door. The front gate has two iron lanterns outside besides (instead of the torches, and over its open doors, if it is plain); [CASTLE.md](CASTLE.md), *Lanterns*.
 
 | Moat | |
 |---|---|
@@ -88,7 +88,7 @@ A moat is cut by how far each place is from the castle's stone (`moatDepth`). On
 ## Known limits
 
 - The gatehouse's rooms are solid: its slits lead nowhere, and nobody can go up its towers.
-- The drawbridge does not move, and the barbican's battlements can't be reached.
+- The drawbridge moves only in a castle with the treadwheel ([MACHINES.md](MACHINES.md)). The barbican's battlements can't be reached.
 - The land has a point every 1.25, so the edge of the water is not quite straight.
 - On a river's site the moat has nothing to do with the river: the castle does not know rivers yet ([FLOORPLAN.md](FLOORPLAN.md)).
 - The blueprint doesn't show entrances.

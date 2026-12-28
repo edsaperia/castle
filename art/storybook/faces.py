@@ -165,7 +165,7 @@ def fox(M, o, k, f, C, long=1.):
 def mouse(M, o, k, f, C):
     """Sharp: a wedge of a face, whiskers, and eyes like wet stones that miss nothing."""
     sm, sk, puff = f['smile'], f.get('skew', 0), f['puff']
-    rings = [(-.268, -.060, .020, .016, .014, .85, .85), (-.250, -.060, .036, .028, .024, .8, .85), (-.215, -.056, .054, .042, .037, .74, .85), (-.175, -.047, .076, .060, .052, .74, .85), (-.135, -.034, .104, .084, .070, .8, .88),
+    rings = [(-.236, -.062, .022, .018, .016, .88, .88), (-.222, -.062, .040, .031, .027, .84, .88), (-.196, -.058, .062, .048, .042, .80, .88), (-.166, -.049, .088, .070, .060, .82, .88), (-.132, -.035, .118, .096, .080, .88, .9),
              (-.092, -.018, .134, .112, .090, .88, .9), (-.045, -.004, .160, .140, .110, .92, .92), (.010, .004, .174, .158, .124, .94, .92), (.065, .004, .166, .154, .122, .94, .9), (.115, .0, .124, .122, .102, .9, .9)]
 
     def push(P):
@@ -180,14 +180,14 @@ def mouse(M, o, k, f, C):
         edge = (6, 6, 5, 4, 3, 3, 2, 1, 1)[r]
         if q < edge or q == edge and r in (1, 3, 5):
             return pale
-        return deep if r >= 7 or q == 9 and r in (3, 4, 5) else (light if q in (5, 6) and r < 6 else fur)
+        return deep if r >= 7 else (light if q in (5, 6) and r < 6 else fur)
     h = Head(M, o, rings, col, k, push=push, soft=.5)
-    h.cap(-.276, -.060, pale)
+    h.cap(-.243, -.062, pale)
     h.cap(.155, .0, deep, True)
     M.ball(h.at(0, 9) + A(0, -.007, f['nose'] * .01) * k, A(.019, .015, .015) * k, 'head', '#cf7d78', n=7, rows=4, soft=.8)
-    jaw(M, A(*o) + A(0, -.085, -.092) * k, [(x * k, w * k, d * k, u * k) for x, w, d, u in ((-.01, .050, .010, 0), (.045, .040, .014, .008), (.09, .030, .012, .016), (.125, .018, .007, .020))], f['jaw'] - 3, pale, '#5c1f28', '#c9686c', .006 * k, cols=5)
+    jaw(M, A(*o) + A(0, -.085, -.092) * k, [(x * k, w * k, d * k, u * k) for x, w, d, u in ((-.01, .050, .010, 0), (.045, .040, .014, .008), (.08, .032, .012, .016), (.104, .020, .007, .020))], f['jaw'] - 3, pale, '#5c1f28', '#c9686c', .006 * k, cols=5)
     for sd in (1, -1):
-        M.box(A(*o) + A(sd * .0065, -.232, -.092) * k, A(.0115, .008, .020) * k, 'head', '#efe3c8', mat=EYE)
+        M.box(A(*o) + A(sd * .0065, -.206, -.098) * k, A(.0115, .008, .020) * k, 'head', '#efe3c8', mat=EYE)
         up = sm + sk * sd
         way = [(.3, .5), (.9, 1.7), (1.7, 2.3), (2.5, 2.55 + .3 * up), (3.3, 2.7 + .9 * up)]
         h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0028, '#3a2222')
@@ -198,7 +198,7 @@ def mouse(M, o, k, f, C):
             M.tri(*v, '#e9dfcd', CLOTH, 0)
         for r, c, l, w, t in ((6.4, 4.4, .070, .028, fur), (7.0, 3.4, .078, .030, pale), (6.8, 5.4, .064, .026, deep), (7.6, 4.4, .070, .028, fur)):
             h.tuft(r, c if sd > 0 else 20 - c, (sd * .86, .06, -.45), l, w, t)
-    eyes(M, h, 4.55, 6.15, (.035, .033, .027), f, light, ('#8c2f1c', '#4a120d'), facing=.78, up=.12, sink=.34, brow=deep, thick=.0105, spread=(-56, 48), iris_r=72, pupil_r=38, white='#2a1512', slant=12, lash='#241716', lash_w=9)
+    eyes(M, h, 4.25, 6.75, (.036, .035, .027), f, light, ('#8c2f1c', '#4a120d'), facing=.50, up=.10, sink=.34, brow=deep, thick=.0105, spread=(-56, 48), iris_r=72, pupil_r=38, white='#2a1512', slant=12, lash='#241716', lash_w=9)
     return h
 
 

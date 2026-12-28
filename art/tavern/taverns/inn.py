@@ -19,10 +19,6 @@ TRUNK = stuff('trunk leather', 0x2c1509, 0x6d3f1c, 0.45, scale=6, bump=0.25, coa
 TRUNK_2 = stuff('trunk, blue', 0x101e2e, 0x2c4a6a, 0.5, scale=6, bump=0.25, coat=0.2)
 FELT = stuff('hat felt', 0x2a201c, 0x5c4a40, 0.95, scale=14, bump=0.2)
 CROSSED = stuff('dartboard red', 0x6d1512, 0xb93327, 0.9, scale=18, bump=0.3)
-TORTOISE = stuff('tortoise', 0x66783a, 0xb9c872, 0.7, scale=14, bump=0.4, accent=0x6f7f40)
-TORTOISE_PALE = stuff('tortoise lid', 0x93a45c, 0xd8e29c, 0.7, scale=14, bump=0.3)
-SHELL = stuff('shell', 0x2f2010, 0x6b4a22, 0.45, scale=9, bump=0.3, coat=0.4)
-SHELL_PLATE = stuff('shell plates', 0x5a3d18, 0xb08440, 0.4, scale=9, bump=0.25, coat=0.5, accent=0x7d5a28)
 COACH_RED = stuff('waistcoat', 0x6d1214, 0xbf302a, 0.9, scale=14, bump=0.2)
 COACH_HAT = stuff('coach hat', 0x7d5020, 0xd29c54, 0.9, scale=14, bump=0.2)
 COACH_CAPE = stuff('box coat', 0x2c5a78, 0x6ea2be, 0.95, scale=14, bump=0.3, accent=0x457b98)
@@ -176,61 +172,43 @@ def settle():
         joined(f'dart flight {k}', [box((0.05, 0.05, 0.003), point + way * 0.15, spin(tilt, math.radians(70)) @ Matrix.Rotation(turn, 3, 'Y')) for turn in (0.0, 1.57)], SOCKS[k % 4])
 
 
-def coachman():
-    """Asleep on somebody's trunk, in his capes and his hat, with his whip. The coach goes when he does. He is a tortoise."""
+def luggage():
+    """For the next coach: a trunk with a box coat thrown over it, a hatbox with the hat on it, and the whip. Whose they are is not there."""
     at = Vector((2.13, 0.72, 0))
-    put('trunk', box((0.66, 0.46, 0.4), at + Vector((0, 0, 0.2)), spin(-0.2)), TRUNK, bevel=0.02)
-    for x in (-0.3, 0.3):
-        put(f'trunk strap {x}', box((0.04, 0.466, 0.406), at + spin(-0.2) @ Vector((x * 0.66, 0, 0)) + Vector((0, 0, 0.2)), spin(-0.2)), LEATHER, bevel=0.006, exported=False)
-    put('hatbox', turned([(0.15, 0), (0.15, 0.17), (0.156, 0.17), (0.156, 0.22), (0, 0.225)], at + Vector((0.5, 0.18, 0.0)), 22, closed=False), TRUNK_2, smooth=False)
-    turn = spin(-0.42)      # he faces -y, turned a little to the table
+    turn = spin(-0.2)
     p = lambda x, y, z: at + turn @ Vector((x, y, z))
-    # The shell, on its end, with its plates.
-    middle = Vector((0, 0.06, 0.72))
-    put('shell', ball((0.25, 0.2, 0.33), p(*middle), turn, 20, 14), SHELL, smooth=True)
-    plates = []
-    for k in range(26):
-        up = 1 - 2 * (k + 0.5) / 26
-        a, r = k * 2.39996, math.sqrt(1 - up * up)
-        n = Vector((r * math.cos(a), r * math.sin(a), up))
-        if n.y < -0.35:
-            continue
-        o = middle + Vector((n.x * 0.25, n.y * 0.2, n.z * 0.33))
-        plates.append(ball((0.066, 0.066, 0.02), p(*o), turn @ n.to_track_quat('Z', 'Y').to_matrix(), 6, 4))
-    joined('shell plates', plates, SHELL_PLATE, exported=False)
-    put('waistcoat', ball((0.2, 0.13, 0.27), p(0, -0.06, 0.7), turn, 16, 11), COACH_RED, smooth=True)
-    joined('waistcoat buttons', [ball((0.0125,) * 3, p(0.0, -0.192 + 0.02 * abs(k - 1.5), 0.58 + k * 0.075), None, 8, 6) for k in range(4)], BRASS, smooth=True, exported=False)
-    # Three capes, one on another, as coachmen have.
-    for k, (r, z, drop) in enumerate(((0.285, 0.93, 0.27), (0.25, 0.965, 0.19), (0.205, 0.995, 0.12))):
-        rows = [(0.09, 0.03), (r * 0.72, 0.0), (r * 0.95, -drop * 0.5), (r * 1.02, -drop)]
-        put(f'cape {k}', turned([(a, b) for a, b in rows], p(0, 0.05, z), 24, closed=False), COACH_CAPE, smooth=True)
-    # His head, sunk on his chest, eyes shut.
-    head = Vector((0.0, -0.13, 1.14))
-    nod = turn @ Matrix.Rotation(math.radians(8), 3, 'X')
-    q = lambda x, y, z: p(*head) + nod @ Vector((x, y, z)) * 1.45
-    put('tortoise neck', tube([p(0, 0.03, 0.96), p(0, -0.03, 1.03), p(*head)], [0.075, 0.07, 0.066], 12), TORTOISE, smooth=True)
-    put('tortoise head', ball((0.142, 0.181, 0.136), p(*head), nod, 18, 12), TORTOISE, smooth=True)
-    put('tortoise beak', ball((0.072, 0.072, 0.058), q(0, -0.1, -0.022), nod, 12, 9), TORTOISE, smooth=True)
-    put('tortoise mouth', tube([q(-0.062, -0.095, -0.046), q(-0.03, -0.142, -0.036), q(0, -0.153, -0.042), q(0.03, -0.142, -0.036), q(0.062, -0.095, -0.046)], 0.008, 6), SOOT, smooth=True, exported=False)
-    for s in (-1, 1):
-        put(f'tortoise lid {s}', ball((0.043, 0.032, 0.039), q(0.058 * s, -0.09, 0.03), nod, 11, 8), TORTOISE_PALE, smooth=True)
-        put(f'tortoise lash {s}', tube([q(0.036 * s, -0.112, 0.021), q(0.06 * s, -0.117, 0.013), q(0.084 * s, -0.095, 0.022)], 0.0075, 6), SOOT, smooth=True, exported=False)
-    put('bubble', ball((0.043, 0.043, 0.043), q(0.045, -0.185, -0.012), None, 12, 9), WHITEWARE, smooth=True, exported=False)
-    put('neckcloth', tube([p(0.085 * math.sin(a), 0.0 - 0.09 * math.cos(a), 0.985 - 0.018 * math.cos(a)) for a in [k * math.pi / 8 for k in range(17)]], 0.026, 8), WHITEWARE, smooth=True, exported=False)
-    # A coachman's hat, low in the crown, and tipped back.
-    tip = nod @ Matrix.Rotation(math.radians(-30), 3, 'X')
-    hat = q(0, 0.035, 0.068)
-    put('hat brim', turned([(0.126, 0.000), (0.259, 0.003), (0.266, 0.017), (0.126, 0.020)], hat, 26, tip, closed=False), COACH_HAT, smooth=True)
-    put('hat crown', turned([(0.147, 0.000), (0.140, 0.084), (0.157, 0.210), (0.140, 0.224), (0, 0.224)], hat, 24, tip, closed=False), COACH_HAT, smooth=True)
-    put('hat band', turned([(0.150, 0.017), (0.146, 0.063)], hat, 24, tip, closed=False), COACH_RED, smooth=True, exported=False)
-    # His paws folded on his waistcoat, his feet out before him, and the whip.
-    for s in (-1, 1):
-        put(f'sleeve {s}', tube([p(0.2 * s, 0.0, 0.86), p(0.245 * s, -0.1, 0.72), p(0.09 * s, -0.215, 0.66)], [0.062, 0.058, 0.046], 11), COACH_CAPE, smooth=True)
-        put(f'tortoise paw {s}', ball((0.05, 0.036, 0.036), p(0.045 * s, -0.225, 0.655), turn, 10, 8), TORTOISE, smooth=True)
-        put(f'boot leg {s}', tube([p(0.11 * s, -0.12, 0.46), p(0.12 * s, -0.31, 0.4), p(0.125 * s, -0.34, 0.12)], [0.07, 0.066, 0.055], 11), LEATHER, smooth=True)
-        put(f'boot foot {s}', ball((0.06, 0.11, 0.05), p(0.13 * s, -0.4, 0.05), turn, 12, 8), LEATHER, smooth=True)
-    put('whip', tube([p(-0.2, -0.27, 0.02), p(-0.235, -0.22, 0.7), p(-0.3, -0.16, 1.5)], [0.014, 0.011, 0.005], 7), OAK_UP, smooth=True)
-    put('whip lash', tube([p(-0.3, -0.16, 1.5), p(-0.36, -0.15, 1.56), p(-0.4, -0.15, 1.42), p(-0.35, -0.17, 1.25), p(-0.4, -0.17, 1.12)], 0.004, 5), LEATHER, smooth=True, exported=False)
+    put('trunk', box((0.66, 0.46, 0.4), p(0, 0, 0.2), turn), TRUNK, bevel=0.02)
+    for x in (-0.198, 0.198):
+        put(f'trunk strap {x}', box((0.04, 0.466, 0.406), p(x, 0, 0.2), turn), LEATHER, bevel=0.006, exported=False)
+    # The coat, flat over the lid and down in front, in soft folds.
+    across, along, vertices, faces = 26, 16, [], []
+    way = [(0.25, 0.3), (0.245, 0.39), (0.2, 0.425), (0.0, 0.43), (-0.2, 0.425), (-0.255, 0.39), (-0.27, 0.27), (-0.28, 0.13)]
+    for j in range(along + 1):
+        t = j / along * (len(way) - 1)
+        k = min(int(t), len(way) - 2)
+        (y0, z0), (y1, z1) = way[k], way[k + 1]
+        y, z = y0 + (y1 - y0) * (t - k), z0 + (z1 - z0) * (t - k)
+        for i in range(across + 1):
+            u = i / across
+            fold = 0.013 * math.sin(u * 17 + j * 0.22) + 0.007 * math.sin(u * 41 + j * 0.5)
+            hang = max(0, (j - 9) / 7)
+            vertices.append(p(-0.26 + 0.47 * u + 0.05 * hang * (u - 0.5), y - fold * hang * 1.6, z + (fold * (1 - hang) + 0.012 if j < 11 else 0) + 0.035 * hang * math.sin(u * 5)))
+    for j in range(along):
+        for i in range(across):
+            q = j * (across + 1) + i
+            faces.append((q, q + 1, q + across + 2, q + across + 1))
+    put('coat', shape(vertices, faces), COACH_CAPE, smooth=True)
+    put('coat collar', tube([p(-0.2, 0.05, 0.462), p(-0.05, 0.1, 0.475), p(0.12, 0.07, 0.465)], [(0.02, 0.03), (0.024, 0.045), (0.02, 0.03)], 10), COACH_RED, smooth=True)
+    joined('coat buttons', [ball((0.0125,) * 3, p(-0.17 + 0.012 * k, -0.287 - 0.004 * k, 0.35 - 0.06 * k), None, 8, 6) for k in range(3)], BRASS, smooth=True, exported=False)
+    box_ = at + Vector((0.56, -0.02, 0))
+    put('hatbox', turned([(0.15, 0), (0.15, 0.17), (0.156, 0.17), (0.156, 0.22), (0, 0.225)], box_, 22, closed=False), TRUNK_2, smooth=False)
+    hat = box_ + Vector((0, 0, 0.226))
+    put('hat brim', turned([(0.09, 0.0), (0.2, 0.004), (0.206, 0.016), (0.09, 0.018)], hat, 26, closed=False), COACH_HAT, smooth=True)
+    put('hat crown', turned([(0.108, 0.0), (0.103, 0.06), (0.114, 0.14), (0.102, 0.15), (0, 0.15)], hat, 24, closed=False), COACH_HAT, smooth=True)
+    put('hat band', turned([(0.111, 0.014), (0.108, 0.044)], hat, 24, closed=False), COACH_RED, smooth=True, exported=False)
+    # The whip leans on the chimney.
+    put('whip', tube([(2.62, 1.12, 0.02), (2.66, 1.3, 0.8), (2.69, 1.42, 1.5)], [0.014, 0.011, 0.005], 7), OAK_UP, smooth=True)
+    put('whip lash', tube([(2.69, 1.42, 1.5), (2.73, 1.4, 1.54), (2.76, 1.4, 1.4), (2.72, 1.38, 1.24), (2.76, 1.38, 1.1)], 0.004, 5), LEATHER, smooth=True, exported=False)
 
 
 def coppers():
@@ -251,7 +229,7 @@ def lights(made, lamp, aimed):
     made['fire'].append(aimed(lamp('hearth, out', 'AREA', (middle, 1.3, 0.55), 17, (1.0, 0.42, 0.14), shape='RECTANGLE', size=0.8, size_y=0.6), (middle - 0.8, -1.5, 0.6)))
     made['fire'].append(aimed(lamp('warm all over', 'AREA', (0.4, -2.6, 2.4), 22, (1.0, 0.62, 0.32), size=2.2), (0.2, 1.6, 1.2)))
 
-    made['fire'].append(aimed(lamp('on the coachman', 'SPOT', (2.75, -1.8, 1.9), 110, (1.0, 0.72, 0.45), spot_size=0.42, spot_blend=0.85, shadow_soft_size=0.1), (2.13, 0.6, 0.85)))
+    made['fire'].append(aimed(lamp('on the luggage', 'SPOT', (2.75, -1.8, 1.9), 28, (1.0, 0.72, 0.45), spot_size=0.42, spot_blend=0.85, shadow_soft_size=0.1), (2.2, 0.6, 0.4)))
 
 def seats():
     # A Windsor chair for the fox.
@@ -330,7 +308,7 @@ def build():
     walls()
     hearth()
     settle()
-    coachman()
+    luggage()
     coppers()
     seats()
     table()

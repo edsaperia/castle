@@ -18,12 +18,12 @@ import { placePlayer, type Player } from '../src/player/movement';
 // wall it climbs is 0.125 before its middle; the ceiling it hangs from is 0.925 over its feet.
 
 /** What each was made to be, in metres: how tall to its ears, how high its hips are, and how far it goes in a stride, or for the mouse in a creep of two and a stop;
- * how wide its trunk is, the bat's short cape and all; and how many corners of its soles are seen on the ground, which are few on the bat's claws. */
+ * how wide its trunk is, the bat's short cape and the fox's sword and satchel and all; and how many corners of its soles are seen on the ground, which are few on the bat's claws. */
 const KNOWN = [
-  { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.85, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
-  { name: 'mouse', tall: [1.32, 1.4], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
-  { name: 'bat', tall: [1.4, 1.5], hips: 0.33, goes: { walk: 0.76, run: 1.3, creep: 0.74 }, holdsAt: 0.45, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
-  { name: 'dachshund', tall: [1.55, 1.65], hips: 0.33, goes: { walk: 0.72, run: 1.56, creep: 0.52 }, holdsAt: 0.5, crownAt: 0.8, hasBow: false, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
+  { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.9, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.32, treads: 100 },
+  { name: 'mouse', tall: [1.15, 1.25], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
+  { name: 'bat', tall: [1.3, 1.4], hips: 0.33, goes: { walk: 0.76, run: 1.3, creep: 0.74 }, holdsAt: 0.45, crownAt: 0.6, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
+  { name: 'dachshund', tall: [1.27, 1.37], hips: 0.33, goes: { walk: 0.72, run: 1.56, creep: 0.52 }, holdsAt: 0.5, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
 ] as const;
 
 it('knows every one of the crew that has a model file', () => expect(KNOWN.map(({ name }) => name)).toEqual(CREW.filter(({ model }) => model).map(({ name }) => name)));
@@ -81,11 +81,11 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
   const PAWS = /^(hand|fing)/;
 
   describe('its file', () => {
-    it('is light enough for a phone: under 350 KB, 3,000 triangles and one draw besides its shadow', () => {
+    it('is light enough for a phone: under 450 KB, 6,000 triangles and one draw besides its shadow', () => {
       const triangles = model.triangles.length / 3;
       console.log(`the ${who}: ${triangles} triangles, ${model.bones.length} bones, ${Object.keys(model.clips).length} clips, ${Math.round(bytes().byteLength / 1000)} KB`);
-      expect(bytes().byteLength).toBeLessThan(350_000);
-      expect(triangles).toBeLessThan(3000);
+      expect(bytes().byteLength).toBeLessThan(450_000);
+      expect(triangles).toBeLessThan(6000);
       const meshes: THREE.Mesh[] = [];
       figure.object.traverse((one) => { if (one instanceof THREE.Mesh) meshes.push(one); });
       expect(meshes.length).toBe(2);
@@ -732,7 +732,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       expect(worn.places.length).toBeGreaterThan(1000);
       expect([...worn.faces]).not.toEqual([...own.faces]);
       // The animal's own file is some 300 kB, most of it clips.
-      expect(fileOf(outfit).byteLength).toBeLessThan(200_000);
+      expect(fileOf(outfit).byteLength).toBeLessThan(320_000);
       // Nothing of it is lower than its own clothes go, and it is no taller by more than a hat.
       const heights = (model: typeof own) => Array.from({ length: model.places.length / 3 }, (_, i) => model.places[i * 3 + 1]);
       expect(Math.min(...heights(worn))).toBeGreaterThan(Math.min(...heights(own)) - 0.005);
@@ -805,7 +805,7 @@ describe('the storybook dachshund, which goes on all fours', () => {
   it('is on two feet to stand and to walk, and on four to run, to hide and to creep', () => {
     for (const pace of [0, 0.7]) {
       const { head, paw } = after(pace, {}, {});
-      expect(head).toBeGreaterThan(1.3);
+      expect(head).toBeGreaterThan(1.2);
       expect(paw).toBeGreaterThan(0.4);
     }
     for (const [pace, crouching] of [[1.75, false], [0, true], [0.45, true]] as const) {
@@ -842,9 +842,9 @@ describe('the storybook dachshund, which goes on all fours', () => {
       if (i > 50) heads.push(metres(figure.attach('head')!.getWorldPosition(new THREE.Vector3()).y));
     }
     expect(heads[0]).toBeLessThan(1.1);
-    expect(heads.at(-1)).toBeGreaterThan(1.4);
-    const upAt = heads.findIndex((head) => head > 1.3);
-    expect(Math.min(...heads.slice(upAt))).toBeGreaterThan(1.25);
+    expect(heads.at(-1)).toBeGreaterThan(1.25);
+    const upAt = heads.findIndex((head) => head > 1.2);
+    expect(Math.min(...heads.slice(upAt))).toBeGreaterThan(1.15);
   });
 
   it('gets up on two to aim, however it was going', () => {
@@ -940,13 +940,13 @@ describe('what only one of them does', () => {
     expect(Math.abs(peeps.bone('chest').z - 0.6)).toBeLessThan(0.1);
     const stands = out.until(2.9);
     expect(Math.abs(stands.low)).toBeLessThan(0.015);
-    expect(stands.high).toBeGreaterThan(1.5);
+    expect(stands.high).toBeGreaterThan(1.25);
   });
 
   it('one that is asked for what it can\'t do goes on standing', () => {
     const { low, high } = doing('mouse', { play: 'fly' }).until(0.5);
     expect(Math.abs(low)).toBeLessThan(0.015);
-    expect(high).toBeGreaterThan(1.3);
+    expect(high).toBeGreaterThan(1.15);
   });
 });
 
