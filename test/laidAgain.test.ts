@@ -31,17 +31,20 @@ describe('a castle whose wall follows its land, and that has no window to climb 
   });
 });
 
-describe('a castle of Foxhall’s whose window is behind a bridge’s piers as it is laid out first', () => {
-  const recipeOf = (seed: number) => settle(castleNamed('foxhall')!.recipe, seed);
-  let [plan, before, again, seed] = [] as unknown as [FloorPlan, FloorPlan, readonly FloorPlan[], number];
-  firstInHooks({ what: 'it there, and one when they are laid out again', has: (own) => {
-    const first = createFloorPlan(heistRecipe(recipeOf(own), own), own);
+describe('a castle whose window is behind a bridge’s piers as it is laid out first', () => {
+  // The two whose bridges are high up, each of them for 120 seeds: it is one castle in thirty, and it is cheap to look.
+  const castleOf = (n: number) => { const seed = Math.ceil(n / 2); return { seed, recipe: settle(castleNamed(n % 2 ? 'foxhall' : 'owlscar')!.recipe, seed) }; };
+  let [plan, before, again] = [] as unknown as [FloorPlan, FloorPlan, readonly FloorPlan[]];
+  let which: number;
+  firstInHooks({ what: 'it there, and one when they are laid out again', has: (n) => {
+    const { seed, recipe } = castleOf(n);
+    const first = createFloorPlan(heistRecipe(recipe, seed), seed);
     if (!climbOf(first).isClimbBehindPiers) return undefined;
     // Not each of them has a better one in the few tries that it is given.
-    const laid = firstHeistPlan(recipeOf(own), own);
-    return laid.seed === own && climbWindowOf(laid) ? { laid, first } : undefined;
-  }, among: 60 }, (found, own) => { [plan, before, seed] = [found.laid, found.first, own]; });
-  beforeAll(() => { again = [1, 2].map(() => createFloorPlan(heistRecipe(recipeOf(seed), seed), seed, { again: 1 })); });
+    const laid = firstHeistPlan(recipe, seed);
+    return laid.seed === seed && climbWindowOf(laid) ? { laid, first } : undefined;
+  }, among: 240 }, ({ laid, first }, n) => { [plan, before, which] = [laid, first, n]; });
+  beforeAll(() => { const { seed, recipe } = castleOf(which); again = [1, 2].map(() => createFloorPlan(heistRecipe(recipe, seed), seed, { again: 1 })); });
 
   it('is laid out otherwise, and has one', () => {
     expect(climbWindowOf(before)).toBeUndefined();

@@ -30,10 +30,10 @@ function pushOnCrossing({ plan: made, dressed: own }: Planned) {
 
 // Dog's push on a crossing laid out for it (#227, #312), in the first of Bearbridge's castles that have one. Without the
 // rule that they meet anywhere in a wide one (#350), where Dog's way ends at one end and the other's goes through the far
-// one, the first twenty have it only once.
+// one, the first forty have it only once.
 describe('Dog’s push on a crossing', () => {
   let found: readonly NonNullable<ReturnType<typeof pushOnCrossing>>[];
-  firstCastleInHooks({ what: 'Dog’s push on their crossing, with the plate off every way', id: 'bearbridge', wish: { crossings: 1 }, least: 2, has: (planned) => { const own = pushOnCrossing(planned); return own?.isAside ? own : undefined; } }, (_, __, all) => { found = all; });
+  firstCastleInHooks({ what: 'Dog’s push on their crossing, with the plate off every way', id: 'bearbridge', wish: { crossings: 1 }, least: 2, among: 40, has: (planned) => { const own = pushOnCrossing(planned); return own?.isAside ? own : undefined; } }, (_, __, all) => { found = all; });
 
   it('lays its board on the crossing’s squares with nothing on them', () => {
     for (const { crossing, work, inCrossing } of found) {
