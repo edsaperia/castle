@@ -12,7 +12,8 @@ import { heistRecipe } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
 import { firstCastleInHooks } from './helpers/firstCastle';
 
-const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, crossings: 1, overlooks }, seed);
+/** Without a machine, for Bearbridge's mill has a stop of Dog's of its own, and then Dog is seldom at the crossing too. */
+const recipeOf = (id: string, seed: number, overlooks: number) => settle({ ...castleNamed(id)!.recipe, machine: 'none', crossings: 1, overlooks }, seed);
 const askOf = (seed: number, overlooks: number) => heistRecipe(recipeOf('bearbridge', seed, overlooks), seed).criticalRoute!;
 const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
 
