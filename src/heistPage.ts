@@ -12,7 +12,7 @@ import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { withLinks } from './heist/links';
 import { withScenes } from './heist/watches';
-import { findBatFlight, startsFlown, withFlight } from './heist/batFlight';
+import { findBatsWayIn, isByRope, startsIn, withWayIn } from './heist/batRope';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from './heist/openingClimb';
 import { markHeist } from './heist/mode';
 import { called, floorName, marksOf, nameRooms } from './heist/places';
@@ -46,12 +46,12 @@ function show(seed: number) {
     const looking = findOpeningClimb({ dressed, level }, graph, own.find(({ who }) => who === 'fox'), OPENING_ROUND, dressed.plan.seed);
     let found = looking.next();
     while (!found.done) found = looking.next();
-    const flying = findBatFlight({ dressed, level }, graph, own.find(({ who }) => who === 'bat'), dressed.plan.seed);
+    const over = found.value ? startsOver(own, found.value, graph) : own;
+    const flying = findBatsWayIn({ dressed, level }, graph, over, dressed.plan.seed);
     let flight = flying.next();
     while (!flight.done) flight = flying.next();
-    const over = found.value ? startsOver(own, found.value, graph) : own;
-    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, flight.value ? startsFlown(over, flight.value, graph) : over, flight.value ? 'bat' : undefined)!;
-    const told = flight.value ? withFlight(walked, flight.value) : walked;
+    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, startsIn(over, flight.value, graph), flight.value ? 'bat' : undefined, isByRope(flight.value))!;
+    const told = withWayIn(walked, flight.value);
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
     const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) });

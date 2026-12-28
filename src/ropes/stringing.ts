@@ -25,7 +25,7 @@ export type Strung = Omit<CastleRope, 'id'>;
 const hook = (at: Vec): RopeEnd => ({ at, by: 'hook' });
 
 /** Whether nobody would meet anything as they go along it, or under their paws as they hang from it. */
-function isBare(level: Level, from: Vec, to: Vec): boolean {
+export function isBare(level: Level, from: Vec, to: Vec): boolean {
   const way = sub(to, from);
   const long = length(way);
   const steps = Math.ceil(long / metres(0.4));

@@ -214,6 +214,8 @@ Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 - **The clock starts as the fox is in,** and each noise on the way up has cost 3 s already.
 - **If the first beat is somebody else's,** the change to them is by the plan once the fox is in (*Scenes*).
 
+**Bat over the roofs** (`batRope.ts`) comes in place of his flight where the castle has a place for his rope: he goes over the roofs to a window, and strings it to another for Fox's later way ([ROPES.md](ROPES.md), *In a heist*).
+
 **The bat's flight in** (`batFlight.ts`): the bat's first scene begins in the sky, with the glide ([MINIGAMES.md](MINIGAMES.md)), at the round of the heist that it is in (`Beat.comesIn`).
 
 - **The cut goes to the sky.** The glide is held still, as it will begin, until the cut is over. Then the beat's clock goes on by what the flight took, and 3 s for each time it was noticed; the beat's target has the flight's own time added.
