@@ -5,19 +5,24 @@ import type { MachineChoice, MachineName } from '../../machines/names';
 import type { MachineRun } from '../../machines/run';
 import type { Building } from '../feature';
 import { clock } from './clock';
+import { lift } from './lift';
 import { mill } from './mill';
+import { spit } from './spit';
+import { starClock } from './starClock';
 import { treadwheel } from './treadwheel';
 import { waterworks } from './waterworks';
 
 export interface MachineMaker {
   /** What a recipe asks for it by. */
   readonly name: MachineName;
+  /** Another machine that it comes with, where a recipe asks for that one. */
+  readonly goesWith?: MachineName;
   /** The machine laid in this castle, or nothing where it has no space. It may add stone. */
   make(castle: Building): Machine | undefined;
   /** What it does by itself besides going round, such as striking the hour: asked once for each castle, and then told of the time that passes. */
   tends?(run: MachineRun): (seconds: number) => void;
 }
 
-export const MAKERS: readonly MachineMaker[] = [clock, treadwheel, waterworks, mill];
+export const MAKERS: readonly MachineMaker[] = [clock, treadwheel, waterworks, mill, spit, lift, starClock];
 
-export const makersOf = (asked: MachineChoice): readonly MachineMaker[] => MAKERS.filter(({ name }) => asked === 'all' || asked === name);
+export const makersOf = (asked: MachineChoice): readonly MachineMaker[] => MAKERS.filter(({ name, goesWith }) => asked === 'all' || asked === name || asked === goesWith);

@@ -4,17 +4,33 @@ import type { Point } from '../../grid/grid';
 import type { Part } from '../../machines/machine';
 import { MILL } from '../../props/millWorks';
 import { HALF_WALL } from '../measures';
-import { spansOver } from '../overChannel';
 import type { MachineMaker } from './makers';
-import { millWallOf } from './millPlace';
+import { handSide, millWallOf, SLUICE, sluiceSide, WHEEL_OUT, type MillWall } from './millPlace';
 import { before, facing } from './walls';
 
-/** The wheel's radius, and how far out from the wall its middle is. It dips so far into the river, whose water is a unit down. */
-const WHEEL = { radius: 1.75, out: 1.2 } as const;
-/** A sluice's width, and how far upstream of the wheel's middle it is. */
-const SLUICE = { wide: 0.95, along: 2.35 } as const;
+/** The wheel's radius. It dips so far into the river, whose water is a unit down. */
+const WHEEL = { radius: 1.75 } as const;
+/** The chain goes out through the wall so far beside the wheel's middle, so high, over a pulley so far in from it; and comes down to the sluice's windlass, so far over its middle. */
+const CHAIN = { along: 0.76, high: 1.6, deep: 0.27, radius: 0.09, windlass: 1.47 } as const;
+/** It is wound in from end to end at this pace, and runs out as fast as this. */
+const WINDS = { rate: 0.25, ends: true, back: 1.6 } as const;
 /** How fast the river turns the wheel, in radians in a second. */
 const SPEED = 0.7;
+
+/** The hand wheel by the stones and its chain, which holds the sluice up: over a pulley, along to the sluice's side if that is the other, and out. */
+function chainTo(wall: MillWall, side: number, hand: number): Part[] {
+  const inside = { room: wall.room.id, yaw: Math.atan2(wall.inwards[0], -wall.inwards[1]) };
+  const { along, high, deep, radius } = CHAIN;
+  const [wheel, over, across] = [before(wall, hand * MILL.hand.aside, MILL.hand.deep, MILL.hand.high), before(wall, hand * along, deep, high), before(wall, side * along, deep, high)];
+  const chained = (by: string) => ({ needs: ['pulling' as const], by: [by], after: 0.05, ...WINDS });
+  return [
+    { id: 'hand wheel', kind: 'drum', what: 'hand wheel', room: wall.room.id, at: wheel, yaw: facing(wall.inwards), size: MILL.hand.radius, ...WINDS },
+    { id: 'hand pulley', kind: 'pulley', ...inside, at: over, to: wheel, size: radius, ...chained('hand wheel') },
+    ...(side === hand ? [] : [{ id: 'far pulley', kind: 'pulley', ...inside, at: across, to: over, size: radius, ...chained('hand pulley') } satisfies Part]),
+    { id: 'chain out', kind: 'pulley', what: 'chain', ...inside, at: before(wall, side * along, -HALF_WALL, high), to: across, size: radius, ...chained(side === hand ? 'hand pulley' : 'far pulley') },
+    { id: 'sluice chain', kind: 'pulley', what: 'chain', room: null, yaw: inside.yaw, at: before(wall, side * SLUICE.along, SLUICE.out, -1.05 + CHAIN.windlass), to: before(wall, side * along, -HALF_WALL, high), size: radius, ...chained('chain out') },
+  ];
+}
 
 export const mill: MachineMaker = {
   name: 'mill',
@@ -22,14 +38,17 @@ export const mill: MachineMaker = {
     const wall = millWallOf(storeys);
     if (!wall || !plan.channel) return undefined;
     const outwards: Point = [-wall.inwards[0], -wall.inwards[1]];
-    const out = -(WHEEL.out + 2 * HALF_WALL);
-    // Upstream or down, whichever has no pier in it.
-    const piers = [...spansOver(storeys).flatMap((span) => span.piers), ...plan.channel.bridges.flatMap((bridge) => bridge.piers)];
-    const side = [1, -1].find((way) => { const { x, z } = before(wall, way * SLUICE.along, out, 0); return piers.every(([a, b]) => Math.hypot(a - x, b + z) > 1); });
+    const out = -WHEEL_OUT;
+    const side = sluiceSide(storeys, wall);
+    const hand = handSide(storeys, wall);
     const speed = SPEED * (side ?? 1);
-    const parts: Part[] = side === undefined ? [] : [
-      { id: 'sluice', kind: 'sluice', room: null, at: before(wall, side * SLUICE.along, out, -1.05), yaw: facing(outwards) + (side * Math.PI) / 2, size: SLUICE.wide, rate: 0.25, ends: true, back: 0.5 },
-    ];
+    const parts: Part[] = [];
+    if (side && hand) parts.push(...chainTo(wall, side, hand));
+    if (side) parts.push({
+      id: 'sluice', kind: 'sluice', room: null, at: before(wall, side * SLUICE.along, out, -1.05), yaw: facing(outwards) + (side * Math.PI) / 2, size: SLUICE.wide, rate: 0.25, ends: true,
+      // It comes down by its own weight.
+      back: 1.6, ...(hand ? { by: ['sluice chain'], needs: ['pulling' as const], after: 0.15 } : {}),
+    });
     const driven = (by: string) => ({ by: [by], needs: ['turning' as const] });
     const inside = { room: wall.room.id, yaw: facing(wall.inwards) };
     parts.push(

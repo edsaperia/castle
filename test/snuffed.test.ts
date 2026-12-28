@@ -15,6 +15,18 @@ describe('candles put out', () => {
     expect([snuffed.has('hall', 1, 2), snuffed.version > version]).toEqual([false, true]);
   });
 
+  it('are all of a room at once, but for the fire on its hearth, until they are lit again', () => {
+    const snuffed = createSnuffed([{ room: 'hall', light: [5, 5, 0.3] }]);
+    snuffed.put('hall', 1, 2, 0.4);
+    const { version } = snuffed;
+    snuffed.putRoom('hall');
+    expect(snuffed.version).toBeGreaterThan(version);
+    // Anywhere in it, and nowhere else; and on the hearth it burns on.
+    expect([snuffed.has('hall', 9, 9), snuffed.has('hall', 1, 2), snuffed.has('study', 9, 9), snuffed.has('hall', 5.1, 5)]).toEqual([true, true, false, false]);
+    snuffed.clear('hall');
+    expect([snuffed.has('hall', 9, 9), snuffed.has('hall', 1, 2)]).toEqual([false, false]);
+  });
+
   it('are eight to a candlelit hall, where another room has six', () => {
     const lamps = ['hall', 'study'].flatMap((room) => Array.from({ length: 9 }, (_, i): RoomLamp => ({ room, light: [i, 2, 0.8], strength: 0.8, reach: 4 })));
     const { at } = lampPixels(lamps, new Map([['hall', 1], ['study', 2]]), new Set(['hall']));

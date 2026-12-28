@@ -1,9 +1,9 @@
 // Every number of Dog's barge (docs/BARGE.md). None has been ruled on by Ed: first guesses, to be tuned by playing.
 import type { Round } from '../frame';
 
-/** How hard she can be wound up: she breaks so many things before she stops. */
-export type Force = 1 | 2 | 3 | 4;
-export const FORCES: readonly Force[] = [1, 2, 3, 4];
+// How hard she can be wound up, and for how long: the same for her tray (`src/minigames/windUp.ts`).
+import type { Force } from '../windUp';
+export { FORCES, WINDS, type Force } from '../windUp';
 
 export interface BargeRound {
   /** Its things stand as thickly as on a floor so many squares across and along. */
@@ -28,8 +28,6 @@ export const BARGE: Readonly<Record<Round, BargeRound>> = {
   5: { size: [10, 5], jars: 16, crates: 3, busts: 4, bars: 2, best: [6, 8], par: 75 },
 };
 
-/** Held for so long, in seconds, she is wound up to a force of 1, 2, 3 and 4. */
-export const WINDS = [0, 0.42, 0.78, 1.14] as const;
 /** Squares a second: she sets off at `from`, gathers speed by `gathers` each second, and is no faster than `most` for her force. */
 export const SPEED = { from: 5, gathers: 34, most: { 1: 8, 2: 10.5, 3: 13, 4: 16 } } as const;
 /** Everything stands still for so long, in seconds, as something breaks. */
@@ -38,7 +36,5 @@ export const STOPS = { jar: 0.06 } as const;
 export const RECOVERS = { thud: 0.3, spent: 0.14 } as const;
 /** Something is hit so far before the middle of its square, in squares. */
 export const REACH = 0.55;
-/** After so many times the par, the next charge is shown, so that nobody is stuck for good. */
-export const HELP_AFTER = 2;
 /** She stands proud for so long before it is over. */
 export const PROUD = 3;
