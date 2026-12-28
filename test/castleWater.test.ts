@@ -1,10 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { placeByHand } from '../src/castle/features/machines';
-import { CASTLES } from '../src/campaign/castles';
-import { planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { settle } from '../src/castle/wish';
 import type { Machine } from '../src/machines/machine';
 import { LOUD, underMachines } from '../src/machines/cover';
 import { createMachineEars } from '../src/machines/ears';
@@ -17,19 +14,16 @@ import { waterWheel } from '../src/props/waterWorks';
 import { startMachine } from '../src/machines/run';
 import { metres } from '../src/scale';
 import { toHear } from '../src/castle/toHear';
+import { firstCastleInHooks } from './helpers/firstCastle';
 
-const recipeOf = (id: string) => CASTLES.find((one) => one.id === id)!.recipe;
-/** Makes a castle of the campaign as its heist has it, a step in each hook. */
-function inHooks(id: string, seed: number, done: (castle: DressedCastle) => void) {
-  let planned: Planned;
-  beforeAll(() => { planned = planFor(settle(recipeOf(id), seed), seed, true); });
-  beforeAll(() => { done(dressCastle(planned.plan)); });
-}
+/** The first castle of the campaign's that has a machine, as its heist has it. */
+const inHooks = (id: string, machine: string, part: string, done: (castle: DressedCastle) => void) =>
+  firstCastleInHooks({ what: `the ${machine} with its ${part}`, id, has: ({ plan, dressed: own }) => { const dressed = own ?? dressCastle(plan); return dressed.machines[0]?.name === machine && dressed.machines[0].parts.some((one) => one.id === part) ? dressed : undefined; } }, done);
 const partOf = ({ parts }: Machine, id: string) => parts.find((part) => part.id === id)!;
 
 describe('the waterworks of Goosemere', () => {
   let castle: DressedCastle;
-  inHooks('goosemere', 5, (made) => { castle = made; });
+  inHooks('goosemere', 'waterworks', 'panel', (made) => { castle = made; });
 
   it('come down from a tank to the fountain in the cloister\'s garden, each from the last', () => {
     const [machine] = castle.machines;
@@ -63,7 +57,7 @@ describe('the waterworks of Goosemere', () => {
 
 describe('the mill of Bearbridge', () => {
   let castle: DressedCastle;
-  inHooks('bearbridge', 2, (made) => { castle = made; });
+  inHooks('bearbridge', 'mill', 'sack hoist', (made) => { castle = made; });
 
   it('has its wheel in the river, with nothing but sky over it', () => {
     const { at: { x, y, z }, size } = partOf(castle.machines[0], 'wheel');
