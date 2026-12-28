@@ -7,6 +7,7 @@
 // performance at all, moves its own bones as near to that as they go, so whatever poses the crew can pose it too.
 import * as THREE from 'three';
 import { METRES_PER_UNIT } from '../../scale';
+import { paintedNow, readPainted } from './painted';
 import type { Animal } from '../animal';
 import type { Attachment, Figure } from '../figure';
 import { SHIN, THIGH, type Limb, type Pose } from '../motion';
@@ -79,7 +80,7 @@ export function modelGeometry(model: Model): THREE.BufferGeometry {
   return geometry;
 }
 
-/** The painted cloth, once the browser has read it; until then, and where there is no browser, plain white. */
+/** The painted cloth, which its file's coming waits for (`source.ts`); where there is no browser, plain white. */
 const pictures = new WeakMap<Model, THREE.Texture>();
 function pictureOf(model: Model): THREE.Texture {
   const known = pictures.get(model);
@@ -92,13 +93,15 @@ function pictureOf(model: Model): THREE.Texture {
   Object.assign(texture, { image: { data: white, width: 1, height: 1 }, isDataTexture: true, generateMipmaps: false, minFilter: THREE.LinearFilter });
   texture.needsUpdate = true;
   pictures.set(model, texture);
-  if (typeof createImageBitmap === 'function') {
-    void createImageBitmap(new Blob([model.picture as BlobPart], { type: 'image/png' })).then((image) => {
-      texture.dispose();
-      Object.assign(texture, { image, isDataTexture: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-      texture.needsUpdate = true;
-    }).catch(() => { /* It stays plain. */ });
-  }
+  const put = (image: ImageBitmap | undefined) => {
+    if (!image) return;
+    texture.dispose();
+    Object.assign(texture, { image, isDataTexture: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    texture.needsUpdate = true;
+  };
+  const read = paintedNow(model.picture);
+  if (read) put(read);
+  else void readPainted(model.picture).then(put);
   return texture;
 }
 

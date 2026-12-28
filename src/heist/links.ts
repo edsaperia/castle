@@ -483,7 +483,7 @@ export type IsClear = (x: number, y: number, height: number, isUnderWindow?: boo
  * stretch to either side that nothing stands in front of, or else on the nearest bare wall of the room that has such a
  * stretch, within `KEY_FROM_DOOR` of the door: clear of low windows too if it can be. Undefined if there is none. Without `isClear`, halfway to the corner beside the door.
  */
-function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
+export function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
   // Clear of windows too where it can be, else under one, which hides less of it than anything else would.
   return keyIn(graph, storeys, opening, way, inside, isClear) ?? (isClear && keyIn(graph, storeys, opening, way, inside, (x, y, height) => isClear(x, y, height, true)));
 }
@@ -680,7 +680,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
 }
 
 /** The scenes that only a link puts in. */
-export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend']);
+export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend', 'lock', 'haul']);
 
 /** With its walks to be short (docs/HEIST.md, *Short walks*), no link may make a scene a longer walk than this, 150 m, that was not one before. */
 const SHORT = { longest: metres(150) } as const;
@@ -778,7 +778,11 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   if (!best) return plan;
   const place = names.get(window.room);
   const there = place ? called(place) : 'the next room';
-  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, flier, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
+  // Bat's scene may be a round's first, which he alone may begin from his way in. Put before it in his round, the opener's
+  // would be that round's first, which goes on from where the crew gathered (goingOn.ts `isGathered`), not from where they
+  // are (#498: Dog went from where she began); so it is the last of the round before.
+  const round = (flier.round ?? 1) > (plan.beats[need - 1].round ?? 1) ? plan.beats[need - 1].round : flier.round;
+  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, { round, hour: flier.hour }, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
   const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };

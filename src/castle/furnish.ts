@@ -264,6 +264,8 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   /** Tables along rows of cells that nobody has to walk through, nor to come to a dumb waiter by, never two rows side by side with no way between. */
   function layTables(room: Room, most: number, longest: number): Set<string> {
     const taken = new Set<string>();
+    // The floor by the crown is wanted for whoever sleeps there, and for a fox behind him.
+    if (crownHookIn(storeys)?.room === room.id) return taken;
     for (const { cells, way } of rowsOf(room, (id) => !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`) && !isBeforeSpit(storeys, room.id, id))) {
       if (most <= 0) break;
       if (cells.some((id) => taken.has(id) || nearFire(room, id))) continue;
@@ -806,7 +808,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
   if (plan.recipe.household === 'on the lake') leaveBehind(GEESE.tall.length);
-  if (plan.recipe.asleep === 'until spring') putUpForWinter();
+  if (plan.recipe.household === 'asleep until spring') putUpForWinter();
 
   /**
    * What those have left who are out for their swim (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: a table

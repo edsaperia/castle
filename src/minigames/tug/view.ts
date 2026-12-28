@@ -1,5 +1,5 @@
 // The drawing of Dog's tug: the portcullis in the doorway behind him, and its chain, which comes over the arch to his paw and on
-// to her teeth, so that every pace he is hauled lifts it; spots over each for how hard they pull,
+// to her paws, so that every pace he is hauled lifts it; spots over each for how hard they pull,
 // and dust. The portcullis and the chain are the castle's, and stand there with nobody playing too.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';

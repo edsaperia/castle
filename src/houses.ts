@@ -9,6 +9,10 @@ export const HOUSE_NAMES = ['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot
 export type HouseName = (typeof HOUSE_NAMES)[number];
 export type HouseChoice = HouseName | 'none';
 
+/** Those whose guards have a model file of their own (`GUARD_MODELS`), and so whose animal stands in stone in their castles (`src/props/carved.ts`). */
+const IN_STONE: ReadonlySet<HouseChoice> = new Set(['crumb', 'dangle', 'drool', 'honk', 'scratch', 'hoot', 'swank']);
+export const isInStone = (house: HouseChoice | undefined): boolean => house !== undefined && IN_STONE.has(house);
+
 const named = new Map<number, HouseName>();
 
 /** Says whose castle the one of a seed is. */

@@ -22,10 +22,12 @@ function whyFell(happenings: ClimbRun['happenings']): string {
 }
 
 /** What matters at this moment, the most pressing first. */
-export function saysNow(run: ClimbRun): string | undefined {
+export function saysNow(run: ClimbRun, { leaps: shownLeaps, clean: shownClean }: { readonly leaps: number; readonly clean: number } = { leaps: 0, clean: 0 }): string | undefined {
+  /** What the player has done, without what they were shown. */
+  const [leaps, clean] = [run.leaps - shownLeaps, run.clean - shownClean];
   const { doing, guard, happenings, time, climb } = run;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
-  if (doing.kind === 'is pulled up') return 'Take the rope. We’ll pull you up.';
+  if (doing.kind === 'is pulled up') return 'My own rope. Never climb without one.';
   if (doing.kind === 'goes over' || doing.kind === 'done') return undefined;
   if (guard?.isLooking) return '“Who’s there?” Don’t move.';
   if (guard && Math.abs(guard.u - run.spot.u) < GUARD.hears * 1.2) return 'His light’s on you. Hang still.';
@@ -45,20 +47,19 @@ export function saysNow(run: ClimbRun): string | undefined {
   }
   if (latest('guard')) return 'A guard’s coming. Be still when his light’s on you.';
   // The first time up, the two things to know.
-  const has = (kind: string) => happenings.some((one) => one.kind === kind);
-  if (climb.round <= 2 && run.clean === 0) return has('leap') || run.leaps > 0 ? (run.leaps >= 2 ? THE_SPRING : THE_BUTTON) : THE_BUTTON;
-  if (climb.round <= 2 && run.clean === 1 && latest('spring')) return HAVE_SPRUNG;
+  if (climb.round <= 2 && clean === 0) return leaps >= 2 || shownClean > 0 ? THE_SPRING : THE_BUTTON;
+  if (climb.round <= 2 && clean === 1 && latest('spring')) return HAVE_SPRUNG;
   return undefined;
 }
 
 export function resultWords({ grade, mistakes, noises }: MinigameResult, isHelped: boolean, toWindow = false): string {
   if (toWindow) {
-    if (isHelped) return 'In at the window, on a friend’s rope.';
+    if (isHelped) return 'In at the window, up my own rope.';
     if (grade === 'well') return mistakes === 0 && noises === 0 ? 'In at the window, and nobody the wiser.' : 'In at the window, in good time.';
     if (grade === 'slowly') return 'In at the window, at last.';
     return noises > 2 ? 'In at the window. Half the castle heard.' : 'In at the window, the hard way.';
   }
-  if (isHelped) return 'Over the top, on a friend’s rope.';
+  if (isHelped) return 'Over the top, up my own rope.';
   if (grade === 'well') return mistakes === 0 && noises === 0 ? 'Over the top, and nobody the wiser.' : 'Over the top, in good time.';
   if (grade === 'slowly') return 'Over the top, at last.';
   return noises > 2 ? 'Over the top. Half the castle heard.' : 'Over the top, the hard way.';

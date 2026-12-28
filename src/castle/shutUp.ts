@@ -27,7 +27,7 @@ const known = new WeakMap<object, BurnsLow>();
 
 /** Of a castle as it is dressed: all of it, but in a house that is asleep until spring. */
 export function burnsLowIn(dressed: Lit): BurnsLow {
-  if (dressed.storeys.plan.recipe.asleep !== 'until spring') return ALL;
+  if (dressed.storeys.plan.recipe.household !== 'asleep until spring') return ALL;
   const before = known.get(dressed);
   if (before) return before;
   const shares = new Map<string, number>();

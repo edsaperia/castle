@@ -29,9 +29,9 @@ export const POLISHES = {
   glass: { dark: [0.38, 0.38, 0.42], middle: [0.86, 0.86, 0.88], light: [1, 1, 1], glint: [1, 1, 1], shine: 1, tight: 30, mirror: 0.25 },
   paw: { dark: [0.42, 0.22, 0.2], middle: [0.86, 0.6, 0.55], light: [1, 0.83, 0.78], glint: [1, 0.95, 0.9], shine: 0.2, tight: 9, mirror: 0 },
   fur: { dark: [0.2, 0.17, 0.15], middle: [0.55, 0.48, 0.43], light: [0.79, 0.73, 0.67], glint: [1, 1, 1], shine: 0, tight: 5, mirror: 0 },
-  /** Mouse's tunic, dark blue, and the gold of its cape. */
-  sleeve: { dark: [0.04, 0.06, 0.13], middle: [0.14, 0.2, 0.36], light: [0.28, 0.37, 0.55], glint: [1, 1, 1], shine: 0, tight: 5, mirror: 0 },
-  cape: { dark: [0.32, 0.17, 0.02], middle: [0.82, 0.53, 0.1], light: [0.97, 0.74, 0.28], glint: [1, 1, 1], shine: 0, tight: 5, mirror: 0 },
+  /** Mouse's sleeves, of soft brown leather, and the worn edge of her bracers. */
+  sleeve: { dark: [0.12, 0.07, 0.05], middle: [0.42, 0.28, 0.2], light: [0.62, 0.44, 0.33], glint: [1, 0.9, 0.8], shine: 0.05, tight: 6, mirror: 0 },
+  edge: { dark: [0.24, 0.15, 0.08], middle: [0.63, 0.45, 0.28], light: [0.84, 0.66, 0.45], glint: [1, 1, 1], shine: 0.05, tight: 6, mirror: 0 },
 } as const satisfies Record<string, Polish>;
 export type PolishName = keyof typeof POLISHES;
 

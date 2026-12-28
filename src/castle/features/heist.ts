@@ -14,6 +14,7 @@ import { lightInRoom } from '../castleLight';
 import { AFTER_GLOW, createLootGlow, lootMaterial } from '../lootGlow';
 import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
+import { isCrownPlayed } from '../crownHook';
 import { feature } from '../feature';
 
 const MOST = 8;
@@ -98,8 +99,9 @@ export const heist = feature({
       move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
+        // The crown's would be all there is to see while it is lifted off its hook.
         // It goes with the thing into the paws that lift it, and out as they put it away.
-        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
+        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
