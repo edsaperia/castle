@@ -10,6 +10,7 @@ import type { Scramble } from './blown';
 import { takenOn } from './countdown';
 import { HEIST } from './measures';
 import { called } from './places';
+import { LINK_KINDS } from './linksInPlay';
 import type { HeistNow } from './play';
 import { laden, RIDE_NAME, RIDER, rideFrom, seekRide } from './ride';
 import { routeTo } from './route';
@@ -62,11 +63,7 @@ export function createLeaving(heist: HeistNow, { minigames, tried, scramble, hel
     if (!heist.plan || !heist.graph || !heist.names) return;
     // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
     heist.castle?.greatDoors.open();
-    for (const one of heist.doors) {
-      one.share = 1;
-      heist.castle?.shut.delete(one.door);
-    }
-    for (const one of heist.windows) one.share = 1;
+    for (const kind of LINK_KINDS) kind.leave?.(heist);
     // Taken, the clock has moved on to the next round's first beat; blown, it is on the beat that was being played.
     const done = isBlown ? Math.min(heist.clock.beat, heist.plan.beats.length - 1) : Math.max(0, heist.clock.beat - 1);
     const round = roundOf(heist.plan.beats[done]);
