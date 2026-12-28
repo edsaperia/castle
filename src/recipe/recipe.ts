@@ -152,9 +152,15 @@ export interface CastleRecipe {
   grandFeature: GrandFeature;
   /** Which working machine it has (docs/MACHINES.md), where it has space for it. The plan is the same whatever it is. */
   machine: MachineChoice;
+  /** Where those whose castle it is are for the length of a heist (docs/HEIST.md, *Who is at home*). The plan is the same whatever it is. */
+  household: HouseholdChoice;
   /** Whether it has a strongroom (#407), a vault on its lowest floor that nobody opens alone, and what opens its door: the star clock as it strikes, or all four of the crew, where it is the fox's own family's. Without a heist it makes no difference, and the rest of the plan is the same whatever it is. */
   strongroom: StrongroomChoice;
 }
+
+/** `any`: nothing is said of them. `on the lake`: out on the water, all but one, until breakfast. */
+export const HOUSEHOLDS = ['any', 'on the lake'] as const;
+export type HouseholdChoice = (typeof HOUSEHOLDS)[number];
 
 /** Those who can be locked up: the fox comes for them. */
 export const CAPTIVES = ['mouse', 'bat', 'dachshund'] as const;
@@ -207,6 +213,7 @@ export const DEFAULT_RECIPE: CastleRecipe = {
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',
+  household: 'any',
   strongroom: 'none',
 };
 
@@ -273,6 +280,7 @@ const CHOICES = {
   hoard: { name: 'hoard', values: HOARDS },
   grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
+  household: { name: 'household', values: HOUSEHOLDS },
   strongroom: { name: 'strongroom', values: ['none', ...STRONGROOM_OPENERS] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },

@@ -41,6 +41,7 @@ const UNFORMED_CHOICES = [
   ['feature', 'grandFeature'],
   ['machine', 'machine'],
   ['strongroom', 'strongroom'],
+  ['household', 'household'],
 ] as const;
 export const CHOICE_NAMES = [
   ['symmetry', 'symmetry'],
