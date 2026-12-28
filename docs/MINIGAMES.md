@@ -424,6 +424,10 @@ A false stone tips: Mouse hangs from its edge for 3.2 s and is heard, and the st
 
 **It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least four in five of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. 14 of castles 1 to 24 have one on Mouse's way.
 
+## Inside the walls (`src/minigames/walls/`)
+
+Mouse's own way through the castle, and rough (#273): in at one mousehole and out at another, along inside the castle's hollow walls, by turns that Fox tells her once. In full: [WALLS.md](WALLS.md).
+
 ## The puzzle box (`src/minigames/box/`)
 
 Mouse's third, and rough (#222): bars that slide past each other, the classic of the car park, as the **bolts** in the lid of a box. Each slides along its own length, under the finger, as far as the others let it. **With the gold one all the way to the right** the box opens by itself. A bolt in the way of one that is pushed shakes; *Undo* takes back a slide, *Again* all of them. One bolt moved twice in a row has made one slide.

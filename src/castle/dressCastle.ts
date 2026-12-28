@@ -7,7 +7,7 @@ import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
 import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from './compoundPier';
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
-import { walkToo } from './askedRooms';
+import { squaresToClear, walkToo } from './askedRooms';
 import { isByMill } from './machines/millPlace';
 import { hasSpit, isBySpit } from './machines/spitPlace';
 import { machinesStandOn } from './machines/wheelPlace';
@@ -315,11 +315,14 @@ class Dresser {
     const wayIn = (this.plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.room === room && stop.entry ? [stop.entry] : []))[0];
     const most = purpose ? KEPT_WALLS[purpose] ?? 2 : 0;
     if (most === 0) return new Set();
+    // Of a room whose middle is to be clear, those of the end that is furnished come first.
+    const kept = squaresToClear(storeys.plan).get(room);
+    const clear = kept && new Set(kept);
     const plain = cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
       const stand = storeys.standing(floor, id, side);
-      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length }] : [];
+      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length, isFurnished: clear !== undefined && !clear.has(id) }] : [];
     }));
-    return new Set(plain.sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
+    return new Set(plain.sort((a, b) => Number(b.isFurnished) - Number(a.isFurnished) || b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
   }
 
   private chooseWindows() {

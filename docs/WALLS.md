@@ -1,0 +1,46 @@
+# Inside the walls
+
+Ed, 2026-12-27 ([issue #273](https://github.com/edsaperia/castle/issues/273)): "mouse goes through pipes and cracks". This is the cracks: a way of Mouse's own through any castle, and a minigame of remembering it. Rough.
+
+## The hollow walls (`src/castle/insideWalls.ts`)
+
+The castle's walls are half a metre thick, and there is nothing in them. `hollowWalls(storeys, floor)` gives those of one storey: each from corner to corner of the plan, with the rooms on either side of it, and which walls meet at each corner. **A doorway, an arch, a grille or a gate breaks a wall off,** and so does a door that leads nowhere. What is left is one large maze on every floor, made by the plan itself: nothing is laid out for it.
+
+## The mouseholes (`src/castle/mouseholes.ts`)
+
+A small arch with a worn rim at the foot of a wall, one in most rooms, clear of the furniture and the doors. They are a feature of every castle, `mouseholes`, there whether or not anybody goes in. The dark in one is painted on the wall: nothing is cut.
+
+## The game (`src/minigames/walls/`)
+
+Fox tells Mouse the way: *At the forks: sharp left, right, then left.* She goes in, and from then on it is seen with her own eyes, 36 cm over the floor.
+
+- **Push** to go on. She goes round a bend by herself, at half her pace, and the view turns no faster than 2.4 radians a second.
+- **Where there are more, she stops,** and an arrow stands in each. Push the way that it points. A stick held on from the way there means straight on after 1.6 s.
+- **A wrong way ends in rubble,** one or two walls on, and never in sight from the corner. Pull back to turn round; the way is then told anew, for she faces another way.
+- **"Ask Fox again"** (R) tells what is left of it, from where she is and as she faces, or that the way is behind her. It counts as a slip.
+- After 1.2 times the par, one who stands for 5 s is shown the way.
+
+| Round | Choices, at most | A wrong way is blocked after | The way stays written up |
+|---|---|---|---|
+| 1 | 2 | 1 wall | yes |
+| 2 | 3 | 1 | until the first choice |
+| 3 | 4 | 1 | until the first choice |
+| 4 | 5 | 2 | until the first choice |
+| 5 | 6 | 2 | until the first choice |
+
+The par is 4 s, 1.35 m a second and 2.5 s for each choice. The numbers are in `measures.ts`; none has been ruled on.
+
+**What it lays** (`maze.ts`): the shortest way from one room's hole to another's over the hollow walls, and at some of its corners the other walls there as wrong ways. Two that would be told by the same word never stay open together. So all is a tree, and the turns can be told from anywhere in it.
+
+**What is drawn** (`view.ts`): the inside of those walls, over the castle. It is drawn twice, first only as distance, so that the piers in the corners don't stand in the way. The castle shows through the cracks: a room is seen by them as it is, from low down.
+
+## In a heist
+
+`src/heist/games/walls.ts`: in at the hole of a room on Mouse's way, and out in one that the way comes to later, so it is a way and not a detour. 18 of castles 1 to 24 have one for her.
+
+## Not there yet
+
+- **It is a minigame, not yet a kind of way.** The kinds of ways (`crawled`, #282) want a passage with two ends in the plan; `findMaze` finds both ends, but on the dressed castle.
+- **Only on one floor.** The pipes and shafts of the machines (#263) are to take her up and down.
+- **The cracks are not seen from the rooms.**
+- Nobody in a room hears her.

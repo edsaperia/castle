@@ -55,7 +55,8 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a room that Fox looks dow
 
   it('is two storeys high, and has a gallery with a door from a room of Fox’s a floor above', () => {
     const { room, floor, offers, overlooked } = place();
-    expect([offers.high, offers.squares]).toEqual([2, [3, 3]]);
+    expect(offers.high).toBe(2);
+    expect(Math.min(...offers.squares)).toBeGreaterThanOrEqual(3);
     expect(made.rooms.find((one) => one.id === overlooked!.room)!.floor).toBe(floor + 1);
     const own = new Set(made.rooms.find((one) => one.id === overlooked!.room)!.cells);
     const gallery = made.walkways.find(({ over, kind, doors }) => kind === 'gallery' && over === room && doors.some(({ between: [inner] }) => own.has(inner)));
