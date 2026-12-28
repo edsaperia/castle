@@ -26,7 +26,7 @@ const DUST = 16;
 /** Dog's nose, against the size it is made at. */
 const SNOUT = metres(1.35);
 /** The arrows at a fork: so far round what lies there, a little less up and down than aside, and how high the middle of it is, in metres. */
-const AROUND = { off: 0.23, high: 0.85, middle: 0.2 } as const;
+const AROUND = { off: 0.23, high: 0.8, middle: 0.17 } as const;
 const GOLD = new THREE.Color(0xffc23d);
 /** The light in the air of a crack with something gold before it, against the others'; and how wide the light round that is. */
 const GOLDEN = [2, 1, 0.2] as const;

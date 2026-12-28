@@ -106,13 +106,14 @@ export function throughWalls(maze: Maze, level: OpenCastle['level']): Playing & 
       const him = run.beside;
       const eases = 1 - Math.exp(-AFTER_HIM.turns * seconds);
       const { sinceBang } = run;
-      const hides = sinceBang < BANG.hides;
+      // He may well be behind her by then, and there is nothing to look at: she keeps low till he goes on.
+      const hides = him?.isBanging ?? false;
       looks += ((him && run.pace < HEARS.pace && !hides ? 1 : 0) - looks) * eases;
       const eye = { x, y: base + BORE.eye - BEAM.low * ease(ducksAt(maze, run.from, run.to, run.s)) + Math.sin(time * 15) * EYE.bobs * Math.min(1, pace), z: -y, yaw: yaw + left, pitch: EYE.down + up };
-      if (sinceBang < 2) {
+      if (sinceBang < HEARS.listens + 0.4) {
         // The wall jumps, and she with it, and she keeps low.
         const jumps = BANG.throws * Math.exp(-BANG.dies * sinceBang) * Math.cos(sinceBang * BANG.shakes * 2 * Math.PI);
-        eye.y += jumps - BANG.low * ease(Math.min(1, sinceBang / 0.12)) * (1 - ease((sinceBang - BANG.hides) / 0.4));
+        eye.y += jumps - BANG.low * ease(Math.min(1, sinceBang / 0.12)) * (1 - ease((sinceBang - HEARS.listens) / 0.4));
         eye.pitch += jumps * 1.6;
       }
       // Keeping still, she puts her eye to the nearest crack, and looks after him from there.
