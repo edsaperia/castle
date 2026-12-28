@@ -12,21 +12,24 @@ import type { Level } from '../src/player/level';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 import { partsOf, walkedFloor } from './helpers/walkedFloor';
 import { WORK_KINDS } from './helpers/workKinds';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 
 const MIRROR: RecipeRequest = { ...USUAL_RECIPE, floors: 4, symmetry: 'mirror' };
 interface Made { name: string; castle: DressedCastle; solid: Level }
 /** Two grand castles and three usual ones. */
 const CASTLES: readonly [string, RecipeRequest, number][] = [['grand 2', DEMO_RECIPE, 2], ['grand 4', DEMO_RECIPE, 4], ['usual 1', USUAL_RECIPE, 1], ['usual 3', USUAL_RECIPE, 3], ['mirror 8', MIRROR, 8]];
-const make = ([name, recipe, seed]: (typeof CASTLES)[number]): Made => {
-  const castle = dressCastle(firstPlan(recipe, seed));
-  return { name, castle, solid: createMeshLevel(castleSolids(castle)) };
-};
 const kindsIn = ({ furnishings: { models, pieces } }: DressedCastle, room: string) => pieces.filter((piece) => piece.room === room).map(({ model }) => models[model].kind);
 const spot = ({ at: [x, y], facing }: Furnishing, across: number, out: number) => [x + Math.cos(facing) * out - Math.sin(facing) * across, y + Math.sin(facing) * out + Math.cos(facing) * across] as const;
 
 describe('the rooms that work is done in', () => {
-  let made: Made[];
-  beforeAll(() => { made = CASTLES.map(make); }, 60_000);
+  // Each castle planned, dressed and made solid in hooks of its own, for all five in one took over a third of a minute.
+  const made: Made[] = [];
+  CASTLES.forEach(([name, recipe, seed], i) => {
+    let [plan, castle] = [] as unknown as [FloorPlan, DressedCastle];
+    beforeAll(() => { plan = firstPlan(recipe, seed); });
+    beforeAll(() => { castle = dressCastle(plan); });
+    beforeAll(() => { made[i] = { name, castle, solid: createMeshLevel(castleSolids(castle)) }; });
+  });
   const roomsFor = ({ workRooms, plan }: DressedCastle, use: WorkUse): Room[] => plan.rooms.filter(({ id }) => workRooms.get(id)?.use === use);
   const isCourt = ({ storeys }: DressedCastle, floor: number, cell: string) => { const there = storeys.at(floor, cell); return typeof there === 'object' && there.openToSky; };
 
@@ -155,11 +158,15 @@ describe('a library', () => {
   });
 });
 
-describe('every room’s ways', () => {
-  // In the first of each pair a table and shelves once cut a door off from the rest of a library.
-  it.each<[string, RecipeRequest, number]>([['grand 1', DEMO_RECIPE, 1], ['grand 9', DEMO_RECIPE, 9], ['mirror 8', MIRROR, 8], ['mirror 10', MIRROR, 10]])('can be walked between, for all that stands there, in castle %s', (_, recipe, seed) => {
-    const castle = dressCastle(firstPlan(recipe, seed));
-    const [full, bare] = [castle, { ...castle, furnishings: { models: [], pieces: [], candles: [], fires: [] } }].map((one) => createMeshLevel(castleSolids(one)));
+// In the first of each pair a table and shelves once cut a door off from the rest of a library. Each castle is made a step
+// in each hook, for made in the test it took a third of the test's time.
+describe.each<[string, RecipeRequest, number]>([['grand 1', DEMO_RECIPE, 1], ['grand 9', DEMO_RECIPE, 9], ['mirror 8', MIRROR, 8], ['mirror 10', MIRROR, 10]])('every room’s ways, in castle %s', (_, recipe, seed) => {
+  let [plan, castle, full, bare] = [] as unknown as [FloorPlan, DressedCastle, Level, Level];
+  beforeAll(() => { plan = firstPlan(recipe, seed); });
+  beforeAll(() => { castle = dressCastle(plan); });
+  beforeAll(() => { full = createMeshLevel(castleSolids(castle)); });
+  beforeAll(() => { bare = createMeshLevel(castleSolids({ ...castle, furnishings: { models: [], pieces: [], candles: [], fires: [] } })); });
+  it('can be walked between, for all that stands there', () => {
     let count = 0;
     for (const room of castle.plan.rooms) {
       if (room.openToSky || room.kind === 'corridor' || /stair/i.test(room.kind)) continue;

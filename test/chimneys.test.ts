@@ -1,16 +1,16 @@
 // The chimney over a kitchen's hearth (docs/CASTLE.md): in each of the campaign's castles.
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { distance } from '../src/architecture/plan';
 import { CASTLES } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { FLOOR } from '../src/castle/measures';
 import { isBuilt } from '../src/castle/storeys';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 describe.each(CASTLES.map(({ name, recipe }) => ({ name, recipe })))('$name', ({ recipe }) => {
   let dressed: DressedCastle;
-  beforeAll(() => { dressed = dressCastle(planFor(settle(recipe, 1), 1, true).plan); }, 60_000);
+  dressedInHooks(settle(recipe, 1), 1, true, (own) => { dressed = own; });
 
   it('has a chimney over its kitchen’s hearth, out of the roof there and higher than it', () => {
     const { furnishings: { models, pieces }, storeys, roofs, chimneys } = dressed;

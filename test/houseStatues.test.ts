@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { findOf } from '../src/castle/features/houseStatues';
 import type { GardenPiece } from '../src/castle/garden';
 import { settle } from '../src/castle/wish';
@@ -14,6 +13,7 @@ import { GUARD_MODELS } from '../src/guards/storybook/houses';
 import { HOUSE_NAMES, isInStone, type HouseName } from '../src/houses';
 import { atHisHabit, carvedGuard, proud, weathered } from '../src/props/carved';
 import { gardenShapes } from '../src/props/garden';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const HOUSES = Object.keys(GUARD_MODELS) as HouseName[];
 const modelOf = (house: HouseName): Model => { const file = readFileSync(new URL(`../src/guards/storybook/${house}.glb`, import.meta.url)); return readModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer); };
@@ -50,7 +50,7 @@ describe.each(HOUSES)('the statue of %s', (house) => {
 
 describe('the large statues of Foxhall 3', () => {
   let dressed: DressedCastle;
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('foxhall')!.recipe, 3), 3, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed('foxhall')!.recipe, 3), 3, true, (own) => { dressed = own; });
 
   it('are of its house, each a plinth for him to stand on', () => {
     const statues = dressed.garden.pieces.filter(({ model }) => model.kind === 'Statue');

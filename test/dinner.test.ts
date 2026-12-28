@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { nameHouse } from '../src/houses';
 import { castleNamed } from '../src/campaign/castles';
 import { greatSpit } from '../src/castle/machines/spit';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { castleSolids } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
@@ -32,6 +32,7 @@ import { turnBetween, yawTowards } from '../src/guards/senses';
 import { BODY_RADIUS } from '../src/player/measures';
 import { firstCastleInHooks } from './helpers/firstCastle';
 import { playEvade } from './helpers/playEvade';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 /** Walks straight for the way out with no thought of him, as soon as the opening look is over. As he looks round, they stand still, though not at once, or step from side to side. */
 function walkStraight(run: EvadeRun, asHeLooks: 'walks on' | 'stands' | 'dithers' = 'walks on'): EvadeRun {
@@ -286,10 +287,16 @@ describe('Mouse, up with the dinner', () => {
   });
 });
 
-it('nobody waits for a dinner in a castle with no waiter', () => {
-  const dressed = dressCastle(planFor(settle({ ...castleNamed('mousehold')!.recipe, machine: 'none' }, 1), 1, true).plan);
-  expect(hatchOf(dressed)).toBeUndefined();
-  expect(plannedIn(dressed, levelOf(dressed)).plan.beats.some(({ game, dinner }) => game?.watch || dinner)).toBe(false);
+describe('a castle with no waiter', () => {
+  // A step in each hook.
+  let [dressed, level, told] = [] as unknown as [DressedCastle, ReturnType<typeof levelOf>, ReturnType<typeof plannedIn>];
+  dressedInHooks(settle({ ...castleNamed('mousehold')!.recipe, machine: 'none' }, 1), 1, true, (own) => { dressed = own; });
+  beforeAll(() => { level = levelOf(dressed); });
+  beforeAll(() => { told = plannedIn(dressed, level); });
+  it('nobody waits for a dinner in a castle with no waiter', () => {
+    expect(hatchOf(dressed)).toBeUndefined();
+    expect(told.plan.beats.some(({ game, dinner }) => game?.watch || dinner)).toBe(false);
+  });
 });
 
 it('dinner is up once the machine that brings it goes, and not while its flue is shut', () => {

@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { heightOf, withCarriers } from '../src/castle/carriers';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, standLift } from '../src/castle/machines/lift';
 import { standBeside } from '../src/castle/rideShot';
 import { settle } from '../src/castle/wish';
@@ -24,10 +23,11 @@ import type { Level } from '../src/player/level';
 import { placePlayer } from '../src/player/movement';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
 import { playEvade } from './helpers/playEvade';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 describe.each([['owlscar', 3, 2], ['owlscar', 18, 2], ['owlscar', 1, 1], ['owlscar', 15, 1], ['foxhall', 1, 1], ['foxhall', 2, 1]] as const)('the guard on the landing, %s %i', (id, seed, times) => {
   let [dressed, level, graph, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
   let ways: WaysIn;
   beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
