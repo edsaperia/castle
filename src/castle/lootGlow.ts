@@ -7,6 +7,8 @@ import { THING_SIZES } from '../play/carry';
 
 export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y: number; z: number }; readonly isTaken: boolean }
 
+/** The things themselves are drawn at this order, over their glow. */
+export const AFTER_GLOW = 8;
 /** So many at once, with room for a set of a kind over several rooms. */
 const MOST = 16;
 /** Seconds for it to go once a thing is taken. */
@@ -60,7 +62,7 @@ export function createLootGlow(): LootGlow {
         vec4 middle = viewMatrix * vec4(place.xyz + vec3(0.0, own.x, 0.0), 1.0);
         float far = -middle.z;
         // Close to, the thing itself is what one is to see.
-        bright *= mix(0.42, 1.0, smoothstep(0.8, 3.5, far));
+        bright *= mix(0.42, 1.0, smoothstep(1.0, 5.0, far));
         glints = max(pow(0.5 + 0.5 * sin(seconds * 0.9 + phase), 18.0), smoothstep(7.0, 16.0, far) * 0.8);
         vec4 seen;
         if (isFlat > 0.5) {
@@ -83,7 +85,7 @@ export function createLootGlow(): LootGlow {
         if (round >= 1.0) discard;
         float edge = 1.0 - round;
         // Round the thing, and thin before it.
-        float halo = isFlat > 0.5 ? 0.7 * edge * edge : 0.95 * edge * edge * (0.3 + 0.7 * smoothstep(0.08, 0.42, round));
+        float halo = isFlat > 0.5 ? 0.7 * edge * edge : 0.95 * edge * edge * (0.45 + 0.55 * smoothstep(0.08, 0.42, round));
         // Four fine rays.
         vec2 ray = abs(spot);
         float star = isFlat > 0.5 ? 0.0 : (0.02 / (ray.x + 0.02) * max(0.0, 1.0 - ray.y * 1.15) + 0.02 / (ray.y + 0.02) * max(0.0, 1.0 - ray.x * 1.15)) * edge;
@@ -100,7 +102,7 @@ export function createLootGlow(): LootGlow {
   object.name = 'Glow of what there is to take';
   object.frustumCulled = false;
   object.visible = false;
-  object.renderOrder = 7;
+  object.renderOrder = AFTER_GLOW - 1;
   /** Since when each has been taken: `-Infinity` for what was gone when it was first seen. */
   const takenAt = new WeakMap<object, number>();
   const known = new WeakSet<object>();

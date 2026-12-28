@@ -29,6 +29,7 @@ import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { withDarkLink, withLinks } from './links';
 import { LINK_KINDS, metIn, type LinksNow, type LinkScene } from './linksInPlay';
+import { isInReach } from './inReach';
 import { createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
 import { createSaid } from './saidInPlay';
@@ -1725,7 +1726,14 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         }
         // A thing is taken by walking up to it.
         const thing = beat.item && heist.things.find(({ at }) => at === beat.item!.at);
-        if (thing && !thing.isTaken && Math.hypot(thing.at.x - player.x, thing.at.z - player.z) <= HEIST.reach && Math.abs(thing.at.y - player.y) < 1.2) thing.isTaken = true;
+        if (thing && !thing.isTaken && isInReach(player, thing.at, heist.castle.level)) {
+          thing.isTaken = true;
+          // It is seen to be taken as a beat ends. Where there is more to do in the same one, now.
+          if (beat.dinner?.rides) {
+            heist.changing = { beat: heist.clock.beat, player, isOn: false, isTake: true };
+            return;
+          }
+        }
         // The countdown, not the running total, blows the plan.
         // A beat in which a link's key comes to somebody is done only once it has.
         const handed = LINK_KINDS.map((kind) => kind.handed?.(heist)).find((one) => one !== undefined);

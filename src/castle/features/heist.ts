@@ -11,7 +11,7 @@ import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
 import { lightInRoom } from '../castleLight';
-import { createLootGlow } from '../lootGlow';
+import { AFTER_GLOW, createLootGlow } from '../lootGlow';
 import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
 import { feature } from '../feature';
@@ -27,11 +27,13 @@ export const heist = feature({
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // Drawn after their glow, so that each stands out before it, and gleams a little of itself.
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3d3222, transparent: true });
     const meshes = new Map(KINDS.map((kind) => {
       const mesh = new THREE.InstancedMesh(thingShape(kind), material, MOST);
       mesh.frustumCulled = false;
       mesh.count = 0;
+      mesh.renderOrder = AFTER_GLOW;
       object.add(mesh);
       return [kind, mesh] as const;
     }));
@@ -86,7 +88,8 @@ export const heist = feature({
       move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
-        glow.show(play?.things ?? [], isSeen, seconds);
+        // It goes as paws lift the thing, and not before.
+        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) < 0.02) })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;
