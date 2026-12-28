@@ -101,7 +101,12 @@ describe.each([2, 10, 16])('Owlscar %i', (seed) => {
       expect(VAULT.first!(heist, undefined as never, undefined as never, vaultOf(plan)!.room)).toBe(LINES.told);
       expect(untilItStrikes(clock())).toBeLessThan(walk + 1);
       expect(Math.abs(untilItStrikes(clock())! - walk)).toBeLessThan(6);
-      const near = () => VAULT.near!(heist, undefined as never, undefined as never, vaultOf(plan)!.room) as string;
+      const { at: [dx, dy, dz], out: [ox, oy] } = vaultOf(plan)!;
+      /** So far out from the door, whatever the room there is called. */
+      const saidFrom = (out: number, up = 0) => VAULT.near!(heist, undefined as never, { x: dx + ox * out, y: dz + up, z: -(dy + oy * out) } as never, 'whatever') as string;
+      const near = () => saidFrom(0.5);
+      // Not from within, from across a hall, nor from another floor of a stairwell.
+      expect([saidFrom(-0.5), saidFrom(3), saidFrom(0.5, 2)]).toEqual([undefined, undefined, undefined]);
       expect([near(), strong.share]).toEqual([LINES.waits, 0]);
       let open = 0;
       const said: string[] = [];
