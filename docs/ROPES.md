@@ -20,7 +20,7 @@ Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up."
 
 ## In a heist
 
-*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&try=over&seed=5`, and Fox's half `?heist&try=balance&seed=5`.
+*He goes over the roofs, and leaves the way behind him.* Bat's first scene leaves a rope, and Fox's later way goes by it. To try them: `?heist&try=over&seed=3`, and Fox's half `?heist&try=balance&seed=3`.
 
 1. **The castle has a place for it** (`chooseRopeway`, `src/castle/ropeway.ts`), chosen as it is dressed, as Fox's ledges are: from a window of one room to a window of another on the same floor, 5 to 15 m apart, with air under it all the way. It is the one that saves Fox most of a walk, and at least 12 m and an eighth of it. The castle opens both windows and keeps banners, buttresses, furniture and door leaves away from them, and has it as a passage of the kind `balanced`, called *our rope* ([WAYS.md](WAYS.md)).
 2. **Bat's way in** (`src/heist/batRope.ts`) is then *Over and across* (`src/minigames/roofs/over.ts`, `overPage.ts`) in place of his flight. He begins on a roof 14 to 46 m from one of the windows, and goes there by his kit, any way he likes; a ring shows where. It is laid only where leap and wings alone have been flown there beforehand (`pilot.ts`). On the sill he throws to the other window and pulls the rope tight, seen from a place where both windows are in the picture. If he is too low there is *Back up*, and after 45 s *Go in*.
