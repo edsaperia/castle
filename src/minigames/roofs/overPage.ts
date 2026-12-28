@@ -8,6 +8,7 @@ import type { MinigameResult } from '../frame';
 import type { Minigame, Playing } from '../minigame';
 import type { Kit } from './kit';
 import { metres } from '../../scale';
+import { lookBack, LOOK_BACK } from './lookBack';
 import { roaming } from './onPage';
 import { bridgeEnds, isAtWindow, layOver, parOfOver, windowEnd, type Over } from './over';
 import { createMarksView, type MarksView } from './view';
@@ -30,6 +31,8 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
   let tightAt = 0;
   let told = 0;
   let isPut = false;
+  /** How long it has looked back from the place he is sent to: to its end at once, when anything is pressed. */
+  let looked = 0;
   let isInSight = !over.by;
   let marks: MarksView | undefined;
   let result: MinigameResult | undefined;
@@ -51,7 +54,9 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     ...base,
     round: 1,
     isUnhurried: false,
+    isCutTo: true,
     tick(seconds, asked) {
+      looked = asked.press || asked.isHeld || Math.hypot(asked.right, asked.up) > 0.1 || asked.turnLeft || asked.turnUp ? LOOK_BACK.takes : looked + seconds;
       // Once it is tight he stands and looks at it.
       base.tick(seconds, stage === 'done' ? { ...asked, right: 0, up: 0, press: false, isHeld: false } : asked);
       if (stage === 'over') {
@@ -70,7 +75,11 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     },
     get body() { return stage === 'done' ? { ...over.sill, yaw: over.along, standing: true, vy: 0, doing: { feels: 'delighted' as const } } : base.body; },
     // From where he throws it is seen from one place, and the picture cuts to that.
-    camera: (seconds) => (stage === 'over' ? base.camera(seconds) : over.seat),
+    camera(seconds) {
+      if (stage !== 'over') return over.seat;
+      const own = base.camera(seconds);
+      return lookBack(over, looked, own) ?? own;
+    },
     get says() { return overSays(kit, stage, base.says, over.isBridge === true, isOverIt()); },
     intro: OVER_INTRO,
     told: OVER_TOLD,
