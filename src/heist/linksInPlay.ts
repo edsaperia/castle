@@ -11,7 +11,7 @@ import { cue } from './guide';
 import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
 import { BEEN_HERE } from './dogBreaks';
 import { KEY_LINES, LINK_KEY, LINK_WINDOW } from './links';
-import type { Plan } from './plan';
+import type { LinkDoor, Plan } from './plan';
 import type { Spot } from './play';
 
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
@@ -82,6 +82,9 @@ export function darken({ plan, castle, clock, dark }: LinksNow) {
 }
 
 /** The key of a locked door. */
+/** The plan's doors that the links themselves keep shut, in their order: all but what Dog is to ram, which stands there by itself and is solid until she is through (dogBreaks.ts). */
+export const shutByLinks = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor[] => (plan?.doors ?? []).filter(({ lock }) => lock !== 'ram');
+
 const keyOf = ({ keys, plan }: LinksNow, one: DoorInPlay) => keys.find(({ key }) => plan?.doors?.[key.door] === one.door);
 
 /**

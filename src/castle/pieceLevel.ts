@@ -29,17 +29,19 @@ function grid<T>(things: readonly T[], spots: (thing: T) => readonly (readonly [
 /** Whose pieces are hopped onto: the furniture of rooms, and never railings, walkways or the stone of light wells. */
 const HOPPED: ReadonlySet<string> = new Set(['furnishings', 'chapel', 'crypts', 'dungeon']);
 
-/** Its spiral stairs, each from its lowest floor to its highest. */
+/** Its spiral stairs, each from its lowest floor to its highest, as far as one goes without a break. */
 export function spiralsOf({ storeys: { plan, cells } }: Pick<DressedCastle, 'storeys'>): Spiral[] {
-  const found = new Map<string, Spiral>();
-  for (const { kind, bottom, top } of plan.stairs) {
-    if (kind !== 'spiral') continue;
+  const found: Spiral[] = [];
+  const turns = plan.stairs.filter(({ kind }) => kind === 'spiral').sort((one, other) => one.bottom.floor - other.bottom.floor);
+  for (const { bottom, top } of turns) {
     const { centre: [x, y] } = cells.get(bottom.cell)!;
     const [foot, head] = [(bottom.floor - 1) * FLOOR, (top.floor - 1) * FLOOR];
-    const known = found.get(bottom.cell);
-    found.set(bottom.cell, { at: [x, -y], foot: Math.min(foot, known?.foot ?? foot), head: Math.max(head, known?.head ?? head), floor: FLOOR });
+    // One that goes on from the last; another in the same tower, with a floor between, is a stair of its own.
+    const below = found.findIndex(({ at, head: ends }) => at[0] === x && at[1] === -y && ends === foot);
+    if (below < 0) found.push({ at: [x, -y], foot, head, floor: FLOOR });
+    else found[below] = { ...found[below], head };
   }
-  return [...found.values()];
+  return found;
 }
 
 /** The pieces of a dressed castle, in the drawing's coordinates (plan y is drawing -z). Nothing that can be knocked over is hopped onto. */
