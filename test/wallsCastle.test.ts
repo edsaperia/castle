@@ -68,9 +68,9 @@ describe.each([6, 8])('the ways inside the walls of castle %i', (seed) => {
   });
 
   it('have somebody going by outside, on the floor of a room beside them, or nobody', () => {
-    const boots = bootsBeside(maze, castle.level);
-    if (!boots) return;
-    for (const [x, y] of [boots.from, boots.to]) {
+    const all = bootsBeside(maze, castle.level, 2);
+    expect(new Set(all.map(({ between }) => between.join())).size).toBe(all.length);
+    for (const [x, y] of all.flatMap(({ from, to }) => [from, to])) {
       expect(castle.level.surfaceBelow(x, -y, maze.base + 0.1, maze.base - 0.1)).toBeCloseTo(maze.base, 1);
       expect(castle.dressed.storeys.at(maze.floor, castle.dressed.storeys.cellAt(x, y)!)).toBeTypeOf('object');
     }

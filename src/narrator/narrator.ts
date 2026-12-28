@@ -130,7 +130,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       isOwn = true;
       said.set(moment, (said.get(moment) ?? 0) + 1);
       lastOwn = now();
-      voice.say(line, 'now', { isStory: true });
+      voice.say(line, 'now', { isStory: true, isUnhurried: moment === 'table' });
       return true;
     },
     tell(line, hold) {

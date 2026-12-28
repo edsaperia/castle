@@ -42,21 +42,21 @@
   fill: currentColor;
 }
 
-/* Asked before a heist under way is left for the map. The way on is the first, and the one that stands out. */
-#to-map-ask {
+/* Asked before a heist under way is left, for the map or a new castle. The way on is the first, and the one that stands out. */
+.leave-ask {
   display: grid;
   gap: 8px;
 }
 
-#to-map-ask[hidden] {
+.leave-ask[hidden] {
   display: none;
 }
 
-#to-map-ask p {
+.leave-ask p {
   margin: 4px 6px 0;
 }
 
-#controls #to-map-ask button:first-of-type {
+#controls .leave-ask button:first-of-type {
   border-color: #4d463c;
   background: #4d463c;
   color: #fffdf8;

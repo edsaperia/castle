@@ -12,7 +12,7 @@ import { HEIST } from './measures';
 import { goesOnWith, loseTime, sceneStart } from './countdown';
 import { HARDNESS, type HardnessChoice } from './hardness';
 import type { HeistHud } from './hud';
-import { barredNow, shutByLinks, type LinksNow } from './linksInPlay';
+import { barredNow, LINK_KINDS, type LinksNow } from './linksInPlay';
 import { leastFor, seekLockedUp, springSeconds, withBackup, type LockedUp } from './lockedUp';
 import type { Beat, PlanRoute } from './plan';
 import type { HeistNow, Spot } from './play';
@@ -103,14 +103,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
       one.share = 1;
       heist.castle.shut.delete(one.door);
     }
-    const doors = shutByLinks(heist.plan);
-    heist.doors.forEach((one, k) => {
-      const isShut = heist.castle!.shut.delete(one.door);
-      one.door = doors[k];
-      if (isShut) heist.castle!.shut.add(one.door);
-    });
-    heist.keys.forEach((one, k) => { one.key = heist.plan!.keys![k]; });
-    heist.windows.forEach((one, k) => { one.window = heist.plan!.windows![k]; });
+    for (const kind of LINK_KINDS) kind.backedUp?.(heist);
     // Whatever is kept of the beats by their number.
     const moved = (one: number) => (one >= i ? one + 1 : one);
     slips.putIn(i);
