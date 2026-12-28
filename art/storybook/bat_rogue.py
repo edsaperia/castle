@@ -1,6 +1,6 @@
 """Bat's wardrobe: the shadow with the climber's rope across his body (Ed, 2026-12-28): a hood whose edge is brass, with his fringe out from
 under it in every outfit, a ruff of his own fur, a ragged vest, a wine-red sash, his rope and his hook, wrapped wrists, great baggy trousers
-gathered at the calf, and his own bare feet. His wings hang behind him like a cloak. Everything here is in metres.
+gathered at the calf, and hi-tops a size too big (Ed: "And hitops!"). His wings hang behind him like a cloak. Everything here is in metres.
 """
 import math
 import numpy as np
@@ -36,10 +36,6 @@ REST = dict(up=24, low=-48, tilt=-2, look=(.24, 0), browL=13, browR=1, browtilt=
 SKIN = dict(fur=FURRY, deep=FUR_D, pale=PALE, lid='#4a3152')
 
 
-import os
-PLEATED = os.environ.get('BAT_RUFF') == 'pleats'       # for the fifth outfit, until Ed has seen both
-
-
 def make(F, step):
     F.FACES = faces.feelings(F, REST, sly=dict(up=12, skew=.6), alert=dict(up=70))
 
@@ -57,7 +53,7 @@ def make(F, step):
         sash(M, G, step)
         rope(M, G, .020 if step > 3 else 0)
         hook(M, step)
-        (pleats if step == 5 and PLEATED else ruff)(M, G)
+        (pleats if step == 5 else ruff)(M, G)          # "I like the ruff for his fancy outfit" (Ed)
         skull = painted.bat(M, F.MID, F.HEAD, f, SKIN)
         ears(F, M)
         hood(F, M, G, skull, step)
@@ -102,15 +98,64 @@ def leg(F, M, s, sg, step):
     M.tube([b + A(0, 0, .02), lerp(b, c, .45), c + A(0, 0, .010), c - A(0, 0, .030)], [.038, .034, .030, .036], [k, k, {k: .5, q: .5}, q], [FURRY, FUR_D, FUR_D], n=8, tip=.01)
     f = A(c[0], c[1], 0)
     since = len(M.V)
-    M.tube([f + A(0, .052, .032), f + A(0, .010, .044), f + A(sg * .004, -.055, .036), f + A(sg * .006, -.105, .027)], [(.024, .024), (.042, .036), (.050, .031), (.048, .022)], q, FUR_D, n=8, tip=.008, base=True, phase=math.pi / 8)
+    M.tube([f + A(0, .048, .032), f + A(0, .010, .044), f + A(sg * .004, -.055, .036), f + A(sg * .006, -.100, .027)], [(.022, .020), (.030, .030), (.033, .025), (.035, .019)], q, FUR_D, n=6, tip=.008, phase=math.pi / 6)
     for i in range(4):
         x = (i - 1.5) / 1.5
-        o = f + A(sg * .006 + x * .037, -.100 + abs(x) * .012, .023)
-        d = unit(A(x * .42 + sg * .04, -1, -.06))
-        M.tube([o, o + d * .032, o + d * .056], [.0165, .0155, .0125], q, FURRY, n=5, tip=.003)
-        M.tube([o + d * .050 + A(0, 0, .003), o + d * .070 + A(0, 0, .004)], [.0085, .0055], q, CLAW, n=4, tip=.026, mat=METAL)
+        o = f + A(sg * .006 + x * .026, -.096 + abs(x) * .010, .023)
+        d = unit(A(x * .28 + sg * .04, -1, -.06))
+        M.tube([o, o + d * .044], [.0155, .0125], q, FURRY, n=4, tip=.003)
+        M.tube([o + d * .040 + A(0, 0, .003), o + d * .054 + A(0, 0, .004)], [.0085, .0055], q, CLAW, n=3, tip=.022, mat=METAL)
     for v in M.V[since:]:       # a sole to stand on
         v[2] = 0 if v[2] < .016 else v[2]
+    shoe(M, step, sg, lambda p: p + f, 'shoe' + s, 'cuff' + s)
+    # The same pair hung round his neck, toes to the floor as he hangs: his head is down there.
+    o = A(sg * .262, -.020, 1.255)
+    lean = rz(sg * 24) @ rx(-38) @ rz(180) @ rx(180)
+    shoe(M, step, sg, lambda p: o + lean @ (p - A(0, -.05, .17)) * .96, 'pair', 'pair', worn=False)
+    M.tube([A(sg * .060, -.085, 1.140), A(sg * .175, -.100, 1.170), o], [.0052] * 3, 'pair', LACE, n=3, mat=CLOTH)
+
+
+LACE, PALE_SOLE = '#d9cdb2', '#cfc2a4'
+# The left and the right (its cloth, and darker), the toe's cap, the tongue, and what is along its top.
+SHOES = ByStep({1: (('#7d6c4f', '#5c4f39'), ('#5f6652', '#474d3d'), '#9a8d70', SACK_D, None), 2: (('#6b4a3a', '#4f372b'), ('#6b4a3a', '#4f372b'), '#b5a785', SACK, None),
+                3: ((WINE_D, '#4d1725'), (WINE_D, '#4d1725'), PALE_SOLE, WINE, None), 4: (('#4a3428', '#35251d'), ('#4a3428', '#35251d'), PALE_SOLE, WINE_D, WORN), 5: (('#2a2127', '#1c161a'), ('#2a2127', '#1c161a'), '#3a2c34', WINE_D, GOLD)})
+STUFFS.update({LACE, PALE_SOLE})
+# Half of the way round his sole, from the toe to the heel.
+LAST = ((0, -.212), (.034, -.200), (.054, -.166), (.060, -.112), (.047, -.040), (.041, .022), (.033, .062), (0, .076))
+
+
+def shoe(M, step, sg, put, low, high, worn=True):
+    """A hi-top such as anybody's elder brother has, but of leather and canvas: a thick pale sole, a round cap at the toe, its tongue out, and one
+    lace come undone. put: takes a place on the shoe, whose ankle is over nothing, to where it is. low, high: its bones, at the foot and over the ankle."""
+    left, right, cap, tongue, edge = SHOES[step]
+    col, dark = left if sg > 0 else right
+    way = [A(x, y, 0) for x, y in LAST] + [A(-x, y, 0) for x, y in LAST[-2:0:-1]]
+    spring = lambda q: A(0, 0, .010 * float(smooth(-.150, -.212, q[1])))
+    s = M.grid(np.array([[put((q - A(0, -.06, 0)) * A(k, k, 1) + A(0, -.06, z) + spring(q)) for q in way] for z, k in ((0, .97), (.015, 1.02), (.032, 1.0), (.034, .90))]), low, PALE_SOLE, True, CLOTH, soft=.25)
+    if worn:
+        M.cap(s.row(0), put(A(0, -.06, 0)), low, '#8f8266', CLOTH, .1, flip=True)
+    mid = {low: .5, high: .5} if low != high else low
+    M.tube([put(A(0, y, z)) for y, z in ((-.196, .044), (-.160, .052), (-.108, .060), (-.052, .072), (.004, .078))], [(.022, .012), (.047, .026), (.052, .036), (.044, .046), (.040, .046)], low, lambda r, c: col if c % 3 else dark, n=8, up=put(A(0, 0, 1)) - put(A(0, 0, 0)), tip=.03, mat=CLOTH, soft=.3)
+    M.ball(put(A(0, -.164, .042)), (.054, .050, .034), low, cap, n=8, rows=4, mat=CLOTH, soft=.5, R=np.stack([put(e) - put(A(0, 0, 0)) for e in np.eye(3)], 1))
+    top = M.tube([put(A(0, y, z)) for y, z in ((.026, .036), (.018, .080), (.010, .124), (.008, .166), (.008, .158))], [(.039, .050), (.042, .052), (.044, .050), (.051, .057), (.040, .046)], [low, low, mid, high, high], lambda r, c: dark if r == 3 or c in (0, 4) else col, n=9, up=put(A(0, 1, 0)) - put(A(0, 0, 0)), mat=CLOTH, soft=.3)
+    if edge:
+        ring = [M.V[i] for i in top.row(3)]
+        M.tube(ring + ring[:1], [.0052] * 10, high, edge, n=3, mat=CLOTH, soft=.4)
+    P = [[put(A(x * w, y, z)) for x, y in ((-1, y0 + .008), (0, y0), (1, y0 + .008))] for w, y0, z in ((.020, -.052, .112), (.026, -.056, .150), (.028, -.080, .194), (.016, -.092, .206))]
+    M.grid(np.array(P), high, tongue, False, CLOTH, soft=.3)
+    if not worn:
+        return
+    # Laced over the tongue; the last lace is not.
+    for i, (y, z, w) in enumerate(((-.112, .098, .022), (-.084, .110, .024), (-.062, .128, .026), (-.052, .150, .027))):
+        q = low if i < 2 else mid
+        for k in (1, -1):
+            M.tube([put(A(k * w, y + .012, z - .012)), put(A(-k * w * .9, y - .006, z + .010))], [.0050] * 2, q, LACE, n=3, mat=CLOTH)
+    o = A(0, -.066, .160)
+    for line in ((o, A(.030, -.086, .168), A(.040, -.080, .150), o), (o, A(-.034, -.084, .150), A(-.046, -.090, .104), A(-.056, -.106, .050), A(-.066, -.130, .012))) if sg > 0 else ((o, A(.030, -.086, .168), A(.040, -.080, .150), o), (o, A(-.030, -.086, .168), A(-.040, -.080, .150), o)):
+        M.tube([put(p) for p in line], [.0048] * len(line), high if len(line) == 4 else [high, high, mid, low, low], LACE, n=3, tip=.004, mat=CLOTH)
+    if step == 1 and sg > 0:         # worn out at the toe
+        for x in (-.026, 0, .026):
+            M.tube([put(A(x, -.186 + abs(x) * .3, .044)), put(A(x * 1.1, -.214 + abs(x) * .3, .042))], [.0105, .0075], low, CLAW, n=4, tip=.026, mat=METAL)
 
 
 def arm(F, M, G, s, sg, curl, step):
@@ -198,7 +243,7 @@ def rope(M, G, out=0.):
     for i in range(5):
         P = [A(*p) + q * ((i - 2) * .0205 + rng.uniform(-.004, .004)) + A(0, -.005 if p[1] < 0 else .005, 0) * (i % 2) for p in way]
         P.append(P[0])
-        M.tube(P, [.0118] * len(P), [G.B.on(p[2]) for p in P], (CORD, CORD_L, CORD, CORD_D, CORD)[i], n=5, mat=CLOTH, soft=.4)
+        M.tube(P, [.0118] * len(P), [G.B.on(p[2]) for p in P], (CORD, CORD_L, CORD, CORD_D, CORD)[i], n=4, mat=CLOTH, soft=.4)
     on = G.B.on(.9)
     for line in ([(-.078, -.112, .920), (-.046, -.146, .918), (-.010, -.142, .880), (-.024, -.120, .858)], [(-.064, -.122, .884), (-.028, -.150, .904), (.008, -.138, .926)]):
         M.tube([A(*p) - A(0, out, 0) for p in line], [.0125] * len(line), on, CORD_L, n=5, tip=.004, base=True, mat=CLOTH, soft=.4)
@@ -253,14 +298,14 @@ def hood_down(M, G, step):
 
 def pleats(M, G):
     """A ruff such as people wear, of starched linen in one long fold."""
-    n = 44
+    n = 40
     w = {'chest': .5, 'neck': .5}
     P = []
-    for r, (wide, k) in enumerate(((.082, .35), (.140, .8), (.196, 1))):
-        P.append([A(math.sin(a) * wide, -math.cos(a) * wide * .90 - .004, 1.168 - .012 * r - .016 * math.cos(a) + (.021 if i % 2 else -.021) * k) for i, a in enumerate(np.arange(n) * 2 * math.pi / n)])
+    for r, (wide, k) in enumerate(((.084, .35), (.165, .85), (.246, 1))):
+        P.append([A(math.sin(a) * wide, -math.cos(a) * wide * .92 - .006, 1.176 - .004 * r - .020 * math.cos(a) * (r + 1) / 2 + (.033 if i % 2 else -.033) * k) for i, a in enumerate(np.arange(n) * 2 * math.pi / n)])
     P = np.array(P)
-    M.grid(P, w, lambda r, c: ('#e6dcc6', '#cfc3aa')[c % 2], True, CLOTH, soft=.1, flip=True)
-    M.grid(np.array([P[2], P[2] * A(1.012, 1.012, 1) - A(0, 0, .004)]), w, WINE, True, CLOTH, soft=.1, flip=True)
+    M.grid(P, w, lambda r, c: ('#efe6d2', '#cdc1a8')[c % 2], True, CLOTH, soft=.1, flip=True)
+    M.grid(np.array([P[2], P[2] * A(1.028, 1.028, 1) - A(0, 0, .003)]), w, WINE, True, CLOTH, soft=.1, flip=True)
 
 
 def rags(F, M, G):

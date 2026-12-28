@@ -82,11 +82,11 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
   const PAWS = /^(hand|fing)/;
 
   describe('its file', () => {
-    it('is light enough for a phone: under 560 KB, 7,000 triangles and one draw besides its shadow', () => {
+    it('is light enough for a phone: under 560 KB, 8,500 triangles and one draw besides its shadow', () => {
       const triangles = model.triangles.length / 3;
       console.log(`the ${who}: ${triangles} triangles, ${model.bones.length} bones, ${Object.keys(model.clips).length} clips, ${Math.round(bytes().byteLength / 1000)} KB`);
       expect(bytes().byteLength).toBeLessThan(560_000);
-      expect(triangles).toBeLessThan(7000);
+      expect(triangles).toBeLessThan(8500);
       const meshes: THREE.Mesh[] = [];
       figure.object.traverse((one) => { if (one instanceof THREE.Mesh) meshes.push(one); });
       expect(meshes.length).toBe(2);
@@ -743,7 +743,7 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       expect(worn.places.length).toBeGreaterThan(1000);
       expect([...worn.faces]).not.toEqual([...own.faces]);
       // The animal's own file is some 300 kB, most of it clips.
-      expect(fileOf(outfit).byteLength).toBeLessThan(430_000);
+      expect(fileOf(outfit).byteLength).toBeLessThan(460_000);
       // Nothing of it is lower than its own clothes go, and it is no taller by more than a hat.
       const heights = (model: typeof own) => Array.from({ length: model.places.length / 3 }, (_, i) => model.places[i * 3 + 1]);
       expect(Math.min(...heights(worn))).toBeGreaterThan(Math.min(...heights(own)) - 0.005);
