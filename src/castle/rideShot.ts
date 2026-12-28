@@ -1,4 +1,4 @@
-// The picture while a machine's floor carries the player (docs/MACHINES.md, *A floor that carries*): from one place out in
+// The picture from beside the player. While a machine's floor carries them (docs/MACHINES.md, *A floor that carries*): from one place out in
 // the open beside its way, that sees them for as much of it as can be, turning after them as they go past. Close behind them,
 // between piers and stairs, there is no room for the camera, and little to see. Plain numbers over the level.
 import type { Vec } from '../clatter/clatter';
@@ -44,32 +44,37 @@ export function standBeside(level: Level, { at, rises }: Pick<Carrier, 'at' | 'r
 
 const turnBetween = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+/** Another place to see them from, and what is looked at from there. What is drawn is what is seen from `sightFrom`, at the height of an eye: from low down that would be the storey below. */
+export interface Aside { readonly stand: Vec; readonly at: Vec; readonly sightFrom: Vec }
+
 export interface RideShot {
-  /** What is drawn, for a camera that is otherwise at `own`: out beside the way while a floor takes the player along it. */
-  view(own: FollowView, player: Vec, seconds: number): FollowView;
+  /** What is drawn, for a camera that is otherwise at `own`: out beside the way while a floor takes the player along it, or for as long as there is somewhere else to see them from. */
+  view(own: FollowView, player: Vec, seconds: number, aside?: Aside): FollowView & { readonly sightFrom?: Vec };
 }
 
 export function createRideShot(level: Level, carriers: readonly Carrier[]): RideShot {
   const stands = new Map<Carrier, Vec | undefined>();
   let from: Vec | undefined;
+  let other: Aside | undefined;
   let share = 0;
   return {
-    view(own, player, seconds) {
+    view(own, player, seconds, aside) {
       const taken = carriers.find((one) => one.ride.speed !== 0 && Math.hypot(player.x - one.at.x, player.z - one.at.z) < one.half * Math.SQRT2 && Math.abs(player.y - heightOf(one)) < 0.2);
       if (taken && !stands.has(taken)) stands.set(taken, standBeside(level, taken));
-      const stand = taken && stands.get(taken);
-      if (stand && share === 0) from = stand;
+      const stand = taken ? stands.get(taken) : aside?.stand;
+      if (stand && share === 0) [from, other] = [stand, taken ? undefined : aside];
       share = Math.min(1, Math.max(0, share + (stand ? seconds : -seconds) / RIDE_SHOT.eases));
       if (!from || share === 0) return own;
       const eased = share * share * (3 - 2 * share);
       const between = (a: number, b: number) => a + (b - a) * eased;
       const [x, y, z] = [between(own.x, from.x), between(own.y, from.y), between(own.z, from.z)];
-      const [dx, dy, dz] = [x - player.x, y - (player.y + RIDE_SHOT.looksAt), z - player.z];
+      const at = other?.at ?? { x: player.x, y: player.y + RIDE_SHOT.looksAt, z: player.z };
+      const [dx, dy, dz] = [x - at.x, y - at.y, z - at.z];
       const away = Math.hypot(dx, dz);
       return {
         ...own, x, y, z, isFirstPerson: own.isFirstPerson && eased < 0.3, distance: Math.hypot(away, dy),
         yaw: own.yaw + turnBetween(own.yaw, Math.atan2(dx, dz)) * eased, pitch: between(own.pitch, -Math.atan2(dy, away)),
-        body: between(own.body ?? 1, 1),
+        body: between(own.body ?? 1, 1), ...(other && { sightFrom: other.sightFrom }),
       };
     },
   };
