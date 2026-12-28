@@ -111,7 +111,7 @@ function buildStair(castle: Building, rails: Rails, { kind, room: roomId, bottom
   const maker = castle.inRoom(roomId);
   const cell = storeys.cells.get(bottom.cell)!;
   if (kind === 'spiral') {
-    spiralFlight(maker, cell.cell.outline, cell.centre, landingOf(plan, bottom.floor, cell), base);
+    spiralFlight(maker, cell.cell.outline, cell.centre, landingOf(plan, bottom.floor, cell), base, plan.stairs.some((one) => one.kind === 'spiral' && one.bottom.cell === top.cell && one.bottom.floor === top.floor));
     return;
   }
   const middleOf = (floor: number, id: string): { middle: Point; width: number } => {
