@@ -6,7 +6,10 @@ import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
 import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
-import { IN_THE_DARK } from '../../src/minigames/evade/words';
+import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
+import { LEVER_LINE } from '../../src/heist/dinnerWords';
+import { FOR_US } from '../../src/minigames/wheel/words';
+import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyIntro } from './intros';
@@ -24,7 +27,7 @@ export const SELDOM: readonly string[] = everyGoal(THINGS, EVERY_WORD.rooms.flat
 export const ALWAYS: readonly string[] = [
   ...VERBS, 'Then, here, last of all.',
   // The links between their scenes (#194).
-  ...everyLinkLine(), HER_OWN_DOOR,
+  ...everyLinkLine(), ...everyLiftLine(), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
@@ -45,6 +48,15 @@ export const ALWAYS: readonly string[] = [
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
+  // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
+  LEVER_LINE, ...Object.values(DINNER),
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.
   '60 seconds in hand to begin with, and more as each of us sets out. If the time runs out, the plan is blown.', '30 seconds in hand to begin with, 20 seconds in hand to begin with, and so on.', 'The time ran out.', 'As planned.',
+];
+
+/** What any heist may say in its first minutes, whichever castle it is: at the table, on the way in, on every way, and at its first change. */
+export const SOON: readonly string[] = [
+  ...NAMES.flatMap((name) => [`Meanwhile, ${name}.`, `Next, ${name}.`]), ...everyWayIn(), 'First, I scale the wall.', 'Over the wall. The clock starts at the top.',
+  'And, the door on the left.', 'Then, the arch on the right.', beginning(undefined), ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
+  'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',
 ];

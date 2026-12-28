@@ -53,6 +53,7 @@ export function withCarriers(level: Level, carriers: readonly Carrier[]): Level 
   if (!carriers.length) return level;
   return {
     ...(level.pieces && { pieces: level.pieces }),
+    ...(level.pastLeaves && { pastLeaves: withCarriers(level.pastLeaves, carriers) }),
     surfaceBelow(x, z, top, bottom) {
       let best = level.surfaceBelow(x, z, top, bottom);
       for (const one of carriers) {

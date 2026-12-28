@@ -1,6 +1,7 @@
 // A place for the bank shot, found in any castle: somewhere to stand, ropes that cannot be seen from there, round a corner
 // or behind a pillar, and shields hung on the walls so that a bolt from there goes off them to each rope. The stone is
 // asked for all of it. Each rope can be cut by construction: `aims` is the way to point for it.
+import { overShoulder } from '../cameras';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import { fits } from '../../play/body';
 import { castIn, type Cast } from '../../play/bolts';
@@ -48,10 +49,7 @@ const ROPE_PART = { foot: metres(1.55), most: metres(2.2), least: metres(1.1) } 
 
 export const sideOf = (from: Vec, to: Vec): number => Math.atan2(from.x - to.x, from.z - to.z);
 /** Where the camera is for a bow held at `eye` that points some way. */
-export function cameraAt(eye: Vec, yaw: number, pitch: number): Vec {
-  const ahead = lookWay(yaw, pitch);
-  return { x: eye.x - ahead.x * CAMERA.behind + Math.cos(yaw) * CAMERA.right, y: eye.y - ahead.y * CAMERA.behind + CAMERA.above, z: eye.z - ahead.z * CAMERA.behind - Math.sin(yaw) * CAMERA.right };
-}
+export const cameraAt = (eye: Vec, yaw: number, pitch: number): Vec => overShoulder(eye, yaw, pitch, CAMERA);
 
 /** Whether nothing is between two places, with a little to spare on each side. */
 function isClear(cast: Cast, from: Vec, to: Vec): boolean {

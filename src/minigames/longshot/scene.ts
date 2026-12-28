@@ -4,11 +4,13 @@
 // (`src/ropes/`), the very one that `ropeAcross` found, tied where the bolt holds. Plain data, but for what the two parts
 // draw.
 import type { OpenCastle } from '../../castle/createCastle';
+import type { CastleRope } from '../../ropes/ropes';
 import type { Strung } from '../../ropes/stringing';
 import { puttingTogether } from '../fit/crossbow/onPage';
 import { findLongShotRoof, harderFor, TIED, type LongShotRoof } from '../fit/crossbow/roof';
 import type { MinigameResult, Round } from '../frame';
 import type { Friend, Playing } from '../minigame';
+import { downTheRope, type DownTheRope } from './downTheRope';
 import type { LongRun } from './longshot';
 import { play } from './onPage';
 import type { Range } from './place';
@@ -23,30 +25,35 @@ export function rangeOn(roof: LongShotRoof, round: Round, seed: number): Range {
 /** The rope the umbrella leaves: the very one that was found, from our edge to where it is tied on the post. */
 export const ropeLeft = (roof: LongShotRoof): Strung => roof.rope;
 
-/** Both parts' results as one: their seconds, par, slips and clean moves added, and how well, as the mean of the two. */
+/** Both parts' results as one: their seconds and par added, the pieces that went in first time and that needed help, and how well, as the mean of the two. */
 export function bothOf(first: MinigameResult, second: MinigameResult): MinigameResult {
   const quality = (first.quality + second.quality) / 2;
   return {
     ...second, quality,
     grade: first.grade === 'badly' || second.grade === 'badly' ? 'badly' : first.grade === 'well' && second.grade === 'well' ? 'well' : 'slowly',
     seconds: first.seconds + second.seconds, par: first.par + second.par,
-    noises: first.noises + second.noises, mistakes: first.mistakes + second.mistakes, clean: first.clean + second.clean,
+    // A miss is said in the verdict, and not counted with the pieces that needed help.
+    noises: first.noises + second.noises, mistakes: first.mistakes, clean: first.clean,
   };
 }
 
-export type ScenePart = 'together' | 'shot';
+export type ScenePart = 'together' | 'shot' | 'ride';
+/** Who goes down the rope after a hit, one after another: Fox first, who shot it, and then those who were on the roof with him. */
+export const RIDERS = ['fox', 'mouse', 'dachshund'] as const;
 
-export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ropes'>, roof: LongShotRoof, round: Round, seed: number): Playing & { readonly part: ScenePart; /** The shot's own run, once it is begun. */ readonly run: LongRun | undefined } {
+export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ropes'>, roof: LongShotRoof, round: Round, seed: number): Playing & { readonly part: ScenePart; /** The shot's own run, once it is begun. */ readonly run: LongRun | undefined; /** After a hit, the ride down the rope. */ readonly ride: DownTheRope | undefined } {
   const together = puttingTogether(roof.place, round, seed);
   const range = rangeOn(roof, round, seed);
   let shot: ReturnType<typeof play> | undefined;
-  let isLeft = false;
+  let left: CastleRope | undefined;
+  let ride: DownTheRope | undefined;
   const now = (): Playing => shot ?? together;
   const mouseAt = (): Friend => ({ who: 'mouse', at: { ...together.body }, doing: { play: 'crouch', feels: 'alert' } });
 
   return {
     round,
-    get part() { return shot ? 'shot' : 'together'; },
+    get part() { return ride ? 'ride' : shot ? 'shot' : 'together'; },
+    get ride() { return ride; },
     get run() { return shot?.run; },
     get who() { return shot ? 'fox' : 'mouse'; },
     get isByTouch() { return !shot; },
@@ -60,16 +67,16 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
         }
         return;
       }
+      if (ride) return ride.tick(seconds);
       shot.tick(seconds, asked);
       // Across, the umbrella opens and holds: the line is a rope from then on.
       const flown = shot.run.flown;
-      if (!isLeft && flown?.isHit && flown.since !== undefined) {
-        castle.ropes.leave(ropeLeft(roof));
-        isLeft = true;
-      }
+      if (!left && flown?.isHit && flown.since !== undefined) left = castle.ropes.leave(ropeLeft(roof));
+      // And once it is over, down it they go, one after another.
+      if (left && shot.result) ride = downTheRope(castle.ropes, left, RIDERS);
     },
-    get body() { return now().body; },
-    camera: (seconds) => now().camera(seconds),
+    get body() { return ride?.body ?? now().body; },
+    camera: (seconds) => ride?.camera(seconds) ?? now().camera(seconds),
     get isCutTo() { return now().isCutTo; },
     get says() { return now().says; },
     intro: together.intro,
@@ -80,17 +87,17 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
     get seconds() { return together.seconds + (shot?.seconds ?? 0); },
     get par() { return together.par + (shot?.par ?? 0); },
     another: 'Another roof',
-    counts: { clean: ['clean', 'clean'], mistakes: ['slip', 'slips'] },
+    counts: { clean: ['piece in first time', 'pieces in first time'], mistakes: ['piece that needed help', 'pieces that needed help'] },
     get result() {
       const first = together.result;
       const second = shot?.result;
-      return first && second ? bothOf(first, second) : undefined;
+      return first && second && (!ride || ride.isDone) ? bothOf(first, second) : undefined;
     },
-    get verdict() { return shot?.result ? shot.verdict : undefined; },
-    get ends() { return now().ends; },
+    get verdict() { return this.result ? shot!.verdict : undefined; },
+    get ends() { return ride?.ends ?? now().ends; },
     others: [],
     // While Fox shoots, Mouse and the rest are where they were.
-    get friends() { return shot ? [...(together.friends ?? []).filter(({ who }) => who !== 'fox'), mouseAt()] : together.friends ?? []; },
+    get friends() { return ride ? ride.friends : shot ? [...(together.friends ?? []).filter(({ who }) => who !== 'fox'), mouseAt()] : together.friends ?? []; },
     heard: (animal) => now().heard?.(animal) ?? [],
     draw(stage, seconds, paws) { now().draw(stage, seconds, paws); },
     dispose() {

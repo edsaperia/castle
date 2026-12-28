@@ -6,7 +6,7 @@ import { add, dot, length, scale, unit, type Vec } from './vec';
 
 /** The first surface on a line, if the level can say. */
 export type Cast = (from: Vec, way: Vec, far: number) => Hit | undefined;
-export const castIn = (level: Level): Cast => (from, way, far) => level.cast?.(from.x, from.y, from.z, way.x, way.y, way.z, far);
+export const castIn = (level: Pick<Level, 'cast'>): Cast => (from, way, far) => level.cast?.(from.x, from.y, from.z, way.x, way.y, way.z, far);
 
 export interface Bolt {
   readonly id: number;

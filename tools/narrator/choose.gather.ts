@@ -1,18 +1,21 @@
 // npx vitest run --config tools/narrator/vitest.config.ts choose
-// Writes tools/narrator/phrases.json, what Fox is to record, from narrator-lines/ (lines.gather.ts).
+// Writes tools/narrator/phrases.json, what Fox is to record, and seldom.json, which of them go in the second file, from narrator-lines/ (lines.gather.ts).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { recordingsFor } from '../../src/narrator/pack';
 import { everyOwnLine, ownKey } from '../../src/narrator/crew';
 import { forTheEar } from '../../src/heist/spoken';
-import { choosePhrases } from './choose';
-import { ALWAYS, SELDOM } from './always';
+import { choosePhrases, seldomOf } from './choose';
+import { ALWAYS, SELDOM, SOON } from './always';
 
 it('chooses the phrases', () => {
   const castles = readdirSync('narrator-lines').filter((file) => file.endsWith('.json')).sort((a, b) => parseInt(a) - parseInt(b)).map((file) => JSON.parse(readFileSync(`narrator-lines/${file}`, 'utf8')) as string[]).map((lines) => [...new Set(lines.flatMap((line) => [line, forTheEar(line)]))]);
   const phrases = choosePhrases(castles, ALWAYS, SELDOM);
   writeFileSync('tools/narrator/own.json', `${JSON.stringify(everyOwnLine().map(ownKey), undefined, 1)}\n`);
   writeFileSync('tools/narrator/phrases.json', `${JSON.stringify(phrases, undefined, 1)}\n`);
+  const seldom = seldomOf(phrases, castles, SOON);
+  writeFileSync('tools/narrator/seldom.json', `${JSON.stringify(seldom, undefined, 1)}\n`);
+  console.log(`${seldom.length} of them in the second file`);
   console.log(`${phrases.length} phrases, about ${Math.round(phrases.join('').length / 15 / 60)} minutes, from ${castles.length} castles`);
   // How well phrases chosen from all but the last few castles say those: how many of their lines would go unsaid.
   const last = Math.max(1, Math.floor(castles.length / 5));

@@ -3,10 +3,10 @@
 // drawing and no browser.
 import { isHelpDue } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Touch } from '../frame';
-import { COGS, FINGER, HELP, KEYS, LIFTS, PACE, RUNS } from './measures';
+import { COGS, FINGER, GOES, HELP, KEYS, LIFTS, PACE, RUNS } from './measures';
 import { anglesOf, hasRoom, inTheWay, isRight, looseAt, turningOf, wheelsOf, type Peg, type Turning, type Wheel, type Works } from './works';
 
-export type CogsKind = 'taken' | 'placed' | 'turns' | 'no room' | 'jams' | 'wrong way' | 'back' | 'helped' | 'runs' | 'strikes' | 'lifts' | 'up';
+export type CogsKind = 'taken' | 'placed' | 'turns' | 'no room' | 'jams' | 'wrong way' | 'back' | 'helped' | 'runs' | 'strikes' | 'lifts' | 'up' | 'goes';
 export interface CogsHappening extends Happening<CogsKind> { readonly cog?: number }
 
 export interface CogsRun {
@@ -35,8 +35,11 @@ export interface CogsRun {
   tick(seconds: number, asked: Asked): void;
 }
 
-/** `onWorks` is the place on the works under one on the picture. `lifts` is whether they lift a grille once they run. */
-export function startCogs(works: Works, onWorks: (place: { x: number; y: number }) => Peg | undefined, lifts = false): CogsRun {
+/** What they do once they run: strike a bell of their own, lift a grille, or drive the castle's clock. */
+export type Drives = 'bell' | 'grille' | 'clock';
+
+/** `onWorks` is the place on the works under one on the picture. */
+export function startCogs(works: Works, onWorks: (place: { x: number; y: number }) => Peg | undefined, drives: Drives = 'bell'): CogsRun {
   const { cogs, pegs, goals, round, answer } = works;
   const homes = looseAt(cogs)!;
   const at = homes.map((own) => ({ ...own }));
@@ -226,10 +229,11 @@ export function startCogs(works: Works, onWorks: (place: { x: number; y: number 
         }
         return;
       }
+      if (drives === 'clock' && since >= GOES.from && !happenings.some(({ kind }) => kind === 'goes')) tell('goes');
       const struck = happenings.filter(({ kind }) => kind === 'strikes').length;
-      if (struck < RUNS.times && since >= RUNS.strikes + RUNS.each * struck) tell('strikes');
-      if (lifts) for (const [kind, from] of [['lifts', LIFTS.from], ['up', LIFTS.from + LIFTS.takes]] as const) if (since >= from && !happenings.some((one) => one.kind === kind)) tell(kind);
-      if (since >= (lifts ? LIFTS.over : RUNS.over)) result = judge({ seconds: runsAt, par: COGS[round].par, noises: 0, mistakes: helps, clean: backs === 0 && helps === 0 ? 1 : 0 });
+      if (drives !== 'clock' && struck < RUNS.times && since >= RUNS.strikes + RUNS.each * struck) tell('strikes');
+      if (drives === 'grille') for (const [kind, from] of [['lifts', LIFTS.from], ['up', LIFTS.from + LIFTS.takes]] as const) if (since >= from && !happenings.some((one) => one.kind === kind)) tell(kind);
+      if (since >= { bell: RUNS, grille: LIFTS, clock: GOES }[drives].over) result = judge({ seconds: runsAt, par: COGS[round].par, noises: 0, mistakes: helps, clean: backs === 0 && helps === 0 ? 1 : 0 });
     },
   };
 }

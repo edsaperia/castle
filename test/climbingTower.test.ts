@@ -19,6 +19,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { play, playerNamed } from './helpers/climbers';
 import { planInHooks } from './helpers/castleInHooks';
 import { roomAt, walkable, walks } from './helpers/floorPlans';
+import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 
 const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
 const heistPlan = (id: string, seed: number) => planFor(recipeOf(id, seed), seed, true).plan;
@@ -116,8 +117,10 @@ describe('the climbing tower', () => {
 
   it('takes the corners off the cells beside its stair, and leaves every other cell of the castle the shape it was', () => {
     for (const seed of [1, 2, 3, 4, 5, 8]) {
-      const plan = heistPlan('mousehold', seed);
-      const without = planFor({ ...recipeOf('mousehold', seed), climbingTower: 'none' }, seed, true).plan;
+      // Without the choice among a few castles, which looks at the tower too.
+      const recipe = { ...recipeOf('mousehold', seed), shortWalks: 0 };
+      const plan = planFor(recipe, seed, true).plan;
+      const without = planFor({ ...recipe, climbingTower: 'none' }, seed, true).plan;
       const [now, before] = [plan, without].map(({ floors }) => planCellsOf(floors[0].cuts));
       const [a, b] = placeOf(plan.rooms.find(({ id }) => id === plan.climbingTower!.stair)!.cells[0]);
       const changed = [...before.keys()].filter((id) => JSON.stringify(now.get(id)!.cell.outline) !== JSON.stringify(before.get(id)!.cell.outline));
@@ -177,7 +180,7 @@ describe('the climbing tower', () => {
 
   // The way on from this castle's window goes right through the great hall, which a player knows by its long table.
   it('leaves the rooms of the heist what they are known by, where the way on from its window goes through them', () => {
-    const { plan, climbTo, furnishings: { models, pieces } } = dressCastle(planFor({ ...recipeOf('mousehold', 19), grandFeature: 'none' }, 19, true).plan);
+    const { plan, climbTo, furnishings: { models, pieces } } = dressCastle(planFor(settle({ ...MOUSEHOLD_BEFORE, grandFeature: 'none' }, 19), 19, true).plan);
     const hall = plan.rooms.find(({ purpose }) => purpose === 'great hall')!;
     expect(climbTo!.way.filter(({ floor, cell }) => floor === hall.floor && hall.cells.includes(cell)).length).toBeGreaterThan(2);
     expect(pieces.filter(({ room, model }) => room === hall.id && models[model].kind === 'Trestle table')).toHaveLength(1);

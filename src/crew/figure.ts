@@ -301,14 +301,39 @@ function createPartsFigure(animal: Animal, material: THREE.MeshLambertMaterial, 
   };
 }
 
+/** Whole, it is drawn before all else that can be seen through, as if it could not be; thinned, after them, so that lights and flames show through it. */
+const ORDER = { whole: -1, outline: 6.5, thin: 7 } as const;
+
 /** The player's own figure, which can become any animal at once, wherever it is. */
 export interface PlayerFigure extends Figure {
   readonly animal: Animal;
   become(animal: Animal): void;
+  /** Draws so much of it, from 1, whole, to 0: like a ghost of it, in one skin, through which all behind it shows. */
+  thin(share: number): void;
 }
 
 export function createPlayerFigure(first: Animal): PlayerFigure {
   const material = figureMaterial();
+  // Seen through from the start, or its shader would be made again as it is first thinned.
+  material.transparent = true;
+  // Thinned, its own nearest skin is found first, and only that is drawn: never an arm through a cloak.
+  const nearest = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const outlines = new WeakMap<THREE.SkinnedMesh, THREE.SkinnedMesh>();
+  function outlineOf(mesh: THREE.SkinnedMesh): THREE.SkinnedMesh {
+    let own = outlines.get(mesh);
+    if (!own) {
+      own = new THREE.SkinnedMesh(mesh.geometry, nearest);
+      own.name = 'Nearest skin';
+      own.bind(mesh.skeleton, mesh.bindMatrix);
+      own.morphTargetInfluences = mesh.morphTargetInfluences;
+      own.morphTargetDictionary = mesh.morphTargetDictionary;
+      own.frustumCulled = false;
+      own.renderOrder = ORDER.outline;
+      mesh.add(own);
+      outlines.set(mesh, own);
+    }
+    return own;
+  }
   const object = new THREE.Group();
   let [animal, figure] = [first, createFigure(first, material)];
   object.add(figure.object);
@@ -322,6 +347,15 @@ export function createPlayerFigure(first: Animal): PlayerFigure {
       [animal, figure] = [next, createFigure(next, material)];
       object.add(figure.object);
     },
+    thin(share) {
+      material.opacity = share;
+      const skins: THREE.SkinnedMesh[] = [];
+      object.traverse((one) => { if (one instanceof THREE.SkinnedMesh && one.material === material) skins.push(one); });
+      for (const skin of skins) {
+        skin.renderOrder = share < 1 ? ORDER.thin : ORDER.whole;
+        if (share < 1 || outlines.has(skin)) outlineOf(skin).visible = share < 1;
+      }
+    },
     place: (...where) => figure.place(...where),
     apply: (pose) => figure.apply(pose),
     attach: (at) => figure.attach(at),
@@ -330,6 +364,7 @@ export function createPlayerFigure(first: Animal): PlayerFigure {
     dispose() {
       figure.dispose();
       material.dispose();
+      nearest.dispose();
     },
   };
 }

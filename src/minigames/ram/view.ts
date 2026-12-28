@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { looseWall } from '../../castle/looseWall';
+import { hungAt, takeDown } from '../../castle/ownLeaves';
+import { MARKS, markTexture } from '../../guards/view';
 import { puffShape } from '../../props/bargeThings';
 import { doorLeaf } from '../../props/doors';
 import { strainSpots, type SpotRow } from '../../props/strain';
@@ -24,13 +26,15 @@ export interface RamView {
 
 /** Stones in a row, each about so wide. */
 const STONE = metres(0.42);
-const LAMP = { strength: 2.6, high: metres(1.9), far: metres(1.5) } as const;
+const LAMP = { strength: 1.1, high: metres(1.9), far: metres(1.5) } as const;
+/** Stars over her head once she has gone at it too hard, the guards' own for one knocked out: how many, how wide they go round, how high, and how big. */
+const STARS = { count: 3, wide: metres(0.3), up: metres(1.72), size: metres(0.26), turns: 4.5 } as const;
 const PUFFS = 30;
 const PUFF_LASTS = 0.7;
 /** Everything has come to rest so long after, in seconds. */
 const LATER = 60;
 
-export function createRamView({ group, carried, library, litAt }: MinigameStage, place: RamPlace, shut: Shut): RamView {
+export function createRamView({ group, castle, carried, library, litAt }: MinigameStage, place: RamPlace, shut: Shut): RamView {
   const lit = <Own extends THREE.Material>(one: Own): Own => (litAt ? litAt(one, place.room, inFrom(place, metres(0.6))) : lightByCarried(one, carried));
   const meshes: THREE.Object3D[] = [];
   const own: THREE.Material[] = [];
@@ -52,11 +56,11 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
     add(wall.mesh).position.set(at.x, at.y, at.z);
     wall.mesh.rotation.y = facing;
   }
-  // The door is hinged at one side of the way, its front to her, and swings from her.
-  const hinge = new THREE.Group();
-  const side = place.hinge ?? 1;
-  const leaf = shut === 'door' && library ? doorLeaf(library, arch, { leaves: 1, hand: side === 1 ? 'left' : 'right' }) : undefined;
-  if (leaf) {
+  // The door, a leaf or a pair, hung shut; the castle's own is drawn here for as long as this is, and not where it stood.
+  const taken = `ram ${place.room} ${place.beyond}`;
+  const hung = shut === 'door' && library && place.door ? hungAt(place.door).flatMap(({ way, hand, leaves, isGrand, shut: from, open: to }) => {
+    const leaf = doorLeaf(library, way, { leaves, hand, isGrand });
+    if (!leaf) return [];
     const irons = new Map<THREE.Material, THREE.Material>();
     leaf.traverse((one) => {
       if (!(one instanceof THREE.Mesh)) return;
@@ -66,18 +70,28 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
       one.frustumCulled = false;
     });
     own.push(...irons.values());
-    const post = inFrom(place, 0, (-side * wide) / 2);
-    hinge.position.set(post.x, post.y, post.z);
+    const hinge = new THREE.Group();
     hinge.add(leaf);
     group.add(hinge);
     meshes.push(hinge);
-  }
+    return [{ hinge, from, to }];
+  }) : [];
+  if (hung.length && castle) takeDown(taken, castle, place.door!.leaves?.map(({ piece }) => piece));
 
   const lamp = new THREE.PointLight(0xffdcae, LAMP.strength, 0, 2);
   const over = inFrom(place, LAMP.far);
   lamp.position.set(over.x, over.y + LAMP.high, over.z);
   const spots = strainSpots(add);
   const puffs = add(new THREE.InstancedMesh(puffShape(), new THREE.MeshBasicMaterial({ color: 0xd9cdb8, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), PUFFS));
+  const stunned = MARKS.find(({ states }) => states.includes('stunned'))!;
+  const star = new THREE.SpriteMaterial({ map: markTexture(stunned.glyph, stunned.colour), depthTest: false, transparent: true });
+  const stars = Array.from({ length: STARS.count }, () => {
+    const one = new THREE.Sprite(star);
+    one.scale.setScalar(STARS.size);
+    one.renderOrder = 6;
+    group.add(one);
+    return one;
+  });
   const [matrix, spot, turn, scale] = [new THREE.Matrix4(), new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3()];
   const { yaw } = place.camera;
   const dust: { x: number; y: number; z: number; at: number }[] = [];
@@ -102,10 +116,14 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
         return gone && isOpen ? 1 : 0;
       });
     }
-    if (leaf) {
-      const last = throughAt === undefined ? undefined : Math.min(1, (time - throughAt) / DOOR.swings);
-      const ajar = since.slice(0, needs.length - 1).reduce((sum, k) => sum + DOOR.gives * Math.min(1, k * 6), 0);
-      hinge.rotation.y = facing + side * (last !== undefined ? ajar + (DOOR.opens - ajar) * (1 - (1 - last) ** 3) : isOpen ? DOOR.opens : ajar);
+    const last = throughAt === undefined ? undefined : Math.min(1, (time - throughAt) / DOOR.swings);
+    const ajar = since.slice(0, needs.length - 1).reduce((sum, k) => sum + (DOOR.gives / (needs.length - 1)) * Math.min(1, k * 6), 0);
+    for (const { hinge, from, to } of hung) {
+      const whole = to.turn - from.turn;
+      const less = Math.min(1, ajar / Math.abs(whole));
+      const k = last !== undefined ? less + (1 - less) * (1 - (1 - last) ** 3) : isOpen ? 1 : less;
+      hinge.position.set(from.x + (to.x - from.x) * k, at.y, -(from.y + (to.y - from.y) * k));
+      hinge.rotation.y = from.turn + whole * k;
     }
   }
 
@@ -113,6 +131,7 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
     idle(run, isOpen) {
       group.remove(lamp);
       spots.mesh.visible = puffs.visible = false;
+      for (const one of stars) one.visible = false;
       stand(run, run.time + LATER, isOpen);
       group.updateMatrixWorld(true);
     },
@@ -123,12 +142,18 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
       stand(run, time, false);
       const rows: SpotRow[] = [];
       if (need !== undefined) {
-        const isEnough = wound !== undefined && force >= need;
-        rows.push({ at: inFrom(place, metres(0.35)), up: Math.min(metres(1.95), arch.top - metres(0.25)), lit: need, count: need, colour: isEnough ? 'gold' : 'red' });
+        // Gold for just as many, and red again for one too many.
+        const isRight = wound !== undefined && force === need;
+        rows.push({ at: inFrom(place, metres(0.35)), up: Math.min(metres(1.95), arch.top - metres(0.25)), lit: need, count: need, colour: isRight ? 'gold' : 'red', size: 1.4 });
       }
       if (wound !== undefined && throughAt === undefined) rows.push({ at: her, up: metres(1.2), lit: force, count: HARDEST, colour: 'gold' });
       spots.draw(rows, yaw, time);
 
+      stars.forEach((one, i) => {
+        const angle = time * STARS.turns + (i / STARS.count) * Math.PI * 2;
+        one.visible = run.seesStars;
+        one.position.set(her.x + Math.cos(angle) * STARS.wide, her.y + STARS.up + Math.sin(angle * 2) * metres(0.04), her.z + Math.sin(angle) * STARS.wide);
+      });
       const puff = (far: number, aside: number, up = 0) => { const from = inFrom(place, far, aside); dust.push({ x: from.x, y: from.y + up, z: from.z, at: time }); };
       if (wound !== undefined && time - (dust.at(-1)?.at ?? -1) > 0.06) dust.push({ x: her.x, y: her.y, z: her.z, at: time });
       for (const { kind, number } of run.happenings) if (number > heard) {
@@ -147,7 +172,10 @@ export function createRamView({ group, carried, library, litAt }: MinigameStage,
       group.updateMatrixWorld(true);
     },
     dispose() {
-      group.remove(lamp, ...meshes);
+      if (hung.length && castle) takeDown(taken, undefined);
+      group.remove(lamp, ...stars, ...meshes);
+      star.map!.dispose();
+      star.dispose();
       lamp.dispose();
       for (const mesh of meshes) {
         mesh.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });

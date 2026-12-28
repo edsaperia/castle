@@ -34,8 +34,8 @@ const ENDS = 0.2;
 const VIEW = 20;
 /** The window's middle is so far from both ends of it. */
 const BESIDE = 0.5;
-/** What each is worth, in cells walked to the first stop. */
-const WORTH = { storey: 8, air: 2, wide: 1.5, room: 5, view: 0.8 } as const;
+/** What each is worth, in cells walked to the first stop. A room that somebody has a stop in is had only where there is no other: whoever climbs in has a door to go through first. */
+const WORTH = { stop: 1000, storey: 8, air: 2, wide: 1.5, room: 5, view: 0.8 } as const;
 /** A bridge's pier whose middle is so near the wall is in the way of the climb, whose camera needs 3.6 m, as far as this to each side of it. */
 const PIER_BEFORE = { out: metres(3.6) + PIER, aside: PIER + 0.1 } as const;
 /** Not a window to come in by: outside, or no floor to drop on to. */
@@ -78,13 +78,14 @@ function walkFrom(storeys: Storeys, room: string): ReadonlyMap<string, { far: nu
   return steps;
 }
 
-/** The best window to climb to in a castle whose heist has someone come in by one, if it has any that will do. `isFree` says whether a wall can have a window. */
-export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, isFree: (room: Room, cell: PlanCell, side: number) => boolean): ClimbWindow | undefined {
+/** The best window to climb to in a castle whose heist has someone come in by one, if it has any that will do. `isFree` says whether a wall can have a window. Unless `areThereBridges`, it is the one that it would have but for their piers. */
+export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, isFree: (room: Room, cell: PlanCell, side: number) => boolean, areThereBridges = true): ClimbWindow | undefined {
   const { stops } = storeys.plan.critical ?? { stops: [] };
   const who = stops.find(({ asked }) => asked.wayIn === 'by a window')?.asked.who;
   const first = stops.find((stop) => stop.given && stop.asked.who === who && !stop.asked.wayIn);
   if (who === undefined || !first?.given) return undefined;
   const steps = walkFrom(storeys, first.room);
+  const stopsIn = new Set(stops.flatMap((stop) => (stop.given && !stop.asked.wayIn ? [stop.room] : [])));
   // A tower built for it is where it is climbed to, however low the castle. No other wall is looked at.
   const tower = storeys.plan.climbingTower?.window;
   let best: { window: Omit<ClimbWindow, 'way'>; cost: number } | undefined;
@@ -96,11 +97,11 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
       const cell = storeys.cells.get(id)!;
       cell.sides.forEach((side, i) => {
         if (side.length < LEAST_SIDE || !isFree(room, cell, i)) return;
-        const found = wallBelow(storeys, roofs, room.floor, side);
+        const found = wallBelow(storeys, roofs, room.floor, side, areThereBridges ? bridgePiersOf(storeys) : []);
         if (!found) return;
         const { clear, air, view, wall } = found;
         const wide = distance(wall.from, wall.to);
-        const cost = far + Math.max(0, far - NEAR) - WORTH.storey * clear - WORTH.air * air - WORTH.view * view - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0);
+        const cost = far + Math.max(0, far - NEAR) - WORTH.storey * clear - WORTH.air * air - WORTH.view * view - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0) + (stopsIn.has(room.id) ? WORTH.stop : 0);
         if (!best || cost < best.cost - 1e-9) best = { window: { room: room.id, floor: room.floor, cell: id, side: i, wall }, cost };
       });
     }
@@ -145,7 +146,7 @@ function bridgePiersOf(storeys: Storeys): readonly { at: Point; floor: number }[
 }
 
 /** The plain wall under and beside a side of a high room, if it is one to climb. */
-function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side): { clear: number; air: number; view: number; wall: OnWall } | undefined {
+function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side, bridgePiers: readonly { at: Point; floor: number }[]): { clear: number; air: number; view: number; wall: OnWall } | undefined {
   const along = direction(from, to);
   const inwards = leftOf(along);
   const place = (s: number, out: number): Point => [from[0] + along[0] * s - inwards[0] * out, from[1] + along[1] * s - inwards[1] * out];
@@ -153,7 +154,7 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
     const cell = storeys.cellAt(...at);
     return storeys.at(one, cell) === undefined && !roofs.has(`${one} ${cell}`) && !isAtWalkway(storeys, one, at);
   };
-  const piers = bridgePiersOf(storeys).map(({ at: [x, y], floor }) => ({ floor, s: (x - from[0]) * along[0] + (y - from[1]) * along[1], out: -((x - from[0]) * inwards[0] + (y - from[1]) * inwards[1]) })).filter(({ out }) => out > 0 && out < PIER_BEFORE.out);
+  const piers = bridgePiers.map(({ at: [x, y], floor }) => ({ floor, s: (x - from[0]) * along[0] + (y - from[1]) * along[1], out: -((x - from[0]) * inwards[0] + (y - from[1]) * inwards[1]) })).filter(({ out }) => out > 0 && out < PIER_BEFORE.out);
   const hasAir = (one: number, s: number) => [0.35, 0.8, 1.2, 1.6, 2, AIR.least].every((out) => isOpen(one, place(s, out))) && !piers.some((pier) => pier.floor === one && Math.abs(pier.s - s) < PIER_BEFORE.aside);
   /** Whether there is wall on a floor so far along it, with air before it. */
   const isWall = (one: number, s: number) => {
@@ -182,7 +183,12 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   };
   const [near, end] = [reach(-1) + ENDS, reach(1) - ENDS];
   if (end - near < WIDE.least || Math.min(middle - near, end - middle) < BESIDE) return undefined;
-  return { clear, air, view, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - clear) * FLOOR, high: floor * FLOOR } };
+  const isStanding = (there: ReturnType<Storeys['at']>) => there === 'solid' || isRoom(there) && there.kind !== 'courtyard';
+  // Down to whatever stands against a part of it lower down, such as a bridge at one end.
+  let bare: number = CLEAR.least;
+  const isBare = (one: number) => { for (let s = near; s <= end; s += WIDE.step) if ([0.35, 0.8].some((out) => isStanding(storeys.at(one, storeys.cellAt(...place(s, out)))))) return false; return true; };
+  while (bare < clear && isBare(floor - bare - 1)) bare++;
+  return { clear, air, view, wall: { from: place(near, 0), to: place(end, 0), low: (floor - 1 - bare) * FLOOR, high: floor * FLOOR } };
 }
 
 /** Whether a side of a cell is right under the window that is climbed to: there is no other window in that part of the wall. */
