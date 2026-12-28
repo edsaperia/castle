@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { pathLength } from '../src/guards/navigation';
 import type { CrewName } from '../src/heist/ask';
 import { kindOf } from '../src/heist/beats';
+import { NAMES } from '../src/heist/crewNames';
 import { COUNTDOWN } from '../src/heist/countdown';
 import { leastFor, LOCKED, onwardSeconds, seekLockedUp, springSeconds, withBackup, type LockedAsk, type LockedUp } from '../src/heist/lockedUp';
 import { HEIST } from '../src/heist/measures';
@@ -10,6 +11,7 @@ import type { NamedRoom } from '../src/heist/places';
 import { crewAfter, type Plan } from '../src/heist/plan';
 import { crewDeeds, endOf } from '../src/heist/rounds';
 import { routeTo } from '../src/heist/route';
+import { everyGoal, goalOf } from '../src/heist/scenes/goals';
 import { progressOf } from '../src/heist/scenes/progress';
 import { createSlips } from '../src/heist/slips';
 import { caughtWords, doneWords } from '../src/heist/scenes/words';
@@ -124,6 +126,12 @@ describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
     expect(told.next?.who).toBe(locked.springer);
     expect(progressOf(plan, at + 1, graph, spot, extent).sprung).toBe(locked.caught);
     expect(doneWords(plan, at, names)).toMatch(/ (is|am) with (us|you again)\.$/);
+    // What whoever comes is there for; of himself Fox says "me".
+    const errand = (caught: CrewName) => goalOf({ ...plan, beats: plan.beats.map((beat, i) => (i === at ? { ...beat, who: 'bat', friend: { ...beat.friend!, who: caught } } : beat)) }, at, names).words;
+    expect(errand('mouse')).toMatch(/ Bat springs Mouse from the dungeon\.$/);
+    expect(errand('fox')).toMatch(/ Bat springs me from the dungeon\.$/);
+    expect(everyGoal([], [])).toEqual(expect.arrayContaining([errand('mouse'), errand('fox')]));
+    expect(everyGoal([], []).filter((line) => line.includes(`springs ${NAMES.fox}`))).toEqual([]);
   });
 });
 
