@@ -18,6 +18,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { criticalRefusals } from '../src/recipe/criticalRoute';
+import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 
 const houndsmoor = castleNamed('houndsmoor')!.recipe;
 const heistPlan = (id: string, seed: number) => planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan;
@@ -263,9 +264,10 @@ describe('the heist of a castle with a great kitchen', () => {
   });
 
   // In the first the hall's table can't be reached (with the dumb waiter in the hall it can), and in the others a way goes along every row of it and it has none.
-  describe.each([[1, 'none'], [7, 'spit'], [8, 'spit']] as const)('whose hall has no place for the salt cellar: seed %i, machine %s', (seed, machine) => {
+  // The last is Mousehold as it is now.
+  describe.each([[1, 'none', MOUSEHOLD_BEFORE], [7, 'spit', MOUSEHOLD_BEFORE], [8, 'spit', MOUSEHOLD_BEFORE], [1259, 'spit', castleNamed('mousehold')!.recipe]] as const)('whose hall has no place for the salt cellar: seed %i, machine %s', (seed, machine, recipe) => {
     let [dressed, graph, level, told] = [] as unknown as [DressedCastle, NavGraph, Level, ToldPlan];
-    beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('mousehold')!.recipe, machine }, seed), seed, true).plan); });
+    beforeAll(() => { dressed = dressCastle(planFor(settle({ ...recipe, machine }, seed), seed, true).plan); });
     beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
     beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
     beforeAll(() => { told = planFromAnswer(dressed, graph, level)!; });

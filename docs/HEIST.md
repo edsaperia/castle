@@ -106,9 +106,35 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 
 **A dinner sent up** (`dinner.ts`, with the great spit of [MACHINES.md](MACHINES.md)): in Mousehold's great hall a guard waits for his dinner, at the hatch that the dumb waiter comes up to. He goes to and fro between the hatch and the room, and is to be got past as in any scene past a guard, of the easiest round. In the kitchen below, the machine stands still, and whoever has a scene there is told *"Pull the lever by the hearth."* until they do. Then he has his dinner: he stands at the hatch with his back to the room, hears nothing for his own eating, and one walks by behind him. The scene says which: *"He’s waiting for his dinner. It’s late."* or *"He has his dinner. Slip by behind him."*
 - **Where:** a heist with somebody's scene in the kitchen, and after it, in the same round and not the first, a way of somebody's through the hall. It is placed before the minigames, and does not count among the recipe's `watches`. Only where there is a way past him hungry, so nobody has to have pulled the lever. Of Mousehold's seeds 1 to 20, 9 have it (1, 4, 5, 7, 9, 10, 13, 14 and 15), and 11 of 1 to 40. In the others there is no waiter (4 of the 20), nobody goes through the hall after the kitchen (6), or there is no way past him (1).
+- **Mouse goes up with it** (`waiterScene.ts`; Ed's coordinator, 2026-12-28), where the scene in the kitchen is hers: `dinner.rides`. Once she has thrown the lever and has what she came for, her beat is over only when she has gone up: *"Into the waiter, and up with the dinner."* She pulls the cover over herself; in the hall he is seen waiting; up it comes, the bell rings, and he takes the cover off.
+  - **What the player does:** nothing, while he peers in with his lantern, for 1.3 to 2.9 s, never the same. Then he shuts his eyes and holds out his paw, for 1.6 s, and the button holds out the cheese. Pressed before that, he starts, and claps the cover on: 2 s lost, and he looks again, with 0.6 s longer each time to press in. Not pressed at all, he looks again too. Nobody is caught here.
+  - **Then** he puts the cover back, turns aside and eats with his eyes shut, and she looks out from under it and climbs out behind him. The next one along finds him at his dinner. If the lever is left alone there is no ride, and he is hungry.
+  - `?castle=mousehold&heist&seed=9&try=waiter` begins at the kitchen's door, with the dinner going. It is seen from his right, since his right paw is what one has to watch.
 - **To see:** he has a red and white napkin round his neck (`src/props/napkin.ts`, `hasNapkin` of a `GuardBody`), knotted behind, so that it shows from the back too. With his dinner he puts down his halberd and lantern and eats, which is House Crumb's habit ([GUARDS.md](GUARDS.md)).
 - **As data:** `dinner: { for }` on the kitchen's beat, with a link of the kind `dinner` where one does it for another; and on the hall's beat `game.watch`, the guard hungry, and `game.fed`, the same with his back turned. Which of them is played is settled as the scene begins, by whether the machine goes.
-- **Words:** *"Mouse gets the dinner going, so that I can slip by behind it."*; for himself, *"I get the dinner going, to slip by behind it."*
+- **Words:** *"Mouse gets the dinner going, so that I can slip by behind it."*; for himself, *"I get the dinner going, to slip by behind it."* Of Mouse who goes up with it, *"Mouse goes up with the dinner, so that I can slip by behind it."*
+
+## Short walks
+
+With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
+
+- **The story** (`writeAsk.ts`): no more stops than a round has to have. With a great kitchen it is always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
+- **The castle** (`shortWalks.ts`): the best of up to twelve seeds, by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
+- **Something in the middle** (`between.ts`): each scene has a minigame, as near the middle of its way as there is a place for one, and not one in each round wherever it falls. A walk of 36 m or more is two beats where a room about in its middle can be told by something in it.
+- **They keep together** (`fromAnswer.ts`): whoever is next goes on from where the last one is, where that is nearer than where they were themselves.
+- **The way out** after a round, once somebody has been sprung, can be the secret passage, for everybody: *under the wall*.
+
+| | Before | With it |
+|---|---|---|
+| The longest walk with nothing on it, in the middle one of the heists | 83 m | 43 m |
+| The same in the worst | 138 m | 74 m |
+| All the walks of a heist | 265 m | 211 m |
+| The way out after the first round, in the middle one and the longest | 72 m, 162 m | 14 m, 34 m |
+| Making the plan | 0.1 s | 1 s |
+
+21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
+
+**What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 
 ## Rounds: leave or go deeper
 
@@ -218,6 +244,8 @@ Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 
 - **The clock starts as the fox is in,** and each noise on the way up has cost 3 s already.
 - **If the first beat is somebody else's,** the change to them is by the plan once the fox is in (*Scenes*).
+
+**Bat over the roofs** (`batRope.ts`) comes in place of his flight where the castle has a place for his rope: he goes over the roofs to a window, and strings it to another for Fox's later way ([ROPES.md](ROPES.md), *In a heist*).
 
 **The bat's flight in** (`batFlight.ts`): the bat's first scene begins in the sky, with the glide ([MINIGAMES.md](MINIGAMES.md)), at the round of the heist that it is in (`Beat.comesIn`).
 

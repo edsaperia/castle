@@ -97,3 +97,33 @@ export function createKitView({ group, carried }: MinigameStage): KitView {
     },
   };
 }
+
+export interface MarksView { draw(at: Place | undefined, time: number): void; dispose(): void }
+/** Where he is to go: a ring about it that breathes, seen through stone, as large in the picture from far off as from near. */
+export function createMarksView({ group }: MinigameStage): MarksView {
+  const material = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 36), material);
+  ring.renderOrder = 8;
+  ring.frustumCulled = false;
+  let breath = 1;
+  ring.onBeforeRender = (_renderer, _scene, camera) => {
+    const far = camera.position.distanceTo(ring.position);
+    ring.quaternion.copy(camera.quaternion);
+    ring.scale.setScalar(Math.max(metres(0.9), far * 0.05) * breath);
+    ring.updateMatrixWorld();
+    ring.modelViewMatrix.multiplyMatrices(camera.matrixWorldInverse, ring.matrixWorld);
+  };
+  group.add(ring);
+  return {
+    draw(at, time) {
+      ring.visible = at !== undefined;
+      if (at) ring.position.set(at.x, at.y + metres(0.6), at.z);
+      breath = 1 + 0.08 * Math.sin(time * 4);
+    },
+    dispose() {
+      ring.removeFromParent();
+      ring.geometry.dispose();
+      material.dispose();
+    },
+  };
+}

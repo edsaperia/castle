@@ -276,6 +276,17 @@ def biscuit(F, G, clip, post, STANDS, LIT):
     @clip('habit ends', T0, 21, puts={'halberd': (0, .58, *STANDS), 'lantern': (0, .38, *ON)})
     def ends(t): return through(t, B.rig, (0, eats(0)), (.54, stoops()), (1, post(0)))
 
+    # His dinner is before him: eyes shut, head back, and a paw out for it, that beckons.
+    def begs(t=0.):
+        n = wave(t, 0, 2); a = G(at=(0, -.030, .004 * n), hips=(3, 0, 0), chest=(-5, 0, 10), spine=(-2, 0, 0), neck=(-3, 0, 0), head=(-13 + 1.5 * n, 0, 0)); a.feet((.02, 0, 0), (-.03, 0, 0))
+        a.free('R', a.on(A(-w * .55, -B.b['arm'] * 2.02 - .06, B.sh - .035 + .022 * max(0, n))), (-.4, .3, -1), (.12, -1, .22 + .30 * n), (.1, .2, 1)); return a.lamp().tail_(3 * n, 2).wings(3)
+
+    @clip('begs', .35, 10, puts={'halberd': (.04, .35, *STANDS)}, face='pleased')
+    def reaches(t): return through(t, B.rig, (0, post(0)), (1, begs(0)))
+
+    @clip('begging', .9, 24, loops=True, puts={'halberd': (0, .9, *STANDS)}, face='pleased')
+    def begging(t): return begs(t)
+
 
 BAR = 2.6
 

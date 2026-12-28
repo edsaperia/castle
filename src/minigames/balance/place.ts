@@ -32,6 +32,8 @@ export interface Stretch {
   readonly isBuilt?: true;
   /** The castle's rope that it is, by its number. */
   readonly rope?: number;
+  /** For a scene of a heist, the rope that Bat has left by then; it is there in any case. */
+  readonly strung?: Strung;
   /** The floor that Fox comes down on at its far end. */
   readonly lands: Vec;
 }
