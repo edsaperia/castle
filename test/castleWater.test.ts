@@ -6,7 +6,7 @@ import { planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { Machine } from '../src/machines/machine';
-import { COVER, underMachines } from '../src/machines/cover';
+import { LOUD, underMachines } from '../src/machines/cover';
 import { createMachineEars } from '../src/machines/ears';
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine } from '../src/machines/run';
@@ -90,13 +90,15 @@ describe('the mill of Bearbridge', () => {
     setMachinesInPlay(own, [run]);
     const { x, y, z } = partOf(castle.machines[0], 'millstones').at;
     const crash = (away: number) => underMachines(own, { at: { x: x + metres(away), y, z }, carries: 8 }).carries;
-    expect([crash(1), crash(13), crash(15)]).toEqual([8 * COVER.carries, 8 * COVER.carries, 8]);
+    const hidden = 8 * LOUD.millstones!.carries;
+    expect([crash(1), crash(13)]).toEqual([hidden, hidden]);
+    expect(crash(30)).toBe(8);
     run.fail('sluice', 'shut');
     run.tick(6);
     expect(crash(1)).toBe(8);
     run.mend('sluice');
     run.tick(8);
-    expect(crash(1)).toBe(8 * COVER.carries);
+    expect(crash(1)).toBe(hidden);
     setMachinesInPlay(own, undefined);
   });
 

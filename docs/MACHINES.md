@@ -42,9 +42,7 @@ It is made after the doors, the entrances, the furniture and the garden, so it c
 
 **What stands on the floor** is best a piece of furniture, as the clock's frame is (`src/furnitureFitting.ts`, and `wantsOf` in `src/castle/chambers.ts`): then the room keeps clear of it, people walk round it, and it is lit like the rest. The machine reads where it was put.
 
-**What is heard:** `src/machines/ears.ts`: a pendulum in its room, a bell all over the castle, and what a part does each time it has gone so far (`TURNS`). What goes on without a break is a loop of the world's sounds, as loud as its part goes (`src/castle/toHear.ts`), so what stops falls silent.
-
-**What a machine hides:** one rule, `underMachines` in `cover.ts`. Under a louder sound a noise carries a quarter as far: anywhere for 2 s after each stroke of a bell, and within 14 m of millstones for as long as they turn. The gaoler and the guards of a scene hear by that.
+**What is heard:** `src/machines/ears.ts`: a pendulum in its room, a bell all over the castle, a treadwheel and its chain, a mill's axle, shoe and hoist, and a bridge or a grille as it comes to its end. They are sounds that the castle has already, played lower: a bridge lands as a sack and a stone do, and a grille falls as armour does. What goes on without a break, as millstones and the water at a wheel's foot do, is a loop of the world's sounds, as loud as its part goes (`src/castle/toHear.ts`). **What hides a noise** (`cover.ts`, one rule for all): for 2 s after a bell's stroke a noise carries a quarter as far, anywhere; within 6 m of a treadwheel that turns, half as far, within 12 m of a water wheel, a third, and within 14 m of millstones, a quarter. The gaoler and the guards of a scene hear by that.
 
 ## The clock
 
@@ -76,11 +74,11 @@ Shapes in `src/props/waterWorks.ts`: a **water wheel**, a **sluice** with its wi
 A wheel 3 m across with one of the house's guards walking in it, in the open in the gate hall, beside the line in from the gate. Its drum winds a chain that goes up over everybody's heads to a pulley on the wall over the gate, for the drawbridge, and along to a second, for the portcullis.
 
 - **Where** (`src/castle/machines/wheelPlace.ts`): the hall's middle row, one cell to the left or right of the gate, wherever none of the castle's ways goes. In Houndsmoor's castles that is 43 of 45, and the campaign's Houndsmoor asks for it. Nothing is stood there, and no banner or chandelier hangs in its cell or in the chain's way.
-- **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is on its axle and drawn with it.
-- **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind.
+- **The wheel** (`src/props/treadwheel.ts`) has spokes on one side alone, so that one sees who is in it and can get in. Its drum is loose on the axle, and held to it by a catch until all the chain is out. Then the wheel turns by itself, and the catch clacks over its teeth.
+- **The guard** (`wheel guard`, `src/castle/features/wheelGuard.ts`) walks as fast as it turns, by the movement `treads`, with his halberd and his lantern on the floor behind. When it stops he gets out to look ([GUARDS.md](GUARDS.md), *The guard in the wheel*).
 - **What it works** is the front gate's own: the drawbridge (`src/props/drawbridge.ts`) and both portcullises, which the entrance's stone and the doors leave out in such a castle. 1 is the bridge down and the grilles up, which is how one finds them; at 0 the bridge stands up before the arch.
 - **What is solid** (`gateWorks.ts`): the wheel on its trestles, and the bridge's deck. Each grille shuts its way while it is not up, and nobody is let on to the bridge's place while it is not down. The moat can be waded, so what keeps the castle shut is the grilles.
-- **Not yet:** nothing in the game shuts the gate, it makes no sound, and a guard on his round does not know that a way is shut.
+- **Not yet:** nothing in the game shuts the gate.
 
 ## Tests
 
