@@ -3,7 +3,7 @@ import type { MinigameResult } from '../frame';
 import type { PipesRun } from './pipes';
 
 export const INTRO = 'And Mouse stops the fountain.';
-export const TASK = 'Turn the pipes: the water is to run to the goose on the wall, not to the fountain.';
+export const TASK = 'Turn the pipes: the water is to run to the goose over the bowl, not to the fountain.';
 const SAID_FOR = 2.4;
 
 export function saysNow({ happenings, time, since, cursor }: PipesRun): string | undefined {
