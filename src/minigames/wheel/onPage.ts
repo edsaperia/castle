@@ -81,7 +81,8 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
   };
   const walk = startWheelWalk(run, laid.wheel, round, comes, () => ({ ...spotAt(inside), y: inside.y - SEAT, yaw: outYaw, pitch: 0, vx: 0, vz: 0, vy: 0, standing: true }) as Player);
   let isHeardLanding = false;
-  const guardEars = looked && createGuardEars(underfootIn(looked.castle), looked.castle.plan.seed, houseOf(looked.castle.plan.seed));
+  /** His steps, once there is somebody to be heard. */
+  let guardEars: ReturnType<typeof createGuardEars> | undefined;
   let [listened, creaked] = [0, 0];
   const inYaw = Math.atan2(side.x - inside.x, side.z - inside.z);
   /** On her tail, on the boards: the movement is made for a seat so high. */
@@ -191,7 +192,9 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
       const since = walk.seconds - listened;
       listened = walk.seconds;
       const { visit } = walk;
-      if (visit && guardEars && walk.phase === 'keeps still') {
+      if (visit && looked && walk.phase === 'keeps still') {
+        const { castle } = looked;
+        guardEars ??= createGuardEars(underfootIn(castle), castle.plan.seed, houseOf(castle.plan.seed));
         const creaks = visit.heard > creaked;
         creaked = visit.heard;
         return [...guardEars(since, [visit.body], inside), ...(creaks ? [{ name: 'board creaks' as const, loud: 1.6, pitch: 0.7 }] : [])];
