@@ -32,7 +32,7 @@ import { createFollowCamera, type FollowCamera, type FollowView } from './player
 import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
-import { windingOf, WINDING, type OffAt } from './player/winding';
+import { steerRound, WINDING, type Going, type OffAt } from './player/winding';
 import { drawnBeside } from './crew/crowding';
 import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
@@ -250,6 +250,8 @@ function ourDoor(): { x: number; y: number; z: number } | undefined {
 }
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
+/** Which way round they are going on it, while the stick is held. */
+let going: Going | undefined;
 /** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
 let pushing: Pushing = { since: 0 };
 let rideShot: RideShot | undefined;
@@ -946,10 +948,14 @@ function walkAndDraw(now: number) {
     else if (!isClimbing) {
       // Round a spiral stair the walk turns with the steps, but not against a thumb that turns it.
       windsFrom = left === 0 ? windsFrom - seconds : WINDING.waits;
-      if (castle && windsFrom <= 0) walk.look(windingOf(castle.level, walk.player, wish, seconds, offAt()), 0);
+      const off = offAt();
+      if (follow) follow.on = off && Math.abs(off.y - walk.player.y) > WINDING.landing ? (off.y > walk.player.y ? 1 : -1) : undefined;
+      const round = castle && windsFrom <= 0 ? steerRound(castle.level, walk.player, wish, seconds, settings.view === 'third' ? follow?.turned ?? 0 : 0, off, going) : undefined;
+      going = round?.going;
+      if (round) walk.look(round.turn, 0);
       // Where the camera looks aside for want of room, a push goes the way the picture looks.
       if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
-      abilities.advance(walk, seconds, wish);
+      abilities.advance(walk, seconds, round?.wish ?? wish);
     }
     // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
     const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
