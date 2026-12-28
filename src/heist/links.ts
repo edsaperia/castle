@@ -402,7 +402,7 @@ function onceThroughRoute(graph: NavGraph, own: Beat, route: PlanRoute): PlanRou
 }
 
 /** A route from its paths joined end to end, as one. */
-function joined(graph: NavGraph, ...paths: (readonly number[])[]): PlanRoute {
+export function joined(graph: NavGraph, ...paths: (readonly number[])[]): PlanRoute {
   const path = paths.reduce<number[]>((all, own) => (all.length ? [...all, ...own.slice(1)] : [...own]), []);
   return { path, length: pathLength(graph, path), through: throughOf(graph, path) };
 }
@@ -420,7 +420,7 @@ function insertBeats(plan: Plan, at: number, added: readonly Beat[]): Plan {
  * Whoever a put-in beat leaves somewhere new walks on from there: the way back is put before their next beat's own, and
  * their ways out after the rounds in which that beat is their last begin there.
  */
-function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>): Plan {
+export function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<number>): Plan {
   const { graph, names } = guide;
   const { who, route: { path } } = plan.beats[i];
   const at = path.at(-1)!;
@@ -714,7 +714,19 @@ function stillPassed(plan: Plan, graph: NavGraph): Plan {
  * and Dog can be sent to break a way open only where `castle` is given, for her ram to be laid in.
  */
 export function withLinks(plan: Plan, guide: Guide, doors?: OwnDoors, isClear?: IsClear, window?: WayInWindow, castle?: RamCastle): Plan {
-  return stillPassed(withWindowLink(withKeyLink(withDoorLink(plan, guide, doors, castle), guide, isClear, doors), guide, window), guide.graph);
+  const linkedWith = (own: RamCastle | undefined) => stillPassed(withWindowLink(withKeyLink(withDoorLink(plan, guide, doors, own), guide, isClear, doors), guide, window), guide.graph);
+  const linked = linkedWith(castle);
+  // A link put in after hers may send whoever it is for elsewhere first. If they come to it late now, somebody else opens a door.
+  return isBrokenLate(linked, guide.graph) ? linkedWith(undefined) : linked;
+}
+
+/** Whether the way that Dog breaks open is come to later in the other's scene than it may be. */
+function isBrokenLate({ doors, beats }: Plan, graph: NavGraph): boolean {
+  const door = doors?.find(({ lock }) => lock === 'ram');
+  if (!door) return false;
+  const { path } = beats[door.for].route;
+  const k = path.findIndex((id) => graph.kind[id] === 'way' && Math.hypot(graph.x[id] - door.at[0], graph.y[id] - door.at[1]) < 0.01 && Math.abs((graph.floor[id] - 1) * 2 - door.at[2]) < 1);
+  return k < 0 || pathLength(graph, path.slice(0, k + 1)) > BREAK.soon;
 }
 
 /** The place of a room nearest a spot, on its floor: where one stands to reach it. */

@@ -202,6 +202,14 @@ Ed asked for "grass texture for surrounds" with a "cheap 3D effect if you think 
 - **The season** changes those three grasses' colours (`src/render/grassColours.ts`): fresh green, the land's own green, straw, and a dull grey green. The hills beyond the map follow, and so, a little, do the plants on the ledges. Snow lies above the land's snow line, in every season, as before.
 - **Blades** stand within 5 units of the player, 4 on a phone, in tufts of four. They are plain triangles with no picture, all drawn at once, in the colour of the ground at their feet. With distance there are fewer, and they sink into the ground, so none is seen to come or go. They bend in the sky's wind, the same way as the flags. None stands on paving, indoors, in water or against a wall. They are worked out one square of ground at a time, and always the same.
 
+## Snow
+
+In winter snow lies on all that faces up under the open sky: the land, the trees, the roofs, battlements and ledges, the courts, the garden and its well (`src/castle/snow.ts`; `hasSnow` of a sky, `src/sky/sky.ts`: in winter, unless it rains).
+
+- **It is put on as a thing is drawn,** over whatever that is made of, just before the light falls on it. Every corner of the castle's stone knows already how much of the sky gets to it, and which way it faces, so nothing is painted or built for it, and a castle is the same castle in the snow. In every other season it costs one comparison.
+- **None** under a roof or an arch, on the face of a wall, on water, on cloth that hangs, or on bare earth and sand by the water. On the mountains it is on the ledges, from 3 units over the castle's own ground, for a river's bed is rock too. The blades of grass are not drawn.
+- **Not yet:** none falls, in Owlscar either, though its weather is snow; steps in it sound as on grass; nobody leaves a track.
+
 ## Light
 
 Ed asked for a dim castle, helped by candles, where "daylight through stained glass is the brightest light". Everything that lights a stone is one of these.

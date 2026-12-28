@@ -5,6 +5,7 @@ import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navig
 import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from '../../src/heist/batRope';
 import type { BatFlight } from '../../src/heist/batFlight';
 import { planFromAnswer, startsOf } from '../../src/heist/fromAnswer';
+import { withSomething } from '../../src/heist/fuller';
 import { withLift } from '../../src/heist/liftLink';
 import { withDarkLink, withLinks } from '../../src/heist/links';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../../src/heist/openingClimb';
@@ -40,5 +41,5 @@ export function pagePlan(dressed: DressedCastle, level: Level, graph: NavGraph, 
   const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight))!.plan, flight);
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
   const linked = withLinks(told, guide, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed));
-  return withDarkLink(withScenes(withLift(linked, guide, dressed, level), dressed, level, names, graph), graph, dressed.lamps);
+  return withDarkLink(withScenes(withSomething(withLift(linked, guide, dressed, level), guide, level), dressed, level, names, graph), graph, dressed.lamps);
 }

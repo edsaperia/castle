@@ -10,6 +10,7 @@ import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
 import { chimneys } from './features/chimneys';
 import { clatter } from './features/clatter';
+import { shutGive } from './features/shutGive';
 import { cloths } from './features/cloths';
 import { bells } from './features/bells';
 import { corbelledTowers } from './features/corbelledTowers';
@@ -26,6 +27,7 @@ import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
 import { globes } from './features/globes';
+import { geese } from './features/geese';
 import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
@@ -87,6 +89,7 @@ export const FEATURES: readonly AnyFeature[] = [
   strongroom,
   greatDoors,
   gaoler,
+  geese,
   garden,
   cloths,
   mouldings,
@@ -101,6 +104,7 @@ export const FEATURES: readonly AnyFeature[] = [
   guards,
   heist,
   clatter,
+  shutGive,
   globes,
   minigames,
 ];

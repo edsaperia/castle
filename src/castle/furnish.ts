@@ -6,11 +6,12 @@ import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
 import { fitBanquetTable, fitBookshelf, fitCarpet, fitTapestry, TAPESTRY_DESIGNS, type TapestryDesign } from '../fitting';
-import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
+import { isWayThrough, type FloorPlan, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import { hasClock } from '../recipe/recipe';
 import { isAtLiftHead } from './machines/liftPlace';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
+import { GEESE } from './geese';
 import { houseOf, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
@@ -21,6 +22,7 @@ import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
+import { crownHookIn, keptFor } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
@@ -30,16 +32,17 @@ import { FLOOR, HALF_WALL } from './measures';
 import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
 import { metres } from '../scale';
+import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
 import type { WorkRooms } from './workRooms';
 import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
-  | 'Altarpiece'
+  | 'Altarpiece' | 'Slippers'
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -70,14 +73,16 @@ export interface Model {
   livery?: HouseName;
   /** For a painting: which of the castle's collection. Its kind says only whether it is wider than tall. */
   painting?: PaintingChoice;
+  /** For a table: how many it is laid for who are to come in to breakfast. */
+  breakfasts?: number;
 }
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
 const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, furniture, painting, house, livery, breakfasts }: Model): string =>
+  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -127,6 +132,9 @@ const ROUND_CARPET = 0.18;
 /** The foot of a tapestry, over the floor. */
 const TAPESTRY_FOOT = 0.22;
 const EYE = 0.8;
+/** What is left by a door is no further from it than this. */
+const BY_DOOR = 3;
+const BEFORE_SLIPPERS = 0.7;
 /** What is stored below the ground is of so many sorts. */
 const SORTS_BELOW = 4;
 /** A few candles on a table: less than a candelabrum. */
@@ -569,8 +577,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return { at: middle, facing: Math.atan2(inwards[1], inwards[0]), wall: `${cell} ${side}` };
   }
 
-  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand. */
+  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand, or whoever sleeps by its crown. */
   function standsIn({ id, purpose }: Room): readonly Footprint[] {
+    const hook = purpose === 'strongroom' ? crownHookIn(storeys) : undefined;
+    if (hook) return [...leavesIn(id), keptFor(hook)];
     const stand = purpose === 'strongroom' ? standIn(storeys) : undefined;
     return stand ? [...leavesIn(id), { at: [stand[0], stand[1]], run: [1, 0], long: STAND_ROOM, wide: STAND_ROOM }] : leavesIn(id);
   }
@@ -653,11 +663,35 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
 
+  /** A room or a corridor of a grand castle's way, as its look has it (`waysLooks`): what is on its walls, and a runner or a rug. */
+  function dressAsLooks(room: Room, look: Look) {
+    const every = () => true;
+    const runner = () => { for (const { cells, way } of rowsOf(room, every)) if (cells.length >= 2) layRug(room, cells, way, 'Runner'); };
+    const houseShield = (one: Room, wall: PlainWall) => hangDisplay(one, wall, { kind: 'Shield', shield: forms[0] });
+    if (look === 'portraits') {
+      // Fewer than make a portrait gallery of it, which is a heist's stop.
+      let hung = 0;
+      runner();
+      dressWalls(room, [[(one, wall) => hung < FEWER_THAN_GALLERY - 1 && hangChosen(one, wall, family) && ++hung > 0, 1]]);
+    } else if (look === 'arms') {
+      if (room.kind !== 'corridor') standArmour(room, 4);
+      dressWalls(room, [[hangTrophy, 0.6], [houseShield, 1]]);
+    } else if (look === 'banners') {
+      // No runner in a corridor, which would name it by that.
+      if (room.kind !== 'corridor') runner();
+      dressWalls(room, [[hangBanner, 1]]);
+    } else {
+      if (room.kind !== 'corridor') { const [row] = rowsOf(room, (id) => !nearFire(room, id)); if (row) layRug(room, row.cells, row.way, 'Large rug'); }
+      dressWalls(room, [[hangTapestry, 1]]);
+    }
+  }
+
   // Bedchambers come first, for the rooms beside them to go with them.
   const uses = new Map(plan.rooms.filter((room) => !room.openToSky).map((room) => [room.id, useOf(room)]));
+  const looks = waysLooks(plan, chance, new Set(workRooms.keys()));
   for (const room of plan.rooms) {
     const use = uses.get(room.id)!;
-    if (apart.has(room.id)) continue;
+    if (apart.has(room.id) || looks.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
   const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower', mill: 'mill', strongroom: 'strongroom' };
@@ -668,12 +702,17 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   // The walk that somebody comes to has desks along its wall; others are bare.
   const walked = plan.critical?.stops.find(({ asked }) => asked.purpose === 'cloister');
   for (const room of plan.rooms) if (walked?.given && room.id === walked.room && room.kind === 'cloister') furnishChamber(room, 'cloister');
-  for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id)) furnishChamber(room, 'bedchamber');
-  for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom')) furnishChamber(room);
+  for (const room of plan.rooms) if (uses.get(room.id) === 'solar' && !apart.has(room.id) && !looks.has(room.id)) furnishChamber(room, 'bedchamber');
+  for (const room of plan.rooms) if (uses.get(room.id) === 'plain' && (room.kind === 'chamber' || room.kind === 'towerRoom') && !looks.has(room.id)) furnishChamber(room);
 
   for (const room of plan.rooms) {
     if (room.openToSky || room.id === plan.wetCellar?.room || room.kind === 'stairTower' || room.kind === 'straightStair' || room.kind === 'stairwell' || room.kind === 'cloister' || room.kind === 'crypt' || apart.has(room.id)) continue;
     const every = () => true;
+    const look = looks.get(room.id);
+    if (look) {
+      dressAsLooks(room, look);
+      continue;
+    }
     if (room.kind === 'corridor') {
       // A runner along each long straight, in some corridors.
       if (chance(`runner ${room.id}`) < 0.45) {
@@ -745,9 +784,86 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       dressWalls(room, [[hangTapestry, 0.1], [hangPainting, 0.12], [hangShield, 0.05], [hangCrossed, 0.04]]);
     }
   }
+  if (plan.recipe.household === 'on the lake') leaveBehind(GEESE.tall.length);
+
+  /**
+   * What those have left who are out for their swim (docs/HEIST.md, *Who is at home*), where a heist's crew comes by it: a table
+   * laid for them to come in to, in a hall that most of the crew's ways go through, and their slippers in a row on a wall
+   * just inside a door to a court or out of the castle.
+   */
+  function leaveBehind(count: number): void {
+    const ways = (plan.critical?.ways ?? []).flatMap((way) => (way.given ? [new Set(way.rooms)] : []));
+    const passed = (room: string) => ways.filter((way) => way.has(room)).length;
+    const [table] = pieces.filter(({ model }) => models[model].kind === 'Trestle table')
+      .sort((a, b) => passed(b.room) - passed(a.room) || models[b.model].length - models[a.model].length);
+    if (table) {
+      models.push({ ...models[table.model], breakfasts: count });
+      table.model = models.length - 1;
+    }
+    const wide = rowOfSlippers(count);
+    const isOut = (cell: string) => plan.rooms.some((room) => room.floor === 1 && room.openToSky && room.cells.includes(cell));
+    const doors = [...plan.gates.filter(({ floor }) => floor === 1), ...plan.openings.filter(({ floor, kind, between }) => floor === 1 && kind !== 'open' && between.some(isOut))].map(({ edge: [[ax, ay], [bx, by]] }) => [(ax + bx) / 2, (ay + by) / 2]);
+    const [best] = plan.rooms.filter((room) => room.floor === 1 && !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room).flatMap((wall) => {
+      const { floor, length, middle: [x, y] } = wall;
+      // With nothing standing on them, nor before them.
+      const before = blockAt([x, y], wall.facing, { width: wide, from: 0, to: BEFORE_SLIPPERS });
+      if (floor !== 1 || length < wide || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
+      const far = Math.min(...doors.map(([u, v]) => Math.hypot(x - u, y - v)));
+      return far < BY_DOOR ? [{ room, wall, far, passed: passed(room.id) }] : [];
+    })).sort((a, b) => b.passed - a.passed || a.far - b.far);
+    if (best) add({ kind: 'Slippers', width: wide, length: metres(SLIPPERS.longest), version: count }, best.room, [...best.wall.middle, baseOf(1)], best.wall.facing);
+  }
+
   // In a sunken hall all that is in its ground storey goes down with its floor.
   const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
   const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];
   const sunk = (lights: readonly RoomLamp[]) => lights.map((one) => ({ ...one, light: down(one.room, one.light) }));
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
+}
+
+/** So many portraits make a room a portrait gallery (`src/heist/places.ts`). */
+const FEWER_THAN_GALLERY = 5;
+
+/** What a room or a corridor on a grand castle's way is known by: the family's portraits, arms, the house's banners or tapestries. */
+export type Look = 'portraits' | 'arms' | 'banners' | 'tapestries';
+export const LOOKS: readonly Look[] = ['portraits', 'arms', 'banners', 'tapestries'];
+
+/**
+ * In a heist's castle of grand rooms (#213), a look for each room and corridor that its ways go through and that is no stop,
+ * never the same as the one before it or after it on the same floor of any way. They are its rooms of state, and none is a
+ * spare chamber. Its kitchen, stables and store rooms (`workRooms`) are what they are. Any other castle has none.
+ */
+export function waysLooks(plan: FloorPlan, chance: (key: string) => number, workRooms: ReadonlySet<string>): Map<string, Look> {
+  const looks = new Map<string, Look>();
+  if (plan.recipe.roomSizes !== 'grand' || !plan.critical) return looks;
+  const rooms = new Map(plan.rooms.map((room) => [room.id, room]));
+  const stops = new Set(plan.critical.stops.flatMap((stop) => (stop.given ? [stop.room] : [])));
+  const isDressed = (id: string) => {
+    const room = rooms.get(id);
+    return room !== undefined && !stops.has(id) && !workRooms.has(id) && !room.purpose && !room.openToSky && (room.kind === 'corridor' || room.kind === 'chamber');
+  };
+  const beside = new Map<string, Set<string>>();
+  const order: string[] = [];
+  for (const way of plan.critical.ways) {
+    if (!way.given) continue;
+    for (const list of [way.rooms, ...(way.second?.given ? [way.second.rooms] : [])]) {
+      list.forEach((id, i) => {
+        if (!isDressed(id)) return;
+        if (!beside.has(id)) [beside.set(id, new Set()), order.push(id)];
+        const next = list[i + 1];
+        if (next !== undefined && isDressed(next) && rooms.get(next)!.floor === rooms.get(id)!.floor) {
+          beside.get(id)!.add(next);
+          if (!beside.has(next)) [beside.set(next, new Set()), order.push(next)];
+          beside.get(next)!.add(id);
+        }
+      });
+    }
+  }
+  for (const id of order) {
+    const first = Math.floor(chance(`look ${id}`) * LOOKS.length);
+    const taken = new Set([...beside.get(id)!].flatMap((other) => looks.get(other) ?? []));
+    const choices = LOOKS.map((_, i) => LOOKS[(first + i) % LOOKS.length]);
+    looks.set(id, choices.find((look) => !taken.has(look)) ?? choices[0]);
+  }
+  return looks;
 }

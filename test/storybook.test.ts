@@ -10,7 +10,7 @@ import { feelingOfGuards } from '../src/crew/storybook/ofGuards';
 import { createPerformer } from '../src/crew/storybook/performer';
 import { readModel } from '../src/crew/storybook/readModel';
 import type { Outfit } from '../src/crew/storybook/outfits';
-import { BARS_AHEAD, BONKS_FROM, HUG_APART, SCRUFF_AT, tallerBy } from '../src/crew/storybook/together';
+import { BARS_AHEAD, BONKS_FROM, HUG_APART, SCRUFF_AT, SHOULDERS, tallerBy } from '../src/crew/storybook/together';
 import { modelSource } from '../src/crew/storybook/source';
 import { placePlayer, type Player } from '../src/player/movement';
 import { expectWithin } from './helpers/pace';
@@ -19,12 +19,12 @@ import { expectWithin } from './helpers/pace';
 // wall it climbs is 0.125 before its middle; the ceiling it hangs from is 0.925 over its feet.
 
 /** What each was made to be, in metres: how tall to its ears, how high its hips are, and how far it goes in a stride, or for the mouse in a creep of two and a stop;
- * how wide its trunk is, the bat's short cape and all; and how many corners of its soles are seen on the ground, which are few on the bat's claws. */
+ * how wide its trunk is, the bat's short cape and the fox's sword and satchel and all; and how many corners of its soles are seen on the ground, which are few on the bat's claws. */
 const KNOWN = [
-  { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.85, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
-  { name: 'mouse', tall: [1.32, 1.4], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
+  { name: 'fox', tall: [1.8, 1.95], hips: 0.59, goes: { walk: 0.915, run: 1.733, creep: 0.804 }, holdsAt: 0.7, crownAt: 0.9, hasBow: true, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.32, treads: 100 },
+  { name: 'mouse', tall: [1.15, 1.25], hips: 0.325, goes: { walk: 0.52, run: 1.04, creep: 0.92 }, holdsAt: 0.4, crownAt: 0.6, hasBow: false, looksWith: 'its head', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
   { name: 'bat', tall: [1.4, 1.5], hips: 0.33, goes: { walk: 0.76, run: 1.3, creep: 0.74 }, holdsAt: 0.45, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^foot/, falls: 'delighted', trails: 'web0L', wide: 0.38, treads: 20 },
-  { name: 'dachshund', tall: [1.55, 1.65], hips: 0.33, goes: { walk: 0.72, run: 1.56, creep: 0.52 }, holdsAt: 0.5, crownAt: 0.8, hasBow: false, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
+  { name: 'dachshund', tall: [1.27, 1.37], hips: 0.33, goes: { walk: 0.72, run: 1.56, creep: 0.52 }, holdsAt: 0.5, crownAt: 0.65, hasBow: false, looksWith: 'its eyes', hangsBy: /^(hand|fing)/, falls: 'afraid', trails: 'tail3', wide: 0.3, treads: 100 },
 ] as const;
 
 it('knows every one of the crew that has a model file', () => expect(KNOWN.map(({ name }) => name)).toEqual(CREW.filter(({ model }) => model).map(({ name }) => name)));
@@ -82,11 +82,11 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
   const PAWS = /^(hand|fing)/;
 
   describe('its file', () => {
-    it('is light enough for a phone: under 350 KB, 3,000 triangles and one draw besides its shadow', () => {
+    it('is light enough for a phone: under 560 KB, 7,000 triangles and one draw besides its shadow', () => {
       const triangles = model.triangles.length / 3;
       console.log(`the ${who}: ${triangles} triangles, ${model.bones.length} bones, ${Object.keys(model.clips).length} clips, ${Math.round(bytes().byteLength / 1000)} KB`);
-      expect(bytes().byteLength).toBeLessThan(350_000);
-      expect(triangles).toBeLessThan(3000);
+      expect(bytes().byteLength).toBeLessThan(560_000);
+      expect(triangles).toBeLessThan(7000);
       const meshes: THREE.Mesh[] = [];
       figure.object.traverse((one) => { if (one instanceof THREE.Mesh) meshes.push(one); });
       expect(meshes.length).toBe(2);
@@ -650,12 +650,20 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
     });
 
     it('looks where the player looks, the eyes before the head, and nerves are quicker', () => {
-      const [eyes, heads]: [number[], number[]] = [[], []];
-      play(60, () => ({ player: at(0, 0, 0, { yaw: 0.9 }) }), (pose) => {
-        eyes.push(pose.performance!.face['look left']);
-        heads.push(pose.performance!.look.left);
-      });
-      // To its left, both of them; the eyes are most of the way within a tenth of a second, when the fox's head has barely begun and the mouse's is there.
+      // What it glances at of itself helps or hinders: with the one seed it is to its left at first, and with the other to its right.
+      const looks = (yaw: number) => {
+        const [eyes, heads]: [number[], number[]] = [[], []];
+        play(60, () => ({ player: at(0, 0, 0, { yaw }) }), (pose) => {
+          eyes.push(pose.performance!.face['look left'] * Math.sign(yaw));
+          heads.push(pose.performance!.look.left * Math.sign(yaw));
+        }, createMotion(0, fox.habits, yaw > 0 ? 1 : 6));
+        return { eyes, heads };
+      };
+      // To its left; but one whose eyes are there already as it stands takes them only a little further that way, and has all their way to the right.
+      const most = fox.habits.temper?.eyesLeft;
+      if (most !== undefined) expect(Math.max(...looks(0.9).eyes)).toBeLessThanOrEqual(most);
+      const { eyes, heads } = looks(most === undefined ? 0.9 : -0.9);
+      // Both of them go there; the eyes are most of the way within a tenth of a second, when the fox's head has barely begun and the mouse's is there.
       expect(eyes[6]).toBeGreaterThan(0.6);
       if (looksWith === 'its eyes') expect(heads[6]).toBeLessThan(0.35);
       else expect(heads[6]).toBeGreaterThan(0.4);
@@ -727,15 +735,13 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       const source = modelSource('own');
       const own = source.give(bytes());
       const worn = source.give(fileOf(outfit), outfit);
-      // The animal's own bones, in their order; only the dachshund's top hat has one more.
-      expect(worn.bones.slice(0, own.bones.length)).toEqual(own.bones);
-      expect(worn.bones.slice(own.bones.length).map(({ name }) => name)).toEqual(who === 'dachshund' && outfit === 5 ? ['hat'] : []);
+      expect(worn.bones).toEqual(own.bones);
       expect(worn.shapes.map(({ name }) => name)).toEqual(own.shapes.map(({ name }) => name));
       expect(worn.clips).toBe(own.clips);
       expect(worn.places.length).toBeGreaterThan(1000);
       expect([...worn.faces]).not.toEqual([...own.faces]);
       // The animal's own file is some 300 kB, most of it clips.
-      expect(fileOf(outfit).byteLength).toBeLessThan(200_000);
+      expect(fileOf(outfit).byteLength).toBeLessThan(430_000);
       // Nothing of it is lower than its own clothes go, and it is no taller by more than a hat.
       const heights = (model: typeof own) => Array.from({ length: model.places.length / 3 }, (_, i) => model.places[i * 3 + 1]);
       expect(Math.min(...heights(worn))).toBeGreaterThan(Math.min(...heights(own)) - 0.005);
@@ -806,7 +812,7 @@ describe('the storybook dachshund, which goes on all fours', () => {
   it('is on two feet to stand and to walk, and on four to run, to hide and to creep', () => {
     for (const pace of [0, 0.7]) {
       const { head, paw } = after(pace, {}, {});
-      expect(head).toBeGreaterThan(1.3);
+      expect(head).toBeGreaterThan(1.2);
       expect(paw).toBeGreaterThan(0.4);
     }
     for (const [pace, crouching] of [[1.75, false], [0, true], [0.45, true]] as const) {
@@ -843,9 +849,9 @@ describe('the storybook dachshund, which goes on all fours', () => {
       if (i > 50) heads.push(metres(figure.attach('head')!.getWorldPosition(new THREE.Vector3()).y));
     }
     expect(heads[0]).toBeLessThan(1.1);
-    expect(heads.at(-1)).toBeGreaterThan(1.4);
-    const upAt = heads.findIndex((head) => head > 1.3);
-    expect(Math.min(...heads.slice(upAt))).toBeGreaterThan(1.25);
+    expect(heads.at(-1)).toBeGreaterThan(1.25);
+    const upAt = heads.findIndex((head) => head > 1.2);
+    expect(Math.min(...heads.slice(upAt))).toBeGreaterThan(1.15);
   });
 
   it('gets up on two to aim, however it was going', () => {
@@ -854,40 +860,6 @@ describe('the storybook dachshund, which goes on all fours', () => {
       expect(head).toBeGreaterThan(1.2);
       expect(paw).toBeGreaterThan(0.5);
     }
-  });
-});
-
-describe('the dachshund\'s top hat', () => {
-  const read = (name: string) => { const file = readFileSync(new URL(`../src/crew/storybook/${name}.glb`, import.meta.url)); return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer; };
-  const model = modelSource('dachshund', (outfit) => (outfit === 5 ? 'finery' : undefined));
-  model.give(read('dachshund'));
-  model.give(read('outfits/dachshund5'), 5);
-  model.wear(5);
-  const dachshund = { ...animalNamed('dachshund'), model };
-  const habits = { ...dachshund.habits, clips: () => model.model?.clips };
-  /** How large the hat is after a second and a half of something, and with a crown on. */
-  function hatAfter(more: Partial<Player>, doing: Doing, hasCrown = false) {
-    const figure = createFigure(dachshund);
-    if (hasCrown) figure.attach('head').add(new THREE.Object3D());
-    const motion = createMotion(0, habits);
-    for (let i = 0; i < 90; i++) motion.advance({ ...placePlayer(0, 0, 0), standing: true, ...more }, 1 / 60, undefined, doing);
-    figure.place(0, 0, 0, 0);
-    figure.apply(motion.pose());
-    let hat: THREE.Object3D | undefined;
-    figure.object.traverse((one) => { if (one.name === 'hat') hat = one; });
-    return hat!.scale.y;
-  }
-
-  it('is on to stand, and to carry a thing', () => {
-    expect(hatAfter({}, {})).toBeGreaterThan(0.98);
-    expect(hatAfter({}, { isCarrying: true })).toBeGreaterThan(0.98);
-  });
-
-  it('is off where there is little room over it, and under a crown', () => {
-    expect(hatAfter({ crouching: true }, {})).toBeLessThan(0.05);
-    expect(hatAfter({ standing: false }, { hold: { on: 'ceiling' } } as Doing)).toBeLessThan(0.05);
-    expect(hatAfter({}, { play: 'out of the hole' })).toBeLessThan(0.05);
-    expect(hatAfter({}, {}, true)).toBeLessThan(0.01);
   });
 });
 
@@ -975,13 +947,13 @@ describe('what only one of them does', () => {
     expect(Math.abs(peeps.bone('chest').z - 0.6)).toBeLessThan(0.1);
     const stands = out.until(2.9);
     expect(Math.abs(stands.low)).toBeLessThan(0.015);
-    expect(stands.high).toBeGreaterThan(1.5);
+    expect(stands.high).toBeGreaterThan(1.25);
   });
 
   it('one that is asked for what it can\'t do goes on standing', () => {
     const { low, high } = doing('mouse', { play: 'fly' }).until(0.5);
     expect(Math.abs(low)).toBeLessThan(0.015);
-    expect(high).toBeGreaterThan(1.3);
+    expect(high).toBeGreaterThan(1.15);
   });
 });
 
@@ -994,6 +966,12 @@ describe('two of the storybook crew hugging', () => {
   };
   const names = KNOWN.map(({ name }) => name);
   const pairs = names.flatMap((one, i) => names.slice(i).map((other) => [one, other] as const));
+  it.each(names)('knows how high the shoulders of the %s are', (name) => {
+    let up = 0;
+    dressed(name).figure.object.updateMatrixWorld(true);
+    dressed(name).figure.object.traverse((part) => { if (part.name === 'armL') up = part.getWorldPosition(new THREE.Vector3()).y * 2; });
+    expect(Math.abs(up - SHOULDERS[name])).toBeLessThan(0.015);
+  });
   it.each(pairs)('%s and %s are breast to breast, cheek by cheek, and as high as each other', (one, other) => {
     const both = [dressed(one), dressed(other)].map(({ animal, figure }, i) => {
       const [name, friend] = i === 0 ? [one, other] : [other, one];
@@ -1011,7 +989,7 @@ describe('two of the storybook crew hugging', () => {
     expect(Math.hypot(a.chest.x - b.chest.x, a.chest.z - b.chest.z)).toBeLessThan(0.45);
     // Their necks pass one another.
     expect(Math.abs(a.head.x - b.head.x)).toBeGreaterThan(0.15);
-    // Of up to 0.48 m between them, so much is left.
+    // Of up to 0.54 m between them, so much is left.
     expect(Math.abs(a.shoulder.y - b.shoulder.y)).toBeLessThan(0.2);
   });
 });

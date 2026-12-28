@@ -24,7 +24,7 @@ export interface Scramble {
   readonly left: number | undefined;
   begin(): void;
   /** Lets time pass. Whether the bell is struck in it, and whether it has just come to its end; while it `goesOn` it cannot, for somebody is where nobody can stop. */
-  tick(seconds: number, goesOn?: boolean): { readonly tolls: boolean; readonly isOver: boolean };
+  tick(seconds: number, goesOn?: boolean): { /** Which stroke it is, from 1, if one falls in it. */ readonly tolls: number; readonly isOver: boolean };
   stop(): void;
 }
 
@@ -36,29 +36,31 @@ export function createScramble(): Scramble {
     get left() { return left; },
     begin() { if (left === undefined) [left, gone] = [SCRAMBLE.seconds, 0]; },
     tick(seconds, goesOn = false) {
-      if (left === undefined || left <= 0) return { tolls: false, isOver: false };
+      if (left === undefined || left <= 0) return { tolls: 0, isOver: false };
       const before = gone;
       gone += seconds;
       left = Math.max(goesOn ? Math.min(left, LAST) : 0, left - seconds);
-      return { tolls: before === 0 || Math.floor(gone / SCRAMBLE.tolls) > Math.floor(before / SCRAMBLE.tolls), isOver: left === 0 };
+      const stroke = Math.floor(gone / SCRAMBLE.tolls) + 1;
+      return { tolls: before === 0 || stroke > Math.floor(before / SCRAMBLE.tolls) + 1 ? stroke : 0, isOver: left === 0 };
     },
     stop() { left = undefined; },
   };
 }
 
-/** The word, over the castle's picture; and for as long as they run, a red edge to it. */
-export function createBlownWord(body: HTMLElement): { show(left: number | undefined): void } {
+/** The word, over the castle's picture, which is the castle's own if it has one (src/campaign/atHome.ts); and for as long as they run, a red edge to it. */
+export function createBlownWord(body: HTMLElement, said = 'Blown!'): { show(left: number | undefined): void } {
   const word = document.createElement('p');
   word.id = 'heist-blown';
   word.setAttribute('role', 'status');
   word.hidden = true;
+  word.style.setProperty('--letters', `${said.length}`);
   body.append(word);
   return {
     show(left) {
       const isShown = left !== undefined && left > SCRAMBLE.seconds - SCRAMBLE.word;
       if (word.hidden === isShown) {
         word.hidden = !isShown;
-        word.textContent = isShown ? 'Blown!' : '';
+        word.textContent = isShown ? said : '';
       }
       body.classList.toggle('heist-scramble', left !== undefined && left > 0);
     },
