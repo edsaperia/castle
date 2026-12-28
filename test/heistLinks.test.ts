@@ -315,12 +315,14 @@ describe('the words of a link', () => {
 
   it('are all listed for whoever records them: each of the crew for each other, and the lines near a door or a key', () => {
     const lines = everyLinkLine();
-    // Five kinds of link sentence, each of the four for each other three; then the lines told near them.
-    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1);
+    // Five kinds of link sentence, each of the four for each other three; then the lines told near them; and Dog's, who
+    // breaks through a wall or a door for each of the other three, and has been here.
+    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1 + 2 * 3 + 1);
+    expect(lines.at(-1)).toBe('Dog has been here.');
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
     expect(lines).toContain('Bat brings me the key.');
     expect(lines).toContain('Dog opens a window, so that Bat can come in.');
-    expect(lines.slice(60)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
+    expect(lines.slice(60, 69)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
   });
 });
 

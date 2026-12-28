@@ -9,9 +9,20 @@ import { mapFrom } from './links';
 import { createRecord } from './record';
 import { setOutOf, verdictOn, type SetOut } from './verdict';
 
+/** What is lost by leaving the page now, if anything, and the way back to it from the cog's panel. */
+export interface UnderWay {
+  isRunning(): boolean;
+  /** Closes the panel. */
+  stay(): void;
+}
+
+/** Told to the cog's panel as it closes. */
+export const PANEL_CLOSED = 'panel closed';
+
 export interface CampaignPage {
   /** The cog's panel, which loses what would make another castle or the same one again, and gains the way to the map. */
   readonly panel: HTMLElement;
+  readonly underWay: UnderWay;
   /** The heist being played: asked for when it is needed, for it is made after this. */
   heist(): Pick<HeistPlay, 'plan' | 'clock' | 'end'> & { /** Whether the friend locked up there is free, once a heist can spring one. */ readonly story: { readonly headline: string; readonly freed?: boolean } | undefined };
 }
@@ -27,14 +38,32 @@ export interface CampaignHeist {
   home(told: Outcome, another: () => void): { told: Outcome; choices: { label: string; note?: string; choose(): void }[] };
 }
 
-/** The way back to the map in the cog's panel, before *New castle*. */
-export function offerMap(panel: HTMLElement, go: (address: string) => void = (address) => location.assign(address)): void {
+/** The way back to the map in the cog's panel, before *New castle*. While a heist is under way it asks first, for nothing of it is kept. */
+export function offerMap(panel: HTMLElement, { isRunning, stay }: UnderWay, go: (address: string) => void = (address) => location.assign(address)): void {
   const map = document.createElement('button');
   map.type = 'button';
   map.id = 'to-map';
   map.textContent = 'Back to the map';
-  map.addEventListener('click', () => go(mapFrom()));
-  panel.querySelector('#new-castle')?.before(map);
+  const [ask, says, leave, back] = [document.createElement('div'), document.createElement('p'), document.createElement('button'), document.createElement('button')];
+  ask.id = 'to-map-ask';
+  says.textContent = 'The heist is not over. Leave now, and nothing is kept of it.';
+  [leave.type, back.type] = ['button', 'button'];
+  [leave.textContent, back.textContent] = ['Leave the heist', 'Stay'];
+  const askFirst = (isAsked: boolean) => { [map.hidden, ask.hidden] = [isAsked, !isAsked]; };
+  askFirst(false);
+  map.addEventListener('click', () => {
+    if (!isRunning()) return go(mapFrom());
+    askFirst(true);
+    back.focus();
+  });
+  leave.addEventListener('click', () => go(mapFrom()));
+  back.addEventListener('click', () => {
+    back.blur();
+    stay();
+  });
+  panel.addEventListener(PANEL_CLOSED, () => askFirst(false));
+  ask.append(says, back, leave);
+  panel.querySelector('#new-castle')?.before(map, ask);
 }
 
 export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | 'setItem'>, page: CampaignPage, go: (address: string) => void = (address) => location.assign(address)): CampaignHeist | undefined {
@@ -46,7 +75,7 @@ export function campaignHeist(search: string, store: Pick<Storage, 'getItem' | '
   hardness.set(castle.hardness);
   const toMap = () => go(mapFrom());
 
-  offerMap(page.panel, go);
+  offerMap(page.panel, page.underWay, go);
   // The same castle twice would be learnt by heart, and another kind of castle is for free play.
   for (const id of ['start-again', 'choose']) page.panel.querySelector<HTMLElement>(`#${id}`)?.toggleAttribute('hidden', true);
 
