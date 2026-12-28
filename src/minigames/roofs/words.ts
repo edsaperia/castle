@@ -12,7 +12,7 @@ export const INTRO = 'All of the roof is Bat’s.';
 const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
 /** Whirling the hook he lets go of it, as Dog does who is wound up. */
-export const buttonOf = ({ next, doing, across }: Kit): string => (doing !== 'aims across' ? BUTTONS[next] : across?.reach === undefined ? 'Whirl' : 'Let go');
+export const buttonOf = ({ next, doing, across }: Kit): string => (doing === 'throws across' || doing === 'draws in' ? '' : doing !== 'aims across' ? BUTTONS[next] : across?.reach === undefined ? 'Whirl' : 'Let go');
 /** Whether the hook would catch if he let go of it now. */
 export const isReaching = ({ doing, across }: Kit): boolean => doing === 'aims across' && (across?.reach ?? 0) >= KIT.whirl.catches;
 const TOO_SHORT = 'Too short. He draws it in.';

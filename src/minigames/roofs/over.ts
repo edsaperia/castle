@@ -199,5 +199,5 @@ export function* layOver({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
   return undefined;
 }
 
-/** The seconds it is meant to take: a run and a leap, the way through the air, and the rope. */
-export const parOfOver = ({ long }: Pick<Over, 'long'>): number => Math.round(6 + long / metres(7) + 9);
+/** The seconds it is meant to take: the look back from there, a run and a leap, the way through the air, and the rope. */
+export const parOfOver = ({ long }: Pick<Over, 'long'>): number => Math.round(9 + long / metres(7) + 9);

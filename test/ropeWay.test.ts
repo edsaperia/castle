@@ -115,7 +115,11 @@ function looksWrong({ level }: Pick<HeistCastle, 'level'>, over: Over): string[]
   own.tick(1 / 60, { ...idle, turnLeft: 0.0001 });
   const wrong: string[] = [];
   let last = playing.camera(1 / 60);
-  if (Math.hypot(last.x - over.window.x, last.z - over.window.z) > metres(9)) wrong.push('it begins far from the place');
+  const [gx, gy, gz] = [over.window.x - last.x, over.window.y + metres(0.6) - last.y, over.window.z - last.z];
+  if (Math.hypot(gx, gz) > metres(9)) wrong.push('it begins far from the place');
+  // How far the place is from the middle of the first picture, as a cosine.
+  const ahead = (gx * -Math.sin(last.yaw) * Math.cos(last.pitch) + gy * Math.sin(last.pitch) + gz * -Math.cos(last.yaw) * Math.cos(last.pitch)) / Math.hypot(gx, gy, gz);
+  if (ahead < 0.98) wrong.push(`the place is not in the middle of the first picture (${ahead.toFixed(2)})`);
   for (let i = 1; i <= (LOOK_BACK.takes + 0.2) * 60; i++) {
     playing.tick(1 / 60, idle);
     own.camera(1 / 60);

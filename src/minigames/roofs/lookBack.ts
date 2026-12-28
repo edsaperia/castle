@@ -8,7 +8,7 @@ import { clamp, ease } from '../../sums';
 import type { Over } from './over';
 
 /** So long in all, in seconds, with so much of it standing by the place first; so near to it, or half of the way; and from this share of the way on it turns to where he looks. */
-export const LOOK_BACK = { takes: 3.4, stands: 0.9, near: metres(8), turns: 0.55, lowest: -1.1 } as const;
+export const LOOK_BACK = { takes: 3.4, stands: 0.9, near: metres(8), turns: 0.55, lowest: -1.5 } as const;
 /** Nearer to over it than this, in plan, the way to it is no way to face. */
 const OVER_IT = metres(2.5);
 
