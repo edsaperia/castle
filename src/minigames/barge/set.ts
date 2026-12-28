@@ -86,6 +86,15 @@ export function createDogsSet({ group, carried, litAt }: MinigameStage, floor: B
   pool.count = rim.count = 0;
 
   const { door } = floor;
+  // The tiles she can't stand on, beside those she can, are in shadow: a pillar or a table takes all of the tile that it stands on.
+  const isBeside = (square: number) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([c, r]) => {
+    const [column, row] = [(square % floor.width) + c, Math.floor(square / floor.width) + r];
+    return column >= 0 && row >= 0 && column < floor.width && row < floor.height && floor.open[row * floor.width + column] === 1;
+  });
+  const taken = [...floor.open.keys()].filter((square) => !floor.open[square] && isBeside(square));
+  const shades = many(new THREE.PlaneGeometry(TILE * 0.97, TILE * 0.97).rotateX(-Math.PI / 2), taken.length, new THREE.MeshBasicMaterial({ color: 0x0d0906, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }));
+  taken.forEach((square, i) => put(shades, i, at(square), turn));
+  shades.visible = false;
   const plinths = many(plinthShape(TILE), blocks.length);
   const standPlinths = (gone?: ReadonlySet<number>) => {
     blocks.forEach((square, i) => put(plinths, i, at(square), turn + square * 1.3, ON_TILES, gone?.has(square) ? 0 : 1));
@@ -156,7 +165,7 @@ export function createDogsSet({ group, carried, litAt }: MinigameStage, floor: B
     /** It is being played, or not: then it is part of the hall, with its lid on. */
     playing(isOn: boolean) {
       if (isOn === ground.visible) return;
-      ground.visible = isOn;
+      ground.visible = shades.visible = isOn;
       if (isOn) group.add(lamp);
       else {
         group.remove(lamp);
