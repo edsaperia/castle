@@ -59,13 +59,18 @@ await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state 
 const first = await heist<number>(`heist.plan.beats.findIndex(({ round }) => round === ${set.round})`);
 for (let i = 0; i < first; i++) await play(i);
 await letBatIn(page);
-await page.waitForFunction(() => !(window as any).castleChecks.heist.isCutting, null, limit);
+await skipChange(page);
 assert.equal(await heist<number>('heist.plan.beats[heist.clock.beat].round'), set.round);
 // A piece, seen from a step off, standing on its furniture.
 const [piece, second] = set.pieces;
 const off = { x: piece.at.x + Math.sin(piece.turn) * 1.4, y: piece.at.y - 0.9, z: piece.at.z + Math.cos(piece.turn) * 1.4 };
 const floorY = await page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.castle().level.surfaceBelow(x, z, y + 0.5, y - 2), [off.x, piece.at.y, off.z]) as number | undefined;
-await placeAt({ ...off, y: floorY ?? Math.floor(piece.at.y / 2) * 2 }, Math.atan2(off.x - piece.at.x, off.z - piece.at.z));
+const stepOff = () => placeAt({ ...off, y: floorY ?? Math.floor(piece.at.y / 2) * 2 }, Math.atan2(off.x - piece.at.x, off.z - piece.at.z));
+await stepOff();
+await page.waitForTimeout(1200);
+// A scene may end just there, and the next of the crew is then put where theirs begins.
+await skipChange(page);
+await stepOff();
 await page.waitForTimeout(1200);
 assert.equal(await heist<boolean>(`heist.things.find(({ at }) => at.x === ${piece.at.x} && at.z === ${piece.at.z}).isTaken`), false, 'not taken from a step off');
 await picture('heist-set-a-candlestick');

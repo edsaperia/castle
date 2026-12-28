@@ -4,15 +4,16 @@ import { describe, expect, it } from 'vitest';
 import { createLootGlow, reachOf } from '../src/castle/lootGlow';
 import { LOOT } from '../src/heist/loot';
 import { writeAsk } from '../src/heist/writeAsk';
-import { THING_SIZES, type ThingKind } from '../src/play/carry';
+import { isGreatPrize, THING_SIZES, type ThingKind } from '../src/play/carry';
 
 const KINDS = Object.keys(LOOT) as ThingKind[];
 const thing = (kind: ThingKind, x: number, isTaken = false) => ({ kind, at: { x, y: 0.4, z: 0 }, isTaken });
 
 describe('the glow of what there is to take', () => {
-  it('reaches well past each thing, and the crown’s the furthest', () => {
+  it('reaches well past each thing, and any great prize’s further than any other thing’s', () => {
     for (const kind of KINDS) expect(reachOf(kind), kind).toBeGreaterThan(Math.max(THING_SIZES[kind].height / 2, THING_SIZES[kind].radius) + 0.09);
-    expect(KINDS.reduce((a, b) => (reachOf(b) > reachOf(a) ? b : a))).toBe('Crown');
+    const [great, others] = [true, false].map((isGreat) => KINDS.filter((kind) => isGreatPrize(kind) === isGreat).map(reachOf));
+    expect(Math.min(...great)).toBeGreaterThan(Math.max(...others));
   });
 
   it('is one draw, round what is there and in sight, and goes in a moment as a thing is taken', () => {
@@ -34,7 +35,7 @@ describe('the glow of what there is to take', () => {
 });
 
 it('the best bedchamber has a casket in some heists and a bracelet in others, and never both', () => {
-  const asked = Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops.flatMap(({ thing: own }) => (own === 'Jewel casket' || own === 'Jewelled bracelet' ? [own] : [])));
+  const asked = Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops.flatMap(({ thing: own }) => (own === 'Jewel casket' || own === 'Bracelet' ? [own] : [])));
   for (const own of asked) expect(own.length).toBeLessThan(2);
-  for (const kind of ['Jewel casket', 'Jewelled bracelet']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
+  for (const kind of ['Jewel casket', 'Bracelet']) expect(asked.filter(([own]) => own === kind).length, kind).toBeGreaterThan(20);
 });

@@ -98,7 +98,7 @@ export interface Furnishing {
   /** It can be knocked over (src/clatter/), which draws it and is in the player's way instead. */
   isLoose?: true;
   /** A door's leaf standing open: whether its hinge is on its left as one faces its front, and the wall beside its way on its front. */
-  leaf?: { hingeOnLeft: boolean; wallOnFront: boolean };
+  leaf?: { hingeOnLeft: boolean; wallOnFront: boolean; /** The way it runs from its hinge when it is shut, in plan: over its part of the doorway. */ shuts: Point };
 }
 
 export interface Furnishings { models: Model[]; pieces: Furnishing[] }

@@ -1,5 +1,5 @@
 // A plan for any castle: about six beats in its real rooms (the kitchen, the library, the chapel, the stables, the great
-// hall, the crown and so on), the same for the same castle. Each beat's target is the length of the way there at the
+// hall, the great prize and so on), the same for the same castle. Each beat's target is the length of the way there at the
 // walking pace, and an allowance for its kind (measures.ts).
 import type { DressedCastle } from '../castle/dressCastle';
 import { reachable, type NavGraph, type Solid } from '../guards/navigation';
@@ -16,7 +16,7 @@ import { beatIn, type Walker } from './beatMaker';
 const NEAREST = 3;
 /** How much longer than the straight way the way round the crown room may be. */
 const DETOUR = 1.5;
-/** At most so many beats pick something up, the crown's among them. */
+/** At most so many beats pick something up, the great prize's among them. */
 const MOST_PICKED = 3;
 
 /** The graph must be cleared of furniture first (`clearJoins`), as the guards' is. `level` is what the player meets. */

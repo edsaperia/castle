@@ -1,19 +1,17 @@
 // A set (Ed, 2026-12-28, on #408: "Okay, [castle], this is the big one. Six solid gold candlesticks spread throughout the
 // sixth floor"): one prize in several pieces, over the rooms of one floor or two, in the last round of a larger castle.
-// Each piece stands on a piece of furniture in a room that somebody's way in that round goes through, so that each of the
+// Which castle has one, and of what, is its own loot's to say (loot.ts). Each piece stands on a piece of furniture in a room that somebody's way in that round goes through, so that each of the
 // crew can take some on the way, and a walk has something in it. Plain data: where they are, and nothing new to do.
 import type { DressedCastle } from '../castle/dressCastle';
 import type { NavGraph } from '../guards/navigation';
 import { createRng } from '../rng';
+import { thingName } from './beats/pickUp';
+import { setKindOf } from './loot';
 import { standingPlaces } from './places';
 import type { Plan, PlanSet } from './plan';
-import type { ThingKind } from '../play/carry';
 
 /** From this size of castle, a set; with so many pieces at least and at most; and no piece this near (grid units) a thing a beat takes, nor another piece. */
 export const SET = { fromSize: 22, least: 3, most: 6, apart: 0.6 } as const;
-
-/** The kinds a set can be of, the first first: gold candlesticks (Ed's). */
-export const SET_KINDS: readonly ThingKind[] = ['Gold candlestick'];
 
 /** The plan with a set in its last round, where the castle is large enough and there are rooms enough for one; else as it was. */
 export function withSet(plan: Plan, dressed: DressedCastle, graph: NavGraph): Plan {
@@ -33,7 +31,8 @@ export function setFor(plan: Plan, dressed: DressedCastle, graph: NavGraph): Pla
   const { recipe, rooms } = dressed.storeys.plan;
   const rounds = plan.beats.flatMap(({ round }) => (round ? [round] : []));
   const round = Math.max(...rounds);
-  if ((recipe.size ?? 0) < SET.fromSize || !rounds.length || round < 2) return undefined;
+  const kind = setKindOf(recipe.hoard);
+  if (!kind || (recipe.size ?? 0) < SET.fromSize || !rounds.length || round < 2) return undefined;
   const floorOf = new Map(rooms.map(({ id, floor, kind }) => [id, { floor, kind }]));
   const taken = plan.beats.flatMap(({ item }) => (item ? [item.at] : []));
   const places = standingPlaces(dressed);
@@ -68,15 +67,15 @@ export function setFor(plan: Plan, dressed: DressedCastle, graph: NavGraph): Pla
   const on = candidates.filter(({ floor }) => floor === first).length >= SET.least || beside === undefined ? [first] : [first, beside];
   const pieces = candidates.filter(({ floor }) => on.includes(floor)).slice(0, SET.most).map(({ isEmpty: _, ...piece }) => piece);
   if (pieces.length < SET.least) return undefined;
-  return { kind: SET_KINDS[0], round, pieces };
+  return { kind, round, pieces };
 }
 
 /** How the set is told, counted and placed: "Six gold candlesticks, all over the sixth floor." For the briefing (the taverns' builder). */
-export function setWords({ pieces }: Pick<PlanSet, 'pieces'>, floorName: (floor: number) => string): string {
+export function setWords({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>, floorName: (floor: number) => string): string {
   const floors = [...new Set(pieces.map(({ floor }) => floor))].sort((a, b) => b - a);
   const counted = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][pieces.length] ?? String(pieces.length);
   const where = floors.length === 1 ? `the ${floorName(floors[0])}` : `the ${floorName(floors[0])} and the ${floorName(floors[1])}`;
-  return `${counted} gold candlesticks, all over ${where}.`;
+  return `${counted} ${thingName(kind)}s, all over ${where}.`;
 }
 
 /** What is said as a piece is taken: "Two of six." */
