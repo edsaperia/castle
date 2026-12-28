@@ -10,7 +10,7 @@ import type { Round as GameRound } from '../minigames/frame';
 import type { Watch } from '../minigames/evade/place';
 import type { DogsWork } from './dogsWork';
 import type { Name } from '../minigames/minigame';
-import type { StrongroomOpener } from '../recipe/recipe';
+import type { VaultInHeists } from '../recipe/recipe';
 import type { CrewName } from './ask';
 import type { Friend } from './friend';
 import type { Sign } from './signs';
@@ -162,7 +162,7 @@ export interface LinkDoor {
    */
   lock?: 'bar' | 'key' | 'ram' | 'strongroom';
   /** What opens the strongroom's, by which it is told (`vaultWords.ts`). */
-  opener?: StrongroomOpener;
+  opener?: VaultInHeists;
 }
 
 /**

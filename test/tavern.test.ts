@@ -236,7 +236,7 @@ describe('a table with empty places', () => {
     expect(wordsFor(tables[1])).toContain('A fox and a mouse sit round a table');
     // Each its own tavern, and clothes no worse than at the castle before.
     expect(tables.map(({ at }) => at)).toEqual(['barn', 'corner', 'shepherds', 'harbour', 'inn', 'lodge', 'hotel']);
-    expect(tables.map(({ outfit }) => outfit)).toEqual([1, 2, 2, 2, 2, 2, 2]);
+    expect(tables.map(({ outfit }) => outfit)).toEqual([1, 2, 3, 3, 4, 4, 5]);
   });
 
   it('has a table of its own for the plan between two scenes only where both its pictures are made, each as large as the corner\'s', () => {
@@ -257,9 +257,9 @@ describe('a table with empty places', () => {
     }
   });
 
-  it('is all four in the smoky corner for any other castle, in what they have always worn', () => {
+  it('is all four in the smoky corner for any other castle, in their leathers', () => {
     for (const castle of [undefined, null, '', 'elsewhere', 'toString']) expect(tableAt(castle)).toBe(ANY_TABLE);
-    expect(ANY_TABLE).toEqual({ at: 'corner', crew: ['fox', 'mouse', 'bat', 'dachshund'], outfit: 2 });
+    expect(ANY_TABLE).toEqual({ at: 'corner', crew: ['fox', 'mouse', 'bat', 'dachshund'], outfit: 3 });
     expect(wordsFor(ANY_TABLE)).toBe('A smoky corner of a tavern at night. A fox, a mouse, a bat and a dachshund sit round a table with a castle’s plan on it, by the light of a candle.');
   });
 });

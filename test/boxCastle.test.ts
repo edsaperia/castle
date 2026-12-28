@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { placeRough } from '../src/heist/games';
 import { box as inHeist } from '../src/heist/games/box';
 import type { Beat, Plan } from '../src/heist/plan';
 import { wayOut, type Lid } from '../src/minigames/box/lid';
@@ -9,26 +8,23 @@ import { boxPlaceIn, type BoxPlace } from '../src/minigames/box/place';
 import { NOTHING_ASKED, type Round } from '../src/minigames/frame';
 import { fits } from '../src/play/body';
 import { metres } from '../src/scale';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([1, 3, 8])('a puzzle box in the heist of castle %i', (seed) => {
+const having = heistsWithInHooks(3, inHeist);
+
+describe.each([0, 1, 2])('a puzzle box in a heist, the one %i after the first that has one', (nth) => {
   let castle: HeistCastle;
-  let plan: Plan | undefined;
+  let plan: Plan;
   let [beat, laid] = [] as unknown as [Beat, { place: BoxPlace; lid: Lid; round: Round; seed: number }];
-  heistInHooks(seed, (own) => { castle = own; });
   beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [inHeist] });
-    while (!plan) {
-      const { done, value } = search.next();
-      if (done) plan = value;
-    }
+    ({ castle, plan } = having()[nth]);
     beat = plan.beats.find(({ game }) => game?.name === 'box')!;
     laid = beat.game!.laid as typeof laid;
   });
 
   it('is Mouse’s, in the very room, with the plan’s time added to the beat', () => {
     expect([beat.who, beat.game!.isRough, laid.place.room]).toEqual(['mouse', true, beat.game!.room]);
-    expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + PAR[laid.round]);
+    expect(beat.target).toBe(castle.plan.beats[plan.beats.indexOf(beat)].target + PAR[laid.round]);
   });
 
   it('is in a proper room, unless its beat has none with a place for it', () => {

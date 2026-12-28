@@ -1,10 +1,10 @@
 // What is said of a castle's vault, by what opens it: at the table, as its scene begins (vault.ts), at the great door while it
 // is shut and once it opens, and to whoever has missed it.
-import type { StrongroomOpener } from '../recipe/recipe';
+import type { VaultInHeists } from '../recipe/recipe';
 
 export interface VaultLines { readonly table: string; readonly told: string; readonly waits: string; readonly open: string; readonly missed: string }
 
-export const VAULT_LINES: Readonly<Record<StrongroomOpener, VaultLines>> = {
+export const VAULT_LINES: Readonly<Record<VaultInHeists, VaultLines>> = {
   clock: {
     table: 'The vault is last. It will open when the clock strikes twelve, and shut when it stops.',
     told: 'The vault opens when the clock strikes twelve. We’ll be there.',

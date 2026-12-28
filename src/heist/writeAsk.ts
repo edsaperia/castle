@@ -1,7 +1,7 @@
 // The heist written first, from a seed: who goes where in which round, before there is a castle. The castle is then built
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
-import { DEFAULT_RECIPE, hasClock, readRecipe, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
+import { DEFAULT_RECIPE, hasClock, isVaultInHeists, readRecipe, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
 import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
@@ -518,7 +518,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     isShort: (recipe.shortWalks ?? 0) > 0,
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
-    hasStrongroom: (recipe.strongroom ?? 'none') !== 'none',
+    hasStrongroom: isVaultInHeists(recipe.strongroom),
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
   const seen = recipe.overlooks ? withLookout(dealt) : dealt;

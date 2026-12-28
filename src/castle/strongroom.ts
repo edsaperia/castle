@@ -4,11 +4,13 @@
 // castle, and is a line in `OPENS`. Plain data and its state; `features/strongroom.ts` draws it.
 import { CLOCK_BELLS } from '../machines/clock';
 import { machinesInPlay } from '../machines/live';
+import type { MachineRun } from '../machines/run';
 import type { StrongroomOpener } from '../recipe/recipe';
 import { distance } from '../architecture/plan';
 import type { Point } from '../grid/grid';
 import type { DressedCastle } from './dressCastle';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
+import { isDry, STANDING_WATER } from './wetCellar';
 import { ownLeavesAt, type ShutDoorway } from './ownLeaves';
 import type { ShutWay } from './shutWays';
 import { metres } from '../scale';
@@ -65,6 +67,10 @@ const middleOf = ([[ax, ay], [bx, by]]: readonly [Point, Point]): Point => [(ax 
 export const OPENS: Readonly<Record<StrongroomOpener, (castle: { readonly dressed: DressedCastle }) => boolean>> = {
   // For as long as the star clock strikes: until a little after its last stroke, for they are 1.9 s apart.
   clock: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.name === 'star clock' && [CLOCK_BELLS.hour, ...CLOCK_BELLS.quarters].some((bell) => run.rungAgo(bell) < STRIKES)),
+  // Once the mill is stopped and the last of its water has run off from before the door.
+  mill: ({ dressed }) => machinesInPlay(dressed).some((run) => run.machine.parts.some(({ id }) => id === STANDING_WATER) && isDry(run.movedOf(STANDING_WATER))),
+  // Nothing yet: it is to be Mouse's lock with Bat's key, and then Dog's haul on the wheel (#407). The crown tried by itself has it open already (src/minigames/paw/).
+  family: () => false,
 };
 const STRIKES = 2.6;
 
@@ -121,13 +127,14 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
 }
 /**
  * What is heard of its door as it goes (docs/MACHINES.md has a gate's): the bolts drawn, and its hinges on the way; and as
- * it shuts, iron on stone. They are sounds that a gate's chain, bridge and grille have already, played low. Called each picture.
+ * it shuts, iron on stone. They are sounds that a gate's chain, bridge and grille have already, played low. And where a clock
+ * opens it, each stroke of the hour all over the castle, for whoever is on the way there. Called each picture.
  */
-export function strongroomEars(own: Strongroom): () => HeardAt[] {
+export function strongroomEars(own: Strongroom, clock?: Pick<MachineRun, 'rungAgo'>): () => HeardAt[] {
   const { at: [x, y, z] } = own.place.door;
   const from = { at: { x, y: z + 0.6, z: -y }, room: own.place.before, near: metres(4), far: metres(45) };
-  let was = own.share;
-  return () => {
+  let [was, rung] = [own.share, clock?.rungAgo(CLOCK_BELLS.hour) ?? Infinity];
+  const goes = (): HeardAt[] => {
     const [before, now] = [was, own.share];
     was = now;
     // Put open or shut in one go, for a heist begun again, it is not heard.
@@ -136,6 +143,12 @@ export function strongroomEars(own: Strongroom): () => HeardAt[] {
     if (now === 0) return [{ name: 'sack lands', loud: 1.5, pitch: 0.5, ...from }, { name: 'armour lands', loud: 0.8, pitch: 0.4, after: 0.02, ...from }];
     if (before === 1) return [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...from }];
     return [];
+  };
+  return () => {
+    const ago = clock?.rungAgo(CLOCK_BELLS.hour) ?? Infinity;
+    const isStroke = ago < rung;
+    rung = ago;
+    return isStroke ? [{ name: 'bell rings', loud: 0.35, pitch: 1.2 }, ...goes()] : goes();
   };
 }
 

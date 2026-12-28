@@ -206,6 +206,11 @@ describe('the music follows the heist', () => {
     expect(momentOf(at({ beat: 2, took: [60, 60] }))?.moment).toBe('in play');
     expect(momentOf(at({ state: 'blown', elapsed: 95 }, 'crown room'))).toEqual({ moment: 'in play', behind: 35 });
     expect(momentOf(at({ state: 'done', beat: 3, took: [60, 60, 50] }))).toEqual({ moment: 'done', behind: -10 });
+    // Blown, it is done in a few seconds, by the collar, and the chase goes on through that till the picture stops: no
+    // finale, and at the level of *Blown* however far behind the plan was.
+    const blown = momentOf({ ...at({ state: 'done', beat: 3, took: [60, 60, 50] }), isBlown: true })!;
+    expect(blown.moment).toBe('in play');
+    expect(TENSIONS[tensionAt(blown.behind)].name).toBe('Blown');
     expect(momentOf({ ...at({}), isOn: false })).toBeUndefined();
     expect(momentOf({ ...at({}), plan: undefined })).toBeUndefined();
   });

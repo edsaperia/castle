@@ -89,11 +89,13 @@ try {
   await other.waitForFunction(() => document.querySelector('#tavern')?.classList.contains('is-filming'), null, limit);
   const early = await lines(other);
   assert.ok(early.filter(({ isFilm }) => isFilm).every(({ isFurnished }) => isFurnished), JSON.stringify(early));
-  const first = early.at(-1)!.words;
+  // What is on the screen now, and not what was last noted: that is once a picture, and where few are drawn a second it is behind.
+  const first = await other.textContent('.tavern-line') as string;
+  assert.match(first, /^First up, /);
   await other.waitForTimeout(400);
   await other.touchscreen.tap(400, 120);
-  await other.waitForFunction((words: string) => document.querySelector('.tavern-line')?.textContent !== words, first, { timeout: 1500 });
-  assert.match((await lines(other)).at(-1)!.words, /^Second, |^And the /);
+  const then = await (await other.waitForFunction((words: string) => { const now = document.querySelector('.tavern-line')?.textContent; return now !== words && now; }, first, { timeout: 1500 })).jsonValue() as string;
+  assert.match(then, /^Second, |^And the /);
   await other.tap('.tavern-skip');
   await other.waitForFunction(() => (window as any).castleChecks.opening.stage !== 'briefing', null, { timeout: 5000 });
   assert.equal(await other.locator('#tavern.is-filming').count(), 0);

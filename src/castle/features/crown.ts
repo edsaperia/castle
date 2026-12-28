@@ -5,7 +5,7 @@ import { prizeOf } from '../../heist/loot';
 import { prizeStand, standingPrize, turnPrize } from '../crown';
 import { feature } from '../feature';
 import { FLOOR } from '../measures';
-import { prizeRoomOf } from '../../floorplan/strongroom';
+import { prizeRoomOf, prizeVaultOf } from '../../floorplan/strongroom';
 import { standIn } from '../strongroom';
 import type { Place } from '../meshData';
 
@@ -19,7 +19,7 @@ declare module '../feature' {
 export const crown = feature({
   name: 'crown',
 
-  make: ({ plan, storeys }) => standIn(storeys) ?? [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
+  make: ({ plan, storeys }) => (prizeVaultOf(plan) && standIn(storeys)) ?? [...plan.crown.at, (plan.crown.floor - 1) * FLOOR],
   solids: (place) => [prizeStand(place)],
 
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed }, rooms }) => {

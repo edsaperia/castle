@@ -5,9 +5,10 @@
 import { putTogether, trainIn, trainOf } from '../castle/machines/clockTrain';
 import { OPENS, strongroomIn } from '../castle/strongroom';
 import type { DressedCastle } from '../castle/dressCastle';
-import { CLOCK_BELLS, hastenOn, strikeTwelveIn, untilItStrikes } from '../machines/clock';
+import { hastenOn, strikeTwelveIn, untilItStrikes } from '../machines/clock';
 import { machinesInPlay } from '../machines/live';
 import { pathLength } from '../guards/navigation';
+import { isVaultInHeists } from '../recipe/recipe';
 import type { LinkKind } from './linksInPlay';
 import type { HeistNow } from './play';
 import { HEIST } from './measures';
@@ -22,7 +23,7 @@ export function vaultDoor(dressed: DressedCastle, beats: readonly Beat[]): LinkD
   const place = strongroomIn(dressed);
   const goesIn = place ? beats.findIndex(({ where, kind }) => kind !== 'out' && where.room === place.room) : -1;
   const opener = dressed.storeys.plan.recipe.strongroom;
-  if (!place || goesIn < 0 || opener === 'none') return [];
+  if (!place || goesIn < 0 || !isVaultInHeists(opener)) return [];
   const { at: [x, y, z], out: [ox, oy], half, high, thick, room, other } = place.door;
   return [{ at: [x, y, z], out: [ox, oy], half, high, thick, room, other, by: goesIn, for: goesIn, lock: 'strongroom', opener }];
 }
@@ -75,8 +76,6 @@ export const VAULT: LinkKind = {
       strikeTwelveIn(clock, now.within);
       return;
     }
-    // Each stroke is heard all over the castle, for whoever is on the way.
-    if (clock.rungAgo(CLOCK_BELLS.hour) < seconds) heist.tolls = true;
     if (strong.share > 0 || OPENS.clock(heist.castle!) || (untilItStrikes(clock) ?? 0) <= now.within + 1) return;
     [now.isMissed, now.within] = [true, STRIKES.again];
     hastenOn(clock, STRIKES.again);

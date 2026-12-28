@@ -154,3 +154,10 @@ it('is heard as it opens and as it shuts, once each, and not when it is only put
   expect([at(0.8), at(0.4), at(0.1), at(0)]).toEqual([['rope creaks'], [], [], ['sack lands', 'armour lands']]);
   expect([at(1), at(0)]).toEqual([[], []]);
 });
+
+it('is told of all over the castle by each stroke of the clock that opens it', () => {
+  let ago = Infinity;
+  const ears = strongroomEars({ share: 0, place: { before: 'a', door: { at: [0, 0, 0] } } } as unknown as Strongroom, { rungAgo: () => ago });
+  const at = (seconds: number) => { ago = seconds; return ears(); };
+  expect([at(Infinity), at(0.01), at(1.8), at(0), at(0.1)].map((heard) => heard.map(({ name, at: where }) => [name, where]))).toEqual([[], [['bell rings', undefined]], [], [['bell rings', undefined]], []]);
+});

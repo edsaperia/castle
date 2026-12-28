@@ -4,6 +4,7 @@
 import type { Point } from '../grid/grid';
 import { planCellsOf } from '../architecture/planCells';
 import { createRng } from '../rng';
+import { isVaultInHeists } from '../recipe/recipe';
 import type { FloorPlan, Opening, Room, RoomKind } from './floorPlan';
 
 export interface Strongroom {
@@ -16,8 +17,10 @@ export interface Strongroom {
   edge: [Point, Point];
 }
 
-/** The room that the castle's great prize is in: its strongroom, or in a castle with none its top room. */
-export const prizeRoomOf = ({ rooms, strongroom }: Pick<FloorPlan, 'rooms' | 'strongroom'>): string | undefined => strongroom?.room ?? rooms.find(({ kind }) => kind === 'topRoom')?.id;
+/** The strongroom that the castle's great prize is in, on its stand, where its heist ends there. */
+export const prizeVaultOf = ({ recipe, strongroom }: Pick<FloorPlan, 'recipe' | 'strongroom'>): Strongroom | undefined => (isVaultInHeists(recipe.strongroom) ? strongroom : undefined);
+/** The room that the great prize is in: that one, or its top room. */
+export const prizeRoomOf = (plan: Pick<FloorPlan, 'recipe' | 'rooms' | 'strongroom'>): string | undefined => prizeVaultOf(plan)?.room ?? plan.rooms.find(({ kind }) => kind === 'topRoom')?.id;
 
 const KINDS: ReadonlySet<RoomKind> = new Set(['chamber', 'storeRoom', 'cellar']);
 /** Its door is met by whoever walks by: not in the open, nor where nobody stops. */
@@ -29,7 +32,8 @@ const HIGHEST = 2;
 const WORTH = { lower: 12, walkedBy: 8, wide: 7, cell: 1, wall: 0.7, near: 0.35, chance: 1 };
 
 export function withStrongroom(plan: FloorPlan): FloorPlan {
-  const own = plan.recipe.strongroom === 'none' ? undefined : findStrongroom(plan);
+  // Bearbridge's lies behind the mill's water, and is dug with it (`digWetCellar`).
+  const own = plan.recipe.strongroom === 'none' || plan.recipe.strongroom === 'mill' ? undefined : findStrongroom(plan);
   return own ? { ...plan, rooms: plan.rooms.map((room): Room => (room.id === own.room ? { ...room, purpose: 'strongroom' } : room)), strongroom: own } : plan;
 }
 
@@ -50,6 +54,8 @@ export function findStrongroom(plan: FloorPlan): Strongroom | undefined {
     ...plan.walkways.flatMap(({ doors }) => doors).flatMap(({ floor, between }) => between.map((cell) => ownerAt.get(`${floor} ${cell}`)?.id)),
     ...plan.gates.map(({ floor, cell }) => ownerAt.get(`${floor} ${cell}`)?.id),
     ...[...plan.arches, ...(plan.channel?.bridges ?? [])].flatMap(({ rooms }) => rooms),
+    // The family's has a table against its wall, and a sunken room has a ledge there.
+    ...(plan.recipe.strongroom === 'family' ? plan.underground?.sunkenHalls ?? [] : []).map(({ room }) => room),
     plan.dungeon?.room, plan.dungeon?.breach?.room, plan.underground?.wayUnder?.room,
   ]);
   const walked = new Set(plan.routes.flat().map(({ floor, cell }) => ownerAt.get(`${floor} ${cell}`)?.id));

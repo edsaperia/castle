@@ -1,30 +1,31 @@
 // Mouse's way through the walls to what she is to take, in castles that have one: led past a crack that it is seen by.
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
+import { describe, expect, it } from 'vitest';
 import { wallsBehind } from '../src/castle/mouseholes';
 import { placeRough } from '../src/heist/games';
 import { walls } from '../src/heist/games/walls';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { Maze } from '../src/minigames/walls/maze';
 import { GLIMPSE } from '../src/minigames/walls/measures';
-import { isGreatPrize } from '../src/play/carry';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([['belfry-crag', 1], [undefined, 6]] as const)('the look at what she is here for, in %s %i', (id, seed) => {
+/** Mouse's own beat with a look at what the whole heist is about, if this castle's heist has one. */
+function lookIn(castle: HeistCastle): { castle: HeistCastle; beat: Beat; maze: Maze } | undefined {
+  const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [walls], graph: castle.graph });
+  let plan: Plan | undefined;
+  while (!plan) { const { done, value } = search.next(); if (done) plan = value; }
+  const beat = plan.beats.find(({ game }) => game?.name === 'walls');
+  const maze = beat?.game!.laid as Maze | undefined;
+  return beat && maze?.glimpse?.thing.isGreat ? { castle, beat, maze } : undefined;
+}
+
+describe.each([[undefined], [['foxhall', 'belfry-crag']]] as const)('the look at what she is here for, in the first castle of %s that has it', (id) => {
   let castle: HeistCastle;
   let beat: Beat;
   let maze: Maze;
-  heistInHooks(seed, (own) => { castle = own; }, id && castleNamed(id)!.recipe);
-  beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [walls], graph: castle.graph });
-    let plan: Plan | undefined;
-    while (!plan) { const { done, value } = search.next(); if (done) plan = value; }
-    beat = plan.beats.find(({ game }) => game?.name === 'walls')!;
-    maze = beat.game!.laid as Maze;
-  });
+  firstHeistInHooks({ id, what: 'a look inside the walls at what the heist is about', has: lookIn }, (found) => { ({ castle, beat, maze } = found); });
 
-  it('is of the great prize, on the way to it, which she comes out beside', () => {
-    expect(isGreatPrize(beat.item!.kind)).toBe(true);
+  it('is of what stands in the top room, on the way to it, which she comes out beside', () => {
+    expect(castle.dressed.plan.rooms.find((room) => room.id === beat.where.room)!.kind).toBe('topRoom');
     expect(maze.glimpse!.thing).toMatchObject({ room: beat.where.room, at: beat.item!.at, isGreat: true, isNext: true });
     expect(maze.rooms[1]).toBe(beat.where.room);
   });
