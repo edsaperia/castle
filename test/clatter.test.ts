@@ -190,7 +190,7 @@ describe('what is told of them', () => {
     const heard = (walked: Walked) => walked.events.flatMap((event) => heardOf(event, kind));
     const [brushed, fallen] = [heard(walkAt(kind, AHEAD, (FALLS[kind].radius + BODY_RADIUS) * 0.8, 4, 6)), heard(walkAt(kind, RUN, 0, 1.2, 8))];
     expect(brushed).toHaveLength(1);
-    expect(brushed[0].name).toBe(['vase', 'flowers', 'statue'].includes(kind) ? 'vase chinks' : 'armour clinks');
+    expect(brushed[0].name).toBe(['vase', 'flowers', 'statue', 'beast'].includes(kind) ? 'vase chinks' : 'armour clinks');
     expect(fallen.length).toBeGreaterThan(3);
     // Never so many that they are one long noise, nor any louder than its sound is.
     expect(fallen.length).toBeLessThan(40);

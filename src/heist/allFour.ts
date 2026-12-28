@@ -24,8 +24,8 @@ import type { Beat, LinkKey, Plan, PlanLink, PlanRoute } from './plan';
 import { routeTo } from './route';
 import { vaultOf } from './vault';
 
-/** How hard each is: the crown's is the hardest they have been, and what opens the door is known by then and goes quickly. */
-export const FOURS_ROUNDS = { lock: 2, haul: 2, crown: 3 } as const satisfies Record<string, Round>;
+/** How hard each is: the crown's is the hardest they have been, and what opens the door goes quickly, with that still to come. */
+export const FOURS_ROUNDS = { lock: 2, haul: 1, crown: 3 } as const satisfies Record<string, Round>;
 /** The facts that they leave for each other, and how much longer it takes without: nobody is kept out. */
 const [KEYED, PICKED, HAULED, SLOWER] = ['key vault', 'vault unlocked', 'vault open', 20] as const;
 /** Each begins where the last one ended, at once: from anywhere this near to it. */
@@ -44,6 +44,9 @@ function keyOnWay({ graph, storeys }: Pick<Guide, 'graph' | 'storeys'>, { path }
   }
   return undefined;
 }
+
+/** Whoever is next goes on at once, where the last one left off: straight to them, with no plan between. */
+export const isStraightOn = ({ kind }: Pick<Beat, 'kind'>): boolean => kind === 'lock' || kind === 'haul';
 
 const routeOf = (graph: NavGraph, path: number[], extra = 0): PlanRoute => {
   const rooms = path.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);

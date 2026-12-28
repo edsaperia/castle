@@ -34,6 +34,7 @@ import { animalNamed, fetchCrew, wearOutfit } from './crew/crew';
 import { clearLeaves } from './castle/seeThrough';
 import { FLOOR } from './castle/measures';
 import { steerRound, WINDING, type Going, type OffAt } from './player/winding';
+import { tallOf } from './crew/tall';
 import { drawnBeside } from './crew/crowding';
 import { createPlayerFigure, type PlayerFigure } from './crew/figure';
 import { createCutView } from './heist/cutView';
@@ -293,7 +294,7 @@ const scenes = createScenes({
   },
   prop: (kind, at) => escapeProps.show(kind, at),
   strikes: () => { if (castle) clockAmong(machinesInPlay(castle.dressed))?.ring(CLOCK_BELLS.hour); },
-  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [{ ...body, ...(castle!.plan.recipe.asleep && JUST_UP) }], lightOf: () => 1 }); },
+  guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [{ ...body, ...(castle!.plan.recipe.household.startsWith('asleep') && JUST_UP) }], lightOf: () => 1 }); },
   stops() {
     heistMusic.stopDead();
     sounds.quiet();
@@ -397,9 +398,7 @@ let store: ModelStore | undefined;
 // push its room (#94, #234) until the campaign turns them on itself.
 const crossingsAsked = Number(new URLSearchParams(location.search).get('crossings')) || 0;
 const wetAsked = Number(new URLSearchParams(location.search).get('wet')) || 0;
-/** The same for a house that is asleep by day (`&asleep=by+day`, docs/ASLEEP.md), to look at before a castle is so. */
-const isAsleepAsked = new URLSearchParams(location.search).get('asleep') === 'by day';
-let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }), ...(isAsleepAsked && { asleep: 'by day' as const }) } : asked.recipe;
+let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }) } : asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */
@@ -472,8 +471,8 @@ const opening = createOpening({
   controls: () => openPanel(true),
   draw(from, seconds = 0, face) {
     view?.hold(HEIST_LIGHT);
-    // Whoever is locked up is there, at their bars.
-    if (castle && heistPlay.plan) drawOthers(seconds, false);
+    // Whoever is locked up is there, at their bars, and nobody else of ours: they are all still at the table.
+    if (castle && heistPlay.plan) drawOthers(seconds, !face);
     // Nobody walks yet, and those out on the lake swim on.
     if (castle && seconds) geeseInPlay(castle.dressed)?.advance(seconds, false);
     keyLight.shine(face ?? from, face ? KEY.bars : 0);
@@ -511,10 +510,15 @@ addEventListener('heist-says', (event) => {
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
+/** Whether it is day outside, dawn and dusk not counted. */
+const isDayNow = () => {
+  const { hour, season } = skyOver(seedNow, asked.sky);
+  return ['morning', 'noon', 'afternoon'].includes(timeOfDayAt(hour, season));
+};
 // A guard has one of the crew (src/heist/capture.ts).
 addEventListener('heist-capture', (event) => {
   const { who, phase } = (event as CustomEvent<{ who: CrewName; phase: string } | undefined>).detail ?? {};
-  if (who && phase === 'led off') narrator.own(who, 'caught');
+  if (who && phase === 'led off') narrator.own(who, 'caught', isDayNow());
   if (who && phase === 'freed on the way') narrator.own(who, 'rescued');
 });
 // At the table nothing of the castle is heard.
@@ -918,7 +922,7 @@ function sayTheirOwn() {
     const who = fox.animal.name as CrewName;
     // Not as they come out of a cell: "In I go" is of a way in.
     if (heistPlay.capture?.who === who) greeted.add(who);
-    if (!greeted.has(who) && narrator.own(who, 'first')) greeted.add(who);
+    if (!greeted.has(who) && narrator.own(who, 'first', isDayNow())) greeted.add(who);
   }
 }
 addEventListener('castle opening', ({ detail }: CustomEventInit<string>) => { if (detail === 'table' || detail === 'home') greeted.clear(); });
@@ -1039,6 +1043,7 @@ function walkAndDraw(now: number) {
     // Under the small door in the great ones, or to look in at a mousehole.
     const ducks = !isInMinigame && castle !== undefined && (ducksAt(castle.greatDoors, fox.animal.name, walk.player) || (!scenes.isPlaying && holeEyesInPlay(castle.dressed)?.stoopsTo !== undefined));
     motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
+    if (follow) follow.tall = tallOf(fox.animal.name);
     const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way, and Mouse at a mousehole from beside that.
     const peeps = castle && holeEyesInPlay(castle.dressed)?.stoopsTo;
@@ -1237,9 +1242,11 @@ Object.assign(window, {
     guards: guardsPlay,
     /** Has the gaoler do as a check says, by whatever has a guard's body. */
     playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
-    /** The castle's machines as they go, for a check to stop one. */
     /** The geese out on the lake, for a check to call home. */
     geese: () => castle && geeseInPlay(castle.dressed),
+    /** Whoever else is asleep there, and their curtains. */
+    sleepers: () => (castle ? asleepIn(castle.dressed) : []),
+    /** The castle's machines as they go, for a check to stop one. */
     machines: () => (castle ? machinesInPlay(castle.dressed) : []),
     clatter,
     heist: heistPlay,

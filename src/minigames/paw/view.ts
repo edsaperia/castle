@@ -16,6 +16,8 @@ import { onWire, type Flat } from './wire';
 const GOLD = { hangs: 0.55, held: 1.15 } as const;
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** The arm to the crown is drawn as if nearer by so many of the smallest steps of depth, a hand's breadth or two at that range. */
+const OVER = 4e5;
 
 export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
 
@@ -62,9 +64,9 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const strap = add(new THREE.Mesh(keep(new THREE.BoxGeometry(metres(0.36), metres(0.05), metres(0.012)).translate(metres(0.18), 0, 0)), dark), flat);
   strap.rotation.y = 0.75;
   // The crown's is an arm of steel, from the post of the chair that he sleeps in, and goes with his back.
-  const arm = isCrown ? add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.014), metres(0.014), 1, 8).translate(0, 0.5, 0)), lit(STEEL[0], STEEL[1])), flat) : undefined;
+  const steelArm = isCrown ? add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.014), metres(0.014), 1, 8).translate(0, 0.5, 0)), lit(STEEL[0], STEEL[1])), flat) : undefined;
   const post = new THREE.Vector3(-CHAIR.aside, ARM_UP - HOOK_UP, CHAIR.out - OUT.hook);
-  if (arm) boss.visible = strap.visible = false;
+  if (steelArm) boss.visible = strap.visible = false;
   const ringCalm = new THREE.Color(ofRing[1]);
   const amber = new THREE.Color(0xff8a20);
   const loop = lit(ofRing[0], ofRing[1]);
@@ -95,16 +97,29 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
     key.position.z = side * metres(0.008);
     return { key, side };
   });
-  // A paw in grey shapes: a pad, three toes over the ring, and an arm out of the picture.
+  // Fox's paw in plain shapes: a pad, three toes over the ring, and his arm out of the picture, in the leather sleeve and bracer
+  // that he wears (`art/storybook/fox_rogue.py`).
   const paw = add(new THREE.Group(), flat);
   // By the ring, from the side that it has come from: what is ahead on the wire is not to be behind it.
   if (isCrown) paw.rotation.z = -0.8;
-  const fur = lit(0xb5622c, 0x4a2410);
-  const black = lit(0x3a2620, 0x1a100c);
-  add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), black), paw);
-  for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), black), paw);
-  const reach = metres(isCrown ? 1.6 : 0.6);
-  add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.034), metres(isCrown ? 0.075 : 0.06), reach, 10).translate(0, -reach / 2 - metres(0.01), 0).rotateX(isCrown ? 0.25 : 0.75)), fur), paw);
+  const [fur, leather, plate, worn] = [lit(0x8a4322, 0x2c140a), lit(0x5a4033, 0x1c120d), lit(0x3d2925, 0x140c0a), lit(0x8d6b4d, 0x2c1f14)];
+  add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), fur), paw);
+  for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), fur), paw);
+  const [long, wrist, elbow] = [metres(isCrown ? 1.6 : 0.6), metres(0.03), metres(isCrown ? 0.075 : 0.06)];
+  const arm = add(new THREE.Group(), paw);
+  arm.rotation.x = isCrown ? 0.25 : 0.75;
+  /** A piece round it, from so far down it to so far, standing out from it by so much at each end. */
+  const cased = (from: number, to: number, out: readonly [number, number], material: THREE.Material) => {
+    const thick = (at: number) => wrist + (elbow - wrist) * (at / long);
+    add(new THREE.Mesh(keep(new THREE.CylinderGeometry(thick(from) + metres(out[0]), thick(to) + metres(out[1]), to - from, 14).translate(0, -(from + to) / 2, 0)), material), arm);
+  };
+  cased(0, metres(0.05), [0, 0], fur);
+  cased(metres(0.045), long, [0.004, 0.004], leather);
+  cased(metres(0.055), metres(0.24), [0.008, 0.016], plate);
+  for (const [at, out] of [[0.052, 0.01], [0.236, 0.018]] as const) cased(metres(at), metres(at + 0.008), [out, out], worn);
+  for (const at of [0.1, 0.17]) cased(metres(at), metres(at + 0.018), [0.0125, 0.0135], leather);
+  // Over whatever of the sleeping cousin is nearer, such as the end of their tail: it would cut the arm off from the paw.
+  if (isCrown) for (const own of [leather, plate, worn]) Object.assign(own, { polygonOffset: true, polygonOffsetUnits: -OVER });
 
   const halo = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.98, 1.06, 40)), keep(new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
   halo.renderOrder = 6;
@@ -134,11 +149,11 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
       const root = now.placed(now.wire.points[0]);
       boss.position.set(root.x, root.y, -metres(0.01));
       strap.position.copy(boss.position);
-      if (arm) {
+      if (steelArm) {
         const along = new THREE.Vector3(root.x, root.y, 0).sub(post);
-        arm.position.copy(post);
-        arm.scale.y = along.length();
-        arm.quaternion.setFromUnitVectors(UP, along.normalize());
+        steelArm.position.copy(post);
+        steelArm.scale.y = along.length();
+        steelArm.quaternion.setFromUnitVectors(UP, along.normalize());
       }
       loop.emissive.copy(ringCalm).lerp(amber, Math.max(0, (now.tight - 0.55) / 0.45));
       hook.emissive.copy(calm).lerp(red, now.isTouching ? 1 : now.nears);

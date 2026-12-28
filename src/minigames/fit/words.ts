@@ -34,7 +34,9 @@ export function saysNow(run: FitRun, isCell = false, opens = isCell ? 'There. Op
   return undefined;
 }
 
-export function resultWords({ grade, mistakes, clean, seconds, par }: MinigameResult, pieces: number): string {
+/** `isPartOnly` where the lock was not all that kept the door shut. */
+export function resultWords({ grade, mistakes, clean, seconds, par }: MinigameResult, pieces: number, isPartOnly = false): string {
+  if (isPartOnly) return mistakes > 0 ? 'Unlocked, with a little luck.' : clean === pieces ? 'Unlocked, and every piece right first time.' : 'Unlocked. That’s our part.';
   if (mistakes > 0) return mistakes > pieces / 2 ? 'Open. The lock did most of it.' : 'Open, with a little luck.';
   if (clean === pieces) return 'Open, and every piece right first time.';
   if (grade === 'well') return 'Open, as if it had never been shut.';

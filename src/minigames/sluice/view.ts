@@ -1,4 +1,4 @@
-// The drawing of Dog at the mill's hand wheel: the chain from its rim to her teeth, spots for how hard she and the river pull,
+// The drawing of Dog at the mill's hand wheel: the chain from its rim to her paws, spots for how hard she and the river pull,
 // and dust from her paws. The wheel and all that it works are the castle's, and go by the machine.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
@@ -10,8 +10,8 @@ import { chainOfLinks, SPOTS, strainSpots, type SpotRow, type Spot3 } from '../.
 import type { TugRun } from '../tug/tug';
 import type { HaulPlace } from './place';
 
-export interface SluiceView { /** Without `teeth` the chain hangs from the wheel, if it is still to be seen there. */
-  draw(run: TugRun, her: Spot3, teeth: Spot3 | undefined, hangs?: boolean): void; dispose(): void }
+export interface SluiceView { /** Without `paws` the chain hangs from the wheel, if it is still to be seen there. */
+  draw(run: TugRun, her: Spot3, paws: Spot3 | undefined, hangs?: boolean): void; dispose(): void }
 
 const [PUFFS, PUFF_LASTS] = [16, 0.5];
 /** Let go of, so much of the chain hangs from the rim. */
@@ -31,9 +31,9 @@ export function createSluiceView({ group, carried, litAt }: MinigameStage, place
   // From the side of the rim that is nearest her.
   const rim = { x: place.wheel.x - place.out.x * place.radius, y: place.wheel.y, z: place.wheel.z - place.out.z * place.radius };
   return {
-    draw(run, her, teeth, hangs = true) {
+    draw(run, her, paws, hangs = true) {
       const { time, phase, through, charge, dug } = run;
-      chain.through(teeth ? [rim, teeth] : hangs ? [rim, { ...rim, y: rim.y - HANGS }] : []);
+      chain.through(paws ? [rim, paws] : hangs ? [rim, { ...rim, y: rim.y - HANGS }] : []);
       const isLast = phase === 'rages' || phase === 'heaves all';
       const river = phase === 'tells' ? Math.ceil(through * (run.isFeint ? 2 : 3)) : phase === 'pulls' ? 3 : phase === 'rages' ? Math.ceil(through * 4) : phase === 'heaves all' ? 4 : 0;
       const rows: SpotRow[] = [];

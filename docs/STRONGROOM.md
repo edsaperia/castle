@@ -37,9 +37,10 @@ Its opener is `family`: all four of the crew open it, by hand, one after another
 |---|---|---|
 | **Bat** | `pass` | takes the key from its nail, by a doorway early on the way (`keyOnWay`), and brings it to Mouse. What there is on that way is Bat's |
 | **Mouse** | `lock` | the lock, round 2 (`src/minigames/fit/greatDoor.ts`), on the door beside its wheel |
-| **Dog** | `haul` | the door itself, round 2 (`src/minigames/haul/`): the sluice's haul with a door on the chain. It stands ajar as far as she has it, and is solid until she lets go; then it swings open for good |
+| **Dog** | `haul` | the door itself, round 1, for the lock is just behind it and the crown still to come (`src/minigames/haul/`): the sluice's haul with a door on the chain. It stands ajar as far as she has it, and is solid until she lets go; then it swings open for good, seen from the side away from its hinges |
 | **Fox** | `pick up` | in, and the crown off its hook from over a sleeping cousin, round 3: the steady paw ([MINIGAMES.md](MINIGAMES.md)). The crown is Fox's as that is over |
 
+- **No plan between the last three** (`isStraightOn`): from the lock to Dog and from her to Fox is only a cut to a wide shot, 3 s, with the next one's goal said. The first to play it was sent back to the table twice, between scenes at one door, and lost the thread.
 - **Nobody is kept out:** each scene is over once its game is, played or left, and the door is open once Dog's is (`ended` in `vault.ts`), or as Fox's begins, if the castle has no floor for Dog's.
 - **Of the 14 different castles of seeds 1 to 23, all 14 have all four,** and `checkPlan` finds nothing wrong with any. Bat's way with the key is 41 to 403 m, about 200 in the middle one.
 - **Keys first** (`placeRough`): one of Fox's scenes in an earlier round has the steady paw as it is everywhere, on a sleeper's keys. 11 of those 14 have one; in the others none of those scenes has a place for it.

@@ -24,8 +24,9 @@ export function* findHaulPlace({ dressed, level }: Pick<OpenCastle, 'dressed' | 
   const door = familysDoor(dressed, level);
   if (!door || (inRoom !== undefined && inRoom !== door.room)) return undefined;
   const { middle, radius } = wheelOf(door);
+  // From the side away from its hinges: from the other, it swings wide across the picture.
   const place = { room: door.room, at: { x: middle.x, y: door.at.y, z: middle.z }, out: { x: -door.out.x, z: -door.out.z } };
-  const camera = yield* haulsAt(level, place, IN_SIGHT);
+  const camera = yield* haulsAt(level, place, { ...IN_SIGHT, keepsTo: { x: -door.right.x * door.hinges, z: -door.right.z * door.hinges } });
   return camera && { ...place, wheel: middle, radius, camera };
 }
 

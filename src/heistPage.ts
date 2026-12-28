@@ -1,7 +1,6 @@
 // A heist's plan for any castle, as a timeline, to check plans at a glance: each beat's kind, place, target, the length
 // of its way and its words, and anything the plan's check finds wrong. The castle comes from the address, as the castle
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
-import { roomsWithHoles } from './castle/mouseholes';
 import { labelOf } from './heist/crewNames';
 import * as THREE from 'three';
 import { readAddress, writeAddress } from './castle/address';
@@ -10,19 +9,9 @@ import { dressCastle } from './castle/dressCastle';
 import { settle } from './castle/wish';
 import { buildNavGraph, clearJoins } from './guards/navigation';
 import { checkPlan } from './heist/checkPlan';
-import { planFromAnswer, startsOf } from './heist/fromAnswer';
-import { withAllFour } from './heist/allFour';
-import { withSomething } from './heist/fuller';
-import { withoutEmpty } from './heist/leftOut';
-import { withLiftKept } from './heist/liftLink';
-import { withSet } from './heist/sets';
-import { wayInWindow } from './heist/wayInWindow';
-import { withDarkLink, withLinks } from './heist/links';
-import { withScenes } from './heist/watches';
-import { findBatsWayIn, isByRope, startsIn, withWayIn } from './heist/batRope';
-import { findOpeningClimb, OPENING_ROUND, startsOver } from './heist/openingClimb';
+import { wholePlan } from './heist/wholePlan';
 import { markHeist } from './heist/mode';
-import { called, clearOf, floorName, marksOf, nameRooms } from './heist/places';
+import { called, floorName, marksOf } from './heist/places';
 import { linesAlong } from './heist/guide';
 import { kindOf } from './heist/beats';
 import { totalTarget } from './heist/plan';
@@ -50,22 +39,7 @@ function show(seed: number) {
     const level = createMeshLevel([ground, ...castleSolids(dressed)]);
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
-    const own = startsOf(dressed, graph);
-    const looking = findOpeningClimb({ dressed, level }, graph, own.find(({ who }) => who === 'fox'), OPENING_ROUND, dressed.plan.seed);
-    let found = looking.next();
-    while (!found.done) found = looking.next();
-    const over = found.value ? startsOver(own, found.value, graph) : own;
-    const flying = findBatsWayIn({ dressed, level }, graph, over, dressed.plan.seed);
-    let flight = flying.next();
-    while (!flight.done) flight = flying.next();
-    const { plan: walked, dropped, unkept } = planFromAnswer(dressed, graph, level, startsIn(over, flight.value, graph), flight.value ? 'bat' : undefined, isByRope(flight.value) && flight.value.passage !== undefined)!;
-    const told = withWayIn(walked, flight.value);
-    const names = nameRooms(dressed);
-    // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight.value, dressed), { dressed, level });
-    const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
-    const lifted = withAllFour(withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight.value), guide, level), dressed, graph), guide, dressed, level, clearOf(dressed));
-    const plan = withoutEmpty(withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
+    const { plan, names, dropped, unkept } = wholePlan(dressed, level, graph)!;
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
     const total = totalTarget(plan);

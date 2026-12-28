@@ -1,3 +1,4 @@
+import { CREW_NAMES } from '../src/heist/ask';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keysFor, readPack, recordingsFor, writePack } from '../src/narrator/pack';
 import { phrasesOf } from '../src/narrator/phrases';
@@ -295,6 +296,15 @@ describe('the narrator', () => {
     expect(said.at(-1)).toBe(`now: ${ownLine('mouse', 'home')}`);
     narrator.set({ voice: false });
     expect(narrator.own('mouse', 'taken')).toBe(false);
+  });
+  it('has nobody speak of the night by day', () => {
+    let time = 0;
+    const { said, narrator } = make(undefined, () => time);
+    narrator.own('bat', 'first', true);
+    time += 20;
+    narrator.own('fox', 'caught', true);
+    expect(said).toEqual(['now: “Daylight. How very vulgar.” says the bat.', expect.stringContaining('Good day.')]);
+    expect(CREW_NAMES.flatMap((who) => (['table', 'first', 'taken', 'oh no', 'caught', 'rescued', 'home', 'nothing'] as const).map((moment) => ownLine(who, moment, 0, true))).filter((line) => /night|evening/i.test(line))).toEqual([]);
   });
   it('lets a word of theirs end before the way goes on, but for a wrong turn', () => {
     const { said, narrator, voice } = make(undefined, () => time);

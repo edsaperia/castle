@@ -27,6 +27,8 @@ export interface Doing {
   readonly feels?: Feeling;
   /** A clip of its own to play for as long as this is set, such as `sit`, for an animal that has it. One that does not go round stays at its end. */
   readonly play?: string;
+  /** With `sit`: how high over its own place what it sits on is, in metres: 0 on the floor. As it is made, the movement is for a seat 0.46 m high. */
+  readonly seat?: number;
   /** With `take`: how high the thing stands over the feet, in metres, from 0.6 to 0.9. */
   readonly tableAt?: number;
   /** With `glide` or `glide laden`: how far it banks, from -1 (to its right) to 1 (to its left). Only the wings and the head do: the body leans by other means. */

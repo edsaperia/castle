@@ -31,8 +31,6 @@ export interface Hauled {
   readonly leaves?: MinigameLeaves;
 }
 
-/** In her teeth the chain is so high, and so far before her. */
-const HELD = { high: metres(0.6), before: metres(0.42) } as const;
 const SHAKES: Readonly<Record<string, number>> = { pulls: metres(0.03), dragged: metres(0.06), jerked: metres(0.05), heaves: metres(0.02), 'over the line': metres(0.04), crash: metres(0.09) };
 const SHAKE_LASTS = 0.45;
 
@@ -62,8 +60,8 @@ export function hauling<Place extends HaulPlace>(place: Place, run: TugRun, what
       const { flungAt, time, dug, isDown, phase } = run;
       return {
         ...spot(), standing: true, vy: 0,
-        doing: flungAt !== undefined ? { feels: 'delighted' as const, play: time - flungAt < 1.2 ? 'sit' : 'proud' }
-          : isDown ? { feels: 'afraid' as const, play: 'sit' }
+        doing: flungAt !== undefined ? { feels: 'delighted' as const, play: time - flungAt < 1.2 ? 'sit' : 'proud', seat: 0 }
+          : isDown ? { feels: 'afraid' as const, play: 'sit', seat: 0 }
           : { feels: phase === 'pulls' && dug === undefined ? 'afraid' as const : 'straining' as const, play: 'pull' },
       };
     },
@@ -99,10 +97,9 @@ export function hauling<Place extends HaulPlace>(place: Place, run: TugRun, what
     get leaves() { return isOver() ? what.leaves : undefined; },
     others: [],
     heard: ears,
-    draw(stage) {
+    draw(stage, _seconds, paws) {
       const at = spot();
-      const teeth = inFrom({ at, out: place.out }, -HELD.before);
-      (view ??= createSluiceView(stage, place)).draw(run, at, isLetGo() ? undefined : { ...teeth, y: teeth.y + HELD.high }, !what.takesChain);
+      (view ??= createSluiceView(stage, place)).draw(run, at, isLetGo() ? undefined : paws, !what.takesChain);
     },
     dispose() {
       if (!isLetGo()) what.leftOff?.();

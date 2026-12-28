@@ -18,7 +18,8 @@ import { VAULT, vaultOf } from '../src/heist/vault';
 import { VAULT_LINES } from '../src/heist/vaultWords';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { NOTHING_ASKED } from '../src/minigames/frame';
-import { haul } from '../src/minigames/haul/onPage';
+import { familysDoor } from '../src/minigames/greatDoor';
+import { haul, type LaidHaul } from '../src/minigames/haul/onPage';
 import type { Playing } from '../src/minigames/minigame';
 import type { TugRun } from '../src/minigames/tug/tug';
 import type { Level } from '../src/player/level';
@@ -123,6 +124,12 @@ describe.each([4, 7])('Foxhall %i', (seed) => {
     other.dispose?.();
     for (let t = 0; t < 4; t += 1 / 60) strong.tick(1 / 60, outside);
     expect(strong.share).toBe(0);
+  });
+
+  it('is hauled open for an eye on the side away from its hinges, which it does not swing across', () => {
+    const { place: { camera, at } } = four()[2].game!.laid as LaidHaul;
+    const { right, hinges } = familysDoor(dressed, level)!;
+    expect(((camera.x - at.x) * right.x + (camera.z - at.z) * right.z) * hinges).toBeLessThan(0);
   });
 
   it('is open after Dog’s scene however it went, and for whoever begins later', () => {

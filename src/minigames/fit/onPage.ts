@@ -102,7 +102,7 @@ export function fitting(locked: LockedDoor, puzzle: Puzzle, level: Level): Playi
     another: 'Another lock',
     counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one found its own place', 'found their own places'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, puzzle.pieces.length); },
+    get verdict() { return run.result && resultWords(run.result, puzzle.pieces.length, locked.opens !== undefined); },
     ends: stand,
     ...(locked.way && { shuts: locked.way }),
     others: [],

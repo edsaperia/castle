@@ -54,6 +54,8 @@ try {
   await picture('given');
   step('and gives it to Mouse, before the door');
 
+  // What each change between them is made of.
+  await page.evaluate(() => { const own = window as any; own.partsSeen = []; setInterval(() => { const { part } = own.castleChecks.scenes; if (part && own.partsSeen.at(-1) !== part) own.partsSeen.push(part); }, 30); });
   for (const [who, kind] of [['mouse', 'lock'], ['dachshund', 'haul'], ['fox', 'pick up']]) {
     await until(`${isPlayed} && ${beat}?.who === '${who}'`, 60_000);
     assert.equal(await read(`${beat}.kind`), kind);
@@ -67,8 +69,13 @@ try {
     await picture(kind.replace(' ', '-'));
     await isDrawn();
     if (who !== 'fox') assert.equal(await isShut(), true);
+    await page.evaluate(() => { (window as any).partsSeen.length = 0; });
     await playOut(page);
     await until('!minigames.isPlaying', 200_000);
+    if (who !== 'fox') {
+      await until(`${isPlayed} && ${beat}?.who !== '${who}'`, 60_000);
+      assert.deepEqual(await page.evaluate(() => (window as any).partsSeen), ['opening'], 'straight on, with no plan between');
+    }
     step(`the ${kind} is ${who}’s`);
   }
   await until("heist.taken.includes('Crown')", 30_000);

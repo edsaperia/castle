@@ -55,8 +55,8 @@ function downTheStair(level: Level, water: Part | undefined): View | undefined {
   return { ...eye, yaw: Math.atan2(-(mark.x - eye.x), -(mark.z - eye.z)), pitch: Math.atan2(mark.y - eye.y, DOWN.at - DOWN.on) };
 }
 
-/** Where she is seen best from as she hauls at a chain from a place, if there is floor for her there. `sees` is how high the wheel has to be in sight, in metres, and `off` how far before it. It stops now and then as it looks. */
-export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { sees, off }: { readonly sees: number; readonly off: number } = { sees: 1.7, off: 0 }): Generator<void, View | undefined> {
+/** Where she is seen best from as she hauls at a chain from a place, if there is floor for her there. `sees` is how high the wheel has to be in sight, in metres, and `off` how far before it; from the side that `keepsTo` points to, if it is seen from there. It stops now and then as it looks. */
+export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { sees, off, keepsTo }: { readonly sees: number; readonly off: number; readonly keepsTo?: { readonly x: number; readonly z: number } } = { sees: 1.7, off: 0 }): Generator<void, View | undefined> {
   const { at: { y }, out } = place;
   for (let far = HAULS.from - HAULS.shifts; far <= HAULS.from + HAULS.shifts + 1e-9; far += HAULS.shifts / 2) {
     const { x, z } = inFrom(place, far);
@@ -72,6 +72,7 @@ export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { s
   let best: { worth: number; view: View } | undefined;
   for (let i = 0; i < SEEN.turns; i++) {
     const turn = (i / SEEN.turns) * 2 * Math.PI;
+    const isAside = keepsTo !== undefined && Math.cos(turn) * keepsTo.x + Math.sin(turn) * keepsTo.z > 0.2;
     for (const high of SEEN.highs) for (let far = SEEN.least; far <= SEEN.most; far += SEEN.step) {
       const from = { x: middle.x + Math.cos(turn) * far, y: y + high, z: middle.z + Math.sin(turn) * far };
       const view = viewFrom(level, from, middle, framed);
@@ -79,7 +80,7 @@ export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { s
       const isInSight = sightFrom(level, from);
       // Square on to the chain is best.
       const square = Math.abs(Math.cos(turn) * out.z - Math.sin(turn) * out.x);
-      const worth = (view.zoom / far) * (0.35 + 0.65 * square);
+      const worth = (view.zoom / far) * (0.35 + 0.65 * square) + (isAside ? 100 : 0);
       if ((!best || worth > best.worth) && marks.every(isInSight)) best = { worth, view };
     }
     yield;

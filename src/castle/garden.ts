@@ -1,9 +1,10 @@
 // What stands in the castle's courts and before its gates, as plain data: which piece, how large and where. Nothing stands
 // on a route, near a door, or against a wall, and a player can still get from every door of a court to every other.
 import { walksOf } from './askedRooms';
-import { BENCH, fitBench, fitFlowerBed, fitHedge, fitPath, fitRound, HEDGE, reachOf, STATUE_FIGURES, TOPIARY_SHAPES, type GardenModel, type RoundKind } from '../gardenFitting';
+import { BENCH, fitBench, fitFlowerBed, fitHedge, fitPath, fitRound, HEDGE, OF_THE_HOUSE, reachOf, STATUE_FIGURES, TOPIARY_SHAPES, type GardenModel, type RoundKind } from '../gardenFitting';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
+import { isInStone } from '../houses';
 import { BODY_RADIUS } from '../player/measures';
 import { OUTDOORS, type Doors } from './doors';
 import { entrancesOf, groundFall, isUnderEntrance, moatDepth, moatOf, outerStone, outOfFrame, PATH, type Entrance } from './entrances';
@@ -130,8 +131,10 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
   const isOffRoutes = (at: Point, reach: number) => routes.every((line) => fromLine(at, line) > reach + ROUTE_CLEAR);
 
   /** Statues, in order of the figures so that no two alike stand in one place; some have lost a part. */
-  const statueOf = (name: string, k: number, space: number): GardenModel | undefined => {
+  const statueOf = (name: string, k: number, space: number, isGarth = false): GardenModel | undefined => {
     const model = fitRound('Statue', { width: space, height: 2.2 });
+    // A house has its own animal, but in the garden of a cloister.
+    if (model && isInStone(plan.recipe.house) && !isGarth) return { ...model, design: OF_THE_HOUSE };
     const first = Math.floor(chance(`figure ${name}`) * STATUE_FIGURES.length);
     return model && { ...model, design: STATUE_FIGURES[(first + k) % STATUE_FIGURES.length], isWorn: chance(`worn ${name} ${k}`) < 0.35 };
   };
@@ -256,7 +259,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
         const grand: GardenModel | undefined = !isFed && space > 2.1 && chance(`grand ${room.id}`) < (pieces.some(({ model }) => model.kind === 'Tiered fountain') ? 0.3 : 0.8) ? fitRound('Tiered fountain', { width: Math.min(space, 2.5), height: 9 }) : undefined;
         const others = (['Basin fountain', 'Well', 'Statue', 'Basin fountain'] as const);
         const first = isFed ? 0 : Math.floor(chance(`centre ${room.id}`) * others.length);
-        const smaller = others.map((_, k) => others[(first + k) % others.length]).map((kind) => (kind === 'Statue' ? statueOf(`centre ${room.id}`, 0, 0.72)
+        const smaller = others.map((_, k) => others[(first + k) % others.length]).map((kind) => (kind === 'Statue' ? statueOf(`centre ${room.id}`, 0, 0.72, isGarth)
           : fitRound(kind, { width: Math.min(space, kind === 'Well' ? 0.95 : 1.5), height: 9 })));
         // One that a machine feeds is had in a smaller garden, too.
 const [wide, tall] = [Math.min(space, 1.5) * 0.92, 0.45];
@@ -374,7 +377,7 @@ const [wide, tall] = [Math.min(space, 1.5) * 0.92, 0.45];
           const kind = kinds[(turn + k + i) % kinds.length];
           const many = used.get(kind) ?? 0;
           if (many >= 2 || !(kind === 'Stone bench' ? standBench(centre, heart, 0.3) : kind === 'Flower bed' ? standBed(centre, id, 0.25)
-            : stand(kind === 'Statue' ? statueOf(`bed ${room.id}`, k + i, 0.62) : smallPiece(kind, id), centre, facing, 0.3))) return false;
+            : stand(kind === 'Statue' ? statueOf(`bed ${room.id}`, k + i, 0.62, isGarth) : smallPiece(kind, id), centre, facing, 0.3))) return false;
           used.set(kind, many + 1);
           return true;
         });

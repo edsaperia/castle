@@ -55,6 +55,8 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
     },
     intro: isCrown ? CROWN_INTRO : INTRO,
     isPointed: true,
+    // The top of the crown's wire is where the words would be.
+    ...(isCrown && { saysLow: true as const }),
     get button() { return run.isFree ? isCrown ? 'Softly' : 'Got them' : run.isHeld ? 'Let go' : 'Hold'; },
     get meter() { return 1 - run.roused; },
     meterName: 'Asleep',
