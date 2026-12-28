@@ -49,11 +49,10 @@ for (const isOff of [true, false]) {
   const blown = await now();
   assert.deepEqual([blown.state, blown.isRiding, blown.isOff], ['running', true, isOff]);
   if (isOff) {
-    // The word goes after 1.8 s of the page's own time, however far she has come by then; and she is still riding.
-    await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === '', null, limit);
-    const on = await now();
-    assert.ok(on.isRiding, 'the word is gone again as she rides');
-    assert.ok(on.at! > blown.at! + 2, `she rode on under it: from ${blown.at} to ${on.at}`);
+    await page.waitForFunction((at: number) => (window as any).castleChecks.minigames.playing?.run.s > at + 6, blown.at!, limit);
+    // The word is there for 1.8 s, in which a fast ride may go further than that: gone it is, and she still rides.
+    await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === '', null, { timeout: 20_000 });
+    assert.equal((await now()).isRiding, true, 'the word is gone again as she rides');
     // The rest of it, quicker.
     await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 2; });
   }
