@@ -86,6 +86,11 @@ class Bat(Actor):
         return self
 
 
+def by_way(u, a, b, c):
+    """From one direction to another by way of a third, for two that are nearly against each other."""
+    return lerp(lerp(A(*a), A(*b), min(1, 2 * u)), lerp(A(*b), A(*c), max(0, 2 * u - 1)), min(1, max(0, 2 * u - .5)))
+
+
 def as_the_fox():
     """The fox's clips, on these bones."""
     keep = sys.modules.get('fox_shape')
@@ -147,6 +152,30 @@ def stand(t):
     a.level_head((2 + .8 * b, -7, 10 + 3 * wave(t, .1)), .9)
     a.swivel((3, 4 + 24 * ear), (4, 2))
     return a.wings(lift=1.2 * b + 1, open_=.05 + .03 * b).sash(1.5 * b)
+
+
+@clip('preen', 5.2, 52)
+def preen(t):
+    """A stretch, as of somebody who has been waiting since supper: both arms up behind his head, his wings half out and trembling, up on his
+    toes; and then all of it let go at once, and a shake of his ears."""
+    k = float(keys(t, (0, 0), (.10, -.10), (.34, 1), (.56, 1.04), (.66, -.14), (.76, 0), (1, 0)))
+    late = float(keys(t, (0, 0), (.14, 0), (.40, 1), (.58, 1.05), (.72, -.10), (.82, 0), (1, 0)))
+    u, v = max(0, k), max(0, late)
+    q = v * .8 * math.sin(2 * math.pi * 15 * t)
+    a = Bat(at=(m(-.036) * (1 - u), m(.004), m(-.016) + m(.030) * u - m(.03) * max(0, -k)), hips=(-3 * u, 6 * (1 - u), -3), spine=(1 - 5 * u, -4 * (1 - u), 0), chest=(1 - 10 * k, -6 * (1 - u), 5 - 5 * u), neck=(4, 0, 0))
+    a.foot('L', lerp(m(.200), m(.130), 0), m(-.020), 0, 0, 26, 8).foot('R', m(.098), m(.014), 0, 0, 12)
+    a.level_head((2 - 20 * k, -7 + 7 * u, 10 - 10 * u), .9)
+    for s, at, d, pm in (('L', (.196, -.062, .812), (-.70, -.45, -.55), (-.3, .6, -.5)), ('R', (.268, -.050, .705), (.07, -.37, -.87), (-1, -.05, -.05))):
+        # Out to the side and up, not through his head.
+        x = A(*(m(w) for w in at))
+        to = A(m(.255), m(.02), m(1.43 + (.03 if s == 'L' else 0)))
+        side = A(m(.42), m(-.14), m(1.04))
+        w = lerp(lerp(x, side, u), lerp(side, to, u), u)
+        a.hand(s, w, (1, .5, -.2), by_way(u, d, (.25, -1, .05), (-.35, .1, 1)), by_way(u, pm, (-.8, -.2, -.6), (-.2, -1, 0)))
+    a.curl(.45 - .2 * u, .35 - .1 * u)
+    shake = math.sin(min(1, max(0, (t - .72) / .16)) * math.pi) * math.sin(2 * math.pi * 24 * t)
+    a.swivel((3 + 22 * v, 4 + 26 * shake), (4 + 22 * v, 2 + 26 * shake))
+    return a.wings(spread=.78 * v, beat=22 * v + q, late=30 * v + 2 * q, lift=1 + 5 * max(0, -late), open_=.05).sash(4 * k)
 
 
 @clip('walk', .90 / 1.35, 24, loops=True, goes=.90)
@@ -293,13 +322,14 @@ def land(t):
 HANG = .56
 
 
-def under(t, going):
-    """By his feet, his arms folded, the right way up as far as he is concerned. He walks along a ceiling as others walk on floors."""
+def under(t, going, drawn=.10):
+    """By his feet, his arms folded, the right way up as far as he is concerned. He walks along a ceiling as others walk on floors.
+    drawn: metres his knees are drawn up by, as he waits there."""
     duty = .62
     reach = m(HANG) * duty / 2 * going
     swing = wave(t, .20) * going
     hip = F.RIG.at('hips')[2]
-    a = Bat(at=(.012 * wave(t, -.02) * going, .02 * going, CEILING - hip * 2 + .022 + .008 * cos(t, .1, 2) * going), whole=(-3 * going, 180, 0), hips=(3 * going, 4 * swing, 0), spine=(-2, 3 * swing, 0), chest=(-2, 2 * swing, 0), neck=(4, 0, 0), head=(-8, -4 * swing, 0))
+    a = Bat(at=(.012 * wave(t, -.02) * going, .02 * going + m(drawn * .55), CEILING - hip * 2 + .022 + m(drawn) + .008 * cos(t, .1, 2) * going), whole=(-3 * going, 180, 0), hips=(3 * going, 4 * swing, 0), spine=(-2, 3 * swing, 0), chest=(-2, 2 * swing, 0), neck=(4, 0, 0), head=(-8, -4 * swing, 0))
     a.hand('L', (m(-.030), m(-.175), m(.985) + .006 * swing), (1, .1, -.7), (-1, -.05, .22), (0, 1, .2))
     a.hand('R', (m(-.045), m(-.215), m(.955) + .006 * swing), (1, .1, -.7), (-1, -.05, .30), (0, 1, .2))
     a.curl(.35)
@@ -307,7 +337,7 @@ def under(t, going):
         u = (t + ph) % 1
         sg = 1 if q == 'L' else -1
         up = lifted(u, duty) * going
-        a.leg(q, (-sg * m(.095), -reach * hold(u, duty), CEILING - F.SOLE[2][2] - .050 * up), (0, -1, 0), a.p.turn @ euler(26 * up, 0, 0))
+        a.leg(q, (-sg * m(.095 + drawn * .22), -reach * hold(u, duty), CEILING - F.SOLE[2][2] - .050 * up), (-sg * drawn * 2.2, -1, 0), a.p.turn @ euler(26 * up, 0, 0))
     a.swivel((-4, 6), (-4, 6))
     return a.wings(sway=(-.05, -.03, 0), lift=3 * abs(swing)).sash(0, 180)
 
@@ -318,7 +348,7 @@ clip('hang along', HANG / .6, 24, loops=True, goes=HANG)(lambda t: under(t, 1))
 @clip('hang', 4.6, 24, loops=True)
 def hang(t):
     """Quite still, but for his ears, and one slow look round."""
-    a = under(0, 0)
+    a = under(0, 0, .30)
     y = float(keys(t, (0, 0), (.42, 0), (.52, 34), (.66, 34), (.76, 0), (1, 0), loop=True))
     p = a.p
     p.rots['head'] = p.rots['head'] @ euler(0, 0, y)
@@ -405,7 +435,7 @@ def bow(t):
     a = Bat(at=(m(-.036), m(.004 + .10 * d), m(-.016 - .07 * d)), hips=(38 * k, 6 * (1 - d), -3), spine=(1 + 8 * k, -4 * (1 - d), 0), chest=(1 + 12 * k, -6 * (1 - d), 5 - 5 * d), neck=(4, 0, 0))
     a.foot('L', m(.200), m(-.020 - .10 * d), 0, 0, 26, 8).foot('R', m(.098), m(.014 + .06 * d), 0, 16 * d, 12, 18 * d)
     a.level_head((2 + 32 * k - 26 * peek, -7, 10 + 10 * peek), .9)
-    a.hand('L', lerp(A(m(.196), m(-.062), m(.812)), A(m(.46), m(-.05), m(1.02)), u), (1, .6, -.1), lerp(A(-.70, -.45, -.55), A(1, -.1, .15), u), lerp(A(-.3, .6, -.5), A(0, -.8, .6), u))
+    a.hand('L', lerp(A(m(.196), m(-.062), m(.812)), A(m(.46), m(-.05), m(1.02)), u), (1, .6, -.1), by_way(u, (-.70, -.45, -.55), (.1, -1, -.1), (1, -.1, .15)), by_way(u, (-.3, .6, -.5), (-.9, 0, .2), (0, -.8, .6)))
     a.hand('R', lerp(A(m(.268), m(-.050), m(.705)), A(m(-.02), m(-.190), m(.93)), u), (1, .3, -.5), lerp(A(.07, -.37, -.87), A(-1, -.1, .1), u), lerp(A(-1, -.05, -.05), A(-.1, 1, 0), u))
     a.curl(.45 - .35 * u, .35)
     a.swivel((2 + 14 * d, 4), (4 + 14 * d, -2 + 26 * peek))

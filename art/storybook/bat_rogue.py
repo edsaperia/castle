@@ -61,6 +61,7 @@ def make(F, step):
         skull = painted.bat(M, F.MID, F.HEAD, f, SKIN)
         ears(F, M)
         hood(F, M, G, skull, step)
+        hood_down(M, G, step)
         M.cape = M.scarf = None
         G.weather()
         F.build(M)
@@ -241,6 +242,15 @@ def ruff(M, G):
                 M.tri(*(q if n_ @ up > 0 else q[::-1]), col, FUR, .3)
 
 
+def hood_down(M, G, step):
+    """The same hood on his shoulders: it is on a bone of its own that is folded away to nothing, as the one on his head is when this is not."""
+    col, dark = HOODS[step]
+    G.loop((0, .024, 1.158), .132, .118, .030, .044, .022, 'cowl', (col, dark, col, col, dark, col, col), n=14, m=6, seed=1.)
+    M.ball((0, .158, 1.098), (.104, .052, .078), 'cowl', lambda r, c: (col, dark)[(r + c) % 3 == 0], n=9, rows=5, mat=CLOTH, soft=.4)
+    ring = [A(math.sin(a) * .128, .030 - math.cos(a) * .112, 1.196 - .022 * (.5 + .5 * math.cos(a)) + .010 * math.sin(a * 3)) for a in np.linspace(0, 2 * math.pi, 15)]
+    M.tube(ring, [.0085] * 15, 'cowl', GOLD if step > 2 else dark, n=4, mat=CLOTH, soft=.5)
+
+
 def pleats(M, G):
     """A ruff such as people wear, of starched linen in one long fold."""
     n = 44
@@ -292,8 +302,8 @@ def hood(F, M, G, skull, step):
     """Deep, and cut for his ears; its foot goes into his ruff. It is on a bone of its own, so that it can be let down."""
     HOOD, HOOD_D = HOODS[step]
     k = F.HEAD * A(.915, .915, .72)       # no lower than his jaw, or it would be over the ruff
-    s = faces.cowl(M, F.MID + A(0, .004, .046), k, HOOD, HOOD_D, tuck=.60, peak=.010, brim=.006, droop=.030, over=.030, open_=.040, edge=GOLD if step > 2 else None, edge_r=.0085, head='hood')
-    painted.hollow(M, s, skull)
+    s = faces.cowl(M, F.MID + A(0, .004, .046), k, HOOD, HOOD_D, tuck=.60, peak=.010, brim=.006, droop=.030, over=.030, open_=.040, edge=GOLD if step > 2 else None, edge_r=.0085, head='hood', neck='hood', chest='hood')
+    painted.hollow(M, s, skull, bone='hood')
     G.brushed(s, HOOD, 60, seed=31)
     if step < 3:
         M.patch(s, (3.6, 2.9), .9, LINEN_D if step == 1 else VEST, 14, stitch=ROPE), M.patch(s, (8.6, 3.2), .8, BROWN, -10, stitch=ROPE)

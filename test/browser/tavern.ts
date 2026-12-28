@@ -75,7 +75,7 @@ for (const { name, viewport, isPhone, asked } of SCREENS) {
     assert.equal(await page.getAttribute('#view', 'data-seed'), '54');
     const { triangles, draws } = await page.evaluate(() => (window as any).tavern.effort);
     // The room's shapes, the crew twice (once for their shadows), the smoke, the flame and the finish.
-    assert.ok(triangles < 62_000 && draws < 25, `${triangles} triangles in ${draws} draws`);
+    assert.ok(triangles < 70_000 && draws < 25, `${triangles} triangles in ${draws} draws`);
     step(`a picture takes ${triangles} triangles in ${draws} draws`);
   }
   step(`${name}: light ${light.mean.toFixed(0)}, varying by ${light.spread.toFixed(0)}`);

@@ -320,6 +320,8 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       leaning.position.y += up;
       leaning.position.z += back;
       bones.bow?.scale.setScalar(Math.max(1e-4, performance?.bow ?? 0));
+      // The bat's hood is on his head; what it is on his shoulders is folded away (the tavern lets it down).
+      bones.cowl?.scale.setScalar(1e-4);
       const shown = mesh.morphTargetInfluences!;
       shown.fill(0);
       for (const [name, much] of Object.entries(performance?.face ?? {})) {
