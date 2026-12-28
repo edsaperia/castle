@@ -22,6 +22,7 @@ import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
+import { everyLastWord } from './endings';
 import { everyEnding, everyIntro } from './intros';
 import { LOOT, SET_KINDS } from '../../src/heist/loot';
 import { everySetSaying } from '../../src/heist/sets';
@@ -64,7 +65,7 @@ export const ALWAYS: readonly string[] = [
   // As a minigame begins.
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
   // And as one is over.
-  ...everyEnding(),
+  ...everyEnding(), ...everyLastWord(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
