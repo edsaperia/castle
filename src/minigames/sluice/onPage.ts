@@ -6,7 +6,7 @@ import type { MachineRun } from '../../machines/run';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { Minigame, Playing, Spot } from '../minigame';
-import { inFrom } from '../tug/place';
+import { inFrom } from '../doorway';
 import { createTugEars } from '../tug/sounds';
 import { startTug, type TugRun } from '../tug/tug';
 import { findSluicePlace, HAND_WHEEL, HAULS, millIn, type SluicePlace } from './place';

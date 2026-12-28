@@ -77,6 +77,7 @@ When this file describes the code differently from how it is, follow the code, s
   - The sluice (Dog stops the mill, by the tug's rules with the river on the other end; a minigame, rough): `src/minigames/sluice/`; the still wheel's paddles as holds, `src/castle/machines/wheelHolds.ts` ([docs/MINIGAMES.md](docs/MINIGAMES.md), *The sluice*).
   - Dog's tray (down through the castle on a shield, a minigame, rough): `src/minigames/tray/`, and for a heist, on her way out, `src/heist/ride.ts` ([docs/TRAY.md](docs/TRAY.md)).
   - Dog's tug (she and a guard on the chain of the portcullis in the doorway her way goes on by, a minigame, rough): `src/minigames/tug/` ([docs/TUG.md](docs/TUG.md)).
+  - Dog's ram (a doorway walled up with loose stones, or a door that has jammed, broken open for whoever comes after; a minigame, rough): `src/minigames/ram/`; where it and the tug can be, `src/minigames/doorway.ts`; the stones, the dungeon's too, `src/castle/looseWall.ts` ([docs/RAM.md](docs/RAM.md)).
   - The narrator's voice, which is Fox's: `src/narrator/` says the heist's lines from recordings joined together (`recordings.pack`), told what to say by `src/heist/spoken.ts`; `tools/narrator/` chooses the phrases and makes the recordings ([docs/NARRATOR.md](docs/NARRATOR.md)).
   - The castle's working machines (the clock, the mill and the rest): `src/machines/` is what they are and how they go, as plain data; `src/castle/machines/` lays them in a castle and says how each part is drawn, through `src/castle/features/machines.ts` ([docs/MACHINES.md](docs/MACHINES.md)).
   - `src/lighting/`: the shafts and pools of light from the windows ([docs/LIGHT.md](docs/LIGHT.md)).
@@ -223,5 +224,6 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **kit** (Bat's): all that he can do over the roofs, to be tried with no task. **hook** (his): three prongs on a rope, thrown by hand. **hold** (for it): where it would catch.
 - **the tray**: Dog's minigame down through the castle on a shield. **course**: the line she rides. **dig in**: her paws, held in, to turn sharper and be wound up round a bend.
 - **the tug**: Dog's minigame of tug of war. **pull** / **heave**: his turn at the chain / hers. Hauled far enough he **loses his temper** and pulls with all he has, and she lets go of the chain.
+- **the ram**: Dog's minigame of breaking a way open. **blow**: one run at it, which has to be just so hard. **knock**: a tap, which tells how hard.
 - **the shot**: the minigame with the crossbow. **mark**: what there is to hit: a **lantern**, a **rope** (with a sack on it) or a **bell**.
 - **brush** / **lean** / **crash** (of things that can fall): touched at a walk, which rocks them / pushed at for most of a second, or run into, which has them over. **pair**: two of them with the way between. **room left**: what there is between one and a body on the middle of a way.

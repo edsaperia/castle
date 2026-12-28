@@ -34,7 +34,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 
 ## Not there yet
 
-- **What Dog breaks open** is no way for anybody else afterwards: a passage is taken only by a way that asks for its kind.
+- **What Dog breaks open** is no way for anybody else afterwards: a passage is taken only by a way that asks for its kind. Where there is a doorway she breaks open what shuts it, and then it is one for everybody ([RAM.md](RAM.md)).
 - **After a wrong turn** the way is found again on foot. Whoever has gone along a passage within a room is still told of it until they leave that room.
 - **Whoever begins a way elsewhere** than the castle thought, such as the first of a round, goes by a passage only if that makes the way at most half as long again (`WORTH_GOING_ROUND`).
 - **The blueprint** draws no kind in a line of its own.

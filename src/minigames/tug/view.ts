@@ -8,7 +8,8 @@ import { portcullis } from '../../props/doors';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import { STANDS } from './measures';
-import { inFrom, type TugPlace } from './place';
+import { inFrom } from '../doorway';
+import type { TugPlace } from './place';
 import { chainOfLinks, SPOTS, strainSpots, type SpotRow, type Spot3 } from '../../props/strain';
 import type { TugRun } from './tug';
 
