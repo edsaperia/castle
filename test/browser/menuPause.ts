@@ -1,7 +1,7 @@
 // The cog's menu in a heist, by touch, at the size of a phone (#333):
 //   node test/browser/menuPause.ts [folder for pictures, or -]
-// While it is open the clock stands and nobody walks; closed, both go on. *Back to the map* asks first while a heist is
-// under way, and goes at once when none is; and the map's two other ways to play are smaller than the castle's name on it.
+// While it is open the clock stands and nobody walks; closed, both go on. *Back to the map* and *New castle* ask first
+// while a heist is under way, and act at once when none is; and the map's two other ways to play are smaller than the castle's name on it.
 // CI does not run it; it needs a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -61,12 +61,12 @@ try {
   step(`with the menu open for 3 s the clock stands at ${before.played.toFixed(1)} s played, and nobody walks though a key is held`);
 
   await page.tap('#to-map');
-  const asked = await page.evaluate(() => [...document.querySelectorAll('#to-map, #to-map-ask, #to-map-ask button')].map((one) => { const { width, height } = one.getBoundingClientRect(); return [one.id || one.textContent, width > 0, height >= 44]; }));
-  assert.deepEqual(asked, [['to-map', false, false], ['to-map-ask', true, true], ['Stay', true, true], ['Leave the heist', true, true]]);
+  const asked = await page.evaluate(() => [...document.querySelectorAll('#to-map, [data-for=to-map], [data-for=to-map] button')].map((one) => { const { width, height } = one.getBoundingClientRect(); return [one.id || one.className || one.textContent, width > 0, height >= 44]; }));
+  assert.deepEqual(asked, [['to-map', false, false], ['leave-ask', true, true], ['Stay', true, true], ['Leave the heist', true, true]]);
   await picture('menu-asks');
   await page.waitForTimeout(500);
   assert.ok(page.url().includes('castle=mousehold'));
-  await page.tap('text=Stay');
+  await page.tap('[data-for=to-map] >> text=Stay');
   assert.equal(await isOpen(), false);
   await page.waitForFunction((was: number) => (window as any).castleChecks.heist.clock.elapsed > was + 1, before.played, limit);
   await page.keyboard.up('KeyW');
@@ -93,9 +93,38 @@ try {
   await page.touchscreen.tap(300, 60);
   assert.equal(await isOpen(), false);
   await cog();
-  assert.deepEqual([await page.isVisible('#to-map'), await page.isVisible('#to-map-ask')], [true, false]);
+  assert.deepEqual([await page.isVisible('#to-map'), await page.isVisible('[data-for=to-map]')], [true, false]);
   await page.tap('#to-map');
-  await page.tap('text=Leave the heist');
+  // A new castle ends the heist as well, and is asked about in the other's place.
+  await page.tap('#new-castle');
+  assert.deepEqual([await page.isVisible('#to-map'), await page.isVisible('[data-for=to-map]'), await page.isVisible('#new-castle'), await page.isVisible('[data-for=new-castle]')], [true, false, false, true]);
+  await picture('menu-asks-new');
+  await page.tap('[data-for=new-castle] >> text=Stay');
+  const seedNow = () => page.evaluate(() => (window as any).castleChecks.castle()?.plan.seed) as Promise<number | undefined>;
+  const seed = await seedNow();
+  assert.deepEqual([await isOpen(), (await now()).state], [false, 'running']);
+  await cog();
+  await page.tap('#new-castle');
+  await page.tap('[data-for=new-castle] >> text=Leave the heist');
+  await page.waitForFunction((was: number) => ![undefined, was].includes((window as any).castleChecks.castle()?.plan.seed) && (window as any).castleChecks.heist.plan, seed, limit);
+  assert.equal(await isOpen(), false);
+  const another = await seedNow();
+  await ready();
+  // The new heist has not begun: another is made at once.
+  assert.equal((await now()).state, 'waiting');
+  await cog();
+  await page.tap('#new-castle');
+  assert.equal(await page.isVisible('[data-for=new-castle]'), false);
+  await page.waitForFunction((was: number) => ![undefined, was].includes((window as any).castleChecks.castle()?.plan.seed), another, limit);
+  step('*New castle* asks in the same way, and makes one at once where no heist is under way');
+
+  await ready();
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+  await page.keyboard.up('KeyW');
+  await cog();
+  await page.tap('#to-map');
+  await page.tap('[data-for=to-map] >> text=Leave the heist');
   await page.waitForURL('**/map.html');
   step('a press beside the menu is *Stay* too, and *Leave the heist* leaves for the map');
 

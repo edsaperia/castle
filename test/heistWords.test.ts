@@ -222,6 +222,24 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
   });
 
+  it('count the floors of a stair the same while one stands at its middle landing, half way between two', () => {
+    for (const { route } of plan.beats) for (const segment of segmentsOf(graph, route)) {
+      if (segment.floor === segment.out || !/tair/.test(segment.room)) continue;
+      const path = route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room));
+      const [x, y] = dressed.storeys.cells.get(dressed.storeys.plan.rooms.find(({ id }) => id === segment.room)!.cells[0])!.centre;
+      const up = Math.sign(segment.out - segment.floor);
+      let state: Guiding | undefined;
+      const at = (height: number, yaw: number) => { state = guideOn(guide, state, 0, { ...route, path }, 'look', { room: segment.room, floor: Math.floor(height / 2 + 0.2) + 1, x, y, yaw, height }, 0.1).state; return state.words; };
+      const foot = (segment.floor - 1) * 2;
+      for (const height of [0, 0.3, 0.6, 0.9]) at(foot + up * height, 0);
+      const said = new Set(TURNS.map((yaw, i) => at(foot + up * (1 + (i % 2 ? 0.06 : -0.06)), yaw)));
+      expect([...said], segment.room).toHaveLength(1);
+      // And then the next floor is counted, once.
+      const after = [1.3, 1.5, 1.6].map((height) => at(foot + up * height, 0));
+      expect(new Set([...said, ...after]).size, `${segment.room}: ${after.join(' / ')}`).toBeLessThanOrEqual(3);
+    }
+  });
+
   it('stay as they are however one turns, and wherever in the room one goes', () => {
     let rooms = 0;
     for (const { route } of plan.beats) {

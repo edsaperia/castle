@@ -106,12 +106,23 @@ const countdownClear = await page.evaluate(() => {
 assert.deepEqual(countdownClear, [], 'the countdown clear of the cog, the stick, the buttons and the words');
 step(`the countdown shows as the first scene starts, with what it adds: "${face}"`);
 // A phone locked in the middle of a scene: the one long picture when it is opened again does not spend the countdown.
+// Where a scene begins in those seconds its time is added, which would hide what the picture spent: then it is locked again.
 const locked = await page.evaluate(async () => {
   const { heist } = (window as any).castleChecks;
-  const [left, until] = [heist.left, performance.now() + 6000];
-  while (performance.now() < until);
-  await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
-  return left - heist.left;
+  let isAdded = false;
+  const note = ({ detail }: any) => { isAdded ||= Boolean(detail.added); };
+  addEventListener('heist-countdown', note);
+  for (let tries = 0; tries < 4; tries++) {
+    isAdded = false;
+    const [left, until] = [heist.left, performance.now() + 6000];
+    while (performance.now() < until);
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    if (!isAdded) {
+      removeEventListener('heist-countdown', note);
+      return left - heist.left;
+    }
+  }
+  return NaN;
 });
 assert.ok(locked > 0 && locked < 4, `6 s with no pictures took ${locked} s off the countdown`);
 step(`6 s with no pictures, as on a locked phone, take ${locked.toFixed(1)} s off the countdown`);
@@ -734,14 +745,14 @@ const openSeed = async (seed: number) => {
   await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 };
 await openSeed(19);
-// Before they set out: the fox faces into the castle, and the door to take is off to one side, 52 degrees to the right by
-// the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
+// Before they set out: the fox faces into the castle, and the door to take is off to one side, some 60 degrees to the
+// right by the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
 // edge-on, and nobody finds such a door by "straight ahead" (#371).
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
 assert.match(asTheyStand, /^The door [^,.:]*on the right/);
-await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 0.9); });
+await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
 step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);

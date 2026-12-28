@@ -64,6 +64,8 @@ export interface Guiding {
   readonly cameFrom?: string;
   /** What the words' left and right are told from: it stays as it is for as long as they are in the room, whichever way they turn. */
   readonly from: From;
+  /** The floor they are counted on, on a stair: past half way to the next by some way, or not yet (`levelAt`). */
+  readonly level?: number;
   /** Where they were last seen, to tell whether they move. */
   readonly last: { x: number; y: number };
   /** Seconds stood still in this room; times each room has been entered on this beat. */
@@ -111,6 +113,8 @@ const FIRST_STEPS = 0.8;
 const ON_STEPS = 0.25;
 /** Faster than this, in grid units a second, the player is walking: the walking pace is about 0.7. */
 const MOVING = 0.15;
+/** So much of a floor away from one, they are on the next. */
+const PAST_HALF = 0.7;
 /** Within so many radians of straight ahead is straight on; beyond so many, behind. */
 const STRAIGHT = 0.5;
 const BEHIND = 2.5;
@@ -498,11 +502,20 @@ function more(guide: Guide, segments: readonly Segment[], at: number, help: numb
   return parts.length ? ` ${parts.join(' ')}` : '';
 }
 
+/**
+ * The floor whose landing they are nearest; but half way up or down, where many a stair has a landing too, the last they were
+ * on: there the count tipped to and fro, *one more floor* and *two floors*, while three players stood still (#419).
+ */
+function levelAt({ floor, height }: Spot, last?: number): number {
+  if (height === undefined) return floor;
+  return last !== undefined && Math.abs(height / 2 + 1 - last) < PAST_HALF ? last : Math.round(height / 2) + 1;
+}
+
 /** Whether they stand at the landing of the floor that a stair is left on. */
 const isLandedOn = (segment: Segment, spot: Spot): boolean => (spot.height === undefined ? spot.floor === segment.out : Math.abs(spot.height - (segment.out - 1) * 2) < 0.4);
 
 /** The line for where the player is now on a way. */
-export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | 'from' | 'cameFrom' | 'isWrong' | 'still' | 'visits'> & { tried?: string }, spot: Spot, act: string): { words: string; mood: Mood } {
+export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | 'from' | 'cameFrom' | 'isWrong' | 'still' | 'visits' | 'level'> & { tried?: string }, spot: Spot, act: string): { words: string; mood: Mood } {
   const { segments, at } = state;
   const segment = segments[at];
   if (at === segments.length - 1) return { words: `${capital(called(guide.names.get(segment.room)!))}: ${act}.`, mood: 'arrived' };
@@ -511,7 +524,7 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   // On a stair that climbs: up or down until the floor to leave by.
   const climbing = isStair(guide.names, segment.room) && segment.out !== segment.floor;
   // On a stair: which floor the player is nearest, and whether they stand at the landing of the floor to leave by.
-  const level = spot.height === undefined ? spot.floor : Math.round(spot.height / 2) + 1;
+  const level = state.level ?? levelAt(spot);
   const isLanded = isLandedOn(segment, spot);
   if (climbing && !isLanded) return stairWords(guide, segment, level, segment.floor, spot, state.from);
   // Off a stair's steps, never by the door one got on to it at, which is on another floor.
@@ -541,7 +554,7 @@ function along({ storeys }: Guide, passage: string, at: { x: number; y: number }
   const { kind, called: own, past } = storeys.plan.passages!.find(({ id }) => id === passage)!;
   const side = sideFrom(from, at);
   // Round a barred door: what is to be seen there is the window.
-  if (past) return `The far door is barred. Out by the window ${side}, and along the ledge`;
+  if (past) return `The far door is barred. Out by the open window ${side}, and along the ledge`;
   return `We ${GONE_ALONG[kind]} ${own} ${side}`;
 }
 
@@ -593,7 +606,7 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
   // Moving: by speed, for a slow phone's pictures are far apart. Held still (no time passing), by any step at all.
   const isMoving = seconds > 0 ? moved / seconds > MOVING : moved > 0.01;
   const still = isMoving ? 0 : now.still + seconds;
-  now = { ...now, still, last: { x: spot.x, y: spot.y }, ticked: now.ticked && now.ticked.left > seconds ? { ...now.ticked, left: now.ticked.left - seconds } : undefined };
+  now = { ...now, still, level: levelAt(spot, now.level), last: { x: spot.x, y: spot.y }, ticked: now.ticked && now.ticked.left > seconds ? { ...now.ticked, left: now.ticked.left - seconds } : undefined };
 
   if (spot.room !== undefined && spot.room !== now.room && !isOnThreshold(guide, now, spot)) {
     const before = now.room;
