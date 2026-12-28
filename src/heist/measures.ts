@@ -10,8 +10,8 @@ export const HEIST = {
   /** On top of the walk, for each kind of beat: to find the place, and to do what is asked there. */
   allowance: { walk: 12, 'pick up': 18, out: 6, spring: 20, unbar: 10 } as Record<string, number>,
   /** With its walks to be short: one longer than this is two beats, with a room in its middle, of which neither half is more than such a share of it. 50 m. */
-  longWalk: metres(50),
-  half: 0.72,
+  longWalk: metres(36),
+  half: 0.8,
   /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
   beats: 6,
   /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */

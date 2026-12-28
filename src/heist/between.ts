@@ -11,7 +11,7 @@ import { HEIST_GAMES } from './games/list';
 import type { NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
 
-/** A way shorter than this needs nothing in its middle: 20 m. */
+/** A way shorter than this needs none of those that are being tried: 20 m. */
 const SHORT = metres(20);
 
 /** The rooms that a beat's way comes to, each with how far along it is, and how long the longer of the two walks is that it leaves. */
@@ -34,9 +34,9 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
   // The settled ones before those that are being tried.
   const order = games.map((game) => ({ game, times: game.isRough ? 1 + (seen[game.name] ?? 0) : 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   // The settled ones have their places before any other: each in the scene where it is most in the middle.
-  const longest = beats.map((beat, i) => ({ beat, i })).filter(({ beat }) => beat.round !== undefined && beat.kind !== 'out' && !beat.game && beat.route.length > SHORT).sort((a, b) => b.beat.route.length - a.beat.route.length);
+  const longest = beats.map((beat, i) => ({ beat, i })).filter(({ beat }) => beat.round !== undefined && beat.kind !== 'out' && !beat.game).sort((a, b) => b.beat.route.length - a.beat.route.length);
   for (const own of [order.filter(({ isRough }) => !isRough), order]) for (const { beat, i } of longest) {
-    if (beats[i].game) continue;
+    if (beats[i].game || (own === order && beat.route.length < SHORT)) continue;
     const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
     const had = new Set(beats.flatMap(({ game }) => (game ? [game.name] : [])));
     place: for (const { room } of middlesOf(beat, graph)) {

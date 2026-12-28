@@ -160,11 +160,16 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       if (stop.thing && !hasThing) unkept.push(`the ${stop.thing.toLowerCase()} in the ${stop.purpose}: it has none`);
       const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
-      const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
+      let whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
+      // With their walks to be short they keep together: whoever is next goes on from where the last one is, if that is nearer.
+      const beside = isShort && !isGathered && before && beats.at(-1)?.who !== who && own?.at !== before.at ? { ...walker, at: before.at, stepBack: before.stepBack, hour } : undefined;
+      const nearer = beside && tryBeat(stop, who, place, beside, hasThing, friend, true);
+      const isNearer = nearer !== undefined && (!whole || nearer.beat.route.length < whole.beat.route.length);
+      if (isNearer) whole = nearer;
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
       const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, waitedIn && beats.some(({ where, round: own }) => own === round && where.room === waitedIn.from) ? new Set([...walked].filter((id) => graph.room[id] !== waitedIn.hall)) : walked) : undefined;
       let beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
-      const half = beat && isShort ? halfway(stop, who, beat.beat, from === undefined ? { ...walker, hour } : { at: from, stepBack: 0, hour }) : undefined;
+      const half = beat && isShort ? halfway(stop, who, beat.beat, from === undefined ? (isNearer ? beside! : { ...walker, hour }) : { at: from, stepBack: 0, hour }) : undefined;
       if (half) {
         beats.push(half.first.beat);
         for (const id of half.first.beat.route.path) walked.add(id);
