@@ -75,7 +75,7 @@ export function withWindowRope(plan: Plan, dressed: DressedCastle, level: Level,
   }) };
 }
 /** What is said of the rope where Bat leaves it, and where it is told of at the table. */
-export const ROPE_WORDS = 'Bat ties a rope over the gap in the bridge, so that I can come across.';
+export const ROPE_WORDS = 'They let the bridge down at night. So Bat goes first, and leaves me a rope over the gap.';
 
 /**
  * The plan with one of the castle's high bridges let down (`src/castle/drawnBridges.ts`): Bat leaves a rope over it at the end of
