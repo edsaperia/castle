@@ -23,6 +23,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
+import { roomsWithHoles } from '../castle/mouseholes';
 import { resetFloorLevers } from '../castle/floorLevers';
 import { DOOR_LINES, KEY_LINES, LINK_KEY, withDarkLink, withLinks } from './links';
 import { createLevers } from '../machines/levers';
@@ -1802,7 +1803,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors, clearOf(castle.dressed));
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks, holes: roomsWithHoles(castle.dressed) }, castle.dressed.doors, clearOf(castle.dressed));
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (made) made = withLift(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed, castle.level);
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph, { seen: tried.seen(), wants: tried.wants });

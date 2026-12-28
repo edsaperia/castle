@@ -36,14 +36,16 @@ const SHORTEST = metres(1.5);
 /** The share of the rooms with space for one that has it: of any house's castle, and of the mice's own. And the share of the holes with somebody at home. */
 const SHARE = { any: 0.33, mice: 0.7, home: 0.6 } as const;
 
-/** The rooms that a heist's Mouse goes through, from stop to stop. */
-function roomsOfMouse({ critical }: Building['plan']): ReadonlySet<string> {
-  const hers = new Set((critical?.stops ?? []).flatMap(({ asked: { id, who } }) => (who === 'mouse' ? [id] : [])));
-  return new Set((critical?.ways ?? []).flatMap((way) => (way.given && hers.has(way.asked.from) ? way.rooms : [])));
+/** The rooms that a heist's Mouse goes through, from stop to stop; or that the others do. */
+function roomsOf({ critical }: Building['plan'], isMouse: boolean): ReadonlySet<string> {
+  const own = new Set((critical?.stops ?? []).flatMap(({ asked: { id, who } }) => ((who === 'mouse') === isMouse ? [id] : [])));
+  return new Set((critical?.ways ?? []).flatMap((way) => (way.given && own.has(way.asked.from) ? way.rooms : [])));
 }
 
 /** Every one of a castle, and the sides of its cells whose walls are stopped by a door that leads nowhere, by `blindKey`. */
 export interface Mouseholes { readonly holes: Mousehole[]; readonly stopped: string[] }
+
+export const roomsWithHoles = ({ mouseholes: { holes } }: { readonly mouseholes: Pick<Mouseholes, 'holes'> }): ReadonlySet<string> => new Set(holes.map(({ room }) => room));
 
 /** The hollow walls of a floor, that the holes on it lead into. */
 export function wallsBehind(storeys: Storeys, stopped: readonly string[], floor: number): WallsOfFloor {
@@ -54,7 +56,9 @@ export function wallsBehind(storeys: Storeys, stopped: readonly string[], floor:
 export function makeMouseholes(castle: Building): Mouseholes {
   const { storeys, chance, made, plan } = castle;
   const share = plan.recipe.house === 'crumb' ? SHARE.mice : SHARE.any;
-  const hers = roomsOfMouse(plan);
+  const hers = roomsOf(plan, true);
+  // Where the others go Mouse is sent to a door of theirs, to go in at the tiny one in it: a hole there would be taken for that.
+  const theirs = roomsOf(plan, false);
   const stopped = [...castle.blind.keys()];
   const found: Mousehole[] = [];
   const things = [made.furnishings, made.doors].flatMap(({ models, pieces }) => pieces.map(({ model, room, at }) => ({ room, at, reach: Math.hypot(models[model].width, models[model].length) / 2 })));
@@ -66,7 +70,7 @@ export function makeMouseholes(castle: Building): Mouseholes {
     for (const [id, walls] of byRoom) {
       const room = storeys.plan.rooms.find((one) => one.id === id);
       if (!room || !isIndoors(room) || room.floor !== floor || !KINDS.has(room.kind) || storeys.dropOf(room)) continue;
-      if (!hers.has(id) && chance(`has a mousehole ${id}`) >= share) continue;
+      if (theirs.has(id) || (!hers.has(id) && chance(`has a mousehole ${id}`) >= share)) continue;
       const base = (floor - 1) * FLOOR;
       const near = (inRoom.get(id) ?? []).filter(({ at }) => at[2] - base < LOW);
       const spots = walls.filter(({ wall }) => wall.long >= SHORTEST).flatMap(({ wall, out }) => [0.5, 0.33, 0.67].map((share) => ({
