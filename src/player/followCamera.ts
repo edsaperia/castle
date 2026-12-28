@@ -60,6 +60,8 @@ export const FOLLOW = {
   forget: 2,
   /** And never until the usual line has been short this long: a doorway's jamb, passed at a walk, does not swing it over. */
   crossAfter: 1.2,
+  /** How near the animal begins to stand in the line of sight, and from how far it does so wholly, as the places are weighed. */
+  weighs: { gone: metres(0.9), whole: metres(2.2) },
   /** A place where the animal stands in the line of sight counts for less: by so much, until it is so far aside. */
   inTheWay: 0.5,
   clearAside: metres(0.4),
@@ -85,6 +87,8 @@ export const FOLLOW = {
    * out, to `thinnest` where it would hide `thinBy` of it or more, so that it never stands in the way of what the player looks at. */
   figure: { radius: metres(0.25), height: metres(1.75) },
   thinnest: 0.65,
+  /** Past guards it is thinned further, for seeing them counts for more. */
+  thinnestBefore: 0.3,
   thinBy: 0.4,
   /** That begins only as the camera comes in from this far, and is whole by `whole`: further off it hides no more of
    * what is ahead than on the usual line (2.86 m), where it stands below that as it always has. */
@@ -306,7 +310,7 @@ export function createFollowCamera(whole: Level): FollowCamera {
     if (!wanted.length) return 0;
     const way = lineTo(place, eye.yaw, eye.pitch);
     const [x, y, z] = [pivot[0] + way[0] * share, pivot[1] + way[1] * share, pivot[2] + way[2] * share];
-    const isDrawn = share * Math.hypot(...way) > FOLLOW.gone;
+    const isDrawn = share * Math.hypot(...way) > FOLLOW.weighs.gone;
     return wanted.reduce((sum, { point, counts }) => sum + (!isSeen(x, y, z, point) ? counts : isDrawn && isBehindFigure([x, y, z], point, eye, eye.y - EYE_HEIGHT, FOLLOW.earToEar) ? counts * FOLLOW.behindFigure : 0), 0);
   }
 
@@ -347,7 +351,7 @@ export function createFollowCamera(whole: Level): FollowCamera {
     // From where the animal would be drawn whole, it must stand aside of what is straight ahead.
     const length = Math.hypot(...way) * share;
     const aside = Math.abs(place.right) * share;
-    const inTheWay = length < FOLLOW.gone ? 0 : Math.max(0, 1 - aside / FOLLOW.clearAside) * Math.min(1, (length - FOLLOW.gone) / (FOLLOW.whole - FOLLOW.gone));
+    const inTheWay = length < FOLLOW.weighs.gone ? 0 : Math.max(0, 1 - aside / FOLLOW.clearAside) * Math.min(1, (length - FOLLOW.weighs.gone) / (FOLLOW.weighs.whole - FOLLOW.weighs.gone));
     return Math.min(room, FOLLOW.best) / FOLLOW.best + FOLLOW.sightCounts * sight - place.costs - FOLLOW.inTheWay * inTheWay - FOLLOW.hides * lostFrom(place, pivot, eye, share);
   }
 
@@ -541,7 +545,7 @@ export function createFollowCamera(whole: Level): FollowCamera {
       const closer = Math.min(1, Math.max(0, (FOLLOW.thinFrom - distance) / (FOLLOW.thinFrom - FOLLOW.whole)));
       // Going down a stair, or looking past a corner, something of the animal is always there, or there is nobody in the picture.
       const leastBody = Math.max(chosen === WELL ? Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.wellWhole - FOLLOW.tight))) : 0, FOLLOW.downhill.body * Math.min(1, downhill / 0.2), chosen && wanted.length ? FOLLOW.keepBody : 0) * Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.roomy - FOLLOW.tight)));
-      const clear = 1 - (1 - FOLLOW.thinnest) * inside * inside * (3 - 2 * inside) * closer * closer * (3 - 2 * closer);
+      const clear = 1 - (1 - (kept.length ? FOLLOW.thinnestBefore : FOLLOW.thinnest)) * inside * inside * (3 - 2 * inside) * closer * closer * (3 - 2 * closer);
       return {
         x, y, z, yaw: yaw - (swing ?? 0) * eyeShare, pitch: looking + (pitch - looking) * eyeShare, distance, isFirstPerson: eyeShare > 0.5,
         body: (1 - eyeShare) * Math.max(near * near * (3 - 2 * near) * clear, leastBody), place: chosen,
