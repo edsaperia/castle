@@ -6,7 +6,7 @@ import type { Point } from '../grid/grid';
 import { FLOOR, HALF_WALL, PARAPET } from './measures';
 import { pier, plainPier } from './halfWall';
 import type { MeshMaker, Place } from './meshData';
-import type { PlanCell } from './storeys';
+import type { PlanCell, Side } from './storeys';
 
 /** The side of a spiral stair's octagon that its doors are on, for the turn from this floor. */
 export function landingOf({ openings }: Pick<FloorPlan, 'openings'>, floor: number, { cell, centre }: PlanCell): number {
@@ -67,4 +67,17 @@ export function straightFlight(maker: MeshMaker, foot: Point, head: Point, width
     maker.face('Carved stone', [at(near, half, low), at(near, -half, low), at(near, -half, high), at(near, half, high)]);
     maker.face('Carved stone', [at(near, half, high), at(near, -half, high), at(far, -half, high), at(far, half, high)]);
   }
+}
+
+/** The height of the step of a spiral stair's turn from this floor that is before a side of its octagon, if a step is. */
+export function stepBefore(plan: FloorPlan, cell: PlanCell, floor: number, side: Side): number | undefined {
+  if (!plan.stairs.some(({ kind, bottom }) => kind === 'spiral' && bottom.floor === floor && bottom.cell === cell.id)) return undefined;
+  const { centre } = cell;
+  const angleOf = ([x, y]: Point) => Math.atan2(y - centre[1], x - centre[0]);
+  const at = angleOf([(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2]);
+  const off = (angle: number) => Math.abs(Math.atan2(Math.sin(angle - at), Math.cos(angle - at)));
+  const { steps } = spiralSteps(cell.cell.outline, centre, landingOf(plan, floor, cell));
+  const [nearest] = steps.map(({ top, outline: [, middle] }) => ({ top, by: off(angleOf(middle)) })).sort((a, b) => a.by - b.by);
+  // Before the landing's own wall there is no step.
+  return nearest.by < 0.2 ? nearest.top : undefined;
 }

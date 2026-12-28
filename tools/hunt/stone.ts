@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { ExtendedTriangle } from 'three-mesh-bvh';
 import type { DressedCastle } from '../../src/castle/dressCastle';
 import type { MeshData } from '../../src/castle/meshData';
-import { Sightlines } from '../../src/castle/sight';
+import { Sightlines, sightlinesOf } from '../../src/castle/sight';
 import type { FloorPlan } from '../../src/floorplan/floorPlan';
 import { facesOf, look } from '../../test/helpers/castleChecks';
 import type { Finding } from './finding';
@@ -18,7 +18,7 @@ const toDrawn = (x: number, y: number, z: number) => new THREE.Vector3(x, z, -y)
 export function lookFindings(castle: Built): Finding[] {
   const { tree } = facesOf(castle.dressed, true);
   const ray = new THREE.Ray();
-  const sightlines = new Sightlines(castle.dressed.storeys, castle.dressed.windows.filter(({ isOpen }) => isOpen));
+  const sightlines = sightlinesOf(castle.dressed);
   let last = { at: '', sight: sightlines.from(0, 0, 0) };
   const found: Finding[] = [];
   look(castle, ({ room, x, y, feet }, hit) => {
