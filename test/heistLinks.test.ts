@@ -1,6 +1,7 @@
 // The plan's parts linked (src/heist/links.ts): a door one of the crew opens so that another can come through it. In real
 // castles, the door is on both their ways, barred on the opener's side, gone through by nobody before the opener; and,
 // walked as the player walks, it lets the opener up to it while it is shut and stops the other until it is open.
+import { metIn } from '../src/heist/linksInPlay';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
 import { roomsWithHoles } from '../src/castle/mouseholes';
@@ -203,6 +204,18 @@ describe.each(EACH)('a key in a castle %s', (name) => {
       else expect(beat.who).toBe(hands[k - 1].who);
       if (k === hands.length - 1) expect(beat.route.path.at(-1)).toBe(linked.beats[locked.for].route.path[0]);
     }
+  });
+
+  it('has whoever it is brought to stand where they are met, wherever they were left', () => {
+    const { linked, key, locked } = of();
+    if (!key || !locked) return;
+    const { hands } = key;
+    const met = linked.beats.map((_, beat) => metIn(linked, [{ key, handed: 0 }], beat));
+    const last = hands.at(-1)!;
+    // Only in the beat that brings it to somebody else, and there where their own way begins.
+    expect(met[last.beat]).toEqual({ who: last.who, place: linked.beats[locked.for].route.path[0] });
+    expect(met.filter((one, beat) => one && !hands.some((hand) => hand.beat === beat))).toEqual([]);
+    expect(met[locked.for]).toBeUndefined();
   });
 
   it('opens a door on the way of the last of them, that nobody goes through before, and the walks to it avoid', () => {

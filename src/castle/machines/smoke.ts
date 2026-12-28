@@ -52,20 +52,26 @@ function puffPicture(): THREE.Texture {
   return map;
 }
 
+/** The corners of a puff, as shares of half its size: along the wall, and up its sheet. */
+const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const;
+
+/** All its puffs are one draw. */
 export function smoke({ id }: Part): DrawnPart {
-  const object = new THREE.Group();
   const material = new THREE.MeshStandardMaterial({ name: 'Smoke', color: 0x8d929c, emissive: 0x24272d, side: THREE.DoubleSide, map: (soft ??= puffPicture()), roughness: 1, transparent: true, depthWrite: false, vertexColors: true });
-  const puffs = Array.from({ length: COUNT }, () => {
-    const shape = new THREE.PlaneGeometry(1, 1);
-    // Turned a little down, for the fire under it to warm it.
-    for (let i = 0; i < 4; i++) shape.getAttribute('normal').setXYZ(i, 0, -0.5, 0.866);
-    const thick = new THREE.Float32BufferAttribute(new Array(16).fill(1), 4);
-    shape.setAttribute('color', thick);
-    const mesh = new THREE.Mesh(shape, material);
-    mesh.renderOrder = 6;
-    object.add(mesh);
-    return { mesh, thick };
-  });
+  const each = <T,>(make: (nth: number, corner: readonly [number, number]) => T[]): T[] => Array.from({ length: COUNT }, (_, nth) => CORNERS.flatMap((corner) => make(nth, corner))).flat();
+  const shape = new THREE.BufferGeometry();
+  const place = new THREE.Float32BufferAttribute(new Float32Array(COUNT * 12), 3);
+  const facing = new THREE.Float32BufferAttribute(new Float32Array(COUNT * 12), 3);
+  const thick = new THREE.Float32BufferAttribute(each(() => [1, 1, 1, 0]), 4);
+  shape.setAttribute('position', place).setAttribute('normal', facing).setAttribute('color', thick)
+    .setAttribute('uv', new THREE.Float32BufferAttribute(each((_, [a, b]) => [(a + 1) / 2, (b + 1) / 2]), 2))
+    .setIndex(Array.from({ length: COUNT }, (_, nth) => [0, 1, 2, 0, 2, 3].map((k) => nth * 4 + k)).flat());
+  const object = new THREE.Group();
+  const mesh = new THREE.Mesh(shape, material);
+  // It moves about more than its own box would be worked out for.
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  object.add(mesh);
   let [much, last] = [undefined as number | undefined, NaN];
   /** The fire burns all the time: how far it has gone is the time. */
   const timeOf = (run: MachineRun) => { const fire = fireOf(run, id); return fire ? run.movedOf(fire.id) : 0; };
@@ -81,15 +87,19 @@ export function smoke({ id }: Part): DrawnPart {
       much = much === undefined ? Number(isShut(run)) : isShut(run) ? Math.min(1, much + seconds / COMES) : Math.max(0, much - seconds / CLEARS);
       object.visible = much > 0;
       if (!object.visible) return;
-      puffs.forEach(({ mesh, thick }, nth) => {
+      for (let nth = 0; nth < COUNT; nth++) {
         const { along, up, out, size, leans, thick: own } = puffAt(nth, (time / LASTS + nth / COUNT) % 1);
-        // About the flue's own middle, which is up in the breast.
-        mesh.position.set(metres(along), metres(up - SPIT.flue.up), metres(out - SPIT.flue.out));
-        mesh.rotation.x = leans;
-        mesh.scale.setScalar(metres(size));
-        for (let i = 0; i < 4; i++) thick.setW(i, own * much!);
-        thick.needsUpdate = true;
-      });
+        const [cos, sin] = [Math.cos(leans), Math.sin(leans)];
+        CORNERS.forEach(([a, b], k) => {
+          const at = nth * 4 + k;
+          // About the flue's own middle, which is up in the breast.
+          place.setXYZ(at, metres(along + (a * size) / 2), metres(up - SPIT.flue.up + (b * size * cos) / 2), metres(out - SPIT.flue.out + (b * size * sin) / 2));
+          // Turned a little down, for the fire under it to warm it.
+          facing.setXYZ(at, 0, -0.5 * cos - 0.866 * sin, 0.866 * cos - 0.5 * sin);
+          thick.setW(at, own * much!);
+        });
+      }
+      place.needsUpdate = facing.needsUpdate = thick.needsUpdate = true;
     },
   };
 }
