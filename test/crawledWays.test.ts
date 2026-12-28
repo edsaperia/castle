@@ -28,11 +28,13 @@ const all = (placing: ReturnType<typeof placeOwnWays>): Plan => { for (;;) { con
 const askOf = (ownWays: number) => heistRecipe(settle({ ...castleNamed('goosemere')!.recipe, ownWays }, 1), 1).criticalRoute!;
 
 describe('the ask for ways of their own', () => {
-  it('has Mouse crawl on any way of hers, and is the same ask otherwise, with Fox’s ledges as in any', () => {
+  it('has Mouse crawl on any way of hers but the one to the cloister, where she has the water to turn, and is the same ask otherwise, with Fox’s ledges as in any', () => {
     const { stops, ways } = askOf(1);
     const isHers = ({ from }: { from: string }) => stops.find(({ id }) => id === from)!.who === 'mouse';
     expect(ways.filter(isHers).length).toBeGreaterThan(0);
-    for (const way of ways) if (isHers(way)) expect(way.kinds).toEqual(['crawled']);
+    const toWater = ({ to }: { to: string }) => stops.find(({ id }) => id === to)!.purpose === 'cloister';
+    expect(ways.filter((way) => isHers(way) && toWater(way))).toHaveLength(1);
+    for (const way of ways) if (isHers(way)) expect(way.kinds).toEqual(toWater(way) ? undefined : ['crawled']);
     expect({ ...askOf(1), ways: ways.map(({ kinds, ...way }) => (isHers(way) ? way : { ...way, ...(kinds && { kinds }) })) }).toEqual(askOf(0));
   });
 });
