@@ -49,6 +49,8 @@ export const MOUSE = { back: metres(1.9), left: 0, pace: metres(1.4), most: metr
 
 export const INTRO = 'And our mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
+/** Once it is whole, what is left: no longer the pieces (#382: the second fresh player found that still said as it was wound). */
+export const TASK_WHOLE = 'Wound at the pegs, and the bolt put in.';
 
 export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' | 'done';
 
@@ -194,13 +196,16 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number, c
     get says() {
       const now = waited < comesIn ? undefined : crossbowSaysNow(run, phase());
       const left = run.puzzle.pieces.length - run.homes;
-      return { task: TASK, left: left === 0 ? 'whole' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
+      return { task: phase() === 'pieces' ? TASK : TASK_WHOLE, left: left === 0 ? 'whole' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
     intro: INTRO,
     get button() { return phase() === 'winds' ? 'Wind' : 'Take'; },
     get isReady() { return phase() === 'winds'; },
-    meter: undefined,
-    meterName: '',
+    // How far it is wound, while it is wound and as the bolt goes in: a thing done, never red (#382: nothing showed how
+    // long to hold).
+    get meter() { const now = phase(); return now === 'winds' || now === 'bolt' ? wound : undefined; },
+    meterIs: 'done' as const,
+    meterName: 'Wound',
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
