@@ -148,8 +148,8 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
       const stop = askedOf(one);
       if (!one.given || stop.round !== round) continue;
       // Whoever has only just been sprung goes on from the jail; if they have not been, it is the other's after all.
-      // And if the castle had no place for the stop that was to be theirs, the first that it did have is: nobody is let out for nothing (#161).
-      const isLeftOut = frees && walkers.has(frees) && round > 1 && !played.some((own) => own.given && askedOf(own).playedBy === frees) && beats.every((beat) => beat.who !== frees);
+      // And if the castle had no place for the stop that was to be theirs, or no way to it, the first that it did have is: nobody is let out for nothing (#161).
+      const isLeftOut = frees && walkers.has(frees) && round > 1 && !played.some((own, i) => i >= played.indexOf(one) && own.given && askedOf(own).playedBy === frees) && beats.every((beat) => beat.who !== frees);
       const theirs = isLeftOut ? frees : stop.playedBy;
       const who = theirs && walkers.has(theirs) ? theirs : stop.who;
       const own = walkers.get(who);
