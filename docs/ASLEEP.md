@@ -10,7 +10,7 @@ Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense 
 - **Nothing burns there** (`createSnuffed`): no candle and no torch, not even once the castle's lights are all lit again, and a fire is banked to 30%.
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
 - **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow.
-- **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for one of the castle's own things (`HOARDS`, `loot.ts`) on its vanity: the reliquary or the silver hand bell. In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room.
+- **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for the moonstone earrings on its vanity (`loot.ts`). In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room.
 - Without a heist, the plan, the furniture and the windows are the same as in a castle where nobody sleeps.
 
 ## Waking them

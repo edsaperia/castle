@@ -10,6 +10,8 @@ import { createSnuffed } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
 import { readModel } from '../src/crew/storybook/readModel';
 import { createGaoler, GAOLER_TAKES, HOW_ASLEEP } from '../src/guards/gaoler';
+import type { HeistStop } from '../src/heist/ask';
+import { heistRecipe } from '../src/heist/writeAsk';
 import { HOUSE_NAMES } from '../src/houses';
 import { brushes, CURTAIN, SLEEPER, stirCurtains } from '../src/heist/lightSleeper';
 import { metres } from '../src/scale';
@@ -154,4 +156,16 @@ describe('without a heist, a castle asleep by day', () => {
     });
     expect(curtainsInTheSun(awake.dressed)).toEqual([]);
   });
+});
+
+it('the moonstone earrings are what lies by the bedside in Belfry Crag, in every heist that is sent there', () => {
+  const { recipe } = CASTLES.find(({ id }) => id === 'belfry-crag')!;
+  for (let seed = 1; seed <= 40; seed++) {
+    const stops = heistRecipe(settle(recipe, seed), seed).criticalRoute!.stops as readonly HeistStop[];
+    const bedside = stops.filter(({ purpose }) => purpose === 'best bedchamber');
+    expect(bedside.map(({ thing, round }) => [thing, round]), `seed ${seed}`).toEqual([['Moonstone earrings', 2]]);
+    // And nothing twice.
+    const things = stops.flatMap(({ thing }) => thing ?? []);
+    expect(new Set(things).size).toBe(things.length);
+  }
 });
