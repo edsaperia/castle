@@ -236,6 +236,7 @@ const scenes = createScenes({
     startWalk({ ...placePlayer(x, y, z, yaw), standing: true });
   },
   prop: (kind, at) => escapeProps.show(kind, at),
+  strikes: () => { if (castle) machinesInPlay(castle.dressed).find(({ machine }) => machine.name === 'clock')?.ring(CLOCK_BELLS.hour); },
   guard: (body) => { if (castle) setGuardsInPlay(body && { dressed: castle.dressed, bodies: () => [body], lightOf: () => 1 }); },
   stops() {
     heistMusic.stopDead();
