@@ -35,9 +35,9 @@ export function wholePlan(dressed: DressedCastle, level: Level, graph: NavGraph)
   const told = withWayIn(walked, flight);
   const names = nameRooms(dressed);
   // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-  const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed), { dressed, level });
+  const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed, level), wayInWindow(flight, dressed), { dressed, level });
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
-  const lifted = withAllFour(withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight), guide, level), dressed, graph), guide, dressed, level, clearOf(dressed));
+  const lifted = withAllFour(withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight), guide, level), dressed, graph), guide, dressed, level, clearOf(dressed, level));
   const plan = withoutEmpty(withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
   return { plan, names, dropped, unkept };
 }

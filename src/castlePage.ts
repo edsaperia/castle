@@ -93,6 +93,7 @@ import narratorsFirst from './narrator/recordings.pack?url';
 import narratorsRest from './narrator/seldom.pack?url';
 import { geeseInPlay } from './castle/geese';
 import { toHear } from './castle/toHear';
+import { carryKeys, type Holder } from './heist/carriedKeys';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
 import { carriersIn, moveCarriers } from './castle/machines/lift';
@@ -992,11 +993,13 @@ function walkAndDraw(now: number) {
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;
+    const isKeyInPaws = heistPlay.keys.some(({ toBelt }) => toBelt !== undefined);
     // Said once they are on the wall: said in the air, where it is not seen, it would have faded by then.
     atRest.look();
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '', settings.view === 'third' && !isInMinigame ? follow?.looksAside : 0);
-    const took = heistPlay.taken.length > hadTaken;
-    if (took) narrator.own(fox.animal.name as CrewName, 'taken');
+    const tookThing = heistPlay.taken.length > hadTaken;
+    const took = tookThing || (!isKeyInPaws && heistPlay.keys.some(({ toBelt }) => toBelt !== undefined));
+    if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
     castle?.strongroom?.tick(seconds, walk.player);
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
@@ -1076,6 +1079,13 @@ function walkAndDraw(now: number) {
     zoom += ((acts.doing.aim ? AIM_ZOOM : 1) - zoom) * (1 - Math.exp(-10 * seconds));
     // While the fox is on the wall, its place inside is empty, and the others are where the flight passes them.
     drawOthers(shown, isClimbing, scenes.isPlaying || inCut || isClimbing || eye ? undefined : seen);
+    // The key that somebody has, in their paws or at their belt; and none before the camera of one who is thinned out for it.
+    carryKeys(heistPlay.keys, heistPlay.keysHeld, (who): Holder | undefined => {
+      const isPlayed = who === fox.animal.name;
+      const other = waiting.get(who);
+      const own = isPlayed ? (fox.object.visible && body > 0.5 ? { figure: fox, motion: motion! } : undefined) : other?.figure.object.visible && (other.drawn ?? 1) > 0.5 ? other : undefined;
+      return own && { paws: () => own.figure.pawsAt(), belt: () => own.figure.beltAt(), yaw: own.motion.facing };
+    });
     // A cut to another of the crew: the picture copied in the very picture it is drawn in, then the transition over the next.
     const cut = heistPlay.cut;
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
