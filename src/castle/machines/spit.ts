@@ -54,8 +54,8 @@ export function greatSpit({ kitchen, hall, hearth, waiter: lift, storey, isShut 
   const parts: Part[] = [
     part('kitchen fire', 'fire', at(0, 0.4, 0.5), 1, {}),
     part('flue', 'flue', at(0, 2.1, 0.5), 0.8, { needs: ['heat'], by: ['kitchen fire'], after: AFTER.flue, ...(isShut && { fault: 'shut' }) }),
-    // Over to one side while the flue is open.
-    part('lever', 'lever', at(lever.along, lever.up, front), lever.long, { needs: ['smoke'], by: ['flue'], rate: 2.5, ends: true, back: 2.5 }),
+    // It stays over, once it is thrown.
+    part('lever', 'lever', at(lever.along, lever.up, front), lever.long, { needs: ['smoke'], by: ['flue'], rate: 2.5, ends: true }),
     part('fan', 'cog', at(fan.along, fan.up, front), fan.radius, { what: 'fan', needs: ['smoke'], by: ['flue'], after: AFTER.fan, rate: PACE.fan * hand }),
   ];
   // Each wheel on the last's edge, its teeth in the other's gaps.

@@ -1,7 +1,12 @@
 // Where one who goes along a level way (`way.ts`) is seen from: behind them, from where they, from top to toe, and what comes
 // next are in sight, and no wall or open door is between. In the drawing's coordinates; along the way in metres.
+import { castIn } from '../play/bolts';
+import { roomBehind } from './cameras';
 import type { Level } from '../player/level';
+import type { View } from '../player/walk';
 import { metres } from '../scale';
+import { turnTo } from '../sums';
+import { bowSeat } from './bowSeat';
 import { along, type LevelWay } from './way';
 
 interface Place { readonly x: number; readonly y: number; readonly z: number }
@@ -14,8 +19,7 @@ export function createSeats(way: LevelWay, level: Pick<Level, 'cast'>, next: (s:
   const place = (at: number, y: number): Place => { const { x, z } = along(way, Math.min(way.length, at)); return { x, y: way.floor + metres(y), z }; };
   /** A place a little way off another, as far as there is no stone. */
   function off(from: Place, dx: number, dz: number, far: number): Place {
-    const hit = level.cast?.(from.x, from.y, from.z, dx, 0, dz, far + OFF_STONE);
-    const free = Math.max(0, Math.min(far, (hit?.distance ?? Infinity) - OFF_STONE));
+    const free = roomBehind(castIn(level), from, { x: dx, y: 0, z: dz }, far, OFF_STONE);
     return { x: from.x + dx * free, y: from.y, z: from.z + dz * free };
   }
   function sees(from: Place, to: Place) {
@@ -50,5 +54,34 @@ export function createSeats(way: LevelWay, level: Pick<Level, 'cast'>, next: (s:
     const k = Math.max(0, Math.floor(s / EACH));
     const [a, b, part] = [seat(k), seat(k + 1), Math.min(1, Math.max(0, s / EACH - k))];
     return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part, z: a.z + (b.z - a.z) * part };
+  };
+}
+
+/**
+ * The eye that chases one along a way (the echo's and the swing's): it goes towards the seat for where they are, and once
+ * they are down to bow, to the seat it is seen from, by a cut where stone is between.
+ */
+export function createChase(level: Pick<Level, 'cast'>, ends: Place) {
+  let eye: View | undefined;
+  let box: (Place & { readonly isCut: boolean }) | undefined;
+  return {
+    /** Where it is now, once it has been anywhere. */
+    get eye(): View | undefined { return eye; },
+    /** Where the eye is to be now: towards `seat()`, so fast, or towards the bow's seat once `isDown`. */
+    from(seconds: number, isDown: boolean, seat: () => Place, follows: number): Place {
+      if (isDown && eye && !box) {
+        box = bowSeat(level, ends, eye);
+        // With stone on the way there, it is a cut.
+        if (box.isCut) eye = { ...eye, x: box.x, y: box.y, z: box.z, yaw: Math.atan2(box.x - ends.x, box.z - ends.z) };
+      }
+      const at = box ?? seat();
+      const smooth = 1 - Math.exp(-follows * seconds);
+      return eye ? { x: eye.x + (at.x - eye.x) * smooth, y: eye.y + (at.y - eye.y) * smooth, z: eye.z + (at.z - eye.z) * smooth } : at;
+    },
+    /** The eye there, turned towards where it would look, quickly but not at once. */
+    turn(seconds: number, from: Place, yaw: number, pitch: number): View {
+      const turns = 1 - Math.exp(-8 * seconds);
+      return (eye = eye ? { ...from, yaw: eye.yaw + turnTo(eye.yaw, yaw) * turns, pitch: eye.pitch + (pitch - eye.pitch) * turns } : { ...from, yaw, pitch });
+    },
   };
 }

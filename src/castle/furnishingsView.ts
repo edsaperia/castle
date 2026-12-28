@@ -103,15 +103,16 @@ export interface FurnishingsView {
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
+const NONE_AWAY: ReadonlySet<number> = new Set();
 
 const isSame = <T>(some: readonly T[], others: readonly T[]) => some.length === others.length && some.every((one, i) => one === others[i]);
 
-export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore, snuffed?: Snuffed): FurnishingsView {
+export function createFurnishingsView({ models, pieces }: Furnishings, light: Uint8Array, roomNumbers: DressedCastle['roomNumbers'], store: ModelStore, snuffed?: Snuffed, takenDown: () => ReadonlySet<number> = () => NONE_AWAY): FurnishingsView {
   const object = new THREE.Group();
   object.name = 'Furnishings';
   // What can be knocked over is drawn by whoever does the falling.
   const placed = pieces.flatMap(({ at: [x, y, z], facing, room, model, isLoose }, i) => (isLoose ? [] : [{
-    room, model, place: new THREE.Vector3(x, z, -y),
+    i, room, model, place: new THREE.Vector3(x, z, -y),
     matrix: new THREE.Matrix4().makeRotationAxis(UP, facing + Math.PI / 2).setPosition(x, z, -y),
     light: [((roomNumbers.get(room) ?? 0) & 255) / 255, ((roomNumbers.get(room) ?? 0) >> 8) / 255, light[i * 4 + 2] / 255, light[i * 4 + 3] / 255] satisfies CornerLight,
   }]));
@@ -153,7 +154,8 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
   return {
     object,
     showFor(rooms, { x, y, z }, sees = () => true) {
-      const all = [...rooms].flatMap((room) => byRoom.get(room) ?? []);
+      const away = takenDown();
+      const all = [...rooms].flatMap((room) => byRoom.get(room) ?? []).filter(({ i }) => !away.has(i));
       const seen = all.filter((piece) => sees(piece.room, balls.get(piece)!));
       const isSeen = new Set(seen);
       const eye = new THREE.Vector3(x, y, z);
