@@ -64,5 +64,5 @@ export function laden(game: NonNullable<Beat['game']>, held: readonly ThingKind[
   const loot = [...held].sort((a, b) => worth([b]) - worth([a])).slice(0, LOOT).reverse();
   return { ...game, laid: { ...(game.laid as LaidTray), loot } };
 }
-/** What of it has fallen off. The crown she holds on to. */
+/** What of it has fallen off. The great prize she holds on to. */
 export const fallen = ({ laid }: NonNullable<Beat['game']>, count: number): readonly ThingKind[] => (((laid as LaidTray).loot ?? []) as readonly ThingKind[]).slice(0, count);

@@ -3,6 +3,7 @@
 // is next (Ed, 2026-12-27: "they should be a bit more cinematic, and they give the player a chance to breathe and
 // reorient"; "The scene cuts could go via the blueprint, which is kind of a progress bar?"). The heist's clock stands still
 // meanwhile. The page asks it each picture where the camera is, where the player is, and what the paws do.
+import { isWorn } from '../../play/carry';
 import type { Blueprint } from '../../castle/blueprint';
 import type { Doing } from '../../crew/acts';
 import { mixLimb } from '../../crew/acts';
@@ -415,7 +416,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     const { up, away } = holding;
     if (t < TAKING.lifts[0]) return carry({ ...thing.at, turn: thing.turn ?? 0, size: 1 });
     // The crown goes on the head, and stays there.
-    if (thing.kind === 'Crown' && t > TAKING.lifts[1]) {
+    if (isWorn(thing.kind) && t > TAKING.lifts[1]) {
       const [paws, head] = [page.paws(), page.head()];
       const on = ease(within(TAKING.crowns, t));
       const way = { x: -Math.sin(facing) * metres(0.06), z: -Math.cos(facing) * metres(0.06) };
@@ -445,7 +446,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     page.prop(escape.prop, prop);
     const own = shots[timeline.pieces[index].which].load;
     if (!own) return;
-    if (own.kind === 'Crown') own.carried = { ...page.head(), size: WORN };
+    if (isWorn(own.kind)) own.carried = { ...page.head(), size: WORN };
     else if (load === 'paws') {
       const paws = page.paws();
       const far = AHEAD[escape.who];
@@ -562,7 +563,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       [change, time, isGoneOn, isToAnswer, followsAnswer] = [next, 0, false, next.asks !== undefined, isAfterAnswer && next.isSeen === true && !next.progress.caught?.isNew];
       telling = createTelling(next.isOffer ?? false, toldIn(next.progress), followsAnswer, rubsFor(next.progress));
       const table = next.thing ? (next.thing.at.y - player.y) / metres(1) : 0;
-      own = next.thing && next.thing.kind !== 'Crown' && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
+      own = next.thing && !isWorn(next.thing.kind) && table >= TABLES[0] && table <= TABLES[1] && page.can('take') && page.can('put away') ? { table } : undefined;
       shots = shotsOf(next);
       timeline = timed(next);
       start = { player, facing: faced };

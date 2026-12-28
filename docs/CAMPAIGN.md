@@ -35,7 +35,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 - **Where they stand** on the map is by their order, in `SPOTS` (`drawMap.ts`), and each has a drawing of its own, by its id: `castlePictures.ts`, with the small thing to find by it (Mousehold's haystack is a wedge of cheese), and `tavernPictures.ts`. The castles are castles and nothing but, each plainly larger than the last (Ed, 2026-12-27: "They should just look like progressively larger castles"), and the crest says whose each is, its stone has a tint of its own (`STONES`, by its roofs' `ROOFS`), and the eye goes to its one grand feature (#213); how wide and high each may be is `wideOf` and `tall`. Both are made from `shapes.ts`, with the map's pen (`pen.ts`, strokes with a nib's thick and thin). They follow the recipes by eye, not by rule, so a castle that is made larger or moved to other land wants its drawing looked at. A new castle needs a drawing of each: `test/mapPictures.test.ts` says so. The road finds its own way from one tavern to the next (`roadPoints`), and the woods keep clear of all of it. The land itself (mountains, woods, coast, river, names, milestones, the rumours) is `land.ts`; what is in it belongs to the castle nearest, and comes with it.
 - **The sheet** is a picture, `parchment.webp`, made by `art/map/parchment.py`, and the lettering is IM Fell English (`fell-italic.woff2`, cut down to plain English letters, figures and stops, so an accented name needs it made again; its licence, `fell-licence.txt`, is beside it). Both are kept offline with the rest of the site.
 - **All but Foxhall ask for `climbingTower`**, a tower outside their wall for the fox to climb, to an open window ([FLOORPLAN.md](FLOORPLAN.md#the-climbing-tower-climbingtowerts)). Foxhall has such a window by itself; with two rings of walls no tower has a place.
-- **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
+- **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take, and for a `hoard` by its own id: its own loot ([HEIST.md](HEIST.md)).
 
 ## Winning, and stars
 
@@ -45,10 +45,10 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 |---|---|
 | not won | the plan was blown, somebody was left behind, or the friend locked up there is not free (`story.freed`) |
 | ★ won | everybody is home, however early they left, even with nothing |
-| ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the crown aside; or the crown |
-| ★★★ | the crown, and three quarters of the rest |
+| ★★ | something from deeper than the first round, and in all a quarter of the loot by worth, the great prize aside; or the great prize |
+| ★★★ | the great prize, and three quarters of the rest |
 
-The crown is counted by itself, for it is worth more than all the rest.
+The great prize (at Foxhall the crown, and in each other castle one of its own) is counted by itself, for it is worth more than all the rest.
 
 ## What is kept
 

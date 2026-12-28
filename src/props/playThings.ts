@@ -2,7 +2,7 @@
 // things that can be carried. Each is one shape with its colours in its corners, so that it is drawn at once.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { ThingKind } from '../play/carry';
+import { STANDS_IN, type ThingKind } from '../play/carry';
 import { metres } from '../scale';
 import { box, post, turned } from './parts';
 
@@ -95,6 +95,8 @@ const jewels = (radius: number, y: number, count: number, colour: number) =>
 
 /** A thing standing with its foot's middle at the origin. The crown is the castle's own (src/props/crown.ts). */
 export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeometry {
+  const other = STANDS_IN[kind];
+  if (other) return thingShape(other.as).scale(other.size, other.size, other.size);
   switch (kind) {
     case 'Goblet':
       return lathe([[0, 0], [0.04, 0], [0.038, 0.008], [0.008, 0.02], [0.007, 0.08], [0.012, 0.09], [0.038, 0.12], [0.045, 0.17], [0.04, 0.17], [0.034, 0.125], [0, 0.11]], GOLD);
@@ -182,6 +184,8 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         lathe([[0, 0], [0.018, 0], [0.016, 0.008], [0.007, 0.018], [0.006, 0.032], [0, 0.032]], IVORY),
         tinted(new THREE.SphereGeometry(metres(0.011), 8, 6).translate(0, metres(0.042), 0), IVORY),
       ]);
+    default:
+      throw new Error(`${kind} has no shape of its own yet, and nothing to stand in for it`);
   }
 }
 

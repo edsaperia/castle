@@ -6,10 +6,10 @@
 import type { NavGraph } from '../guards/navigation';
 import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
-import { CROWNED, NAMES } from './crewNames';
+import { NAMES, wonWords } from './crewNames';
 import { thingName } from './beats/pickUp';
 import { linesAlong, sideWords, type Guide } from './guide';
-import { LOOT } from './loot';
+import { LOOT, prizeAmong } from './loot';
 import { HEIST } from './measures';
 import { routeTo } from './route';
 import { WHY_NOT } from './scenes/wentWrong';
@@ -150,11 +150,14 @@ function roomBefore(graph: NavGraph, path: readonly number[]): string | undefine
   return undefined;
 }
 
+/** Of the great prize, once it is out with them. */
+export const won = (out: readonly ThingKind[]): string => wonWords(thingName(prizeAmong(out) ?? 'Crown'));
+
 /** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
 export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
   if (isBlown) return WHY_NOT;
   if (friend && roundsDone < rounds) return `Out after round ${roundsDone} of ${rounds}, with ${NAMES[friend]}.`;
-  if (roundsDone >= rounds) return CROWNED;
+  if (roundsDone >= rounds) return won(out);
   return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
 }
 
@@ -163,7 +166,7 @@ export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[
   if (isBlown) return WHY_NOT;
   const things = out.length ? `${listed(out)}, worth ${worth(out)} coins` : '';
   const away = `away with ${friend ? `${NAMES[friend]}${things && `, and ${things}`}` : things || 'nothing'}`;
-  const how = roundsDone >= rounds ? `${CROWNED} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
+  const how = roundsDone >= rounds ? `${won(out)} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
   return `${how}.${behind}`;
 }
@@ -198,8 +201,8 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
 /** Who lets the plan's friend out. */
 export const springerOf = ({ beats, friend: own }: Pick<Plan, 'beats' | 'friend'>): CrewName | undefined => beats.find(({ friend }) => friend && friend.who === own)?.who;
 
-/** Which end a heist came to: the crown taken, left early at an offer, or blown and scrambled out of. */
-export type EndKind = 'crown' | 'left early' | 'blown';
+/** Which end a heist came to: the great prize taken, left early at an offer, or blown and scrambled out of. */
+export type EndKind = 'prize' | 'left early' | 'blown';
 
 /** How one of the crew got out, for the escapes (src/heist/scenes/): by which way, from which room, with what. */
 export interface Escape {
@@ -216,7 +219,7 @@ export interface HeistEnd { readonly kind: EndKind; readonly escapes: readonly E
 
 /**
  * The end, as data: which end it was, and each of the crew's escape. `done` is how many beats were done, `taken` what was
- * picked up, `round` the last round played (the plan's last, for the crown), `blownOn` the beat it was blown on.
+ * picked up, `round` the last round played (the plan's last, for the great prize), `blownOn` the beat it was blown on.
  */
 export function endOf(plan: Plan, done: number, taken: readonly ThingKind[], kind: EndKind, round: number, blownOn?: number): HeistEnd {
   const escapes = crewAfter(plan, done, blownOn).flatMap((who): Escape[] => {

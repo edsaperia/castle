@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isGreatPrize } from '../src/play/carry';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstHeistPlan, firstPlan } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -44,11 +45,11 @@ describe('a small castle', () => {
       while (!clearJoins(graph, level)(1000));
     });
 
-    it('has a plan of two rounds that can be walked, with the crown at its end', () => {
+    it('has a plan of two rounds that can be walked, with the great prize at its end', () => {
       const { plan } = planFromAnswer(dressed, graph, level)!;
       expect(plan.crew).toEqual(['fox']);
       expect([...new Set(plan.beats.map(({ round }) => round))]).toEqual([1, 2]);
-      expect(plan.beats.at(-1)!.item?.kind).toBe('Crown');
+      expect(plan.beats.at(-1)!.item!.kind).toSatisfy(isGreatPrize);
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });
   });

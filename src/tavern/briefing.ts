@@ -2,13 +2,13 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { CREW_NAMES, type CrewName } from '../heist/ask';
-import { CROWNED, NAMES } from '../heist/crewNames';
+import { NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
 import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
-import { LOOT } from '../heist/loot';
+import { LOOT, prizeOf } from '../heist/loot';
 import type { HeistPlay } from '../heist/play';
-import { worth } from '../heist/rounds';
+import { won, worth } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
@@ -32,10 +32,13 @@ const STANDS: Readonly<Record<FloorPlan['recipe']['siteKind'], string>> = {
   valley: 'down in its valley', crag: 'up on its crag', coast: 'on the edge of the sea', river: 'with a river running through it', gorge: 'astride its gorge',
 };
 
+/** The great prize, as it is spoken of: "its crown", which every castle is thought to have, or "the Golden Egg", which none other has. */
+const prizeWords = (recipe: FloorPlan['recipe'], seed: number) => { const kind = prizeOf({ recipe, seed }); return `${kind === 'Crown' ? 'its' : 'the'} ${LOOT[kind]!.name}`; };
+
 /** What can be said as soon as there is a floor plan: the castle, and what is wanted from it. */
-export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
+export function theCastle({ recipe, seed }: Pick<FloorPlan, 'recipe' | 'seed'>): Line[] {
   return [
-    { words: `Tonight, this castle, ${STANDS[recipe.siteKind]}. Its crown is in the room at the top. By morning it is to be on this table.` },
+    { words: `Tonight, this castle, ${STANDS[recipe.siteKind]}. ${capital(prizeWords(recipe, seed))} is in the room at the top. By morning it is to be on this table.` },
   ];
 }
 
@@ -109,7 +112,7 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   };
   return {
     ...told,
-    words: told?.words ?? (clock.state === 'done' ? `${CROWNED} ${capital(late)}.` : `The plan is blown: ${late}.`),
+    words: told?.words ?? (clock.state === 'done' ? `${won(plan.beats.flatMap(({ item }) => item?.kind ?? []))} ${capital(late)}.` : `The plan is blown: ${late}.`),
     beats: plan.beats.map(({ where, target }, i) => {
       const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };

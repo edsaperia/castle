@@ -5,6 +5,7 @@ import { DEFAULT_RECIPE, hasClock, readRecipe, type Captive, type GrandFeature, 
 import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
+import { dealLoot } from './loot';
 import { ROUNDS } from './measures';
 import { withOwnWays } from './ways';
 
@@ -24,7 +25,7 @@ const LEVELS: readonly Height[] = ['ground', 'low', 'high', 'top'];
 const ONLY_ON: Partial<Record<StopPurpose, readonly Height[]>> = {
   kitchen: ['ground'], stables: ['ground'], mill: ['ground'], 'bath room': ['low', 'high'], 'best bedchamber': ['low', 'high'],
 };
-/** What can be picked up in a room, as places.ts finds it there. */
+/** The sort of thing that can be picked up in a room, as places.ts finds it there. What it is, is the castle's own (`dealLoot` in loot.ts), and so is the great prize that the crown stands for here. */
 const THINGS: Partial<Record<StopPurpose, ThingKind>> = {
   kitchen: 'Silver ewer', 'great hall': 'Salt cellar',
   chapel: 'Reliquary', library: 'Jewelled book', 'games room': 'Golden king',
@@ -217,7 +218,7 @@ const ASKED_NOTHING: Asked = {
 
 /**
  * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
- * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
+ * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the great prize is the last beat.
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
 export function writeAsk(seed: number, asked: HeistAsked = {}): HeistAsk {
@@ -494,6 +495,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
   });
-  const seen = recipe.overlooks ? withLookout(ask) : ask;
+  const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
+  const seen = recipe.overlooks ? withLookout(dealt) : dealt;
   return { ...made, criticalRoute: recipe.ownWays ? withOwnWays(seen) : seen };
 }

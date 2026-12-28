@@ -202,6 +202,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **rough** (of a minigame): new, and being tried in heists: every heist has one where its castle can, and it can be left. **try**: `?try=<name>` in the address, a heist begun at the beat that has it.
 - **clock** (a castle's): the machine in a bell tower that tells the hour outside. **strike**: what its bells do at a quarter or an hour. **face** / **hands**: where it tells the hour.
 - **machine** / **part**: something in a castle that works, such as its clock / one piece of it, which drives the next. **fault**: why a part does not go: missing, broken, jammed or shut.
+- **great prize**: what a castle's heist is about, on the stand in its top room: Foxhall's is the crown, the only one in the game. **hoard**: whose loot a castle has, one of the seven castles' or things drawn from all of them (**mixed**).
 - **minigame**: a short piece of play that a heist's plan can place as a beat. **round**: how far into the heist it is, 1 to 5, and so how hard. **par**: the seconds it is meant to take.
 - **weak wall** / **walled up**: a wall between two rooms that Dog could break, where going round is long / the one of them in a heist's castle that is a doorway shut with loose stones until she does.
 - **sign**: a small shield of one plain colour by a way out, which a heist's words can name; wrong ways out have them too.

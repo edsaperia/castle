@@ -80,11 +80,12 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the 
     expect(near).toEqual([]);
   });
 
-  it('is still told from any other room, by its desk, with the astrolabe on it at the far end from the door', () => {
+  it('is still told from any other room, by its desk, with something on it at the far end from the door', () => {
     const { room, by } = place();
     const beat = plan.beats[by[1].beat];
     expect(nameRooms(dressed).get(room)!.landmark).toBe('the desk');
-    expect(beat.item?.kind).toBe('Astrolabe');
+    const asked = dressed.storeys.plan.critical!.stops.map((stop) => stop.asked as HeistStop).find(({ sort }) => sort === 'Astrolabe')!;
+    expect(beat.item?.kind).toBe(asked.thing);
     // It is not where she comes in: she walks on over the room to get to it.
     expect(new Set(beat.route.path.flatMap((node) => (graph.room[node] === room ? [graph.cell[node]] : []))).size).toBeGreaterThanOrEqual(2);
   });

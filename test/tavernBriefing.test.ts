@@ -8,7 +8,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { DEFAULT_RECIPE } from '../src/recipe/recipe';
+import { DEFAULT_RECIPE, type Hoard } from '../src/recipe/recipe';
 import { CLOCK_LINE, itsMachines, outcomeOf, theCastle, whoDoesWhat } from '../src/tavern/briefing';
 
 const room = (id: string, name: string, isOnly = true) => ({ room: id, name, isOnly, short: name, isOnlyShort: isOnly }) as NamedRoom;
@@ -21,10 +21,10 @@ const PLAN = {
 } as unknown as Plan;
 
 describe('the briefing', () => {
-  it('begins with the castle and the crown, from the floor plan alone', () => {
-    expect(theCastle({ recipe: { ...DEFAULT_RECIPE, siteKind: 'crag', floors: 5, curtainWall: 'concentric' } }).map(({ words }) => words)).toEqual([
-      'Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning it is to be on this table.',
-    ]);
+  it('begins with the castle and its great prize, from the floor plan alone', () => {
+    const said = (hoard: Hoard) => theCastle({ seed: 1, recipe: { ...DEFAULT_RECIPE, siteKind: 'crag', floors: 5, curtainWall: 'concentric', hoard } }).map(({ words }) => words);
+    expect(said('foxhall')).toEqual(['Tonight, this castle, up on its crag. Its crown is in the room at the top. By morning it is to be on this table.']);
+    expect(said('goosemere')).toEqual(['Tonight, this castle, up on its crag. The Golden Egg is in the room at the top. By morning it is to be on this table.']);
   });
 
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
@@ -107,10 +107,10 @@ describe('how it went', () => {
 
   it('after leaving or a scramble, says what came of it in a few words, what was carried out with its worth, and what each did', () => {
     // A salt cellar (15) and a reliquary (35): 50 in all. 45 of 50 and 70 of 60: 5 s behind.
-    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary, worth 50 coins.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['Fox took the reliquary.'] };
+    const story = { ending: 'Out after round 2 of 3, away with the golden salt cellar and the reliquary, worth 80 coins.', headline: 'Out after round 2 of 3.', left: 42.3, carried: ['Salt cellar', 'Reliquary'] as const, deeds: ['Fox took the reliquary.'] };
     const { words, haul, deeds } = outcomeOf(PLAN, { state: 'done', beat: 2, elapsed: 0, took: [45, 70] }, NAMES, story);
     expect(words).toBe('Out after round 2 of 3. 0:43 to spare.');
-    expect(haul).toEqual({ things: [{ name: 'Golden salt cellar', worth: 15 }, { name: 'Reliquary', worth: 35 }], worth: 50 });
+    expect(haul).toEqual({ things: [{ name: 'Golden salt cellar', worth: 45 }, { name: 'Reliquary', worth: 35 }], worth: 80 });
     expect(deeds).toEqual(['Fox took the reliquary.']);
   });
 

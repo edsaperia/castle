@@ -4,7 +4,7 @@ import type { CrewName } from '../heist/ask';
 import { LOOT } from '../heist/loot';
 import type { Plan } from '../heist/plan';
 import type { HeistEnd } from '../heist/rounds';
-import type { ThingKind } from '../play/carry';
+import { isGreatPrize, type ThingKind } from '../play/carry';
 
 export type Stars = 0 | 1 | 2 | 3;
 
@@ -25,7 +25,7 @@ export interface Verdict {
   readonly next?: string;
 }
 
-/** The shares of the loot, by its worth and the crown aside, that the second and the third star ask for. */
+/** The shares of the loot, by its worth and the great prize aside, that the second and the third star ask for. */
 export const SHARES = { second: 0.25, third: 0.75 } as const;
 
 const worthOf = (loot: SetOut['loot']) => loot.reduce((sum, { kind }) => sum + (LOOT[kind]?.worth ?? 0), 0);
@@ -33,7 +33,7 @@ const worthOf = (loot: SetOut['loot']) => loot.reduce((sum, { kind }) => sum + (
 /**
  * **Won**, and one star: everybody is home, however early they left (Ed, 2026-12-27: "Winning a castle is the lowest level of
  * not pushing your luck"). Nobody is while the plan is blown, or with one of them left behind. **Two**: deeper than the
- * first round, with the crown or a quarter of the rest. **Three**: the crown, and three quarters of the rest. `freed` is
+ * first round, with the great prize or a quarter of the rest. **Three**: the great prize, and three quarters of the rest. `freed` is
  * whether the friend who is locked up there was sprung, where the heist can tell: without them it is not won.
  */
 export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
@@ -42,10 +42,12 @@ export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, f
   if (freed === false) return { isWon: false, stars: 0, next: 'Your friend is still behind bars. Bring them home, and it is won.' };
   const out = new Set(escapes.flatMap(({ carrying }) => carrying));
   const carried = loot.filter((one) => out.has(one.kind));
-  const [all, own] = [loot, carried].map((some) => worthOf(some.filter((one) => one.kind !== 'Crown')));
-  if (out.has('Crown')) return own >= all * SHARES.third ? { isWon: true, stars: 3 } : { isWon: true, stars: 2, next: 'The crown and nearly all the rest: three stars.' };
+  const [all, own] = [loot, carried].map((some) => worthOf(some.filter((one) => !isGreatPrize(one.kind))));
+  const prize = loot.find((one) => isGreatPrize(one.kind));
+  const its = LOOT[prize?.kind ?? 'Crown']!.name;
+  if (prize && out.has(prize.kind)) return own >= all * SHARES.third ? { isWon: true, stars: 3 } : { isWon: true, stars: 2, next: `The ${its} and nearly all the rest: three stars.` };
   const isDeeper = carried.some(({ round }) => round > 1);
   return isDeeper && own >= all * SHARES.second
-    ? { isWon: true, stars: 2, next: 'With the crown and nearly all the rest: three stars.' }
+    ? { isWon: true, stars: 2, next: `With the ${its} and nearly all the rest: three stars.` }
     : { isWon: true, stars: 1, next: 'Go deeper, and bring more: two stars.' };
 }

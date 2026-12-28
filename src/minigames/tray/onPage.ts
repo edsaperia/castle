@@ -1,5 +1,6 @@
 // Dog's tray as the page plays it: the run on its course, turned into her body on the shield, a camera low behind
 // her on the way she came, and words.
+import { isGreatPrize } from '../../play/carry';
 import type { OpenCastle } from '../../castle/createCastle';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
@@ -105,7 +106,7 @@ export function riding(course: Course, film: Film, run: TrayRun, called?: readon
 
 /** A course found beforehand, on somebody's way. */
 export interface LaidTray { readonly course: Course; /** Where the camera is along it. */ readonly film: Filming; readonly round: Round; readonly seed: number; /** What of the heist's is on the shield, in the order it would fall. */ readonly loot?: readonly string[] }
-const begun = ({ course, film, round, seed, loot }: LaidTray) => riding(course, film.whole(), startTray(course, round, seed, loot?.length, loot?.at(-1) === 'Crown'), loot);
+const begun = ({ course, film, round, seed, loot }: LaidTray) => riding(course, film.whole(), startTray(course, round, seed, loot?.length, isGreatPrize(loot?.at(-1) ?? '')), loot);
 
 export const tray: Minigame = {
   name: 'tray',

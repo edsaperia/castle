@@ -92,23 +92,30 @@ describe('what a heist came to', () => {
 
   it('is not won with the plan blown, or somebody left behind, whatever was brought out', () => {
     expect(verdictOn(setOut, end('blown', ['Crown', 'Reliquary']))).toMatchObject({ isWon: false, stars: 0 });
-    const alone: HeistEnd = { kind: 'crown', escapes: end('crown', ['Crown']).escapes.slice(0, 1) };
+    const alone: HeistEnd = { kind: 'prize', escapes: end('prize', ['Crown']).escapes.slice(0, 1) };
     expect(verdictOn(setOut, alone)).toMatchObject({ isWon: false, stars: 0 });
   });
 
-  it('has two stars for going deeper and bringing a quarter, or the crown; three for the crown and most of the rest', () => {
-    // The rest is worth 150 in all.
+  it('has two stars for going deeper and bringing a quarter, or the great prize; three for that and most of the rest', () => {
+    // The rest is worth 387 in all: 42 and 45, 35 and 75, and 190.
     expect(stars(end('left early', ['Reliquary']))).toBe(1);
-    expect(stars(end('left early', ['Reliquary'], ['Silver ewer']))).toBe(2);
+    expect(stars(end('left early', ['Reliquary'], ['Silver ewer']))).toBe(1);
+    expect(stars(end('left early', ['Reliquary'], ['Silver ewer', 'Salt cellar']))).toBe(2);
     expect(stars(end('left early', ['Reliquary', 'Silver ewer'], ['Jewelled book', 'Salt cellar', 'Astrolabe']))).toBe(2);
-    expect(stars(end('crown', ['Crown']))).toBe(2);
-    expect(stars(end('crown', ['Crown', 'Reliquary'], ['Astrolabe']))).toBe(2);
-    expect(stars(end('crown', ['Crown', 'Reliquary'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
-    expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[5]] }, end('crown', ['Crown'])).stars).toBe(3);
+    expect(stars(end('prize', ['Crown']))).toBe(2);
+    expect(stars(end('prize', ['Crown', 'Reliquary'], ['Astrolabe']))).toBe(2);
+    expect(stars(end('prize', ['Crown', 'Reliquary'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
+    expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[5]] }, end('prize', ['Crown'])).stars).toBe(3);
+  });
+
+  it('calls the great prize by its name', () => {
+    const at = (prize: ThingKind) => verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[0], { kind: prize, round: 3 }] }, end('prize', [prize]));
+    expect(at('Crown')).toEqual({ isWon: true, stars: 2, next: 'The crown and nearly all the rest: three stars.' });
+    expect(at('Golden Egg')).toEqual({ isWon: true, stars: 2, next: 'The Golden Egg and nearly all the rest: three stars.' });
   });
 
   it('is not won with the friend still behind bars, where the heist can tell', () => {
-    const crown = end('crown', ['Crown']);
+    const crown = end('prize', ['Crown']);
     expect(verdictOn(setOut, crown, false)).toMatchObject({ isWon: false, stars: 0 });
     expect([true, undefined].map((freed) => verdictOn(setOut, crown, freed).isWon)).toEqual([true, true]);
   });

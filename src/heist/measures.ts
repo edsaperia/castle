@@ -12,7 +12,7 @@ export const HEIST = {
   /** With its walks to be short: one longer than this is two beats, with a room in its middle, of which neither half is more than such a share of it. 50 m. */
   longWalk: metres(36),
   half: 0.8,
-  /** How many beats a plan has, the crown's among them, if the castle has rooms enough. */
+  /** How many beats a plan has, the great prize's among them, if the castle has rooms enough. */
   beats: 6,
   /** A castle that has fewer of its heist's beats than this share is passed over for the next seed's, and so is one with no window to climb to, but only so many times. */
   leastGiven: 0.5,
@@ -33,7 +33,7 @@ export const HEIST = {
 
 /** One round of a heist: a few beats at one depth of the castle, after which the whole crew leaves or goes on (Ed, 2026-12-27). */
 export interface Round {
-  /** How many beats it has, at least and at most. The crown is the last beat of the last. */
+  /** How many beats it has, at least and at most. The great prize is the last beat of the last. */
   beats: readonly [least: number, most: number];
   /** How deep in the castle: how high up its rooms are. */
   height: Height;

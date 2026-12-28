@@ -63,7 +63,7 @@ import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
 import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, worth } from './rounds';
+import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, won, worth } from './rounds';
 import type { OfferView } from './hud';
 import { roundShut } from './walledUp';
 import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
@@ -75,13 +75,13 @@ import type { ToSay } from '../narrator/turns';
 import { forTheEye, guided, meanwhile, offered, READS } from './spoken';
 import { createSlips, TOO_LOUD } from './slips';
 import { backupWords, NOTHING_LOST, RUN, WHY_NOT } from './scenes/wentWrong';
-import type { ThingKind } from '../play/carry';
+import { isGreatPrize, type ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
 import { isAnother, onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
-import { CROWNED, NAMES } from './crewNames';
+import { NAMES } from './crewNames';
 import { towerOf } from './scenes/bellTower';
-import { awayWords, caughtWords, doneWords, homeWords, LATER, OVER_THE_WALL } from './scenes/words';
+import { awayWords, caughtWords, doneWords, homeWords, laterWords, OVER_THE_WALL } from './scenes/words';
 import type { Blueprint } from '../castle/blueprint';
 
 export interface HeistPlay {
@@ -139,8 +139,8 @@ export interface HeistPlay {
   readonly toSay: ToSay | undefined;
   /** Where the guide has the player, for the checks. */
   readonly guiding: Guiding | undefined;
-  /** For the browser checks: whether the castle's own crown is drawn on its stand. */
-  readonly isCrownOnStand: boolean | undefined;
+  /** For the browser checks: whether the castle's own great prize is drawn on its stand. */
+  readonly isPrizeOnStand: boolean | undefined;
   /** Where the player was at the last picture. */
   readonly player: Player | undefined;
   /** For the browser checks: where a player stands to end a beat; where there are keys to fetch first, by them until they are taken; and for a beat in which a link's key comes to somebody, where it is to be had next. */
@@ -212,8 +212,8 @@ const SLACK = Number(new URLSearchParams(globalThis.location?.search ?? '').get(
 
 /** Somebody behind bars sees so far, 12 m, and past their own door; and waves for so long, in every so many seconds. */
 const [SEES, THROUGH] = [6, 0.7];
-/** The crown is spoken of by whoever passes within so much of it, 5 m, before its time. */
-const CROWN_SEEN = 2.5;
+/** The great prize is spoken of by whoever passes within so much of it, 5 m, before its time. */
+const PRIZE_SEEN = 2.5;
 const WAVES = { for: 1.8, every: 4.6 } as const;
 
 /** What going deeper puts at stake, on its button. */
@@ -293,7 +293,7 @@ export interface HeistNow {
   game: { beat: number; isOver: boolean } | undefined;
   standing: Map<number, Standing>;
   shutNow: readonly ShutWay[];
-  hasSeenCrown: boolean;
+  hasSeenPrize: boolean;
   cameFrom: { who: CrewName; at: Spot } | undefined;
   isWarned: boolean;
   tolls: boolean;
@@ -432,8 +432,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The beats done whose minigame was never met, or was gone round. */
   const missed = new Set<number>();
   const slips = createSlips();
-  /** Whether the crown has been spoken of already, by one who only passed it; and where whoever is next stood until the offer was taken. */
-  heist.hasSeenCrown = false;
+  /** Whether the great prize has been spoken of already, by one who only passed it; and where whoever is next stood until the offer was taken. */
+  heist.hasSeenPrize = false;
   heist.cameFrom = undefined;
   /** Whoever is asleep at the dungeon's table, where he can be woken; and whether they have been told so. */
   const sleeper = createLightSleeper();
@@ -451,7 +451,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.taken = undefined;
   /** How much further the beat that was broken off is from the jail than from where they were caught. */
   heist.onward = 0;
-  /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
+  /** The cut waiting or playing; who has been met; after the great prize, the others still to be seen, and how long till the next. */
   heist.cut = undefined;
   /** The scene done, by its beat, and whether the next of the crew is played already. */
   heist.changing = undefined;
@@ -500,7 +500,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenCrown, heist.cameFrom, heist.isWarned] = [false, undefined, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned] = [false, undefined, false];
     sleeper.reset();
     scramble.stop();
     heist.tolls = false;
@@ -594,17 +594,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     }
   }
 
-  /** The crown, passed before its time: it is for last, and whoever passes it says so, once. */
-  function passTheCrown({ x, y, z }: Player) {
-    if (heist.hasSeenCrown || heist.leaving || !heist.playing || !heist.castle || heist.plan?.beats.slice(0, heist.clock.beat + 1).some(({ item }) => item?.kind === 'Crown')) return;
-    const crown = heist.things.find(({ kind, isTaken }) => kind === 'Crown' && !isTaken);
-    if (!crown || Math.abs(crown.at.y - y) > 1.5) return;
-    const [dx, dy, dz] = [crown.at.x - x, crown.at.y + 0.1 - (y + 0.7), crown.at.z - z];
+  /** The great prize, passed before its time: it is for last, and whoever passes it says so, once. */
+  function passThePrize({ x, y, z }: Player) {
+    if (heist.hasSeenPrize || heist.leaving || !heist.playing || !heist.castle || heist.plan?.beats.slice(0, heist.clock.beat + 1).some(({ item }) => item && isGreatPrize(item.kind))) return;
+    const prize = heist.things.find(({ kind, isTaken }) => isGreatPrize(kind) && !isTaken);
+    if (!prize || Math.abs(prize.at.y - y) > 1.5) return;
+    const [dx, dy, dz] = [prize.at.x - x, prize.at.y + 0.1 - (y + 0.7), prize.at.z - z];
     const far = Math.hypot(dx, dy, dz);
     // What it stands on may be in the way of its foot, but no wall.
-    if (far > CROWN_SEEN || heist.castle.level.cast?.(x, y + 0.7, z, dx / far, dy / far, dz / far, far - 0.3) !== undefined) return;
-    heist.hasSeenCrown = true;
-    speak(heist.playing, LATER);
+    if (far > PRIZE_SEEN || heist.castle.level.cast?.(x, y + 0.7, z, dx / far, dy / far, dz / far, far - 0.3) !== undefined) return;
+    heist.hasSeenPrize = true;
+    speak(heist.playing, laterWords(prize.kind));
   }
 
   /** By the gaoler's table: whoever runs there rouses him, and whoever he sees then is had up, for so many seconds. */
@@ -1269,7 +1269,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get toSay() { return heist.toSay; },
     get guiding() { return heist.guiding; },
     get player() { return heist.seen; },
-    get isCrownOnStand() { return playStage.crownOnStand?.visible; },
+    get isPrizeOnStand() { return playStage.prizeOnStand?.visible; },
     get cut() { return heist.cut; },
     get isCutting() { return heist.cut !== undefined || (heist.changing !== undefined && !heist.changing.end?.isOver); },
     get isChanging() { return heist.changing !== undefined; },
@@ -1310,7 +1310,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (end) {
         const { item } = heist.plan.beats[beat];
-        const how = heist.leaving ? 'left' : 'crown';
+        const how = heist.leaving ? 'left' : 'prize';
         // The plan as it was before they turned back, with what they never got to.
         const beats = [...heist.plan.beats, ...(heist.made?.beats.slice(heist.plan.beats.filter(({ kind, isBackup }) => kind !== 'out' && !isBackup).length) ?? [])];
         return {
@@ -1318,7 +1318,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           thing: heist.leaving ? undefined : item && heist.things.find((one) => one.at === item.at),
           escapes: end.who.map((who) => ({ who, load: loadOf(who), words: awayByRope(zipLineOf(heist.plan, heist.castle!.ropes), who, awayWords(who)) })),
           progress: progressOf({ ...heist.plan, beats }, heist.plan.beats.length, heist.graph, standsAt, extent, {}),
-          words: [how === 'crown' ? CROWNED : endingHeadline(held(), false, heist.leaving?.round ?? 1, heist.leaving?.rounds ?? 1, sprung()), homeWords(how, held().length + (sprung() ? 1 : 0), heist.plan.seed, slips.count > 0)],
+          words: [how === 'prize' ? won(held()) : endingHeadline(held(), false, heist.leaving?.round ?? 1, heist.leaving?.rounds ?? 1, sprung()), homeWords(how, held().length + (sprung() ? 1 : 0), heist.plan.seed, slips.count > 0)],
         };
       }
       if (heist.changing.locks) {
@@ -1456,7 +1456,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     get end() {
       if (!heist.plan || heist.clock.state !== 'done') return undefined;
       const rounds = heist.leaving?.rounds ?? new Set(heist.plan.beats.map(roundOf)).size;
-      const kind = !heist.leaving ? 'crown' : heist.leaving.isBlown ? 'blown' : 'left early';
+      const kind = !heist.leaving ? 'prize' : heist.leaving.isBlown ? 'blown' : 'left early';
       return endOf(heist.plan, heist.clock.took.length, held(), kind, heist.leaving?.round ?? rounds, heist.leaving?.blownOn);
     },
     get story() {
@@ -1673,7 +1673,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.countdown = runDown(heist.countdown, heist.owed);
       }
       if (heist.clock.state === 'running') {
-        passTheCrown(player);
+        passThePrize(player);
         pastTheGaoler(player, room, seconds);
       }
       const isRidden = heist.game?.beat === heist.clock.beat && heist.plan.beats[heist.clock.beat]?.game?.name === RIDE_NAME;
@@ -1745,7 +1745,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           heist.arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
           cue('arrived');
         }
-        // The end of the heist: each of them getting away, whoever has the crown last, but for those already seen to.
+        // The end of the heist: each of them getting away, whoever has the great prize last, but for those already seen to.
         if (heist.clock.state === 'done' && heist.playing) {
           return getAway(beatBefore, player);
         }

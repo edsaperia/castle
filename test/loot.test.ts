@@ -5,12 +5,14 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { fitBanquetTable } from '../src/fitting';
 import { designsOf, sizesOf, type FurnitureKind } from '../src/furnitureFitting';
-import { LOOT, PLACES_FOR_LOOT, spotOn } from '../src/heist/loot';
-import { ROUNDS } from '../src/heist/measures';
+import type { HeistStop } from '../src/heist/ask';
+import { dealLoot, greatPrizeOf, LOOT, PLACES_FOR_LOOT, spotOn } from '../src/heist/loot';
 import { nameRooms } from '../src/heist/places';
 import { writeAsk } from '../src/heist/writeAsk';
 import { createMaterialLibrary } from '../src/materials/library';
-import { THING_SIZES, type ThingKind } from '../src/play/carry';
+import { GREAT_PRIZES, isGreatPrize, THING_SIZES, type ThingKind } from '../src/play/carry';
+import { HOARDS, type Hoard } from '../src/recipe/recipe';
+import { CASTLES } from '../src/campaign/castles';
 import { altar } from '../src/props/church';
 import { furniture } from '../src/props/furniture';
 import { thingShape } from '../src/props/playThings';
@@ -20,14 +22,61 @@ const library = createMaterialLibrary(5);
 const PRIZES = (Object.keys(LOOT) as ThingKind[]).filter((kind): kind is Exclude<ThingKind, 'Crown'> => kind !== 'Crown');
 
 describe('a heist’s loot', () => {
-  it('is worth more in each round than anything in the round before, and the crown most of all', () => {
-    // The prize that each room's stop asks for, over many heists.
-    const prizeOf = new Map(Array.from({ length: 200 }, (_, seed) => writeAsk(seed).stops).flat().flatMap(({ purpose, thing }) => (thing ? [[purpose, thing] as const] : [])));
-    const worths = ROUNDS.map(({ rooms }) => rooms.flatMap((room) => { const thing = prizeOf.get(room); return thing ? [LOOT[thing]!.worth] : []; }));
-    for (const own of worths) expect(own.length).toBeGreaterThan(0);
-    expect(Math.min(...worths[1])).toBeGreaterThan(Math.max(...worths[0]));
-    expect(Math.min(...worths[2])).toBeGreaterThan(Math.max(...worths[1]));
-    expect(LOOT.Crown!.worth).toBeGreaterThan(Math.max(...worths[2]));
+  const CASTLES_OWN = HOARDS.filter((hoard) => hoard !== 'mixed');
+  /** What a heist asks for, as a castle deals it, for many seeds. */
+  const dealt = (hoard: Hoard) => Array.from({ length: 200 }, (_, seed) => dealLoot(writeAsk(seed, { loot: 'everyRound' }), hoard, seed).stops);
+  const worths = (stops: readonly HeistStop[], round: number) => stops.flatMap((stop) => (stop.round === round && stop.thing ? [LOOT[stop.thing]!.worth] : []));
+
+  it('is each castle’s own, with one crown among them all, and it is the last', () => {
+    expect(CASTLES.map(({ recipe }) => recipe.hoard)).toEqual(CASTLES.map(({ id }) => id));
+    expect(CASTLES_OWN).toEqual(CASTLES.map(({ id }) => id));
+    expect(CASTLES_OWN.map((hoard) => greatPrizeOf(hoard, 1))).toEqual(GREAT_PRIZES);
+    expect(GREAT_PRIZES.at(-1)).toBe('Crown');
+    for (const hoard of CASTLES_OWN) {
+      const kinds = new Set(dealt(hoard).flatMap((stops) => stops.flatMap(({ thing }) => thing ?? [])));
+      for (const kind of kinds) expect(LOOT[kind]!.of, `${kind} in ${hoard}`).toBe(hoard);
+      expect(kinds.size, hoard).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('grows from castle to castle, and nothing in a castle is worth as much as its great prize', () => {
+    const prizes = GREAT_PRIZES.map((kind) => LOOT[kind]!);
+    for (let i = 1; i < prizes.length; i++) {
+      expect(prizes[i].worth).toBeGreaterThan(prizes[i - 1].worth);
+      expect(prizes[i].name === 'crown' || prizes[i].weight >= prizes[i - 1].weight).toBe(true);
+    }
+    const all = Object.values(LOOT);
+    for (const { of, worth } of prizes) expect(worth).toBeGreaterThan(Math.max(...all.filter((one) => one.of === of && one.worth !== worth).map((one) => one.worth)));
+    expect(new Set(all.map(({ worth }) => worth)).size).toBe(all.length);
+    expect(new Set(all.map(({ name }) => name)).size).toBe(all.length);
+  });
+
+  it.each(HOARDS)('is worth more in each round than anything in the round before, and no round is left with nothing: %s', (hoard) => {
+    for (const stops of dealt(hoard)) {
+      const [first, second, last] = [1, 2, 3].map((round) => worths(stops, round));
+      for (const own of [first, second, last]) expect(own.length).toBeGreaterThan(0);
+      expect(Math.min(...second)).toBeGreaterThan(Math.max(...first));
+      // But for what is worth nothing to anybody else.
+      expect(Math.min(...last.filter((worth) => worth > 0))).toBeGreaterThan(Math.max(...second));
+      const kinds = stops.flatMap(({ thing }) => thing ?? []);
+      expect(new Set(kinds).size).toBe(kinds.length);
+      expect(kinds.filter(isGreatPrize)).toHaveLength(1);
+    }
+  });
+
+  it('in a castle that is nobody’s is drawn from all of them, and is never the crown', () => {
+    const kinds = dealt('mixed').flatMap((stops) => stops.flatMap(({ thing }) => thing ?? []));
+    expect(kinds).not.toContain('Crown');
+    expect(new Set(kinds.filter(isGreatPrize)).size).toBe(GREAT_PRIZES.length - 1);
+    expect(new Set(kinds.map((kind) => LOOT[kind]!.of)).size).toBe(CASTLES.length);
+  });
+
+  it('leaves the rooms that a heist asks for as they were', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const ask = writeAsk(seed);
+      const bare = (stops: readonly HeistStop[]) => stops.map(({ thing: _, sort: __, ...rest }) => rest);
+      expect(bare(dealLoot(ask, 'mousehold', seed).stops)).toEqual(bare(ask.stops));
+    }
   });
 
   it.each(PRIZES)('has a shape of the size it says, standing on its foot: %s', (kind) => {
@@ -93,7 +142,7 @@ describe('in a castle', () => {
     const pieces = propsOf(dressed).flatMap(({ props: { models, pieces: own } }) => own.map((piece) => ({ piece, model: models[piece.model] })));
     let sided = 0;
     for (const { room, source } of nameRooms(dressed).values()) {
-      if (!source || source.kind === 'Crown') continue;
+      if (!source || isGreatPrize(source.kind)) continue;
       const { at: { x, y, z } } = source;
       const heights = pieces.filter(({ piece, model }) => piece.room === room && spotOn(model)).flatMap(({ piece, model }) => {
         const { kind, width, length, furniture: made } = model;

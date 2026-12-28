@@ -258,13 +258,13 @@ assert.equal(await page.isVisible('#heist-plan'), false);
 const waysOut = await page.evaluate(() => (window as any).ways) as string[];
 for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(waysOut.some((words) => words.includes(name)), `${name} is seen to get away: ${waysOut.join(' ')}`);
 await page.waitForSelector('.tavern-outcome', limit);
-assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the crown\. \d+:\d\d to spare\.$/);
+assert.match((await page.textContent('.tavern-outcome h2'))!, /^We have the [A-Za-z ]+\. \d+:\d\d to spare\.$/);
 assert.equal(await page.locator('.tavern-outcome ol li').count(), beats);
 // Fox says how it went, and then one of them has a word of their own (src/narrator/crew.ts).
 await page.waitForFunction(() => /^“.+” says (Fox|Mouse|Bat|Dog)\.$/.test((window as any).castleChecks.narrator.voice.last), null, { timeout: 40_000 });
 step(`home: ${await page.evaluate(() => (window as any).castleChecks.narrator.voice.last)}`);
 // What was carried out, each with its worth, and in all; a line for what each of the crew did, and one that nothing was knocked over.
-assert.match((await page.textContent('.tavern-haul'))!, /Crown200.*In all\d+ coins$/);
+assert.match((await page.textContent('.tavern-haul'))!, /(Golden Cheese50|Bell That Never Rang90|Moor Cup150|Golden Egg240|Honey Pot380|Orrery560).*In all\d+ coins$/);
 assert.equal(await page.locator('.tavern-deeds p').count(), plan.crew.length + 1);
 assert.equal(await page.locator('.tavern-deeds p').last().textContent(), 'Nobody knocked anything over.');
 assert.equal(await page.isVisible('#heist'), false);

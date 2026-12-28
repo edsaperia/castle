@@ -6,8 +6,8 @@ import { DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
 import { propsOf } from '../src/castle/features';
 import { designsOf, FURNITURE_KINDS, sizesOf, type FurnitureKind } from '../src/furnitureFitting';
-import { PLACES_FOR_LOOT } from '../src/heist/loot';
-import { EVERY_WORD, nameRooms } from '../src/heist/places';
+import { LOOT } from '../src/heist/loot';
+import { nameRooms, TABLES_IN } from '../src/heist/places';
 import { FURNITURE_STUFFS, furnitureBox } from '../src/materials/furniture';
 import { createMaterialLibrary } from '../src/materials/library';
 import type { ThingKind } from '../src/play/carry';
@@ -101,17 +101,14 @@ describe('nothing on a table can be taken for a thing to take', () => {
   /** Each prize, and every kind of piece that has been seen in a room with it. */
   const beside = new Map<Prize, Set<string>>();
   beforeAll(() => {
-    for (const { kind, on } of EVERY_WORD.takes) {
-      if (kind === 'Crown') continue;
-      const own = beside.get(kind as Prize) ?? beside.set(kind as Prize, new Set()).get(kind as Prize)!;
-      for (const place of PLACES_FOR_LOOT) for (const piece of [...FURNITURE_KINDS, 'Altar', 'Trestle table']) if (place.startsWith(piece) && (on === `the ${piece.toLowerCase()}` || on === 'the long table' && piece === 'Trestle table')) own.add(piece);
-    }
+    // Where it is most at home: elsewhere it is only where its castle has nothing better for the room.
+    for (const kind of Object.keys(PRIZES) as Prize[]) beside.set(kind, new Set(LOOT[kind]!.rooms!.flatMap((room) => TABLES_IN[room])));
     for (const seed of [3, 8, 21, 34, 55, 89]) {
       const dressed = dressCastle(firstHeistPlan(DEMO_RECIPE, seed));
       const sources = nameRooms(dressed);
       for (const { props: { models, pieces } } of propsOf(dressed)) for (const { room, model } of pieces) {
-        const kind = sources.get(room)?.source?.kind;
-        if (kind && kind !== 'Crown') beside.get(kind as Prize)!.add(models[model].kind);
+        const { source, short } = sources.get(room) ?? {};
+        if (source && LOOT[source.kind]?.rooms?.some((one) => one === short)) beside.get(source.kind as Prize)?.add(models[model].kind);
       }
     }
   }, 120_000);

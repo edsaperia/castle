@@ -229,7 +229,7 @@ try {
       }
     }
     await getOut();
-    assert.match((await page.textContent('.tavern-outcome h2'))!, / is won\. We have the crown\./);
+    assert.match((await page.textContent('.tavern-outcome h2'))!, / is won\. We have the [A-Za-z ]+\./);
     const stars = await page.getAttribute('.tavern-stars span', 'aria-label');
     assert.match(stars!, /^[23] of 3 stars$/);
     assert.equal(played.filter((name) => name === 'evade').length, watches);

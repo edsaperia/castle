@@ -43,7 +43,7 @@ export interface Abilities {
   ownTick(wish: Wish): ((player: Player) => Player) | undefined;
   /** Lets time pass for bolts and things, the bow and the hands. */
   pass(seconds: number, player: Player): void;
-  /** Lets go of everything, as when the player starts again or is caught. The crown goes back to its stand. */
+  /** Lets go of everything, as when the player starts again or is caught. The great prize goes back to its stand. */
   letGo(): void;
 }
 
