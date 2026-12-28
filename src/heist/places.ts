@@ -307,4 +307,13 @@ export function clearOf(dressed: DressedCastle): (x: number, y: number, height: 
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */
 export const called = ({ name, isOnly, short, isOnlyShort }: NamedRoom, isPassed = false): string =>
   (isPassed ? `${isOnlyShort ? 'the' : oneOf(short)} ${short}` : `${isOnly ? 'the' : oneOf(name)} ${name}`);
+
+/**
+ * A room and the floor it is on, for the line under the way: the same all the way there. Told by how many floors from here, it was
+ * *one floor up* and then *one floor down* wherever a way goes past a floor and comes back to it (#414).
+ */
+export function whereIs(named: NamedRoom, floor: number): string {
+  const words = called(named);
+  return / floor\b/.test(words) ? words : `${words}, on the ${floorName(floor)}`;
+}
 const oneOf = (name: string) => (/^[aeiou]/.test(name) ? 'an' : 'a');
