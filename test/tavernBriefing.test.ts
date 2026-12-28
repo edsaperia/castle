@@ -9,7 +9,7 @@ import { doorWords, keyWords, passWords } from '../src/heist/links';
 import type { NamedRoom } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { CLOCK_LINE, itsMachines, outcomeOf, theJob, whoDoesWhat, type Line } from '../src/tavern/briefing';
+import { VAULT_LINE, CLOCK_LINE, itsMachines, outcomeOf, theJob, whoDoesWhat, type Line } from '../src/tavern/briefing';
 
 const room = (id: string, name: string, isOnly = true) => ({ room: id, name, isOnly, short: name, isOnlyShort: isOnly }) as NamedRoom;
 const NAMES = new Map([room('a', 'library'), room('b', 'guard room', false), room('c', 'crown room')].map((one) => [one.room, one]));
@@ -55,6 +55,10 @@ describe('the briefing', () => {
 
   it('tells of a clock where there is one', () => {
     expect([itsMachines([{ name: 'clock' }]), itsMachines([{ name: 'treadwheel' }])]).toEqual([[{ words: CLOCK_LINE }], []]);
+  });
+
+  it('tells of the river before the vault, where it is', () => {
+    expect(itsMachines([{ name: 'mill' }], true)).toEqual([{ words: VAULT_LINE }]);
   });
 
   it('has a word on Mouse’s own door, where the plan has one', () => {
