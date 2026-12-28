@@ -116,8 +116,15 @@ const SLIT: Hole = { width: 0.1, springing: 1.3, top: 1.4, sill: 0.7 };
 /** The shares of towers that have lost their spires, and of wall-tops that are broken. */
 const BROKEN_TOWERS = 0.13;
 const BROKEN_WALLS = 0.07;
+/** A plan dressed already, by the plan itself and by the features that dressed it: planning a heist's castle may dress it to see its machines (createCastle.ts). */
+const dressedAlready = new WeakMap<FloorPlan, { readonly by: readonly unknown[]; readonly dressed: DressedCastle }>();
+
 export function dressCastle(plan: FloorPlan): DressedCastle {
-  return new Dresser(plan).dress();
+  const had = dressedAlready.get(plan);
+  if (had && had.by.length === FEATURES.length && had.by.every((one, i) => one === FEATURES[i])) return had.dressed;
+  const dressed = new Dresser(plan).dress();
+  dressedAlready.set(plan, { by: [...FEATURES], dressed });
+  return dressed;
 }
 
 /** The window that a heist's climber would come in by once this plan is dressed, if it has one that will do. */

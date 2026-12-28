@@ -22,6 +22,7 @@ import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
 import { climbWindowOf, dressCastle, type DressedCastle } from './dressCastle';
+import { makersOf } from './machines/makers';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy, propsOf, solidsOf } from './features';
 import type { Block, Furnishing } from './furnish';
@@ -158,15 +159,43 @@ function stoneOnLand(made: MadeOnLand, isAll: boolean): MeshData[] {
 /** The land made for a castle: its ground, what features have on it and their stone, how the player meets them, and where the player starts. */
 export interface Outdoors { ground: CastleGround; onLand: MadeOnLand; stone: MeshData[]; start: Player; level: PackedLevel; /** Where the land has holes, for drawing it (`pits.ts`). */ pits: Uint8Array<ArrayBuffer> | null }
 
-export interface Planned { plan: FloorPlan; terrain?: Terrain }
+export interface Planned { plan: FloorPlan; terrain?: Terrain;
+  /** The castle dressed already, where planning it had to see what it would have: then it need not be dressed again. */
+  dressed?: DressedCastle }
 
 export const terrainFor = (recipe: RecipeRequest, seed: number) => generateTerrain({ seed, siteKind: recipe.siteKind ?? DEFAULT_RECIPE.siteKind, isSiteGreen: recipe.ground === 'green' });
 
 /**
  * The plan of a castle, or, for a heist, of one built round the heist of its seed. A wall that follows the edge of its
  * site has to know the land first; any other does not.
+ *
+ * A castle's own machine comes before its crossing (#350): a heist's castle that asks for both, and has fewer machines
+ * than it asks for, is planned again without its crossings, and is so if that has more.
  */
 export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): Planned {
+  const steps = planSteps(recipe, seed, isHeist);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** `planFor` a step at a time, for what has its own time for each, such as a test's hooks. */
+export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false): Generator<void, Planned> {
+  const own = planOnly(recipe, seed, isHeist);
+  if (!isHeist || !((recipe.crossings ?? 0) > 0) || (recipe.machine ?? 'none') === 'none') return own;
+  yield;
+  const asked = makersOf(recipe.machine!).length;
+  const dressed = dressCastle(own.plan);
+  if (dressed.machines.length >= asked) return { ...own, dressed };
+  yield;
+  const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
+  yield;
+  const plain = dressCastle(without.plan);
+  return plain.machines.length > dressed.machines.length ? { ...without, dressed: plain } : { ...own, dressed };
+}
+
+function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {
   let terrain: Terrain | undefined;
   const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
     terrain = terrainFor(recipe, own);
@@ -178,8 +207,8 @@ export function planFor(recipe: RecipeRequest, seed: number, isHeist = false): P
 /** The castle's stone and all that is in it, and how the player meets it. */
 export interface Stone { plan: FloorPlan; dressed: DressedCastle; level: PackedLevel }
 
-export function buildStone(recipe: RecipeRequest, seed: number, { plan }: Planned = planFor(recipe, seed)): Stone {
-  const dressed = dressCastle(plan);
+export function buildStone(recipe: RecipeRequest, seed: number, { plan, dressed: made }: Planned = planFor(recipe, seed)): Stone {
+  const dressed = made ?? dressCastle(plan);
   return { plan, dressed, level: packMeshLevel(castleSolids(dressed)) };
 }
 
