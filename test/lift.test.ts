@@ -46,14 +46,23 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     return player;
   }
 
+  /** Somebody before its door at its foot, once it has come to them. */
+  function waitedFor(): Player {
+    const { foot, shaft, well } = placeOf();
+    const [from, to] = [middleOf(shaft), middleOf(foot)];
+    const player = go(placePlayer(from.x + (to.x - from.x) * 0.55, (well.from - 1) * 2 + 0.02, from.z + (to.z - from.z) * 0.55), undefined, 25);
+    expect(run.movedOf('lift')).toBe(0);
+    return player;
+  }
+
   it('is a machine as it should be, whose cage, wheel and weight go together', () => {
     expect(machineRefusals(run.machine)).toEqual([]);
     expect(run.machine.parts.map(({ id }) => id)).toEqual(['weight', 'far wheel', 'wheel', 'lift']);
-    // Its wheels turn under the vault, which is 1.9 over the topmost floor, and over the cage, which is some 1.3 high with its irons.
+    // Its wheels turn under the vault, which is 1.9 over the topmost floor, and over the cage's ring, which is 1.2 over its floor.
     const high = (placeOf().well.to - 1) * 2;
     for (const id of ['far wheel', 'wheel']) {
       const { at, size } = run.part(id);
-      expect([at.y + size < high + 1.9, at.y - size > high + 1.35]).toEqual([true, true]);
+      expect([at.y + size < high + 1.9, at.y - size > high + 1.25]).toEqual([true, true]);
     }
     expect(dressed.lamps.filter(({ room, kind }) => room === run.part('lift').room && kind === 'Chandelier')).toEqual([]);
   });
@@ -78,9 +87,20 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     expect(Math.hypot(player.x - middleOf(foot).x, player.z - middleOf(foot).z)).toBeLessThan(0.1);
   });
 
+  it.each([0.3, 0.5, 2])('takes whoever stands on it with it on a page that draws one picture in %s s', (picture) => {
+    const { shaft, well } = placeOf();
+    let player = go(waitedFor(), middleOf(shaft), 6);
+    for (let pictures = 0; pictures < 120 && run.movedOf('lift') < 1; pictures++) {
+      moveCarriers(dressed, player, picture);
+      for (let own = 0; own < picture; own += TICK) player = tick(level, player, STAND_STILL);
+      expect(player.y).toBeCloseTo(run.part('lift').at.y + run.movedOf('lift') * run.part('lift').reach!, 3);
+    }
+    expect(player.y).toBeCloseTo((well.to - 1) * 2, 2);
+  });
+
   it('is heard as it goes: its rope, and once as it comes to its end', () => {
-    const { foot, shaft } = placeOf();
-    let player = go(placePlayer(middleOf(foot).x, (placeOf().well.from - 1) * 2 + 0.02, middleOf(foot).z), middleOf(shaft), 6);
+    const { shaft } = placeOf();
+    let player = go(waitedFor(), middleOf(shaft), 6);
     const hears = createMachineEars([run]);
     const heard: string[] = [];
     player = go(player, undefined, 25, () => { heard.push(...hears().map(({ name }) => name)); });

@@ -5,6 +5,7 @@ import type { Machine, Part } from '../../machines/machine';
 import { createRide } from '../../machines/ride';
 import { direction } from '../../architecture/plan';
 import { aboutOf, type Carrier } from '../carriers';
+import { STEP_HEIGHT } from '../../player/measures';
 import type { Vec } from '../../clatter/clatter';
 import type { Storeys } from '../storeys';
 import { FLOOR, VAULT_TOP } from '../measures';
@@ -15,6 +16,8 @@ import { entersAt, liftPlaceOf } from './liftPlace';
 export const LIFT = { half: 0.6, step: 0.05, weight: 0.075, hangs: 0.74, wheel: 0.08 } as const;
 /** Grid units that it goes in a second: 1.1 m/s, a walk. */
 const SPEED = 0.55;
+/** At most so long at once, in seconds, however long a picture took: it goes less far than a step is high, so that nobody is left under it. */
+const AT_ONCE = STEP_HEIGHT / 2 / SPEED;
 /** The middles of its two wheels are so far under the ceiling. */
 const UNDER = 0.24;
 
@@ -75,7 +78,7 @@ export const carriersIn = (dressed: Parameters<typeof ridingIn>[0]): readonly Ca
 export function moveCarriers(dressed: Parameters<typeof ridingIn>[0], player: Vec, seconds: number): void {
   for (const { carrier, machine, part } of ridingIn(dressed)) {
     const run = machinesInPlay(dressed).find((one) => one.machine.name === machine);
-    carrier.ride.tick(seconds, aboutOf(carrier, player), !run || run.stateOf(part.id) === 'going');
+    carrier.ride.tick(Math.min(seconds, AT_ONCE), aboutOf(carrier, player), !run || run.stateOf(part.id) === 'going');
     if (!run) continue;
     run.put(part.id, carrier.ride.moved);
     run.put('weight', carrier.ride.moved);

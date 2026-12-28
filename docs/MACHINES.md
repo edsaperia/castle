@@ -91,9 +91,10 @@ A lift, a sack hoist and a waiter have one floor between them, which takes whoev
 
 ## The lift (`lift`)
 
-Owlscar has it, up the open middle of its stairwell: *weight → far wheel → wheel → the cage*. A cage of timber on a rope, over two small wheels on a beam under the vault, and a lead weight on the rope's other end that goes down as it goes up, at 1.1 m a second.
+Owlscar has it, up the open middle of its stairwell: *weight → far wheel → wheel → lift*. A floor of boards with rails, hung by four ropes from a ring (nothing stands over the rails, where the camera looks through), on a rope over two small wheels on a beam under the vault, and a lead weight on the rope's other end that goes down as it goes up, at 1.1 m a second.
 
 - **Where** (`liftPlace.ts`, from the plan alone): one gets in on the bottom floor, on the side away from the first steps, and out by a deck laid beside the topmost landing. The stairs, the lamps and the machine all read it there. No chandelier hangs in such a stairwell: it has torches in its place.
+- **At most 0.2 m a picture,** so that on a page that stutters nobody is left standing under a floor that went too far at once.
 - **Out of order,** it stands where it is: `run.fail('wheel', 'jammed')`, and `mend`. No puzzle does that yet.
 - **The heist's ways do not go by it.** Whoever finds it can ride it, and it saves the stairs.
 - In 20 of 20 heists' Owlscars.
