@@ -168,7 +168,10 @@ export function lineAtLift({ needs }: Pick<Beat, 'needs'>, dressed: DressedCastl
   const place = liftPlaceOf(dressed.storeys.plan);
   const own = place && dressed.storeys.at(place.well.from, place.shaft);
   if (!carrier || !isRoom(own) || room !== own.id) return undefined;
-  if (aboutOf(carrier, player).isOn) return carrier.ride.moved < 1 ? LIFT_LINES.rides : undefined;
+  const { isOn, isUnder } = aboutOf(carrier, player);
+  if (isOn) return carrier.ride.moved < 1 ? LIFT_LINES.rides : undefined;
+  // It waits for whoever stands there, and would wait for ever.
+  if (isUnder) return LIFT_LINES.under;
   // Whoever has begun on the stairs goes by them.
   if (player.y > carrier.at.y + metres(1)) return undefined;
   return heightOf(carrier) - carrier.at.y < metres(0.3) ? LIFT_LINES.here : LIFT_LINES.comes;

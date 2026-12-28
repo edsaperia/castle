@@ -353,7 +353,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   let toSay: ToSay | undefined;
   let here: string | undefined;
   /** The beat whose minigame has begun, and whether it is over. */
-  let game: { beat: number; isOver: boolean } | undefined;
+  let game: { beat: number; isOver: boolean; /** The guard on the stairs, who is met besides the beat's own. */ isMeeting?: boolean } | undefined;
   /** What the plan's minigames are played with, by their beats, and what of it is shut now. */
   let standing = new Map<number, Standing>();
   let shutNow: readonly ShutWay[] = [];
@@ -1146,8 +1146,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** The beat's minigame, begun as the player comes into its room. The clock stands meanwhile, and then goes on by what it took. */
-  function beginGame(asked: NonNullable<Beat['game']>): void {
-    const own: { beat: number; isOver: boolean } = { beat: clock.beat, isOver: false };
+  function beginGame(asked: NonNullable<Beat['game']>, isMeeting = false): void {
+    const own: NonNullable<typeof game> = { beat: clock.beat, isOver: false, isMeeting };
     game = own;
     asleep = [];
     const who = playing;
@@ -1156,9 +1156,9 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
     const isBegun = minigames.begin(watch ? (own) => evading(own, watch, who && { who, canCome: () => rescue !== undefined || locked !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
-      // However it went, the way on is open.
-      standing.get(own.beat)?.open();
-      if (isMissed) missed.add(own.beat);
+      // However it went, the way on is open; but what the beat's own is played with is still to be played.
+      if (!isMeeting) standing.get(own.beat)?.open();
+      if (isMissed && !isMeeting) missed.add(own.beat);
       if (isMissed || (asked.watch && mistakes > 0 && !isTaken) || heard >= TOO_LOUD) slips.note(own.beat);
       // One that is being tried costs its time, and nothing else.
       const [noises, lost] = asked.isRough ? [0, 0] : [heard, slipped];
@@ -1968,10 +1968,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (clock.state === 'running') {
         const beat = plan.beats[clock.beat];
         // The guard on the stairs is met besides whatever else the beat has, which may still come.
-        if (metOnStairs === clock.beat && game?.beat === clock.beat && game.isOver && !taken && !rescue) game = undefined;
+        if (game?.isMeeting && game.isOver && !taken && !rescue) game = undefined;
         if (beat.onStairs && metOnStairs !== clock.beat && meetsGuard(beat.onStairs, castle.dressed, room, player)) {
           metOnStairs = clock.beat;
-          beginGame({ name: 'evade', ...beat.onStairs });
+          beginGame({ name: 'evade', ...beat.onStairs }, true);
           if (!game!.isOver) return;
         }
         if (beat.game && game?.beat !== clock.beat && beginsAt(beat.game, room, player)) {
