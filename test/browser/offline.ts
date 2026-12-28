@@ -141,7 +141,8 @@ async function checkTaverns() {
   await page.goto(`${site.address}tavern.html?castle=mousehold&seed=12&still=3`, limit);
   await shown();
   const barn = () => page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map(({ url }) => url)))).flat().filter((url) => /(fox|mouse)1-.*glb$/.test(url)).length) as Promise<number>;
-  await page.waitForFunction(async () => (await Promise.all((await caches.keys()).map(async (name) => (await (await caches.open(name)).keys()).map(({ url }) => url)))).flat().filter((url) => /(fox|mouse)1-.*glb$/.test(url)).length === 2, null, limit);
+  // Asked again and again from here: a page's own wait takes the promise for an answer.
+  for (const until = Date.now() + limit.timeout; await barn() < 2 && Date.now() < until;) await page.waitForTimeout(200);
   assert.equal(await barn(), 2, 'the fox’s outfit and its freed friend’s, and nobody else’s');
   await context.setOffline(true);
   await site.stop();

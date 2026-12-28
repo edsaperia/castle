@@ -61,7 +61,7 @@ export function gateIn({ dressed: { storeys }, level }: Pick<OpenCastle, 'dresse
       into: other, at, way,
       yaw: Math.atan2(-across.z, across.x),
       seen: { ...eye, yaw: Math.atan2(out.x, out.z), pitch: Math.atan2(at.y + metres(0.95) - eye.y, far) },
-      shuts: { at: [at.x, -at.z, at.y], out: [out.x, -out.z], half: way.width / 2, high: way.top, thick: metres(0.08) },
+      shuts: { at: [at.x, -at.z, at.y], out: [out.x, -out.z], half: way.width / 2, high: way.top, thick: metres(0.08), wants: 'works', stuff: 'iron' },
     };
   }
   return undefined;

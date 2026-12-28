@@ -10,6 +10,7 @@ import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
 import { chimneys } from './features/chimneys';
 import { clatter } from './features/clatter';
+import { shutGive } from './features/shutGive';
 import { cloths } from './features/cloths';
 import { bells } from './features/bells';
 import { corbelledTowers } from './features/corbelledTowers';
@@ -103,6 +104,7 @@ export const FEATURES: readonly AnyFeature[] = [
   guards,
   heist,
   clatter,
+  shutGive,
   globes,
   minigames,
 ];

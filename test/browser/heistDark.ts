@@ -43,7 +43,7 @@ await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.darks,
 const dark = await heist<{ room: string; by: number; for: number; at: { x: number; y: number; z: number }; words: string; who: string; other: string }>(
   '(({ room, by, for: need }) => ({ room, by, for: need, ...(({ at, words }) => ({ at, words }))(heist.plan.beats[by].links.find(({ kind }) => kind === "dark")), who: heist.plan.beats[by].who, other: heist.plan.beats[need].who }))(heist.plan.darks[0])');
 assert.ok(dark.by < dark.for && dark.who !== dark.other, `a shot in one of the crew's scenes, for another's later: ${JSON.stringify(dark)}`);
-assert.match(dark.words, /^(I shoot|(Mouse|Bat|Dog) shoots) out the lamps, so that (I|Mouse|Bat|Dog) can cross unseen\.$/);
+assert.match(dark.words, /^(I shoot|(?:The|Our) (?:mouse|bat|dog)(?: friend)? shoots) out the lamps, so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can cross unseen\.$/);
 
 /** A scene played to its end by putting the player where it ends, a minigame on the way played out. */
 async function play(i: number) {

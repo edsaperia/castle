@@ -323,7 +323,7 @@ async function keyScene(i: number, isTold: boolean) {
       const near = { x: there.x + ((me.x - there.x) / far) * 2.5, y: there.y, z: there.z + ((me.z - there.z) / far) * 2.5 };
       await placeAt(near, facing(near, there));
       if (isTold && playing === hands[k - 1].who) {
-        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes to me.' : `So the key goes to ${({ dachshund: 'Dog', mouse: 'Mouse', bat: 'Bat' } as Record<string, string>)[other]}.`, { timeout: 10_000 });
+        await page.waitForFunction((line: string) => document.querySelector('#heist .heist-line')?.textContent === line, other === 'fox' ? 'So the key comes to me.' : `So the key goes to ${({ dachshund: 'our dog', mouse: 'our mouse', bat: 'our bat' } as Record<string, string>)[other]}.`, { timeout: 10_000 });
         if (pictures && k === hands.length - 1) {
           await page.waitForTimeout(800);
           await picture('heist-link-key-given');
@@ -432,7 +432,7 @@ for (let i = 0; i < count; i++) {
     assert.equal(link.share, 0);
     assert.equal(await solid(), true, 'the door is solid while it is shut');
     const goal = await heist<string>(`heist.plan.beats[${i}].links.map(({ words }) => words).join(' ')`);
-    assert.match(goal, /^(I unbar|(Mouse|Bat|Dog) unbars) a door, so that (I|Mouse|Bat|Dog) can come through\.$/);
+    assert.match(goal, /^(I unbar|(?:The|Our) (?:mouse|bat|dog)(?: friend)? unbars) a door, so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can come through\.$/);
     // In the door's room, a step or two back from it and out of reach, facing it: the line is which door, "We unbar the door to …"
     const [x, y, z] = link.door.at;
     const near = { x: x + link.door.out[0] * 0.9, y: z, z: -(y + link.door.out[1] * 0.9) };
@@ -498,7 +498,7 @@ for (let i = 0; i < count; i++) {
       assert.ok(seen.clock.every((one) => one === seen.clock[0]), `no clock runs in a change: ${JSON.stringify(seen.clock)}`);
       assert.ok(seen.isOver.every(Boolean), 'nothing is over the picture in a change');
       // What was done, a thing taken or a place got to, or a link's own words; then the next goal.
-      assert.match(seen.said.join(' | '), /(is ours|as planned|can come (in|through)|can open a door|can cross unseen|the key)\. \| (Next,|Then|Here|Meanwhile,|Last of all,) (I|Mouse|Bat|Dog) .+\.$/);
+      assert.match(seen.said.join(' | '), /(is ours|as planned|can come (in|through)|can open a door|can cross unseen|the key)\. \| (Next,|Then|Here|Meanwhile,|Last of all,) (I’ll|(?:the|our) (?:mouse|bat|dog)(?: friend)? will) .+\.$/);
       step(`the change to the next of the crew is watched whole, ${seen.parts.join(', ')}, with no clock running: "${seen.said.join(' ')}"`);
     }
   }
@@ -557,10 +557,10 @@ for (let i = 0; i < count; i++) {
 assert.equal(await heist<string>('heist.clock.state'), 'done');
 // Its castle has a barred door in some layouts and not in others: heistBar.ts is the check that asks for one.
 if (links.length) step(`a link: the door shut, barred and solid until its bar is lifted, held, from its side, then open: "${links[0]}"`);
-assert.match(keyTaken, /^(I take|(Mouse|Bat|Dog) takes) a key, so that (I|Mouse|Bat|Dog) can open a door\.$/);
+assert.match(keyTaken, /^(I take|(?:The|Our) (?:mouse|bat|dog)(?: friend)? takes) a key, so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can open a door\.$/);
 assert.ok(keyDoorOpened, 'the locked door opened with its key');
 if (await heist<boolean>('heist.plan.darks !== undefined')) {
-  assert.match(darkSeen, /^(I shoot|(Mouse|Bat|Dog) shoots) out the lamps, so that (I|Mouse|Bat|Dog) can cross unseen\.$/);
+  assert.match(darkSeen, /^(I shoot|(?:The|Our) (?:mouse|bat|dog)(?: friend)? shoots) out the lamps, so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can cross unseen\.$/);
   step(`a link: the room lit before the shot, and dark once it is done, for the one who crosses it: "${darkSeen}"`);
 } else step('no shot in a lit room that another crosses later, so no lamps out in this castle');
 step(keyLineSeen === 'We take the key.' ? 'near the key, the line is "We take the key."' : 'the key was taken as its first hand came in, by a window beside it');
@@ -569,7 +569,7 @@ step(`a link: the key taken from its nail and brought on, and the locked door op
 const ending = await change();
 assert.equal(ending.parts[0], 'closing');
 assert.equal(ending.parts.at(-1), 'plan');
-for (const name of ['I ', 'Mouse', 'Bat', 'Dog']) assert.ok(ending.said.some((words) => words.includes(name)), `${name} is seen to get away: ${JSON.stringify(ending)}`);
+for (const name of ['I ', 'mouse', 'bat', 'dog']) assert.ok(ending.said.some((words) => words.includes(name)), `${name} is seen to get away: ${JSON.stringify(ending)}`);
 assert.deepEqual(await heist<unknown[]>('heist.others()'), []);
 step(`at the end each of them is seen to get away: "${ending.said.join(' ')}"`);
 assert.equal(offered.length, 2, `an offer after each round but the last: ${JSON.stringify(offered)}`);

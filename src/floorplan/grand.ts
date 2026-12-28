@@ -5,7 +5,7 @@ import type { Lattice } from './lattice';
 import type { Walls } from './walls';
 
 /** The recipe's dials for grand architecture. */
-export type GrandRecipe = Pick<CastleRecipe, 'roomSizes' | 'greatTowers' | 'towerRise' | 'stairwells' | 'greatArches' | 'scales' | 'magic'>;
+export type GrandRecipe = Pick<CastleRecipe, 'roomSizes' | 'greatTowers' | 'towerRise' | 'stairwells' | 'greatArches' | 'scales' | 'magic'> & Partial<Pick<CastleRecipe, 'criticalRoute'>>;
 
 /** How far one arch may carry rooms between piers or walls: 3 cells, about 5 units (10 m). Magic knows no such limit. */
 export const LONGEST_BAY = 3;
@@ -92,7 +92,8 @@ export function placeGrandThings(site: GrandSite): void {
   const { recipe, copies } = site;
   const towers = Math.max(recipe.greatTowers, recipe.scales >= 3 ? 1 : 0);
   for (let i = 0; i < Math.ceil(towers / copies); i++) placeTower(site);
-  const halls = { usual: 0, large: 1, grand: 2 }[recipe.roomSizes];
+  // A heist's castle of grand rooms has them on its ways, its great hall among them, and none of its own beside them.
+  const halls = { usual: 0, large: 1, grand: recipe.criticalRoute ? 0 : 2 }[recipe.roomSizes];
   for (let i = 0; i < Math.ceil(halls / copies); i++) placeHall(site);
   for (let i = 0; i < Math.ceil(recipe.greatArches / copies); i++) placeArch(site);
 }

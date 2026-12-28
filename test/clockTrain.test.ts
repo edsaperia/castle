@@ -47,7 +47,7 @@ describe('the heist of a castle with a clock', () => {
   });
 });
 
-describe.each([1, 2, 5, 14, 20])('Mouse’s train on the clock of Belfry Crag, seed %i', (seed) => {
+describe.each([1, 2, 6, 14, 20])('Mouse’s train on the clock of Belfry Crag, seed %i', (seed) => {
   let [dressed, level, graph, plan, run, part] = [] as unknown as [DressedCastle, Level, NavGraph, Plan, MachineRun, Part];
   beforeAll(() => { dressed = dressCastle(planFor(settle(recipe, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);

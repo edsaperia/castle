@@ -10,7 +10,7 @@ import type { Body, Friend, Playing, Seen, Spot } from '../minigames/minigame';
 import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
 import type { CrewName } from './ask';
-import { NAMES } from './crewNames';
+import { our } from './crewNames';
 import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
 import type { DoorInPlay } from './live';
 
@@ -42,7 +42,7 @@ export const liftingBar = (one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pi
 /** Mouse through her own door; or, given someone else who lifts it, only the bar, from its own side. */
 export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName, who?: CrewName): Playing {
   const isThrough = who === undefined;
-  const words = isThrough ? mouseDoorWords(NAMES[friend]) : barWords(friend === who ? undefined : NAMES[friend]);
+  const words = isThrough ? mouseDoorWords(our(friend)) : barWords(friend === who ? undefined : our(friend));
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
   /** So far through her own door from the middle of the wall, in the drawing's coordinates; for the bar alone, the middle. */

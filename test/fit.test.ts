@@ -312,6 +312,8 @@ describe('a piece in the paws', () => {
 
   it('can be taken, turned and put in with keys alone', () => {
     const run = start(2, 4);
+    // The keys are up as it begins, as the page has them (a push already held is not counted: #382).
+    run.tick(TICK, NOTHING_ASKED);
     const goTo = (x: number, y: number) => {
       for (let i = 0; i < 400 && Math.hypot(run.paws.x - x, run.paws.y - y) > 0.03; i++) {
         const far = Math.hypot(x - run.paws.x, y - run.paws.y);

@@ -320,9 +320,9 @@ export const LONG_SHOT_STAGES = ['skis', 'line', 'bottle', 'umbrella'] as const;
 
 /** The five things by their names in the plan, each in its own shape. */
 export const LONG_SHOT_PIECES = [
-  { name: 'skis', shape: skisShape, is: 'the bow', carriedBy: 'Dog' },
-  { name: 'lute', shape: luteShape, is: 'the stock', carriedBy: 'Fox' },
-  { name: 'bottle of wine', shape: bottleShape, is: 'the spyglass', carriedBy: 'Mouse' },
-  { name: 'washing line', shape: lineShape, is: 'the string', carriedBy: 'Bat' },
+  { name: 'skis', shape: skisShape, is: 'the bow', carriedBy: 'our dog' },
+  { name: 'lute', shape: luteShape, is: 'the stock', carriedBy: 'old fox' },
+  { name: 'bottle of wine', shape: bottleShape, is: 'the spyglass', carriedBy: 'our mouse' },
+  { name: 'washing line', shape: lineShape, is: 'the string', carriedBy: 'our bat' },
   { name: 'umbrella', shape: umbrellaShape, is: 'the bolt', carriedBy: 'whoever is left' },
 ] as const;

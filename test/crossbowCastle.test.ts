@@ -31,15 +31,15 @@ describe.each([1, 6])('the long shot put together in castle %i', (seed) => {
     const { run, place } = own;
     for (let i = 0; i < 120; i++) own.tick(TICK, { ...NOTHING_ASKED, wide: 2 });
     const eye = own.camera(0);
-    // From over Mouse's shoulder, 2.6 m up and 0.3 + 1.6 + 0.15 = 2.05 m back across the roof from what it looks at, and
-    // 0.3 m aside: tipped atan(2.6 / √(2.05² + 0.3²)) = 51.4° down. Mouse herself is drawn, a step back from the cloth's
-    // foot, before the eye.
+    // From over Mouse's shoulder, 2.6 m up and 1.9 + 0.15 = 2.05 m back across the roof from what it looks at, and 0.3 m
+    // aside: tipped atan(2.6 / √(2.05² + 0.3²)) = 51.4° down. Mouse herself is drawn straight under it, so that only the
+    // top of her hood is at the foot of the picture (#382).
     expect(eye.distance).toBeUndefined();
     expect(eye.pitch).toBeCloseTo(-Math.atan2(2.6, Math.hypot(2.05, 0.3)), 2);
     const mouse = own.body;
     const ahead = (one: { x: number; z: number }) => (one.x - place.at.x) * place.away.x + (one.z - place.at.z) * place.away.z;
     expect(ahead(mouse)).toBeCloseTo(-MOUSE.back, 6);
-    expect(ahead(eye)).toBeLessThan(ahead(mouse));
+    expect(ahead(eye)).toBeCloseTo(ahead(mouse), 6);
     const perHand = metres(metresPerHand(run));
     /** Where a place in the run's hands is on the picture, found by the eye's own three ways, as the page would draw it. */
     const onPicture = ({ x, y }: { x: number; y: number }) => {

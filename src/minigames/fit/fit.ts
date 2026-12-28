@@ -81,6 +81,8 @@ export function startFit(puzzle: Puzzle): FitRun {
   let [time, took, back, wantsBack] = [0, 0, 1, 1];
   let fullAt: number | undefined;
   let helps = 0;
+  /** Whether no push has been held since it began. */
+  let isLetGo = false;
   let nearly: FitRun['nearly'];
   /** The piece that was last tapped, where and when. */
   let tapped: { piece: number; at: Spot2; time: number } | undefined;
@@ -93,12 +95,22 @@ export function startFit(puzzle: Puzzle): FitRun {
   const tell = (kind: FitKind, piece?: number) => happenings.push({ kind, number: happenings.length + 1, at: time, ...(piece !== undefined && { piece }) });
 
   // Where pieces lie.
-  const halfOf = (i: number): Spot2 => { const { wide, high } = shapeAt(i, pieces[i].turn); return { x: (wide * square) / 2, y: (high * square) / 2 }; };
+  /** Half its size as it is drawn, in hands: its shape's, or as large as it is drawn, turned as it lies. */
+  const halfOf = (i: number): Spot2 => {
+    const { turn: now } = pieces[i];
+    const { wide, high } = shapeAt(i, now);
+    const drawn = puzzle.pieces[i].drawn ?? { wide: 0, high: 0 };
+    const [x, y] = now % 2 === 0 ? [drawn.wide, drawn.high] : [drawn.high, drawn.wide];
+    return { x: (Math.max(wide, x) * square) / 2, y: (Math.max(high, y) * square) / 2 };
+  };
+  /** How far out the tray goes on a side, -1 for the left: as far as the puzzle lets it, in hands; and how much room that leaves beside the hollow. */
+  const outTo = (side: number) => { const most = side < 0 ? puzzle.tray?.left : puzzle.tray?.right; return most === undefined ? TRAY.to : Math.min(TRAY.to, most * square); };
+  const roomOn = (side: number) => Math.max(0, outTo(side) - edge - TRAY.from);
   /** The nearest place to one, on that side of the hollow, where all of the piece lies on the wood. */
   function onTray(i: number, { x, y }: Spot2): Spot2 {
     const half = halfOf(i);
-    const [near, end] = [edge + TRAY.from + half.x, TRAY.to - half.x];
     const side = x < 0 ? -1 : 1;
+    const [near, end] = [edge + TRAY.from + half.x, outTo(side) - half.x];
     return { x: side * within(Math.abs(x), Math.min(near, end), end), y: within(y, TRAY.low + half.y, TRAY.high - half.y) };
   }
   const isLoose = (i: number) => pieces[i].slot === undefined && !pieces[i].isHeld;
@@ -138,7 +150,8 @@ export function startFit(puzzle: Puzzle): FitRun {
       let best = { over: now, far: 0, at: piece.rest };
       const isLeft = piece.rest.x < 0;
       for (const side of isLeft ? [-1, 1] : [1, -1]) for (let across = 0; across <= 10; across++) for (let up = 0; up <= 14; up++) {
-        const at = onTray(i, { x: side * (edge + ((TRAY.to - edge) * across) / 10), y: TRAY.low + ((TRAY.high - TRAY.low) * up) / 14 });
+        if (roomOn(side) < halfOf(i).x * 2) continue;
+        const at = onTray(i, { x: side * (edge + ((outTo(side) - edge) * across) / 10), y: TRAY.low + ((TRAY.high - TRAY.low) * up) / 14 });
         // A little over another is better than away on the other side, where it has to be looked for.
         const [over, away] = [Math.max(0.01, overlapAt(i, at)) + ((side < 0) === isLeft ? 0 : crossing), far(at, piece.rest)];
         if (over < best.over - 1e-6 || (over < best.over + 1e-6 && away < best.far)) best = { over, far: away, at };
@@ -150,13 +163,16 @@ export function startFit(puzzle: Puzzle): FitRun {
     const rng = createRng(puzzle.seed * 13 + round);
     let best: { over: number; rests: Spot2[] } | undefined;
     for (let tries = 0; tries < 60 && !(best && best.over < 0.01); tries++) {
-      // As much on one side as on the other.
+      // As much on one side as on the other, for the room there is on each.
       const room = { left: 0, right: 0 };
+      const has = { left: roomOn(-1), right: roomOn(1) };
       const order = pieces.map((_, i) => ({ i, box: halfOf(i).x * halfOf(i).y * (0.6 + 0.8 * rng()) })).sort((a, b) => b.box - a.box);
       order.forEach(({ i, box }) => {
-        const side = room.left + rng() * 0.001 < room.right + rng() * 0.001 ? 'left' : 'right';
+        const isRoom = (side: 'left' | 'right') => has[side] >= halfOf(i).x * 2;
+        const share = (side: 'left' | 'right') => (isRoom(side) ? room[side] / has[side] : Infinity) + rng() * 0.001;
+        const side = share('left') < share('right') ? 'left' : 'right';
         room[side] += box;
-        pieces[i].rest = onTray(i, { x: (side === 'left' ? -1 : 1) * (edge + rng() * 1.2), y: TRAY.low + rng() * (TRAY.high - TRAY.low) });
+        pieces[i].rest = onTray(i, { x: (side === 'left' ? -1 : 1) * (edge + rng() * Math.min(1.2, has[side] + TRAY.from)), y: TRAY.low + rng() * (TRAY.high - TRAY.low) });
       });
       let over: number;
       for (let step = 0; step < 25 && makeRoom() > 0; step++);
@@ -202,7 +218,11 @@ export function startFit(puzzle: Puzzle): FitRun {
       // From the middle of its own triangle, less about half its size.
       best = Math.min(best, Math.hypot(out - 0.34, along) - 0.2);
     }
-    return Math.max(0, best) * square;
+    if (puzzle.pieces[i].drawn === undefined) return Math.max(0, best) * square;
+    // A piece drawn larger than its shape is on whatever it is drawn over, but after one whose own shape is there.
+    const half = halfOf(i);
+    const [outX, outY] = [Math.max(0, Math.abs(x - at.x) - half.x), Math.max(0, Math.abs(y - at.y) - half.y)];
+    return Math.min(Math.max(0, best) * square, Math.hypot(outX, outY) + 1e-6);
   }
   const isFree = (i: number) => !pieces[i].isHeld && !pieces[i].isFixed;
   /** The piece that a place is on, or near enough to: a loose one before one that has only just gone home over it. */
@@ -223,10 +243,10 @@ export function startFit(puzzle: Puzzle): FitRun {
     pieces[hold.piece].slot = undefined;
     tell('taken', hold.piece);
   }
-  /** Where the held piece's middle is wanted: under the mouse as it was taken, over a finger, and always in the picture. */
+  /** Where the held piece's middle is wanted: under the mouse as it was taken, over a finger (or where it took it, in a puzzle that asks for that), and always in the picture. */
   function wanted({ piece, at, off, isFinger }: Hold): Spot2 {
     const half = halfOf(piece);
-    const [x, y] = isFinger ? [at.x + within(off.x, -half.x * 0.4, half.x * 0.4), at.y + half.y + THUMB.above * back] : [at.x + off.x, at.y + off.y];
+    const [x, y] = isFinger && !puzzle.isHeldWhereTaken ? [at.x + within(off.x, -half.x * 0.4, half.x * 0.4), at.y + half.y + THUMB.above * back] : [at.x + off.x, at.y + off.y];
     return { x: within(x, half.x - PICTURE.wide, PICTURE.wide - half.x), y: within(y, half.y - 1, 1 - half.y) };
   }
   function home(i: number, slot: { x: number; y: number }, kind: 'home' | 'helped') {
@@ -322,7 +342,11 @@ export function startFit(puzzle: Puzzle): FitRun {
     if (kind !== 'move') letGo(id, kind === 'lost');
   }
 
-  function byKeys(seconds: number, { right, up, press }: Asked) {
+  function byKeys(seconds: number, asked: Asked) {
+    const { press } = asked;
+    // A push already held as it began, as a thumb still on the walk's stick, is nothing until it has been let go (#382).
+    if (!asked.right && !asked.up) isLetGo = true;
+    const [right, up] = isLetGo ? [asked.right, asked.up] : [0, 0];
     if (right || up) paws.isByKeys = true;
     if (paws.isByKeys) {
       const push = Math.max(1, Math.hypot(right, up));

@@ -132,8 +132,8 @@ describe('the snatch', () => {
   });
 
   it('has words for each part of it', () => {
-    expect(taskOf({ hasKeys: false }, 'Dog')).toBe('Swoop for the keys.');
-    expect(taskOf({ hasKeys: true }, 'Dog')).toBe('Swoop at the lock, and let Dog out.');
+    expect(taskOf({ hasKeys: false }, 'our dog')).toBe('Swoop for the keys.');
+    expect(taskOf({ hasKeys: true }, 'our dog')).toBe('Swoop at the lock, and let our dog out.');
     expect(resultWords({ mistakes: 0, clean: 2 } as never)).toContain('Twice in passing');
     expect(SWOOP.least).toBeGreaterThan(0.3);
   });
