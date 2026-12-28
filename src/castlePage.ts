@@ -471,8 +471,8 @@ const opening = createOpening({
   controls: () => openPanel(true),
   draw(from, seconds = 0, face) {
     view?.hold(HEIST_LIGHT);
-    // Whoever is locked up is there, at their bars.
-    if (castle && heistPlay.plan) drawOthers(seconds, false);
+    // Whoever is locked up is there, at their bars, and nobody else of ours: they are all still at the table.
+    if (castle && heistPlay.plan) drawOthers(seconds, !face);
     // Nobody walks yet, and those out on the lake swim on.
     if (castle && seconds) geeseInPlay(castle.dressed)?.advance(seconds, false);
     keyLight.shine(face ?? from, face ? KEY.bars : 0);

@@ -18,6 +18,8 @@ import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
 import { shotOfLake } from '../castle/geese';
+import { LINE, WAY } from '../castle/blueprintView';
+import { byHand, drawPencil, drawWay } from '../castle/drawnByHand';
 import { faceOf } from '../castle/sleepers';
 import { seenIn, shareSeen, shotOfSleeper, shotOfThing, type LootShot, type Seen } from '../heist/scenes/lootShots';
 import { toSee } from '../heist/scenes/lootWords';
@@ -475,7 +477,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (found) film.shots.push(found);
       return true;
     }
-    page.draw(film.shots[film.drawn++].at(0.5));
+    const { at, face } = film.shots[film.drawn++];
+    page.draw(at(0.5), 0, face);
     return true;
   }
 
@@ -513,28 +516,19 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     const pen = lines.getContext('2d')!;
     pen.setTransform(dense, 0, 0, dense, 0, 0);
     pen.clearRect(0, 0, wide, high);
-    pen.lineCap = 'round';
-    pen.globalAlpha = strength;
+    pen.lineCap = pen.lineJoin = 'round';
     const on = onPicture(view, wide, high);
     // A blueprint has its own way up: its u and v are the plan's axes turned by an eighth.
     const at = ([u, v]: readonly [number, number]) => on({ x: (u + v) * Math.SQRT1_2, y: 0, z: -(v - u) * Math.SQRT1_2 });
-    const draw = (all: readonly (readonly (readonly [number, number])[])[], colour: string, width: number) => {
-      pen.beginPath();
-      for (const line of all) {
-        let isDown = false;
-        for (const point of line) {
-          const place = at(point);
-          if (place) pen[isDown ? 'lineTo' : 'moveTo'](place[0], place[1]);
-          isDown = place !== undefined;
-        }
-      }
-      pen.strokeStyle = colour;
-      pen.lineWidth = width;
-      pen.stroke();
-    };
-    draw(blueprint.floors[0], '#9fc4ea', 1.2);
-    draw(blueprint.paths, '#ffd98a', 2);
-    draw(blueprint.outline, '#dbe9f5', 3);
+    // The very strokes that are on the sheet, so that nothing jumps as the one goes over into the other.
+    const own = byHand(blueprint);
+    pen.strokeStyle = LINE;
+    drawPencil(pen, at, own.floor(0), 1, 1.4, strength);
+    drawPencil(pen, at, own.stairs, 1, 1.1, strength * 0.8);
+    for (const way of own.paths) drawWay(pen, at, way, 1, WAY, 2.6, strength);
+    pen.strokeStyle = LINE;
+    drawPencil(pen, at, own.outline, 1, 3, strength);
+    pen.globalAlpha = 1;
   }
 
   const above = () => overhead(blueprint!, DIVE.tall / sheetScale(blueprint!));

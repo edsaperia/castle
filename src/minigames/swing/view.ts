@@ -97,7 +97,8 @@ export function createSwingView({ group, carried }: MinigameStage, { course }: S
   return {
     draw(run) {
       const { time, on, doing, ahead } = run;
-      hung.forEach(({ swings }, i) => { swings.rotation.x = -run.angles[i]; });
+      // The way on is the way that he faces, down its own -z.
+      hung.forEach(({ swings }, i) => { swings.rotation.x = run.angles[i]; });
       const next = doing === 'hangs' || doing === 'flies' || doing === 'waits' || doing === 'leaps' ? Math.min(things.length - 1, on + 1) : -1;
       ring.visible = halo.visible = next >= 0;
       if (next >= 0) {

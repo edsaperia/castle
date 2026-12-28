@@ -87,6 +87,8 @@ export interface Beat {
   hour: number;
   /** The first part of a long walk (docs/HEIST.md, *Short walks*): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
   isHalfway?: true;
+  /** Its way begins further on than where that one of the crew last was: the long walk there is cut, and the picture goes to where it begins (`endOfWay` in liftLink.ts). */
+  isCut?: true;
   /** For a beat that picks something up. */
   item?: PlanItem;
   /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
