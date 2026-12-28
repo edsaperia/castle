@@ -44,6 +44,11 @@ export function checkPlannedHeists(heists: readonly (readonly [id: string, seed:
       }
     });
 
+    it('has no candles to put out where somebody sleeps in the dark', () => {
+      const dark = dressed.windows.flatMap(({ room, isCurtained }) => (isCurtained ? [room] : []));
+      expect(dark).not.toContain(plan.beats.find(({ game }) => game?.name === 'swoop')?.game!.room ?? '');
+    });
+
     it('passes every check of the plan', () => {
       expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });

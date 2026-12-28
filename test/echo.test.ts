@@ -3,6 +3,7 @@ import type { NavGraph } from '../src/guards/navigation';
 import { layAcross, type Course } from '../src/minigames/echo/course';
 import { startEcho, type EchoRun } from '../src/minigames/echo/echo';
 import { FLYING, MEASURES, THINGS } from '../src/minigames/echo/measures';
+import { saysNow } from '../src/minigames/echo/words';
 import { ROUNDS, type Round } from '../src/minigames/frame';
 import { lowestAt } from '../src/minigames/way';
 import type { Level } from '../src/player/level';
@@ -43,6 +44,20 @@ describe('the way of the echo', () => {
       expect(things.filter(({ verse }) => verse === things.at(-1)!.verse).length).toBeGreaterThan(1);
     }
     expect(courseOf(1, 1, [0, 1, 1])).toBeUndefined();
+  });
+
+  it('has enough of both kinds to be remembered, or is not laid where most of its ceiling is too high for any to hang', () => {
+    const high = (upTo: number) => ({ ...level, cast: (x: number, y: number, z: number) => ({ distance: metres(Math.abs(x) + Math.abs(z) < upTo ? 12 : 3.6) - y }) }) as unknown as Level;
+    const laid = [0, 6, 9, 12, 14].flatMap((upTo) => [1, 2, 3, 4].map((seed) => {
+      const search = layAcross(high(upTo), graph, [0, 1, 2, 3, 4], 3, seed);
+      for (;;) { const { done, value } = search.next(); if (done) return value; }
+    }));
+    for (const course of laid) if (course) {
+      const hung = course.things.filter(({ hangs }) => hangs).length / course.things.length;
+      expect(Math.min(hung, 1 - hung)).toBeGreaterThan(0.2);
+    }
+    expect(laid.slice(0, 4).every(Boolean)).toBe(true);
+    expect(laid.some((course) => !course)).toBe(true);
   });
 });
 
@@ -112,9 +127,14 @@ describe('the echo', () => {
     expect([run.canCry, run.combo]).toEqual([true, 2]);
     run.cry();
     expect([run.doing, run.combo, run.canCry]).toEqual(['listens', 0, false]);
+    expect(saysNow(run)).toContain('begins again');
     plays(run, 2, undefined, ({ doing }) => doing === 'flies');
     expect(run.rang[1]).toBe(before);
     expect(run.rang[MEASURES[3].verse - 1]).toBeGreaterThan(before! + 0.5);
+    // The next cry of the way breaks no row, and says nothing of one.
+    plays(run, 2, undefined, ({ doing, cries }) => doing === 'listens' && cries === 3);
+    expect(run.combo).toBeGreaterThan(0);
+    expect(saysNow(run) ?? '').not.toContain('begins again');
   });
 
   it('is over for one who does nothing, or only holds, and is not well done', () => {

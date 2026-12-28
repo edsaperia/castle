@@ -143,12 +143,12 @@ const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /** Not one of the lines of what there is to take: the last of the briefing. */
 const WHERE_THEY_ARE = -1;
-/** The shot of those whose castle it is: out on their lake, or one of them asleep in bed. None where neither is to be seen. */
+/** The shot of those whose castle it is: out on their lake, or one of them asleep, in bed or upside down. None where neither is to be seen. */
 function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys }, level }: OpenCastle): LootShot | undefined {
   if (geese) return (share) => shotOfLake(geese, share);
   for (const one of sleepers.asleep) {
     const face = faceOf(one);
-    const shot = one.how === 'inBed' && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw);
+    const shot = (one.how === 'inBed' || one.how === 'hanging') && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw, one.how);
     if (shot) return shot;
   }
   return undefined;

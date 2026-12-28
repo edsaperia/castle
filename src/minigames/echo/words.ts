@@ -11,11 +11,11 @@ export function taskOf({ doing }: EchoRun): string {
   return 'Gold hangs: hold, and he dips under. Blue stands: let go, and he goes over.';
 }
 
-export function saysNow({ course, time, doing, happenings, cries, next }: EchoRun): string | undefined {
+export function saysNow({ time, doing, happenings, isAgain }: EchoRun): string | undefined {
   if (doing === 'stands' || doing === 'rises') return INTRO;
   const { kind, at = -9, run = 0, isClose, hangs } = happenings.filter((one) => one.kind === 'past' || one.kind === 'brushes').at(-1) ?? {};
-  // Asked for again, it is said what that costs.
-  if (cries > (course.things[Math.min(next, course.things.length - 1)].verse + 1) && doing === 'listens') return 'Once more. The row begins again.';
+  // Asked for again, it is said what that costs: once, and not at the next cry of the way, which breaks nothing.
+  if (isAgain && doing === 'listens') return 'Once more. The row begins again.';
   if (time - at > 1.1) return undefined;
   if (kind === 'brushes') return hangs ? 'Clang. That one hung.' : 'Clatter. That one stood.';
   if (isClose) return 'By a whisker!';

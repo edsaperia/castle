@@ -80,7 +80,7 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, 
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
-import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
+import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, WINGS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, OFFER_RISK, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
 import type { OfferView, Told } from './hud';
@@ -334,6 +334,8 @@ export interface HeistNow {
   litAt: Map<Gaoler, number>;
   isCurtainTold: boolean;
   isSunTold: boolean;
+  /** Seconds that Bat has been walked for, until it is told what his wings do. */
+  batFor: number;
   tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
@@ -488,6 +490,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.litAt = new Map();
   heist.isCurtainTold = false;
   heist.isSunTold = false;
+  heist.batFor = 0;
   const scramble = createScramble();
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
@@ -559,7 +562,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold] = [false, undefined, false, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isCurtainTold, heist.isSunTold, heist.batFor] = [false, undefined, false, false, 0];
     heist.warnedOf.clear();
     heist.litAt.clear();
     sleepers.clear();
@@ -1845,6 +1848,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (heist.clock.state === 'running') {
         passThePrize(player);
+        if (heist.playing === 'bat' && !minigames?.isPlaying) {
+          const before = heist.batFor;
+          heist.batFor += seconds;
+          if (before < WINGS.after && heist.batFor >= WINGS.after) speak('bat', WINGS.says);
+        }
         // Blown, all of them are up, and Fox says nothing of each.
         if (!heist.leaving?.isBlown) pastSleepers(player, room, seconds);
       }

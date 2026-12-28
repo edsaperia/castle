@@ -88,6 +88,9 @@ describe('the shot of him asleep', () => {
     expect(Math.abs(x)).toBeLessThan(metres(1));
     expect(-Math.cos(yaw) * -z + -Math.sin(yaw) * -x).toBeGreaterThan(0);
   });
+  it('is from about as high as one who hangs, and no higher', () => {
+    expect(shotOfSleeper(free, { at }, 0, 'hanging')!(0.5).y).toBeLessThan(shotOfSleeper(free, { at }, 0)!(0.5).y - metres(0.5));
+  });
   it('holds still once its time is over, for as long as nobody presses', () => {
     const shot = shotOfSleeper(free, { at }, 0)!;
     expect(shot(1)).not.toEqual(shot(0.5));

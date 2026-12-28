@@ -71,8 +71,10 @@ function onBed({ furnishings }: Pick<Within, 'furnishings'>, room: Room, how: 'l
   return { room: room.id, at: [bed.at[0] + Math.cos(bed.facing) * out, bed.at[1] + Math.sin(bed.facing) * out, bed.at[2] + COVERS[kind]!], facing: bed.facing + (isSitting ? 0 : Math.PI), how };
 }
 
-/** Where the face of one in bed is, in the drawing, and which way, as a yaw: over the foot of the bed. */
-export const faceOf = ({ at: [x, y, z], facing }: Sleeper) => ({ x, y: z, z: -y, yaw: facing + Math.PI / 2 });
+/** So high over the floor under him is the middle of one who hangs, whose face is the lowest of him. */
+const HANGS = metres(1.7);
+/** Where the face of one in bed is, in the drawing, and which way, as a yaw: over the foot of the bed. And of one who hangs, all of him. */
+export const faceOf = ({ at: [x, y, z], facing, how }: Pick<Sleeper, 'at' | 'facing' | 'how'>) => ({ x, y: how === 'hanging' ? z + HANGS : z, z: -y, yaw: facing + Math.PI / 2 });
 
 /** Beside his bed, by its foot: on the side where nothing stands, if there is one. */
 export function potBy({ room, at: [x, y] }: Sleeper, { models, pieces }: Pick<RoomFurnishings, 'models' | 'pieces'>): readonly [number, number, number] {
