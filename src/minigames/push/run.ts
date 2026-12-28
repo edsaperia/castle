@@ -2,7 +2,8 @@
 // along a row or a column, whichever is nearer, and it goes a square at a time for as long as it is held. The button takes
 // hold of the crate before it, and lets go. One press begins again; another undoes the last move of a crate.
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
-import { HELP_AFTER, STEP } from './measures';
+import { HELP_AFTER } from '../again';
+import { STEP } from './measures';
 import { backOf, isSolved, next, solve, step, stepsOf, WAYS, type Move, type Puzzle, type PushState, type StepKind, type Way } from './puzzle';
 
 export type PushKind = 'walk' | 'push' | 'pull' | 'blocked' | 'hold' | 'let go' | 'nothing to hold' | 'plate' | 'again' | 'undo' | 'help' | 'done';
