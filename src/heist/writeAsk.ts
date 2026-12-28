@@ -273,8 +273,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
       const own = stops.filter((stop) => stop.round === round);
       if (own.some(({ thing, where }) => thing && where.height !== 'ground')) continue;
       const other = own.find(({ thing, where, purpose }) => !thing && where.height !== 'ground' && !['dungeon', 'crown room'].includes(purpose));
-      const canBe = (purpose: StopPurpose, height: Height) => THINGS[purpose] && (ONLY_ON[purpose]?.includes(height) ?? true) && stops.every((stop) => stop.purpose !== purpose);
-      const purpose = other && (THINGS[other.purpose] ? other.purpose : ROUNDS.flatMap(({ rooms }) => rooms).find((one) => canBe(one, other.where.height)));
+      const canBe = (purpose: StopPurpose, height: Height) => THINGS[purpose] && (ONLY_ON[purpose]?.includes(height) ?? true) && stops.every((stop) => stop.purpose !== purpose && stop.thing !== THINGS[purpose]);
+      const purpose = other && (THINGS[other.purpose] && stops.every(({ thing }) => thing !== THINGS[other.purpose]) ? other.purpose : ROUNDS.flatMap(({ rooms }) => rooms).find((one) => canBe(one, other.where.height)));
       if (other && purpose) Object.assign(other, { purpose, isOnly: true, thing: THINGS[purpose] });
     }
   }
