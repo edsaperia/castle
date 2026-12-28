@@ -213,7 +213,16 @@ const choose = async (way: 'out' | 'deeper') => {
   throw new Error(`walked the whole way ${way} and the offer still stands`);
 };
 // Into the next room of the way: the step is ticked.
-const segments = await heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
+const waySegments = () => heist<{ room: string; floor: number; out: number }[]>('heist.guiding.segments');
+let segments = await waySegments();
+// A minigame in that room begins as one comes in. It is played first, and the way told anew from there, with nothing to tick yet.
+if (segments.length >= 3 && await heist<string | undefined>('heist.plan.beats[0].game?.room') === segments[1].room) {
+  await intoRoom(segments[1].room, segments[1].floor);
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, { timeout: 10_000 });
+  await playOut(page);
+  await page.waitForFunction((room: string) => { const { heist, minigames } = (window as any).castleChecks; return !minigames.isPlaying && heist.guiding?.segments[0].room === room; }, segments[1].room, { timeout: 10_000 });
+  segments = await waySegments();
+}
 if (segments.length >= 3) {
   // A minigame that the beat has in that room would begin instead, and whether its place has been found by now hangs on the machine.
   await page.evaluate((room: string) => { const { heist } = (window as any).castleChecks; const beat = heist.plan.beats[heist.clock.beat]; if (beat.game?.room === room) delete beat.game; }, segments[1].room);
