@@ -115,6 +115,25 @@ export interface Beat {
   named: { rooms: string[]; landmark: string };
 }
 
+/**
+ * A door that a link keeps shut until one of the crew opens it (links.ts): where it stands, as the dungeon's ways are
+ * written, and on which side it is barred, by the room there.
+ */
+export interface LinkDoor {
+  /** The middle of its foot, in plan x and y and the height of the floor; `out` faces into the barred side. */
+  at: [number, number, number];
+  out: [number, number];
+  half: number;
+  high: number;
+  thick: number;
+  /** The room on the barred side, from which it is opened, and the other. */
+  room: string;
+  other: string;
+  /** The beat that opens it, and the one that needs it open. */
+  by: number;
+  for: number;
+}
+
 /** Where one of the crew is when the heist begins: inside, where their way in leads. */
 export interface Start {
   who: CrewMember;
@@ -148,6 +167,10 @@ export interface PlanPlaceShared {
   /** Who comes there, in the order they do, in which beat: it ends there, or its way goes through. */
   by: { who: CrewMember; beat: number; endsThere: boolean }[];
   offers: PlaceGiven['offers'];
+  /** Its cells that are on nobody's way, in or out, all joined to each other: where a puzzle can have things put aside. */
+  aside: string[];
+  /** Its cells that nothing stands on, if it was to be clear. */
+  clear?: readonly string[];
   /** Who looks down into it, from which room, whose door is on a gallery in this one, and the beat that ends in that room. */
   overlooked?: { who: CrewMember; room: string; beat: number };
 }
@@ -168,6 +191,8 @@ export interface Plan {
   places?: PlanPlaceShared[];
   /** For the same: each one's way out after each round, for the offer to leave or go deeper. */
   waysOut?: WayOut[];
+  /** The doors that links keep shut until they are opened (links.ts). */
+  doors?: LinkDoor[];
 }
 
 /** The plan's whole target, in seconds. */

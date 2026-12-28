@@ -5,7 +5,7 @@
 import type { HouseName } from '../houses';
 import { HOUSE_ARMS } from '../materials/houseArms';
 import type { Colour } from '../materials/surface';
-import { walksOf } from './askedRooms';
+import { squaresToClear, walksOf } from './askedRooms';
 import { direction, leftOf } from '../architecture/plan';
 import { fitBookshelf } from '../fitting';
 import { designsOf, isFreeStanding, sizesOf, type FurnitureKind } from '../furnitureFitting';
@@ -45,6 +45,8 @@ const FOOT = 0.045;
 const WALK = BODY_RADIUS + 0.02;
 /** Half the width kept clear along a route. */
 const ROUTE = 0.2;
+/** Of a square that is to be clear, so much is kept on each side of its middle: a crate is 2.3 m across. */
+const CLEAR = 0.6;
 /** The floor kept clear before a fire: its hearth, and room to stand. */
 const FIRE = { width: 0.95, depth: 0.8 };
 const CANDELABRUM = 0.14;
@@ -72,6 +74,8 @@ export interface FloorOptions {
   leaves: readonly Footprint[];
   /** Whether every one of its cells is to be walked into, and not only its ways and what stands there. */
   isWhole?: boolean;
+  /** Whether the squares of a place that is to be clear are kept so (`squaresToClear`): always, but where the room can't be furnished for its purpose then. */
+  isClear?: boolean;
 }
 
 /** One room's floor: what is free of it, and what already stands there. */
@@ -108,7 +112,7 @@ export class RoomFloor {
   private readonly walked: Point[][] = [];
   private taken = 0;
 
-  constructor({ storeys, room, hasWindow, lamps, leaves, isWhole = false }: FloorOptions) {
+  constructor({ storeys, room, hasWindow, lamps, leaves, isWhole = false, isClear = true }: FloorOptions) {
     const level = storeys.levelCells(room);
     const cells = new Set(level);
     this.outlines = level.map((id) => storeys.cells.get(id)!.sides.map(({ from }) => from));
@@ -155,6 +159,16 @@ export class RoomFloor {
       }
       if (kind === 'Floor candelabrum') this.bodies.push({ at: [x, y], run: [1, 0], long: CANDELABRUM, wide: CANDELABRUM });
     }
+    // Of a place that is to be clear, the floor of each square but a strip along its walls.
+    const clear = new Set(isClear ? squaresToClear(storeys.plan).get(room.id) : []);
+    for (const id of clear) {
+      const cell = storeys.cells.get(id);
+      if (!cell || room.floor !== floor) continue;
+      const [side] = [...cell.sides].sort((a, b) => b.length - a.length);
+      this.kept.push({ at: [...cell.centre], run: direction(side.from, side.to), long: CLEAR, wide: CLEAR });
+      // And the way from each to the next, for what is pushed or dragged along them.
+      for (const { beyond, from, to } of cell.sides) if (beyond !== undefined && clear.has(beyond)) this.kept.push(strip([...cell.centre], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], CLEAR));
+    }
     // Along every route, from the middle of each cell to the ways on.
     for (const route of walksOf(storeys.plan)) {
       // Where it begins or ends there is room to stand, too.
@@ -191,9 +205,9 @@ export class RoomFloor {
     this.queue = new Int32Array(count);
     // All the floor within the room's cells, and then not what is too near its walls, its shafts, or what stands there.
     for (let i = 0; i < count; i++) if (this.isInside(this.placeOf(i))) this.free[i] = 1;
-    const clear = (body: Footprint, reach: number) => { for (const i of this.around(body, reach)) this.free[i] = 0; };
-    for (const body of [...this.walls, ...this.bodies]) clear(body, WALK);
-    for (const { at, radius } of this.posts) clear({ at, run: [1, 0], long: 0, wide: 0 }, radius + WALK);
+    const shut = (body: Footprint, reach: number) => { for (const i of this.around(body, reach)) this.free[i] = 0; };
+    for (const body of [...this.walls, ...this.bodies]) shut(body, WALK);
+    for (const { at, radius } of this.posts) shut({ at, run: [1, 0], long: 0, wide: 0 }, radius + WALK);
     for (const way of this.ways) {
       const door = this.near(way, 0.25);
       if (door === undefined || this.doors.includes(door)) continue;

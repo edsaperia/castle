@@ -1,13 +1,13 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
-import type { FloorPlan, Room, RoomPurpose } from '../floorplan/floorPlan';
+import { hearthWall, type FloorPlan, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
 import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
 import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, WALL_PILLAR, WIDE_SHAFTS, type PillarShaft } from './compoundPier';
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
-import { walkToo } from './askedRooms';
+import { squaresToClear, walkToo } from './askedRooms';
 import { isByMill } from './machines/millPlace';
 import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
@@ -314,22 +314,27 @@ class Dresser {
     const wayIn = (this.plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.room === room && stop.entry ? [stop.entry] : []))[0];
     const most = purpose ? KEPT_WALLS[purpose] ?? 2 : 0;
     if (most === 0) return new Set();
+    // Of a room whose middle is to be clear, those of the end that is furnished come first.
+    const kept = squaresToClear(storeys.plan).get(room);
+    const clear = kept && new Set(kept);
     const plain = cells.flatMap((id) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
       const stand = storeys.standing(floor, id, side);
-      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length }] : [];
+      return stand.kind === 'wall' && !stand.opening && side.length >= 0.99 && !(wayIn?.cell === id && wayIn.beyond === side.beyond) && !this.isBlind(storeys, floor, id, i) ? [{ name: `${id} ${i}`, length: side.length, isFurnished: clear !== undefined && !clear.has(id) }] : [];
     }));
-    return new Set(plain.sort((a, b) => b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
+    return new Set(plain.sort((a, b) => Number(b.isFurnished) - Number(a.isFurnished) || b.length - a.length || (a.name < b.name ? -1 : 1)).slice(0, most).map(({ name }) => name));
   }
 
   private chooseWindows() {
     const { storeys, plan } = this;
     // Who comes in from above has a window to come in by.
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
+    const hearth = hearthWall(plan);
     for (const room of plan.rooms) {
       if (room.openToSky || room.kind === 'cloister') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
-      const kept = this.wallsToKeep(room);
+      const kept = new Set(this.wallsToKeep(room));
+      if (hearth?.wall && hearth.rooms.includes(room.id)) kept.add(`${hearth.wall.cell} ${storeys.cells.get(hearth.wall.cell)!.sides.findIndex(({ beyond }) => beyond === hearth.wall!.beyond)}`);
       const wayIn = entries.get(room.id);
       const isWell = room.kind === 'stairwell';
       const isSunken = storeys.dropOf(room) > 0;

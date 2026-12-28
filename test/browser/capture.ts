@@ -185,11 +185,12 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   const heard = await page.evaluate(() => (window as any).said) as string[];
   const [name, their] = [NAMES[who], (words: string) => heard.findIndex((line) => words && line.startsWith('“') && line.includes(words))];
   const [cry, task, thanks] = [their(CRIES[who]), heard.indexOf(`He’s got ${who === 'fox' ? 'me' : name}. Up behind him, and bonk.`), their(THANKS[who])];
-  assert.ok(cry >= 0 && (how === 'nobody' ? task < 0 : task > cry), `the cry, and then the task: ${JSON.stringify(heard)}`);
+  // The picture cuts by way of the plan, bent (#286), and the cut's own words are said over it: nothing else comes between.
+  assert.ok(cry >= 0 && (isAlone ? task < 0 : task > cry), `the cry, and then the task: ${JSON.stringify(heard)}`);
+  if (!isAlone) assert.deepEqual(heard.slice(cry + 1, task), [`Meanwhile, ${NAMES[rescuer]}…`]);
   assert.equal(thanks > cry, isBonked, JSON.stringify(heard));
   // Those from before the tap were only not let out. The lines of a cell opened by a lock or on the wing are still to be recorded.
-  // So are Fox's for a slip, which `test/narratorRecordings.test.ts` lists.
-  if (isBonked) assert.deepEqual((await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); })).filter((line: string) => !BACKUPS.includes(line)), []);
+  if (isBonked) assert.deepEqual(await page.evaluate(() => { const { voice } = (window as any).castleChecks.narrator; return voice.unsaid.filter((line: string) => !voice.has(line)); }), []);
   step(`heard: ${heard.slice(cry).join(' ')}`);
   // The other two may be too: but nobody twice.
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);

@@ -62,6 +62,8 @@ In Fox's three games, with sounds from the others until they have their own:
 | *Who's there?* | Fox is in the light |
 | A clean spring | by a whisker, in all three |
 
+On the beam and the ledge: steps on wood or stone, a board that creaks now and then, leaves for a gust, paws that catch as Fox gets down, and scrabbling paws and a gasp for a slip.
+
 In the drop, with sounds from the others until it has its own:
 
 | Sound | When |
@@ -96,6 +98,18 @@ In the shot:
 | The rope | snaps, and the sack lands on the floor below as it is seen to |
 | The bell | rings for five seconds, with a bell's own tones |
 | A bolt wasted | strikes stone, where it does |
+
+By a mill (`docs/MACHINES.md`), with the crew's and the clock's sounds and one of its own:
+
+| Sound | When |
+|---|---|
+| Millstones | a loop, its own: stone on stone, coming and going once a turn, through walls too |
+| The fountain | the water at the foot of the wheel |
+| A rope creaks, very low | the wheel's axle, four times a turn |
+| The bow is ready, low | the shoe against the shaft, three times a turn |
+| A rope creaks, put down | the hoist with its sack at the top, and on the floor |
+
+Each is as loud as its part goes: a mill that is stopped is silent.
 
 Each is heard from where it is. Dead centre is a little louder.
 
