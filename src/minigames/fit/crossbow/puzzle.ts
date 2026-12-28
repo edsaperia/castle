@@ -10,35 +10,37 @@ export const CROSSBOW_SQUARE = 0.12;
 
 /**
  * Where the pieces go, seen from above with Fox below: x to the right, y away from Fox, rows drawn top first as in
- * `hollows.ts`. The columns run from 0.48 m left of the lute's middle to 0.48 m right of it, and the rows from 0.3 m in
+ * `hollows.ts`. The columns run from 0.78 m left of the lute's middle to 0.78 m right of it, and the rows from 0.3 m in
  * front of its belly's middle to 0.78 m behind it. These places are not drawn: the lute's own straps, hook and cradle
- * show them.
+ * show them, and the piece in the paws shows faintly where it goes. Each ski's place is where it lies in the bow, its
+ * middle 0.48 m out to its own side (it springs the last 0.07 m), so that it is let go where it is seen to go (#342: the
+ * first two fresh players let them go there, and were refused).
  */
 const PLACES = [
-  '◢██████◣', // the two skis' tails, under their straps across the front of the belly
-  '········',
-  '········',
-  '····█···', // the bottle in its cradle beside the neck, foot forward
-  '····█···',
-  '····◥···',
-  '········',
-  '···◢◣···', // the coil of line on the hook at the pegs
-  '···◥◤···',
+  '◢████···████◣', // the two skis across the front of the belly, each out to its own side
+  '·············',
+  '·············',
+  '·······█·····', // the bottle in its cradle beside the neck, foot forward
+  '·······█·····',
+  '·······◥·····',
+  '·············',
+  '·····◢◣······', // the coil of line on the hook at the pegs
+  '·····◥◤······',
 ] as const;
 
 /** The lute's belly's middle, in the puzzle's squares from its lowest and leftmost corner. */
-export const LUTE_MIDDLE = { x: 4, y: 6.5 } as const;
+export const LUTE_MIDDLE = { x: 6.5, y: 6.5 } as const;
 
 export type CrossbowPiece = 'left ski' | 'right ski' | 'line' | 'bottle';
 
 /** Each piece as it fits its place, where that is, and how it lies on the tray: as it was carried. */
 const PIECES: readonly { readonly name: CrossbowPiece; readonly rows: readonly string[]; readonly home: { x: number; y: number }; readonly lies: number }[] = [
   // Upright, as they leant by the harbour's door: one tap lays each across, its tip to its own side.
-  { name: 'left ski', rows: ['◢███'], home: { x: 0, y: 8 }, lies: 3 },
-  { name: 'right ski', rows: ['███◣'], home: { x: 4, y: 8 }, lies: 3 },
-  { name: 'line', rows: ['◢◣', '◥◤'], home: { x: 3, y: 0 }, lies: 0 },
+  { name: 'left ski', rows: ['◢████'], home: { x: 0, y: 8 }, lies: 3 },
+  { name: 'right ski', rows: ['████◣'], home: { x: 8, y: 8 }, lies: 3 },
+  { name: 'line', rows: ['◢◣', '◥◤'], home: { x: 5, y: 0 }, lies: 0 },
   // Neck away from Fox, as it stood on the table: two taps.
-  { name: 'bottle', rows: ['█', '█', '◥'], home: { x: 4, y: 3 }, lies: 2 },
+  { name: 'bottle', rows: ['█', '█', '◥'], home: { x: 7, y: 3 }, lies: 2 },
 ];
 
 /** The pieces in the puzzle's order. */
