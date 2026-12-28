@@ -103,8 +103,8 @@ describe('a spiral stair', () => {
       const follow = (wish: typeof FORWARD) => { walk.look(windingOf(castle.level, walk.player, wish, TICK), 0); walk.advance(TICK, wish); ({ pitch } = camera.follow(walk.view(), TICK)); };
       for (let k = 0; k < 80; k++) follow(FORWARD);
       expect(pitch, `${stair.at}`).toBeLessThan(-0.35);
-      // Turned right round, up the steps, it looks nearly level again: some stairs settle at 7 degrees down, and some at 13, of the 32 down them.
-      for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.25]] as const) {
+      // Turned right round, up the steps, it looks nearly level again: from across the well some 15 degrees down on the animal, of the 32 down them.
+      for (const [turn, least] of [[0.8, -0.35], [-1.6, -0.35], [0.8 + Math.PI, -0.29]] as const) {
         walk.look(turn, 0);
         for (let k = 0; k < 90; k++) follow(STAND_STILL);
         if (Math.abs(turn) < 2) expect(pitch, `${stair.at} turned ${turn}`).toBeLessThan(least);
