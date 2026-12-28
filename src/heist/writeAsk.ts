@@ -2,7 +2,7 @@
 // round it (docs/CRITICAL_ROUTE.md), and `fromAnswer.ts` tells the plan from what the castle gave.
 import type { ThingKind } from '../play/carry';
 import { DEFAULT_RECIPE, readRecipe, type Captive, type GrandFeature, type LootChoice, type RecipeRequest } from '../recipe/recipe';
-import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
 import { ROUNDS } from './measures';
@@ -14,6 +14,9 @@ const WAY_IN: Record<CrewName, { wayIn: WayIn; purpose: StopPurpose; height: Hei
   bat: { wayIn: 'from above', purpose: 'way', height: 'high' },
   dachshund: { wayIn: 'underneath', purpose: 'cellar', height: 'ground' },
 };
+
+/** The kinds of ways that each has of their own where the castle can have one (docs/WAYS.md): a wish, and no castle is passed over for it. */
+const OWN_WAYS: Partial<Record<CrewName, readonly PassageKind[]>> = { fox: ['balanced'] };
 
 const LEVELS: readonly Height[] = ['ground', 'low', 'high', 'top'];
 /** Work is done on the ground floor, and nobody sleeps or baths there. The rest can be on any. */
@@ -251,7 +254,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
       const from = own[i];
       const floors = LEVELS.indexOf(to.where.height) - LEVELS.indexOf(from.where.height);
       const climb: Climb = from.wayIn === 'over the wall' ? 'down' : floors > 0 ? 'up' : floors < 0 ? 'down' : 'level';
-      return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), rank: to.rank };
+      return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), ...(OWN_WAYS[who] && { kinds: OWN_WAYS[who] }), rank: to.rank };
     });
   });
   const places = crossingsIn(stops, ways, crossings, grand);

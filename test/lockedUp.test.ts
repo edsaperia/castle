@@ -119,10 +119,10 @@ it('the words of it speak of the crew, as a plan does, and Fox of himself', () =
   const act = (who: CrewName, by: 'keys' | 'lock' | 'snatch', door?: string) => kindOf('spring').act({} as NamedRoom, undefined, { who, cell: 0, by, node: 0 }, door);
   expect(act('bat', 'lock', 'on your left')).toBe('Mouse picks the lock on Bat’s door, on your left');
   expect(act('fox', 'lock')).toBe('Mouse picks the lock on my door');
-  expect(act('dachshund', 'snatch')).toBe('Bat flies for the keys, and lets Dog out');
-  expect(act('fox', 'snatch')).toBe('Bat flies for the keys, and lets me out');
-  expect([act('fox', 'keys'), act('fox', 'keys', 'behind you')]).toEqual(['find the keys, and let me out', 'you have the keys. Now my door, behind you']);
-  expect(act('mouse', 'keys')).toBe('find the keys, and let Mouse out');
+  expect(act('dachshund', 'snatch')).toBe('Bat flies for the keys, and then Dog’s door');
+  expect(act('fox', 'snatch')).toBe('Bat flies for the keys, and then my door');
+  expect([act('fox', 'keys'), act('fox', 'keys', 'behind you')]).toEqual(['the keys first, and then my door', 'we have the keys. Now my door, behind you']);
+  expect(act('mouse', 'keys')).toBe('the keys first, and then Mouse’s door');
 });
 
 it('what is kept of the slips by a beat’s number still belongs to that beat once one is put in before it', () => {

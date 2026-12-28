@@ -3,7 +3,7 @@ import type { MinigameResult } from '../frame';
 import type { Turn } from './maze';
 import type { WallsRun } from './walls';
 
-export const INTRO = 'In at the hole, Mouse. Remember the way.';
+export const INTRO = 'In at the hole goes Mouse. She remembers the way.';
 export const TASK = 'Through the walls to the other hole.';
 const SAID_FOR = 2.6;
 

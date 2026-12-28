@@ -298,15 +298,15 @@ describe('the words of it', () => {
   it('say which door the keys are for, as the player stands', () => {
     const friend = { who: 'bat', cell: 1, by: 'keys', node: 0 } as const;
     const act = (door?: string) => kindOf('spring').act({} as NamedRoom, undefined, friend, door);
-    expect(act()).toBe('find the keys, and let Bat out');
-    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('you have the keys. Now Bat’s door, on your left');
-    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('you have the keys. Now Bat’s door, behind you');
+    expect(act()).toBe('the keys first, and then Bat’s door');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('we have the keys. Now Bat’s door, on the left');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('we have the keys. Now Bat’s door, behind us');
   });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {
-    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('Leave now with Mouse, or go deeper for the crown, worth 200 more. 40 s in hand.');
-    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('Leave now with Bat, and the silver ewer, worth 10, or go deeper. 40 s in hand.');
+    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with Mouse, or we go deeper for the crown, worth 200 more. 40 s in hand.');
+    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with Bat, and the silver ewer, worth 10, or we go deeper. 40 s in hand.');
     expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver ewer, worth 10']);
     expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
     expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver ewer, worth 10. Left further in: the crown.');

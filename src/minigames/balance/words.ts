@@ -2,7 +2,7 @@
 import type { MinigameResult } from '../frame';
 import type { BalanceRun } from './balance';
 
-export const TASKS = { ledge: 'Along the ledge, to the far window.', beam: 'Over the hall, by the beam.' } as const;
+export const TASKS = { ledge: 'Along the ledge, to the far window.', beam: 'Over the hall, by the beam.', rope: 'Across, by the rope.' } as const;
 export const taskOf = ({ course, on }: Pick<BalanceRun, 'course' | 'on'>): string => TASKS[course.stretches[on].kind];
 const SAID_FOR = 1.5;
 
@@ -16,6 +16,7 @@ export function saysNow(run: BalanceRun): string | undefined {
   const gusts = happenings.filter(({ kind }) => kind === 'gust').length;
   if (gust.nears > 0 && gusts < 3) return run.isUp ? 'A gust! Let go, to crouch.' : 'Stay down until it is by.';
   if (!happenings.some(({ kind }) => kind === 'up')) return 'Hold, to go.';
+  if (run.isSwinging && !run.isUp && gusts < 4) return 'Wait, until the rope hangs still.';
   if (run.isUp && Math.abs(run.lean) > 0.3 && (run.slips > 0 || gusts < 2)) return run.lean > 0 ? 'Lean left.' : 'Lean right.';
   if (gusts === 0) return 'Left and right, to keep upright.';
   if (gusts === 3 && gust.nears > 0 && run.isUp) return 'Or lean into it, and stay up.';

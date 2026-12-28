@@ -6,6 +6,6 @@ import type { BeatKind } from './kind';
 export const unbar: BeatKind = {
   kind: 'unbar',
   fits: () => undefined,
-  act: () => 'unbar the door',
+  act: () => 'we unbar the door',
   isDone: (_, { opened }) => opened === true,
 };

@@ -5,8 +5,8 @@ import { propsOf } from '../castle/features';
 import { overlaps, type Footprint } from '../castle/footprint';
 import type { DressedCastle } from '../castle/dressCastle';
 import type { Level } from '../player/level';
-import type { CriticalAnswer } from '../floorplan/floorPlan';
-import { findPathToAny, reachable, type NavGraph } from '../guards/navigation';
+import type { CriticalAnswer, Passage, PassageTaken } from '../floorplan/floorPlan';
+import { findPathToAny, pathLength, reachable, type NavGraph } from '../guards/navigation';
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
@@ -14,10 +14,12 @@ import { beginsWhereNew } from './goingOn';
 import { linesAlong } from './guide';
 import { heldIn, type Held } from './jail';
 import { HEIST } from './measures';
-import type { Beat, Plan, PlanPlaceShared, Start, WayOut } from './plan';
+import { doorOf } from './links';
+import type { Beat, Plan, PlanPlaceShared, PlanRoute, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
 import { signsFor } from './signs';
 import { gatePlace, placesIn, routeBy, routeTo } from './route';
+import { KINDS_OF } from './ways';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
 export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
@@ -183,9 +185,44 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     return come === undefined ? undefined : heldIn({ graph, dressed, level, inRoom, come, who, by, game: { round: starts.length > 2 ? 2 : 1, seed: seed * 31 + 11 } });
   }
 
+  /** The graph's place in a doorway. */
+  function wayAt(floor: number, [[ax, ay], [bx, by]]: NonNullable<Passage['past']>): number {
+    return graph.kind.findIndex((kind, id) => kind === 'way' && graph.floor[id] === floor && Math.hypot(graph.x[id] - (ax + bx) / 2, graph.y[id] - (ay + by) / 2) < 0.01);
+  }
+
+  /** The passages that are a way of their own; those round a door are taken where the way comes to it (`roundDoor`). */
+  function ownStretches(stretches: readonly PassageTaken[] | undefined): PassageTaken[] | undefined {
+    const own = stretches?.filter(({ passage }) => !dressed.plan.passages?.some(({ id, past }) => id === passage && past));
+    return own?.length ? own : undefined;
+  }
+
+  /**
+   * The same way by a ledge of the castle's, where it comes to the door that the ledge goes round: out at one window and in at
+   * the other, to the door, which is barred on that side, and on from there. Not where somebody has been through it already.
+   */
+  function roundDoor(who: CrewName, route: PlanRoute | undefined): PlanRoute | undefined {
+    if (!route || route.stretches || !KINDS_OF[who].includes('balanced')) return route;
+    const { path } = route;
+    for (const { passage } of dressed.ledges) {
+      const { past, from } = dressed.plan.passages!.find(({ id }) => id === passage)!;
+      const at = path.indexOf(wayAt(from.floor, past!));
+      if (at < 1 || at + 1 >= path.length || beats.some((beat) => beat.route.path.includes(path[at]))) continue;
+      const taken: PassageTaken = { kind: 'balanced', passage, after: 0, ...(graph.room[path[at - 1]] === from.room ? {} : { isBackwards: true }) };
+      const by = routeBy(graph, path[0], [taken], [path[at + 1]], new Set([path[at], ...(graph.room[path.at(-1)!] === crownRoom ? [] : crownPlaces)]), true);
+      if (!by) continue;
+      const whole = [...by.path, ...path.slice(at + 2)];
+      const stretches = [...by.stretches!];
+      const last = stretches.at(-1)!;
+      if (whole.length > by.path.length) stretches.splice(last.kind === 'walked' ? -1 : stretches.length, last.kind === 'walked' ? 1 : 0, { kind: 'walked', from: last.kind === 'walked' ? last.from : last.to, to: whole.length - 1 });
+      const rooms = whole.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
+      return { path: whole, length: pathLength(graph, whole), through: rooms.slice(1, -1), stretches };
+    }
+    return route;
+  }
+
   function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Held, isGathered = false): ReturnType<typeof beatIn> {
-    const by = (find: Parameters<typeof beatIn>[5]) => (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
-      ?? beatIn(making, walker, place, 'walk', who, find, stop.round);
+    const by = (walked: Parameters<typeof beatIn>[5]) => { const find: typeof walked = (ends) => roundDoor(who, walked(ends)); return (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
+      ?? beatIn(making, walker, place, 'walk', who, find, stop.round); };
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
     // The way given from their way in is no use to one who came in elsewhere: the dressing chooses the window climbed to.
     const isElsewhere = (from: string) => played.every((one) => one.asked.id !== from) && !critical!.stops.some((one) => one.given && one.asked.id === from && one.room === graph.room[walker.at]);
@@ -194,8 +231,8 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     let made: ReturnType<typeof by>;
     // They still go by the passages of it, unless that is much longer than to walk.
     const theirs = way ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id);
-    if (theirs?.given && theirs.stretches) {
-      const { stretches } = theirs;
+    if (theirs?.given && ownStretches(theirs.stretches)) {
+      const stretches = ownStretches(theirs.stretches)!;
       made = by((ends) => routeBy(graph, walker.at, stretches, ends, crownPlaces));
       const walked = by(shortest);
       if (made && walked && made.beat.route.length > walked.beat.route.length * WORTH_GOING_ROUND) made = undefined;
@@ -204,7 +241,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     if (way?.given) {
       const allowed = new Set(way.rooms);
       const outside = new Set(graph.room.flatMap((room, id) => (room && !allowed.has(room) ? [id] : [])));
-      const { stretches } = way;
+      const stretches = ownStretches(way.stretches);
       if (stretches) made = by((ends) => routeBy(graph, walker.at, stretches, ends, outside, true));
       if (stretches && !made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch cannot be got to`);
       for (const { kind, why } of way.without ?? []) unkept.push(`a ${kind} stretch on ${stop.who}'s way to the ${stop.purpose}: ${why}`);
@@ -287,5 +324,14 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
   const signed = { ...guide, marks: marksOf(dressed, signs) };
   for (const beat of beats) beat.stages = linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item, beat.friend)).map(({ room, words }) => ({ room, words }));
   const friend = beats.find((beat) => beat.friend)?.friend?.who;
-  return { plan: { seed, crew: starts.map(({ who }) => who), ...(friend ? { friend } : {}), beats, starts, signs, ...(critical.places ? { places } : {}), waysOut }, dropped, unkept };
+  // The doors that ledges go round, each opened by the beat that does, for the next that goes through it.
+  const doors = beats.flatMap(({ route: { path, stretches = [] } }, i) => stretches.flatMap(({ passage, to }) => {
+    const own = passage === undefined ? undefined : dressed.plan.passages!.find(({ id }) => id === passage);
+    if (!own?.past) return [];
+    const way = wayAt(own.from.floor, own.past);
+    const inTo = graph.room[path[to]];
+    const next = beats.findIndex((beat, k) => k > i && beat.route.path.includes(way));
+    return [doorOf(graph, { way, from: inTo === own.to.room ? own.from.room : own.to.room, to: inTo, opening: { edge: own.past } }, i, next < 0 ? i : next)];
+  }));
+  return { plan: { seed, crew: starts.map(({ who }) => who), ...(friend ? { friend } : {}), beats, starts, signs, ...(doors.length ? { doors } : {}), ...(critical.places ? { places } : {}), waysOut }, dropped, unkept };
 }

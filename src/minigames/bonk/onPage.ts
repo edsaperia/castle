@@ -35,8 +35,8 @@ const CLOSE = -0.55;
 
 const holdsOf = (house: HouseName | undefined, friend: CrewName = 'mouse'): Holds => ({ leading: heldAt(house, friend, true), standing: heldAt(house, friend, false) });
 
-/** A guard already found on his way, as the page plays it. `friend` is whoever he has; and `isLockedUp`, whether they go to a cell if they are not freed, which is then told on the plan. */
-export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, isLockedUp?: () => boolean): Playing & { run: BonkRun; /** For the browser checks: what somebody patient would ask for now. */ patient: () => Asked } {
+/** A guard already found on his way, as the page plays it. `friend` is whoever he has, and `rescuer` who comes, where that is known; `isLockedUp`, whether they go to a cell if they are not freed, which is then told on the plan. */
+export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescuer?: CrewName, isLockedUp?: () => boolean): Playing & { run: BonkRun; /** For the browser checks: what somebody patient would ask for now. */ patient: () => Asked } {
   const { level } = castle;
   const house = houseOf(castle.dressed.plan.seed);
   const club: ClubKind = lead.seed % 2 ? 'Loaf' : 'Candlestick';
@@ -71,7 +71,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, isLoc
       walked += Math.hypot(run.player.vx, run.player.vz) * seconds;
     },
     isCutTo: true,
-    told: taskOf(friend),
+    told: taskOf(friend, rescuer),
     get body() {
       const { x, y, z, yaw, pitch, vx, vz, vy, standing, crouching = false } = run.player;
       return { x, y, z, yaw, standing, vy, walks: { vx, vz, pitch, crouching }, ...(run.isLooking && { faces: yaw }), doing: { feels: feeling(), ...swings() } };
@@ -88,7 +88,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, isLoc
     },
     get says() {
       const now = saysNow(run);
-      return { task: taskOf(friend), ...(now && { now }) };
+      return { task: taskOf(friend, rescuer), ...(now && { now }) };
     },
     button: 'Bonk',
     get isReady() { return run.canBonk; },

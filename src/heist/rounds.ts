@@ -44,12 +44,12 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
 }
 
 /**
- * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "Leave now with the
- * goblet, worth 10, or go deeper for the book and the chess king, worth 45 more. 40 s in hand."
+ * The offer, in words (Ed: "The voice says what is held, what is next and how much time is in hand"): "We leave now with the
+ * goblet, worth 10, or we go deeper for the book and the chess king, worth 45 more. 40 s in hand."
  */
 export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName): string {
-  const leave = `Leave now with ${friend ? `${NAMES[friend]}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${held.length ? `${listed(held)}, worth ${worth(held)}` : ''}`;
-  const deeper = next.length ? `, or go deeper for ${listed(next)}, worth ${worth(next)} more` : ', or go deeper';
+  const leave = `We leave now with ${friend ? `${NAMES[friend]}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${held.length ? `${listed(held)}, worth ${worth(held)}` : ''}`;
+  const deeper = next.length ? `, or we go deeper for ${listed(next)}, worth ${worth(next)} more` : ', or we go deeper';
   return `${leave}${deeper}. ${inHandWords(inHand)}.`;
 }
 
@@ -86,18 +86,18 @@ export function offerTaken(out: OnWay, deeper: OnWay): 'out' | 'deeper' | undefi
   return undefined;
 }
 
-/** What to do in the room that the way out is in, where `side` is how it lies from the player: "the gate is on your left; stop there, and away". */
+/** Of the room that the way out is in, where `side` is how it lies from the player: "the gate is on the left, and there we’re away". */
 export function outAct(outBy: string, side: string, isAtEnd: boolean): string {
-  const what = { 'by the gate': 'the gate is', 'over the wall': 'your way over the wall is' }[outBy] ?? 'the way you came is';
-  return isAtEnd ? 'stop here, and away' : `${what} ${side}; stop there, and away`;
+  const what = { 'by the gate': 'the gate is', 'over the wall': 'our way over the wall is' }[outBy] ?? 'the way we came is';
+  return isAtEnd ? 'and here we’re away' : `${what} ${side}, and there we’re away`;
 }
 
 /** Each of those there is, for whoever records them. */
-export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'the way you came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
+export const everyOutAct = (): string[] => ['by the gate', 'over the wall', 'the way we came'].flatMap((outBy) => [0, 1, -1, Math.PI].flatMap((turn) => [true, false].map((isAtEnd) => outAct(outBy, sideWords(turn), isAtEnd))));
 
 /**
  * The way to each, from the guide's two lines. When both begin through the same door, that door is said once: "Just here on
- * your left: the door, into a room. Then: out by the gate; or deeper, to the chapel."
+ * the left: the door, into a room. Then: out by the gate; or deeper, to the chapel."
  */
 export function offerWay(out: { words: string; segments: readonly { room: string }[]; at: number } | undefined, deeper: typeof out, outBy: string, deeperTo: string): string[] {
   if (!out || !deeper) return [];

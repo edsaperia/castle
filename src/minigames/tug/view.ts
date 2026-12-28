@@ -1,15 +1,15 @@
 // The drawing of Dog's tug: the portcullis in the doorway behind him, and its chain, which comes over the arch to his paw and on
-// to her teeth, so that every pace he is hauled lifts it; a line on the floor for each, spots over each for how hard they pull,
+// to her teeth, so that every pace he is hauled lifts it; spots over each for how hard they pull,
 // and dust. The portcullis and the chain are the castle's, and stand there with nobody playing too.
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { puffShape } from '../../props/bargeThings';
 import { portcullis } from '../../props/doors';
-import { lineShape } from '../../props/tugThings';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import { STANDS } from './measures';
-import { inFrom, type TugPlace } from './place';
+import { inFrom } from '../doorway';
+import type { TugPlace } from './place';
 import { chainOfLinks, SPOTS, strainSpots, type SpotRow, type Spot3 } from '../../props/strain';
 import type { TugRun } from './tug';
 
@@ -24,6 +24,7 @@ export interface TugView {
 
 /** The chain comes out over the arch, so far in from it. */
 const OVER = { up: metres(0.12), out: metres(0.32) } as const;
+const LAMP = { strength: 3.2, high: metres(1.7), towards: metres(1.5) } as const;
 /** With nobody at it, so much of it lies on the floor. */
 const LIES = metres(1.1);
 const PUFFS = 26;
@@ -42,9 +43,8 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
     return mesh;
   };
   const { out } = place;
-  /** Facing z out through the doorway; and with x along the way in from it. */
+  /** Facing z out through the doorway. */
   const across = Math.atan2(-out.x, -out.z);
-  const inward = Math.atan2(out.z, -out.x);
   // The castle's own iron, in the middle of the wall.
   const grille = (library && portcullis(library, place.arch)) ?? new THREE.Group();
   const irons = new Map<THREE.Material, THREE.Material>();
@@ -57,15 +57,13 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
   });
   grille.rotation.y = across;
   group.add(grille);
-  // The line he is to be pulled over, gold, and the one she must not be.
-  const lines = [[STANDS.him + STANDS.shifts, 0xffc648], [STANDS.him + STANDS.apart - STANDS.shifts, 0xe8503a]].map(([far, colour]) => {
-    const line = add(new THREE.Mesh(lineShape(metres(1.3)), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })));
-    const { x, y, z } = inFrom(place, far);
-    line.position.set(x, y + metres(0.03), z);
-    line.rotation.y = inward;
-    return line;
-  });
   const many = (shape: THREE.BufferGeometry, count: number, of: THREE.Material = material) => add(new THREE.InstancedMesh(shape, of, count));
+  // A light on the two of them, from between them and the camera, while they are at it.
+  const lamp = new THREE.PointLight(0xffdcae, LAMP.strength, 0, 2);
+  const mid = inFrom(place, STANDS.him + STANDS.apart / 2);
+  const [cx, cz] = [place.camera.x - mid.x, place.camera.z - mid.z];
+  const off = LAMP.towards / Math.hypot(cx, cz);
+  lamp.position.set(mid.x + cx * off, mid.y + LAMP.high, mid.z + cz * off);
   const strain = strainSpots(add);
   const chain = chainOfLinks(add, material);
   const puffs = many(puffShape(), PUFFS, new THREE.MeshBasicMaterial({ color: 0xd9cdb8, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide }));
@@ -86,7 +84,8 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
 
   return {
     idle(isUp) {
-      for (const one of [...lines, strain.mesh, puffs]) one.visible = false;
+      group.remove(lamp);
+      for (const one of [strain.mesh, puffs]) one.visible = false;
       // Up, it is hooked at the side, out of the way.
       const foot = { ...top, y: place.at.y + metres(0.03) };
       const lies = inFrom(place, OVER.out + LIES, metres(0.2));
@@ -95,8 +94,8 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
     },
     draw(run, { him, her, his: held, hers, up }) {
       const { time, phase, through, charge, dug } = run;
+      if (!lamp.parent) group.add(lamp);
       for (const one of [strain.mesh, puffs]) one.visible = true;
-      for (const line of lines) line.visible = run.flungAt === undefined;
       hang(up, [wheel, held, ...(hers ? [hers] : [])]);
       // Spots over each: hers gold as she is wound up; his red as he shows what is coming, all of them as he pulls.
       const his = phase === 'tells' ? Math.ceil(through * (run.isFeint ? 2 : 3)) : phase === 'pulls' ? 3 : phase === 'rages' ? Math.ceil(through * 4) : phase === 'heaves all' ? 4 : 0;
@@ -122,7 +121,8 @@ export function createTugView({ group, carried, library, litAt }: MinigameStage,
       group.updateMatrixWorld(true);
     },
     dispose() {
-      group.remove(grille, ...meshes);
+      group.remove(lamp, grille, ...meshes);
+      lamp.dispose();
       grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
       for (const iron of irons.values()) iron.dispose();
       for (const mesh of meshes) {

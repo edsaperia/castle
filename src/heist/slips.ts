@@ -19,6 +19,8 @@ export interface Slips {
   walked(beat: number): readonly Place[];
   /** There is one more beat in the plan now, before this one. */
   putIn(beat: number): void;
+  /** How many there have been. */
+  readonly count: number;
   clear(): void;
 }
 
@@ -44,6 +46,7 @@ export function createSlips(): Slips {
       moveIn(ways);
       moveIn(noted);
     },
+    get count() { return count; },
     clear() { ways.clear(); noted.clear(); count = 0; },
   };
 }

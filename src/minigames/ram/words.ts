@@ -1,0 +1,37 @@
+// What is said during Dog's ram: the task, what matters just now, and how it went.
+import type { MinigameResult } from '../frame';
+import type { Shut } from './place';
+import type { RamKind, RamRun } from './ram';
+
+const SAID_FOR = 1.6;
+const NUMBERS = ['no', 'one', 'two', 'three', 'four'];
+/** What the plan says of it. */
+export const TASKS: Readonly<Record<Shut, string>> = {
+  stones: 'A doorway walled up with loose stones. Break through.',
+  door: 'A door jammed in its frame. Shoulder it open.',
+};
+export const INTROS: Readonly<Record<Shut, string>> = {
+  stones: 'Somebody walled this up in a hurry. Dog?',
+  door: 'This one sticks. It won’t for long. Dog?',
+};
+export const taskOf = (run: RamRun, shut: Shut): string => (run.throughAt !== undefined ? 'A way through, for all of us.' : shut === 'stones' ? 'Break through the wall.' : 'Shoulder the door open.');
+
+export function saysNow({ happenings, time, need, given, wound, throughAt, isDown }: RamRun): string | undefined {
+  if (throughAt !== undefined) return 'Good dog.';
+  const just = (kind: RamKind) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  if (isDown) return 'Her paws slipped: she can’t hold it for ever.';
+  if (wound === undefined) {
+    if (just('holds')) return 'Not hard enough. Fill as many spots as it has.';
+    if (just('loud')) return 'Harder than it needed, and louder.';
+    if (just('gives')) return 'It gives!';
+  }
+  if (need === undefined) return given === 0 ? 'Knock first: tap, and it tells how hard.' : 'Knock again: this one is different.';
+  if (given === 0 && !happenings.some(({ kind }) => kind === 'goes' && need === undefined)) return `Hold to wind up, and let go at ${NUMBERS[need]}.`;
+  return undefined;
+}
+
+export function resultWords({ grade }: MinigameResult, { noises, mistakes }: RamRun): string {
+  if (noises + mistakes === 0) return 'Through, and hardly a sound.';
+  if (grade === 'well') return 'Through, and the way stays open.';
+  return grade === 'slowly' ? 'Through, in the end.' : 'Through. They heard that in the kitchen.';
+}

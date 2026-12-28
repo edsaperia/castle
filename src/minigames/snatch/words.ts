@@ -3,7 +3,9 @@ import type { MinigameResult } from '../frame';
 import { HELP } from './measures';
 import type { SnatchRun } from './snatch';
 
-export const INTRO = 'Round goes Bat. Swoop when the light turns green.';
+export const INTRO = 'You fly round by yourself. Swoop when the light turns green.';
+/** And what Fox says of it meanwhile. */
+export const TOLD = 'Bat goes round, and swoops when the light turns green.';
 const INTRO_FOR = 4;
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.6;

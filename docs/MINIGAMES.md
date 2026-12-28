@@ -13,7 +13,7 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 | `minigames.ts`, `names.ts` | The list, and the names for pages that need none of the code |
 | `play.ts`, `hud.ts`, `minigames.css` | On the castle's page: it takes the stick, the button, the body and the camera while it lasts, and gives them back. `begin(name, round, seed, done)` is how a heist starts one |
 | `stage.ts`, `src/castle/features/minigames.ts` | Where it draws |
-| `windUp.ts` | **Wind up and let go** (#267): Dog's forces 1 to 4 and how long each takes to wind up (`WINDS`), the wind itself (`createWind`: begun, held, let go, saying when the force rises) and the spring heard as it does. The barge, the topple and the tray have it; the tray stops winding at its own `LONGEST_WIND`. The tug winds its own way, by how far her paws are dug in |
+| `windUp.ts` | **Wind up and let go** (#267): Dog's forces 1 to 4 and how long each takes to wind up (`WINDS`), the wind itself (`createWind`: begun, held, let go, saying when the force rises) and the spring heard as it does. The barge, the topple and the tray have it; the tray stops winding at its own `LONGEST_WIND`. Two others hold a button and are left apart, being other things: the tug and the mill's hand wheel (one run, `tug/tug.ts`) dig in and heave, with a charge that grows smoothly, being dug in itself holding against his pull, and a slip if held too long; and Dog winding the lute (`fit/crossbow`) fills one share while held, with no force to choose and nothing let go |
 | `again.ts` | **Again, Undo and help after a while** (#267): the two buttons (Again on R, Undo on U, off while nothing can be put back) and what they do, the moves to put back, their sounds, Dog's help once at twice the par (`HELP_AFTER`), and when Mouse's help comes (`isHelpDue`: so many pars gone, and so long with nothing done). The barge, the topple, the push and the box have the buttons; the clockwork, the brew and the trap floor the help |
 | `roomFacts.ts` | **A room measured once** (#267): what a minigame measures of a room that is the same in every round and for every seed, kept by room under a name for the castle and level it was measured in, and for what that level has shut as it is measured: a door barred, or a barricade standing for a game in a doorway, has it measured again (the level's `changing`, which `withShutWays` gives). A heist asks every minigame of every room on its ways, round after round; kept, the shot's walls, the trap floor's clear slabs, Dog's tiles (the barge's and the topple's, one floor for both), the tug's portcullis, the swoop's air and the bench's floor (the box, the brew and the clockwork) are measured once, with the same places to the number. In castles 100 to 103 those nine games search for 12.2 s and not 21.5 s. The bank shot, the sweep and the steady paw are not kept: kept, the bank shot was slower |
 
@@ -66,7 +66,7 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 **The open window** (`src/castle/climbWindow.ts`). A heist's castle has one, chosen as its stone is dressed, for only then is it known what stands before a wall:
 
 - in a castle with a climbing tower, in the tower's highest chamber, on the third floor or the fourth; in any other,
-  in a room or corridor on the fourth floor or higher (12 m), over two storeys or more of straight wall at least 4.6 m wide, with 4.8 m of open air before it, and clear of balconies and roofs;
+  in a room or corridor on the fourth floor or higher (12 m), over two storeys or more of straight wall at least 4.6 m wide, with 4.8 m of open air before it, and clear of balconies, roofs and the piers that come down from a bridge higher up;
 - among those, the best by how near it is on foot to the climber's first stop (no more than 38 cells), and then by more clear storeys, more air, more width, and how far one sees from there.
 
 The dressing leaves out its glass, and any window right under it, buttresses, flying buttresses and banners on that wall, and keeps the way on from it clear of furniture. `features/openWindow.ts` draws its casements, its curtain and its light, and puts something solid in it, so that nobody who walks in the room falls out. `Sightlines` is told of it, for one sees in and out by it.
@@ -213,10 +213,13 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 
 - **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
 - **Slipped,** Fox hangs by the front paws from its side, and is up again after 2.6 s where it was, a little steadier than before. Nobody falls.
-- **On a ledge** there is a wall to lean on, and the wind is always off it.
+- **On a ledge** the wind is always off the wall, and whoever leans on the wall comes off it with a push that has to be caught: holding on and doing nothing slips.
+- **On a short way** the calms are shorter, down to half, so that a ledge of 7 m has two gusts or three.
 - **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
 - A small lantern stands at the end of each.
 - It is over at four times its par.
+
+**Along a rope** (Ed, 2026-12-27: "I think fox uses the tightrope by the way, and bat sets it up"): the same, on a level rope that Bat has pulled tight ([ROPES.md](ROPES.md)), with one thing more. **The rope swings:** a gust sets it going, crouched or not, and it takes some 2 s to hang still again; whoever gets up before that is tipped by it. So after a gust one waits for the rope, or goes at once and leans with it. It gives under Fox by 22 cm in its middle, and is drawn so (`castle.ropes.bend`). To try it: `?minigame=balance&rope&round=1&seed=8`, which leaves the longest rope there is a place for, from a walk on the walls, where Bat has left none. Of castles 1 to 20 all but one (16) have a place. **No heist has it yet:** that needs a scene of Bat's before it which leaves the rope.
 
 | Round | Calm between two gusts | A gust pushes | A lean grows | Steps rock it |
 |---|---|---|---|---|
@@ -228,7 +231,7 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 
 **What it needs of a castle:** for a beam, an indoor room two storeys high with two walls 4.5 to 14 m apart, square to the way between them, and no chandelier within 1.5 m of it, nor a banner within 0.8 m. For a ledge, two windows on one straight wall and floor, upstairs, as far apart, with open air before them. Of castles 1 to 20 and 100 to 119, 33 have a ledge and 17 a beam, and three (20, 114 and 119) have neither. By itself it is a ledge and then a beam, where there are both.
 
-**It is not yet a way that the castle has.** The beam, its two dark openings and the ledge are put there for it, and gone after. `place.ts` gives each as a line with its two ends, as a `Passage` of the kind `balanced` is to be ([WAYS.md](WAYS.md)): then the castle is built with them, and a heist's way goes by them.
+**Where a heist's way goes round a barred door by a ledge, it is played on the castle's own** ([WAYS.md](WAYS.md), *Fox's ledge*): `alongLedge` makes the course from it. Elsewhere the beam, its two dark openings and the ledge are put there for it, and gone after.
 ## The long shot (`src/minigames/longshot/`)
 
 One bolt from the battlements, through a spyglass, by the wind: [LONG_SHOT.md](LONG_SHOT.md).

@@ -59,6 +59,13 @@ describe('ways to balance along in a heist’s castle', () => {
     const found = maker.find(plan);
     expect(new Set(found.map(({ id }) => id)).size).toBe(found.length);
     expect(maker.find(plan)).toEqual(found);
-    expect(new Set(found.map(({ called }) => called))).toEqual(new Set(['the beam', 'the ledge outside']));
+    // Those that go round the one doorway between the rooms at their ends, and nothing else.
+    expect(found.length).toBeGreaterThan(0);
+    const every = new Set(ledgesAlong(plan).map(({ id }) => id));
+    for (const { id, from, to, past } of found) {
+      expect(every.has(id)).toBe(true);
+      const between = plan.openings.filter(({ floor, between: own }) => floor === from.floor && [from, to].every(({ room }) => own.some((cell) => roomOf(room).cells.includes(cell))));
+      expect(between.map(({ kind, edge }) => [kind, edge])).toEqual([['doorway', past]]);
+    }
   });
 });
