@@ -1,7 +1,9 @@
 // A room's facts, measured once (#267): what is kept gives the very places that measuring afresh gives, and is used.
 import { describe, expect, it } from 'vitest';
 import type { Storeys } from '../src/castle/storeys';
+import { withShutWays, type ShutWay } from '../src/castle/shutWays';
 import { HEIST_GAMES } from '../src/heist/games/list';
+import { bargeOnTheWay, stand } from '../src/minigames/barge/onPage';
 import { factOf, measuredFact, pieceOf, piecesOf } from '../src/minigames/roomFacts';
 import type { Level } from '../src/player/level';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
@@ -42,6 +44,42 @@ describe('the store', () => {
     };
     expect(run()).toEqual([2, 3]);
     expect(run()).toEqual([0, 3]);
+  });
+
+  it('keeps a fact for what the level has shut as it is measured, and measures again for anything else', () => {
+    const shut: object[] = [];
+    const one: Level = { ...level(), changing: () => shut };
+    let measured = 0;
+    const measure = () => ++measured;
+    expect(factOf(storeys, one, 'r', 'f', measure)).toBe(1);
+    const door = {};
+    shut.push(door);
+    expect(factOf(storeys, one, 'r', 'f', measure)).toBe(2);
+    expect(factOf(storeys, one, 'r', 'f', measure)).toBe(2);
+    // Open again, it is as it was, and what was measured then holds.
+    shut.pop();
+    expect(factOf(storeys, one, 'r', 'f', measure)).toBe(1);
+    // The same things shut, in any order, are the same.
+    const [a, b] = [{}, {}];
+    shut.push(a, b);
+    expect(factOf(storeys, one, 'r', 'f', measure)).toBe(3);
+    shut.reverse();
+    expect(factOf(storeys, one, 'r', 'f', measure)).toBe(3);
+  });
+
+  it('keeps nothing of a level that changes all the time, nor what was measured while it changed', () => {
+    let measured = 0;
+    const moving: Level = { ...level(), changing: () => undefined };
+    factOf(storeys, moving, 'r', 'f', () => ++measured);
+    factOf(storeys, moving, 'r', 'f', () => ++measured);
+    expect(measured).toBe(2);
+    const shut: object[] = [];
+    const one: Level = { ...level(), changing: () => shut };
+    function* measure(): Generator<void, number> { yield; shut.push({}); return ++measured; }
+    const run = () => { const going = measuredFact(storeys, one, 'r', 'air', measure); let step = going.next(); while (!step.done) step = going.next(); return step.value; };
+    expect(run()).toBe(3);
+    shut.length = 0;
+    expect(run()).toBe(4);
   });
 
   it('keeps pieces of a fact, each the first time it is asked for', () => {
@@ -104,4 +142,39 @@ describe('in a heist castle', () => {
       expect(keeping.asked() - before).toBeLessThan(fresh.asked());
     });
   }
+});
+
+describe('with something standing for a game', () => {
+  let castle: HeistCastle;
+  heistInHooks(100, (built) => { castle = built; });
+
+  it('a hall\'s tiles are measured again once its barricade stands in the way out, and are as they were once it is open', () => {
+    const { dressed, plan } = castle;
+    const shut = new Set<ShutWay>();
+    // The level of the castle's page, in which what is shut changes as the heist goes on.
+    const live = withShutWays(castle.level, shut);
+    const asked = plan.beats.flatMap((beat) => {
+      const way = [...beat.route.through, beat.where.room];
+      return way.slice(1, -1).map((room, i) => ({ room, way: { from: way[i], to: way[i + 2] } }));
+    });
+    const lay = (level: Level, room: string, way: { from: string; to: string }) => {
+      const going = bargeOnTheWay(dressed, level, 1, 7, room, way);
+      let step = going.next();
+      while (!step.done) step = going.next();
+      return step.value;
+    };
+    const found = asked.map(({ room, way }) => ({ room, way, laid: lay(live, room, way) })).find(({ laid }) => laid);
+    expect(found).toBeDefined();
+    const { room, way, laid } = found!;
+    // Its barricade, and what stands on its tiles, as the heist has them from when the plan is made.
+    for (const one of stand(laid!).shut()) shut.add(one);
+    expect(shut.size).toBeGreaterThan(0);
+    const asData = (one: unknown) => JSON.stringify(one, (_key, value) => (value instanceof Uint8Array ? [...value].join('') : value));
+    const afresh = lay(withShutWays({ ...castle.level }, new Set(shut)), room, way);
+    expect(asData(lay(live, room, way))).toBe(asData(afresh));
+    // With the barricade in the doorway, that doorway is no way out to barricade: it is not the same as before.
+    expect(asData(afresh)).not.toBe(asData(laid));
+    shut.clear();
+    expect(asData(lay(live, room, way))).toBe(asData(laid));
+  });
 });

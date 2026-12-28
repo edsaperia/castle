@@ -13,6 +13,10 @@ export function withShutWays(level: Level, shut: Iterable<ShutWay>): Level {
   const inWay = ({ at: [ax, ay], out: [ox, oy] }: ShutWay, x: number, z: number): [number, number] => { const [dx, dy] = [x - ax, -z - ay]; return [dx * oy - dy * ox, dx * ox + dy * oy]; };
   return {
     ...(level.pieces && { pieces: level.pieces }),
+    changing() {
+      const below = level.changing ? level.changing() : [];
+      return below && [...below, ...shut];
+    },
     surfaceBelow: (x, z, top, bottom) => level.surfaceBelow(x, z, top, bottom),
     nearest(x, z, bottom, top, radius) {
       let best = level.nearest(x, z, bottom, top, radius);
