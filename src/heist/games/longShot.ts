@@ -55,7 +55,7 @@ export const longShotTogether: Pick<HeistGame, 'place'> = {
     const roof = yield* roofOf(dressed, level);
     if (!roof) return undefined;
     const laid: LaidLongShot = { part: 'together', roof, round: asked.round, seed: asked.seed };
-    const { par } = puttingTogether(roof.place, asked.round, asked.seed);
+    const { par } = puttingTogether(roof.place, asked.round, asked.seed, roof.clear);
     return { par, task: TOGETHER_TASK, laid };
   },
 };

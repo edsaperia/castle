@@ -53,6 +53,31 @@ export interface LongShotRoof {
   readonly long: number;
   /** Where Fox stands to shoot, at the edge: on the same roof as the place where there is room on it, else near by. */
   readonly shoots: { readonly x: number; readonly y: number; readonly z: number };
+  /** How far the floor is clear to each side of the place, for the pieces to lie in sight (`clearBeside`). */
+  readonly clear: Clear;
+}
+
+/** How far the floor is clear to the left and to the right of the place's middle, in metres, as far as `CLEAR.most`. */
+export interface Clear { readonly left: number; readonly right: number }
+/**
+ * The floor beside the place is looked along from its middle, every 5 cm, at so many depths from before the lute to
+ * beyond it (in metres along the way it faces, where the pieces may lie), and as far as so many metres; it is clear where
+ * it is level and nothing stands on it up to 1.2 m, which the eye from above would see the far side of.
+ */
+export const CLEAR = { step: 0.05, depths: [-1.1, -0.85, -0.6, -0.35, -0.1, 0.15, 0.4, 0.65], most: 3 } as const;
+
+/** How far the floor is clear on each side of a place: the least at any of its depths (#382: on Bearbridge 6's roof a ski and the line lay in a wall). */
+export function clearBeside(level: Pick<Level, 'surfaceBelow' | 'nearest'>, { at, right, away }: Pick<BenchPlace, 'at' | 'right' | 'away'>): Clear {
+  const isClear = (x: number, z: number) => {
+    const under = level.surfaceBelow(x, z, at.y + metres(0.4), at.y - metres(0.4));
+    return under !== undefined && Math.abs(under - at.y) <= ROOF.level && !level.nearest(x, z, at.y + metres(0.06), at.y + metres(1.2), metres(CLEAR.step));
+  };
+  const along = (side: number) => Math.min(...CLEAR.depths.map((depth) => {
+    let far = 0;
+    while (far < CLEAR.most && isClear(at.x + metres(away.x * depth + right.x * side * (far + CLEAR.step)), at.z + metres(away.z * depth + right.z * side * (far + CLEAR.step)))) far += CLEAR.step;
+    return far;
+  }));
+  return { left: along(-1), right: along(1) };
 }
 
 const looking = (from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): View => ({ ...from, yaw: Math.atan2(from.x - to.x, from.z - to.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) });
@@ -141,8 +166,8 @@ export function* findLongShotRoof({ dressed, level }: { dressed: Pick<DressedCas
         const place = placeBy(x, y, z, k);
         if (!place) continue;
         // Long enough: the first such will do. Shorter, the longest of all.
-        if (reach === LONG_ROPE) return { place, rope, long, shoots: { x, y, z } };
-        best = { place, rope, long, shoots: { x, y, z } };
+        if (reach === LONG_ROPE) return { place, rope, long, shoots: { x, y, z }, clear: clearBeside(level, place) };
+        best = { place, rope, long, shoots: { x, y, z }, clear: clearBeside(level, place) };
       }
     }
     if (best) return best;
