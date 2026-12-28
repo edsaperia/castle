@@ -23,6 +23,8 @@ export interface LockedDoor {
   readonly door?: DoorPart;
   readonly piece?: number;
   readonly cell?: Pick<OpenWay, 'open'>;
+  /** What is said as it gives, where that is not of a door that swings open. */
+  readonly opens?: string;
   /** Whether its hinges are on the left, as it is seen from its front. */
   readonly isLeft: boolean;
   /** How far the lock is off the middle of the leaf's back. */
@@ -48,7 +50,7 @@ export interface LockedDoor {
 }
 
 /** Mouse stands so far out from the middle of the wall, clear of what looks at the lock. */
-const STANDS = metres(0.95);
+export const STANDS = metres(0.95);
 /** The floor there is no higher or lower than this from the storey's own. */
 const LEVEL = metres(0.05);
 /** An open leaf's hinges are no further than this from the way it belongs to. */

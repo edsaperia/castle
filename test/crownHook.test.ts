@@ -39,8 +39,9 @@ describe.each([3, 7, 16])('the vault of Foxhall %i', (seed) => {
 
   it('has a wall for a table, a sleeper and his hook, with the floor before it clear', () => {
     expect(table).toMatchObject({ room: plan.strongroom!.room, takes: 'crown' });
-    // Behind his stool, where the hook, the paw and the picture are, and Fox.
-    for (const far of [1.1, 1.55, 2]) for (const side of [-0.45, 0, 0.45]) {
+    // Behind his chair, where the paw and the picture are, and Fox.
+    expect(dressed.sleepers.asleep).toMatchObject([{ room: table.room, how: 'seated', isGuest: true }]);
+    for (const far of [1.65, 2]) for (const side of [-0.45, 0, 0.45]) {
       const { x, y, z } = placeAt(table, metres(far), metres(side));
       expect(level.surfaceBelow(x, z, y + metres(0.3), y - metres(0.3))).toBeCloseTo(y, 1);
       expect(level.nearest(x, z, y + metres(0.08), y + metres(1.9), metres(0.3)), `${far} ${side}`).toBeUndefined();

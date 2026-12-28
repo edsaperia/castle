@@ -75,7 +75,7 @@ type RoomFeature = Exclude<GrandFeature, 'none' | 'stairwell'>;
 /** Who mends a clock that has stopped. */
 const MENDER: CrewName = 'mouse';
 /** Who sets going what opens a vault: the clock is hers, and the mill is Dog's to stop. */
-const OPENERS: Readonly<Record<VaultInHeists, CrewName>> = { clock: MENDER, mill: 'dachshund' };
+const OPENERS: Readonly<Record<Exclude<VaultInHeists, 'family'>, CrewName>> = { clock: MENDER, mill: 'dachshund' };
 
 /** What a stop in each grand feature is for, how high it may be and what there may be to take there, the likeliest first, and the least that the feature is. */
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
@@ -300,7 +300,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
       const round = i + 1;
       if (round === rounds.length && k === count - 1 && vault !== 'none') {
         // Whoever opens it is at that, or has been: whoever is next in turn goes in.
-        const goes = who === OPENERS[vault] ? turns[turn % turns.length] : who;
+        // The family's takes all four, who come in one after another at its door (allFour.ts): Bat has the way there, with the key.
+        const goes = vault === 'family' ? (turns.includes('bat') ? 'bat' : who) : who === OPENERS[vault] ? turns[turn % turns.length] : who;
         stops.push({ id, who: goes, round, purpose: 'strongroom', where: { height: 'ground' }, isOnly: true, thing: 'Crown', rank: 'must' });
         break;
       }
@@ -525,7 +526,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
     vault: isVaultInHeists(recipe.strongroom) ? recipe.strongroom : 'none',
-    isAsleep: recipe.asleep === 'by day',
+    isAsleep: recipe.household === 'asleep by day',
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
   const seen = recipe.overlooks ? withLookout(dealt) : dealt;
