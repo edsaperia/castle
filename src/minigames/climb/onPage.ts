@@ -12,6 +12,7 @@ import type { Body, Minigame, Playing, Spot } from '../minigame';
 import { startClimb, timeOver, type ClimbRun } from './climb';
 import { layHolds, type Climb } from './holds';
 import { GUARD, PAWS_UP } from './measures';
+import { createShowing, isToBeShown } from './showing';
 import { createClimbEars } from './sounds';
 import { createClimbView, type ClimbView } from './view';
 import { cameraAt, clearanceAt, findWalls, leafKey, placeOn, wallUnder, type ClimbWall, type Cover, type Leaves } from './wall';
@@ -197,8 +198,9 @@ function feelingOf({ doing, grip, guard, spot, streak }: ClimbRun): Feeling {
   return streak > 1 ? 'sly' : 'alert';
 }
 
-function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & { run: ClimbRun } {
+function play(castle: OpenCastle, climb: Climb, isUnhurried = false, isShown = false): Playing & { run: ClimbRun } {
   const run = startClimb(climb);
+  const showing = createShowing(run, isShown);
   const { wall } = climb;
   let view: ClimbView | undefined;
   let off: number = OUT.stands;
@@ -222,7 +224,7 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
   return {
     round: climb.round,
     tick(seconds, asked) {
-      run.tick(seconds, asked);
+      showing.tick(seconds, asked);
       const { doing, spot } = run;
       const isOn = doing.kind === 'holds' && climb.holds[doing.hold].kind === 'ledge';
       const want = (doing.kind === 'swings' ? OUT.swings : isOn || doing.kind === 'lies' ? OUT.stands : ['leaps', 'flies', 'falls'].includes(doing.kind) ? OUT.flies : OUT.holds) + clearanceAt(wall, spot.u, spot.v);
@@ -259,13 +261,15 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
       return viewFrom(wall, goesIn ? seen.u : Math.max(metres(1), Math.min(wall.width - metres(1), seen.u)), seen.v, seen.out, seen.pitch, seen.share);
     },
     get says() {
-      const now = saysNow(run);
+      const now = showing.words ?? saysNow(run, showing);
       return { task: wall.goal === 'window' ? taskToWindow((climb.top.v - run.spot.v) / metres(1)) : TASK, ...(now && { now }) };
     },
     get button() {
       if (run.doing.kind === 'swings') return 'Let go';
       return run.aim && climb.holds[run.aim.hold].kind === 'beam' ? 'Hook' : 'Leap';
     },
+    /** Lit as it is to be pressed, while that is shown. */
+    get isReady() { return showing.isLit; },
     get meter() { return run.doing.kind === 'goes over' || run.doing.kind === 'done' ? undefined : run.grip; },
     meterName: 'Grip',
     get seconds() { return run.time; },
@@ -292,13 +296,13 @@ function play(castle: OpenCastle, climb: Climb, isUnhurried = false): Playing & 
 }
 
 /** A climb already laid, as the page plays it: the heist's opening. */
-export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own, true);
+export const climbing = (castle: OpenCastle, own: Climb): Playing => play(castle, own, true, isToBeShown());
 
 export const climb: Minigame = {
   name: 'climb',
   label: 'The climb',
   begin(castle, round, seed) {
     const own = climbIn(castle, round, seed);
-    return own && play(castle, own);
+    return own && play(castle, own, false, round === 1 && isToBeShown());
   },
 };

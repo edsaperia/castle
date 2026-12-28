@@ -1,9 +1,11 @@
 // The golden glow round what there is to take (#408).
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createLootGlow, reachOf } from '../src/castle/lootGlow';
+import { standingPrize } from '../src/castle/crown';
+import { AFTER_GLOW, createLootGlow, lootMaterial, reachOf } from '../src/castle/lootGlow';
 import { LOOT } from '../src/heist/loot';
 import { writeAsk } from '../src/heist/writeAsk';
+import { createMaterialLibrary } from '../src/materials/library';
 import { isGreatPrize, THING_SIZES, type ThingKind } from '../src/play/carry';
 
 const KINDS = Object.keys(LOOT) as ThingKind[];
@@ -30,6 +32,22 @@ describe('the glow of what there is to take', () => {
     things[0].isTaken = false;
     expect(count(4)).toBe(2);
     expect(count(5, () => false)).toBe(0);
+    glow.dispose();
+  });
+
+  it('is drawn among what is solid, and before the things, a great prize on its stand among them: so nothing of it is ever over one', () => {
+    const glow = createLootGlow();
+    const mesh = glow.object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+    expect(mesh.renderOrder).toBeLessThan(AFTER_GLOW);
+    // What is see-through is drawn after all that is solid, whatever its order.
+    expect([mesh.material.transparent, mesh.material.depthWrite, lootMaterial().transparent]).toEqual([false, false, false]);
+    for (const kind of ['Jewelled bell', 'Orrery', 'Crown'] as const) {
+      const stand = standingPrize(createMaterialLibrary(1), [0, 0, 0], kind);
+      const parts: THREE.Mesh[] = [];
+      stand.getObjectByName('Great prize')!.traverse((one) => { if (one instanceof THREE.Mesh) parts.push(one); });
+      expect(parts.length).toBeGreaterThan(0);
+      for (const one of parts) expect([one.renderOrder, [one.material].flat().some(({ transparent }) => transparent)], kind).toEqual([AFTER_GLOW, false]);
+    }
     glow.dispose();
   });
 
