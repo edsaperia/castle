@@ -86,19 +86,21 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 **Link 1, a door unbarred** (`links.ts`, the `linkDoors` feature, and the castle's `shut` ways, `src/castle/shutWays.ts`):
 - **The door.** A doorway on a later beat's way, shut and barred from the side that beat goes into. While shut it is in the castle's `shut` set, so its level stops everybody at it; it is taken out of the set the moment it is wholly open.
 - **The opener.** One of the others opens it by walking up to it on its barred side, within 1.2 m. The bar is lifted off, the door swings open over 0.8 s, and it stays open. From the other side it cannot be opened, so the one who needs it really needs the opener.
-- **Two ways to make it:**
+- **Three ways to make it,** the first that the plan has:
+  - **By the mouse door** (Ed, 2026-12-27: "Could be cool to have a regular door with a mouse sized tiny door, she goes through and opens the big door for the others"). Mouse is sent, to the side that the other comes from, in a beat of the kind `unbar`. The door has a tiny one at its foot (`isMouses`). She goes in at it, and lifts the bar for as long as the button is held (`mouseDoor.ts`, 4 s or so); let go, it sinks. `?heist&try=mousedoor&seed=9` begins just before one, and `node test/browser/mouseDoor.ts` plays it. 14 of castles 1 to 24 have one.
   - Where one of the crew already goes through that door from its barred side before the other needs it, that beat opens it, and nothing is added.
   - Otherwise the nearest of the others gets a scene of their own, a beat of the new kind `unbar`, just before the beat that needs the door. They are sent from where their last beat left them, or where they came in, by a way that doesn't itself go through the door, and no further than 45 grid units (90 m). Their next beat, and their ways out, go on from the door. The beat's target is the walk and 10 s, less in later rounds, as for any beat.
+- **Never for the first beat of a round,** which goes on from where the last one ended.
 - **Only a door nobody has gone through before** is used, so nobody is stopped by it before it is opened.
 - **Getting out early,** blown or at an offer, the crew unbar any door still shut, so nobody is kept in.
 - **As data:** on the opener's beat, `links: [{ words, for, kind: 'door', beat, at }]` (`PlanLink`, for the plan on the table), and `leaves` a fact that the needing beat `needs`, with 30 s slower without it. On the plan, `doors` gives where each door is and which beats open and need it. `HeistPlay.doors` gives each door and how far open it is.
 - **Words:**
   - On the plan, and said after the opener's scene, as one of the crew says it (Fox is "I"): "I unbar a door, so that Dog can come through." or "Mouse unbars a door, so that I can come through."
   - The goal of an `unbar` scene says the same in the change's form.
-  - Near the door, on the screen: "Unbar the door."
+  - Near the door, on the screen: "Unbar the door.", or for Mouse "In at the mouse door."
   - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
 
-In the four castles of the tests, there is a door to link in all four: one where two of the crew go through one door from its two sides, and three where somebody is sent.
+In the four castles of the tests, there is a door to link in all four, with Mouse to send and without her.
 
 ## Rounds: leave or go deeper
 

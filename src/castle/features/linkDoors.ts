@@ -2,15 +2,17 @@
 // the side it is opened from, until one of the crew comes up to it there. Then the bar is lifted off and the door swings
 // open, out of the way, and stays open. Its solid part is the castle's level (linkWays.ts); this only draws it.
 import * as THREE from 'three';
-import { archedWay } from '../../doorFitting';
+import { archedWay, DOOR, fitLeaves, fitMouseDoor } from '../../doorFitting';
 import { heistInPlay, type DoorInPlay } from '../../heist/live';
-import { doorLeaf } from '../../props/doors';
+import { doorLeaf, mouseFlap } from '../../props/doors';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
 
 /** A door swings this far open, into the side it was opened from; the bar is lifted so high and falls away. */
 const SWING = (95 * Math.PI) / 180;
+/** And a mouse door so far. */
+const FLAP = (100 * Math.PI) / 180;
 const BAR = { high: metres(0.16), deep: metres(0.12), lift: metres(0.5), at: 0.42, colour: 0xc89a62 };
 
 export const linkDoors = feature({
@@ -22,7 +24,7 @@ export const linkDoors = feature({
     // The bar is pale new oak, to be seen at once against the dark door; it rests on two iron brackets.
     const timber = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: BAR.colour, roughness: 0.85 });
     const iron = new THREE.MeshStandardMaterial({ color: 0x2e2a26, roughness: 0.6, metalness: 0.4 });
-    let made: { doors: readonly DoorInPlay[]; parts: { one: DoorInPlay; hinge: THREE.Group; bar: THREE.Mesh; brackets: THREE.Group; rooms: readonly string[]; share: number }[] } | undefined;
+    let made: { doors: readonly DoorInPlay[]; parts: { one: DoorInPlay; hinge: THREE.Group; bar: THREE.Mesh; brackets: THREE.Group; flap?: THREE.Group; rooms: readonly string[]; share: number }[] } | undefined;
     let inSight: ReadonlySet<string> = new Set();
 
     /** Builds the doors anew whenever the heist in play has other doors: a new plan, or none. */
@@ -32,7 +34,7 @@ export const linkDoors = feature({
       for (const one of doors) {
         const { at: [x, y, z], out, half, high, room, other } = one.door;
         const way = archedWay({ width: half * 2, height: high });
-        const leaf = doorLeaf(library, way, { leaves: 1 });
+        const leaf = doorLeaf(library, way, { leaves: 1, ...(one.door.isMouses && { mouseDoor: 'open' as const }) });
         if (!leaf) continue;
         // Hinged at one side of the way; its front faces into the barred side.
         const turn = Math.atan2(out[1], out[0]) + Math.PI / 2;
@@ -41,6 +43,13 @@ export const linkDoors = feature({
         hinge.position.set(x - along[0] * half, z, -(y - along[1] * half));
         hinge.rotation.y = turn;
         hinge.add(leaf);
+        // Mouse's own, in the hole at its foot.
+        const hole = one.door.isMouses ? fitMouseDoor(fitLeaves(way, 1)!) : undefined;
+        const flap = hole && mouseFlap(library);
+        if (hole && flap) {
+          flap.position.set(DOOR.gap + hole.from, DOOR.gap + hole.step, 0);
+          leaf.add(flap);
+        }
         // The bar across it, on the barred side, in the drawing's coordinates.
         const bar = new THREE.Mesh(new THREE.BoxGeometry(half * 2.2, BAR.high, BAR.deep), timber);
         const front = BAR.deep / 2 + metres(0.08);
@@ -62,9 +71,9 @@ export const linkDoors = feature({
           lightInRoom(brackets, light, number, 0.1);
         }
         // These move, as the castle's own objects do not.
-        for (const moving of [hinge, leaf, bar]) moving.matrixAutoUpdate = true;
+        for (const moving of [hinge, leaf, bar, ...(flap ? [flap] : [])]) moving.matrixAutoUpdate = true;
         object.add(hinge, bar, brackets);
-        made.parts.push({ one, hinge, bar, brackets, rooms: [room, other], share: -1 });
+        made.parts.push({ one, hinge, bar, brackets, flap, rooms: [room, other], share: -1 });
       }
       show();
     }
@@ -96,6 +105,11 @@ export const linkDoors = feature({
         const doors = heistInPlay(dressed)?.doors ?? [];
         if (doors !== made?.doors) build(doors);
         for (const part of made?.parts ?? []) {
+          if (part.flap) {
+            // Pushed away from the side she comes from.
+            const turned = -(part.one.flap ?? 0) * FLAP;
+            if (part.flap.rotation.y !== turned) { part.flap.rotation.y = turned; part.hinge.updateMatrixWorld(true); }
+          }
           if (part.share === part.one.share) continue;
           part.share = part.one.share;
           // The bar goes up first, then the door swings, out of the way into the side it was opened from.
