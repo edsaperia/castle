@@ -71,7 +71,7 @@ describe('a rope left in the castle', () => {
     expect(comers.next).toBeUndefined();
     ropes.leave(hung);
     const took: number[] = [];
-    for (const called of ['Fox', 'Mouse', 'Dog']) {
+    for (const called of ['Old fox', 'The mouse', 'The dog']) {
       expect(comers.next).toBe(called);
       comers.call();
       expect(comers.next).toBeUndefined();

@@ -107,7 +107,7 @@ export function tugging(place: TugPlace, run: TugRun, isPlain = true, standing?:
       return { task: taskOf(run), ...(now && { now }) };
     },
     saysLow: true,
-    intro: 'That chain lifts the grille. He’s got the other end. So Dog takes this one.',
+    intro: 'That chain lifts the grille. He’s got the other end. So our dog takes this one.',
     get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',

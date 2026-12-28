@@ -6,7 +6,7 @@
 import type { NavGraph } from '../guards/navigation';
 import type { ThingKind } from '../play/carry';
 import type { CrewName } from './ask';
-import { NAMES, wonWords } from './crewNames';
+import { our, ourFirst, wonWords } from './crewNames';
 import { thingName } from './beats/pickUp';
 import { everySide, linesAlong, type Guide } from './guide';
 import { prizeAmong } from './loot';
@@ -65,7 +65,7 @@ export function nextRoundThings(plan: Plan, i: number): ThingKind[] {
  * is for, with `vault` what lies in it: "or we try the vault for the orrery."
  */
 export function offerWords(held: readonly ThingKind[], next: readonly ThingKind[], inHand: number, friend?: CrewName, vault?: readonly ThingKind[]): string {
-  const leave = `We leave now with ${friend ? `${NAMES[friend]}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${listed(held)}`;
+  const leave = `We leave now with ${friend ? `${our(friend)}${held.length ? ', and ' : ''}` : held.length ? '' : 'nothing'}${listed(held)}`;
   const deeper = vault ? `, or we try the vault${vault.length ? ` for ${listed(vault)}` : ''}` : next.length ? `, or we go deeper for ${listed(next)}` : ', or we go deeper';
   return `${leave}${deeper}. ${inHandWords(inHand)}.`;
 }
@@ -81,7 +81,7 @@ export function inHandWords(inHand: number): string {
 const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
 
 /** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer". */
-export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string => (friend ? `${NAMES[friend]}${held.length ? `, and ${listed(held)}` : ''}` : held.length ? capital(listed(held)) : 'Nothing yet');
+export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string => (friend ? `${ourFirst(friend)}${held.length ? `, and ${listed(held)}` : ''}` : held.length ? capital(listed(held)) : 'Nothing yet');
 
 /** And what going deeper is for, "The reliquary". */
 export const offerNext = (next: readonly ThingKind[]): string => (next.length ? capital(listed(next)) : 'What is further in');
@@ -173,7 +173,7 @@ export const won = (out: readonly ThingKind[]): string => wonWords(thingName(pri
 /** The end in a few words, for the head of home, where what was carried out is listed: "Out after round 1 of 3." */
 export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
   if (isBlown) return WHY_NOT;
-  if (friend && roundsDone < rounds) return `Out after round ${roundsDone} of ${rounds}, with ${NAMES[friend]}.`;
+  if (friend && roundsDone < rounds) return `Out after round ${roundsDone} of ${rounds}, with ${our(friend)}.`;
   if (roundsDone >= rounds) return won(out);
   return out.length ? `Out after round ${roundsDone} of ${rounds}.` : `Out after round ${roundsDone} of ${rounds}, with nothing.`;
 }
@@ -182,7 +182,7 @@ export function endingHeadline(out: readonly ThingKind[], isBlown: boolean, roun
 export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[], isBlown: boolean, roundsDone: number, rounds: number, friend?: CrewName): string {
   if (isBlown) return WHY_NOT;
   const things = listed(out);
-  const away = `away with ${friend ? `${NAMES[friend]}${things && `, and ${things}`}` : things || 'nothing'}`;
+  const away = `away with ${friend ? `${our(friend)}${things && `, and ${things}`}` : things || 'nothing'}`;
   const how = roundsDone >= rounds ? `${won(out)} ${away[0].toUpperCase()}${away.slice(1)}` : `Out after round ${roundsDone} of ${rounds}, ${away}`;
   const behind = left.length ? ` Left further in: ${listed(left)}.` : '';
   return `${how}.${behind}`;
@@ -190,10 +190,10 @@ export function endingWords(out: readonly ThingKind[], left: readonly ThingKind[
 
 /**
  * What each of the crew did, for home: a line each, in the plan's order. `done` is how many of the plan's beats were done;
- * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Fox took the golden salt cellar, and got out by the gate."
+ * `taken`, the things that were picked up; `blownOn`, the beat the plan was blown on, if it was. "Old fox took the golden salt cellar, and got out by the gate."
  */
 export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[], blownOn?: number): string[] {
-  const locked = plan.friend && !crewAfter(plan, done, blownOn).includes(plan.friend) ? [`${NAMES[plan.friend]} is still in the dungeon.`] : [];
+  const locked = plan.friend && !crewAfter(plan, done, blownOn).includes(plan.friend) ? [`${ourFirst(plan.friend)} is still in the dungeon.`] : [];
   return [...crewAfter(plan, done, blownOn).map((who) => {
     // The beat a plan was blown on was not done, however long it went on.
     const own = plan.beats.slice(0, done).filter((beat, i) => beat.who === who && i !== blownOn);
@@ -203,15 +203,15 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
     const out = own.find(({ kind }) => kind === 'out');
     const deeds = [
       ...(who === plan.friend ? ['came out of the dungeon'] : []),
-      ...sprung.map((friend) => `let ${NAMES[friend]} out of the dungeon`),
+      ...sprung.map((friend) => `let ${our(friend)} out of the dungeon`),
       ...(took.length ? [`took ${listed(took)}`] : []),
       // Said only of one who did nothing else: nobody who has just played it wonders about the rest.
       ...(walks && !took.length && !sprung.length ? ['went on ahead'] : []),
       ...(out ? [`got ${out.words[0].toLowerCase()}${out.words.slice(1, -1)}`] : []),
     ];
-    if (!deeds.length) return `${NAMES[who]} never had to stir.`;
+    if (!deeds.length) return `${ourFirst(who)} never had to stir.`;
     const said = deeds.length === 1 ? deeds[0] : `${deeds.slice(0, -1).join(', ')}, and ${deeds.at(-1)}`;
-    return `${NAMES[who]} ${said}.`;
+    return `${ourFirst(who)} ${said}.`;
   }), ...locked];
 }
 

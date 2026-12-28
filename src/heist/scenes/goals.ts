@@ -11,15 +11,13 @@ import { waterDoes } from '../fountainWords';
 import { liftDoes, ridesLift } from '../liftWords';
 import { darkDoes, doorDoes, keyDoes, passDoes, windowDoes } from '../links';
 import { GREAT_PRIZES, isGreatPrize } from '../../play/carry';
-import type { CrewName } from '../ask';
-import { NAMES } from '../crewNames';
+import { CREW_NAMES, type CrewName } from '../ask';
+import { doneTo, everyForm, spokenOf, willDo } from '../crewNames';
 import { thingName } from '../beats/pickUp';
 import { called, type NamedRoom } from '../places';
 import { endsWith, type Beat, type Plan } from '../plan';
 
 export interface Goal { readonly joins: string; readonly who: CrewName; readonly does: string; readonly words: string }
-
-/** They go by their names; but the one who tells it is Fox, of whom it says "I" (Ed, 2026-12-27). `*` is the thing or the place. */
 
 /** What each does with a thing, and to get somewhere, in their own way. `*` is the thing or the place. */
 const TAKES: Readonly<Record<CrewName, readonly string[]>> = {
@@ -34,52 +32,49 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
   bat: ['flits to *', 'steals into *', 'slips into *'],
   dachshund: ['pads to *', 'noses into *', 'plods to *'],
 };
-/** The scene that lets a friend out: "First, I spring Mouse from the dungeon." Of Fox it is said by Fox: "Next, Bat springs me from the dungeon." */
-const springing = (who: CrewName) => `springs ${who === 'fox' ? 'me' : NAMES[who]} from the dungeon`;
+/** The scene that lets a friend out: "Next, I’ll spring our mouse from the dungeon." Of Fox it is said by Fox: "Next, the bat will spring me from the dungeon." */
+const springing = (who: CrewName) => `springs ${doneTo(who)} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
-/** The same over the roofs, with a rope left for somebody. */
+/** The same over the roofs; and where Fox goes by the rope that is left. */
 const OVER_THE_ROOFS: readonly string[] = ['goes over the roofs', 'takes a rope over the roofs'];
+const WITH_A_ROPE: readonly string[] = ['leaves a rope for old fox', 'takes a rope over the roofs, for old fox'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
-/** "Here Mouse evades the guards" (Ed, 2026-12-27). */
+/** "Here Mouse evades the guards" (Ed, 2026-12-27), before he took the names out. */
 const PAST_THE_GUARDS: readonly string[] = ['evades the guards', 'slips past the guards', 'gives the guards the slip'];
 const PAST_A_GUARD: readonly string[] = ['evades the guard', 'slips past the guard', 'gives the guard the slip'];
 const FOR_THE_PRIZE: readonly string[] = ['takes the *', 'swipes the *', 'lifts the *'];
 
-/** A sentence of the goal. What Fox does is told by Fox: "I lift", "I have". */
-function said(joins: string, who: CrewName, does: string): string {
-  if (who !== 'fox') return `${joins} ${NAMES[who]} ${does}.`;
-  const [verb, ...rest] = does.split(' ');
-  return `${joins} I ${[verb === 'has' ? 'have' : verb.replace(/s$/, ''), ...rest].join(' ')}.`;
-}
+/** A sentence of the goal, with whoever is in it marked (`spokenOf`): it is still to come, so it is told with *will* (Ed, 2026-12-28). What Fox does is told by Fox: "I’ll lift". */
+const said = (joins: string, who: CrewName, does: string): string => `${joins} ${willDo(who, does)}.`;
 
 /** Every joining word there is. */
 const JOINS = ['First,', 'Next,', 'Then', 'Here', 'Meanwhile,', 'Last of all,'] as const;
 
 /** Every goal that can be said, of these things and these places (as `called` has them), for whoever records them. */
 export function everyGoal(things: readonly string[], places: readonly string[]): string[] {
-  return (Object.keys(NAMES) as CrewName[]).flatMap((who) => {
+  return CREW_NAMES.flatMap((who) => {
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...CREW_NAMES.filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS, ...WITH_A_ROPE] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
-      ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other), windowDoes(other)]),
+      ...CREW_NAMES.filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other), windowDoes(other)]),
       // A way broken open for another, which is Dog's to do (dogBreaks.ts).
-      ...(who === 'dachshund' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => (['stones', 'door'] as const).map((shut) => breakDoes(other, shut))) : []),
+      ...(who === 'dachshund' ? CREW_NAMES.filter((other) => other !== who).flatMap((other) => (['stones', 'door'] as const).map((shut) => breakDoes(other, shut))) : []),
       // What is in another's way shifted out of it (dogsPlace.ts).
       ...(who === 'dachshund' ? WORKS_FOR.map(shiftDoes) : []),
       // A lift set going for another, which is Mouse's to do (liftLink.ts).
-      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter(ridesLift).map(liftDoes) : []),
+      ...(who === 'mouse' ? CREW_NAMES.filter(ridesLift).map(liftDoes) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
-      ...(Object.keys(NAMES) as CrewName[]).map((other) => dinnerDoes(who, other)),
-      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== 'mouse').map(ridesDoes) : []),
+      ...CREW_NAMES.map((other) => dinnerDoes(who, other)),
+      ...(who === 'mouse' ? CREW_NAMES.filter((other) => other !== 'mouse').map(ridesDoes) : []),
       // The water turned off under the guard who looks after a fountain (fountain.ts).
-      ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).map((other) => waterDoes(other)) : []),
+      ...(who === 'mouse' ? CREW_NAMES.map((other) => waterDoes(other)) : []),
     ];
     return [
-      ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.map((one) => said(joins, who, one))),
-      ...GREAT_PRIZES.flatMap((prize) => FOR_THE_PRIZE.flatMap((one) => (['Last of all,', 'First,'] as const).map((joins) => said(joins, who, one.replace('*', thingName(prize)))))),
+      ...JOINS.filter((joins) => joins !== 'Last of all,').flatMap((joins) => does.flatMap((one) => everyForm(said(joins, who, one)))),
+      ...GREAT_PRIZES.flatMap((prize) => FOR_THE_PRIZE.flatMap((one) => (['Last of all,', 'First,'] as const).flatMap((joins) => everyForm(said(joins, who, one.replace('*', thingName(prize))))))),
     ];
   });
 }
@@ -108,7 +103,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
   const place = names.get(where.room);
   // Its floor is for the directions, which come later: "a great hall on the ground floor" is only "a great hall" here.
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
-  // A link's own scene says why, in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out".
+  // A link's own scene says why, in Ed's form: "Meanwhile, our dog will unbar a door, so that the mouse can come through".
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   // A scene that takes a key on its way says so, or it seems to come to nothing (#366: Dog's walk to the guard room).
   const key = beat.kind === 'key' || beat.kind === 'pass' || (beat.hand !== undefined && !beat.item && !beat.friend) ? beat.links?.find(({ kind }) => kind === 'key') : undefined;
@@ -132,15 +127,16 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'> & Partial<Pick<Plan, '
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(beat.friend.who)
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
-    : beat.comesIn?.name === 'over' ? any(OVER_THE_ROOFS)
+    : beat.comesIn?.name === 'over' ? any(beat.links?.some(({ kind }) => kind === 'rope') ? WITH_A_ROPE : OVER_THE_ROOFS)
     : item && isGreatPrize(item.kind) ? any(FOR_THE_PRIZE).replace('*', thingName(item.kind))
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)
     : beat.game?.name === 'shot' ? any(WITH_A_SHOT)
     : any(GOES[who]).replace('*', there);
   const joins = joining(plan, i);
-  return { joins, who, does, words: said(joins, who, does) };
+  // By the seed and the beat, so that no two on end speak of the crew alike.
+  return { joins, who, does, words: spokenOf(said(joins, who, does), plan.seed + i) };
 }
 
 /** What Ed has the opening say, in the air, before the fox is on the wall; only where there is a wall to climb. */
-export const OPENING_GOAL: Goal = { joins: 'First,', who: 'fox', does: 'scales the wall', words: 'First, I scale the wall.' };
+export const OPENING_GOAL: Goal = { joins: 'First,', who: 'fox', does: 'scales the wall', words: 'First, I’ll scale the wall.' };

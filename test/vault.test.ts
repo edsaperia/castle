@@ -113,6 +113,24 @@ describe.each([2, 10, 16])('Owlscar %i', (seed) => {
   });
 });
 
+describe('Owlscar 12, where Mouse’s shortest way to the clock is over the bridge that Bat is to string his rope over', () => {
+  let [dressed, plan] = [] as unknown as [DressedCastle, Plan];
+  let made: ReturnType<typeof standOn>;
+  let ways: WaysIn;
+  beforeAll(() => { dressed = dressCastle(planFor(wishOf('owlscar', 12), 12, true).plan); }, 60_000);
+  beforeAll(() => { made = standOn(dressed); }, 60_000);
+  beforeAll(() => { ways = waysIn(dressed, made.level, made.graph); }, 60_000);
+  beforeAll(() => { plan = pagePlan(dressed, made.level, made.graph, ways); }, 60_000);
+
+  it('has her set it going all the same, by another way, and opens the vault by that', () => {
+    const { bridge } = ways.flight as { bridge?: string };
+    const at = plan.beats.findIndex(({ kind }) => kind === 'mend');
+    expect([bridge !== undefined, at > 0, vaultOf(plan)!.by]).toEqual([true, true, at]);
+    const { cells, floor } = dressed.drawnBridges.find(({ name }) => name === bridge)!;
+    expect(plan.beats[at].route.path.filter((id) => made.graph.floor[id] === floor && cells.includes(made.graph.cell[id]))).toEqual([]);
+  });
+});
+
 describe('a castle that found no room for one', () => {
   let [dressed, plan] = [] as unknown as [DressedCastle, Plan];
   let made: ReturnType<typeof standOn>;

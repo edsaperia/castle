@@ -171,13 +171,14 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       }
       page.classList.toggle('minigame-walks', playing.button === '' || playing.walksToo === true);
       page.classList.toggle('minigame-bare', playing.button === '');
+      page.classList.toggle('minigame-done', playing.isDone === true);
       page.classList.toggle('minigame-ready', playing.isReady === true);
       page.classList.toggle('minigame-idle', playing.isIdle === true);
       page.classList.toggle('minigame-low', playing.saysLow === true);
       if (jump) put(jump, playing.button);
       const own = buttons ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
-      actions.hidden = own.length === 0;
+      actions.hidden = own.length === 0 || playing.isDone === true;
       if (are !== actionsAre) {
         actionsAre = are;
         actions.replaceChildren(...own.map(({ name, label, isOff }) => {

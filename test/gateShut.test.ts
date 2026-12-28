@@ -37,7 +37,7 @@ for (const seed of [3, 5]) describe(`the gate of Houndsmoor, seed ${seed}, found
   it('is Dog’s first work once she is out, and the plan says whom it is for', () => {
     expect(beat()).toMatchObject({ who: 'dachshund', round: 2, kind: 'walk' });
     expect(castle.names.get(beat().where.room)!.kind).toBe('gateHall');
-    expect(beat().links).toEqual([expect.objectContaining({ kind: 'door', beat: plan.beats.length - 1, words: 'Dog lets the bridge down, for our way out.' })]);
+    expect(beat().links).toEqual([expect.objectContaining({ kind: 'door', beat: plan.beats.length - 1, words: 'The dog lets the bridge down, for our way out.' })]);
   });
 
   it('is down until they go deeper, and then shut, with nobody in the wheel, until she has walked it down', () => {

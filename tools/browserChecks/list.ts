@@ -28,6 +28,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'heistSite', minutes: 3 },
   { run: 'heistWindow -', minutes: 1.5 },
   { run: 'landing -', minutes: 3 },
+  { run: 'vault -', minutes: 3 },
   // Its pictures go with the run's, if it fails.
   { run: 'houseGuards crumb <pictures>', minutes: 1.5 },
   { run: 'hudRoom - 1/6', minutes: 3.5 },
@@ -47,6 +48,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'offline -', minutes: 1.5 },
   { run: 'opening', minutes: 1 },
   { run: 'pastTheGuards -', minutes: 3.5 },
+  { run: 'phoneHints 3 -', minutes: 5 },
   { run: 'sounds', minutes: 1.5 },
   { run: 'spring - - mousehold', minutes: 2.5 },
   { run: 'spring - - belfry-crag', minutes: 3.5 },

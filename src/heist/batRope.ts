@@ -5,6 +5,7 @@ import { distancesFrom, reachable, type NavGraph } from '../guards/navigation';
 import { bridgeEnds, layOver, parOfOver, windowEnd, type Over, type OverEnd } from '../minigames/roofs/over';
 import type { Vec } from '../play/vec';
 import type { HeistStop } from './ask';
+import { spokenOf } from './crewNames';
 import { findBatFlight, startsFlown, withFlight, type BatFlight } from './batFlight';
 import { planFromAnswer } from './fromAnswer';
 import { withLedges, withRopeWalk } from './games/balance';
@@ -87,6 +88,8 @@ function thrownFrom({ rope: { ends: [{ at: a }, { at: b }] }, sill }: Over): rea
   return far(a) <= far(b) ? [a, b] : [b, a];
 }
 
+/** Told of it, the crew marked (crewNames.ts): Fox is who goes by it. */
+export const LEAVES_A_ROPE = '{bat} leaves a rope from window to window, for old fox.';
 /** The plan with that scene before Bat's first beat, which has its time as well, and tells of the rope to whoever goes by it. */
 export function withBatRope(plan: Plan, { over, seed, passage }: BatRope): Plan {
   const first = plan.beats.findIndex(({ who }) => who === 'bat');
@@ -94,7 +97,7 @@ export function withBatRope(plan: Plan, { over, seed, passage }: BatRope): Plan 
   return { ...plan, beats: plan.beats.map((beat, i): Beat => {
     if (i !== first) return beat;
     const [near, far] = thrownFrom(over);
-    const link: PlanLink | undefined = later < 0 ? undefined : { kind: 'rope', words: 'Bat leaves a rope from window to window. It isn’t for Bat.', for: plan.beats[later].who, beat: later, at: near, till: far };
+    const link: PlanLink | undefined = later < 0 ? undefined : { kind: 'rope', words: spokenOf(LEAVES_A_ROPE, plan.seed + i), for: plan.beats[later].who, beat: later, at: near, till: far };
     return { ...beat, comesIn: { name: 'over', round: 1, seed }, target: beat.target + parOfOver(over), ...(link && { links: [...(beat.links ?? []), link] }), words: `${passage === undefined ? 'Over the roofs to a bridge that is down, with a rope left over the gap.' : 'Over the roofs, and in at a window, with a rope left from it to another.'} ${beat.words}` };
   }) };
 }

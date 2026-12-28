@@ -2,7 +2,7 @@
 // of its way and its words, and anything the plan's check finds wrong. The castle comes from the address, as the castle
 // page's does (`?seed=12&floors=5…`); it is made here, on flat ground, which changes nothing inside its walls.
 import { roomsWithHoles } from './castle/mouseholes';
-import { NAMES } from './heist/crewNames';
+import { labelOf } from './heist/crewNames';
 import * as THREE from 'three';
 import { readAddress, writeAddress } from './castle/address';
 import { castleSolids, planFor } from './castle/createCastle';
@@ -13,7 +13,7 @@ import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { withSomething } from './heist/fuller';
 import { withoutEmpty } from './heist/leftOut';
-import { withLift } from './heist/liftLink';
+import { withLiftKept } from './heist/liftLink';
 import { withSet } from './heist/sets';
 import { wayInWindow } from './heist/wayInWindow';
 import { withDarkLink, withLinks } from './heist/links';
@@ -63,7 +63,7 @@ function show(seed: number) {
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
     const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight.value, dressed), { dressed, level });
     const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) };
-    const lifted = withSet(withSomething(withLift(linked, guide, dressed, level), guide, level), dressed, graph);
+    const lifted = withSet(withSomething(withLiftKept(linked, guide, { dressed, level }, flight.value), guide, level), dressed, graph);
     const plan = withoutEmpty(withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps), { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, lifted.signs) });
     const marks = marksOf(dressed, plan.signs);
     let guessed = 0;
@@ -87,7 +87,7 @@ function show(seed: number) {
       words.textContent = beat.words;
       const facts = document.createElement('div');
       facts.className = 'facts';
-      facts.textContent = `round ${beat.round} · ${NAMES[beat.who]} · ${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
+      facts.textContent = `round ${beat.round} · ${labelOf(beat.who)} · ${beat.kind} · ${called(place)} (${beat.where.room}) · ${hour(beat.hour)} · target ${clock(beat.target)} · way ${Math.round(beat.route.length * METRES_PER_UNIT)} m through ${beat.route.through.length} room${beat.route.through.length === 1 ? "" : "s"}${beat.item ? ` · the ${beat.item.kind.toLowerCase()} on ${beat.item.on}` : ''}`;
       const stages = document.createElement('div');
       stages.className = 'stages';
       // As a player who follows the lines is told them, room by room, coming into each the way they walk.
@@ -104,9 +104,9 @@ function show(seed: number) {
       item.textContent = words;
       crewList.append(item);
     };
-    for (const { who, by, where } of plan.starts!) say(`${NAMES[who]} starts ${by}, in ${called(names.get(where.room)!, true)} on the ${floorName(where.floor)}.`);
+    for (const { who, by, where } of plan.starts!) say(`${labelOf(who)} starts ${by}, in ${called(names.get(where.room)!, true)} on the ${floorName(where.floor)}.`);
     for (const round of new Set(plan.beats.map((beat) => beat.round))) {
-      say(`Out after round ${round}: ${plan.waysOut!.filter((one) => one.round === round).map(({ who, by, route, target }) => `${NAMES[who]} ${by === 'gate' ? 'by the gate' : by}, ${passed(route)}, ${clock(target)}`).join('; ')}.`);
+      say(`Out after round ${round}: ${plan.waysOut!.filter((one) => one.round === round).map(({ who, by, route, target }) => `${labelOf(who)} ${by === 'gate' ? 'by the gate' : by}, ${passed(route)}, ${clock(target)}`).join('; ')}.`);
     }
     for (const one of dropped) say(`Not given: ${one}`);
     for (const one of unkept) say(`Not as asked: ${one}`);

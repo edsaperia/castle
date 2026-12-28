@@ -1,7 +1,7 @@
 // The vault's last scene (docs/STRONGROOM.md), on `vite preview` of the build, at the size of a phone held sideways: its great door
 // shut, open for as long as the star clock strikes, missed once, and gone in by; and the great prize on its stand.
 //   node test/browser/vault.ts [folder for pictures, or -] [seed]
-// CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// GitHub runs it (tools/browserChecks/list.ts).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,7 +12,7 @@ import { playOut } from '../helpers/playOut.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
-const seed = Number(process.argv[3] ?? 14);
+const seed = Number(process.argv[3] ?? 10);
 const outDir = mkdtempSync(join(tmpdir(), 'castle-vault-'));
 const step = (text: string) => console.log(`ok  ${text}`);
 

@@ -221,18 +221,19 @@ const WIDE = 1.75;
  */
 // On a phone 844 by 390, the stick reaches 143 px in from the left, and the small buttons start 712 px in, 215 px down:
 // 1.43 and 1.49 half-heights out from the middle, and 0.1 below it.
-const FRAME = { top: 0.6, foot: -0.94, side: WIDE * 0.96, corner: 1.4, cornerTop: -0.1 } as const;
+export const FRAME = { top: 0.6, foot: -0.94, side: WIDE * 0.96, corner: 1.4, cornerTop: -0.1 } as const;
+export type Frame = { readonly [K in keyof typeof FRAME]: number };
 
 /** How much room every point has to spare in the picture from an eye, within `FRAME`; below 0 if one is out of it. */
-export function roomInPicture(eye: Vec & { zoom?: number }, yaw: number, pitch: number, points: readonly Vec[]): number {
+export function roomInPicture(eye: Vec & { zoom?: number }, yaw: number, pitch: number, points: readonly Vec[], frame: Frame = FRAME): number {
   const tan = Math.tan((FIELD_OF_VIEW * Math.PI) / 360) / (eye.zoom ?? 1);
   const [sin, cos, ps, pc] = [Math.sin(yaw), Math.cos(yaw), Math.sin(pitch), Math.cos(pitch)];
   let room = Infinity;
   for (const { x, y, z } of points) {
     const [across, high] = onPicture(sin, cos, ps, pc, tan, x - eye.x, y - eye.y, z - eye.z);
     if (high === undefined) return -Infinity;
-    const inCorner = Math.max(FRAME.corner - Math.abs(across), high - FRAME.cornerTop);
-    room = Math.min(room, FRAME.top - high, high - FRAME.foot, FRAME.side - Math.abs(across), inCorner);
+    const inCorner = Math.max(frame.corner - Math.abs(across), high - frame.cornerTop);
+    room = Math.min(room, frame.top - high, high - frame.foot, frame.side - Math.abs(across), inCorner);
   }
   return room;
 }

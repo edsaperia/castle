@@ -17,7 +17,7 @@ import type { NavGraph } from '../guards/navigation';
 import type { MachineRun } from '../machines/run';
 import type { Level } from '../player/level';
 import { SPIT } from '../spitMeasures';
-import { NAMES } from './crewNames';
+import { doing, spokenOf } from './crewNames';
 import type { Clock } from './clock';
 import { dinnerDoes, ridesDoes } from './dinnerWords';
 import { WAITER_PAR } from './waiterScene';
@@ -160,7 +160,7 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
     const rides = cook.who === 'mouse' && beat.who !== 'mouse';
     const words = rides ? ridesDoes(beat.who) : dinnerDoes(cook.who, beat.who);
     return { ...plan, beats: plan.beats.map((one, k): Beat => {
-      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
+      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: spokenOf(`${doing(cook.who, words)}.`, plan.seed + i), for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
       if (k !== i) return one;
       return {
         ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch, level) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
