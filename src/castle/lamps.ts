@@ -5,6 +5,7 @@ import { isBeforeSpit } from './machines/spitPlace';
 import { isUnderChains } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { direction, distance, leftOf } from '../architecture/plan';
+import { liftPlaceOf } from './machines/liftPlace';
 import { isWayThrough, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { cornerOf } from './halfWall';
@@ -209,13 +210,14 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     const { cells, landings, from } = plan.stairwells.find((well) => well.cells.includes(room.cells[0]))!;
     const middle = storeys.cells.get(cells[4])!.centre;
     const [ceiling, half] = [(from + room.floorsHigh - 2) * FLOOR + VAULT_TOP - 0.13, (room.floorsHigh * FLOOR) / 2];
-    return [
-      lamp('Chandelier', room.id, [...middle, ceiling - half], chance(`chandelier ${room.id}`) * Math.PI, half),
-      ...landings.flatMap((id, i) => {
-        const wall = pick(plainWalls(from + i, storeys.cells.get(id)!), `torch ${room.id} ${i}`);
-        return wall ? [onWall('Wall torch', room.id, wall, (from + i - 1) * FLOOR + TORCH_HEIGHT)] : [];
-      }),
-    ];
+    const torch = (cells: readonly string[], i: number, name: string) => {
+      const wall = pick(cells.flatMap((id) => plainWalls(from + i, storeys.cells.get(id)!)), `${name} ${room.id} ${i}`);
+      return wall ? [onWall('Wall torch', room.id, wall, (from + i - 1) * FLOOR + TORCH_HEIGHT)] : [];
+    };
+    const byLandings = landings.flatMap((id, i) => torch([id], i, 'torch'));
+    // Where a lift goes up the middle nothing hangs there: more torches in its place, across from the landings.
+    if (liftPlaceOf(plan)?.shaft === cells[4]) return [...byLandings, ...landings.flatMap((id, i) => torch(cells.filter((cell) => cell !== id), i, 'far torch'))];
+    return [lamp('Chandelier', room.id, [...middle, ceiling - half], chance(`chandelier ${room.id}`) * Math.PI, half), ...byLandings];
   }
 
   /** Where the ways that are walked leave a room by a doorway or an arch. */
