@@ -62,6 +62,8 @@ In Fox's three games, with sounds from the others until they have their own:
 | *Who's there?* | Fox is in the light |
 | A clean spring | by a whisker, in all three |
 
+On the beam and the ledge: steps on wood or stone, a board that creaks now and then, leaves for a gust, paws that catch as Fox gets down, and scrabbling paws and a gasp for a slip.
+
 In the drop, with sounds from the others until it has its own:
 
 | Sound | When |
