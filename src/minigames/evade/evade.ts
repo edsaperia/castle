@@ -50,6 +50,8 @@ export interface EvadeRun {
   /** While they are held up by the scarf: for how long so far. */
   readonly heldFor: number | undefined;
   readonly guards: readonly GuardBody[];
+  /** Whoever is unsure has only heard something, and has seen nobody since. */
+  readonly isOnlyHeard: boolean;
   /** Where they go back to when caught. */
   readonly hide: Spot;
   readonly timesCaught: number;
@@ -86,6 +88,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
   let looking: number = EVADE.looksFor;
   let result: MinigameResult | undefined;
   let wentRound = false;
+  let isOnlyHeard = false;
   const happenings: Happening<EvadeKind>[] = [];
   const happens = (kind: EvadeKind) => { happenings.push({ kind, number: ++number, at: time }); };
 
@@ -151,8 +154,10 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
       const before = minds[i];
       const { mind } = think(before, { sight, hearing, player, canTouch: false, struck: false, arrived: true }, STEP, tuning);
       minds[i] = mind;
+      if (sight > 0 && mind.state !== 'patrolling') isOnlyHeard = false;
       if (before.state === 'patrolling' && mind.state === 'suspicious') {
         noises++;
+        isOnlyHeard = sight === 0;
         happens('unsure');
       } else if (before.state !== 'patrolling' && mind.state === 'patrolling') happens('calm');
       if (mind.state !== 'chasing' || held) return;
@@ -211,6 +216,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         };
       });
     },
+    get isOnlyHeard() { return isOnlyHeard; },
     get isTaken() { return held?.capture.isTaken ?? false; },
     get hide() { return hide; },
     get timesCaught() { return timesCaught; },
@@ -231,6 +237,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
         if (Math.hypot(guard.x - at.x, guard.y - at.y, guard.z - at.z) > (isInTheOpen ? carries : carries / 2)) return;
         if (minds[i].state === 'patrolling') {
           noises++;
+          isOnlyHeard = true;
           happens('unsure');
         }
         minds[i] = { state: 'searching', awareness: Math.max(minds[i].awareness, tuning.suspicious), timer: tuning.searchFor, lastKnown: at };

@@ -106,6 +106,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   /** Dark already as it begins: then that is what Fox says of it, and it is shown once the look at the way out is over. */
   const isDarkFrom = !saidIn.has(castle.dressed) && isDark(watch, howLit, castle.dressed.storeys);
   if (isDarkFrom) saidIn.add(castle.dressed);
+  /** Then what he goes by is told after it, for as long as ever. */
+  const late = isDarkFrom ? DARK.said : 0;
 
   /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
   const hearNoise = (event: Event) => {
@@ -151,7 +153,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         }
       }
       const isCalm = run.heldFor === undefined && run.guards.every(({ state }) => state === 'patrolling');
-      const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who) ?? (run.time < HABIT ? habit : undefined);
+      const now = (darkAt !== undefined && isCalm && run.time - darkAt < DARK.said ? IN_THE_DARK : undefined) ?? saysNow(run, company?.who, late) ?? (run.time < HABIT + late ? habit : undefined);
       if (run.time - where.at > SAID_ANEW) where = { words: wayOutOf(watch, run.player), at: run.time };
       return { task: taskOf(watch, to, where.words, by), ...(now && { now }) };
     },

@@ -133,6 +133,24 @@ describe('past the guards in the dark', () => {
     expect(told(dark)).toEqual([undefined, false]);
   });
 
+  it('leaves the rule about his light as long to be read as in a lit room', () => {
+    const readFor = (isLit: boolean) => {
+      const snuffed = createSnuffed();
+      if (!isLit) snuffed.putRoom(watch.room);
+      const playing = evading({ ...castle, dressed: { ...castle.dressed }, snuffed, plan: castle.dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0], watch);
+      let seconds = 0;
+      while (playing.run.time < 15) {
+        playing.tick(TICK, STILL);
+        if (playing.says.now?.startsWith('He sees as far as his light falls')) seconds += TICK;
+      }
+      playing.dispose();
+      return seconds;
+    };
+    const lit = readFor(true);
+    expect(lit).toBeGreaterThan(4);
+    expect(readFor(false)).toBeGreaterThan(lit - 0.1);
+  });
+
   it('a guard’s cone is what the light where he looks makes it, at every moment', () => {
     // Light on one side of him only.
     const [post] = watch.guards[0].posts;
