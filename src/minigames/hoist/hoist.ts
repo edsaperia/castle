@@ -23,6 +23,10 @@ export const HAULS_FOR: Readonly<Record<Round, readonly [number, number]>> = { 1
 const PACES: Readonly<Record<Round, number>> = { 1: 2, 2: 2.3, 3: 2.7, 4: 3, 5: 3.2 };
 /** Up as far as this, of 1, he does not dare to let go of the rope. */
 export const HIGH = 0.55;
+/** From so high, of 1, his feet are well off the floor, and he kicks: let go now, says that, and he does so for just as long as it would leave him up there. */
+const KICKS_FROM = 0.4;
+/** Let go of, the hoist goes on for so many seconds of its pace: some two, slowing as it ends (measured in the machine). */
+const RUNS_ON = 1.85;
 /** It goes, or stands, by its own pace. */
 const [GOES, STANDS] = [0.3, 0.03] as const;
 /** So long it has stood before he wonders; and so much longer each time it has gone wrong, up to three. */
@@ -38,6 +42,8 @@ export interface HoistRun {
   readonly hasLaid: boolean;
   /** How high the rope's end is, of 1. */
   readonly high: number;
+  /** On his way up or down, whether it would leave him up there if she let go now. */
+  readonly isKicking: boolean;
   readonly mistakes: number;
   readonly seconds: number;
   readonly happenings: readonly Happening<HoistPhase | 'holds' | 'lets go'>[];
@@ -48,7 +54,7 @@ export interface HoistRun {
 /** How high it is, of 1, after so many trips up and down. */
 export const highAt = (moved: number): number => (1 - Math.cos(moved * Math.PI)) / 2;
 
-export function startHoist(run: Pick<MachineRun, 'movedOf' | 'speedOf' | 'faultOf' | 'mend' | 'fail' | 'put' | 'pace' | 'bare'>, round: Round, seed: number): HoistRun {
+export function startHoist(run: Pick<MachineRun, 'part' | 'movedOf' | 'speedOf' | 'faultOf' | 'mend' | 'fail' | 'put' | 'pace' | 'bare'>, round: Round, seed: number): HoistRun {
   const rng = createRng((seed * 4397 + round * 53) ^ 0x2f7);
   let phase: HoistPhase = 'works';
   let [since, lasts, seconds, stood, mistakes, times] = [0, 0, 0, 0, 0, 0];
@@ -90,6 +96,7 @@ export function startHoist(run: Pick<MachineRun, 'movedOf' | 'speedOf' | 'faultO
     get isHeld() { return isHeld; },
     get hasLaid() { return hasLaid; },
     get high() { return high(); },
+    get isKicking() { return phase === 'rides' && high() > KICKS_FROM && highAt(run.movedOf(HOIST) + (isHeld ? run.part(HOIST).rate * run.pace * RUNS_ON : 0)) >= HIGH; },
     get mistakes() { return mistakes; },
     get seconds() { return seconds; },
     happenings,
