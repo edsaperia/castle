@@ -26,7 +26,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 
 - **Guards** is `watches`: the most scenes past the guards that a heist has there, in its later rounds first. A guard's round needs space, so every castle from the second on has large rooms: with usual ones, Belfry Crag, Houndsmoor and Goosemere had one in 1, 0 and 5 castles of 12, and with large ones in 13, 14 and 16 of 16.
 - **A machine** (`machine`): Belfry Crag has a clock ([MACHINES.md](MACHINES.md)).
-- **The grand feature** (`grandFeature`) is what each is remembered by, and its heist goes through it ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md#grand-features)): Belfry Crag's bell tower, Houndsmoor's hall, Goosemere's cloister, and the open stairwells of Owlscar and Foxhall.
+- **The grand feature** (`grandFeature`) is what each is remembered by, and its heist goes through it ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md#grand-features)): Mousehold's kitchen, Belfry Crag's bell tower, Houndsmoor's hall, Goosemere's cloister, and the open stairwells of Owlscar and Foxhall.
 - **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
 - **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).

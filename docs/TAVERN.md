@@ -69,6 +69,7 @@ A corner of a tavern at night, by the light of one candle, a fire out of the pic
 
 - each light flickers by itself, and the candle can be blown out;
 - the camera can move a little, and near things move against far ones;
+- how much of the room is seen goes by the picture's shape (`seenUp` in `tavern.ts`): 4.6 m across, to the things that stand at its ends, on a phone held either way. Upright in a browser its page is only 1.7 times as wide as high, for the browser's bars take from its length, so there the camera shows more above and below;
 - a phone looks up three pictures for each pixel, and works out no light.
 
 There are two layers, for nothing must be missing behind the crew or the table: the `room`, and the `front` (the table, what is on it, and the empty stool).
