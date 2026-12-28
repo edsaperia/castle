@@ -84,9 +84,16 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 | returning | has lost the player and walks back to the nearest place of its round | there: patrolling |
 | stunned | a bolt hit it: down for 6 s | gets up searching where the shot came from |
 
-**Awareness** grows while a guard sees the player, faster the nearer and better lit they are, and fades when it sees and hears nothing. **Sight** is a cone 50° each side of the way it faces, 18 m in full light and less in the dark (35% of that in pitch dark); stone in the way blocks it, railings and grilles do not. Right beside a guard it knows the player is there whichever way it faces. **Light** is the sky's by day or night, less indoors; the player's own candle makes them easier to see the darker it is, and so does a guard's lantern within 5 m. **Hearing**: running is heard 11 m off, through walls at half that; walking only within 2.5 m. Hearing alone makes a guard look and search, but never chase: it chases only what it has seen. **Crouched** (`player.crouching`, which the fox's crouch brings), the player is seen 65% as far off and looked for lower down, at 0.8 m, and creeping is heard only within 1 m; the guards read it only if the player has it.
+**Awareness** grows while a guard sees the player, faster the nearer they are, and fades when it sees and hears nothing. **Sight** is a cone 50° each side of the way it faces, 18 m long; stone in the way blocks it, railings and grilles do not. Right beside a guard it knows the player is there whichever way it faces.
 
-**Fairness on a phone.** The player runs at 3.5 m/s and a chasing guard at 2.9 m/s, so a player who runs gets away. A guard needs some 0.7 s close up in daylight to be sure, and longer further off or in the dark. All these numbers are in one place, `src/guards/tuning.ts`, for tuning.
+**In the dark that cone is much smaller** (Ed, 2026-12-27: "In the dark, guards vision cone is much smaller"): in full dark two fifths as long and 65% as wide, and smoothly between the two (`inDark` in `tuning.ts`).
+- **What counts** is the light where the guard is looking, on the whole (`lightBefore`): the lamps, candles and fires of each room, and the sky through its windows (`howLit.ts`). A wall torch makes it light for about 4 m round. Whatever has been put out counts no more, at once. The player's own light does not count, nor does the guard's lantern.
+- **What is drawn is what he sees.** `coneOf` alone says how large the cone is, and both `sightOf` and the lantern's light on the floor (past the guards, the bonk) ask it.
+- **Close by he still notices,** as fast as in the light, and he hears as well as ever. One who gives chase sees no better in the dark than any other.
+
+**Hearing**: running is heard 11 m off, through walls at half that; walking only within 2.5 m. Hearing alone makes a guard look and search, but never chase: it chases only what it has seen. **Crouched** (`player.crouching`, which the fox's crouch brings), the player is seen 65% as far off and looked for lower down, at 0.8 m, and creeping is heard only within 1 m; the guards read it only if the player has it.
+
+**Fairness on a phone.** The player runs at 3.5 m/s and a chasing guard at 2.9 m/s, so a player who runs gets away. A guard needs some 0.7 s close up in daylight to be sure, and longer further off. All these numbers are in one place, `src/guards/tuning.ts`, for tuning.
 
 ## Code
 
@@ -94,7 +101,8 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 |---|---|
 | `src/guards/navigation.ts` | The graph of where guards can walk, from the floor plan alone: the middle of each cell, of each way between cells, and points up each stair, as the castle's route checks walk them. No join crosses a wall, a railing or a closed grille, for those are none of the plan's openings. `clearJoins` then takes away the joins that furniture, a fountain or the crown stands on, a few milliseconds a picture. Paths by A* |
 | `src/guards/patrols.ts` | How many guards, and each one's round |
-| `src/guards/senses.ts` | Sight, hearing, the light on the player, and where a bolt meets a guard's body |
+| `src/guards/howLit.ts` | How light it is at any place of a castle, by its lamps that burn and its windows |
+| `src/guards/senses.ts` | Sight and how large its cone is by the light, hearing, and where a bolt meets a guard's body |
 | `src/guards/brain.ts` | What a guard has in mind, and how it changes: one pure function |
 | `src/guards/guards.ts` | The guards at work: walking, sensing, catching. On their rounds and paths they move from place to place of the graph; running straight at the player they move by the player's own rules (`tick`), so they meet every wall the player meets |
 | `src/guards/tuning.ts` | Every number |
@@ -110,6 +118,6 @@ The castle's own house's guard, without his helmet, sits on the stool at the dun
 - `test/houseGuards.test.ts`: every movement in every file, rounds that close, feet on the floor and nobody under it, falling and getting up, what is put down, and whose arms a castle has.
 - `node test/browser/houseGuards.ts crumb <folder> night`: pictures of a house's guards on their rounds and doing their movements in a real castle, and of its flags. CI does not run it.
 - `test/guardsNavigation.test.ts`: the graph reaches the top room up every route, crosses no grille, and has nothing solid on any level join once cleared; the paths finder on a graph drawn by hand; the patrols.
-- `test/guardsSenses.test.ts`: sight, light, hearing, bolts and every change of mind, with values worked out by hand.
+- `test/darkHides.test.ts`: how light a castle is, and what the dark is to the guards. `test/guardsSenses.test.ts`: sight, the cone, hearing, bolts and every change of mind, with values worked out by hand.
 - `test/guards.test.ts`: guards in a real castle walk their rounds standing on the floors, spot and catch a player who stands before one, lose one who gets away, and fall to a bolt.
 - `node test/browser/guards.ts [folder] [time]`: the same in the built page, with pictures from the player's eye. CI does not run it.

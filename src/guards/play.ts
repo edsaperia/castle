@@ -1,7 +1,6 @@
 // The guards on the page, while the prototypes are on: set going in each castle once it can be walked in, moved with the
 // player, and a "Caught!" when one lays hands on them. Their drawing is the `guards` feature's (live.ts joins the two).
 import type { OpenCastle } from '../castle/createCastle';
-import { isIndoors } from '../castle/storeys';
 import type { Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
 import { TARGETS } from '../prototypes/hits';
@@ -10,7 +9,8 @@ import { createGuards, type GuardBody, type Guards } from './guards';
 import { setGuardsInPlay } from './live';
 import { buildNavGraph, clearJoins, type NavGraph } from './navigation';
 import { planPatrols } from './patrols';
-import { daylightOf, lightOnPlayer, type Place } from './senses';
+import { howLitIn, setDaylight } from './howLit';
+import { daylightOf, type Place } from './senses';
 import { GUARDS } from './tuning';
 import './guards.css';
 
@@ -31,6 +31,8 @@ export interface GuardsPlay {
   stage(guard: number, clip?: string, at?: Place & { readonly yaw: number }): void;
 }
 
+/** A guard with no lantern is drawn no darker than this. */
+const LEAST_SHOWN = 0.5;
 /** How long a phone's page gives each picture to clearing furniture from the paths, in milliseconds. */
 const CLEARING_SHARE = 4;
 
@@ -74,16 +76,14 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
 
   /** Once the paths are clear: the guards, on their rounds. */
   function setGoing(own: OpenCastle, shown: Sky, paths: NavGraph) {
-    const { storeys } = own.dressed;
-    const isInside = (x: number, y: number, z: number) => isIndoors(storeys.under(x, y, z));
     const daylight = daylightOf(shown);
-    guards = createGuards({ graph: paths, patrols: planPatrols(paths, own.plan.gate, own.plan.seed), level: own.level, isInside, daylight });
+    const howLit = howLitIn(own);
+    guards = createGuards({ graph: paths, patrols: planPatrols(paths, own.plan.gate, own.plan.seed), level: own.level, howLit, daylight });
     untarget = guards.targets.map((target) => TARGETS.add(target));
     setGuardsInPlay({
       dressed: own.dressed,
       bodies: shownBodies,
-      // As light as it would be on the player there, without the player's own candle.
-      lightOf: ({ x, y, z, hasLantern }) => Math.min(1, lightOnPlayer(daylight, isInside(x, y, z), hasLantern ? 0 : Infinity, { ...GUARDS, carriedLight: 0 }) + 0.15),
+      lightOf: (body) => (body.hasLantern ? 1 : Math.max(LEAST_SHOWN, howLit(body))),
     });
   }
 
@@ -93,6 +93,7 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   return {
     open(next, shown) {
       [castle, sky] = [next, shown];
+      setDaylight(next.dressed, daylightOf(shown));
       start();
     },
     advance(seconds, player) {
