@@ -47,7 +47,7 @@ export interface DrawnCurtain { readonly from: { readonly x: number; readonly z:
 /** A line of sun, in the drawing's units: from the middle of the window, the way it goes over the floor, how much it falls in each unit of that, between which heights it comes in, and how far it goes before a wall. */
 export interface SunLine { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly falls: number; readonly low: number; readonly high: number; readonly reach: number }
 /** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
-export interface AsleepIn { readonly room: string; readonly own: Gaoler; /** One who hangs, and the camera is going through him: he is not drawn. */ isInEye?: boolean; readonly how?: string; /** What Fox says of them, where that is not what he says of a gaoler. */ readonly says?: SleeperSays; readonly curtains?: readonly DrawnCurtain[] }
+export interface AsleepIn { readonly room: string; readonly own: Gaoler; /** One who hangs, and the camera is going through him: he is not drawn. */ isInEye?: boolean; readonly how?: string; /** His room is light, and he sees across it. */ readonly isInLight?: boolean; /** What Fox says of them, where that is not what he says of a gaoler. */ readonly says?: SleeperSays; readonly curtains?: readonly DrawnCurtain[] }
 let others: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
 export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {
   if (asleep) others = { dressed, asleep };
@@ -62,4 +62,20 @@ export function clearSleepers(dressed: object, { x, y, z }: { readonly x: number
 export const wakeAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.hears(1); };
 /** The time is running out, and each of them that sleeps stirs, but nobody wakes of it. */
 export const stirAll = (dressed: object): void => { for (const { own } of asleepIn(dressed)) own.stirs(); };
-export const asleepIn = (dressed: object): readonly AsleepIn[] => (others?.dressed === dressed ? others.asleep : []);
+/** All of them: those the house has, and those who have nodded off since. */
+export const asleepIn = (dressed: object): readonly AsleepIn[] => [...(others?.dressed === dressed ? others.asleep : []), ...(dozers?.dressed === dressed ? dozers.asleep : [])];
+
+/** A guard who has nodded off on the floor by the last round (src/heist/dozing.ts): the page says where, and their drawing who. */
+export interface Dozer { readonly room: string; readonly at: { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } }
+let dozing: { readonly dressed: object; readonly where: readonly Dozer[] } | undefined;
+export const setDozing = (dressed: object, where: readonly Dozer[] | undefined): void => {
+  if (where) dozing = { dressed, where };
+  else if (dozing?.dressed === dressed) dozing = undefined;
+};
+const NOBODY: readonly Dozer[] = [];
+export const dozingIn = (dressed: object): readonly Dozer[] => (dozing?.dressed === dressed ? dozing.where : NOBODY);
+let dozers: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
+export const setDozers = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {
+  if (asleep) dozers = { dressed, asleep };
+  else if (dozers?.dressed === dressed) dozers = undefined;
+};

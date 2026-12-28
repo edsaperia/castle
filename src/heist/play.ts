@@ -98,7 +98,9 @@ import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler, Noise } from '../guards/gaoler';
-import { asleepIn, gaolerOf } from '../guards/live';
+import { asleepIn, gaolerOf, setDozing } from '../guards/live';
+import { houseOf } from '../houses';
+import { dozersFor } from './dozing';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
@@ -529,6 +531,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.isSunTold = false;
   heist.batFor = 0;
   const scramble = createScramble();
+  let hasDozers = false;
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;
@@ -620,6 +623,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.castle?.snuffed.clear();
     // The rest of the house too: some were woken, and one who sleeps soundly slept lightly by the end.
     if (heist.castle) for (const { own } of asleepIn(heist.castle.dressed)) own.reset();
+    if (heist.castle) setDozing(heist.castle.dressed, undefined);
+    hasDozers = false;
     if (heist.castle) {
       openAgain(heist.castle.dressed);
       const train = trainIn(heist.castle.dressed.machines);
@@ -724,12 +729,20 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     speak(heist.playing, laterWords(prize.kind));
   }
 
+  /** From the last round's first scene on, a guard or two has nodded off where the way goes back through old rooms (dozing.ts): never in the room that somebody is played in. */
+  function nodOff(room: string | undefined) {
+    const { plan, castle, graph, clock } = heist;
+    if (hasDozers || !plan || !castle || !graph || heist.placing || (plan.beats[clock.beat]?.round ?? 1) < Math.max(2, ...plan.beats.map(({ round = 1 }) => round))) return;
+    hasDozers = true;
+    const taken = new Set([...asleepIn(castle.dressed).map((one) => one.room), ...(castle.dungeon ? [castle.dungeon.room] : []), ...(room ? [room] : []), ...[...heist.spots.values()].flatMap((at) => roomOf(at as Player) ?? [])]);
+    setDozing(castle.dressed, dozersFor(plan, graph, castle.level, taken, houseOf(castle.dressed.plan.seed)));
+  }
   /** By the gaoler's table, and by whoever else is asleep in the castle (docs/ASLEEP.md): whoever runs there rouses them, and whoever they see then is had up, for so many seconds. */
   function pastSleepers(player: Player, room: string | undefined, seconds: number) {
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
+    for (const { room: theirs, own, says, curtains, isInLight } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined, isInLight: false }] : []), ...asleepIn(dressed)]) if (own.canWake || says) {
       if (curtains) {
         const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
         if (light > 0) {
@@ -741,7 +754,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.isCurtainTold ||= isBrushed;
         heist.isSunTold ||= isLit;
       }
-      pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun));
+      pastOne(own, theirs, player, room, seconds, says, curtains !== undefined, curtains?.some(({ sun }) => sun), isInLight);
     }
   }
   /** Whether whoever walks the great prize out has got to where the way ends, or been long enough in its room. */
@@ -770,7 +783,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     jingling.last = { x: player.x, y: player.y, z: player.z, reach: JINGLE[does].carries, since: 0 };
     globalThis.dispatchEvent?.(new CustomEvent('heist-noise', { detail: { at, carries: JINGLE[does].carries, reaches } satisfies Noise }));
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false) {
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS, isInBedroom = false, isInSun = false, isInLight = false) {
     if (!heist.warnedOf.has(asleep) && room === theirs) {
       heist.warnedOf.add(asleep);
       speak(heist.playing!, isInSun ? SLEEPER_SAYS.nearSun : says.near);
@@ -784,7 +797,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       return heist.castle!.level.cast?.(x, y + 0.65, z, dx / far, dy / far, dz / far, far - 0.1) === undefined;
     };
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
-    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs);
+    const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear, room === theirs, isInLight ? SLEEPER.seesInLight : SLEEPER.sees);
     if (!tells) return;
     const isByDay = tells === 'stirs' && heist.clock.elapsed - (heist.litAt.get(asleep) ?? -Infinity) < 1;
     speak(heist.playing!, isByDay ? SLEEPER_SAYS.stirsByDay : says[tells], true);
@@ -2095,6 +2108,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         heist.clock = tick(heist.plan, heist.clock, seconds, isDone, Infinity);
         // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
         for (const kind of LINK_KINDS) kind.ticked?.(linksNow());
+        nodOff(room);
         // Not in the picture a beat ends in: the next scene's time is added once the player is in it, where they see it added.
         if (heist.clock.beat === beatBefore) count(seconds);
       }
