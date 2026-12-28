@@ -249,7 +249,7 @@ const scenes = createScenes({
     return { x: m[12] - m[4] * down + m[8] * back, y: m[13] - m[5] * down + m[9] * back, z: m[14] - m[6] * down + m[10] * back, turn: motion!.facing };
   },
   // Down the long shot's rope, for those whose way out it is after a hit.
-  escapes: () => escapesNow(escapes, heistPlay.plan, castle?.ropes),
+  escapes: () => escapesNow(escapes, heistPlay.plan, castle),
   become(who, { x, y, z, yaw }) {
     fox.become(animalNamed(who));
     startWalk({ ...placePlayer(x, y, z, yaw), standing: true });
