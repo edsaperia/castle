@@ -1,4 +1,4 @@
-// Mouse's four puzzles in the built page, at the size of a phone, each solved by touch on the picture:
+// Mouse's four puzzles in the built page, at the size of a phone, each solved by touch on the picture, and her way through the walls:
 //   node test/browser/mouse.ts [folder for pictures, or -]
 // The trap floor stone by stone, the box bolt by bolt, the clockwork cog by cog and the recipe bottle by bottle, from what
 // each run knows of its own answer; that each is then over, with its card, and nothing went wrong on the page. CI does not run it.
@@ -113,6 +113,55 @@ for (const name of Object.keys(NEXT)) {
   assert.equal(result.noises, 0);
   assert.deepEqual(errors, []);
   console.log(`ok  the ${name} is solved by touch, in ${moves} moves: ${await page.locator('#minigame-card h2, #minigame-card p').first().textContent()}`);
+  await page.context().close();
+}
+
+// Inside the walls, by the stick, with a wrong turn first and the way back from it.
+{
+  const page = await (await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error: Error) => errors.push(error.message));
+  await page.goto('http://localhost:4399/castle/?minigame=walls&round=1&seed=6');
+  await page.waitForFunction(() => (window as any).castleChecks?.minigames.playing?.run?.time > 0.1, null, limit);
+  const session = await page.context().newCDPSession(page);
+  const touch = (type: string, ...touchPoints: { x: number; y: number }[]) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  let held = '';
+  /** Holds the stick one way, or lets it go. */
+  const push = async (way: string) => {
+    if (way === held) return;
+    if (held) await touch('touchEnd');
+    held = way;
+    if (!way) return;
+    await touch('touchStart', { x: 110, y: 290 });
+    const [dx, dy] = { up: [0, -60], down: [0, 60], left: [-60, 0], right: [60, 0] }[way]!;
+    await touch('touchMove', { x: 110 + dx, y: 290 + dy });
+  };
+  const wayOf = (name: string) => (name.includes('left') ? 'left' : name.includes('right') ? 'right' : 'up');
+  let hasErred = false;
+  let hasTurned = false;
+  for (let tries = 0; tries < 900; tries++) {
+    const now = await page.evaluate(() => { const { doing, options, turns, result } = (window as any).castleChecks.minigames.playing.run; return { doing, turns, names: options.map(({ name }: { name: string }) => name), isOver: !!result }; }) as { doing: string; turns: string[]; names: string[]; isOver: boolean };
+    if (now.isOver) break;
+    if (now.doing === 'chooses') {
+      await push('');
+      await page.waitForTimeout(120);
+      const wrong = now.names.find((name) => name !== now.turns[0])!;
+      if (!hasErred && pictures !== '-') await page.screenshot({ path: join(pictures, 'mouse-walls.jpg'), type: 'jpeg', quality: 82 });
+      await push(wayOf(hasErred ? now.turns[0] : wrong));
+      hasErred = true;
+      await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.run.doing !== 'chooses', null, limit);
+    } else if (now.doing === 'blocked') { await push('down'); hasTurned = true; }
+    else if (now.doing === 'goes') await push('up');
+    else await push('');
+    await page.waitForTimeout(60);
+  }
+  await push('');
+  await page.waitForSelector('#minigame-card:not([hidden])', limit);
+  const { mistakes } = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.result) as { mistakes: number };
+  assert.ok(hasTurned, 'the wrong way was blocked');
+  assert.equal(mistakes, 1);
+  assert.deepEqual(errors, []);
+  console.log('ok  the way through the walls is gone by the stick, back from a wrong turn and out');
   await page.context().close();
 }
 await browser.close();

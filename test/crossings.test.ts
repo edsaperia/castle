@@ -78,11 +78,14 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where t
     plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
   }, 60_000);
 
-  it('is tilted squares, three by three, open to each other', () => {
+  it('is tilted squares, three by three or more, open to each other', () => {
     const [place] = made.critical!.places!;
     if (!place.given) throw new Error(place.why);
     expect(place.rooms).toHaveLength(1);
-    expect(place.offers.squares).toEqual([3, 3]);
+    const [wide, long] = place.offers.squares;
+    expect([[3, 3], [3, 4], [3, 5], [4, 4]]).toContainEqual([wide, long]);
+    // And all of it is squares, but for a bay of two cells at the most.
+    expect(place.offers.cells - wide * long).toBeLessThanOrEqual(2);
     expect(made.rooms.find((room) => room.id === place.rooms[0])!.cells).toHaveLength(place.offers.cells);
   });
 

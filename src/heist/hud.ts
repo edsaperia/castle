@@ -11,7 +11,7 @@ import { called, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
 export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
@@ -113,6 +113,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
           line(inHand, 'heist-clock'),
         ]);
       }
+      if (clock.state === 'running' && told?.isRun) return fill('run', () => [line(told.words, 'heist-line is-go')]);
       if (clock.state === 'running') {
         const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
         // Where the beat is going, so that every line is a step towards something named.

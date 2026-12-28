@@ -2,7 +2,7 @@
 // part by part. What they are is in `src/machines/`, and which a castle has in `src/castle/machines/makers.ts`.
 import * as THREE from 'three';
 import { machineRefusals, type Machine } from '../../machines/machine';
-import { setMachinesInPlay } from '../../machines/live';
+import { machinesPace, setMachinesInPlay } from '../../machines/live';
 import { startMachine } from '../../machines/run';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
@@ -64,7 +64,7 @@ export const machines = feature({
       outside,
       showFor(now) { seen = { rooms: now.rooms, outside: now.outside }; },
       move(time) {
-        const seconds = Math.min(LONGEST, Math.max(0, time - (last ?? time)));
+        const seconds = Math.min(LONGEST, Math.max(0, time - (last ?? time))) * machinesPace();
         last = time;
         for (const run of runs) run.tick(seconds);
         for (const tend of tends) tend(seconds);
