@@ -198,7 +198,7 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 **The skill:** the steady paw's thumb, and *keep from touching*. Hold the button to go, upright, with a pole across the paws; every step rocks Fox, and a lean grows of itself. The stick, left and right, is all that keeps it from growing; pushed up as well, it goes faster and rocks more. Let go, and Fox is down on all fours, where nothing moves it but a lean goes only slowly (in 1.6 s or so), so it is no cure for one. **That is for the gusts:** they are seen coming for 1.1 s, by streaks in the air and by the pole, which reddens as the sleeper's hook does, and push whoever is up. **Or lean into it and stay up,** which is bolder and worth as much.
 
 - **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
-- **Slipped,** Fox hangs by the front paws from its side, and is up again after 1.7 s where it was, a little steadier than before. Nobody falls.
+- **Slipped,** Fox hangs by the front paws from its side, and is up again after 2.6 s where it was, a little steadier than before. Nobody falls.
 - **On a ledge** there is a wall to lean on, and the wind is always off it.
 - **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
 - A small lantern stands at the end of each.
