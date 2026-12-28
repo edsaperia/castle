@@ -130,13 +130,24 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsW
       }
     }
   }
-  // Only where the other has a longer way round to take: otherwise the sacks were in nobody's way. Mouse's first, then the
-  // one that takes most thought.
-  // A crossing's room, which the castle was laid out for, first; then Mouse's, then the one that takes most thought.
+  // Only where the other has a longer way round to take: otherwise the sacks were in nobody's way. The one that the other
+  // comes to soonest in their scene first (#350: in Bearbridge 12 Mouse came to the sacks 220 m on); then a crossing's room,
+  // which the castle was laid out for; then Mouse's; then the one that takes most thought.
   const crossings = new Set((plan.places ?? []).filter(({ is }) => is === 'crossing').map(({ room }) => room));
   const atCrossing = (work: DogsWork) => work.board.cells.some(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) && crossings.has(room.id); });
-  return found.filter(({ longer }) => longer > 0)
-    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || WORKS_FOR.indexOf(a.forWho) - WORKS_FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
+  /** How far into the other's scene they come to the board, in grid units. */
+  const intoScene = ({ forBeat, floor, board }: DogsWork) => {
+    const { path } = plan.beats[forBeat].route;
+    const on = new Set(board.cells.map(({ id }) => id));
+    let far = 0;
+    for (let k = 0; k < path.length; k++) {
+      if (k > 0) far += Math.hypot(graph.x[path[k]] - graph.x[path[k - 1]], graph.y[path[k]] - graph.y[path[k - 1]]);
+      if (graph.floor[path[k]] === floor && on.has(storeys.cellAt(graph.x[path[k]], graph.y[path[k]]) ?? '')) return far;
+    }
+    return far;
+  };
+  return found.filter(({ longer }) => longer > 0).map((work) => ({ work, far: intoScene(work) }))
+    .sort((a, b) => a.far - b.far || Number(atCrossing(b.work)) - Number(atCrossing(a.work)) || WORKS_FOR.indexOf(a.work.forWho) - WORKS_FOR.indexOf(b.work.forWho) || b.work.moves - a.work.moves)[0]?.work;
 }
 
 /** Lays the board, its things and its plate at one meeting, or says it will not do. */

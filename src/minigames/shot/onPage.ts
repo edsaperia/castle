@@ -8,7 +8,7 @@ import { rangeIn, type Range } from './place';
 import { startShot, type ShotRun } from './shot';
 import { createShotEars } from './sounds';
 import { createShotView, type ShotView } from './view';
-import { resultWords, saysNow, taskOf, whyOf } from './words';
+import { leftOf, resultWords, saysNow, taskOf, whyOf } from './words';
 
 /** A sack is let fall no further than this, as it is drawn. */
 const LOWEST_FLOOR = metres(12);
@@ -21,6 +21,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
   const loosedAt = () => run.happenings.filter(({ kind }) => kind === 'loosed').at(-1)?.at ?? -1;
   return {
     round: range.round,
+    swipeLooks: true,
     tick: (seconds, asked) => run.tick(seconds, asked),
     get body() {
       const { yaw, pitch, time } = run;
@@ -30,7 +31,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
     camera: () => ({ ...run.seen, body: Math.max(0, 1 - run.sight * 3) }),
     get says() {
       const now = saysNow(run);
-      return { task: taskOf(range, run.hitAt), left: run.bolts === 1 ? 'one bolt' : run.bolts ? `${run.bolts} bolts` : 'no bolts', ...(now && { now }) };
+      return { task: taskOf(range, run.hitAt), left: leftOf(run), ...(now && { now }) };
     },
     intro: whyOf(range),
     isPointed: true,
