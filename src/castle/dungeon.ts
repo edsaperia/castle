@@ -1,13 +1,15 @@
 // The castle's dungeon as whoever plays in it meets it (docs/UNDERGROUND.md): where a captive sits, the barred doors, which
 // open and shut, the gaoler's place, the keys and the table, and the wall of loose stones that can be broken through from
 // the other side. The places are plain data, made with the castle's stone; what is open is kept here, on the page.
-import { distance } from '../architecture/plan';
+import { direction, distance } from '../architecture/plan';
 import type { Dungeon as DungeonPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import type { Level } from '../player/level';
 import { CELL_DOOR, GAOLER_TABLE, KEYS_AT } from '../props/dungeon';
+import type { CastleRecipe } from '../recipe/recipe';
 import { metres } from '../scale';
 import type { RoomFurnishings } from './furnish';
+import { overlaps, strip, type Footprint } from './footprint';
 import { FLOOR, wayThrough } from './measures';
 import type { Place } from './meshData';
 import { withShutWays, type ShutWay } from './shutWays';
@@ -27,7 +29,7 @@ export interface DungeonPlaces {
   breach: { room: string; way: ShutWay } | null;
   /** By their table, facing it. */
   gaoler: Spot;
-  /** Where the ring of keys hangs: on its board, or where there was no wall for that, on the bars beside the first cell's door. */
+  /** Where the ring of keys hangs: on its board, or where there was no wall for that, on the bars beside a cell's door: the first's, or for Bat the one with the most air before it. */
   keys: Spot;
   /** The free end of the table's top, and whether there is a table: otherwise it is a place on the floor. */
   table: { x: number; y: number; z: number };
@@ -38,7 +40,7 @@ export interface DungeonPlaces {
 export interface OpenWay extends Spot { readonly share: number; open(share: number): void }
 
 /** The ring of keys on its board. */
-export interface Keys extends Spot { readonly isTaken: boolean; take(): void }
+export interface Keys extends Spot { readonly isTaken: boolean; take(): void; /** On its hook again, as when somebody else has been locked up with it. */ hang(): void }
 
 export interface Dungeon extends Pick<DungeonPlaces, 'room' | 'isBelow' | 'gaoler' | 'table'> {
   keys: Keys;
@@ -67,6 +69,27 @@ export function dungeonGrilles({ dungeon }: { dungeon?: DungeonPlan }): Grille[]
   ];
 }
 
+/** Whether it is Bat who springs somebody from the jail, on the wing: a heist has a path for each of its crew, and he is the third of them. */
+export const isSprungByBat = ({ frees, pathsToTopRoom }: Pick<CastleRecipe, 'frees' | 'pathsToTopRoom'>): boolean => frees !== null && pathsToTopRoom >= 3;
+
+/** Clear floor before a cell's door, as far from it as one stands to open it, and half as wide again as one is. */
+const BEFORE_DOOR = { from: 0.12, to: 0.75, half: 0.24 };
+/** The cells whose doors Bat has the most air before, by number: where the most of the gaoler's own cells meet, and with none of the jail's own doors (`leaves`) standing open before them, if there is one. */
+export function airyDoors({ room, cells }: DungeonPlan, storeys: Storeys, leaves: readonly Footprint[]): number[] {
+  const own = new Set(storeys.plan.rooms.find(({ id }) => id === room)!.cells);
+  const airs = cells.map(({ from }) => new Set(storeys.cells.get(from)!.sides.flatMap(({ beyond }) => (beyond !== undefined && own.has(beyond) ? [beyond] : []))).size);
+  const isFree = cells.map(({ from, edge: [a, b] }) => {
+    const [middle, to] = [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const, storeys.cells.get(from)!.centre];
+    const out = direction(middle as Point, [...to]);
+    const [near, far] = [BEFORE_DOOR.from, BEFORE_DOOR.to].map((by): Point => [middle[0] + out[0] * by, middle[1] + out[1] * by]);
+    return !leaves.some((leaf) => overlaps(leaf, strip(near, far, BEFORE_DOOR.half)));
+  });
+  const all = cells.flatMap((_, i) => (isFree[i] ? [i] : []));
+  const able = all.length ? all : cells.map((_, i) => i);
+  const most = Math.max(...able.map((i) => airs[i]));
+  return able.filter((i) => airs[i] === most);
+}
+
 /** Beside a door, on the side of its lock, a little out from the bars. */
 function onTheBars({ at: [x, y], out: [ox, oy], half }: ShutWay, base: number): Spot {
   const [aside, before] = [half + metres(0.03), metres(0.07)];
@@ -82,7 +105,7 @@ function through(storeys: Storeys, from: string, edge: readonly [Point, Point]):
   return ((ax + bx) / 2 - cx) * out[0] + ((ay + by) / 2 - cy) * out[1] > 0 ? out : [-out[0], -out[1]];
 }
 
-export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, storeys: Storeys, { models, pieces }: RoomFurnishings): DungeonPlaces | null {
+export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, storeys: Storeys, { models, pieces }: RoomFurnishings, leaves: readonly Footprint[] = []): DungeonPlaces | null {
   const { dungeon } = plan;
   if (!dungeon) return null;
   const base = baseOf(dungeon.floor);
@@ -103,6 +126,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
       door: { at, out, half: CELL_DOOR.width / 2, high: CELL_DOOR.height, thick: metres(0.06) },
     };
   });
+  const hangs = isSprungByBat(storeys.plan.recipe) ? airyDoors(dungeon, storeys, leaves)[0] : 0;
   const table = standing('Gaoler table', dungeon.room);
   const board = standing('Key board', dungeon.room);
   // Without a table all of it is on the floor, in the middle of the gaoler's room.
@@ -116,7 +140,7 @@ export function placeDungeon({ plan }: { plan: { dungeon?: DungeonPlan } }, stor
     room: dungeon.room, isBelow: dungeon.floor < 1, cells,
     breach: breachWay && { room: dungeon.breach!.room, way: { ...breachWay, half: hole!.width / 2, high: hole!.top, thick: STONES_THICK } },
     gaoler: spotAt(gaoler, base, table ? [-face(table)[0], -face(table)[1]] : cells[0].door.out),
-    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[0].door, base),
+    keys: board ? spotAt(on(board, 0, KEYS_AT.out), base + KEYS_AT.up, face(board)) : onTheBars(cells[hangs].door, base),
     table: { x: top[0], y: base + (table ? metres(GAOLER_TABLE.top) : 0), z: -top[1] },
     hasTable: table !== undefined,
   };
@@ -136,7 +160,7 @@ export function openDungeon(places: DungeonPlaces | null | undefined): Dungeon |
   const ways = cells.map(({ room: own, captive, door, hasBreach }) => ({ room: own, captive, door: wayOf(door), breach: hasBreach ? loose : null }));
   return {
     room, isBelow, gaoler, table, breachFrom: breach?.room ?? null, cells: ways, things,
-    keys: { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; } },
+    keys: { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; }, hang() { isTaken = false; } },
     reset() {
       isTaken = false;
       things.isGone = false;

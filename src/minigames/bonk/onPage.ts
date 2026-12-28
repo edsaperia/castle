@@ -35,8 +35,8 @@ const CLOSE = -0.55;
 
 const holdsOf = (house: HouseName | undefined, friend: CrewName = 'mouse'): Holds => ({ leading: heldAt(house, friend, true), standing: heldAt(house, friend, false) });
 
-/** A guard already found on his way, as the page plays it. `friend` is whoever he has, and `rescuer` who comes, where that is known. */
-export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescuer?: CrewName): Playing & { run: BonkRun; /** For the browser checks: what somebody patient would ask for now. */ patient: () => Asked } {
+/** A guard already found on his way, as the page plays it. `friend` is whoever he has, and `rescuer` who comes, where that is known; `isLockedUp`, whether they go to a cell if they are not freed, which is then told on the plan. */
+export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescuer?: CrewName, isLockedUp?: () => boolean): Playing & { run: BonkRun; /** For the browser checks: what somebody patient would ask for now. */ patient: () => Asked } {
   const { level } = castle;
   const house = houseOf(castle.dressed.plan.seed);
   const club: ClubKind = lead.seed % 2 ? 'Loaf' : 'Candlestick';
@@ -100,7 +100,7 @@ export function bonking(castle: OpenCastle, lead: Lead, friend?: CrewName, rescu
     another: 'Another way',
     counts: { clean: ['not a sound', ''], mistakes: ['noticed once', 'times noticed'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.isFreed === true, friend); },
+    get verdict() { return run.result && (!run.isFreed && isLockedUp?.() ? '' : resultWords(run.result, run.isFreed === true, friend)); },
     get ends() {
       const { x, y, z, yaw } = run.player;
       return { x, y, z, yaw };

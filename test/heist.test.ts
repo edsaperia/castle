@@ -333,6 +333,21 @@ describe('the words of a plan', () => {
     expect(step(state, spotIn(segments[k + 1].room, segments[k + 1].floor)).cues).toEqual(['arrived']);
   });
 
+  it('go on from that room though furniture cuts off the part of it they stand in, as at the end of a shot over a table', () => {
+    const { guide, index, beat, segments, spotIn } = climbing();
+    const k = segments.length - 2;
+    const spot = spotIn(segments[k].room, segments[k].floor);
+    const { graph } = guide;
+    const isIn = (id: number) => graph.room[id] === spot.room;
+    const nearest = graph.room.flatMap((_, id) => (isIn(id) && graph.floor[id] === spot.floor && graph.next[id].length ? [id] : [])).sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))[0];
+    // Joined to itself alone; first the nearest place, then every place in the room.
+    for (const isCut of [(id: number) => id === nearest, isIn]) {
+      const next = graph.next.map((own, id) => (isCut(id) ? [id] : own.filter((to) => !isCut(to))));
+      const { state } = guideOn({ ...guide, graph: { ...graph, next } }, undefined, index, beat.route, 'look', spot, 0.5);
+      expect(state.segments[state.at].room).toBe(spot.room);
+    }
+  });
+
   it('say at once, and plainly, when the player goes the wrong way, and how to put it right', () => {
     const { heist: { dressed }, segments, spotIn, step, walkTo } = climbing();
     const rooms = segments.map(({ room }) => room);

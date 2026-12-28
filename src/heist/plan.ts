@@ -65,7 +65,7 @@ export interface PlanLink {
   words: string;
   for: CrewMember;
   /** What is drawn: a door unbarred, a key handed on, a room gone dark, a rope let down. A dinner sent up, or a lift set going, is only said. */
-  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift';
+  kind: 'door' | 'key' | 'dark' | 'rope' | 'dinner' | 'lift' | 'window';
   /** The beat that needs it, by its place in `beats`. */
   beat: number;
   /** Where it works, in the drawing's coordinates: the door, the middle of the dark room, the window. */
@@ -85,6 +85,8 @@ export interface Beat {
   item?: PlanItem;
   /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
   friend?: Friend;
+  /** One that the plan did not have: one of the crew was caught and locked up, and is sprung (lockedUp.ts). */
+  isBackup?: true;
   /** A minigame on the way: it begins as the player comes into its room, which the way goes through or ends in. How hard it is, and the seed it is laid out from. */
   game?: { name: Name; round: GameRound; seed: number; room: string;
     /** For a scene past the guards, the whole of it, as it was found: it begins a little before its room. */
@@ -226,6 +228,26 @@ export interface Plan {
   keys?: LinkKey[];
   /** The rooms that links leave dark (links.ts). */
   darks?: LinkDark[];
+  /** The windows that links keep shut until they are opened from inside (links.ts). */
+  windows?: LinkWindow[];
+}
+
+/**
+ * A window that one of the crew opens from inside, so that another can come in at it later (links.ts): Bat's, that he
+ * glides in at. Shut until the beat `by` opens it; the beat `for` comes in by it.
+ */
+export interface LinkWindow {
+  /** The middle of the opening, in the drawing's coordinates; the level way out of it (x, z); its width, and the heights of its sill and its head. */
+  at: { x: number; y: number; z: number };
+  out: readonly [x: number, z: number];
+  width: number;
+  foot: number;
+  top: number;
+  room: string;
+  /** Where one stands inside to open it, on the floor, in the drawing's coordinates. */
+  inside: { x: number; y: number; z: number };
+  by: number;
+  for: number;
 }
 
 /** A room whose lamps one of the crew shoots out, so that another can cross it unseen (links.ts): dark once that beat is done. */

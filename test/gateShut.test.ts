@@ -8,8 +8,9 @@ import { placeGames } from '../src/heist/games';
 import type { Plan } from '../src/heist/plan';
 import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
-import { NOTHING_ASKED } from '../src/minigames/frame';
+import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
 import { stand, wheel, type LaidWheel } from '../src/minigames/wheel/onPage';
+import { startWheelWalk, type WheelWalk } from '../src/minigames/wheel/wheel';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const WALKS = { ...NOTHING_ASKED, isHeld: true };
@@ -51,22 +52,48 @@ for (const seed of [3, 5]) describe(`the gate of Houndsmoor, seed ${seed}, found
     pass(4, () => own.tick(1 / 60, NOTHING_ASKED));
     expect(own.says.now).toBe('Hold to walk.');
     expect(run.movedOf('drawbridge')).toBe(0);
-    // Half way she rests, and it stays there.
-    pass(6, () => own.tick(1 / 60, WALKS));
-    pass(1.5, () => own.tick(1 / 60, NOTHING_ASKED));
+    // Once it has begun to come down she rests, and it stays there.
+    pass(2.6, () => own.tick(1 / 60, WALKS));
+    pass(4, () => own.tick(1 / 60, NOTHING_ASKED));
     const half = run.movedOf('drawbridge');
     expect(half).toBeGreaterThan(0.1);
     expect(half).toBeLessThan(0.9);
     pass(3, () => own.tick(1 / 60, NOTHING_ASKED));
     expect(run.movedOf('drawbridge')).toBe(half);
-    pass(14, () => own.tick(1 / 60, WALKS));
-    expect(own.result).toMatchObject({ mistakes: 0, noises: 0 });
+    // A little at a time, by the meter, as it begins to pull.
+    pass(25, () => own.tick(1 / 60, (own.meter ?? 0) < 0.5 ? WALKS : NOTHING_ASKED));
+    expect(own.result).toMatchObject({ mistakes: 0, noises: 0, clean: 1 });
     // Out of it again, on the floor where nothing is in her way.
     const { x, y, z } = own.ends;
     expect(castle.level.nearest(x, z, y + 0.06, y + 0.5, 0.12)).toBeUndefined();
     standing.open();
     pass(3);
     expect([isShut(), isWheelLeft(castle.dressed), run.movedOf('drawbridge')]).toEqual([false, true, 1]);
+  });
+
+  it('runs away with whoever only holds on, and lands with a bang; one who is slow to let go gets a thump', () => {
+    const played = (asks: (walk: WheelWalk, time: number) => boolean, round: Round) => {
+      const own = startMachine(castle.dressed.machines[0]);
+      own.standWith(laid().wheel, 'missing');
+      const walk = startWheelWalk(own, laid().wheel, round);
+      for (let t = 0; t < 60 && !walk.result; t += 1 / 60) { walk.tick(1 / 60, { ...NOTHING_ASKED, isHeld: asks(walk, t) }); own.tick(1 / 60); }
+      return [walk.landed, walk.result?.grade];
+    };
+    /** Who sees that it is fast, or slow again, and does something about it 0.4 s later. */
+    const slow = () => {
+      let [wants, holds, since] = [true, true, 0];
+      return ({ pace }: WheelWalk, time: number) => {
+        const now = pace > 1.45 ? false : pace < 0.9 ? true : wants;
+        if (now !== wants) [wants, since] = [now, time];
+        if (time - since > 0.4) holds = wants;
+        return holds;
+      };
+    };
+    for (const round of ROUNDS) {
+      expect(played(() => true, round)).toEqual(['with a bang', 'slowly']);
+      // In the last round only the quick have it.
+      if (round < 5) expect(played(slow(), round)).toEqual(['heavily', 'well']);
+    }
   });
 
   it('opens by itself, its guard back in it, for whoever leaves before she has', () => {

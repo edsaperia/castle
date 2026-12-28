@@ -117,6 +117,7 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
     get isReady() { return doing === 'bar'; },
     get meter() { return doing === 'bar' ? lifted : undefined; },
     meterName: 'Bar',
+    meterIs: 'done',
     get seconds() { return time; },
     par: 4,
     another: '',

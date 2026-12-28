@@ -8,7 +8,7 @@ import { withShutWays } from '../src/castle/shutWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { canComeBefore, darkWords, doorLine, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, withDarkLink, withLinks } from '../src/heist/links';
+import { canComeBefore, darkWords, doorLine, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, windowWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
 import { goalOf } from '../src/heist/scenes/goals';
@@ -307,15 +307,18 @@ describe('the words of a link', () => {
     expect(passWords('fox', 'mouse')).toBe('I bring Mouse the key.');
     expect(darkWords('fox', 'bat')).toBe('I shoot out the lamps, so that Bat can cross unseen.');
     expect(darkWords('mouse', 'fox')).toBe('Mouse shoots out the lamps, so that I can cross unseen.');
+    expect(windowWords('dachshund', 'bat')).toBe('Dog opens a window, so that Bat can come in.');
+    expect(windowWords('fox', 'bat')).toBe('I open a window, so that Bat can come in.');
   });
 
   it('are all listed for whoever records them: each of the crew for each other, and the lines near a door or a key', () => {
     const lines = everyLinkLine();
-    // Four kinds of link sentence, each of the four for each other three; then the lines told near them.
-    expect(lines).toHaveLength(4 * 4 * 3 + 2 + 1 + 4 + 1);
+    // Five kinds of link sentence, each of the four for each other three; then the lines told near them.
+    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1);
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
     expect(lines).toContain('Bat brings me the key.');
-    expect(lines.slice(48)).toEqual(['We unbar the door.', 'In at the mouse door.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.']);
+    expect(lines).toContain('Dog opens a window, so that Bat can come in.');
+    expect(lines.slice(60)).toEqual(['We unbar the door.', 'In at the mouse door.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
   });
 });
 
