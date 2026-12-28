@@ -51,6 +51,7 @@ export function createLootGlow(): LootGlow {
       varying float isFlat;
       varying float bright;
       varying float glints;
+      varying float over;
       void main() {
         spot = position.xy;
         isFlat = position.z;
@@ -73,6 +74,8 @@ export function createLootGlow(): LootGlow {
           // A little nearer than the thing, so that neither the table nor the wall behind it cuts the halo.
           seen.xyz *= 1.0 - min(0.12, 0.3 * wide) / max(length(seen.xyz), 0.3);
         }
+        // How high over its foot, for the halo to go out softly where the table would cut it. In the paws there is none.
+        over = own.w > 0.0 && isFlat < 0.5 ? cameraPosition.y + dot(viewMatrix[1].xyz, seen.xyz) - place.y : 1.0;
         gl_Position = projectionMatrix * seen;
       }`,
     fragmentShader: `
@@ -80,6 +83,7 @@ export function createLootGlow(): LootGlow {
       varying float isFlat;
       varying float bright;
       varying float glints;
+      varying float over;
       void main() {
         float round = length(spot);
         if (round >= 1.0) discard;
@@ -89,7 +93,7 @@ export function createLootGlow(): LootGlow {
         // Four fine rays.
         vec2 ray = abs(spot);
         float star = isFlat > 0.5 ? 0.0 : (0.02 / (ray.x + 0.02) * max(0.0, 1.0 - ray.y * 1.15) + 0.02 / (ray.y + 0.02) * max(0.0, 1.0 - ray.x * 1.15)) * edge;
-        float much = bright * (halo + 0.65 * glints * star);
+        float much = bright * (halo + 0.65 * glints * star) * smoothstep(0.0, 0.07, over);
         vec3 gold = mix(vec3(1.0, 0.5, 0.06), vec3(1.0, 0.74, 0.26), clamp(much * 1.1, 0.0, 1.0));
         // It adds its light, and on pale stone, which has no room for more light, it tints it.
         gl_FragColor = vec4(gold * much * 1.25, much * 0.62);
