@@ -19,15 +19,21 @@ describe('a mouse door', () => {
 describe('Mouse at her own door', () => {
   // Its barred side is north, up the plan: that is towards -z in the drawing.
   const door: LinkDoor = { at: [0, 0, 0], out: [0, 1], half: 0.43, high: 1.56, thick: 0.12, room: 'in', other: 'out', isMouses: true, by: 0, for: 1 };
-  const begin = () => { const one: DoorInPlay = { door, share: 0 }; return { one, playing: throughMouseDoor(one, {}, { x: 0, y: 0, z: 0.8 }) }; };
+  const begin = () => { const one: DoorInPlay = { door, share: 0 }; return { one, playing: throughMouseDoor(one, {}, { x: 0, y: 0, z: 0.8 }, 'dachshund') }; };
   const tick = (playing: ReturnType<typeof throughMouseDoor>, seconds: number, isHeld = false) => { for (let i = 0; i < Math.round(seconds * 60); i++) playing.tick(1 / 60, { ...NOTHING_ASKED, isHeld }); };
 
   it('goes from the one side to the other, and only then has anything to press', () => {
     const { one, playing } = begin();
     expect([playing.body.z, playing.button]).toEqual([0.8, '']);
-    tick(playing, 0.9);
+    // Whoever it is for waits on the outside, clear of her way.
+    expect(playing.friends).toHaveLength(1);
+    expect(playing.friends![0]).toMatchObject({ who: 'dachshund' });
+    expect(playing.friends![0].at.z).toBeCloseTo(0.625, 6);
+    expect(Math.abs(playing.friends![0].at.x)).toBeCloseTo(0.375, 6);
+    expect(playing.says.task).toBe('In by the mouse door, to let Dog in.');
+    tick(playing, 1.25);
     expect(one.flap).toBeGreaterThan(0.5);
-    tick(playing, 0.9);
+    tick(playing, 1.05);
     // Two thirds of a metre in, with her own door shut again behind her.
     expect(playing.body.z).toBeCloseTo(-0.33, 6);
     expect([one.flap, playing.button, one.share]).toEqual([0, 'Lift', 0]);
@@ -35,7 +41,7 @@ describe('Mouse at her own door', () => {
 
   it('has the bar up for as long as it is held, and it sinks when it is let go', () => {
     const { one, playing } = begin();
-    tick(playing, 1.8);
+    tick(playing, 2.3);
     tick(playing, 0.45, true);
     const half = one.share;
     expect(half).toBeCloseTo(1 / 6, 1);
@@ -56,7 +62,7 @@ describe('Mouse at her own door', () => {
     playing.dispose();
     expect([one.share, one.isHeld]).toEqual([0, false]);
     const other = begin();
-    tick(other.playing, 1.8);
+    tick(other.playing, 2.3);
     other.playing.dispose();
     expect(other.one.share).toBeGreaterThan(0);
     expect(other.one.isHeld).toBe(false);

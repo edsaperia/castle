@@ -434,7 +434,7 @@ Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`,
 
 ## The trap floor (`src/minigames/trap/`)
 
-Mouse's second, and rough (#222): *Minesweeper* on a room's own floor. Ed, 2026-12-27: "if the puzzle has a grid, can that be the floor of the castle itself" (#263). Some rooms are laid with large square flagstones, 67 cm across, as the castle is dressed (`src/castle/slabs.ts`; [CASTLE.md](CASTLE.md)), and the game is played on those very stones: they are there before it, in *Only walk* too, and stay after it. Some of them are **false**, and a lever is at the far side. While it is played, stones that nobody has listened at are in shade; that, the numbers, the pegs and the lever are all it adds.
+Mouse's second, and rough (#222): *Minesweeper* on a room's own floor. Ed, 2026-12-27: "if the puzzle has a grid, can that be the floor of the castle itself" (#263). Some rooms are laid with large square flagstones, 67 cm across, as the castle is dressed (`src/castle/slabs.ts`; [CASTLE.md](CASTLE.md)), and the game is played on those very stones: they are there before it, in *Only walk* too, and stay after it. Some of them are **false**, and the room's own lever, on the wall at the far side, locks those (`src/castle/floorLevers.ts`). While it is played, stones that nobody has listened at are in shade; that, the numbers and the pegs are all it adds.
 
 **The skill:** a number says how many of the eight stones round it are false. **Tap** a stone, and Mouse runs there over those that are known, treads on it and listens; where nothing is heard, the stones round it open by themselves. **Hold** a stone to put a **peg** in it, carry one there from the **pouch**, or tap the pouch to have pegs in hand. Tap a number whose false stones are all pegged, and Mouse runs over the rest beside it. Taps wait their turn. With keys: the arrows and Space, and R pegs.
 
@@ -448,7 +448,7 @@ A false stone tips: Mouse hangs from its edge for 3.2 s and is heard, and the st
 | 4 | 12 by 7 | 20.5% | two numbers together | 16 to 30 | 75 s |
 | 5 | 13 by 7 | 22% | two numbers together | 20 to 42 | 90 s |
 
-**It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least four in five of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. 14 of castles 1 to 24 have one on Mouse's way.
+**It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least seven in ten of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. The board lies by the lever: with its wall at the right end, or along the far side with the lever over the right end of that. The stones from which it can be reached are gold, and the lever is in the picture from above too where the stones are not made too small by it. Mouse begins, where one can, on a row from which the lever is seen. 11 of castles 1 to 24 have one on Mouse's way.
 
 ## Inside the walls (`src/minigames/walls/`)
 

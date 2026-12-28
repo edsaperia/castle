@@ -26,7 +26,7 @@ export const HOLE_EYES = {
 const PEEP = { outs: [metres(1.1), metres(0.8)], aside: metres(1.1), high: metres(0.5), clear: metres(0.2), looks: metres(0.2) } as const;
 const RUNS = (WALK_SPEED + FAST_SPEED) / 2;
 
-export const holeSpots = (holes: readonly Mousehole[]): HoleSpot[] => holes.map(({ room, floor, at: [x, y], out: [ox, oy] }) => ({
+export const holeSpots = (holes: readonly Mousehole[]): HoleSpot[] => holes.filter(({ isHome }) => isHome).map(({ room, floor, at: [x, y], out: [ox, oy] }) => ({
   room, x: x + ox * HALF_WALL, y: (floor - 1) * FLOOR, z: -(y + oy * HALF_WALL), out: [ox, -oy],
 }));
 
