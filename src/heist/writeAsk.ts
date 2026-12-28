@@ -5,6 +5,7 @@ import { DEFAULT_RECIPE, hasClock, readRecipe, type Captive, type GrandFeature, 
 import type { Climb, CriticalPlace, CriticalWay, PlaceUse, Height, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { createRng } from '../rng';
 import { CREW_NAMES, type CrewName, type HeistAsk, type HeistStop } from './ask';
+import { dealLoot } from './loot';
 import { ROUNDS } from './measures';
 import { withOwnWays } from './ways';
 
@@ -24,7 +25,7 @@ const LEVELS: readonly Height[] = ['ground', 'low', 'high', 'top'];
 const ONLY_ON: Partial<Record<StopPurpose, readonly Height[]>> = {
   kitchen: ['ground'], stables: ['ground'], mill: ['ground'], 'bath room': ['low', 'high'], 'best bedchamber': ['low', 'high'],
 };
-/** What can be picked up in a room, as places.ts finds it there. */
+/** The sort of thing that can be picked up in a room, as places.ts finds it there. What it is, is the castle's own (`dealLoot` in loot.ts), and so is the great prize that the crown stands for here. */
 const THINGS: Partial<Record<StopPurpose, ThingKind>> = {
   kitchen: 'Silver ewer', 'great hall': 'Salt cellar',
   chapel: 'Reliquary', library: 'Jewelled book', 'games room': 'Golden king',
@@ -221,7 +222,7 @@ const ASKED_NOTHING: Asked = {
 
 /**
  * What a heist asks of a castle, from its seed, for so many of the crew: their ways in, and up to three rounds of two or
- * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the crown is the last beat.
+ * three beats, dealt round them in turn, the fox first. Each round is deeper in than the last, and the great prize is the last beat.
  * With somebody to be sprung, the first round ends at the jail, and whoever that is plays the first beat of the next.
  */
 export function writeAsk(seed: number, asked: HeistAsked = {}): HeistAsk {
@@ -375,7 +376,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   // The room that they come through is one thing more on their way, and so may be a corridor to it.
   const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
   // In the best bedchamber it is the casket in one heist and the bracelet in the next.
-  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Jewelled bracelet';
+  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Bracelet';
   return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
 }
 
@@ -514,7 +515,8 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
     isAsleep: recipe.asleep === 'by day',
   });
-  const seen = recipe.overlooks ? withLookout(ask) : ask;
+  const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);
+  const seen = recipe.overlooks ? withLookout(dealt) : dealt;
   const own = recipe.ownWays ? withOwnWays(seen, hasWater ? 'cloister' : undefined) : seen;
   return { ...made, criticalRoute: recipe.highBridges ? withHighBridge(own) : own };
 }

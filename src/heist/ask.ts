@@ -13,6 +13,8 @@ export interface HeistStop extends CriticalStop {
   who: CrewName;
   /** What to pick up there, if the room turns out to have one. */
   thing?: ThingKind;
+  /** The sort of thing that its room has, which was what was asked for before the castle's own loot was dealt (loot.ts). */
+  sort?: ThingKind;
   /** Who plays it, if that is somebody who has only just been sprung: the castle is asked for it on the way of `who`, whose stop before it is the jail. */
   playedBy?: CrewName;
 }
