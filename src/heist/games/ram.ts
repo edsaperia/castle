@@ -9,13 +9,14 @@ export const ram: HeistGame = {
   who: 'dachshund',
   isRough: true,
   isInTheWay: true,
+  goesBy: 'forced',
   harder: [[1], [2, 1], [3, 2, 1]],
   *place({ dressed, level }, { room, round, seed, beat: { route, where } }) {
     const way = [...route.through, where.room];
     const i = way.indexOf(room);
     // Where the way ends, there is no doorway for it to go on by.
     if (i < 0 || i === way.length - 1) return undefined;
-    const laid = yield* ramOnTheWay(dressed, level, round, seed, room, { from: way[i - 1], to: way[i + 1] });
+    const laid = yield* ramOnTheWay(dressed, level, round, seed, room, { from: way[i - 1], to: way[i + 1] }, dressed.storeys.plan.walledUp);
     return laid && { par: RAM[round].par, task: TASKS[laid.shut], laid };
   },
 };

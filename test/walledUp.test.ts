@@ -1,0 +1,81 @@
+// The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): in the plan, in the heist, and in play.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { castleSolids } from '../src/castle/createCastle';
+import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
+import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
+import { checkPlan } from '../src/heist/checkPlan';
+import { planFromAnswer } from '../src/heist/fromAnswer';
+import { nameRooms } from '../src/heist/places';
+import type { Plan } from '../src/heist/plan';
+import { routeTo } from '../src/heist/route';
+import { roundShut, walledPlace } from '../src/heist/walledUp';
+import { withScenes } from '../src/heist/watches';
+import { minigameNamed } from '../src/minigames/minigames';
+import type { LaidRam } from '../src/minigames/ram/onPage';
+import { createMeshLevel } from '../src/player/meshLevel';
+import type { Level } from '../src/player/level';
+import { firstCastle } from './helpers/firstCastle';
+
+let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, level: Level, plan: Plan, at: number, hers: number;
+beforeAll(() => {
+  made = firstCastle('goosemere', { ownWays: 1 }, (one) => {
+    if (!one.walledUp) return false;
+    dressed = dressCastle(one);
+    graph = buildNavGraph(dressed.storeys);
+    level = createMeshLevel(castleSolids(dressed));
+    while (!clearJoins(graph, level)(1000));
+    plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
+    at = walledPlace(graph, dressed.storeys.plan)!;
+    hers = plan.beats.findIndex(({ game }) => (game?.laid as LaidRam | undefined)?.shut === 'stones' && game?.name === 'ram');
+    return hers >= 0;
+  });
+}, 60_000);
+
+describe('the wall that Dog breaks', () => {
+  it('is one doorway of the plan, between two rooms with no other from one to the other, and no passage any more', () => {
+    const { floor, between } = made.walledUp!;
+    const [a, b] = between.map((cell) => made.rooms.find((room) => room.floor === floor && room.cells.includes(cell))!);
+    expect(a).not.toBe(b);
+    expect(made.openings.filter((one) => one.floor === floor && one.between.some((cell) => a.cells.includes(cell)) && one.between.some((cell) => b.cells.includes(cell)))).toEqual([made.walledUp]);
+    expect(made.passages!.filter(({ kind }) => kind === 'forced')).toEqual([]);
+    expect(made.critical!.ways.flatMap((way) => (way.given ? way.stretches ?? [] : [])).filter(({ kind }) => kind === 'forced')).toEqual([]);
+  });
+
+  it('has no door hung in it', () => {
+    const { floor, edge: [[ax, ay], [bx, by]] } = made.walledUp!;
+    const near = dressed.doors.pieces.filter(({ at: [x, y, z] }) => Math.abs(z - (floor - 1) * 2) < 0.5 && Math.hypot(x - (ax + bx) / 2, y - (ay + by) / 2) < 0.6);
+    expect(near).toEqual([]);
+  });
+
+  it('is gone round by whoever comes before her, and by her first of all, who rams it there', () => {
+    expect(plan.beats.slice(0, hers).filter(({ route }) => route.path.includes(at))).toEqual([]);
+    const { who, route, game } = plan.beats[hers];
+    expect(who).toBe('dachshund');
+    expect(route.path).toContain(at);
+    const { place } = game!.laid as LaidRam;
+    expect(Math.hypot(place.at.x - graph.x[at], -place.at.z - graph.y[at])).toBeLessThan(0.01);
+    expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
+  });
+
+  it('is no way for as long as it stands, which the directions go round, and is one for everybody after', () => {
+    const { laid, name } = plan.beats[hers].game!;
+    const wall = minigameNamed(name)!.stand!(laid, { dressed, level } as never)!;
+    const shut = wall.shut();
+    expect(shut).toHaveLength(1);
+    const { path } = plan.beats[hers].route;
+    const i = path.indexOf(at);
+    const [before, beyond] = [path[i - 1], path[i + 1]];
+    const direct = routeTo(graph, before, [beyond])!;
+    expect(direct.path).toEqual([before, at, beyond]);
+    const round = routeTo(roundShut(graph, shut), before, [beyond]);
+    // 30 m or more, where there is a way round at all.
+    if (round) expect(round.length).toBeGreaterThan(15);
+    wall.open!();
+    expect(roundShut(graph, wall.shut())).toBe(graph);
+  });
+});
+
+it('is in no castle whose heist asks for no ways of their own', () => {
+  expect(firstCastle('goosemere', { ownWays: 0 }, () => true).walledUp).toBeUndefined();
+});

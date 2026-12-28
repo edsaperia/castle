@@ -9,6 +9,7 @@ import { createGuards, type GuardBody, type Guards } from './guards';
 import { setGuardsInPlay } from './live';
 import { buildNavGraph, clearJoins, type NavGraph } from './navigation';
 import { planPatrols } from './patrols';
+import { walledPlace, without } from '../heist/walledUp';
 import { howLitIn, setDaylight } from './howLit';
 import { daylightOf, type Place } from './senses';
 import { GUARDS } from './tuning';
@@ -70,7 +71,9 @@ export function createGuardsPlay(mode: PrototypeMode, page: HTMLElement = docume
   function start() {
     stop();
     if (!castle || !mode.isOn() || offWhile?.isOn()) return;
-    graph = buildNavGraph(castle.dressed.storeys);
+    // None of them walks through what is walled up.
+    const paths = buildNavGraph(castle.dressed.storeys);
+    graph = without(paths, [walledPlace(paths, castle.dressed.storeys.plan)]);
     clearing = clearJoins(graph, castle.level);
   }
 

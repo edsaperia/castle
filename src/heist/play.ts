@@ -58,6 +58,7 @@ import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Frie
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, outByWords, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
+import { roundShut } from './walledUp';
 import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
@@ -1059,6 +1060,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     shutNow = now;
   }
 
+  /** The ways as they are for whoever plays a beat: not through what another's minigame still shuts. That beat's own is come to. */
+  let openWays: { of: NavGraph; beat: number; shut: readonly ShutWay[]; ways: NavGraph } | undefined;
+  function waysFor(beat: number): NavGraph {
+    const of = graph!;
+    if (openWays?.of !== of || openWays.beat !== beat || openWays.shut !== shutNow) {
+      const own = standing.get(beat)?.shut() ?? [];
+      openWays = { of, beat, shut: shutNow, ways: roundShut(of, shutNow.filter((way) => !own.includes(way))) };
+    }
+    return openWays.ways;
+  }
+
   /** Whether Dog is on her shield, or winding up to it. */
   const isRiding = () => game !== undefined && !game.isOver && leaving !== undefined && plan?.beats[game.beat]?.game?.name === RIDE_NAME;
 
@@ -2014,7 +2026,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const beat = plan.beats[clock.beat];
         const act = kindOf(beat.kind).act(names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
-        const told = guideOn({ graph: graph!, storeys: castle.dressed.storeys, names: names!, marks, onward: (from) => onwardFrom(graph!, beat, from, isGameToCome(beat, room)) }, clock.state === 'running' ? guiding : undefined, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+        const ways = waysFor(clock.beat);
+        const told = guideOn({ graph: ways, storeys: castle.dressed.storeys, names: names!, marks, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, clock.state === 'running' ? guiding : undefined, clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
         if (clock.state === 'running') guiding = told.state;
         else setting = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.

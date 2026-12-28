@@ -9,6 +9,7 @@ import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitMouseDoor, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
+import { isWalledUp } from '../floorplan/walledUp';
 import type { Point } from '../grid/grid';
 import { openEdges, vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
@@ -439,6 +440,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const [a, b] = [storeys.at(floor, one), storeys.at(floor, other)];
     // Never within one room.
     if (kind === 'open' || a === b || !isRoom(a) || !isRoom(b)) continue;
+    // Nobody hangs a door in what is walled up.
+    if (isWalledUp(plan, opening)) continue;
     const name = `${floor} ${one} ${other}`;
     const found = sideOf(floor, one, edge) ?? sideOf(floor, other, edge);
     if (!found) continue;

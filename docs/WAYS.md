@@ -14,7 +14,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "We break through the cracked wall straight ahead" |
 | `over` | Bat | "We go over by the hall's roof behind us" |
 
-**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. Places for Dog's (`forced`) are found too, below, and nobody asks for them or for the other kinds yet.
+**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has. So is Dog's weak wall (`forced`). Nobody asks for the other kinds yet.
 
 ## Fox's ledge
 
@@ -49,7 +49,12 @@ Two rooms side by side on a floor, indoors, with a wall between them and no door
 
 There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's ways, 72 of 87 ways take one: 19 castles of 20 in Goosemere, 12 in Bearbridge, 14 in Owlscar and 16 in Foxhall. In 7 of those there was no way at all without it, in 11 it passes fewer rooms than walking, in 7 as many, and in 47 more.
 
-**No heist asks for it yet**, and nothing draws or plays it. Whoever does that also keeps the dressing off it, as `crawlsOf` does for Mouse's walls: no blind door, picture or furniture on the wall or in the run, on both sides. A wall that Mouse crawls inside (`crawlsOf(storeys).walls`) must not be broken.
+**In a heist** they are asked for with the recipe's `ownWays`, on each of Dog's ways, and one wall in a castle is broken: the first that a way of hers would go by, and never one that Mouse crawls inside.
+
+- **It becomes a doorway** (`src/floorplan/walledUp.ts`): one more of the plan's `openings`, which `plan.walledUp` names. The castle is dressed for it like for any other, so no picture, blind door or furniture is in the way, but no door is hung in it. The ways are answered again, and Dog's way by it is then simply walked.
+- **Her ram shuts it** with loose stones from the heist's start (`placeAtWall`, `src/heist/walledUp.ts`; [RAM.md](RAM.md)), and once she is through it is a way for everybody.
+- **Until then nobody is sent through it:** the plan's ways before hers go round (`setWalled`, `src/heist/fromAnswer.ts`), and so do the directions after a wrong turn (`roundShut`), as past anything that another's minigame shuts. No guard walks through it at all.
+- **If her ram finds no place there,** or in *Only walk*, it is an open doorway from the start.
 
 ## Bat's rope for Fox
 
@@ -76,7 +81,6 @@ Where Bat can string a rope from window to window that saves Fox much of a walk,
 ## Not there yet
 
 - **The mouse door is no passage.** It was tried as one of the kind `crawled`, chosen from the castle's answer: a door on Mouse's way that another of the crew goes through after her. In the seven campaign castles, seeds 1 to 6, none of Mouse's 56 ways shares a step with anybody else's, for the castle gives each of them rooms of their own. So it is made by the plan's link instead, which sends her to it ([HEIST.md](HEIST.md)).
-- **What Dog breaks open** is no way for anybody else afterwards: a passage is taken only by a way that asks for its kind. Where there is a doorway she breaks open what shuts it, and then it is one for everybody ([RAM.md](RAM.md)).
 - **After a wrong turn** the way is found again on foot. Whoever has gone along a passage within a room is still told of it until they leave that room.
 - **Whoever begins a way elsewhere** than the castle thought, such as the first of a round, goes by a passage only if that makes the way at most half as long again (`WORTH_GOING_ROUND`).
 - **The blueprint** draws no kind in a line of its own.

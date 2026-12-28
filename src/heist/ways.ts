@@ -13,7 +13,7 @@ export const GONE_ALONG: Readonly<Record<PassageKind, string>> = {
 };
 
 /** The kind that each is asked to go by where a castle has one for them: of those that have both a maker (`src/floorplan/passages.ts`) and a minigame that is played along them (`goesBy`, `games/game.ts`). */
-const ASKED_OF: Partial<Record<CrewName, PassageKind>> = { mouse: 'crawled' };
+const ASKED_OF: Partial<Record<CrewName, PassageKind>> = { mouse: 'crawled', dachshund: 'forced' };
 
 /** The same ask, with each to go by a way of their own on any of their ways that has one. */
 export const withOwnWays = (ask: HeistAsk): HeistAsk => ({ ...ask, ways: ask.ways.map((way) => {

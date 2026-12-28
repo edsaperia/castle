@@ -26,12 +26,11 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 
 **It stands in the castle** ([BARGE.md](BARGE.md), *It stands in the hall*) from when the heist's plan is made, and stays as she left it, stones and all. The stones are the dungeon's loose wall (`src/castle/looseWall.ts`), and the door is the castle's own kind (`src/props/doors.ts`).
 
-**In a heist** (`src/heist/games/ram.ts`): in a room that Dog's way goes through, at the doorway it goes on by, and never where somebody goes that way in a beat before.
+**In a heist** (`src/heist/games/ram.ts`): in a room that Dog's way goes through, at the doorway it goes on by, and never where somebody goes that way in a beat before. In a castle that has a wall for her to break ([WAYS.md](WAYS.md), *The weak wall*), it is there, before any other.
 
 ## Not yet
 
 - **Somebody who comes after** is not in the plan yet. `src/heist/dogBreaks.ts` finds the doorway for it: one that another of the crew goes through in a later scene and nobody before, near enough for Dog to be sent there first. Of heists 1 to 20, 7 have one (1, 6, 7, 10, 12, 14 and 20); in the rest she is more than 90 m from any. It has her scene's words too. `links.ts` is to choose between her and the others who can open a door.
-- A wall with **no doorway** behind it: a passage of the kind `forced` ([WAYS.md](WAYS.md)). It needs a maker that finds two rooms side by side with a long way round, and a hole in the stone there. The stones, the game and the open way after it are then these.
 - The heist does not yet say to whoever comes after that this way is Dog's doing.
-- Guards walk their rounds as if it were open, as they do for all that stands for a game.
+- Guards walk their rounds as if it were open, as they do for all that stands for a game; only a wall that was none of the castle’s doorways they never go through.
 - In *Only walk* no doorway is shut for it: it would shut a way.

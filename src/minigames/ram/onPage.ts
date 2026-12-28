@@ -3,6 +3,7 @@
 // is a way for whoever comes after.
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { ShutWay } from '../../castle/shutWays';
+import type { Opening } from '../../floorplan/floorPlan';
 import type { Level } from '../../player/level';
 import { metres } from '../../scale';
 import { inFrom } from '../doorway';
@@ -127,10 +128,13 @@ export function stand(laid: LaidRam): Stands {
 }
 
 /** One in a room on somebody's way, for a heist, at the doorway where the way goes on. */
-export function* ramOnTheWay(dressed: Pick<DressedCastle, 'storeys' | 'doors'>, level: Level, round: Round, seed: number, room: string, way: OnTheWay): Generator<void, LaidRam | undefined> {
+export function* ramOnTheWay(dressed: Pick<DressedCastle, 'storeys' | 'doors'>, level: Level, round: Round, seed: number, room: string, way: OnTheWay, walledUp?: Opening): Generator<void, LaidRam | undefined> {
   const own = dressed.storeys.plan.rooms.find(({ id }) => id === room);
   const place = own && (yield* findRamPlace(dressed, level, own, way));
-  return place && { place, shut: shutBy(place, seed), round, seed };
+  if (!place) return undefined;
+  // What was walled up from the start is stones.
+  const isWalledUp = walledUp?.floor === own.floor && Math.hypot((walledUp.edge[0][0] + walledUp.edge[1][0]) / 2 - place.at.x, (walledUp.edge[0][1] + walledUp.edge[1][1]) / 2 + place.at.z) < 0.01;
+  return { place, shut: isWalledUp ? 'stones' : shutBy(place, seed), round, seed };
 }
 
 export const ram: Minigame = {
