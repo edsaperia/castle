@@ -10,8 +10,8 @@ import type { LaidRam } from '../src/minigames/ram/onPage';
 import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const linkedIn = (castle: HeistCastle) => { const { plan, graph, dressed, names } = castle; return withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), undefined, castle); };
-function breakIn({ plan, graph, dressed, level }: HeistCastle): Break | undefined {
-  const search = findBreak(plan, graph, dressed, level);
+function breakIn({ plan, graph, dressed, level }: HeistCastle, not?: ReadonlySet<number>): Break | undefined {
+  const search = findBreak(plan, graph, dressed, level, not);
   let step = search.next();
   while (!step.done) step = search.next();
   return step.value;
@@ -50,6 +50,8 @@ describe.each([['sent', 0, true, true], ['sent', 1, true, true], ['left', 0, tru
     expect(route.length).toBeLessThanOrEqual(BREAK.walks);
     // And they come to it soon after their scene begins.
     expect(pathLength(graph, theirs.slice(0, k + 1))).toBeLessThanOrEqual(BREAK.soon);
+    // Told not that one, she is sent to another, or to none.
+    expect(breakIn(castle, new Set([way]))?.route.path.at(-2)).not.toBe(way);
   });
 
   it(isChosen ? 'opens the way in the plan, which is solid until she is through and open to whoever comes after' : 'leaves it to another', () => {
@@ -79,6 +81,19 @@ describe.each([['sent', 0, true, true], ['sent', 1, true, true], ['left', 0, tru
     // Whatever names a beat by its place has moved on with it: the crew's shared places are still theirs.
     for (const { by } of linked.places ?? []) for (const { who, beat } of by) if (beat !== undefined) expect(linked.beats[beat]?.who).toBe(who);
   });
+});
+
+it('is hers first where the heist asks for ways of their own, though another has had as little to do', () => {
+  const [castle] = kinds.left;
+  const recipe = castle.dressed.storeys.plan.recipe as { ownWays: number };
+  const before = recipe.ownWays;
+  recipe.ownWays = 1;
+  const { doors, beats } = linkedIn(castle);
+  recipe.ownWays = before;
+  const door = doors?.find(({ lock }) => lock === 'ram');
+  // Or, if every one of them would be come to late, still another's.
+  if (door) expect(beats[door.by].who).toBe('dachshund');
+  expect(door ?? doors?.[0]).toBeDefined();
 });
 
 it('is told by Fox, who is I', () => {

@@ -1,5 +1,8 @@
 // The great wheel as the page plays it: Dog in the castle's own treadwheel, seen from its open side, from behind with the
 // gate beyond her, and then the bridge as it lands. Nothing is drawn for it: the wheel, the chains and the bridge are the castle's (docs/MACHINES.md).
+import { underfootIn } from '../../castle/underfoot';
+import { createGuardEars } from '../../guards/sounds';
+import { houseOf } from '../../houses';
 import type { DressedCastle } from '../../castle/dressCastle';
 import type { OpenCastle } from '../../castle/createCastle';
 import type { Vec } from '../../clatter/clatter';
@@ -18,7 +21,7 @@ import type { Company } from '../evade/onPage';
 import { wayToLook } from './comesBy';
 import { startVisit, type VisitWay } from './visit';
 import { PAR, RUNS, startWheelWalk } from './wheel';
-import { INTRO, saysNow, TASK, VERDICTS } from './words';
+import { INTRO, saysNow, STILL_TASK, TASK, VERDICTS } from './words';
 
 export interface LaidWheel { readonly machine: string; readonly wheel: string; readonly room: string; readonly gate: Vec; readonly round?: Round }
 
@@ -78,6 +81,8 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
   };
   const walk = startWheelWalk(run, laid.wheel, round, comes, () => ({ ...spotAt(inside), y: inside.y - SEAT, yaw: outYaw, pitch: 0, vx: 0, vz: 0, vy: 0, standing: true }) as Player);
   let isHeardLanding = false;
+  const guardEars = looked && createGuardEars(underfootIn(looked.castle), looked.castle.plan.seed, houseOf(looked.castle.plan.seed));
+  let [listened, creaked] = [0, 0];
   const inYaw = Math.atan2(side.x - inside.x, side.z - inside.z);
   /** On her tail, on the boards: the movement is made for a seat so high. */
   const sits = (at: Spot): Body => ({ ...at, y: at.y - SEAT, standing: true, vy: 0, doing: { feels: 'afraid', play: 'sit' } });
@@ -162,10 +167,10 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
       const time = walk.seconds;
       return { ...seen, x: seen.x + by * Math.sin(time * 83), y: seen.y + by * Math.sin(time * 97 + 1) };
     },
-    get says() { const now = saysNow(walk); return { task: TASK, ...(now && { now }) }; },
+    get says() { const now = saysNow(walk); return { task: walk.phase === 'keeps still' ? STILL_TASK : TASK, ...(now && { now }) }; },
     intro: INTRO,
     told: INTRO,
-    get button() { return walk.phase === 'keeps still' ? 'Not a paw' : 'Walk'; },
+    get button() { return walk.phase === 'keeps still' ? 'Hush' : 'Walk'; },
     get isIdle() { return walk.phase === 'keeps still'; },
     /** How near it is to running away with her. */
     get meter() { return walk.phase === 'walks' && walk.share > 0.02 ? Math.min(1, walk.pace / RUNS) : undefined; },
@@ -183,6 +188,14 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
     get others() { return walk.visit && walk.phase !== 'out' && walk.phase !== 'over' ? [walk.visit.body] : []; },
     /** The bridge and the wheel are heard as the castle's own; a bang is more than they make. */
     heard(): HeardAt[] {
+      const since = walk.seconds - listened;
+      listened = walk.seconds;
+      const { visit } = walk;
+      if (visit && guardEars && walk.phase === 'keeps still') {
+        const creaks = visit.heard > creaked;
+        creaked = visit.heard;
+        return [...guardEars(since, [visit.body], inside), ...(creaks ? [{ name: 'board creaks' as const, loud: 1.6, pitch: 0.7 }] : [])];
+      }
       if (isHeardLanding || walk.landed !== 'with a bang') return [];
       isHeardLanding = true;
       return [{ name: 'stone lands', loud: 2, pitch: 0.4 }, { name: 'armour lands', loud: 1.6, pitch: 0.6, after: 0.08 }, { name: 'gasps', loud: 0.8, pitch: 0.9, after: 0.3 }];

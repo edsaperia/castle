@@ -22,7 +22,8 @@ function isClear(level: Level, a: Vec, b: Vec): boolean {
 }
 
 /** The shortest one to one of `ends`, as places to walk to one after another; nothing where there is no way in that is clear. */
-export function wayToLook({ plan, cells, at: roomAt }: Pick<Storeys, 'plan' | 'cells' | 'at'>, level: Level, hall: string, ends: readonly Vec[]): Vec[] | undefined {
+export function wayToLook(storeys: Storeys, level: Level, hall: string, ends: readonly Vec[]): Vec[] | undefined {
+  const { plan, cells } = storeys;
   const own = plan.rooms.find(({ id }) => id === hall);
   if (!own) return undefined;
   const { y } = ends[0];
@@ -40,7 +41,7 @@ export function wayToLook({ plan, cells, at: roomAt }: Pick<Storeys, 'plan' | 'c
     for (const { floor, kind, between, edge: [[ax, ay], [bx, by]] } of plan.openings) {
       if (floor !== own.floor || kind === 'open' || !between.includes(cell)) continue;
       const other = between.find((one) => !mine.has(one));
-      const room = other === undefined ? undefined : roomAt(floor, other);
+      const room = other === undefined ? undefined : storeys.at(floor, other);
       if (!isRoom(room) || !isIndoors(room) || room.id === hall) continue;
       const door = { x: (ax + bx) / 2, y, z: -(ay + by) / 2 };
       const [dx, dz] = [door.x - way[0].x, door.z - way[0].z];

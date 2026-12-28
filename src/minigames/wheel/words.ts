@@ -2,6 +2,8 @@
 import { NEARLY, type Landing, type WheelWalk } from './wheel';
 
 export const TASK = 'The bridge is up. Walk it down, for our way out. Softly, or they hear it land.';
+/** And with somebody come to look at what fell. */
+export const STILL_TASK = 'Keep still, till he has gone.';
 export const INTRO = 'And the dog gets the gate. It’s a big gate.';
 export const FOR_US = 'The dog lets the bridge down, for our way out.';
 
