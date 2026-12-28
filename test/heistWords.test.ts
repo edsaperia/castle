@@ -19,6 +19,8 @@ import { createMeshLevel } from '../src/player/meshLevel';
 let thingsTold = 0;
 let turnedAbout = 0;
 let onTheWay = 0;
+let farther = 0;
+afterAll(() => expect(farther).toBeGreaterThan(0));
 afterAll(() => expect(onTheWay).toBeGreaterThan(0));
 afterAll(() => expect(turnedAbout).toBeGreaterThan(3));
 afterAll(() => expect(thingsTold).toBeGreaterThan(0));
@@ -257,6 +259,39 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       onTheWay++;
       expect(words).toContain(`to the ${floorName(segment.out)}, on the way to the ${floorName(goal).split(' ')[0]}`);
     }
+  });
+
+  it('say “farther” of a way out with another nearer in the same picture, and never leave that one unsaid', () => {
+    const bare = plain();
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const next = segmentsOf(graph, route)[i + 1];
+      if (segment.floor !== segment.out || !segment.door || segment.by || segment.within || !next || /tair/.test(segment.room + next.room)) continue;
+      const here = { room: segment.room, floor: segment.floor };
+      for (const [id, room] of graph.room.entries()) {
+        if (room !== here.room || graph.floor[id] !== here.floor) continue;
+        const at = { x: graph.x[id], y: graph.y[id] };
+        const exits = exitsOf(bare.storeys, here.room, here.floor, graph);
+        const exit = exits.filter(({ to }) => to === next.room).sort((a, b) => Math.hypot(a.x - segment.door!.x, a.y - segment.door!.y) - Math.hypot(b.x - segment.door!.x, b.y - segment.door!.y))[0];
+        const facing = yawAlong(exit.x - at.x, exit.y - at.y);
+        const { words } = wayOut(bare, here, { ...at, facing }, next.room, segment.door);
+        if (/round the corner/.test(words) || !/^The (\w+ )?(door|arch) (straight )?ahead[ .,]/.test(words) && !/^The far(ther|thest) /.test(words)) continue;
+        const nearer = exits.filter((one) => one !== exit && !/tair/.test(one.to) && Math.abs(bearing(at, facing, one)) < 0.85 && Math.hypot(one.x - at.x, one.y - at.y) < Math.hypot(exit.x - at.x, exit.y - at.y) - 0.55 && !bendTo(bare, here, at, one));
+        if (nearer.length) { farther++; expect(words, `${here.room} to ${next.room}`).not.toMatch(/^The (door|arch) /); }
+      }
+    }
+  });
+
+  it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {
+    const { route } = plan.beats.find(({ route: own }) => segmentsOf(graph, own).some(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room)))!;
+    const segment = segmentsOf(graph, route).find(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room))!;
+    const path = route.path.slice(route.path.findIndex((id) => graph.room[id] === segment.room));
+    const spot = { room: segment.room, floor: segment.floor, x: graph.x[path[0]], y: graph.y[path[0]], yaw: 0, height: (segment.floor - 1) * 2 };
+    const on = (state: Guiding | undefined, x: number, seconds: number) => guideOn(plain(), state, 0, { ...route, path }, 'look', { ...spot, x }, seconds).state;
+    let state = on(undefined, spot.x, 0.1);
+    for (let k = 1; k <= 20; k++) state = on(state, spot.x + k * 0.1, 0.1);
+    expect(state.from.x).toBe(spot.x);
+    for (let k = 0; k < 7; k++) state = on(state, spot.x + 2, 0.1);
+    expect(state.from.x).toBeCloseTo(spot.x + 2);
   });
 
   it('say which floor they are on, to one who has left a stair on another than it is for', () => {

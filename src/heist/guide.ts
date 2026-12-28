@@ -102,6 +102,8 @@ const TICKED = 2.5;
 const HESITANT = [4, 10];
 /** The longest a line is made by adding to it, in letters: a glance on a phone held sideways. */
 const LONGEST = 110;
+/** Another way out is nearer by so much at least, in grid units, to be told of. */
+const NEARER = 0.5;
 /** Within this, in grid units, of the door into a room, its way out is just inside. */
 const JUST_INSIDE = 2.5;
 /** Within this, in grid units, of where one came in is the door one came in by. */
@@ -436,7 +438,9 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   const tell = (which: string, by: string, isPlain: boolean, own = what) => ({ words: `${notTried}${notTried ? 'the' : 'The'} ${which}${own}${by}${kind === 'stair' ? '' : after(own === 'way out' ? inside.replace(/^out /, '') : inside)}.`, isOne: true, isPlain });
   const corner = bend ? ', round the corner' : '';
   const sign = marks.find((mark) => mark.isSign && mark.to === next && mark.floor === here.floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < SAME);
-  if (sign) return tell('', ` by ${sign.words}${corner}`, true);
+  // One behind them is looked for in vain: a player had 13 s of it, before two dead ends (#414).
+  const isBehind = sideOf(bearing(from, from.facing, bend?.first ?? exit)) === 'behind';
+  if (sign) return tell('', ` by ${sign.words}${isBehind ? ', behind us' : ''}${corner}`, true);
   // Round a corner, the side one sets off to.
   const aims = new Map([exit, ...alike].map((one) => [one, one === exit ? bend?.first ?? exit : bendTo(guide, here, from, one)?.first ?? one] as const));
   const side = sideAt(aims.get(exit)!);
@@ -466,9 +470,13 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   if (thing) return tell('', ` by ${thing.words}${where}`, false);
   // Only with those that are in sight as it is, or round the corner as it is: nobody counts what they cannot see.
   const beside = alike.filter((one) => sideAt(aims.get(one)!) === side && isRound(one) === (bend !== undefined) && isAlong(one) === isAlong(exit));
-  if (!beside.length) return tell('', where, false);
-  // Two or three straight ahead, or as far off as each other, by hand; and else the nearest first, as one comes to them.
   const awayTo = (one: Exit) => Math.hypot(one.x - from.x, one.y - from.y);
+  if (!beside.length) {
+    // But one nearer that is in the same picture is what is taken for it: "the arch straight ahead", 7 m off, sent a player through the one a step away beside it (#414).
+    const nearer = isInSight && Math.abs(bearing(from, from.facing, exit)) < IN_PICTURE ? alike.filter((one) => !isRound(one) && Math.abs(bearing(from, from.facing, one)) < IN_PICTURE && awayTo(one) < awayTo(exit) - NEARER) : [];
+    return tell(nearer.length > 1 ? 'farthest ' : nearer.length ? 'farther ' : '', where, false, nearer.every((one) => (one.to ? nameOf(one) : 'door') === what) ? what : 'way out');
+  }
+  // Two or three straight ahead, or as far off as each other, by hand; and else the nearest first, as one comes to them.
   const isByHand = beside.length < 3 && (side === 'straight' || beside.some((one) => Math.abs(awayTo(one) - awayTo(exit)) < AS_FAR));
   const place = (one: Exit) => (isByHand ? -bearing(from, from.facing, aims.get(one)!) : awayTo(one));
   const inOrder = [exit, ...beside].sort((a, b) => place(a) - place(b) || bearing(from, from.facing, b) - bearing(from, from.facing, a));
@@ -530,7 +538,10 @@ function more(guide: Guide, segments: readonly Segment[], at: number, help: numb
   const after = guide.names.get(segments[at + 2]?.room ?? '');
   const parts: string[] = [];
   // What to look for, unless the name says it already, or it is a stair, which the line names.
-  if (next?.landmark && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind) && next.kind !== 'courtyard') parts.push(`The one with ${next.landmark}.`);
+  // Nor where another way out leads to one like it: two arches of one room both had "the battlements".
+  const { room, floor, out } = segments[at];
+  const isOnlyOne = !exitsOf(guide.storeys, room, out ?? floor, guide.graph).some(({ to }) => to !== segments[at + 1]?.room && guide.names.get(to)?.landmark === next?.landmark);
+  if (next?.landmark && isOnlyOne && next.isNotable && !next.name.includes(next.landmark.replace(/^the /, '')) && !STAIRS.has(next.kind) && next.kind !== 'courtyard') parts.push(`The one with ${next.landmark}.`);
   // Only what is worth naming: "a room" tells nobody anything.
   if (help > 1 && after?.isNotable) parts.push(`After it, ${called(after, true)}.`);
   return parts.length ? ` ${parts.join(' ')}` : '';
@@ -690,9 +701,12 @@ const TURNING = 0.35;
 const RESTS = 0.5;
 const turnBy = (to: number, from: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
-/** What sides are told from now: from where they are and the way they face, once they have turned or walked on, and rest from turning. */
-function rested({ from, steady = 0 }: Guiding, { x, y, yaw }: Spot): From {
-  if (steady < RESTS || (Math.abs(turnBy(yaw, from.facing)) < TURNED && Math.hypot(x - from.x, y - from.y) < WALKED)) return from;
+/** What sides are told from now: from where they are and the way they face, once they have turned and rest from it, or have walked on and stopped. */
+function rested({ from, steady = 0, still }: Guiding, { x, y, yaw }: Spot): From {
+  const hasTurned = Math.abs(turnBy(yaw, from.facing)) >= TURNED;
+  // Walking straight on is what they were told to do: the line that changed every few steps was read as five (#414).
+  const hasStopped = still >= RESTS && Math.hypot(x - from.x, y - from.y) >= WALKED;
+  if (steady < RESTS || !(hasTurned || hasStopped)) return from;
   return { ...from, x, y, facing: yaw };
 }
 
