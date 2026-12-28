@@ -512,9 +512,12 @@ function wayFrom(guide: Guide, spot: Spot, end: number): Segment[] | undefined {
   const { graph } = guide;
   const own = graph.room.flatMap((id, k) => (id === spot.room && graph.floor[k] === spot.floor && graph.next[k].length ? [k] : []));
   const anyFloor = own.length ? own : graph.room.flatMap((id, k) => (id === spot.room && graph.next[k].length ? [k] : []));
-  const from = anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))[0];
-  const route = from === undefined ? undefined : (guide.onward ?? ((at) => routeTo(graph, at, [end])))(from);
-  return route && segmentsOf(graph, route);
+  // The nearest that there is a way from: a table or a bed can cut one off, that a player is right beside.
+  for (const from of anyFloor.sort((a, b) => Math.hypot(graph.x[a] - spot.x, graph.y[a] - spot.y) - Math.hypot(graph.x[b] - spot.x, graph.y[b] - spot.y))) {
+    const route = (guide.onward ?? ((at) => routeTo(graph, at, [end])))(from);
+    if (route) return segmentsOf(graph, route);
+  }
+  return undefined;
 }
 
 /**
@@ -525,7 +528,7 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
   const cues: Cue[] = [];
   const own = state?.beat === beat ? undefined : segmentsOf(guide.graph, route);
   // Begun, or begun again after a minigame, from where they stand, which need not be where the way begins.
-  const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? wayFrom(guide, spot, route.path.at(-1)!) ?? own : own;
+  const begun = own && spot.room !== undefined && own[0] && own[0].room !== spot.room ? wayFrom(guide, spot, route.path.at(-1)!) ?? own.slice(Math.max(0, own.findIndex(({ room }) => room === spot.room))) : own;
   let now: Guiding = !begun ? state! : {
     beat, segments: begun, at: 0, room: spot.room, facing: spot.yaw, last: { x: spot.x, y: spot.y },
     still: 0, visits: spot.room ? { [spot.room]: 1 } : {}, isWrong: false, words: '', mood: 'go',

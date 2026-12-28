@@ -50,7 +50,7 @@ The plan can't know whether a room's furniture fitted. `nameRooms` (`src/heist/p
 
 ## Crossings
 
-A **crossing** is a room where one of the crew has a stop and another of them comes on a later beat, so that what the first does there can matter to the second ([issue #94](https://github.com/edsaperia/castle/issues/94)). The heist asks for them only if its recipe has `crossings` (0, 1 or 2; `&crossings=1` in the address), and none is asked for by default or by a campaign castle.
+A **crossing** is a room where one of the crew has a stop and another of them comes on a later beat, so that what the first does there can matter to the second ([issue #94](https://github.com/edsaperia/castle/issues/94)). The heist asks for them only if its recipe has `crossings` (0, 1 or 2; `&crossings=1` in the address), and none is asked for by default; of the campaign's castles, the four large ones ask for one (Goosemere, Bearbridge, Owlscar and Foxhall), for Dog's push ([PUSH.md](PUSH.md)). A castle's own machine comes before its crossing: where a heist's castle with both has fewer machines than it asks for, it is planned again without crossings, and is so if that has more (`planFor`, `createCastle.ts`).
 
 - **Who and where** (`crossingsIn`, `src/heist/writeAsk.ts`). Dog is first and Mouse or Bat second where the turns allow it, and the order of turns after the first is chosen so that they mostly do. Best is one room for a stop of each, a **shared stop**, for it makes nobody's way longer; else a room of the first's that the second's way leads through. The room is what the second's stop is, and what there is to take there is theirs.
 - **Topology** (`crossingsOf`, `createTopology.ts`). The paths of the two are made neighbours. The room stands on the second's path, and a junction on the first's path has a door to it.
@@ -73,6 +73,14 @@ Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge
 
 With Dog first and the room for a puzzle, counted over the 65 different castles that 20 seeds of each gave: a crossing in 17 of 17 in Goosemere, 16 of 18 in Bearbridge, 15 of 18 in Owlscar and 7 of 12 in Foxhall. Of those 55, 50 have 15 squares or more.
 
+## The mill
+
+A castle by a river whose recipe has `machine: 'mill'` (Bearbridge) is asked for a room for it: the place `mill`, at a stop of Dog's on the ground floor (`millFor` in `src/heist/writeAsk.ts`). If hers had something to take, or its round has little else, there is something on the miller's chest. No round has all that it has to take on the ground floor.
+
+`FEATURES.mill` in `layOut.ts` lays it on the bank that the gate is on, for on the ground there is no way over the river: up to three cells by three, and four at the least. One of its walls is on the water, whole, with floor two cells deep behind it for the stones and the hoist, and a cell to one side for the hand wheel. Before that wall three cells along the bank and two out stay open to the sky on every floor (`openRiverBefore`), whatever was to be built over them. Symmetry gives way there. With everybody's first stairs on that bank too, what else is on the ground is given up before the mill is (`isInMillsWay` in `createFloorPlan.ts`).
+
+Of seeds 1 to 80, 79 have it, all with the hoist and the hand wheel, and in each of 1 to 20 Dog can stop it.
+
 ## Known limits
 
 - A castle that is symmetric about its middle gives only the gate, the crown, courts and bare ways, since none of its paths is anybody's own. A mirrored one has paths for half as many of the crew. A stop's mirror image is an ordinary room.
@@ -92,7 +100,7 @@ Each of the campaign's castles is to have one thing to be remembered by, with th
 | `cloister` | Goosemere, with `cloisters: 1` | the cloister's walk | the nearest cloister that can be reached, found on the finished plan as a court is | 20; two of the crew in 1 |
 | `stairwell` | Owlscar, 3 to 5 storeys; Foxhall, 5 to 7 | nobody: it is on a way | an open stairwell, three cells by three, on the path of one of the crew (`climbOfCrew` in `src/topology/createTopology.ts`) | 20 of each; walked by the beat itself in 19 and 18 |
 
-- **Which way, for a stairwell** (`stairwellFor`): one that goes up from a low floor to a high one, or down from a high one to the ground, and is not the first beat of a later round, for that begins where the last round ended. Its lower stop is then as low as its height allows and its upper one as high, and there is no stop between. If nobody has such a way, another order of turns is taken. The answer names its landings, floor by floor, and is given only if the way goes by all of them.
+- **Which way, for a stairwell** (`stairwellFor`): one that goes up from a low floor to a high one, or down from a high one to the ground, and is not the first beat of a later round, for that begins where the last round ended. Its lower stop is then as low as its height allows and its upper one as high, and there is no stop between. If nobody has such a way, another order of turns is taken. With a lift in it, the way is Dog's or else Fox's, and has another scene of its round before it, for Mouse sets the lift going ([MACHINES.md](MACHINES.md)). The answer names its landings, floor by floor, and is given only if the way goes by all of them.
 - **Which stop:** the one that is for it already, or else the deepest at a height that suits it; but in a bell tower with a clock, Mouse's in the first round, for she mends it ([MACHINES.md](MACHINES.md)). It always has something to take, which is nowhere else in that heist (`GRAND`): the salt cellar in the hall; the astrolabe in the tower and the jewelled book in the cloister, or the next on the list where another room has that. It lies on a desk, or a reading table, or in the cloister a console table (`src/castle/chambers.ts`, *bell tower* and *cloister*).
 - **A hall and a tower** are laid out with the floor's other rooms, in their own shapes (`FEATURES` in `src/floorplan/layOut.ts`), the largest that has a place; where none has, it is a stop's usual room. The topology hands on what the room is to be (`Place.stop.is`).
 - **The tower's storeys over the top floor** are not in the plan's floors, as the crown room's second one is not: the room says so (`rises`), and the dressing builds them. Three bells hang in it (`src/castle/features/bells.ts`), and nothing else: no banner, chandelier, painting or shield over its first storey, and torches on its walls instead (Ed's coordinator, 2026-12-27: "the bells are what one looks up for"). Their ropes are `src/props/bellRope.ts`.

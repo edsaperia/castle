@@ -45,7 +45,10 @@ const isOverlooked = ({ critical }: FloorPlan) => critical!.places?.some((place)
 
 describe.each(['goosemere', 'bearbridge', 'owlscar'])('a room that Fox looks down into, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { crossings: 1, overlooks: 1 }, isOverlooked); }, 60_000);
+  beforeAll(() => {
+    // Without its mill, which has a stop of Dog's of its own.
+    made = firstCastle(id, { crossings: 1, overlooks: 1, machine: 'none' }, isOverlooked);
+  }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
