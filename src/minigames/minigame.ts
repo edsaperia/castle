@@ -64,6 +64,8 @@ export interface Playing {
   act?(name: string): void;
   /** From 0 to 1: the grip that is left, or the breath. Undefined shows none. */
   readonly meter: number | undefined;
+  /** What a full one is: all of something that can run out, red as it does (without this); a danger, red as it fills; or a thing done, never red. */
+  readonly meterIs?: 'a danger' | 'done';
   /** What the meter is of, in a word. */
   readonly meterName: string;
   readonly seconds: number;
