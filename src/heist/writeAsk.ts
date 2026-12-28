@@ -398,6 +398,13 @@ function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], 
       && Math.min(height(from), height(to)) <= at && Math.max(height(from), height(to)) >= at && ![from, to].some((id) => stops.find((one) => one.id === id)!.purpose === 'dungeon'));
     if (way) add(stop, { who: comer, from: way.from, to: way.to });
   }
+  // A crossing's study may have brought in what the grand feature has to take: the feature's is then another, which is nowhere else.
+  for (const { by } of grand) for (const use of by) {
+    const stop = 'at' in use && stops.find(({ id }) => id === use.at);
+    const own = stop && Object.values(GRAND).find(({ purpose }) => purpose === stop.purpose);
+    if (!stop || !own || !stop.thing || stops.every((other) => other === stop || other.thing !== stop.thing)) continue;
+    stop.thing = own.things.find((one) => stops.every((other) => other === stop || other.thing !== one)) ?? stop.thing;
+  }
   return places;
 }
 
