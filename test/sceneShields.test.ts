@@ -18,7 +18,7 @@ import { createMeshLevel } from '../src/player/meshLevel';
 
 describe.each([['belfry-crag', 7], ['goosemere', 2], ['owlscar', 6]] as const)('past the guards in %s, seed %i', (id, seed) => {
   let [dressed, level, graph, before, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Plan, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed(id)!.recipe, ...(id === 'goosemere' && { machine: 'none' }) }, seed), seed, true).plan); }, 60_000);
+  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed(id)!.recipe, highBridges: 0, ...(id === 'goosemere' && { machine: 'none' }) }, seed), seed, true).plan); }, 60_000);
   beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);

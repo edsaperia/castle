@@ -54,7 +54,8 @@ describe('a table on the middle of the only room on the way', () => {
 });
 
 describe.each([['bearbridge', 3], ['bearbridge', 16], ['owlscar', 44]] as const)('%s, seed %i, whose jail was cut off', (id, seed) => {
-  const recipe = settle(CASTLES.find((one) => one.id === id)!.recipe, seed);
+  // As they were when it was: without a high bridge on Fox's way, which makes other castles of some.
+  const recipe = settle({ ...CASTLES.find((one) => one.id === id)!.recipe, highBridges: 0 }, seed);
   let [planned, stone, land, level, graph] = [] as unknown as [Planned, Stone, Outdoors, Level, NavGraph];
   beforeAll(() => { planned = planFor(recipe, seed, true); });
   beforeAll(() => { stone = buildStone(recipe, seed, planned); });
