@@ -158,7 +158,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
-- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock. The same for staying up all through one.
+- **By a whisker:** let go on a new dip in the last half second before his breath, time slows for a blink, and a second comes off the clock. The same for staying up all through one by leaning into it.
 - **A near touch:** the ring itself turns amber.
 - **A clink** rouses him, and so does scraping along. Roused altogether he stirs for 2.4 s, the ring is let go, and after that it is wider. He never wakes, and it is over at four times its par.
 
@@ -213,9 +213,9 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 **The skill:** the steady paw's thumb, and *keep from touching*. Hold the button to go, upright, with a pole across the paws; every step rocks Fox, and a lean grows of itself. The stick, left and right, is all that keeps it from growing; pushed up as well, it goes faster and rocks more. Let go, and Fox is down on all fours, where nothing moves it but a lean goes only slowly (in 1.6 s or so), so it is no cure for one. **That is for the gusts:** they are seen coming for 1.1 s, by streaks in the air and by the pole, which reddens as the sleeper's hook does, and push whoever is up. **Or lean into it and stay up,** which is bolder and worth as much.
 
 - **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
-- **Slipped,** Fox hangs by the front paws from its side, and is up again after 2.6 s where it was, a little steadier than before. Nobody falls.
-- **On a ledge** the wind is always off the wall, and whoever leans on the wall comes off it with a push that has to be caught: holding on and doing nothing slips.
-- **On a short way** the calms are shorter, down to half, so that a ledge of 7 m has two gusts or three.
+- **Slipped,** Fox hangs by the front paws from its side, and after 1.2 s climbs up as soon as the button is let go and held again (or by itself after 7 s), 0.8 m further back and a little steadier. So holding on and doing nothing hangs there. Nobody falls.
+- **On a ledge** the wind is always off the wall, and whoever leans on the wall comes off it with a push that has to be caught: holding on and doing nothing slips. Each touch of it within a few seconds pushes harder, so leaning on it all the way is no way along.
+- **On a short way** the calms are shorter, down to half, so that a ledge of 7 m has two gusts or three; at round 1 the first is 1.4 s later, for one to learn to go, and there may be only that.
 - **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
 - A small lantern stands at the end of each.
 - It is over at four times its par.

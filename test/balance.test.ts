@@ -27,12 +27,16 @@ describe('balancing', () => {
     expect(run.far).toBe(0);
     until(run, () => run.slips > 0 || run.on === 1, GO);
     expect(run.slips).toBe(1);
-    // Hung by the paws, and up again where it was.
+    // Hung by the paws, a little further back; and up again only for the asking.
     const at = run.far;
-    until(run, () => run.hangs === undefined);
-    expect(run.far).toBe(at);
-    expect(run.lean).toBe(0);
-    expect(SLIP.takes).toBeGreaterThan(1);
+    const from = run.time;
+    until(run, () => run.time > from + SLIP.takes + 1, GO);
+    expect(run.hangs).toBeDefined();
+    until(run, () => run.time > from + SLIP.takes + 1.2);
+    until(run, () => run.hangs === undefined, GO);
+    expect(run.time - from).toBeLessThan(SLIP.takes + 2);
+    expect(run.far).toBeCloseTo(at, 1);
+    expect(run.lean).toBeCloseTo(0, 1);
   });
 
   it('is not moved by a gust when it is down for it, and is thrown by one when it is up', () => {
@@ -69,10 +73,30 @@ describe('balancing', () => {
     }
   });
 
-  it('has two gusts or more on a short ledge', () => {
+  it.each([['a ledge and a beam', plainCourse], ['a rope', plainRope]] as const)('never ends well on %s for one who only holds the button', (_, course) => {
+    for (const round of ROUNDS) for (const seed of [1, 2, 3, 4]) {
+      const run = startBalance(course(round, seed));
+      until(run, () => run.result !== undefined, GO);
+      expect([round, seed, run.result?.grade === 'well']).toEqual([round, seed, false]);
+      expect(run.whiskers).toBe(0);
+    }
+  });
+
+  it('is no way along to lean on the wall all the time', () => {
+    const slips = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const course = { ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] };
+      const run = startBalance(course);
+      // The wall is on the left of this one.
+      until(run, () => run.isAcross || run.slips > 0, { ...GO, right: -0.4 });
+      return run.slips;
+    });
+    expect(slips.reduce((sum, one) => sum + one, 0)).toBeGreaterThanOrEqual(5);
+  });
+
+  it.each(ROUNDS)('has gusts on a short ledge as well, at round %i: one while one learns to go, and two or more after', (round) => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const run = balanceOut({ ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] }, balancer('practised', seed));
-      expect(run.happenings.filter(({ kind }) => kind === 'gust').length).toBeGreaterThanOrEqual(2);
+      const run = balanceOut({ ...plainCourse(round, seed), stretches: [plainCourse(round, seed).stretches[0]] }, balancer('practised', seed));
+      expect(run.happenings.filter(({ kind }) => kind === 'gust').length).toBeGreaterThanOrEqual(round === 1 ? 1 : 2);
     }
   });
 
