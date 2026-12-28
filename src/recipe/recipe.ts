@@ -65,6 +65,10 @@ export type Hoard = (typeof HOARDS)[number];
 /** What a strongroom's door may be opened by. Each has a line in `OPENS` in `src/castle/strongroom.ts`. */
 export const STRONGROOM_OPENERS = ['clock', 'mill', 'family'] as const;
 export type StrongroomOpener = (typeof STRONGROOM_OPENERS)[number];
+/** Those whose heist ends in it, with its words in `src/heist/vaultWords.ts` (docs/STRONGROOM.md, *The last scene*). With any other the great prize is in the top room still, and the heist ends there. */
+export const VAULTS_IN_HEISTS = ['clock'] as const satisfies readonly StrongroomOpener[];
+export type VaultInHeists = (typeof VAULTS_IN_HEISTS)[number];
+export const isVaultInHeists = (opener: StrongroomChoice | undefined): opener is VaultInHeists => (VAULTS_IN_HEISTS as readonly unknown[]).includes(opener);
 export type StrongroomChoice = 'none' | StrongroomOpener;
 
 /** How many of a castle's outside walls have buttresses against them, and flying buttresses to walk under. */

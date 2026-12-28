@@ -17,6 +17,7 @@ import { HEIST } from './measures';
 import { liftingBar, throughMouseDoor } from './mouseDoor';
 import type { Beat, LinkDoor, Plan } from './plan';
 import type { HeistNow, Spot } from './play';
+import { VAULT } from './vault';
 
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
 export const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
@@ -205,7 +206,7 @@ export interface LinkKind {
   /** In every picture of a plan, a change between scenes too. */
   swing?(links: LinksNow, seconds: number): void;
   /** In a picture of whoever is played, in their own scene, before anything is done at the links. */
-  toBegin?(heist: HeistNow): void;
+  toBegin?(heist: HeistNow, seconds: number): void;
   /** The scenes whoever is played may begin at one, first to last; the first that begins is all of the picture. */
   scenes?(heist: HeistNow, player: Player): LinkScene[];
   /** And then, in the same picture: what they do to one by coming up to it. */
@@ -378,4 +379,4 @@ export const DARKS: LinkKind = {
 };
 
 /** The kinds of link, in the order that they are asked: a new kind is one more. */
-export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, CLEARED, DARKS];
+export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, CLEARED, DARKS, VAULT];

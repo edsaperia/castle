@@ -249,11 +249,12 @@ export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false)
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {
   let terrain: Terrain | undefined;
   let landOf: number | undefined;
-  const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? {} : (own) => {
+  const digLast = isHeist ? withWetCellar : undefined;
+  const plan = (isHeist ? firstHeistPlan : firstPlan)(recipe, seed, recipe.curtainWall !== 'irregular' ? { digLast } : (own) => {
     if (own !== landOf) [terrain, landOf] = [terrainFor(recipe, own), own];
-    return { edge: siteEdge(terrain!, turnFor(terrain!)) };
+    return { edge: siteEdge(terrain!, turnFor(terrain!)), digLast };
   });
-  return { plan: isHeist ? withWetCellar(plan) : plan, terrain };
+  return { plan, terrain };
 }
 
 /** The castle's stone and all that is in it, and how the player meets it. */
