@@ -155,7 +155,7 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   none, by the plain rules round where their ways first meet, still never on a crossing's furnished square. A castle's own
   machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`).
   On the page's own plan, with its links (#350): in 24 seeds of Bearbridge Dog's push is in 5 castles, 2 of them on the
-  crossing; in 20 of Owlscar, in 14, 10 on the crossing. (Before crossings, a table of
+  crossing; in 20 of Owlscar, in 13, 9 on the crossing. (Before crossings, a table of
   seeds found by script had doorways made arches for it; it went once crossings were on.)
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
