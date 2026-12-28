@@ -27,7 +27,8 @@ beforeAll(() => {
     while (!clearJoins(graph, level)(1000));
     plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
     at = graph.walled!;
-    hers = plan.beats.findIndex(({ game }) => (game?.laid as LaidRam | undefined)?.shut === 'stones' && game?.name === 'ram');
+    // Her ram at that very doorway: there may be another, where she is sent to open a way (dogBreaks.ts).
+    hers = plan.beats.findIndex(({ game }) => { const place = game?.name === 'ram' ? (game.laid as LaidRam).place : undefined; return place !== undefined && Math.hypot(place.at.x - graph.x[at], place.at.z + graph.y[at]) < 0.01; });
     return hers >= 0;
   });
 }, 60_000);
