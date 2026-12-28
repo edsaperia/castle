@@ -8,7 +8,7 @@ import { add, dot, length, scale, unit, vec, type Vec } from './vec';
 
 export type ThingKind = 'Goblet' | 'Book' | 'Candlestick' | 'Chess king' | 'Chess pawn' | 'Crown'
   // Prizes of a heist (src/heist/loot.ts).
-  | 'Silver ewer' | 'Salt cellar' | 'Reliquary' | 'Jewelled book' | 'Golden king' | 'Astrolabe' | 'Scent bottle' | 'Jewel casket';
+  | 'Silver ewer' | 'Salt cellar' | 'Reliquary' | 'Jewelled book' | 'Golden king' | 'Astrolabe' | 'Scent bottle' | 'Jewel casket' | 'Jewelled bracelet';
 
 /** How big each is: its height, and how far it reaches out from its middle. */
 export const THING_SIZES: Record<ThingKind, { height: number; radius: number }> = {
@@ -25,6 +25,7 @@ export const THING_SIZES: Record<ThingKind, { height: number; radius: number }> 
   Astrolabe: { height: metres(0.24), radius: metres(0.09) },
   'Scent bottle': { height: metres(0.14), radius: metres(0.045) },
   'Jewel casket': { height: metres(0.13), radius: metres(0.12) },
+  'Jewelled bracelet': { height: metres(0.055), radius: metres(0.045) },
   // As the castle draws it on its stand (src/castle/crown.ts).
   Crown: { height: 0.22, radius: 0.11 },
 };

@@ -412,7 +412,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 |---|---|
 | 1 | silver jug in the kitchen (10, 1.5 kg), golden salt cellar in the great hall (15, 1 kg) |
 | 2 | golden chess king in the games room (25, 0.8 kg), jewelled book in the library (30, 2.5 kg), reliquary in the chapel (35, 3 kg) |
-| 3 | scent bottle in the bath room (45, 0.3 kg), astrolabe in the study (60, 1.5 kg), jewel casket in the best bedchamber (80, 4 kg), the crown (200, 2 kg) |
+| 3 | scent bottle in the bath room (45, 0.3 kg), astrolabe in the study (60, 1.5 kg), jewel casket (80, 4 kg) or jewelled bracelet (70, 0.2 kg) in the best bedchamber, the crown (200, 2 kg) |
 
 Each stands at a bare, flat place on top of a piece of furniture, `SPOTS` in the same file: found by letting rays fall on the piece as it is made, as `test/loot.test.ts` does again for every size. The plan's last steps go straight to where the thing is in reach, on whichever side of its table, or round the table if they must (`bends`). In 104 castles, 5 of about 310 things besides the crown could not be reached, and those beats are walks.
 

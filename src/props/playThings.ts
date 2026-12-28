@@ -177,6 +177,17 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         tinted(box(metres(0.206), metres(0.01), metres(0.136), 0, metres(0.076), 0), GILT),
         jewel(0, 0.07, 0.069, RUBY, 0.016), jewel(-0.04, 0.05, 0.066, EMERALD), jewel(0.04, 0.05, 0.066, SAPPHIRE),
       ]);
+    case 'Jewelled bracelet': {
+      // Standing on its edge, leaning a little, its great stone up in front.
+      const [ring, lean] = [0.034, 0.5];
+      const about = (one: THREE.BufferGeometry) => one.rotateX(-lean).translate(0, metres(0.024), 0);
+      const stones = Array.from({ length: 10 }, (_, k) => { const turn = (k / 10) * Math.PI * 2 + 0.31; return jewel(Math.sin(turn) * (ring + 0.005), Math.cos(turn) * (ring + 0.005) * 0.62, 0.003, [RUBY, SAPPHIRE, EMERALD][k % 3], 0.007); });
+      return joined([
+        about(tinted(new THREE.TorusGeometry(metres(ring), metres(0.0075), 6, 22).scale(1, 0.62, 1.7), GILT)),
+        ...stones.map(about),
+        about(jewel(0, ring * 0.62 + 0.005, 0.006, RUBY, 0.014)),
+      ]);
+    }
     case 'Chess pawn':
       return joined([
         lathe([[0, 0], [0.018, 0], [0.016, 0.008], [0.007, 0.018], [0.006, 0.032], [0, 0.032]], IVORY),
