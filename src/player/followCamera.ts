@@ -49,7 +49,7 @@ export const FOLLOW = {
    * just now, as rise over run, from the first of these on and wholly from the second, but not where it is steeper than any stair (`fall`), which is a fall; so far down at the most; and
    * learnt and forgotten by a factor of e for each so much walked. `eases`: the share of the way there still to go after a second. `body`: how much of the animal is drawn at least.
    */
-  downhill: { from: 0.2, whole: 0.4, fall: 1.7, most: (32 * Math.PI) / 180, over: metres(0.8), eases: Math.exp(-3), body: 0.5 },
+  downhill: { from: 0.2, whole: 0.4, fall: 1.7, most: (32 * Math.PI) / 180, over: metres(0.8), eases: Math.exp(-3), body: 0.85 },
   /** The next steps are looked for so far on. */
   nextSteps: [metres(0.9), metres(1.3), metres(1.7)],
   /** Crossing to the other side of the player must be so much better again, for a doorway must not swing it to and fro. */
