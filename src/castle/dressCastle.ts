@@ -8,7 +8,7 @@ import { compoundPier, FREE_PILLAR, hasCompoundPillars, shaftsIn, shaftStyleOf, 
 import { hallPillars } from './vaultRibs';
 import { cutOut } from './cutOut';
 import { walkToo } from './askedRooms';
-import { isByMill } from './machines/millPlace';
+import { isByMill, isMillRoom } from './machines/millPlace';
 import { machinesStandOn } from './machines/wheelPlace';
 import { chapelRooms } from './chapel';
 import { chooseClimbWindow, isUnderIt, roundStops, type ClimbWindow } from './climbWindow';
@@ -267,7 +267,8 @@ class Dresser {
   private hasVault(room: Room): boolean {
     // A four-poster bed is too high to stand under one.
     // Nor is there one over a bell tower, whose floor is to be open right up to the bells: a vault would need its piers.
-    if (room.purpose === 'best bedchamber' || room.rises) return false;
+    // And a mill's frame stands where they would.
+    if (room.purpose === 'best bedchamber' || room.rises || isMillRoom(this.storeys, room.id)) return false;
     return room.kind !== 'chamber' || this.chance(`ceiling ${room.id}`) < 0.4;
   }
 

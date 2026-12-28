@@ -57,6 +57,7 @@ export function machineSolids(machines: readonly Machine[]): THREE.BufferGeometr
     const put = (geometry: THREE.BufferGeometry) => [geometry.rotateY(yaw).translate(at.x, at.y, at.z)];
     if (kind === 'works' && what === 'drawbridge') return put(new THREE.BoxGeometry(1.56, DECK_THICK, size).translate(0, DECK - DECK_THICK / 2, -size / 2));
     if (kind === 'works' && what === 'millstones') return put(new THREE.BoxGeometry(FRAME.deep * 2 + 0.14, MILL.stones.high, FRAME.aside * 2 + 0.14).translate(0, MILL.stones.high / 2, 0));
+    if (what === 'hand wheel') return put(new THREE.BoxGeometry(0.44, MILL.hand.high + size, size * 2).translate(0.05, (size - MILL.hand.high) / 2, 0));
     if (kind !== 'treadwheel') return [];
     const [from, to] = [-TREADWHEEL.wide / 2 - 0.05, TREADWHEEL.trestles[1] + 0.12].map(metres);
     const high = metres(TREADWHEEL.floor + TREADWHEEL.lip + TREADWHEEL.rim);
