@@ -259,6 +259,14 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
   });
 
+  it('say which floor they are on, to one who has left a stair on another than it is for', () => {
+    for (const { segments, segment, at, door } of spirals()) {
+      const wrongRoom = segments[at - 1];
+      const words = lineFor(guide, { segments: [{ ...wrongRoom, floor: segment.floor, out: segment.floor }, ...segments.slice(at)], at: 0, from: { ...door, facing: 0 }, cameFrom: segment.room, isWrong: true, still: 0, visits: {} }, { room: wrongRoom.room, floor: segment.floor, ...door, yaw: 0 }, 'look').words;
+      expect(words).toMatch(new RegExp(`^That’s not the plan\\. This is the ${floorName(segment.floor)}\\. Back to the same stair: (up|down) [^,]+, to the ${floorName(segment.out)}`));
+    }
+  });
+
   it('name the floor of the place a beat goes to, once, and not how far it is from here', () => {
     for (const { where } of plan.beats) {
       const words = whereIs(guide.names.get(where.room)!, where.floor);

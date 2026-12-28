@@ -568,7 +568,9 @@ export function lineFor(guide: Guide, state: Pick<Guiding, 'segments' | 'at' | '
   // By a passage: what to do, and which side it is on, whatever doors there are.
   if (segment.by) return { words: `${climbing ? `This is our floor, the ${floorName(segment.out)}. ` : ''}${along(guide, { room: segment.room, floor: segment.out }, segment.by.passage, segment.door!, state.from)}${after(into(guide, next.room))}.`, mood: 'go' };
   const offHere = climbing ? `This is our floor, the ${floorName(segment.out)}. ` : '';
-  const wrong = state.isWrong && next.room === state.cameFrom ? 'That’s not the plan. ' : '';
+  // Off the stair on another floor than it is for, they are told which one they are on: "up one floor, to the ground floor" made no sense to one who had just been told that they were there (#414).
+  const isOtherFloor = isStair(guide.names, next.room) && next.out !== next.floor;
+  const wrong = state.isWrong && next.room === state.cameFrom ? `That’s not the plan. ${isOtherFloor ? `This is the ${floorName(next.floor)}. ` : ''}` : '';
   if (segment.within) return { words: `${wrong}${along(guide, { room: segment.room, floor: segment.out }, segment.within.passage, segment.within.at, state.from)}. Then: ${out.words[0].toLowerCase()}${out.words.slice(1)}`, mood: wrong ? 'wrong' : 'go' };
   // To a stair that climbs: how far, said before it is taken.
   // Down the climbing tower there is one door out, on to the wall-walk.
