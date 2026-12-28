@@ -16,6 +16,7 @@ import type { LaidRam } from '../src/minigames/ram/onPage';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
 import { castleNamed } from '../src/campaign/castles';
+import type { RecipeRequest } from '../src/recipe/recipe';
 import { settle } from '../src/castle/wish';
 import { BEEN_HERE, breakWords } from '../src/heist/dogBreaks';
 import { beenHere } from '../src/heist/linksInPlay';
@@ -24,8 +25,8 @@ import { firstCastle } from './helpers/firstCastle';
 
 interface Heist { made: FloorPlan; dressed: DressedCastle; graph: NavGraph; level: Level; plan: Plan; hers: number }
 /** The heist of a castle of Goosemere, with where in it Dog breaks her wall, if she does. */
-function heistIn(seed: number): Heist | undefined {
-  const made = planFor(settle({ ...castleNamed('goosemere')!.recipe, ownWays: 1 }, seed), seed, true).plan;
+function heistIn(seed: number, wish: RecipeRequest): Heist | undefined {
+  const made = planFor(settle({ ...castleNamed('goosemere')!.recipe, ownWays: 1, ...wish }, seed), seed, true).plan;
   if (!made.walledUp) return undefined;
   const dressed = dressCastle(made);
   const graph = buildNavGraph(dressed.storeys);
@@ -38,11 +39,11 @@ function heistIn(seed: number): Heist | undefined {
   return hers < 0 ? undefined : { made, dressed, graph, level, plan, hers };
 }
 /** The first heist that is so, of seeds 1 to 40: a hook to each castle, which has a hook's own time. */
-function firstHeist(is: (heist: Heist) => boolean, done: (heist: Heist) => void) {
+function firstHeist(is: (heist: Heist) => boolean, done: (heist: Heist) => void, wish: RecipeRequest = {}) {
   let found: Heist | undefined;
   for (let seed = 1; seed <= 40; seed++) beforeAll(() => {
     if (found) return;
-    const heist = heistIn(seed);
+    const heist = heistIn(seed, wish);
     if (heist && is(heist)) done(found = heist);
   });
 }
@@ -104,7 +105,8 @@ describe('a doorway that is walled up', () => {
 describe('whoever comes through after her', () => {
   const next = ({ plan: { beats }, graph: { walled }, hers: by }: Heist) => beats.findIndex(({ who, kind, route }, i) => i > by && who !== 'dachshund' && kind !== 'out' && route.path.includes(walled!));
   let heist: Heist;
-  firstHeist((one) => next(one) >= 0, (one) => { heist = one; });
+  // Where walks are short each keeps by the last, and hardly anybody has to come by there.
+  firstHeist((one) => next(one) >= 0, (one) => { heist = one; }, { shortWalks: 0 });
   it('is told on the plan that it is her doing, and there that she has been', () => {
     const need = next(heist);
     const { beats, doors = [] } = heist.plan;

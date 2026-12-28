@@ -259,7 +259,7 @@ export function startEvade(watch: Watch, level: Level, onCaught: OnCaught = byTh
     const { prize } = watch;
     const [dx, dz] = [player.x - exit.x, player.z - exit.z];
     if (prize ? isLevel && Math.hypot(player.x - prize.x, player.z - prize.z) <= prize.reach : isLevel && dx * watch.out.x + dz * watch.out.z > THROUGH && Math.hypot(dx, dz) < BESIDE) end(false);
-    else if (!isLevel || watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash)) end(true);
+    else if (watch.places.every((one) => Math.hypot(one.x - player.x, one.z - player.z) > EVADE.leash || Math.abs(one.y - player.y) >= metres(1.2))) end(true);
   }
 
   return {

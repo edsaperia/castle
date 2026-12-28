@@ -153,6 +153,6 @@ Those with nothing high in them are kept at half the sampling rate or less (`rat
 It was made by an agent that cannot hear. What is measured is that each sound is as loud as it is meant to be, comes when it should and from the right side, and that floors differ (a rug is dull, grass is bright).
 
 - `test/worldSounds.test.ts`, `test/underfoot.test.ts`, `test/climbSounds.test.ts`, `test/shotSounds.test.ts`, `test/guardSounds.test.ts` and `test/waters.test.ts`.
-- `node test/browser/sounds.ts [folder for pictures]` walks in the real castle and measures what goes to the speaker. CI does not run it.
+- `node test/browser/sounds.ts [folder for pictures]` walks in the real castle and measures what goes to the speaker.
 - `node test/browser/weather.ts` does the same for a storm by a river and for the guards, and prints what was made, how long it took and what it holds. CI does not run it.
 - `node test/music/sounds.ts <folder>` makes a file of every sound, one after another.

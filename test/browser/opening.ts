@@ -2,7 +2,7 @@
 //   node test/browser/opening.ts
 // Nothing sounds before a tap; then the band in its corner, with the fire; the candle stops the band dead and not the
 // fire; the flight is larger, and its last hit falls when it was asked to; a flight cut short goes straight to the hit;
-// and leaving is quiet. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and leaving is quiet. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

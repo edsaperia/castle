@@ -421,7 +421,14 @@ const opening = createOpening({
   another: () => void build(anySeed()),
   choose: () => chooser.open(wanted),
   controls: () => openPanel(true),
-  draw: (from) => view?.draw(from, 0),
+  draw(from, seconds = 0, face) {
+    view?.hold(HEIST_LIGHT);
+    // Whoever is locked up is there, at their bars.
+    if (castle && heistPlay.plan) drawOthers(seconds, false);
+    keyLight.shine(face ?? from, face ? KEY.bars : 0);
+    view?.draw(from, seconds);
+  },
+  isFurnished: () => castle !== undefined && canvas.dataset.furnished === String(castle.plan.seed) && stage.name === 'done',
   home: () => scenes.stop(),
   addFigure: (object, material) => view?.addFigure(object, material),
   place(player) {
@@ -437,6 +444,7 @@ const opening = createOpening({
   music: heistMusic.opening,
   table: () => table,
   heist: heistPlay,
+  get isSpeaking() { return narrator.voice.isSpeaking; },
   tell(line) {
     toldAtHome = line && opening.stage === 'home' ? performance.now() : undefined;
     narrator.tell(line && aloud(line));
@@ -490,7 +498,7 @@ function startWalk(start = castle?.start) {
   clatter.meet(walk);
   motion = createMotion(start.yaw, () => fox.animal.habits);
   follow = createFollowCamera(castle.level);
-  rideShot = createRideShot(castle.level, carriersIn(castle.dressed));
+  rideShot = createRideShot(castle.level, carriersIn(castle.dressed), () => heistPlay.onLanding);
 }
 
 /** Makes a castle on the other threads, and shows its blueprint until it is ready. */

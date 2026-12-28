@@ -1,7 +1,7 @@
 // Mouse through her own door in a heist, on `vite preview` of the build, at the size of a phone:
 //   node test/browser/mouseDoor.ts [seed, or 8] [folder for pictures, or -]
 // `?heist&try=mousedoor` begins just before it: she walks up, goes in, holds the button to lift the bar, and the big door
-// stands open for whoever comes next, whose scene follows. CI does not run it.
+// stands open for whoever comes next, whose scene follows. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
