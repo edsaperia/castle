@@ -20,6 +20,7 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 |---|---|---|---|
 | `seated` | on a stool, head on the table | his own movement | sits up |
 | `lying` | flat on their back | turns to and fro | gets up beside themselves, and drops off again |
+| `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
 A run is heard from 9 m and a walk from 3.5 m; creeping never. A crash near by counts too (`heist-noise`). They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. 

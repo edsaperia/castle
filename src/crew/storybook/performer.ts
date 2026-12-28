@@ -70,6 +70,8 @@ export interface Temper {
   readonly looks: Feeling;
   /** In a long fall: fear, unless it can fly. */
   readonly falls?: Feeling;
+  /** How far its eyes go to its left, from 0 to 1, where they are that way as it stands: 1. */
+  readonly eyesLeft?: number;
   /** How quickly a jump and a landing take over from what it was doing, a share a second: 16, unless there are wings to unfold. */
   readonly leaps?: number;
   /** How quickly it swings up to a ceiling, likewise: 3.4, unless there is a lot of it to bring. */
@@ -80,10 +82,10 @@ export interface Temper {
   /** It hurries, hides and falls on all fours, so that what it carries is then in its mouth, and it gets up on two to aim or to throw. */
   readonly isOnFours?: boolean;
 }
-export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8] };
+export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8], eyesLeft: 0.1 };
 export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 10 };
-export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5] };
-export const WEARY: Temper = { creeps: 'alert', aims: 'alert', threw: 'sly', looks: 'alert', turns: 3, rests: [6, 11], isOnFours: true, swingsUp: 2.3 };
+export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5], eyesLeft: 0.1 };
+export const WEARY: Temper = { creeps: 'alert', aims: 'alert', threw: 'sly', looks: 'alert', turns: 3, rests: [6, 11], isOnFours: true, swingsUp: 2.3, eyesLeft: 0.1 };
 
 export interface Performer {
   advance(cue: Cue): void;
@@ -107,7 +109,7 @@ const BLINKS = [1.8, 5.2] as const;
 /** Metres over the feet of the things that `take` and `take high` are made for. */
 const [LOW_TABLE, HIGH_TABLE] = [0.6, 0.9];
 /** Metres between the two that `hug high` and `hug low` are made for. */
-const MOST_BESIDE = 0.48;
+const MOST_BESIDE = 0.54;
 /** Metres over the feet of the helmets that `bonk` and `bonk high` are made for. */
 const [LOW_HELMET, HIGH_HELMET] = [1.2, 1.75];
 /** What it does on its wings, which each comes slowly over the last. */
@@ -484,7 +486,7 @@ export function createPerformer(clips: Repertoire, seed = 1, temper: Temper = VA
       ? [clamp(cue.lookLeft, -NECK, NECK) * HEAD_FOLLOWS, clamp(cue.lookUp, -NOD, NOD) * 0.6]
       : [clamp(cue.turning * 0.10, -0.45, 0.45), 0];
     [headLeft, headUp] = [toward(headLeft, aim > 0.5 ? 0 : wantLeft, temper.turns), toward(headUp, aim > 0.5 ? 0 : wantUp, temper.turns)];
-    eyesLeft = toward(eyesLeft, clamp((wantLeft - headLeft) * 2.2 + (looksAbout ? glance.left : glance.left * 0.3), -1, 1), 26);
+    eyesLeft = toward(eyesLeft, clamp((wantLeft - headLeft) * 2.2 + (looksAbout ? glance.left : glance.left * 0.3), -1, temper.eyesLeft ?? 1), 26);
     eyesUp = toward(eyesUp, clamp((wantUp - headUp) * 2 + (looksAbout ? glance.up : 0), -1, 1), 26);
     made = compose();
   }

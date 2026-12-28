@@ -1,11 +1,6 @@
 // The one way out for a page's sound: the browser's mixer, opened by the first tap, for the music and every other sound.
 // An iPhone lets nothing out before a tap, and takes it back for a call or an alarm; so every later tap wakes it again.
 
-export interface SpeakerOptions {
-  /** With an iPhone's silent switch on: `play` all the same, as a music page should, or keep `quiet`, as a game should. */
-  readonly onSilent?: 'play' | 'quiet';
-}
-
 export interface Speaker {
   /** Lets sound out from now on. Call it from a tap. */
   wake(): void;
@@ -15,7 +10,7 @@ export interface Speaker {
   onOpen(act: (context: AudioContext) => void): void;
 }
 
-export function createSpeaker({ onSilent = 'play' }: SpeakerOptions = {}): Speaker {
+export function createSpeaker(): Speaker {
   let context: AudioContext | undefined;
   const waiting: ((context: AudioContext) => void)[] = [];
   return {
@@ -29,9 +24,9 @@ export function createSpeaker({ onSilent = 'play' }: SpeakerOptions = {}): Speak
         if (!document.hidden) void context.resume();
         return;
       }
-      // How an iPhone treats it: `playback` is heard with the silent switch on, and `ambient` is not.
+      // `playback` is heard on an iPhone in silent mode too, where `ambient` is not: the heist is told by a voice (Ed, 2026-12-28).
       const session = (navigator as { audioSession?: { type: string } }).audioSession;
-      if (session) session.type = onSilent === 'play' ? 'playback' : 'ambient';
+      if (session) session.type = 'playback';
       const audio = context = new AudioContext({ latencyHint: 'playback' });
       void audio.resume();
       // All sound stops with the page, and goes on from where it was.

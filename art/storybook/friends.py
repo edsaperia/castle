@@ -12,8 +12,8 @@ from crewkit import A, euler, lerp
 
 BARS, APART = .40, .1286          # the bars' middle, before it, and one from the next (src/props/dungeon.ts); it stands before a gap
 HUGGED = 1.00                     # from its place to the other's
-SHORTEST, TALLEST = .62, 1.  # shoulders, in metres, that nobody's are under and over
-MOST = .48                        # how much taller one of them is than another at most, at the shoulder
+SHORTEST, TALLEST = .67, 1.  # shoulders, in metres, that nobody's are under and over
+MOST = .54                        # how much taller one of them is than another at most, at the shoulder
 STRIKES = (1.2, 1.75)             # how high the helmets are that `bonk` and `bonk high` come down on, and how far before it:
 STRUCK_AT = 1.00
 LONG = .24                        # from its paws to the end that does it

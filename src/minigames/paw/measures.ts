@@ -34,6 +34,8 @@ export const WHISKER = { within: 0.5, gives: 1, slow: 0.35, lasts: 0.5 } as cons
 /** After each stirring the ring is so much wider. */
 export const HELPS = { by: 1.14, most: 1.5 } as const;
 export const LINGERS = 1.5;
+/** The crown stays longer in the picture: just as it is free the cousin stirs, for `STIRS`, and Fox keeps still; then it is held up in the light. */
+export const CROWN_LINGERS = 4.4;
 
 export interface PawRound {
   /** The dips on the way where the ring can be left, besides the one it begins on. */

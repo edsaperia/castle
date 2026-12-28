@@ -1,5 +1,6 @@
 // The guards at work on the page, for their drawing to find: the page sets them going (play.ts) and the castle's drawing
 // of them (the `guards` feature's view) reads them, each knowing nothing else of the other.
+import type { SleeperSays } from '../heist/lightSleeper';
 import type { Gaoler } from './gaoler';
 import type { GuardBody } from './guards';
 
@@ -43,7 +44,7 @@ export const isWheelLeft = (dressed: object): boolean => leftIn === dressed;
 /** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
 /** A drawn curtain of a sleeper's room: its two ends at the wall in the drawing's x and z, the height of the floor, and for how much longer it swings, in seconds. */
 export interface DrawnCurtain { readonly from: { readonly x: number; readonly z: number }; readonly to: { readonly x: number; readonly z: number }; readonly floor: number; swings: number }
-export interface AsleepIn { readonly room: string; readonly own: Gaoler; readonly curtains?: readonly DrawnCurtain[] }
+export interface AsleepIn { readonly room: string; readonly own: Gaoler; readonly curtains?: readonly DrawnCurtain[]; /** What Fox says of them, where that is not what he says of a gaoler. */ readonly says?: SleeperSays }
 let others: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;
 export const setAsleep = (dressed: object, asleep: readonly AsleepIn[] | undefined): void => {
   if (asleep) others = { dressed, asleep };

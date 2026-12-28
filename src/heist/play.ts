@@ -35,6 +35,7 @@ import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
 import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
+import { withSomething } from './fuller';
 import { isInReach } from './inReach';
 import { SLEEPS_IN, createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
@@ -81,7 +82,7 @@ import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import type { Gaoler } from '../guards/gaoler';
 import { asleepIn, gaolerOf } from '../guards/live';
-import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper } from './lightSleeper';
+import { createLightSleeper, SLEEPER, SLEEPER_SAYS, stirCurtains, type LightSleeper, type SleeperSays } from './lightSleeper';
 import { createScramble } from './blown';
 import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
@@ -207,7 +208,7 @@ export interface HeistPlay {
   readonly isBlown: boolean;
   /** Seconds left of the scramble out of a plan that is blown, while there is one; and whether the castle's bell is struck now. */
   readonly scramble: number | undefined;
-  readonly tolls: boolean;
+  readonly tolls: number;
   /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
   readonly story: { ending: string; headline: string; carried: readonly ThingKind[]; deeds: readonly string[]; left: number; /** Whether whoever was locked up here is out. Undefined where nobody was. */ freed?: boolean; /** Nobody got home: it was only thought of, and not tried. */ isBlown?: boolean } | undefined;
   /** Once it is over, for the escapes: which end it was, and how each of the crew got out, from where, with what. */
@@ -321,7 +322,7 @@ export interface HeistNow {
   cameFrom: { who: CrewName; at: Spot } | undefined;
   isWarned: boolean;
   isCurtainTold: boolean;
-  tolls: boolean;
+  tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
   isNobodyNear: boolean;
@@ -473,7 +474,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.isWarned = false;
   heist.isCurtainTold = false;
   const scramble = createScramble();
-  heist.tolls = false;
+  heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;
   heist.rescue = undefined;
@@ -546,7 +547,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.hasSeenPrize, heist.cameFrom, heist.isWarned, heist.isCurtainTold] = [false, undefined, false, false];
     sleepers.clear();
     scramble.stop();
-    heist.tolls = false;
+    heist.tolls = 0;
     forgetCapture();
     [heist.seekingRide, heist.filmingRide] = [undefined, undefined];
     heist.clock = startClock();
@@ -657,20 +658,20 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!heist.playing || !heist.castle) return;
     const { dressed, dungeon } = heist.castle;
     const gaoler = dungeon && gaolerOf(dressed);
-    for (const { room: theirs, own, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
+    for (const { room: theirs, own, curtains, says } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, curtains: undefined, says: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
       if (curtains) {
         const { light, isBrushed } = stirCurtains(curtains, player, seconds);
         if (light > 0) own.hears(light);
         if (isBrushed && !heist.isCurtainTold) speak(heist.playing, SLEEPER_SAYS.curtain, true);
         heist.isCurtainTold ||= isBrushed;
       }
-      pastOne(own, theirs, player, room, seconds);
+      pastOne(own, theirs, player, room, seconds, says);
     }
   }
-  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number) {
+  function pastOne(asleep: Gaoler, theirs: string, player: Player, room: string | undefined, seconds: number, says: SleeperSays = SLEEPER_SAYS) {
     if (!heist.isWarned && room === theirs) {
       heist.isWarned = true;
-      speak(heist.playing!, SLEEPER_SAYS.near);
+      speak(heist.playing!, says.near);
     }
     const { x, y, z } = asleep.body;
     const isClear = () => {
@@ -681,7 +682,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!sleepers.has(asleep)) sleepers.set(asleep, createLightSleeper());
     const tells = sleepers.get(asleep)!.tick(seconds, asleep, player, isClear);
     if (!tells) return;
-    speak(heist.playing!, SLEEPER_SAYS[tells], true);
+    speak(heist.playing!, says[tells], true);
     if (tells !== 'sees') return;
     heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + SLEEPER.costs };
     // Once the plan is blown there is no countdown to take it off.
@@ -1653,7 +1654,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     advance(seconds, player, before, looksAside = 0) {
       heist.seen = player;
       heist.looksAside = looksAside;
-      heist.tolls = false;
+      heist.tolls = 0;
       heist.lineLeft = Math.max(0, heist.lineLeft - seconds);
       heist.toSay = before ? { words: before, step: before } : undefined;
       const now = performance.now();
@@ -1684,6 +1685,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed), wayInWindow(heist.flight, heist.castle.dressed), heist.castle), heist.flight, heist.castle.dressed, heist.graph);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (heist.made) heist.made = withRopeKept(heist.made, withLift(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
+          // Something to take in a scene that is left short and empty (fuller.ts).
+          if (heist.made) heist.made = withRopeKept(heist.made, withSomething(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.level), heist.flight, heist.castle.dressed, heist.graph);
           // A set over a floor in the last round of a larger castle (sets.ts).
           if (heist.made) heist.made = withSet(heist.made, heist.castle.dressed, heist.graph);
           heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });

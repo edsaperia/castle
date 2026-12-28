@@ -15,20 +15,17 @@ export interface Table {
   readonly outfit: Outfit;
 }
 
-export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 2 };
+export const ANY_TABLE: Table = { at: 'corner', crew: SITTERS, outfit: 3 };
 
-/**
- * One that is not here has the corner, in what they have always worn. From the third castle they wear that too, until the leather
- * is made (Ed, 2026-12-27: "start as rags and end as fine leather armour"): outfits 3 to 5 are still the finery.
- */
+/** One that is not here has the corner, in their leathers. */
 const NEAR: Readonly<Record<string, Pick<Table, 'at' | 'outfit'>>> = {
   mousehold: { at: 'barn', outfit: 1 },
   'belfry-crag': { at: 'corner', outfit: 2 },
-  houndsmoor: { at: 'shepherds', outfit: 2 },
-  goosemere: { at: 'harbour', outfit: 2 },
-  bearbridge: { at: 'inn', outfit: 2 },
-  owlscar: { at: 'lodge', outfit: 2 },
-  foxhall: { at: 'hotel', outfit: 2 },
+  houndsmoor: { at: 'shepherds', outfit: 3 },
+  goosemere: { at: 'harbour', outfit: 3 },
+  bearbridge: { at: 'inn', outfit: 4 },
+  owlscar: { at: 'lodge', outfit: 4 },
+  foxhall: { at: 'hotel', outfit: 5 },
 };
 
 /** The table for the campaign's castle of that id, or the one for any other. */

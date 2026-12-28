@@ -45,6 +45,8 @@ export const HOW_ASLEEP = {
   lying: { asleep: 'asleep', stirs: 'asleep', wakes: 'get up', nods: 'fall', sways: 0.12 },
   /** The bats, upside down from a bar. */
   hanging: { asleep: 'asleep hanging', stirs: 'asleep hanging', wakes: 'habit', nods: 'asleep hanging', sways: 0.35 },
+  /** A goose on a cushion, her head back under her wing. She has no movements of these names: they are for her voice (docs/SOUNDS.md), and she is drawn by herself. */
+  curled: { asleep: 'seated asleep', stirs: 'stirs', wakes: 'snorts', nods: 'nods off', sways: 0.1 },
 } as const satisfies Record<string, HowAsleep>;
 
 /** He stirs at half of what wakes him. */

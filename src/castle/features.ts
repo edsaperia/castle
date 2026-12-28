@@ -26,6 +26,7 @@ import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
 import { globes } from './features/globes';
+import { geese } from './features/geese';
 import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
@@ -87,6 +88,7 @@ export const FEATURES: readonly AnyFeature[] = [
   strongroom,
   greatDoors,
   gaoler,
+  geese,
   garden,
   cloths,
   mouldings,

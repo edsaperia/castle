@@ -105,9 +105,10 @@ describe('the mill of Bearbridge', () => {
     const run = startMachine(castle.machines[0]);
     const ears = createMachineEars([run]);
     const heardIn = (seconds: number) => Array.from({ length: seconds * 20 }, () => { run.tick(0.05); return ears(); }).flat();
-    // The wheel's splash, and not a fountain in the garden, which a castle can have as well.
+    // The wheel's splash, and not a fountain in the garden, which a castle can have as well, nor the water of its cellar as that runs off.
     const { waters: { fountain }, stones } = toHear({ ...castle, dressed: castle, onLand: {}, waters: { river: [], still: [], sea: [] } } as never, { hour: 12, season: 'summer', weather: 'clear' }, [run]);
-    const splash = fountain.find(({ loud }) => loud)!;
+    const wheel = castle.machines[0].parts.find(({ kind }) => kind === 'water wheel')!;
+    const splash = fountain.find(({ x, z, loud }) => loud && x === wheel.at.x && z === wheel.at.z)!;
     const loud = () => [splash.loud!(), stones![0].loud!()];
     expect(loud()).toEqual([1, 1]);
     // In 20 s the stones go round 5.9 times, and the wheel 2.2.

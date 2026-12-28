@@ -31,7 +31,7 @@ export const ASLEEP = {
 } as const;
 
 /** Where one hangs: the place on the floor under the middle of its bar, facing the way they do, in plan coordinates and a height. */
-export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a bed or a floor, or on a stool at a table. */ readonly how: keyof typeof HOW_ASLEEP }
+export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a bed or a floor, on a stool at a table, or a goose with her head under her wing. */ readonly how: keyof typeof HOW_ASLEEP }
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
@@ -76,7 +76,7 @@ function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room
   return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(best.y - bed.at[1], best.x - bed.at[0]), how: 'hanging' };
 }
 const reachOf = ({ block }: Furnishing) => (block ? Math.hypot(block.width / 2, (block.to - block.from) / 2) : 0);
-function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
+export function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
   const [dx, dy] = [bx - ax, by - ay];
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
   return Math.hypot(ax + dx * t - x, ay + dy * t - y);

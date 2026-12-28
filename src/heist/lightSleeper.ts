@@ -98,6 +98,7 @@ export function createLightSleeper(): LightSleeper {
 }
 
 /** What is said of him: once as they come to him, and as he stirs, wakes and sees. */
+export type SleeperSays = Readonly<Record<SleeperTells | 'near', string>>;
 export const SLEEPER_SAYS = {
   near: 'This one sleeps lightly. So nobody runs.',
   curtain: 'Mind the curtains. It is the day that wakes this one.',
@@ -105,3 +106,10 @@ export const SLEEPER_SAYS = {
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
 } as const;
+/** And of the goose who stayed when the rest went out on the lake. */
+export const GOOSE_SAYS = {
+  near: 'One of them didn’t go. She sleeps lightly, so nobody runs.',
+  stirs: 'She stirs. We go softly.',
+  wakes: 'She’s awake! And she’s a goose.',
+  sees: 'She has seen us. A dream, she decides. It took a while.',
+} as const satisfies SleeperSays;
