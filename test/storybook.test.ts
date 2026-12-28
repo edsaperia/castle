@@ -13,6 +13,7 @@ import type { Outfit } from '../src/crew/storybook/outfits';
 import { BARS_AHEAD, BONKS_FROM, HUG_APART, SCRUFF_AT, SHOULDERS, tallerBy } from '../src/crew/storybook/together';
 import { modelSource } from '../src/crew/storybook/source';
 import { placePlayer, type Player } from '../src/player/movement';
+import { expectWithin } from './helpers/pace';
 
 // In grid units, 2 m each, but where metres are said. The body is a cylinder 0.125 across its middle and 0.875 tall. The
 // wall it climbs is 0.125 before its middle; the ceiling it hangs from is 0.925 over its feet.
@@ -763,23 +764,21 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
   });
 
   describe('each picture', () => {
-    it('is moved, blended and posed in well under a millisecond on this machine [timed]', () => {
+    it('is moved, blended and posed in well under a millisecond [timed]', () => {
       const motion = createMotion(0, fox.habits);
       const pictures = 3000;
       // It walks, runs, stands and creeps in turn, on foot, where most of its time is spent.
       const paces = [0.7, 1.75, 0, 0.45];
       let z = 0;
-      const began = performance.now();
-      for (let i = 0; i < pictures; i++) {
-        const pace = paces[Math.floor(i / 50) % 4];
-        z -= pace * TICK;
-        motion.advance(at(0, 0, z, { vz: -pace, crouching: pace === 0.45 }), TICK);
-        posed(motion.pose(), 0, 0, z);
-      }
-      const each = (performance.now() - began) / pictures;
-      console.log(`the storybook ${who}: ${(each * 1000).toFixed(0)} µs a picture`);
-      // As for the camera and the plain fox (followCameraSpeed.test.ts): a phone is perhaps five times slower than this machine.
-      expect(each).toBeLessThan(0.5);
+      // As for the camera and the plain fox (followCameraSpeed.test.ts): a phone is perhaps five times slower than the usual machine.
+      expectWithin(`the storybook ${who}, a picture`, 0.5, () => {
+        for (let i = 0; i < pictures; i++) {
+          const pace = paces[Math.floor(i / 50) % 4];
+          z -= pace * TICK;
+          motion.advance(at(0, 0, z, { vz: -pace, crouching: pace === 0.45 }), TICK);
+          posed(motion.pose(), 0, 0, z);
+        }
+      }, pictures);
     });
   });
 });

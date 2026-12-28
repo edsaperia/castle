@@ -370,6 +370,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   const ways = waysNow();
   // The room that they come through is one thing more on their way, and so may be a corridor to it.
   const isThrough = ({ from, to }: CriticalWay) => places.some(({ by }) => by.some((use) => 'from' in use && use.from === from && use.to === to));
+  // In the best bedchamber it is the casket in one heist and the bracelet in the next.
+  if (seed % 2) for (const stop of stops) if (stop.thing === THINGS['best bedchamber']) stop.thing = 'Jewelled bracelet';
   return { stops, ways: ways.map((way) => (isThrough(way) ? { ...way, mostRooms: way.mostRooms + 2 } : way)), dungeon: true, ...(places.length ? { places } : {}), ...(frees ? { frees } : {}) };
 }
 
@@ -480,6 +482,13 @@ function withLookout(ask: HeistAsk): HeistAsk {
   return seen ? { ...ask, places: ask.places!.map((one) => (one === seen ? { ...one, overlookedBy: 'fox' } : one)) } : ask;
 }
 
+/** The same ask, with Fox's ways after Bat's first scene to lead over a high bridge, which Bat is to pull a rope over (`withRopeWalk`, games/balance.ts). */
+export function withHighBridge(ask: HeistAsk): HeistAsk {
+  const first = ask.stops.findIndex(({ who, wayIn }) => who === 'bat' && !wayIn);
+  const later = new Set(first < 0 ? [] : ask.stops.slice(first + 1).flatMap(({ id, who, playedBy }) => (who === 'fox' && !playedBy ? [id] : [])));
+  return later.size ? { ...ask, ways: ask.ways.map((way) => (later.has(way.to) ? { ...way, hasBridge: true as const } : way)) } : ask;
+}
+
 /**
  * The recipe of a castle for the heist of a seed: the same castle that was asked for, but built round the heist. A castle
  * that is the same all round its middle has no path for one of the crew alone, so its symmetry holds for its outline only.
@@ -501,5 +510,6 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
   });
   const seen = recipe.overlooks ? withLookout(ask) : ask;
-  return { ...made, criticalRoute: recipe.ownWays ? withOwnWays(seen, hasWater ? 'cloister' : undefined) : seen };
+  const own = recipe.ownWays ? withOwnWays(seen, hasWater ? 'cloister' : undefined) : seen;
+  return { ...made, criticalRoute: recipe.highBridges ? withHighBridge(own) : own };
 }

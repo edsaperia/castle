@@ -35,6 +35,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'hudRoom - 3/3', minutes: 2.5 },
   { run: 'iphone - heist', minutes: 2 },
   { run: 'minigames -', minutes: 8 },
+  { run: 'lootFilm -', minutes: 3 },
   { run: 'mouse -', minutes: 2.5 },
   { run: 'menuPause', minutes: 2.5 },
   // Castles 1 and 9 have no such door any more.

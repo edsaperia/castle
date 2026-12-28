@@ -4,7 +4,8 @@
 //   curl -sG localhost:<port>/play --data-urlencode "left=100,300>100,240" --data-urlencode "right=tap 700,300" -d for=1.5
 //     `left` is a thumb put down at a place and slid to another, and held for the whole turn, `for` seconds (0.1 to 5)
 //     `right` is what another does meanwhile, one after another: `tap x,y`, `hold x,y 0.8`, `drag x,y>x,y 0.5`, `wait 0.3`; with ; between
-//     either can be left out: `for=2` alone waits. `pictures=6` gives more on the way than the usual 2, for something quick
+//     either can be left out: `for=2` alone waits. `keep=1` lifts nothing at the turn's end: held at the same place in the next, it is one press
+//     `pictures=6` gives more on the way than the usual 2, for something quick
 // It answers with the path of a picture of the screen as it is after, one of what came between, and every word that was on
 // the screen meanwhile. The log (log.json in the folder) has besides where the player was, and the heist's clock.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -110,7 +111,8 @@ async function play(own: URLSearchParams): Promise<string> {
     if ((i + 1) % Math.max(1, Math.floor(steps / pictures)) === 0 && i < steps - 1) { const path = join(folder, `${name}-${seen.length + 1}.jpg`); await page.screenshot({ path, type: 'jpeg', quality: 70 }); seen.push(path); }
     if (i % 3 === 0 || i === steps - 1) { const now = await words(); if (now !== read.at(-1)) read.push(now); }
   }
-  await fingers([]);
+  // Kept, they are still down as the next turn begins, for what is held longer than one.
+  if (!own.has('keep')) await fingers([]);
   await page.clock.runFor(50);
   played += seconds;
   const path = join(folder, `${name}.jpg`);

@@ -3,6 +3,7 @@ import { DEFAULT_RECIPE, type CastleRecipe, type Symmetry } from '../src/recipe/
 import { createTopology } from '../src/topology/createTopology';
 import type { Topology } from '../src/topology/topology';
 import { countSeparatePaths, reachable, type Edges } from './helpers/separatePaths';
+import { expectTime, slownessNow } from './helpers/pace';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -260,15 +261,16 @@ describe('small topologies written out by hand', () => {
 });
 
 describe('the largest castle', () => {
-  it.each(['none', 'mirror'] satisfies Symmetry[])('takes less than 20 ms to make, with symmetry %s [timed]', (symmetry) => {
+  it.each(['none', 'mirror'] satisfies Symmetry[])('takes less than 2 ms to make, with symmetry %s [timed]', (symmetry) => {
     const recipe: CastleRecipe = { ...DEFAULT_RECIPE, floors: 12, otherDestinationRooms: 24, pathsToTopRoom: 8, symmetry };
+    const before = slownessNow();
     const times = range(1, 101).map((seed) => {
       const start = performance.now();
       createTopology(recipe, seed);
       return performance.now() - start;
     });
     // The middle one of 101, so that a pause of the machine's own does not count.
-    expect(times.sort((a, b) => a - b)[50]).toBeLessThan(20);
+    expectTime('a topology', 2, times.sort((a, b) => a - b)[50], (before + slownessNow()) / 2);
   });
 });
 
