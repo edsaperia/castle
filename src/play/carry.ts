@@ -25,7 +25,7 @@ export const THING_SIZES: Record<ThingKind, { height: number; radius: number }> 
   Astrolabe: { height: metres(0.24), radius: metres(0.09) },
   'Scent bottle': { height: metres(0.14), radius: metres(0.045) },
   'Jewel casket': { height: metres(0.13), radius: metres(0.12) },
-  'Jewelled bracelet': { height: metres(0.055), radius: metres(0.045) },
+  'Jewelled bracelet': { height: metres(0.07), radius: metres(0.058) },
   // As the castle draws it on its stand (src/castle/crown.ts).
   Crown: { height: 0.22, radius: 0.11 },
 };

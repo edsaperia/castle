@@ -14,6 +14,9 @@ const GOES = 0.7;
 /** How far the halo reaches from a thing's middle, in grid units: so much for any, and so many times its own size besides. The crown's is the largest. */
 const REACH = { any: 0.13, own: 1.35, crown: 1.7 } as const;
 
+/** The crown's light on its stand goes no further than that does (`STAND` in crown.ts). */
+const ON_STAND = 0.2;
+
 /** How far the glow of a kind of thing reaches. */
 export function reachOf(kind: ThingKind): number {
   const { height, radius } = THING_SIZES[kind];
@@ -32,15 +35,15 @@ export function createLootGlow(): LootGlow {
   // The halo, and the pool of its light that lies flat.
   square.setAttribute('position', new THREE.Float32BufferAttribute([0, 1].flatMap((flat) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, flat])), 3)).setIndex([4, 5, 6, 4, 6, 7, 0, 1, 2, 0, 2, 3]);
   const place = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
-  /** How high its middle is over its foot, how far it has gone, and which breath is its own. */
-  const own = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
+  /** How high its middle is over its foot, how far it has gone, which breath is its own, and how far its light on what it stands on goes. */
+  const own = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   square.setAttribute('place', place).setAttribute('own', own);
   square.instanceCount = 0;
   const material = new THREE.ShaderMaterial({
     uniforms: { seconds: { value: 0 } },
     vertexShader: `
       attribute vec4 place;
-      attribute vec3 own;
+      attribute vec4 own;
       uniform float seconds;
       varying vec2 spot;
       varying float isFlat;
@@ -56,10 +59,12 @@ export function createLootGlow(): LootGlow {
         // A glint now and then, and always where it is far off.
         vec4 middle = viewMatrix * vec4(place.xyz + vec3(0.0, own.x, 0.0), 1.0);
         float far = -middle.z;
+        // Close to, the thing itself is what one is to see.
+        bright *= mix(0.42, 1.0, smoothstep(0.8, 3.5, far));
         glints = max(pow(0.5 + 0.5 * sin(seconds * 0.9 + phase), 18.0), smoothstep(7.0, 16.0, far) * 0.8);
         vec4 seen;
         if (isFlat > 0.5) {
-          seen = viewMatrix * vec4(place.xyz + vec3(position.x * wide * 1.5, 0.012, -position.y * wide * 1.5), 1.0);
+          seen = viewMatrix * vec4(place.xyz + vec3(position.x * own.w, 0.012, -position.y * own.w), 1.0);
         } else {
           seen = middle;
           seen.xy += position.xy * max(wide, 0.02 * far);
@@ -77,12 +82,13 @@ export function createLootGlow(): LootGlow {
         float round = length(spot);
         if (round >= 1.0) discard;
         float edge = 1.0 - round;
-        float halo = isFlat > 0.5 ? 0.62 * edge * edge : 0.5 * edge * edge + 0.3 * smoothstep(0.62, 0.3, round) * smoothstep(0.0, 0.3, round);
+        // Round the thing, and thin before it.
+        float halo = isFlat > 0.5 ? 0.7 * edge * edge : 0.95 * edge * edge * (0.3 + 0.7 * smoothstep(0.08, 0.42, round));
         // Four fine rays.
         vec2 ray = abs(spot);
         float star = isFlat > 0.5 ? 0.0 : (0.02 / (ray.x + 0.02) * max(0.0, 1.0 - ray.y * 1.15) + 0.02 / (ray.y + 0.02) * max(0.0, 1.0 - ray.x * 1.15)) * edge;
         float much = bright * (halo + 0.65 * glints * star);
-        vec3 gold = mix(vec3(1.0, 0.56, 0.1), vec3(1.0, 0.86, 0.45), clamp(much * 1.2, 0.0, 1.0));
+        vec3 gold = mix(vec3(1.0, 0.5, 0.06), vec3(1.0, 0.74, 0.26), clamp(much * 1.1, 0.0, 1.0));
         // It adds its light, and on pale stone, which has no room for more light, it tints it.
         gl_FragColor = vec4(gold * much * 1.25, much * 0.62);
         #include <colorspace_fragment>
@@ -112,7 +118,7 @@ export function createLootGlow(): LootGlow {
         const gone = isTaken ? (seconds - takenAt.get(at)!) / GOES : 0;
         if (gone >= 1 || count >= MOST || !isSeen(at)) return;
         place.setXYZW(count, at.x, at.y, at.z, reachOf(kind));
-        own.setXYZ(count++, THING_SIZES[kind].height / 2, gone, (i * 0.618034) % 1);
+        own.setXYZW(count++, THING_SIZES[kind].height / 2, gone, (i * 0.618034) % 1, kind === 'Crown' ? ON_STAND : reachOf(kind) * 1.4);
       });
       square.instanceCount = count;
       object.visible = count > 0;
