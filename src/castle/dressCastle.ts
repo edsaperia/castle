@@ -46,7 +46,8 @@ import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { alongWalkways, hasBalustrade } from './walkways';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
-import { stepBefore } from './stairs';
+import { landingOf, stepBefore } from './stairs';
+import { spiralSteps } from '../architecture/stairs';
 import { ASLEEP } from './sleepers';
 import { hasPier, wallsAt, type WallsAt } from './wallEnds';
 import { buildUnderside } from './undersides';
@@ -82,7 +83,7 @@ export interface CastleWindow {
 export interface Peep { room: string; cell: string; side: number; floor: number; width: number; foot: number; top: number; beyond: { room: string; cell: string; side: number } }
 
 /** A niche in a spiral stair's wall, as deep as its half of the wall: its side, the floor, and how wide and high it is, over the ground (#213). */
-export interface Niche { room: string; cell: string; side: number; floor: number; width: number; foot: number; top: number }
+export interface Niche { room: string; /** Which turn of its stair it is on: its room and the floor the turn starts from. */ turn: string; cell: string; side: number; floor: number; width: number; foot: number; top: number }
 
 /** What the castle's own walls and roofs tell of themselves, once they stand. */
 export interface Shell {
@@ -487,7 +488,7 @@ class Dresser {
     const { storeys, plan } = this;
     /** One wall of a turn: where it is, what it can have, and what it has. */
     interface Wall { side: number; floor: number; over: number; window: boolean; peep?: () => void; niche?: () => void; isPeep: boolean; /** Its windows in this turn's floor and the next. */ windows: string }
-    const chosen: { room: string; walls: Wall[] }[] = [];
+    const chosen: { room: string; choose: (choice: number) => Wall[]; patternOf: (walls: readonly Wall[]) => string }[] = [];
     for (const { kind, room, bottom: { floor: from, cell: id } } of plan.stairs) {
       if (kind !== 'spiral') continue;
       const cell = storeys.cells.get(id)!;
@@ -510,24 +511,82 @@ class Dresser {
           walls.push({ side: i, floor, over, window: true, isPeep: false, windows });
           continue;
         }
-        const niche = this.nicheAt(room, cell, floor, i, over);
+        const niche = this.nicheAt(room, cell, floor, i, over, `${room} ${from}`);
         const there = storeys.at(floor, side.beyond);
         const peep = isIndoors(there) && there.kind !== 'stairTower' && there.kind !== 'straightStair' && there.kind !== 'stairwell' && storeys.dropOf(there) === 0 ? this.peepAt(room, cell, floor, i, over, there.id) : undefined;
         if (!niche && !peep) continue;
-        walls.push({ side: i, floor, over, window: false, windows, ...(peep && { peep }), ...(niche && { niche }), isPeep: peep !== undefined && (!niche || this.chance(`peep ${room} ${floor} ${i}`) < PEEPS.share) });
+        walls.push({ side: i, floor, over, window: false, windows, ...(peep && { peep }), ...(niche && { niche }), isPeep: false });
       }
-      chosen.push({ room, walls });
+      // About half the walls have something: every window, and of the rest as few as leave something in sight from every
+      // step, on the wall before it or the next one up (`SEEN`). Of those, an opening where there can be one and the last
+      // was not one, else a niche; and a niche in every turn, for its light.
+      const { centre } = cell;
+      const angleOf = ([x, y]: Point) => Math.atan2(y - centre[1], x - centre[0]);
+      const steps = spiralSteps(cell.cell.outline, centre, landingOf(plan, from, cell)).steps.map(({ outline: [, middle] }) => angleOf(middle));
+      const sense = Math.sign(Math.sin(steps[1] - steps[0])) || 1;
+      /** How far round the turn an angle is from its first step, the way it climbs. */
+      const roundOf = (angle: number) => ((((angle - steps[0]) * sense) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const at = new Map(walls.map((wall) => [wall, roundOf(angleOf(middleOf(cell.sides[wall.side])))]));
+      const last = roundOf(steps.at(-1)!);
+      /** The walls kept, as `choice` has it: each of its bits, from the lowest, a choice of the nearer wall where it can be. */
+      const choose = (choice: number): Wall[] => {
+        const kept = new Set(walls.filter(({ window }) => window));
+        // The first step not yet in sight; each wall is seen from the steps before it, and a little past it.
+        let [open, bit] = [0, 0];
+        const seenTo = (wall: Wall) => at.get(wall)! + SEEN.behind;
+        while (open <= last) {
+          const seeing = walls.filter((wall) => at.get(wall)! - SEEN.ahead <= open && seenTo(wall) > open).sort((a, b) => at.get(b)! - at.get(a)!);
+          const window = seeing.find((wall) => kept.has(wall));
+          const next = window ?? (seeing.length > 1 && (choice >> bit++) & 1 ? seeing[1] : seeing[0]);
+          if (!next) {
+            // Nothing can be seen from here: on to the next step that something can be.
+            const ahead = steps.map(roundOf).filter((one) => one > open).sort((a, b) => a - b)[0];
+            if (ahead === undefined) break;
+            open = ahead;
+            continue;
+          }
+          kept.add(next);
+          open = seenTo(next);
+        }
+        let lastPeep = false;
+        for (const wall of walls) {
+          wall.isPeep = false;
+          if (!kept.has(wall) || wall.window) continue;
+          wall.isPeep = wall.peep !== undefined && (!wall.niche || !lastPeep);
+          lastPeep = wall.isPeep;
+        }
+        if (![...kept].some(({ window, isPeep }) => !window && !isPeep)) {
+          const into = [...kept].find(({ window, niche }) => !window && niche) ?? walls.find((wall) => !kept.has(wall) && wall.niche);
+          if (into) {
+            into.isPeep = false;
+            kept.add(into);
+          }
+        }
+        return walls.filter((wall) => kept.has(wall));
+      };
+      // What its walls have from the landing round, in this turn's floor and the next: as one sees it going up.
+      const patternOf = (kept: readonly Wall[]) => round.map(({ i }) => [from, from + 1].map((one) => {
+        if (this.windowHoles.has(`${one} ${id} ${i}`)) return 'w';
+        const wall = kept.find(({ side, floor }) => side === i && floor === one && !this.windowHoles.has(`${floor} ${id} ${side}`));
+        return wall ? (wall.isPeep ? 'o' : 'n') : '-';
+      }).join('/')).join(' ');
+      chosen.push({ room, choose, patternOf });
     }
     // No two turns alike, so that one knows which stair one is on: where one would be like another, an opening becomes a
-    // niche, or a niche an opening, wall by wall round it, until it is not.
-    const patternOf = (walls: readonly Wall[]) => walls.map(({ side, window, isPeep, windows }) => `${side}${windows}${window ? 'w' : isPeep ? 'o' : 'n'}`).join(' ');
+    // niche, or a niche an opening, wall by wall round it; and if it is like another still, the walls are chosen again,
+    // nearer ones in places, until it is not.
     const seen = new Set<string>();
-    for (const { walls } of chosen) {
-      for (const wall of walls) {
-        if (!seen.has(patternOf(walls))) break;
-        if (wall.window || !wall.peep || !wall.niche) continue;
-        wall.isPeep = !wall.isPeep;
-        if (seen.has(patternOf(walls))) wall.isPeep = !wall.isPeep;
+    for (const { choose, patternOf } of chosen) {
+      let walls = choose(0);
+      for (let choice = 0; choice < CHOICES && seen.has(patternOf(walls)); choice++) {
+        walls = choose(choice);
+        for (const wall of walls) {
+          if (!seen.has(patternOf(walls))) break;
+          if (wall.window || !wall.peep || !wall.niche) continue;
+          wall.isPeep = !wall.isPeep;
+          // Never at the cost of the turn's only niche.
+          if (seen.has(patternOf(walls)) || !walls.some(({ window, isPeep }) => !window && !isPeep)) wall.isPeep = !wall.isPeep;
+        }
       }
       seen.add(patternOf(walls));
       for (const wall of walls) (wall.isPeep ? wall.peep : wall.niche)?.();
@@ -555,14 +614,14 @@ class Dresser {
   }
 
   /** What would make a niche over the step before a wall of a spiral stair, if one can be there: `over` is the step's height over this floor. */
-  private nicheAt(room: string, cell: PlanCell, floor: number, i: number, over: number): (() => void) | undefined {
+  private nicheAt(room: string, cell: PlanCell, floor: number, i: number, over: number, turn: string): (() => void) | undefined {
     const sill = Math.max(NICHES.lowest, Math.min(over + NICHES.over, FLOOR - NICHES.under - NICHES.tall));
     const point = sill + NICHES.tall;
     if (sill < over) return undefined;
     return () => {
       this.nicheHoles.set(`${floor} ${cell.id} ${i}`, { width: NICHES.width, springing: point - (NICHES.width * Math.sqrt(3)) / 2, top: point, sill });
       const base = (floor - 1) * FLOOR;
-      this.niches.push({ room, cell: cell.id, side: i, floor, width: NICHES.width, foot: base + sill, top: base + point });
+      this.niches.push({ room, turn, cell: cell.id, side: i, floor, width: NICHES.width, foot: base + sill, top: base + point });
     };
   }
 
@@ -1101,7 +1160,7 @@ class Dresser {
       if (!sources.has(room)) sources.set(room, []);
       sources.get(room)!.push({ at: middle, inward: [inside[0] - middle[0], inside[1] - middle[1]], area: width * (top - foot) * open });
     };
-    for (const { room, cell, side, foot, top, width, isCurtained } of this.windows) add(room, this.storeys.cells.get(cell)!.sides[side], foot, top, width, isCurtained ? ASLEEP.letsIn : undefined);
+    for (const { room, cell, side, foot, top, width, isCurtained, isClear } of this.windows) add(room, this.storeys.cells.get(cell)!.sides[side], foot, top, width, isCurtained ? ASLEEP.letsIn : isClear ? SPIRAL_WINDOWS.letsIn : undefined);
     for (const { floor, between: [one, other] } of this.plan.openings) {
       for (const [inside, outside] of [[one, other], [other, one]]) {
         const [room, open] = [this.storeys.at(floor, inside), this.storeys.at(floor, outside)];
@@ -1147,10 +1206,16 @@ class Dresser {
 }
 
 /** A spiral stair's openings into the room beside it (#213): on so many of a turn's walls, so far over the step, as tall, no nearer the floor above, and too narrow for anybody (`BODY_RADIUS`). */
-const PEEPS = { share: 0.45, over: 0.55, tall: 0.55, under: 0.12, width: 0.2, lowest: 0.1 } as const;
+const middleOf = ({ from, to }: { from: Point; to: Point }): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+
+/** Each wall of a spiral stair is in sight from the steps up to so far before it round the turn, and so far past it. */
+/** How many ways of choosing a turn's walls are tried, to make it unlike the others. */
+const CHOICES = 32;
+const SEEN = { ahead: (3 * Math.PI) / 8 - 0.02, behind: Math.PI / 8 - 0.01 } as const;
+const PEEPS = { over: 0.55, tall: 0.55, under: 0.12, width: 0.2, lowest: 0.1 } as const;
 
 /** A spiral stair's niches (#213): on every wall of a turn that has no window or opening, so far over the step, as tall, no nearer the floor above, and as wide. */
 const NICHES = { over: 0.4, tall: 0.75, under: 0.12, width: 0.46, lowest: 0.1 } as const;
 
-/** A spiral stair's windows (#213): on so many of a turn's walls, so far over the step before the wall, as tall, and within these. */
-const SPIRAL_WINDOWS = { share: 0.5, over: 0.5, tall: 0.72, lowestFoot: 0.3, highestFoot: 1.18, top: 1.92 } as const;
+/** A spiral stair's windows (#213): how much more of the sky they let in than glass would, having none (with what their splay throws down on the steps); on so many of a turn's floors, so far over the step before the wall, as tall, and within these. */
+const SPIRAL_WINDOWS = { letsIn: 1.8, share: 0.5, over: 0.5, tall: 0.72, lowestFoot: 0.3, highestFoot: 1.18, top: 1.92 } as const;
