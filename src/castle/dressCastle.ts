@@ -1,6 +1,6 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
-import type { FloorPlan, Room, RoomPurpose } from '../floorplan/floorPlan';
+import { hearthWall, type FloorPlan, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
 import { openEdges, timberCeiling, vault, vaultCorners } from './ceilings';
@@ -325,11 +325,13 @@ class Dresser {
     const { storeys, plan } = this;
     // Who comes in from above has a window to come in by.
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
+    const hearth = hearthWall(plan);
     for (const room of plan.rooms) {
       if (room.openToSky || room.kind === 'cloister') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
-      const kept = this.wallsToKeep(room);
+      const kept = new Set(this.wallsToKeep(room));
+      if (hearth?.wall && hearth.rooms.includes(room.id)) kept.add(`${hearth.wall.cell} ${storeys.cells.get(hearth.wall.cell)!.sides.findIndex(({ beyond }) => beyond === hearth.wall!.beyond)}`);
       const wayIn = entries.get(room.id);
       const isWell = room.kind === 'stairwell';
       const isSunken = storeys.dropOf(room) > 0;
