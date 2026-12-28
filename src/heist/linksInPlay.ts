@@ -194,7 +194,7 @@ export interface LinkKind {
   /** In every picture of a plan, a change between scenes too. */
   swing?(links: LinksNow, seconds: number): void;
   /** In a picture of whoever is played, in their own scene, before anything is done at the links. */
-  first?(heist: HeistNow): void;
+  toBegin?(heist: HeistNow): void;
   /** The scenes whoever is played may begin at one, first to last; the first that begins is all of the picture. */
   scenes?(heist: HeistNow, player: Player): LinkScene[];
   /** And then, in the same picture: what they do to one by coming up to it. */
@@ -221,7 +221,7 @@ export const KEYS: LinkKind = {
   clear(heist) { heist.keys = []; },
   backTo(heist, i) { for (const one of heist.keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length; },
   backedUp(heist) { heist.keys.forEach((one, k) => { one.key = heist.plan!.keys![k]; }); },
-  first(heist) { comeToBeMet(heist); },
+  toBegin(heist) { comeToBeMet(heist); },
   play(links, player) { handKeys(links, player); },
   // A beat in which a link's key comes to somebody is done only once it has.
   handed(heist) { return heist.keys.find(({ key }) => key.hands.some(({ beat: own }) => own === heist.clock.beat))?.handed; },
