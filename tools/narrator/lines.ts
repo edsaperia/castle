@@ -8,11 +8,12 @@ import { buildNavGraph, clearJoins } from '../../src/guards/navigation';
 import { kindOf } from '../../src/heist/beats';
 import { planFromAnswer } from '../../src/heist/fromAnswer';
 import { lineFor, segmentsOf, type Guide, type Segment } from '../../src/heist/guide';
+import { toSee } from '../../src/heist/scenes/lootWords';
 import { marksOf, nameRooms } from '../../src/heist/places';
 import type { Beat } from '../../src/heist/plan';
 import { leavingBeats, roundOf } from '../../src/heist/rounds';
 import { createMeshLevel } from '../../src/player/meshLevel';
-import { theCastle, whoDoesWhat } from '../../src/tavern/briefing';
+import { theJob, whoDoesWhat } from '../../src/tavern/briefing';
 
 const TURNS = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4);
 
@@ -26,7 +27,7 @@ export function linesOfCastle(seed: number): string[] {
   if (!plan) return [];
   const names = nameRooms(dressed);
   const guide: Guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) };
-  const lines = new Set<string>([...theCastle(floors), ...whoDoesWhat(plan, names)].map(({ words }) => words));
+  const lines = new Set<string>([theJob(seed, floors), ...[...toSee(plan, names), ...whoDoesWhat(plan)].map(({ words }) => words)]);
 
   function along(beat: Beat) {
     const segments = segmentsOf(graph, beat.route);

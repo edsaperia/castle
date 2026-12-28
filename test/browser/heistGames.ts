@@ -1,14 +1,15 @@
 // The minigames of a heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/heistGames.ts [folder for pictures, or -]
 // Coming into the room of a beat's shot begins it, with the heist's words away; played out, the heist goes on from there
-// with the same beat, its clock on by what the shot took; and *Start again* in the middle of one stops it. CI does not
-// run it; it needs a global Playwright, as `iphone.ts`.
+// with the same beat, its clock on by what the shot took; and *Start again* in the middle of one stops it. GitHub runs
+// it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { castleWith } from '../helpers/castleWith.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playShotOut } from '../helpers/playShot.ts';
@@ -38,7 +39,8 @@ const goInto = (room: string) => page.evaluate((room: string) => {
   placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
 }, room);
 
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=17&time=night&season=summer&weather=clear');
+const at = (seed: number) => `http://localhost:4389/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear`;
+await castleWith(page, at, [17, 3, 6, 9, 12, 8], 'heist.plan.beats[0].game?.name === "shot"');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await until('heist.plan?.beats[0].game', 120_000);
 const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');
@@ -86,7 +88,7 @@ step('Start again begins it afresh, and stops one that is under way');
 
 // The bat's first scene begins in the sky. In castle 9 he glides in, after Fox's first beat and Fox's opening of his window
 // (seed 3, before, has its Bat over the roofs by his rope since night batch 29).
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=9&time=night&season=summer&weather=clear');
+await castleWith(page, at, [9, 6, 12, 3, 17, 8], 'heist.plan.beats.some(({ comesIn }) => comesIn?.name === "glide")');
 await until('heist.plan?.beats.some(({ comesIn }) => comesIn?.name === "glide")', 120_000);
 const flies = await read<number>('heist.plan.beats.findIndex(({ comesIn }) => comesIn?.name === "glide")');
 assert.equal(await read(`heist.plan.beats[${flies}].who`), 'bat');

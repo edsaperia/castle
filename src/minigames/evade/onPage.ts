@@ -122,8 +122,10 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   let where = { words: 'straight ahead', at: -Infinity };
   /** The look at the way out, and at a guard, from a little nearer as it goes on. */
   function glance(): View {
-    const { glance: from, exit } = watch;
-    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    // On a stair it is the landing that is looked at, for there is only one way on from it.
+    const { glance: from, exit, guards: [{ posts: [landing] }] } = watch;
+    const looksAt = watch.isOnStair ? landing : exit;
+    const door = { x: looksAt.x, y: looksAt.y + metres(1.2), z: looksAt.z };
     const far = Math.hypot(door.x - from.x, door.z - from.z);
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
     // From him to the way out, where they are not in one picture.
@@ -229,7 +231,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
         ...guardEars(seconds, run.guards, { x, y, z }).map((one) => heardBehind(one, run.player)),
       ];
     },
-    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking, watch.isOnStair)).draw(run, seconds); },
     dispose() {
       globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();

@@ -30,6 +30,8 @@ export function hatchOf({ machines }: Pick<DressedCastle, 'machines'>): Hatch | 
   return machines.flatMap((machine) => machine.parts.filter(({ what, room }) => what === 'hall waiter' && room !== null).map((part) => ({ machine, part })))[0];
 }
 
+/** So far up its way, as a share of it, the waiter is still below. */
+const NEARLY_DOWN = 0.03;
 /** Seconds he eats for: longer than anybody takes to go by. */
 const EATS = 1800;
 /** What standing still for his one look round takes them (evade's `halfTurn`), in seconds. */
@@ -109,6 +111,12 @@ export function fedWatch(watch: Watch, hatch: Hatch, level: Level): Watch {
   const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw, stands: EATS };
   const beside: Post = { ...at, x: at.x + 0.01 };
   return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk + WAITS, dinner: 'fed', glance: lookAtHim(watch, at, level) };
+}
+
+/** Keeps the waiter below once it is there, for whoever is to get in: in both its storeys it is one tray. */
+export function keepDown(run: MachineRun, { machine, part }: Hatch): void {
+  const own = [part, ...machine.parts.filter(({ what }) => what === 'dumb waiter')];
+  if (own.every(({ id }) => run.movedOf(id) < NEARLY_DOWN)) for (const { id } of own) run.put(id, 0);
 }
 
 /** Whether what brings the dinner up is going: then whoever waits for it has it. */

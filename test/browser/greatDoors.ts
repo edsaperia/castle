@@ -1,6 +1,6 @@
 // The great doors at night in the built page: shut, with the small one open, by which one walks in; and open by day.
 //   node test/browser/greatDoors.ts [seed, or 9] [folder for pictures, or -]
-// CI does not run it.
+// GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -1,7 +1,7 @@
 // Mouse's four puzzles in the built page, at the size of a phone, each solved by touch on the picture, and her way through the walls:
 //   node test/browser/mouse.ts [folder for pictures, or -]
 // The trap floor stone by stone, the box bolt by bolt, the clockwork cog by cog and the recipe bottle by bottle, from what
-// each run knows of its own answer; that each is then over, with its card, and nothing went wrong on the page. CI does not run it.
+// each run knows of its own answer; that each is then over, with its card, and nothing went wrong on the page. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
