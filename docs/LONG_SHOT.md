@@ -53,6 +53,19 @@ This is the moment in which the player sees what the skis were for. Mouse puts i
 - Elsewhere, `?minigame=longshot` is the shot alone, from the battlements at a post beyond the castle, as before. Not in a heist until two fresh players have had it.
 - The search takes 2 s to 4 s, before it begins.
 
+## The line (`src/castle/theLine.ts`)
+
+At Foxhall the bolt is to go straight through the castle and cut the cord of the crown's case. `theLine(storeys, roofs)` finds the way for it on the finished castle, or says there is none:
+
+- **From** a flat of the roof or a walk with 2.5 m of floor before a window, near level with the floor behind it.
+- **Through** room after room on that floor. What it meets is in `crossings`: a `way` (a doorway or an arch that is there, where a door or a grille may be shut), a `wall` (to be broken open, with a floor to stand on at both sides) or a `window`. It keeps off stairs, and passes each within half a metre of its middle.
+- **Over the open** once at the most: out at one window, over a court or a low roof, and in at another.
+- **45 m or more,** with one to three walls to open. Of all those, the one that goes furthest within walls.
+
+**The count:** 13 of 15 different Foxhalls have one, 48 to 68 m long, through 3 to 8 rooms. Eight of them go 50 m or more within walls. It is found in 20 to 40 ms. It ends on the first or second floor over the ground, and the crown is on the seventh storey, 11 to 75 m to the side, so its cord has that far to run.
+
+**Nothing uses it yet:** no window is made for it, nothing is kept off it, and no heist asks for it.
+
 ## Still to come
 
 At Goosemere the umbrella carries the draught, and drips.
