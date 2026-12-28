@@ -15,7 +15,7 @@ import { firstCastle } from './helpers/firstCastle';
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 
 describe('the ask of a crossing where Dog has a stop', () => {
-  const asks = SEEDS.map((seed) => writeAsk(seed, 4, 3, 'everyRound', null, 1));
+  const asks = SEEDS.map((seed) => writeAsk(seed, { crew: 4, rounds: 3, loot: 'everyRound', crossings: 1 }));
   const dogs = asks.flatMap((ask) => ask.places!.filter(({ by }) => by[0].who === 'dachshund').map((place) => ({ ask, place })));
 
   it('wants squares off the ways, and a clear floor', () => {
@@ -48,7 +48,8 @@ describe.each(['goosemere', 'bearbridge', 'owlscar'])('a clear crossing, in the 
   let dressed: DressedCastle, graph: NavGraph, plan: Plan;
   // Whether its desk and shelves found space at one end is known only once it is furnished.
   beforeAll(() => {
-    firstCastle(id, { crossings: 1 }, (made: FloorPlan) => {
+    // Its machine has a test of its own, and would have some castles planned again without the crossing.
+    firstCastle(id, { crossings: 1, machine: 'none' }, (made: FloorPlan) => {
       const given = made.critical!.places?.find((one) => one.asked.is === 'crossing' && one.asked.wants);
       // One that the second of them stops in: where they only walk through, it is whatever Dog's stop is for.
       if (!given?.given || !('at' in given.asked.by[1]) || given.offers.cells < 15) return false;

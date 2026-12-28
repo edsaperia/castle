@@ -44,6 +44,8 @@ export const EVADE = {
   hearCreeping: metres(0.9),
   /** Sure that there was something, he looks that way for so long after he last saw or heard it. */
   searches: 3,
+  /** Out of their sight behind them, his boots and his voice are heard so much louder, and as loud as close by from so far off: it is all that tells what he does. */
+  behind: { from: 1.1, loud: 1.7, near: metres(4) },
   /** Caught: how long he holds them up by the scarf, and what is lost on the clock beside it. */
   heldFor: 2.1,
   caughtCosts: 6,
@@ -51,9 +53,16 @@ export const EVADE = {
   takenFor: 3.4,
   /** It opens with a look at the way out for so long; pushing the stick ends it sooner, but not before the other. */
   looksFor: 2.6,
+  /** Where he and the way out are not in one picture, it looks at him until the first share of that, and at the way out from the second. */
+  looksAtHim: [0.45, 0.7],
   looksLeast: 0.7,
   /** Whoever walks straight on is seen, if they set off within so long of that look's end. */
   mustWait: 1.5,
+  /**
+   * At his dinner he half turns once, his mouth full, as they go by: when they are within so much of as near as their way comes to him.
+   * He leaves off eating for so long first, turns after them but no further than so many radians, and looks for so long. He sees only what moves, but that sooner than another would.
+   */
+  halfTurn: { within: metres(1.2), notices: 1.8, listens: 0.7, most: 2.4, looks: 1.7 },
   /** Out of the scene, by another way, once so far from anywhere in it. */
   leash: metres(6),
 } as const;

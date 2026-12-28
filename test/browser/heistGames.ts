@@ -1,14 +1,15 @@
 // The minigames of a heist in the real castle, on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/heistGames.ts [folder for pictures, or -]
 // Coming into the room of a beat's shot begins it, with the heist's words away; played out, the heist goes on from there
-// with the same beat, its clock on by what the shot took; and *Start again* in the middle of one stops it. CI does not
-// run it; it needs a global Playwright, as `iphone.ts`.
+// with the same beat, its clock on by what the shot took; and *Start again* in the middle of one stops it. GitHub runs
+// it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { castleWith } from '../helpers/castleWith.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playShotOut } from '../helpers/playShot.ts';
@@ -38,7 +39,8 @@ const goInto = (room: string) => page.evaluate((room: string) => {
   placePlayer(x, (own.floor - 1) * 2 + 0.02, -y, 0);
 }, room);
 
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=17&time=night&season=summer&weather=clear');
+const at = (seed: number) => `http://localhost:4389/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear`;
+await castleWith(page, at, [17, 3, 6, 9, 12, 8], 'heist.plan.beats[0].game?.name === "shot"');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 await until('heist.plan?.beats[0].game', 120_000);
 const { round, room } = await read<{ round: number; room: string }>('heist.plan.beats[0].game');
@@ -84,10 +86,12 @@ await page.waitForFunction(() => !document.querySelector<HTMLElement>('#heist')!
 assert.equal(await page.locator('#minigame').isVisible(), false);
 step('Start again begins it afresh, and stops one that is under way');
 
-// The bat's first scene begins in the sky. Seed 3's second beat is the bat's.
-await page.goto('http://localhost:4389/castle/?heist&tavern=no&seed=3&time=night&season=summer&weather=clear');
-await until('heist.plan?.beats[1].comesIn', 120_000);
-assert.equal(await read('heist.plan.beats[1].who'), 'bat');
+// The bat's first scene begins in the sky. In castle 9 he glides in, after Fox's first beat and Fox's opening of his window
+// (seed 3, before, has its Bat over the roofs by his rope since night batch 29).
+await castleWith(page, at, [9, 6, 12, 3, 17, 8], 'heist.plan.beats.some(({ comesIn }) => comesIn?.name === "glide")');
+await until('heist.plan?.beats.some(({ comesIn }) => comesIn?.name === "glide")', 120_000);
+const flies = await read<number>('heist.plan.beats.findIndex(({ comesIn }) => comesIn?.name === "glide")');
+assert.equal(await read(`heist.plan.beats[${flies}].who`), 'bat');
 const own = await read<{ x: number; y: number; z: number }>('heist.spotOf("bat")');
 await page.evaluate(() => {
   // What was so in the picture in which the cut begins.
@@ -98,13 +102,15 @@ await page.evaluate(() => {
   (window as any).castleChecks.placePlayer(x + 0.6, y, z, 0);
 });
 await until('heist.clock.state === "running"');
-// Past what is shown between the scenes, and further in at the offer, for the first beat is the whole of round 1 here. The
-// first beat may have a shot on its way, which is played first.
-while (await playBeat(page, 0) === 'minigame' && await read('minigames.playing.who !== "bat"')) {
-  await playOut(page);
-  await until('!minigames.isPlaying', 120_000);
+// Past what is shown between the scenes, and further in at an offer, to the bat's. A beat may have a shot on its way, which is
+// played first.
+for (let i = 0; i < flies; i++) {
+  while (await playBeat(page, i) === 'minigame' && await read('minigames.playing.who !== "bat"')) {
+    await playOut(page);
+    await until('!minigames.isPlaying', 120_000);
+  }
+  await skipChange(page);
 }
-await skipChange(page);
 await page.waitForFunction(() => (window as any).atTheCut, null, limit);
 const atTheCut = await page.evaluate(() => (window as any).atTheCut) as { isHeld: boolean; seconds: number; high: number };
 assert.ok(atTheCut.isHeld && atTheCut.seconds === 0 && atTheCut.high > 20, JSON.stringify(atTheCut));
@@ -124,7 +130,7 @@ const flight = await read<{ seconds: number; noises: number }>('minigames.playin
 const [clockAfter, player] = await (await page.waitForFunction(() => (window as any).afterFlight, null, limit)).jsonValue() as [number, { x: number; y: number; z: number }];
 assert.ok(clockAfter >= clockBefore + flight.seconds + flight.noises * 3 && clockAfter < clockBefore + flight.seconds + flight.noises * 3 + 3, `${clockAfter} s, after ${clockBefore} s and a flight of ${flight.seconds} s`);
 assert.ok(Math.hypot(player.x - own.x, player.y - own.y, player.z - own.z) < 0.6, `the bat is at ${JSON.stringify(player)}, and its way begins at ${JSON.stringify(own)}`);
-assert.equal(await read('heist.clock.beat'), 1);
+assert.equal(await read('heist.clock.beat'), flies);
 await picture('heist-games-4-and-walks-on');
 step(`the bat's first scene begins with its flight in, ${flight.seconds.toFixed(0)} s, held till the cut is over, and goes on from the window`);
 

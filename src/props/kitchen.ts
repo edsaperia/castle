@@ -44,7 +44,7 @@ export function kitchenHearth(order: Order): Joinery {
   for (const side of [-1, 1]) work.solid('iron', box(0.025, spit + 0.03, 0.025, side * (inside / 2 - 0.05), (spit + 0.03) / 2, at - 0.018));
   work.add('meat', new THREE.SphereGeometry(0.5, 10, 7).scale(0.4, 0.23, 0.23).translate(inside * 0.16, spit, at)).add('ivory', new THREE.CylinderGeometry(0.015, 0.02, 0.1, 6).rotateZ(Math.PI / 2).translate(inside * 0.16 + 0.23, spit + 0.03, at));
   // On the lintel's ledge, a few pots.
-  for (const [share, stuff] of [[-0.36, 'pewter'], [0.36, 'copper'], [0.25, 'pewter']] as const) work.add(stuff, lathe([[0.045, 0], [0.06, 0.03], [0.045, 0.1], [0.055, 0.13], [0, 0.12]], width * share, lintel + 0.24, deep - 0.05, 8), true);
+  for (const [share, stuff] of [[-0.36, 'china'], [0.36, 'copper'], [0.25, 'china']] as const) work.add(stuff, lathe([[0.045, 0], [0.06, 0.03], [0.045, 0.1], [0.055, 0.13], [0, 0.12]], width * share, lintel + 0.24, deep - 0.05, 8), true);
   return work;
 }
 
@@ -111,8 +111,15 @@ export function workTable({ width, depth, height, design, timber }: Order): Join
     work.add('china', lathe([[radius * 0.4, 0], [radius * 0.85, radius * 0.4], [radius, radius * 0.7], [radius * 0.92, radius * 0.68], [radius * 0.8, radius * 0.5]], x, top, z + along, 12));
     work.level(full, new THREE.CircleGeometry(radius * 0.82, 12).rotateX(-Math.PI / 2).translate(x, top + radius * 0.52, z + along));
   };
-  const jug = (x: number, along: number, high: number) => work.add('pewter', lathe([[0.06, 0], [0.08, high * 0.25], [0.07, high * 0.55], [0.045, high * 0.8], [0.06, high], [0, high * 0.94]], x, top, z + along, 10));
-  jug(width * 0.44, -0.2, height - top);
+  // A wide crock with spoons standing in it. No jug: the ewer to take stands here (docs/FURNITURE.md, *No doubles*).
+  const crock = [width * 0.44 - 0.03, z - 0.2] as const;
+  work.add('china', lathe([[0.075, 0], [0.105, 0.03], [0.1, 0.09], [0.108, 0.12], [0.095, 0.12], [0.09, 0.09], [0, 0.085]], crock[0], top, crock[1], 12));
+  for (const [way, high] of [[0.4, 1], [2.4, 0.9], [4.6, 0.82]] as const) {
+    const spoon = new Joinery();
+    const long = (height - top - 0.05) * high;
+    spoon.add(timber, rod(0.008, 0, long)).add(timber, ball(0.026, 0, long, 0, 7).scale(1, 1, 0.5));
+    work.take(spoon, new THREE.Matrix4().makeRotationZ(-0.2).premultiply(new THREE.Matrix4().makeRotationY(way)).setPosition(crock[0], top + 0.045, crock[1]));
+  }
   if (design === 'Vegetables') {
     for (const [x, along] of [[-0.36, 0.12], [-0.27, -0.14], [-0.2, 0.16]] as const) work.add('cabbage', ball(0.095, width * x, top + 0.085, z + along, 9));
     // A board with a knife and carrots on it.
@@ -161,7 +168,7 @@ export function panRack({ width, depth, height, design, timber }: Order): Joiner
     for (let n = 0; n < 8; n++) work.add('onion', ball(0.043, x + Math.cos(n * 2.2) * 0.045, board - 0.26 - n * 0.047, 0.12 + Math.sin(n * 2.2) * 0.045, 5));
   }
   // On the bench: crocks. Under it: baskets and a pail.
-  for (const [share, high, wide] of [[-0.34, 0.26, 0.12], [0.02, 0.2, 0.14], [0.34, 0.3, 0.11]] as const) {
+  for (const [share, high, wide] of [[-0.34, 0.26, 0.135], [0.02, 0.2, 0.14], [0.34, 0.24, 0.13]] as const) {
     work.add('china', lathe([[wide * 0.7, 0], [wide, high * 0.3], [wide * 0.95, high * 0.7], [wide * 0.7, high * 0.9], [wide * 0.78, high]], width * share, bench, depth * 0.52, 11));
     work.add('oak', new THREE.CylinderGeometry(wide * 0.72, wide * 0.72, 0.025, 11).translate(width * share, bench + high - 0.005, depth * 0.52));
   }

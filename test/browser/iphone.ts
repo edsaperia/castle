@@ -1,5 +1,5 @@
 // The castle as far as an iPhone can be imitated in Chromium, held sideways, on `vite preview` of the build:
-//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | heist | sideways | form]
+//   node test/browser/iphone.ts [folder for screenshots, or -] [swipes | prototypes | crown | views | heist | sideways | form | leave]
 // With `swipes`, only looking round is tried; with `prototypes`, only the prototypes' controls; with `crown`, only the
 // crown; with `views`, only the third-person view and its switch; with `heist`, only the
 // heist's words; with `sideways`, only the page drawn sideways; with `form`, only the
@@ -861,6 +861,36 @@ async function heist() {
 }
 
 /** The form that chooses a castle, on a page whose address asks for a seed alone. */
+/** A rough minigame can be left: its button is large enough, and not where the thumb on the big button comes. */
+async function leavesIt() {
+  for (const viewport of [{ width: 844, height: 340 }, UPRIGHT]) {
+    const phone = await openPhone(true, '', viewport);
+    const { page, context } = phone;
+    await phone.open();
+    await phone.made();
+    const said = await page.evaluate(() => (window as any).castleChecks.minigames.begin('barge', 2, 3, () => { document.body.dataset.left = 'yes'; }, undefined, { isRough: true }));
+    assert.equal(said, true);
+    const leave = page.locator('#minigame-actions [data-action="leave it"]');
+    await leave.waitFor({ timeout: 90_000 });
+    await phone.picture(`leave-it-${viewport.width}`);
+    const boxOf = (selector: string) => page.locator(selector).evaluate((one: Element) => { const { left, top, right, bottom } = one.getBoundingClientRect(); return { left, top, right, bottom }; });
+    const own = await boxOf('#minigame-actions [data-action="leave it"]');
+    const across = [own.right - own.left, own.bottom - own.top];
+    assert.ok(Math.min(...across) >= 44, `large enough for a thumb: ${across}`);
+    assert.ok(own.left >= 0 && own.top >= 0 && own.right <= viewport.width && own.bottom <= viewport.height, `on the screen: ${JSON.stringify(own)}`);
+    /** Between the nearest edges of the two, in pixels. */
+    const apart = (other: typeof own) => Math.hypot(Math.max(0, other.left - own.right, own.left - other.right), Math.max(0, other.top - own.bottom, own.top - other.bottom));
+    for (const [other, least] of [['#jump', 60], ['#cog', 4], ['#minigame-actions [data-action="again"]', 8], ['#minigame', 4]] as const) {
+      const far = apart(await boxOf(other));
+      assert.ok(far >= least, `${other} is ${far.toFixed(0)} px from it, and at least ${least}`);
+    }
+    await leave.tap();
+    await page.waitForFunction(() => document.body.dataset.left === 'yes', null, limit);
+    await context.close();
+    step(`a rough minigame is left by a button of ${across.map(Math.round).join(' by ')} px, away from the thumb, on a page ${viewport.width} px wide`);
+  }
+}
+
 async function form() {
   const phone = await openPhone(true);
   const { page, context } = phone;
@@ -935,6 +965,7 @@ try {
   else if (process.argv[3] === 'crown') await wearsCrown();
   else if (process.argv[3] === 'views') await views();
   else if (process.argv[3] === 'form') await form();
+  else if (process.argv[3] === 'leave') await leavesIt();
   else if (process.argv[3] !== 'swipes') {
     // More castles at a time than this, and a machine without a graphics chip takes minutes for each.
     await Promise.all([walks(false), walks(true), hintsOnce()]);
@@ -944,9 +975,10 @@ try {
     await views();
     await form();
     await heist();
+    await leavesIt();
     await sideways();
   }
-  if (!['prototypes', 'crown', 'views', 'heist', 'sideways', 'form'].includes(process.argv[3])) await swipes();
+  if (!['prototypes', 'crown', 'views', 'heist', 'sideways', 'form', 'leave'].includes(process.argv[3])) await swipes();
 } finally {
   await browser.close();
   await server.close();

@@ -8,6 +8,7 @@ import { bridgePiers } from './features/bridgePiers';
 import { buttresses } from './features/buttresses';
 import { candlelit } from './features/candlelit';
 import { chapel } from './features/chapel';
+import { chimneys } from './features/chimneys';
 import { clatter } from './features/clatter';
 import { cloths } from './features/cloths';
 import { bells } from './features/bells';
@@ -17,6 +18,7 @@ import { crypts } from './features/crypts';
 import { dentils } from './features/dentils';
 import { doors } from './features/doors';
 import { dungeon } from './features/dungeon';
+import { floorLevers } from './features/floorLevers';
 import { greatDoors } from './features/greatDoors';
 import { linkDoors } from './features/linkDoors';
 import { gaoler } from './features/gaoler';
@@ -85,9 +87,11 @@ export const FEATURES: readonly AnyFeature[] = [
   cloths,
   mouldings,
   mouseholes,
+  floorLevers,
   openWindow,
   ropes,
   machines,
+  chimneys,
   wheelGuard,
   wallParts,
   guards,

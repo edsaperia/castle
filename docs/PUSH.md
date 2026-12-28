@@ -148,16 +148,22 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
 - **Where** (`src/heist/dogsWork.ts`): nothing stands at first on the way of anyone before Dog, nothing is left on the way
   of anyone after, and the one it is for has a longer way round, which they would take without it. The plate lifts a grille
   in a doorway of their way, next to the board.
-- **The castles it is in** (`src/heist/dogArches.ts`, `dogArchesTable.ts`): ways between the crew's rooms are mostly
-  doorways, too narrow for a thing, so `npm run dog-arches` (`tools/dogArches/`) finds, for a campaign castle and a run of
-  seeds, the doorways that as arches would give Dog's work, and keeps them in a small table of plain data. A castle whose
-  seed is in it is built with those arches (`planFor` in `createCastle.ts`), at no cost; any other goes without, and has no
-  Dog's work. So far only by address: `?castle=bearbridge&seed=16` (for Mouse), `goosemere&seed=10` (for Mouse), `goosemere&seed=1` (for Bat).
-- **On crossings** (#227): a heist that asks for crossings (`&crossings=1`, which the campaign's castles take from the
-  address for now) has Dog's work wherever it lays, with no table and no arches, a crossing's room first. In ten seeds
-  each, it laid in 4 of Goosemere's (1 at the crossing), 3 of Bearbridge's (3), 7 of Owlscar's (3) and 7 of Foxhall's (5).
-  The 3 by 3 of a crossing is nearly all on the crew's later ways, so a board on it alone takes at most 3 moves: the room
-  that would make the best board is asked for on #94.
+- **The castles it is in** (#227, #312): a heist that asks for crossings, as Bearbridge and Owlscar do
+  (`crossings: 1` in `castles.ts`; any castle by `&crossings=1`). Where Dog
+  comes to a crossing first and Mouse or Bat later, the board is laid on the crossing's floor, on its squares with nothing
+  on them (`clear`), with the plate on one off every way (`aside`), and the whole board searched; where the crossing gives
+  none, by the plain rules round where their ways first meet, still never on a crossing's furnished square. A castle's own
+  machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`). Goosemere asks for none: its
+  crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
+  fountain stopped*), and none of its seeds 1 to 20 has the push.
+  Where they meet is near Dog's way, and anywhere in their crossing, which may be wider: Dog may end at one end of it and
+  the other go through the far one. On the page's own plan, with its links (#350), before Goosemere's pipes: in 24 seeds of
+  Bearbridge Dog's push is in 8, 5 of them on the crossing; in 20 of Owlscar, in 12, 8 on the crossing. (Before crossings, a table of
+  seeds found by script had doorways made arches for it; it went once crossings were on.)
+- **It is a link** (`src/heist/dogsPlace.ts`, #273): *"Dog shifts the sacks, so that Mouse can come through."* It is said at the
+  table after her scene, is the goal of it (but where she has come for the crown, or for a friend), and is drawn on the plan. And
+  Mouse, come to the board: *"Dog has been here."*, with the way after it, as where the ram has been ([RAM.md](RAM.md)). It is put
+  on where the board is laid. Never on a scene of hers that has a game already, such as the ram.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
   solid and drawn, with the grille down, as Dog's other games stand (`src/minigames/standing.ts`): Dog's beat lays the
@@ -216,23 +222,18 @@ both once, at the start.
 - `test/pushCells.test.ts`, `test/pushCellRun.test.ts`: the rules on cells on boards drawn by hand (pushed straight,
   dragged round a corner, never the other way, the dog's way on at the end); the run by the stick and the button, a position
   that can't be done and its prints, Undo as far back as one likes, and its own solution.
-- `test/dogArches.test.ts`: for each castle in the table, built as the page builds it, whether its arches are there and
-  its heist still has Dog's work, laid in the plan, with a board that its best way plays to the end. Every change to a
-  castle changes some of them, and one that has lost its work only goes without the push, so it says which keep it and
-  fails only when fewer than two do; then `npm run dog-arches` makes the table again. Finding the arches as the heist is
-  planned would build each castle twice, some seconds more for every castle, so they are found beforehand.
-- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=goosemere:10` for another castle in the table): Bearbridge at
-  seed 16 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
+- `test/dogsCrossing.test.ts`: Bearbridge 5 with crossings: the board on the crossing, on its clear squares, the plate on
+  one off every way, in 5 to 12 moves.
+- `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=owlscar:2` for another): Bearbridge at seed 5 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
   the cells and Mouse through after; with `push`, only as far as the push.
-- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=16&dogs&out=…`: the heist played by script
+- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=7&dogs&out=…`: the heist played by script
   up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.
 
 ## Not done
 
-- **On cells:** about fifty seeds a castle for the campaign to choose among (session_018uvzSLM8sRNY73udso59DC's); the arch
-  behind a chest; no sounds of its own yet; Bat's way gets it only where Mouse's does not.
+- **On cells:** the arch behind a chest; no sounds of its own yet; Bat's way gets it only where Mouse's does not.
 - **The other goals:** a way cleared through the room (`ask` kind `clear`), a step built below a ledge (`step`), a statue
   that can only be pushed, and the dungeon's loose wall to lean on (#167).
 - The heist does not yet pass `ask` or keep `leaves`: that is the heist builder's, as agreed on #94.

@@ -2,7 +2,7 @@
 //   node test/browser/tried.ts [name, or shot] [seed, or 3] [folder for a picture, or -]
 // `?heist&try=<name>` is without the table, begins at the beat that has it, just before its room, and it begins as the
 // player walks in. A rough one that goes wrong is over and the heist goes on; one that is stuck can be left after half a
-// minute, by its own small button. CI does not run it.
+// minute, by its own small button. GitHub runs it (docs/CHECKS.md).
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -34,10 +34,13 @@ step(`the heist begins without its table, as the ${beat.who}, just before the ${
 // They walk all the way, along the plan's way and only turned by the check: there may be a stair with a turn before the room.
 await page.evaluate(() => {
   const { heist, player, face } = (window as any).castleChecks;
-  const { x, y } = heist.graph;
+  const { x, y, height } = heist.graph;
   const { path } = heist.plan.beats[heist.clock.beat].route as { path: number[] };
   const far = (id: number) => { const at = player(); return Math.hypot(x[id] - at.x, -y[id] - at.z); };
-  let next = path.reduce((best, id, i) => (far(id) < far(path[best]) ? i : best), 0);
+  // A long way can come by one place twice: they are put down the last time that it does, before the room. Under it or over it, down a stair, is another place.
+  const isHere = (id: number) => Math.abs(height[id] - player().y) < 0.5;
+  const into = path.findIndex((id) => heist.graph.room[id] === heist.plan.beats[heist.clock.beat].game.room);
+  let next = path.reduce((best, id, i) => (i <= into && isHere(id) && far(id) <= far(path[best]) + 0.01 ? i : best), 0);
   (window as any).steering = setInterval(() => {
     while (next < path.length - 1 && far(path[next]) < 0.3) next++;
     const at = player();

@@ -53,7 +53,7 @@ export function greatSpit({ kitchen, hall, hearth, waiter: lift, storey, isShut 
   const part = (id: string, kind: Part['kind'], place: Vec, size: number, more: Partial<Part>): Part => ({ id, kind, room: kitchen, at: place, yaw, size: metres(size), rate: 1, ...more });
   const parts: Part[] = [
     part('kitchen fire', 'fire', at(0, 0.4, 0.5), 1, {}),
-    part('flue', 'flue', at(0, 2.1, 0.5), 0.8, { needs: ['heat'], by: ['kitchen fire'], after: AFTER.flue, ...(isShut && { fault: 'shut' }) }),
+    part('flue', 'flue', at(0, SPIT.flue.up, SPIT.flue.out), 0.8, { needs: ['heat'], by: ['kitchen fire'], after: AFTER.flue, ...(isShut && { fault: 'shut' }) }),
     // It stays over, once it is thrown.
     part('lever', 'lever', at(lever.along, lever.up, front), lever.long, { needs: ['smoke'], by: ['flue'], rate: 2.5, ends: true }),
     part('fan', 'cog', at(fan.along, fan.up, front), fan.radius, { what: 'fan', needs: ['smoke'], by: ['flue'], after: AFTER.fan, rate: PACE.fan * hand }),

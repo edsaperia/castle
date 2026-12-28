@@ -8,8 +8,7 @@ import { sightFrom } from '../src/minigames/tug/place';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-// Castle 1 has none: her way there is stairs, a court, and a gate hall whose doors stand open.
-for (const seed of [2, 3, 5, 7, 9]) {
+for (const seed of [1, 2, 3, 5, 9]) {
   describe(`a ram on Dog’s way through the heist’s castle ${seed}`, () => {
     let castle: HeistCastle;
     heistInHooks(seed, (own) => { castle = own; });
@@ -26,7 +25,7 @@ for (const seed of [2, 3, 5, 7, 9]) {
           for (let far = 0; far <= LANE; far += metres(0.5)) { const { x, y, z } = inFrom(place, far); expect(level.nearest(x, z, y + 0.06, y + 0.55, 0.15), `${room} at ${far}`).toBeUndefined(); }
           const { x, y, z } = inFrom(place, STANDS);
           expect(sightFrom(level, place.camera)({ x, y: y + metres(0.6), z }), `${room}: in sight`).toBe(true);
-          said.push(`${room} ${shut} ${place.hinge ? 'could be a door' : ''} ${(place.wide * 2).toFixed(1)} m wide, ${(place.arch.top * 2).toFixed(1)} high`);
+          said.push(`${room} ${shut} ${place.door ? place.door.leaves ? 'has a door' : 'could have one' : ''} ${(place.wide * 2).toFixed(1)} m wide, ${(place.arch.top * 2).toFixed(1)} high`);
         });
       }
       if (process.env.STATS) console.log(seed, said.join('; '));

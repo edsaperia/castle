@@ -8,7 +8,8 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 2. **A press on a castle** goes to its tavern, where the castle is made behind the table as always. There is nothing to choose but the controls: the castle has its own hour, weather and hardness. *Back to the map* is by the plan.
 3. **Home** from the heist, the stars come first, then what the next star would take. If the castle opened another, *On to Belfry Crag* leads to the map, where whoever was freed joins and the pawns walk on along the road.
 4. **Every try is another castle** of the same kind: *Once more*, *Try again: another castle* and the cog's *New castle* all take a new seed, and *Start again* is not there.
-5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it.
+5. ***Free play*** is any castle by its seed, with every choice at the table, and nothing is kept of it. It and *Only walk* are small slips in the map's corner, smaller than the castle to play next.
+6. **Leaving in the middle:** the cog's *Back to the map* and *New castle* ask first (`leaveAsk.ts`) while a heist is under way (*The heist is not over. Leave now, and nothing is kept of it.*, with *Stay* and *Leave the heist*), for free play too. Before the clock starts, and once it is over, they act at once. *Start again*, which is the same castle again, never asks.
 
 ## The castles
 
@@ -24,7 +25,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 | 6 | Owlscar | owls (`hoot`) | across a gorge, in falling snow | 96 m | all four | 3 | Hard | | 2 |
 | 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | | 3 |
 
-- **Guards** is `watches`: the most scenes past the guards that a heist has there, in its later rounds first. A guard's round needs space, so every castle from the second on has large rooms: with usual ones, Belfry Crag, Houndsmoor and Goosemere had one in 1, 0 and 5 castles of 12, and with large ones in 13, 14 and 16 of 16.
+- **Guards** is `watches`: the most scenes past the guards that a heist has there, in its later rounds first. A guard's round needs space, so every castle has large rooms, Mousehold too since its walks were made short, for ways that go through rooms and not along corridors: with usual ones, Belfry Crag, Houndsmoor and Goosemere had one in 1, 0 and 5 castles of 12, and with large ones in 13, 14 and 16 of 16.
 - **A machine** (`machine`): Mousehold has a great spit, Belfry Crag a clock, and Owlscar a lift with a star clock at its head ([MACHINES.md](MACHINES.md)).
 - **The grand feature** (`grandFeature`) is what each is remembered by, and its heist goes through it ([CRITICAL_ROUTE.md](CRITICAL_ROUTE.md#grand-features)): Mousehold's kitchen, Belfry Crag's bell tower, Houndsmoor's hall, Goosemere's cloister, and the open stairwells of Owlscar and Foxhall.
 - **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
@@ -72,4 +73,4 @@ One entry in the browser's own storage, `castle campaign`: `{ "version": 1, "sta
 - `test/campaign.test.ts`: every castle can be asked for at 20 seeds; who joins when; the verdicts; what is kept, by other versions too; the map.
 - `test/mapPictures.test.ts`: every castle and tavern has a drawing of its own, that keeps to its place on the map.
 - `test/heistSite.test.ts`: the bare address opens on the map, which loads nothing of the castle's.
-- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown. CI does not run it.
+- `node test/browser/campaign.ts [folder for pictures]`: the whole loop by touch: a friend let out of the jail and a castle won, the next opened and blown, tried again, and free play. Named castles are played to the crown.

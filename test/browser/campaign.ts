@@ -2,7 +2,7 @@
 //   node test/browser/campaign.ts [folder for pictures, or -] [castle…]
 // The bare address opens on the map; Mousehold's tavern, with nothing to choose but its own controls; the fox leaves after
 // the first round, wins a star, and walks on to Belfry Crag, which is then open; a heist blown there wins nothing and is
-// tried again at another seed; and free play is as it was. Then each castle that is named, such as `mousehold owlscar:12`, with its seed or without, is played to its crown. CI does not run it: it takes some two minutes and a global Playwright.
+// tried again at another seed; and free play is as it was. Then each castle that is named, such as `mousehold owlscar:12`, with its seed or without, is played to its crown. GitHub runs it (docs/CHECKS.md): it takes some two minutes and a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -134,7 +134,7 @@ try {
   assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
   const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
   assert.match(answers[0].words, /^Leave\nMouse/);
-  assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more\nOut of time, and the castle is not won$/);
+  assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more coins\nOut of time, and the castle is not won$/);
   assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
   await page.tap('.offer-answer[data-answer=out]');
   // The first of the way is told as the picture opens, before anybody can walk.

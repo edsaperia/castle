@@ -106,7 +106,7 @@ def of(F):
         a = gait(t, W[2], W[0], W[1], .045 if not tall else .07, .008, .022 if not tall else .012, 8, -4, drop * .8)
         return a.free('R', a.on(SCRUFF), (-.7, .2, -.6), (.1, -1, .15), (0, 0, -1)).lamp(a.on(LAMP), (6 * wave(t, .15), 4 * wave(t, .3), 0)).tail_(1.4 * wave(t, .2)).wings(5)
 
-    @clip('treads', WGOES / 1.0, 24, loops=True, goes=WGOES, puts={'halberd': (0, WGOES / 1.0, A(.25, 1.80, F.HOLD - WHEEL_LIP), rx(4)), 'lantern': (0, WGOES / 1.0, A(-.25, 1.78, .305 - WHEEL_LIP), np.eye(3))})
+    @clip('treads', WGOES / 1.0, 24, loops=True, goes=WGOES, puts={'halberd': (0, WGOES / 1.0, A(.2, 2.02, .05 - WHEEL_LIP), ry(-90)), 'lantern': (0, WGOES / 1.0, A(-.25, 1.78, .305 - WHEEL_LIP), np.eye(3))})
     def treads(t):
         """In a treadwheel: always uphill, and never there. The floor curves up before him and behind."""
         a = gait(t, W[2], W[0], W[1], .05 if not tall else .08, .010, .022 if not tall else .014, 11, 11, drop * .9); c = math.cos(HALF * t); rise = lambda y: WHEEL - math.sqrt(WHEEL ** 2 - min(abs(y), WHEEL * .9) ** 2)
@@ -275,6 +275,17 @@ def biscuit(F, G, clip, post, STANDS, LIT):
 
     @clip('habit ends', T0, 21, puts={'halberd': (0, .58, *STANDS), 'lantern': (0, .38, *ON)})
     def ends(t): return through(t, B.rig, (0, eats(0)), (.54, stoops()), (1, post(0)))
+
+    # His dinner is before him: eyes shut, head back, and a paw out for it, that beckons.
+    def begs(t=0.):
+        n = wave(t, 0, 2); a = G(at=(0, -.030, .004 * n), hips=(3, 0, 0), chest=(-5, 0, 10), spine=(-2, 0, 0), neck=(-3, 0, 0), head=(-13 + 1.5 * n, 0, 0)); a.feet((.02, 0, 0), (-.03, 0, 0))
+        a.free('R', a.on(A(-w * .55, -B.b['arm'] * 2.02 - .06, B.sh - .035 + .022 * max(0, n))), (-.4, .3, -1), (.12, -1, .22 + .30 * n), (.1, .2, 1)); return a.lamp().tail_(3 * n, 2).wings(3)
+
+    @clip('begs', .35, 10, puts={'halberd': (.04, .35, *STANDS)}, face='pleased')
+    def reaches(t): return through(t, B.rig, (0, post(0)), (1, begs(0)))
+
+    @clip('begging', .9, 24, loops=True, puts={'halberd': (0, .9, *STANDS)}, face='pleased')
+    def begging(t): return begs(t)
 
 
 BAR = 2.6

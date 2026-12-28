@@ -14,6 +14,7 @@
 //   curl -s "localhost:4390/new?heist&castle=belfry-crag&seed=2&watch&out=/tmp/a"    the same, up to its first scene past the guards
 //   curl -s "localhost:4390/new?heist&try=ram&seed=9&out=/tmp/a"    a rough minigame where a heist has it, walked up to
 //   curl -s "localhost:4390/new?heist&seed=113&ledge&out=/tmp/a"    a heist whose castle has a ledge for Fox, begun at its window
+//   curl -s "localhost:4390/on?out=/tmp/a"    once a minigame in a heist is won: on to the scene past the guards that its plan has next
 // For one that is walked, `turn=-45` looks 45° round to the left first, as a swipe does, and `run=1` and `crouch=1` go so.
 // What is pressed goes in where the thumbs' presses do. It asserts nothing.
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -118,11 +119,43 @@ async function begin(own: URLSearchParams): Promise<string> {
         tick.call(playing, seconds, { right: asked.right, up: asked.up, press, isHeld, turnLeft, fast: asked.fast, crouch: asked.crouch, touches, wide: innerWidth / innerHeight });
       };
     };
-    wrap();
-    setInterval(wrap, 50);
+    // A guard out of the picture is only heard: in words, for whoever has no ears here.
+    const boots = (window as any).playtestBoots = [] as { side: string; far: number }[];
+    const listen = () => {
+      const { playing } = minigames;
+      if (!playing?.heard || !playing.run?.guards || playing.hasEars) return;
+      playing.hasEars = true;
+      const heard = playing.heard;
+      playing.heard = (...own: unknown[]) => {
+        const all = heard.apply(playing, own);
+        const { x, z, yaw } = playing.run.player;
+        for (const { name, at, near } of all) {
+          if (!at || near === undefined) continue;
+          const turn = Math.atan2(x - at.x, z - at.z) - yaw;
+          const round = Math.atan2(Math.sin(turn), Math.cos(turn));
+          if (Math.abs(round) < 0.9) continue;
+          boots.push({ side: `${name.startsWith('step on') ? 'a guard’s boots' : 'a guard’s voice'} ${Math.abs(round) > 2.3 ? 'right behind you' : round > 0 ? 'on your left' : 'on your right'}`, far: Math.hypot(at.x - x, at.z - z) });
+        }
+        return all;
+      };
+    };
+    listen();
+    setInterval(() => { wrap(); listen(); }, 50);
   });
   // Its first tick puts the body in its place.
   await page.waitForFunction(() => (window as any).castleChecks.minigames.playing.seconds > 0);
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 0; });
+  return shoot(out, [await picture(page)]);
+}
+
+/** From a minigame won in a heist to the scene past the guards that comes next in its plan. */
+async function goOn(own: URLSearchParams): Promise<string> {
+  const out = own.get('out')!;
+  const { page } = sessions.get(out)!;
+  await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 1; });
+  await page.waitForFunction(() => { const { heist, minigames } = (window as any).castleChecks; return !minigames.isPlaying && !heist.isCutting && heist.plan.beats[heist.clock.beat].game?.watch; }, null, { timeout: 60_000 });
+  await beginWatch(page);
+  await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.seconds > 0);
   await page.evaluate(() => { (window as any).castleChecks.minigames.pace = 0; });
   return shoot(out, [await picture(page)]);
 }
@@ -186,6 +219,8 @@ async function play(own: URLSearchParams): Promise<string> {
   const act = own.get('act');
   if (act) await page.evaluate((name: string) => (window as any).castleChecks.minigames.playing.act?.(name), act);
   const [turn, fast, crouch] = [(-Number(own.get('turn') ?? 0) * Math.PI) / 180, own.has('run'), own.has('crouch')];
+  // As on the page, the hint to swipe goes once they have looked round.
+  if (turn) await page.evaluate(() => { const hint = document.querySelector<HTMLElement>('#look-hint'); if (hint) hint.hidden = true; });
   const start = await page.evaluate(({ moments, touches, ...how }: { touches: { at: number; kind: string; x: number; y: number }[]; right: number; up: number; turn: number; fast: boolean; crouch: boolean; moments: string[] }) => {
     const { playing } = (window as any).castleChecks.minigames;
     const from = playing.run?.time ?? playing.seconds;
@@ -216,11 +251,15 @@ async function play(own: URLSearchParams): Promise<string> {
     }), start + at);
     taken.push({ ...(await picture(page)), at });
   }
-  return shoot(out, taken);
+  const boots: { side: string; far: number }[] = await page.evaluate(() => (window as any).playtestBoots.splice(0));
+  const [first, last] = [boots[0], boots.at(-1)];
+  const hears = last && `${last.side}, ${last.far * 2 < 3 ? 'very close' : last.far * 2 < 7 ? 'some steps off' : 'far off'}${boots.length < 2 ? '' : last.far > first.far + 0.15 ? ', going away' : last.far < first.far - 0.15 ? ', coming nearer' : ''}`;
+  const answer = await shoot(out, taken);
+  return hears ? JSON.stringify({ ...JSON.parse(answer), 'you hear': hears }, null, 1) : answer;
 }
 
 createServer((request, response) => {
   const { pathname, searchParams } = new URL(request.url!, 'http://localhost');
-  (pathname === '/new' ? begin(searchParams) : play(searchParams))
+  (pathname === '/new' ? begin(searchParams) : pathname === '/on' ? goOn(searchParams) : play(searchParams))
     .then((text) => response.end(`${text}\n`), (error: Error) => { response.statusCode = 500; response.end(`${error.message}\n`); });
 }).listen(port, () => console.log(`playtests at http://localhost:${port}`));

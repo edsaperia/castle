@@ -1,7 +1,7 @@
 // The gaoler who can be woken, in a real Chromium (docs/HEIST.md, *A gaoler who can be woken*):
 //   node test/browser/gaoler.ts [folder for a picture]
 // In Belfry Crag whoever runs by his table is warned, has him stir and then wake, and is had up, which takes 12 s off the
-// countdown; in Mousehold he only stirs. CI does not run it. It needs a global Playwright, as `offline.ts`.
+// countdown; in Mousehold he only stirs. GitHub runs it (docs/CHECKS.md). It needs a global Playwright, as `offline.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -33,8 +33,9 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
   // Up to the beat of the jail.
   await page.waitForFunction(() => {
     const { heist, scenes, minigames, placePlayer } = (window as any).castleChecks;
-    if (heist.plan.beats[heist.clock.beat]?.friend && !heist.isCutting) return true;
-    for (const beat of heist.plan.beats) delete beat.game;
+    if (heist.plan.beats[heist.clock.beat]?.friend && heist.plan.beats[heist.clock.beat].friend.by === 'keys' && !heist.isCutting) return true;
+    // By the keys on their hook, wherever Mouse would pick the lock or Bat fly for them: it is the gaoler that is looked at.
+    for (const beat of heist.plan.beats) { delete beat.game; if (beat.friend) beat.friend.by = 'keys'; }
     if (scenes.isPlaying) scenes.skip();
     if (scenes.isPlaying || heist.isCutting || minigames.isPlaying) return false;
     const { x, y, z } = heist.endOf(heist.clock.beat);

@@ -84,7 +84,7 @@ describe('the ram', () => {
 });
 
 describe('the doorway that she rams', () => {
-  const place: RamPlace = { room: 'hall', beyond: 'gallery', at: { x: 3, y: 2, z: -4 }, out: { x: 0, z: -1 }, wide: 0.8, arch: { width: 0.8, springing: 0.8, top: 1.3 }, through: 1, hinge: 1, camera: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 } };
+  const place: RamPlace = { room: 'hall', beyond: 'gallery', at: { x: 3, y: 2, z: -4 }, out: { x: 0, z: -1 }, wide: 0.8, arch: { width: 0.8, springing: 0.8, top: 1.3 }, through: 1, camera: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 } };
   const laid = (): LaidRam => ({ place, shut: 'stones', round: 1, seed: 1 });
 
   it('is shut to everybody until she is through, and a way for whoever comes after', () => {
@@ -96,6 +96,19 @@ describe('the doorway that she rams', () => {
     expect(own.shut()).toHaveLength(0);
     // She stands beyond the doorway, and not in it.
     expect(playing.ends.z).toBeLessThan(place.at.z - 0.5);
+  });
+
+  it('has a button that says when it does nothing', () => {
+    const run = startRam(1, 1);
+    const playing = ramming(place, run, 'stones');
+    const hold = (seconds: number, isHeld: boolean) => { for (let t = 0; t < seconds; t += 1 / 60) run.tick(1 / 60, { isHeld, press: false } as Parameters<typeof run.tick>[1]); };
+    expect([playing.button, playing.isIdle]).toEqual(['Wind up', false]);
+    // Held far too long, her paws slip; and it says so for longer than she is down.
+    hold(2.3, true);
+    expect([playing.button, playing.isIdle]).toEqual(['Ouch', true]);
+    hold(1, false);
+    expect([playing.button, playing.isIdle]).toEqual(['Wind up', false]);
+    expect(playing.says.now).toContain('slipped');
   });
 
   it('is open to everybody once it has been left', () => {

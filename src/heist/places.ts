@@ -57,6 +57,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
   { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
   { fits: (_, { purpose }) => purpose === 'bell tower', reading: { name: 'bell tower', landmark: 'the bells overhead', take: { kind: 'Astrolabe', from: ['Desk', 'Reading table'], on: 'the desk' } } },
+  { fits: (_, { purpose }) => purpose === 'mill', reading: { name: 'mill', landmark: 'the millstones', take: { kind: 'Silver ewer', from: ['Chest', 'Console table'], on: 'the chest' } } },
   { fits: (c) => has(c, 'Altar'), reading: { name: 'chapel', landmark: 'the altar', take: { kind: 'Reliquary', from: ['Altar'], on: 'the altar' } } },
   { fits: (c) => has(c, 'Kitchen hearth'), reading: { name: 'kitchen', landmark: 'the big hearth', take: { kind: 'Silver ewer', from: ['Work table'], on: 'the work table' } } },
   { fits: (c) => has(c, 'Stalls'), reading: { name: 'stables', landmark: 'the stalls and the straw' } },
@@ -79,7 +80,7 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   gateHall: { name: 'gate hall', landmark: 'the armour by the gate' },
   courtyard: { name: 'court', landmark: 'the open sky' },
   cloister: { name: 'cloister', landmark: 'the garden through the arches', take: { kind: 'Jewelled book', from: ['Desk', 'Reading table', 'Console table'], on: 'the desk' } },
-  wallWalk: { name: 'wall-walk', landmark: 'the battlements' },
+  wallWalk: { name: 'walk along the wall', landmark: 'the battlements' },
   bridge: { name: 'bridge', landmark: 'the drop on either side' },
   stairTower: { name: 'spiral stair', landmark: 'the turning steps' },
   straightStair: { name: 'stair', landmark: 'the steps' },
@@ -155,6 +156,19 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
 /** So far from the floor before a table to the middle of whatever else stands there, and one can get to it. */
 const CLEAR = 0.6;
 
+/** Every bare place on top of a piece of furniture where a thing can stand, by room, in the drawing's coordinates, with the turn a thing there is given. */
+export function standingPlaces(dressed: DressedCastle): Map<string, { at: { x: number; y: number; z: number }; turn: number }[]> {
+  const places = new Map<string, { at: { x: number; y: number; z: number }; turn: number }[]>();
+  for (const { props: { models, pieces } } of propsOf(dressed)) {
+    for (const piece of pieces) {
+      if (piece.isLoose) continue;
+      const at = placeOn({ piece, model: models[piece.model] });
+      if (at) places.set(piece.room, [...places.get(piece.room) ?? [], { at, turn: piece.facing + Math.PI / 2 }]);
+    }
+  }
+  return places;
+}
+
 /** Every room of the castle, named, by its id. */
 export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
@@ -176,10 +190,10 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at })) : [{ words: `a dark ${bare}`, at: [] }];
   };
 
-  // On the desk of a bell tower or a cloister is what the heist asked for there.
+  // On the desk of a bell tower or a cloister, and on a mill's chest, is what the heist asked for there.
   const askedOfDesk = new Map((plan.critical?.stops ?? []).flatMap((stop) => {
     const { purpose, thing } = stop.asked as HeistStop;
-    return stop.given && thing && (purpose === 'bell tower' || purpose === 'cloister') ? [[stop.room, thing] as const] : [];
+    return stop.given && thing && (purpose === 'bell tower' || purpose === 'cloister' || purpose === 'mill') ? [[stop.room, thing] as const] : [];
   }));
 
   const kitchens = new Set((plan.critical?.places ?? []).flatMap((one) => (one.given && one.asked.is === 'great kitchen' ? one.rooms : [])));
@@ -229,6 +243,28 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
       sights: reading ? [] : sightsOf(room, name), ...(source ? { source } : {}), ...(spare?.length ? { spare } : {}),
     }];
   }));
+}
+
+/** Rooms that are only ways between others are passed, never gone to. */
+export const ONLY_WAYS: ReadonlySet<NamedRoom['kind']> = new Set(['corridor', 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'wallWalk', 'bridge', 'gateHall']);
+/**
+ * Whether a place by a wall is clear of everything the castle has put there: furniture, what hangs on the walls, the
+ * leaves of its doors where they stand open against them, and low windows. For a link's key to hang where it can be seen (links.ts).
+ */
+export function clearOf(dressed: DressedCastle): (x: number, y: number, height: number, isUnderWindow?: boolean) => boolean {
+  const all = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.map(({ at, model }) => {
+    const { kind, width, furniture } = models[model];
+    // A door's leaf turns on its hinge, and lies along the wall as far as it is wide.
+    return { at, reach: (kind === 'Door leaf' || kind === 'Iron gate leaf' ? width : Math.max(width, furniture?.depth ?? 0) / 2) + 0.25 };
+  }));
+  // And a window, whose foot comes down to where a key would hang: up to 0.8 over the floor.
+  const windows = dressed.windows.map(({ cell, side, width, foot, top }) => {
+    const { from, to } = dressed.storeys.cells.get(cell)!.sides[side];
+    return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, reach: width / 2 + 0.25, foot, top };
+  });
+  // Under a window may be asked for, where nothing else is clear.
+  return (x, y, height, isUnderWindow = false) => !all.some(({ at: [px, py, pz], reach }) => Math.abs(pz - height) < 1 && Math.hypot(px - x, py - y) < reach)
+    && (isUnderWindow || !windows.some((one) => one.foot < height + 0.8 && one.top > height && Math.hypot(one.x - x, one.y - y) < one.reach));
 }
 
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */

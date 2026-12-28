@@ -369,6 +369,8 @@ export interface Passage {
   /** The line that is gone along between them: plan x and y, and the height over the plan's ground. */
   line: readonly (readonly [number, number, number])[];
   isOneWay?: boolean;
+  /** For one inside the walls: the walls it runs in, one after the other, by their keys (`src/castle/insideWalls.ts`). It begins and ends in the first and the last. */
+  walls?: readonly string[];
   /** It goes round a doorway between the rooms at its ends, at this edge, which is barred from the side it comes out on: it is taken wherever a way would go through that. */
   past?: Opening['edge'];
 }
@@ -419,6 +421,8 @@ export interface FloorPlan {
   walkways: Walkway[];
   /** The ways that are not simply walked, where any was asked for. */
   passages?: Passage[];
+  /** The doorway, one of `openings`, that is walled up until Dog breaks through it, where a heist's way of hers goes by one. */
+  walledUp?: Opening;
   cloisters: Cloister[];
   /** On a site with a river or a gorge, what runs through the castle. */
   channel?: Channel;

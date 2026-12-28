@@ -48,14 +48,21 @@ export const leverBracket = (): THREE.BufferGeometry => sized([
   ...[-0.07, 0.07].map((x) => tinted(box(0.025, 0.16, 0.12, x, 0, 0.06), METAL.steel)),
 ]);
 
-/** The spit, along x, with a crown wheel at its right end; and all it is for: one small wedge of cheese. */
-export function spitWithCheese(long: number): THREE.BufferGeometry {
+/** The spit, along x, with a crown wheel at its right end. */
+export function spitRod(long: number): THREE.BufferGeometry {
   const half = long / M / 2;
-  const wedge = new THREE.Shape([new THREE.Vector2(-0.23, -0.11), new THREE.Vector2(0.2, -0.11), new THREE.Vector2(0.2, 0.16)]);
-  const holes = [[-0.08, -0.055, 0.03], [0.03, -0.02, 0.042], [0.13, 0.065, 0.032], [0.12, -0.06, 0.026], [-0.01, -0.078, 0.019]] as const;
   return sized([
     tinted(new THREE.CylinderGeometry(0.024, 0.024, half * 2 + 0.2, 8).rotateZ(Math.PI / 2), METAL.steel),
     tinted(wheel(12, 0.13, 0.05).rotateY(Math.PI / 2).translate(half - 0.02, 0, 0), METAL.brass),
+  ]);
+}
+/** The wedge on the spit is as long as Mouse is wide: this much of it goes in a paw. */
+export const IN_A_PAW = 0.6;
+/** And all it is for: one small wedge of cheese. */
+export function cheeseWedge(): THREE.BufferGeometry {
+  const wedge = new THREE.Shape([new THREE.Vector2(-0.23, -0.11), new THREE.Vector2(0.2, -0.11), new THREE.Vector2(0.2, 0.16)]);
+  const holes = [[-0.08, -0.055, 0.03], [0.03, -0.02, 0.042], [0.13, 0.065, 0.032], [0.12, -0.06, 0.026], [-0.01, -0.078, 0.019]] as const;
+  return sized([
     tinted(new THREE.ExtrudeGeometry(wedge, { depth: 0.19, bevelEnabled: false }).translate(0, 0, -0.095), CHEESE.paste),
     tinted(box(0.025, 0.285, 0.205, 0.21, 0.025, 0), CHEESE.rind),
     ...holes.flatMap(([x, y, r]) => [1, -1].map((side) => tinted(new THREE.CircleGeometry(r, 12).rotateY(side > 0 ? 0 : Math.PI).translate(x, y, side * 0.0965), CHEESE.hole))),
@@ -74,14 +81,18 @@ export function waiterShaft({ wide, deep, high, low }: Shaft, back: number, isOp
     ...[-1, 0, 1].map((k) => tinted(box((wide - thick * 2) / 3 - 0.01, low - 0.2, 0.03, (k * (wide - thick * 2)) / 3, (low - 0.2) / 2 + 0.02, far), 0x5d4028)),
   ]);
 }
-/** The tray in its frame, its floor at 0, with dinner under a silver dome. */
+/** The tray in its frame, its floor at 0, with a silver plate. */
 export const waiterTray = (wide: number): THREE.BufferGeometry => sized([
   tinted(box(wide, 0.05, 0.62), 0x553a24),
   ...[-1, 1].map((side) => tinted(box(0.045, 0.85, 0.05, side * (wide / 2 - 0.02), 0.42, 0), 0x553a24)),
   tinted(box(wide, 0.05, 0.07, 0, 0.86, 0), 0x553a24),
   tinted(new THREE.CylinderGeometry(0.31, 0.27, 0.03, 22).translate(0, 0.045, 0.03), METAL.steel),
-  tinted(new THREE.SphereGeometry(0.25, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.06, 0.03), 0xc9d0d8),
-  tinted(new THREE.SphereGeometry(0.04, 10, 6).translate(0, 0.33, 0.03), METAL.brass),
+]);
+/** Its cover, from where the tray's floor is: a tall one, for one never knows what is for dinner. */
+export const waiterCover = (): THREE.BufferGeometry => sized([
+  tinted(new THREE.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.37, 0.66, 0.34).translate(0, 0.06, 0), 0xc9d0d8),
+  tinted(new THREE.TorusGeometry(1, 0.045, 5, 28).rotateX(Math.PI / 2).scale(0.37, 0.4, 0.34).translate(0, 0.065, 0), METAL.brass),
+  tinted(new THREE.SphereGeometry(0.045, 10, 6).translate(0, 0.755, 0), METAL.brass),
 ]);
 
 /** A ledge before the waiter in the hall, `front` out from its middle, laid for one: a plate, a knife and a fork, and a mug. In metres. */

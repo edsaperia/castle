@@ -6,10 +6,11 @@ import type { HeistGame } from './game';
 
 export const wheel: HeistGame = {
   name: 'wheel',
+  isItsOwn: true,
   who: 'dachshund',
   harder: [[1], [2], [3]],
-  *place({ dressed }, { room, beat: { kind, where } }) {
+  *place({ dressed }, { room, round, beat: { kind, where } }) {
     const laid = kind === 'walk' && room === where.room ? wheelIn(dressed, room) : undefined;
-    return laid && { par: PAR, task: TASK, laid, opens: { words: FOR_US, at: laid.gate } };
+    return laid && { par: PAR, task: TASK, laid: { ...laid, round }, opens: { words: FOR_US, at: laid.gate } };
   },
 };

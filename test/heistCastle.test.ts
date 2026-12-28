@@ -70,7 +70,7 @@ describe('a heist written before its castle', () => {
 
   it('has as many rounds as it is asked for, the crown last', () => {
     for (const rounds of [1, 2]) for (const seed of SEEDS) {
-      const beats = writeAsk(seed, 2, rounds).stops.filter(({ wayIn }) => !wayIn);
+      const beats = writeAsk(seed, { crew: 2, rounds }).stops.filter(({ wayIn }) => !wayIn);
       expect([...new Set(beats.map(({ round }) => round))]).toEqual([1, 2].slice(0, rounds));
       expect(beats.filter(({ purpose }) => purpose === 'crown room')).toEqual([beats.at(-1)]);
     }
@@ -78,12 +78,12 @@ describe('a heist written before its castle', () => {
 
   it('puts something to take in every round', () => {
     const empty = (rounds: number) => SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => {
-      const { stops } = writeAsk(seed, crew, rounds);
+      const { stops } = writeAsk(seed, { crew, rounds });
       return Array.from({ length: rounds }, (_, i) => stops.filter(({ round }) => round === i + 1)).filter((own) => !own.some(({ thing }) => thing));
     }));
     expect(empty(1)).toEqual([]);
     expect(empty(2)).toEqual([]);
-    expect(SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => [1, 2, 3].filter((round) => !writeAsk(seed, crew, 3, 'everyRound').stops.some((stop) => stop.round === round && stop.thing))))).toEqual([]);
+    expect(SEEDS.flatMap((seed) => [1, 2, 3, 4].flatMap((crew) => [1, 2, 3].filter((round) => !writeAsk(seed, { crew, rounds: 3, loot: 'everyRound' }).stops.some((stop) => stop.round === round && stop.thing))))).toEqual([]);
     // With all three, a round of rooms that can have nothing is left as it was, for the castles built round them to stay the same.
     for (const round of empty(3)) expect(round.map(({ purpose }) => purpose).sort()).toEqual(['guard room', 'stables']);
   });
@@ -170,7 +170,7 @@ describe('a castle for a heist', () => {
 /** The demo's castles, and one with an open stairwell on two of the ways, whose rooms the dressing makes one. */
 const CASTLES: [string, RecipeRequest, number][] = [
   ['of the demo', DEMO_RECIPE, 3], ['whose furniture stood in the fox’s way', DEMO_RECIPE, 9],
-  ['with a symmetric outline', { ...DEMO_RECIPE, symmetry: 'quarterTurn', magic: 2 }, 12],
+  ['with a symmetric outline', { ...DEMO_RECIPE, symmetry: 'quarterTurn', magic: 2 }, 13],
   ['where two ways pass an open stairwell', { ...DEMO_RECIPE, pathsToTopRoom: 5 }, 18],
 ];
 

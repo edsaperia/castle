@@ -80,7 +80,8 @@ describe('a line for the ear', () => {
     ['Just here ahead: the door, into a corridor with a torch.', 'The door straight ahead.'],
     ['Just here ahead on the right: the door by the green shield, out into a court.', 'The door by the green shield on the right.'],
     ['Just here on the left: the spiral stair, down two floors, to the ground floor.', 'The spiral stair on the left, down two floors.'],
-    ['Up a spiral stair: one floor, to the first floor. The steps begin on the right, and wind up to the left.', 'The steps begin on the right.'],
+    ['Up a spiral stair: one floor, to the first floor. The steps begin on the right, and wind up to the left.', ''],
+    ['On up, round to the left: one floor, to the first floor.', ''],
     ['Up a stair: one floor, to the third floor.', ''],
     ['The next landing is ours, on the third floor, by the door on the right as we come to it.', 'The next landing is ours.'],
     ['This is our floor, the first floor. Just here on the left: the door, into the games room.', 'This is our floor. The door on the left.'],
@@ -91,9 +92,9 @@ describe('a line for the ear', () => {
 });
 
 it.each([
-  ['We leave now with nothing, or we go deeper for the golden chess king and the jewelled book, worth 55 more. 900 s in hand.', 'We leave now, or we go deeper, for the golden chess king, and the jewelled book.'],
-  ['We leave now with the reliquary and the astrolabe, worth 95, or we go deeper for the crown, worth 200 more. 13 s behind.', 'We leave now, or we go deeper, for the crown.'],
-  ['We leave now with nothing, or we go deeper for the reliquary, the astrolabe and the crown, worth 295 more. 5 s in hand.', 'We leave now, or we go deeper, for the reliquary, for the astrolabe, and the crown.'],
+  ['We leave now with nothing, or we go deeper for the golden chess king and the jewelled book, worth 55 more coins. 900 s in hand.', 'We leave now, or we go deeper, for the golden chess king, and the jewelled book.'],
+  ['We leave now with the reliquary and the astrolabe, worth 95 coins, or we go deeper for the crown, worth 200 more coins. 13 s behind.', 'We leave now, or we go deeper, for the crown.'],
+  ['We leave now with nothing, or we go deeper for the reliquary, the astrolabe and the crown, worth 295 more coins. 5 s in hand.', 'We leave now, or we go deeper, for the reliquary, for the astrolabe, and the crown.'],
   ['We leave now with nothing, or we go deeper. 5 s in hand.', 'We leave now, or we go deeper.'],
   ['We have the crown. 1:05 to spare.', 'We have the crown.'],
   ['The jewelled book is ours.', 'The jewelled book is ours.'],

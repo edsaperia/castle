@@ -15,8 +15,6 @@ import type { Beat, CrewMember, Plan } from './plan';
 
 /** A thing is 2.3 m wide: it goes only through a way so wide, with a margin, in grid units. */
 const THING = 1.2;
-/** Looking for where arches would serve, a doorway counts as one: they are made arches, and the castle built again. */
-const DOORWAY = 0.8;
 /** The board is the cells within so many arches of where the ways meet, and at most so many. */
 const AROUND = 2;
 const MOST_CELLS = 20;
@@ -29,7 +27,7 @@ const WHOLE = 10_000;
 /** Places of the navigation graph so near a grille's middle are shut while it is down, in grid units. */
 const GRILLE_SHUTS = 0.4;
 /** Who Dog's work is best for: Mouse first, whose ways keep to Dog's floors, then Bat. */
-const FOR: readonly CrewMember[] = ['mouse', 'bat'];
+export const WORKS_FOR: readonly CrewMember[] = ['mouse', 'bat'];
 
 export interface DogsWork {
   /** Dog's beat, and the later beat it is for, by their places in the plan. */
@@ -49,16 +47,14 @@ export interface DogsWork {
   readonly grille?: PushGrille;
   /** How much longer the other's way round is, in grid units, if Dog has not done it. */
   readonly longer: number;
-  /** The doorways between the board's cells that things would go through: arches are needed there. */
-  readonly doorways: readonly { readonly floor: number; readonly between: readonly [string, string] }[];
 }
 
 type Place = { floor: number; cell: string };
 const keyAt = (floor: number, cell: string) => `${floor} ${cell}`;
 
 /** Where Dog's work best goes in a plan, or undefined if nowhere will do. */
-export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph, isLoose = false): DogsWork | undefined {
-  const wide = isLoose ? DOORWAY : THING;
+export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsWork | undefined {
+  const wide = THING;
   const ways = new Map<string, number>();
   for (const { floor, kind, between: [a, b], edge: [[px, py], [qx, qy]] } of storeys.plan.openings) {
     const length = Math.hypot(qx - px, qy - py);
@@ -99,13 +95,19 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph, isLoos
 
   const beats = plan.beats.map((beat, index) => ({ beat, index, cells: cellsOf(beat) }));
   const found: DogsWork[] = [];
-  for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund')) {
+  // Not a beat that has its game already: a way that she breaks open.
+  for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund' && !beat.game)) {
     const near = new Set(around(dog.cells, AROUND).map(({ floor, cell }) => keyAt(floor, cell)));
-    for (const other of beats.filter(({ beat, index }) => index > dog.index && FOR.includes(beat.who))) {
-      const shared = other.cells.filter(({ floor, cell }) => near.has(keyAt(floor, cell)));
-      if (!shared.length) continue;
+    for (const other of beats.filter(({ beat, index }) => index > dog.index && WORKS_FOR.includes(beat.who))) {
       // A crossing laid out for these two (#312): only its squares with nothing on them, and the plate on one off every way.
       const crossing = plan.places?.find(({ is, by }) => is === 'crossing' && by[0]?.beat === dog.index && by.some(({ beat }) => beat === other.index));
+      // They meet near Dog's way, and anywhere in their crossing, which may be wider than that: Dog may end at one end of it, and the other go through the far one.
+      const isInCrossing = ({ floor, cell }: Place) => {
+        const room = crossing && floor === crossing.floor ? storeys.at(floor, cell) : undefined;
+        return isRoom(room) && room.id === crossing!.room;
+      };
+      const shared = other.cells.filter((one) => near.has(keyAt(one.floor, one.cell)) || isInCrossing(one));
+      if (!shared.length) continue;
       // On the crossing's floor, if there is one, for that is where they meet as the castle was laid out.
       const floor = crossing && shared.some((one) => one.floor === crossing.floor) ? crossing.floor : shared[0].floor;
       const onFloor = shared.filter((one) => one.floor === floor);
@@ -114,8 +116,18 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph, isLoos
       // The cells that the dog can walk to, through any way, round where they meet: the crossing's first.
       const cells = around(onFloor, crossing ? CROSSING_REACH : AROUND + 1, 0).filter(({ cell }) => isFree(cell))
         .sort((a, b) => Number(roomOf(b.cell) === crossing?.room) - Number(roomOf(a.cell) === crossing?.room)).slice(0, MOST_CELLS);
-      const work = layWork(storeys, graph, beats, dog, other, floor, cells, onFloor, widthBetween, neighbours, wide, crossing && new Set(crossing.aside));
+      const work = layWork(storeys, graph, beats, dog, other, floor, cells, onFloor, widthBetween, neighbours, wide, crossing && new Set(crossing.aside))
+        // Where the crossing gives none by its own, by the plain rules round where they first meet (#312: 34 castles of 50),
+        // still never on a crossing's square that has something on it.
+        ?? (crossing ? plainWork() : undefined);
       if (work) found.push(work);
+      function plainWork() {
+        const at = shared[0].floor;
+        const here = shared.filter((one) => one.floor === at);
+        const roomHere = (cell: string) => { const room = storeys.at(at, cell); return isRoom(room) ? room.id : undefined; };
+        const free = (cell: string) => !crossing?.clear || roomHere(cell) !== crossing.room || crossing.clear.includes(cell);
+        return layWork(storeys, graph, beats, dog, other, at, around(here, AROUND + 1, 0).filter(({ cell }) => free(cell)).slice(0, MOST_CELLS), here, widthBetween, neighbours, wide);
+      }
     }
   }
   // Only where the other has a longer way round to take: otherwise the sacks were in nobody's way. Mouse's first, then the
@@ -124,7 +136,7 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph, isLoos
   const crossings = new Set((plan.places ?? []).filter(({ is }) => is === 'crossing').map(({ room }) => room));
   const atCrossing = (work: DogsWork) => work.board.cells.some(({ id }) => { const room = storeys.at(work.floor, id); return isRoom(room) && crossings.has(room.id); });
   return found.filter(({ longer }) => longer > 0)
-    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || FOR.indexOf(a.forWho) - FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
+    .sort((a, b) => Number(atCrossing(b)) - Number(atCrossing(a)) || WORKS_FOR.indexOf(a.forWho) - WORKS_FOR.indexOf(b.forWho) || b.moves - a.moves)[0];
 }
 
 /** Lays the board, its things and its plate at one meeting, or says it will not do. */
@@ -220,7 +232,6 @@ function layWork(
   return {
     dogBeat: dog.index, forBeat: other.index, forWho: other.beat.who, floor, room: isRoom(room) ? room.id : '',
     board: best.board, start: best.start, entry, moves: best.moves, grille, longer: Math.max(0, round - other.beat.route.length),
-    doorways: next.flatMap((list, a) => list.filter((b) => a < b && widthBetween(floor, places[a].cell, places[b].cell) < THING).map((b) => ({ floor, between: [places[a].cell, places[b].cell] as const }))),
   };
 }
 

@@ -1,16 +1,17 @@
 // Dog's push on the castle's own cells in a whole heist (#94), on `vite preview` of the build, at the size of a phone held
-// sideways: Goosemere at seed 12, found for it (src/heist/dogArches.ts), from the start to home.
+// sideways: in Bearbridge at seed 6, from the start to home.
 //   node test/browser/dogsWork.ts [folder for pictures, or -] [push]
 // With `push`, it stops once the push is over, for its pictures.
-// On the heist's own site, by its address (`?castle=bearbridge&seed=16`, or DOGS=goosemere:10 for another in the table, and DOGS_MORE=&crossings=1 to ask for crossings), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
+// On the heist's own site, by its address (`?castle=bearbridge&seed=7`, or DOGS=owlscar:2 for another of the four large castles, which have crossings), from the tavern's table, through the opening. The sacks stand across Mouse's way and the grille is down from the start, solid; Dog's beat begins the push on the cells
 // where their ways meet; played out, the things stay where Dog left them and the grille is up; Mouse comes through after;
-// and the heist goes on to home. Other minigames are left out. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// and the heist goes on to home. Other minigames are left out. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { castleWith } from '../helpers/castleWith.ts';
 import { playGlideOut } from '../helpers/playGlide.ts';
 import { playOut as playAnyOut } from '../helpers/playOut.ts';
 import { playCellsOut } from '../helpers/playPush.ts';
@@ -67,10 +68,9 @@ async function doBeat(i: number) {
   assert.fail(`beat ${i} is never over`);
 }
 
-const [castleId, seedText] = (process.env.DOGS ?? 'bearbridge:16').split(':');
-await page.goto(`http://localhost:4395/heist/?castle=${castleId}&seed=${seedText}${process.env.DOGS_MORE ?? ''}`);
-await page.waitForFunction(() => (window as any).castleChecks?.heist.plan, null, { timeout: 300_000 });
-assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), Number(seedText));
+const [castleId, seedText] = (process.env.DOGS ?? 'bearbridge:').split(':');
+const seed = await castleWith(page, (seed) => `http://localhost:4395/heist/?castle=${castleId}&seed=${seed}${process.env.DOGS_MORE ?? ''}`, seedText ? [Number(seedText)] : [7, 6, 5, 2, 1, 3, 4], 'heist.plan.beats.some((beat) => beat.game?.work)');
+assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.seed), seed);
 // Every minigame but Dog's push is left out, as a playtest of the walking alone leaves them out: the heist goes on past one
 // that does not begin. The bat's flight in and the opening climb are not begun so, and are played.
 await page.evaluate(() => {

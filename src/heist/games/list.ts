@@ -3,6 +3,7 @@ import { balance } from './balance';
 import { bank } from './bank';
 import { barge } from './barge';
 import { cogs } from './cogs';
+import { pipes } from './pipes';
 import type { HeistGame } from './game';
 import { box } from './box';
 import { paw } from './paw';
@@ -18,11 +19,14 @@ import { tug } from './tug';
 import { sluice } from './sluice';
 import { sweep } from './sweep';
 import { wheel } from './wheel';
+import { longShot } from './longShot';
 import { walls } from './walls';
 
 export const HEIST_GAMES: readonly HeistGame[] = [
   // First: where the castle has it on Dog's way, it is what that beat is for.
   wheel,
+  // At Bearbridge, Mouse's and then Fox's: their last beats are what they are for.
+  longShot,
   shot,
   trap,
   swoop,
@@ -37,6 +41,7 @@ export const HEIST_GAMES: readonly HeistGame[] = [
   box,
   paw,
   cogs,
+  pipes,
   brew,
   sweep,
   balance,

@@ -59,8 +59,10 @@
 }
 
 /* With something to aim, the task is longer: this goes under it. */
+/* Aiming, what there is to aim at is in the top half and the middle: this is at the foot, between the stick and the button. */
 body.minigame-aims #minigame-now {
-  top: calc(94px + var(--safe-top));
+  top: auto;
+  bottom: calc(22px + var(--safe-bottom));
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
@@ -74,6 +76,21 @@ body.minigame-flies #minigame-now {
   left: calc(296px + var(--safe-left));
   max-width: calc(var(--drawn-wide) - 372px - var(--safe-left) - var(--safe-right));
   transform: none;
+}
+
+/* In a heist its clock is there too, left of the cog: the words end before it, on the narrowest of phones as well. */
+body.minigame-flies:has(#heist-countdown:not([hidden])) #minigame-now {
+  max-width: calc(var(--drawn-wide) - 484px - var(--safe-left) - var(--safe-right));
+  font-size: 15px;
+}
+
+/* Its marks are where the words would be: they are at the foot of the picture, between the stick and the button. */
+body.minigame-low #minigame-now {
+  top: auto;
+  bottom: calc(10px + var(--safe-bottom));
+  left: 50%;
+  max-width: calc(var(--drawn-wide) - 340px - var(--safe-left) - var(--safe-right));
+  transform: translateX(-50%);
 }
 
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
@@ -238,6 +255,11 @@ body.minigame #help {
   display: none;
 }
 
+/* It would do nothing now. */
+body.minigame-idle #jump {
+  opacity: 0.45;
+}
+
 /* It would do what it is for now. */
 body.minigame-ready #jump {
   background: #f4c95d;
@@ -296,6 +318,19 @@ body.minigame-by-touch #move-stick {
     border-radius: 50%;
     font-size: 12px;
     line-height: 1.1;
+  }
+
+  /* The way out of a rough one is nothing to press by mistake: under the cog, far from the thumb on the big button. */
+  body.minigame:not(.making) #minigame-actions button[data-action='leave it'] {
+    position: fixed;
+    top: calc(8px + 48px + 8px + var(--safe-top));
+    right: calc(8px + var(--safe-right));
+    width: auto;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 22px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 

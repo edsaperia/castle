@@ -165,10 +165,13 @@ export function pier(maker: MeshMaker, material: CastleMaterial, { at: [x, y], f
 export const plainPier = (radius: number, from: number, to: number, isCapped = false): [number, number][] =>
   [[radius, from], [radius, to], ...(isCapped ? [[0, to + radius * 0.9] as [number, number]] : [])];
 
+/** How far a shaft's capital and abacus reach out past the shaft. */
+export const CAPITAL_FLARE = 0.05;
+
 /** A shaft with a base and a capital. */
 export const shaft = (radius: number, from: number, to: number): [number, number][] => [
   [radius + 0.05, from], [radius + 0.05, from + 0.1], [radius, from + 0.17], [radius, to - 0.2],
-  [radius + 0.02, to - 0.17], [radius, to - 0.14], [radius + 0.05, to - 0.03], [radius + 0.05, to], [0, to],
+  [radius + 0.02, to - 0.17], [radius, to - 0.14], [radius + CAPITAL_FLARE, to - 0.03], [radius + CAPITAL_FLARE, to], [0, to],
 ];
 
 /** A battlement or a plain parapet along a side, standing inside the cell. */

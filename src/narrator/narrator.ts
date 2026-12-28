@@ -2,7 +2,7 @@
 // the music and the world's sounds go down under it, and keeps the cog's two switches, for the voice and for the words, on the device.
 import type { Store } from '../sounds/soundSwitch';
 import type { CrewName } from '../heist/ask';
-import { ownLine, type Moment } from './crew';
+import { ownLine, quoted, type Moment } from './crew';
 import { createTurns, type ToSay } from './turns';
 import type { Voice } from './voice';
 import './narrator.css';
@@ -42,6 +42,19 @@ export interface Narrator {
   readonly voice: Voice;
   /** Whether a scene's own line is being told, and the heist's wait. */
   readonly isTelling: boolean;
+}
+
+/** So many letters of a line are read in a second. */
+const READ = 15;
+/** As much of a line of the story as he has recorded, in whole sentences from its beginning; the rest is only shown. With not even its first, all of it, which he then does not say. */
+function saidOf(line: string, voice: Pick<Voice, 'has'>): string {
+  if (quoted(line) || voice.has(line)) return line;
+  const sentences = line.match(/[^.!?…]+[.!?…]*\s*/g) ?? [];
+  for (let k = sentences.length - 1; k > 0; k--) {
+    const begins = sentences.slice(0, k).join('').trim();
+    if (voice.has(begins)) return begins;
+  }
+  return line;
 }
 
 /** `under` is told as the voice begins and ends, for what plays to go down under it. */
@@ -117,7 +130,7 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       isOwn = true;
       said.set(moment, (said.get(moment) ?? 0) + 1);
       lastOwn = now();
-      voice.say(line, 'now', { isStory: true });
+      voice.say(line, 'now', { isStory: true, isUnhurried: moment === 'table' });
       return true;
     },
     tell(line, hold) {
@@ -126,7 +139,13 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       if (!line) {
         turns.reset();
         voice.hush();
-      } else if (telling.voice) voice.say(line, 'now', { ...(hold && { begun: hold }), isStory: true });
+      } else if (telling.voice) {
+        const said = saidOf(line, voice);
+        if (said !== line && voice.canBeHeard && !voice.unsaid.includes(line)) voice.unsaid.push(line);
+        // What is only shown is read once he is quiet.
+        const read = (line.length - said.length) / READ;
+        voice.say(said, 'now', { ...(hold && { begun: (seconds: number) => hold(seconds + read) }), isStory: true });
+      }
     },
     again: () => turns.ask(),
   };

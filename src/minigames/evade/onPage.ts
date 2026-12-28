@@ -7,7 +7,7 @@ import type { OpenCastle } from '../../castle/createCastle';
 import { isRoom, type Storeys } from '../../castle/storeys';
 import { underfootIn } from '../../castle/underfoot';
 import type { Feeling } from '../../crew/acts';
-import { facing, yawTowards, type HowLit } from '../../guards/senses';
+import { facing, turnBetween, yawTowards, type HowLit } from '../../guards/senses';
 import { howLitIn } from '../../guards/howLit';
 import { createGuardEars } from '../../guards/sounds';
 import { houseOf } from '../../houses';
@@ -31,6 +31,8 @@ import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBel
 
 /** The camera keeps a guard in view who is no further off than this. */
 const KEEPS = metres(12);
+/** How far it turns to one who looks round at his dinner, in radians. */
+const TURNS_TO_HIM = 1.5;
 /** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
 const EATS = { clip: 'habit begins' } as const;
 /** Steps for each grid unit walked, as heard. */
@@ -83,6 +85,12 @@ export function isDark({ places, room }: Pick<Watch, 'places' | 'room'>, howLit:
   return own.reduce((sum, at) => sum + howLit(at), 0) < DARK.under * own.length;
 }
 
+/** What a guard is heard doing, louder where he is behind whoever listens. */
+export function heardBehind(one: HeardAt, { x, z, yaw }: { readonly x: number; readonly z: number; readonly yaw: number }): HeardAt {
+  if (!one.at || Math.abs(turnBetween(yaw, yawTowards({ x, y: 0, z }, one.at))) < EVADE.behind.from) return one;
+  return { ...one, loud: one.loud * EVADE.behind.loud, near: Math.max(one.near ?? 0, EVADE.behind.near) };
+}
+
 /** A scene already found, as the page plays it. */
 export function evading(castle: OpenCastle, watch: Watch, company?: Company): Playing & { run: EvadeRun } {
   const { level } = castle;
@@ -112,15 +120,21 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   const to = beyond(castle, watch);
   /** Where the way out is said to be, and since when: told anew now and then, or it would flicker as they look round. */
   let where = { words: 'straight ahead', at: -Infinity };
-  /** The look at the way out, from a little nearer as it goes on. */
+  /** The look at the way out, and at a guard, from a little nearer as it goes on. */
   function glance(): View {
-    const { glance: from, exit } = watch;
-    const door = { x: exit.x, y: exit.y + metres(1.2), z: exit.z };
+    // On a stair it is the landing that is looked at, for there is only one way on from it.
+    const { glance: from, exit, guards: [{ posts: [landing] }] } = watch;
+    const looksAt = watch.isOnStair ? landing : exit;
+    const door = { x: looksAt.x, y: looksAt.y + metres(1.2), z: looksAt.z };
     const far = Math.hypot(door.x - from.x, door.z - from.z);
     const near = Math.min(1, run.time / EVADE.looksFor) * 0.12;
-    return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: yawTowards(from, door), pitch: Math.atan2(door.y - from.y, far) };
+    // From him to the way out, where they are not in one picture.
+    const k = Math.min(1, Math.max(0, (run.time / EVADE.looksFor - EVADE.looksAtHim[0]) / (EVADE.looksAtHim[1] - EVADE.looksAtHim[0])));
+    const turned = k * k * (3 - 2 * k);
+    return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: from.from === undefined ? from.yaw : from.yaw + turnBetween(from.yaw, from.from) * (1 - turned), pitch: Math.atan2(door.y - from.y, far) - (from.hasGuard ? 0.1 : 0) };
   }
-  const habit = habitOf(watch, sightsIn(castle, watch.room));
+  // One who has his dinner has no round to be told by.
+  const habit = watch.dinner === 'fed' ? undefined : habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
   const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
@@ -163,8 +177,14 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       if (run.isLooking) return glance();
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
-      if (run.heldFor === undefined) [aside, from] = [0, undefined];
-      else {
+      if (run.heldFor === undefined) {
+        from = undefined;
+        // While he looks round and they are furniture, the picture turns to his face; and as they go on, back to their way.
+        const [he] = run.guards;
+        const isStill = run.isLookingRound && Math.hypot(run.player.vx, run.player.vz) < metres(0.15);
+        const goal = isStill ? Math.max(-TURNS_TO_HIM, Math.min(TURNS_TO_HIM, turnBetween(yaw, yawTowards(run.player, he)))) : 0;
+        aside = Math.abs(goal - aside) < 1e-3 ? goal : aside + (goal - aside) * (1 - Math.exp(-(isStill ? 4 : 9) * seconds));
+      } else {
         from ??= roomiest(level, run.player);
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
@@ -201,17 +221,17 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { x, y, z, yaw };
     },
     // Whoever has his dinner is at it, until something is the matter.
-    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS } : guard)) : run.guards; },
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (!guard.act && (guard.state === 'patrolling' || run.isLookingRound) ? { ...guard, head: run.isLookingRound ? guard.head : 0, act: EATS, hasCheese: true } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;
       listened = run.time;
       return [
         ...ears({ seconds, animal, at: { x, y, z }, steps: Math.floor(walked * STEPS), speed: Math.hypot(vx, vz), standing, crouching, vy, surface: underfoot(x, y, z).surface, doing: {} }),
-        ...guardEars(seconds, run.guards, { x, y, z }),
+        ...guardEars(seconds, run.guards, { x, y, z }).map((one) => heardBehind(one, run.player)),
       ];
     },
-    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking)).draw(run, seconds); },
+    draw(stage, seconds) { (view ??= createLanternLight(stage, level, watch.guards.length, EVADE.hearWalking, watch.isOnStair)).draw(run, seconds); },
     dispose() {
       globalThis.removeEventListener?.('heist-noise', hearNoise);
       view?.dispose();

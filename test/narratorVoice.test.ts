@@ -157,6 +157,27 @@ describe('the narrator’s voice', () => {
     await pass(0);
     expect(took[0]).toBeCloseTo(1 + 0.02 + 0.34);
   });
+  it('waits longer for a word at the table, where the page may stand still as the first tap lets sound out, but not past the next line', async () => {
+    const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => FILE()] });
+    voice.prepare();
+    await pass(0);
+    let opened = () => {};
+    mixer.decodeAudioData = () => new Promise((done) => { opened = () => done({ duration: 1 }); });
+    const lateBy = async (seconds: number, more: object, next?: string) => {
+      const before = mixer.started.length;
+      const line = ['One.', 'Two.', 'Three.'][said++];
+      voice.say(line, 'now', more);
+      mixer.currentTime += seconds;
+      if (next) voice.hush();
+      opened();
+      await pass(0);
+      return mixer.started.length > before;
+    };
+    let said = 0;
+    expect(await lateBy(6, { isStory: true })).toBe(false);
+    expect(await lateBy(6, { isStory: true, isUnhurried: true })).toBe(true);
+    expect(await lateBy(6, { isStory: true, isUnhurried: true }, 'the briefing')).toBe(false);
+  });
   it('asks again for recordings that did not come', async () => {
     let asked = 0;
     const voice = createVoice({ speaker: speakerOf(), fetchPacks: [async () => { if (++asked === 1) throw new Error('no connection'); return FILE(); }] });
@@ -208,6 +229,22 @@ describe('the narrator', () => {
     narrator.set({ voice: true, words: false });
     expect(store.get('castle narrator')).toBe('{"voice":true,"words":false}');
     expect(page.dataset.narrated).toBe('none');
+  });
+  it('says as much of a line of the story as is recorded, from its beginning, shows all of it, and leaves time to read the rest', () => {
+    const { said, narrator, voice, page } = make('{"words":false}');
+    voice.has = (line) => ['I did wonder. ', 'No matter. It is.'].some((one) => one.trim() === line);
+    const held: number[] = [];
+    voice.say = (line, when, how) => { said.push(`${when}: ${line}`); how?.begun?.(2); };
+    narrator.tell('I did wonder. Next, Bat springs me.', (seconds) => held.push(seconds));
+    narrator.tell('No matter. It is. Then Dog comes.');
+    expect(said).toEqual(['now: I did wonder.', 'now: No matter. It is.']);
+    expect(held[0]).toBeGreaterThan(3);
+    expect(page.dataset.narrated).toBe('small');
+    expect(voice.unsaid).toEqual(['I did wonder. Next, Bat springs me.', 'No matter. It is. Then Dog comes.']);
+    // Never from its middle, nor one of the crew's own words in part.
+    narrator.tell('Unknown. I did wonder.');
+    narrator.tell('“I did wonder.” says Bat.');
+    expect(said.slice(2)).toEqual(['now: Unknown. I did wonder.', 'now: “I did wonder.” says Bat.']);
   });
   it('shows words that are switched off whenever they cannot be heard, and does not use a line up in silence', () => {
     const { said, narrator, voice, page } = make('{"words":false}');

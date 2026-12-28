@@ -1,12 +1,15 @@
 // The castle's doors, gates and portcullises, as plain data (docs/DOORS.md). In the ways that people walk they stand
 // open, wholly beside the way. Closed ones of wood stand in blind arches: shallow recesses in walls that lead nowhere. Closed
 // ones of iron, which are seen through, stand between two spaces (`grilles.ts`).
+import { crawlsOf } from './crawled';
+import { wallKey } from './insideWalls';
 import { isGateWound } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
 import { DOOR, fitLeaves, fitMouseDoor, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
+import { isWalledUp } from '../floorplan/walledUp';
 import type { Point } from '../grid/grid';
 import { openEdges, vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
@@ -14,6 +17,7 @@ import { frameOf, SURROUND } from './halfWall';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import type { Lamp } from './lamps';
 import type { CastleLedge } from './ledges';
+import { postsOf, type DrawnBridge } from './drawnBridges';
 import { COURT_WAY, type Narrows } from './railings';
 import type { WorkRooms } from './workRooms';
 import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
@@ -60,6 +64,8 @@ export interface BlindOptions { storeys: Storeys; chance(name: string): number }
 export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, BlindWay> {
   const { plan } = storeys;
   const chosen = new Map<string, BlindWay>();
+  // Nor where somebody crawls inside the wall.
+  const crawls = crawlsOf(storeys);
   const add = (floor: number, cell: string, side: number, style: DoorStyle) => {
     const { length } = storeys.cells.get(cell)!.sides[side];
     chosen.set(blindKey(floor, cell, side), { floor, cell, side, style, hole: wayThrough(style.hasWicket ? 'gate' : 'doorway', length) });
@@ -67,7 +73,7 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
   /** The long plain walls of a cell on a floor, with square corners at both ends. */
   const plainWalls = (floor: number, id: string) => storeys.cells.get(id)!.sides.flatMap((side, i) => {
     const stand = storeys.standing(floor, id, side);
-    return stand.kind === 'wall' && !stand.opening && side.length > 1.5 && !storeys.opening(floor, id, side.beyond) && !storeys.hasSharpEnd(id, side) ? [{ side, i }] : [];
+    return stand.kind === 'wall' && !stand.opening && side.length > 1.5 && !crawls.walls.has(`${floor} ${wallKey(side.from, side.to)}`) && !storeys.opening(floor, id, side.beyond) && !storeys.hasSharpEnd(id, side) ? [{ side, i }] : [];
   });
   const waysOf = (room: Room) => [...plan.openings, ...plan.gates.map(({ floor, cell, edge }) => ({ floor, kind: 'doorway' as const, between: [cell, cell], edge }))]
     .filter(({ floor, kind, between }) => kind !== 'open' && floor === room.floor && between.some((cell) => room.cells.includes(cell)));
@@ -140,15 +146,20 @@ export function doorFootprint({ at, facing, block }: Furnishing): Footprint | nu
   return { at: [at[0] + fx * middle, at[1] + fy * middle], run: [-fy, fx], long: block.width / 2, wide: (block.to - block.from) / 2 };
 }
 
+/** Kept clear round a lever's post, for the lever and whoever hangs on it. */
+const LEVER_ROOM = 0.24;
+
 export interface HangOptions extends BlindOptions { hasVault(room: Room): boolean; hasWindow(floor: number, cell: string, side: number): boolean; lamps: readonly Lamp[]; blind: ReadonlyMap<string, BlindWay>;
   /** Where gates could stand across a court. */
   narrows: readonly Narrows[];
   workRooms: WorkRooms;
-  /** The ledges outside: no leaf stands before the windows that one goes out to them by. */
-  ledges?: readonly CastleLedge[];
+  /** The ledges outside, and Bat's rope: no leaf stands before the windows that one goes out to them by. */
+  ledges?: readonly Pick<CastleLedge, 'floor' | 'ends'>[];
+  /** The high bridges that are let down: no leaf stands where their levers do. */
+  drawnBridges?: readonly DrawnBridge[];
 }
 
-export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges = [] }: HangOptions): Doors {
+export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges = [], drawnBridges = [] }: HangOptions): Doors {
   const { plan } = storeys;
   const isOfMice = plan.recipe.house === 'crumb';
   const models: Model[] = [];
@@ -156,6 +167,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   const pieces: Furnishing[] = [];
   /** What the leaves hung so far take up, by floor. */
   const taken = new Map<number, Footprint[]>();
+  for (const bridge of drawnBridges) for (const [x, y] of postsOf(bridge)) taken.set(bridge.floor, [...(taken.get(bridge.floor) ?? []), strip([x - LEVER_ROOM, y], [x + LEVER_ROOM, y], LEVER_ROOM)]);
 
   function add(part: DoorPart, room: string, at: Point, floor: number, facing: number, isSolid: boolean, leaf?: Furnishing['leaf']) {
     const { way } = part;
@@ -435,6 +447,8 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     const [a, b] = [storeys.at(floor, one), storeys.at(floor, other)];
     // Never within one room.
     if (kind === 'open' || a === b || !isRoom(a) || !isRoom(b)) continue;
+    // Nobody hangs a door in what is walled up.
+    if (isWalledUp(plan, opening)) continue;
     const name = `${floor} ${one} ${other}`;
     const found = sideOf(floor, one, edge) ?? sideOf(floor, other, edge);
     if (!found) continue;

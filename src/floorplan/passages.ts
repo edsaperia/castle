@@ -2,7 +2,9 @@
 // looks at a finished plan and says where one of its kind can be. They are only made where a heist's way asks for the kind,
 // so any other castle is as it was. A new kind of passage is a maker of its own and one line here.
 import type { PassageKind } from '../recipe/criticalRoute';
+import { crawled } from '../castle/crawled';
 import { balanced } from './balanced';
+import { forced } from './forced';
 import type { FloorPlan, Passage } from './floorPlan';
 
 export interface PassageMaker {
@@ -13,6 +15,8 @@ export interface PassageMaker {
 
 export const PASSAGE_MAKERS: readonly PassageMaker[] = [
   balanced,
+  crawled,
+  forced,
 ];
 
 /** The plan with the passages of the kinds that its heist's ways ask for. */

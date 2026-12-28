@@ -2,6 +2,7 @@
 // the camera while it lasts, and gives them back at its end. The heist begins one with `begin`; the address begins one by
 // itself, `?minigame=climb&round=2`, which `minigames.html` writes, with a card at the end to play it again.
 import type { OpenCastle } from '../castle/createCastle';
+import type { GuardBody } from '../guards/guards';
 import { setGuardsInPlay } from '../guards/live';
 import { daylightOf } from '../guards/senses';
 import type { DrawnPage } from '../player/drawnPage';
@@ -17,6 +18,7 @@ import { minigameNamed } from './minigames';
 import { crossbowIn } from './fit/crossbow/onPage';
 import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
+import { createStickAfresh } from './walkedIn';
 
 /** How a heist's plan begins one: just as it was found; and, for one that is being tried, with a way out of it. */
 export interface BeginsAs {
@@ -46,6 +48,8 @@ export interface MinigamePlay {
   readonly facing: number | undefined;
   /** The camera's place, given the page's own: the minigame's while it plays, and for a moment after, on the way back. */
   view<Own extends View>(own: Own, seconds: number): Own;
+  /** A scene has the picture now: what comes after it is nowhere near where the last minigame was seen from. */
+  cutAway(): void;
   /** What is new to be heard in it, with which of the crew plays it: up to its end, that moment too. */
   heard(animal: string): readonly HeardAt[];
   /** Draws the minigame's own things. */
@@ -101,6 +105,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   /** What fingers have done on the picture since the last tick, for a minigame that is played with them. */
   let touches: Touch[] = [];
   let isTurned = false;
+  let stick = createStickAfresh();
   /** The camera as it was when the minigame ended, and how much of the way back is left. */
   let last: Seen | undefined;
   let back = 0;
@@ -198,6 +203,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
   function beginAfresh() {
     shut(true);
     [isPressed, isTurned, touches] = [false, false, []];
+    stick = createStickAfresh();
     held.clear();
     if (playing?.isByTouch && document.pointerLockElement) document.exitPointerLock();
   }
@@ -235,6 +241,11 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     isJoining = !asked;
     beginAfresh();
     return playing !== undefined;
+  }
+
+  /** Has these guards of a minigame's own drawn, or none. */
+  function drawGuards(bodies: readonly GuardBody[]) {
+    setGuardsInPlay(castle && bodies.length ? { dressed: castle.dressed, bodies: () => bodies, lightOf: () => light } : undefined);
   }
 
   /** The page has the player again. */
@@ -301,19 +312,20 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       walk.advance(seconds * this.pace, STAND_STILL, (player): Player => guarded(() => {
         if (isJoining) own.joins?.(player);
         isJoining = false;
-        if (!isHeld) own.tick(1 / 60, { right: wish.right, up: wish.forward, press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        const push = { right: wish.right, up: wish.forward };
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isPressed, isTurned, left, up, touches] = [false, false, 0, 0, []];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       }, player));
       if (isLeft) return leave(walk, own);
-      const others = own.others;
-      setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
+      drawGuards(own.others);
       if (!own.result) {
         guarded(() => hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined, actionsOf(own)), undefined);
         return;
       }
       over();
+      drawGuards(own.stays ?? []);
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
@@ -344,6 +356,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
       const k = 1 - back * back * (3 - 2 * back);
       return { ...own, ...between(last, own, k), distance: 10, isFirstPerson: false, body: 1 };
     },
+    cutAway() { back = 0; },
     heard: (animal) => guarded(() => playing?.heard?.(animal), undefined) ?? [],
     draw(seconds, paws) {
       const [own, stage] = [playing, minigameStage.latest];

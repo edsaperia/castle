@@ -30,8 +30,9 @@ export interface Stretch {
   readonly drop: number;
   /** It is the castle's own, in stone: nothing of it is drawn for the game but what one goes to. */
   readonly isBuilt?: true;
-  /** The castle's rope that it is, by its number. */
+  /** The castle's rope that it is, by its number; or one that is to be there by then, which it is looked for by. */
   readonly rope?: number;
+  readonly strung?: Strung;
   /** The floor that Fox comes down on at its far end. */
   readonly lands: Vec;
 }
@@ -153,6 +154,9 @@ export function alongStrung(rope: CastleRope, level: Pick<Level, 'surfaceBelow'>
   const line = lieOf(rope) === 'level' ? alongRope(level, rope, from) : undefined;
   return line && { kind: 'rope', room: '', isBuilt: true, rope: rope.id, ...line };
 }
+
+/** A rope that a heist's plan has somebody leave before, over a gap so deep. */
+export const alongPromised = (strung: Strung, room: string, drop: number): Stretch => ({ kind: 'rope', room, isBuilt: true, strung, from: strung.ends[0].at, to: strung.ends[1].at, drop, lands: strung.stands!.foot });
 
 const LOOKS = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8);
 /** So far at most from a place on a wall-walk to its edge, and that far a battlement stands over it. */

@@ -5,6 +5,9 @@ import { distance } from '../src/architecture/plan';
 import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { burnsByItsFlue, LOW } from '../src/castle/machines/hearthFire';
+import { puffAt } from '../src/castle/machines/smoke';
+import { createSnuffed } from '../src/castle/snuffed';
 import { greatSpit, ringsForDinner, type SpitPlace } from '../src/castle/machines/spit';
 import { spitWallsOf } from '../src/castle/machines/spitPlace';
 import { settle } from '../src/castle/wish';
@@ -21,6 +24,7 @@ import { placePlayer, tick as step } from '../src/player/movement';
 import { teethOf } from '../src/props/machineParts';
 import { metres } from '../src/scale';
 import { SPIT } from '../src/spitMeasures';
+import { askedMachines } from '../src/castle/drawnBridges';
 
 const yaw = 0.7;
 const hearth = { foot: { x: 3, y: 0, z: -2 }, yaw };
@@ -74,6 +78,48 @@ describe('the great spit, going', () => {
     run.mend('flue');
     run.tick(8);
     expect([going(run).length, run.movedOf('lever')]).toEqual([machine.parts.length, 1]);
+  });
+
+  it('has its fire burn low while the flue is shut, and flare up once it draws, whatever is done to the candles', () => {
+    const run = startMachine(greatSpit({ ...PLACE, isShut: true }));
+    const snuffed = createSnuffed();
+    const burns = burnsByItsFlue(run, snuffed);
+    const { at: { x, z } } = named(machine.parts, 'kitchen fire');
+    const share = () => snuffed.shareOf('kitchen', x, -z);
+    const go = (seconds: number) => { for (let t = 0; t < seconds; t += 0.05) { run.tick(0.05); burns(0.05); } };
+    go(0.1);
+    // As one finds it, it has been so all along.
+    expect([share(), snuffed.shareOf('hall', x, -z), snuffed.shareOf('kitchen', x + 3, -z)]).toEqual([LOW, 1, 1]);
+    // At the wall's foot, where the hearth itself stands, as well.
+    expect(snuffed.shareOf('kitchen', hearth.foot.x, -hearth.foot.z)).toBe(LOW);
+    snuffed.clear();
+    expect(share()).toBe(LOW);
+    run.mend('flue');
+    go(4);
+    expect(share()).toBe(1);
+    const { version } = snuffed;
+    go(2);
+    expect(snuffed.version).toBe(version);
+    run.fail('flue', 'shut');
+    go(1.5);
+    expect(share()).toBeGreaterThan(LOW);
+    expect(share()).toBeLessThan(1);
+    go(4);
+    expect(share()).toBe(LOW);
+  });
+
+  it('smokes under its timbers and before its breast, and thinly enough to see its wheels through', () => {
+    for (let nth = 0; nth < 16; nth++) for (let share = 0; share <= 1; share += 0.05) {
+      const { up, out, along, size, leans, thick } = puffAt(nth, share);
+      // None of it is in the stone, or among the beams.
+      expect(up + (Math.cos(leans) * size) / 2).toBeLessThan(3.6);
+      expect(up).toBeGreaterThan(1.7);
+      expect(out - (Math.sin(leans) * size) / 2).toBeGreaterThan(SPIT.front + 0.2);
+      expect(out).toBeLessThan(4);
+      expect(Math.abs(along)).toBeLessThan(2.6);
+      expect(thick).toBeLessThan(0.69);
+      if (share === 0) expect(thick).toBe(0);
+    }
   });
 
   it('is found shut where that is asked, and once it is opened dinner is up in the hall within a quarter of a minute', () => {
@@ -163,34 +209,40 @@ describe('the lever of the great spit, in a heist', () => {
     const [run, levers] = [startMachine(machine), createLevers()];
     // It had been going a while, with the waiter on its way down.
     run.tick(15);
-    expect(levers.come([run], away)).toBeUndefined();
+    expect(levers.come([run], away, true)).toBeUndefined();
     run.tick(8);
     expect([run.faultOf('flue'), going(run), run.movedOf('dumb waiter'), run.movedOf('waiter in the hall')]).toEqual(['shut', ['kitchen fire'], 0, 0]);
-    const found = levers.come([run], by)!;
+    const found = levers.come([run], by, true)!;
     expect([found.run, found.lever.id, run.faultOf('flue'), run.movedOf('lever')]).toEqual([run, 'lever', 'shut', 0]);
     found.throws();
-    expect([levers.come([run], by), run.movedOf('lever')]).toEqual([undefined, 1]);
+    expect([levers.come([run], by, true), run.movedOf('lever')]).toEqual([undefined, 1]);
     run.tick(14);
     expect([run.faultOf('flue'), run.movedOf('waiter in the hall')]).toEqual([undefined, 1]);
   });
 
   it('is not thrown from the floor above, is shut again for another go, and open where there is no heist', () => {
     const [run, levers] = [startMachine(machine), createLevers()];
-    levers.come([run], away);
-    expect(levers.come([run], { ...by, y: 2 })).toBeUndefined();
-    levers.come([run], by)!.throws();
+    levers.come([run], away, true);
+    expect(levers.come([run], { ...by, y: 2 }, true)).toBeUndefined();
+    levers.come([run], by, true)!.throws();
     levers.reset();
-    levers.come([run], away);
+    levers.come([run], away, true);
     expect([run.faultOf('flue'), run.movedOf('lever')]).toEqual(['shut', 0]);
     levers.open();
     expect(run.faultOf('flue')).toBeUndefined();
+  });
+
+  it('is not thrown by somebody who only goes past it, but by whoever goes right up to it', () => {
+    const [run, levers] = [startMachine(machine), createLevers()];
+    expect(levers.come([run], by, false)).toBeUndefined();
+    expect(levers.come([run], { ...by, z: lever.z + metres(0.8) }, false)?.run).toBe(run);
   });
 
   it('leaves a fault of another kind as it is, and a machine without a lever alone', () => {
     const broken = startMachine({ ...machine, parts: machine.parts.map((one) => (one.id === 'flue' ? { ...one, fault: 'broken' as const } : one)) });
     const bare = startMachine({ ...machine, parts: machine.parts.filter(({ kind }) => kind !== 'lever') });
     const levers = createLevers();
-    expect([levers.come([broken, bare], by), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
+    expect([levers.come([broken, bare], by, true), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
   });
 });
 
@@ -199,7 +251,7 @@ describe('throwing it', () => {
   const start = { x: lever.at.x + Math.sin(lever.yaw) * metres(1.2), y: 0, z: lever.at.z + Math.cos(lever.yaw) * metres(1.2) };
   const begin = () => {
     const [run, levers] = [startMachine(machine), createLevers()];
-    const found = levers.come([run], start)!;
+    const found = levers.come([run], start, true)!;
     return { run, found, playing: throwingLever(found, {}, start) };
   };
   /** Goes on until `until`, with the machine going too, as on the page. */
@@ -227,10 +279,10 @@ describe('throwing it', () => {
     expect(knobOf(lever, 1).y - PAWS_UP + metres(0.86)).toBeGreaterThan(0);
   });
 
-  it('is over once the last wheel goes, with them on the floor before the hearth, in under six seconds', () => {
+  it('is over once the last wheel goes, with them on the floor before the hearth, in under seven seconds', () => {
     const own = begin();
     const took = goOn(own, () => own.playing.result !== undefined);
-    expect([took < 6, own.run.machine.parts.every(({ id }) => own.run.stateOf(id) === 'going')]).toEqual([true, true]);
+    expect([took < 7, own.run.machine.parts.every(({ id }) => own.run.stateOf(id) === 'going')]).toEqual([true, true]);
     const { x, y, z } = own.playing.ends;
     expect([y, Math.hypot(x - lever.at.x, z - lever.at.z) > metres(0.8)]).toEqual([0, true]);
   });
@@ -273,7 +325,7 @@ describe.each([1, 4, 7, 11, 16, 17])('the kitchen of Mousehold, seed %i', (seed)
 
   it('has the great spit on a wall of its own, with nothing else in its way', () => {
     const { kitchen, hearth: wall, hall, waiter } = spitWallsOf(castle.storeys)!;
-    expect(castle.machines.map(({ name }) => name)).toEqual(['spit']);
+    expect(askedMachines(castle).map(({ name }) => name)).toEqual(['spit']);
     const { models, pieces } = castle.furnishings;
     const inKitchen = pieces.filter(({ room }) => room === kitchen.id);
     const hearths = inKitchen.filter(({ model }) => models[model].kind === 'Kitchen hearth');

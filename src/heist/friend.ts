@@ -86,6 +86,33 @@ export function comingOut(dungeon: Dungeon, { who, cell }: Pick<Friend, 'who' | 
   return { who, from: atTheBars(dungeon, cell, level), to: { ...out(far - metres(HUG_APART)), yaw: door.yaw }, stands: { ...out(far), yaw: door.yaw + Math.PI }, side: [dz, -dx], words: THANKS[who] };
 }
 
+/** Whoever is out goes on from so far along their way, or as near to that as there is room: the camera is behind them, and by the door that would be in the cell, as if they were locked up still. */
+const ONWARD = [3, 2.4, 1.8, 1.2].map(metres);
+
+/** Where they go on from: from where they stood, along these places of their way, and turned to the rest of it. From one place to the next is known to be clear, but not from where they stood to the first. The places are of the drawing, x and z. Undefined where there is no room for it. */
+export function goesOnFrom(from: { x: number; y: number; z: number }, way: readonly { x: number; z: number }[], level: Pick<Level, 'nearest' | 'surfaceBelow' | 'cast'>): Facing | undefined {
+  const along = (by: number) => {
+    let last: { x: number; z: number } = from;
+    for (const next of way) {
+      const far = Math.hypot(next.x - last.x, next.z - last.z);
+      if (far >= by) return { x: last.x + ((next.x - last.x) * by) / far, z: last.z + ((next.z - last.z) * by) / far, isFirst: next === way[0] };
+      [by, last] = [by - far, next];
+    }
+    return undefined;
+  };
+  for (const by of ONWARD) {
+    const at = along(by);
+    if (!at) continue;
+    const far = Math.hypot(at.x - from.x, at.z - from.z);
+    const y = level.surfaceBelow(at.x, at.z, from.y + 0.2, from.y - 0.2);
+    if (y === undefined || far < 1e-6 || level.nearest(at.x, at.z, y + 0.2, y + 0.6, WIDE)) continue;
+    if (at.isFirst && level.cast?.(from.x, from.y + 0.3, from.z, (at.x - from.x) / far, 0, (at.z - from.z) / far, far) !== undefined) continue;
+    const next = along(by + metres(1.2)) ?? way.at(-1)!;
+    return { x: at.x, y, z: at.z, yaw: Math.atan2(at.x - next.x, at.z - next.z) };
+  }
+  return undefined;
+}
+
 /** Who is glad in which way: the bat is above a hug. */
 export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', mouse: 'hug', bat: 'bow', dachshund: 'hug' };
 

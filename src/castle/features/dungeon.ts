@@ -6,6 +6,7 @@ import { bundleShape, COLOURS_OF, CELL_DOOR, cellDoorShape, IRON, keyRingShape }
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import type { RoomLamp } from '../daylight';
+import { leavesOf } from '../doors';
 import { placeDungeon, type DungeonPlaces } from '../dungeon';
 import { feature } from '../feature';
 import type { Block, Furnishings } from '../furnish';
@@ -21,8 +22,8 @@ const THROUGH_BARS = { strength: 0.5, reach: 3.6 };
 export const dungeon = feature({
   name: 'dungeon',
 
-  make({ plan, storeys, made: { furnishings } }) {
-    const places = placeDungeon({ plan }, storeys, furnishings);
+  make({ plan, storeys, made: { furnishings, doors } }) {
+    const places = placeDungeon({ plan }, storeys, furnishings, plan.dungeon ? leavesOf(doors)(plan.dungeon.room) : []);
     if (!places) return null;
     const bars: Furnishings = { models: [], pieces: [] };
     plan.dungeon!.cells.forEach(({ edge }, i) => {

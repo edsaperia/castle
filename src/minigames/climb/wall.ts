@@ -326,13 +326,24 @@ export function cameraAt(wall: Pick<ClimbWall, 'pieces'> & { readonly seenFrom: 
   return { x: at.x + Math.sin(yaw) * out, y: v, z: at.z + Math.cos(yaw) * out, yaw };
 }
 
-/** The sill of a window, and the first place inside where there is room to stand. */
+/** A leap off the sill goes so far in where it can: then there is room behind for the camera, and whoever climbed in is in the first picture. */
+const LEAPS_IN = [3.1, 2.8, 2.5, 2.2] as const;
+
+/** The sill of a window, and where one comes down inside: straight in from the first place where there is room to stand, as far as one leaps. */
 function topAt(level: Level, pieces: readonly Piece[], { sill, at, floor }: { sill: number; at: number; floor: number }): Top | undefined {
+  const standsAt = (inwards: number, aside: number) => {
+    const { x, z, yaw } = placeOn({ pieces }, at + metres(aside), 0, -metres(inwards));
+    const y = level.surfaceBelow(x, z, floor + metres(0.3), floor - metres(0.3));
+    return y !== undefined && fits(level, { x, y, z }) ? { x, y, z, yaw } : undefined;
+  };
   for (const inwards of [1.1, 1.4, 1.8, 2.2]) {
     for (const aside of [0, 0.35, -0.35, 0.7, -0.7]) {
-      const { x, z, yaw } = placeOn({ pieces }, at + metres(aside), 0, -metres(inwards));
-      const y = level.surfaceBelow(x, z, floor + metres(0.3), floor - metres(0.3));
-      if (y !== undefined && fits(level, { x, y, z })) return { u: at, v: sill, arrival: { x, y, z, yaw } };
+      const first = standsAt(inwards, aside);
+      if (!first) continue;
+      // All the way there is free, a step at a time.
+      const isFree = (far: number) => { for (let on = inwards; on < far; on += 0.15) if (!standsAt(on, aside)) return false; return true; };
+      const further = LEAPS_IN.filter((far) => far > inwards && isFree(far)).map((far) => standsAt(far, aside)).find((one) => one && Math.abs(one.y - first.y) < metres(0.05));
+      return { u: at, v: sill, arrival: further ?? first };
     }
   }
   return undefined;

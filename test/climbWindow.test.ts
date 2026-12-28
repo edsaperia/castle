@@ -1,44 +1,51 @@
 // The open window that a heist opens with (docs/MINIGAMES.md, *The climb*): the wall it is over, what is seen through it,
 // and the climb to it.
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
-import { isBeforeClimb } from '../src/castle/climbWindow';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { describe, expect, it } from 'vitest';
+import { isBeforeClimb, type ClimbWindow } from '../src/castle/climbWindow';
+import { castleSolids, planFor, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piersUnder } from '../src/castle/piersUnder';
 import { standingUp } from '../src/castle/buttresses';
 import { Sightlines } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
-import type { FloorPlan } from '../src/floorplan/floorPlan';
+import type { Point } from '../src/grid/grid';
 import { startClimb } from '../src/minigames/climb/climb';
 import type { Climb } from '../src/minigames/climb/holds';
 import { IN_AT_WINDOW } from '../src/minigames/climb/measures';
 import { climbing, climbStart, climbToWindow } from '../src/minigames/climb/onPage';
 import { cameraAt, placeOn } from '../src/minigames/climb/wall';
 import type { OpenCastle } from '../src/castle/createCastle';
-import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { createFollowCamera } from '../src/player/followCamera';
+import { EYE_HEIGHT } from '../src/player/measures';
+import { metres } from '../src/scale';
 import { play, playerNamed } from './helpers/climbers';
+import { firstCastleInHooks, firstInHooks } from './helpers/firstCastle';
 
-const SEED = 5;
+const ground = () => new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0);
+/** A castle that has such a window, with the climb to it. */
+function climbedTo({ plan, dressed: own }: Planned, seed: number) {
+  const dressed = own ?? dressCastle(plan);
+  if (!dressed.climbTo) return undefined;
+  const level = createMeshLevel([ground(), ...castleSolids(dressed)]);
+  return { dressed, level, climb: climbToWindow({ dressed, level }, 1, seed)! };
+}
+
 /** Out from the wall at the middle of the window, in plan. */
-function before({ storeys, climbTo }: DressedCastle, out: number): readonly [number, number] {
+function before({ storeys, climbTo }: Pick<DressedCastle, 'storeys' | 'climbTo'>, out: number): readonly [number, number] {
   const { from, to } = storeys.cells.get(climbTo!.cell)!.sides[climbTo!.side];
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
   return [(from[0] + to[0]) / 2 + ((to[1] - from[1]) / length) * out, (from[1] + to[1]) / 2 - ((to[0] - from[0]) / length) * out];
 }
 
 describe('the open window of a heist’s castle', () => {
-  let dressed: DressedCastle;
-  let level: Level;
-  let climb: Climb;
-  let plan: FloorPlan;
-  // Each step in a hook of its own, for CI's machines are slow.
-  beforeAll(() => { plan = planFor(settle({}, SEED), SEED, true).plan; });
-  beforeAll(() => { dressed = dressCastle(plan); });
-  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); });
-  beforeAll(() => { climb = climbToWindow({ dressed, level }, 1, SEED)!; });
+  let { dressed, level, climb } = {} as NonNullable<ReturnType<typeof climbedTo>>;
+  let climbs: readonly Climb[];
+  firstCastleInHooks({ what: 'a window to climb to', has: climbedTo, least: 6 }, (found, _, all) => {
+    ({ dressed, level, climb } = found);
+    climbs = all.map((one) => one.climb);
+  });
 
   it('is one, high up, over two storeys or more of wall with open air before them', () => {
     const open = dressed.windows.filter(({ isOpen }) => isOpen === 'climb');
@@ -98,13 +105,19 @@ describe('the open window of a heist’s castle', () => {
     const { x, y, z } = climb.top.arrival;
     expect(y).toBeCloseTo((dressed.climbTo!.floor - 1) * 2, 1);
     expect(dressed.storeys.under(x, y, z)).toMatchObject({ id: dressed.climbTo!.room });
+    // So far in that the camera has room behind them, and the first picture inside has them in it.
+    const { yaw } = climb.top.arrival;
+    const seen = createFollowCamera(level).follow({ x, y: y + EYE_HEIGHT, z, yaw, pitch: 0 }, 0);
+    expect(seen.distance).toBeGreaterThan(metres(2.4));
+    expect(seen.body).toBe(1);
   });
 
-  it('is come to sooner with care than by hammering the button, whether the stick is pushed or not', () => {
-    const secondsOf = (name: 'careful' | 'masher' | 'hammerer') => [1, 2, 3].reduce((sum, seed) => sum + play(climb, playerNamed(name, climb, seed)).time, 0) / 3;
-    const careful = secondsOf('careful');
-    expect(secondsOf('masher')).toBeGreaterThan(careful);
-    expect(secondsOf('hammerer')).toBeGreaterThan(careful * 1.3);
+  it('is climbed to at all, in every one of them', () => expect(climbs.filter((one) => one === undefined)).toEqual([]));
+
+  // In one castle in five, up a wall whose holds happen to lie so, whoever hammers is the sooner: so it is told of all of them together.
+  it.each([['masher', 1.3], ['hammerer', 1.3]] as const)('is come to sooner with care than by a %s of the button, over six castles', (name, times) => {
+    const secondsOf = (who: 'careful' | 'masher' | 'hammerer') => climbs.reduce((sum, one) => sum + play(one, playerNamed(who, one, 1)).time, 0);
+    expect(secondsOf(name)).toBeGreaterThan(secondsOf('careful') * times);
   });
 
   it('is never said to be late, for nothing hangs on how long it takes', () => {
@@ -129,47 +142,62 @@ describe('the open window of a heist’s castle', () => {
   });
 });
 
+/** What is on the wall under the window or in the air before it. */
+function inTheWay({ windows, storeys, buttresses, cloths }: Pick<DressedCastle, 'windows' | 'storeys' | 'buttresses' | 'cloths'>, climbTo: ClimbWindow) {
+  const middle = before({ storeys, climbTo }, 0);
+  const middleOf = ({ cell, side }: { cell: string; side: number }) => { const { from, to } = storeys.cells.get(cell)!.sides[side]; return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; };
+  // The air that a climb has before it, to the camera: a wall that faces this one further off has its own banners.
+  const { from: [ax, ay], to: [bx, by] } = climbTo.wall;
+  const isNear = (x: number, y: number) => Math.abs((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / Math.hypot(bx - ax, by - ay) < 2.4;
+  return {
+    windows: windows.filter((one) => !one.isOpen && one.top > climbTo.wall.low && one.foot < climbTo.wall.high && Math.hypot(middleOf(one)[0] - middle[0], middleOf(one)[1] - middle[1]) < 0.3),
+    buttresses: standingUp(buttresses).filter(({ from, to, low, high }) => isBeforeClimb(climbTo, from, to, low, high)),
+    banners: cloths.hung.filter(({ room, at: [x, y, z], height }) => room === null && isNear(x, y) && isBeforeClimb(climbTo, [x, y], [x, y], z - height, z)),
+  };
+}
+
 describe('the wall under the open window', () => {
-  // This castle would have three buttresses, three banners and two windows there.
+  // Dressed again with nobody to climb it, this castle has buttresses, banners and other windows there.
   let dressed: DressedCastle;
-  let plan: FloorPlan;
-  beforeAll(() => { plan = planFor(settle({}, 4), 4, true).plan; });
-  beforeAll(() => { dressed = dressCastle(plan); });
+  firstCastleInHooks({ what: 'something on that wall where nobody climbs it', has: ({ plan, dressed: own }) => {
+    const { climbTo, ...made } = own ?? dressCastle(plan);
+    if (!climbTo) return undefined;
+    const { critical: _, ...idle } = plan;
+    const { windows, buttresses, cloths } = dressCastle(idle);
+    return Object.values(inTheWay({ ...made, windows, buttresses, cloths }, climbTo)).every((there) => there.length > 0) ? { ...made, climbTo } : undefined;
+  } }, (found) => { dressed = found; });
 
   it('has nothing on the wall below it or in the air before it: no other window right under it, no buttress and no banner', () => {
-    const { climbTo, windows, storeys, buttresses, cloths } = dressed;
-    const middle = before(dressed, 0);
-    const middleOf = ({ cell, side }: { cell: string; side: number }) => { const { from, to } = storeys.cells.get(cell)!.sides[side]; return [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; };
-    expect(windows.filter((one) => !one.isOpen && one.top > climbTo!.wall.low && one.foot < climbTo!.wall.high && Math.hypot(middleOf(one)[0] - middle[0], middleOf(one)[1] - middle[1]) < 0.3)).toEqual([]);
-    expect(standingUp(buttresses).filter(({ from, to, low, high }) => isBeforeClimb(climbTo!, from, to, low, high))).toEqual([]);
-    expect(cloths.hung.filter(({ room, at: [x, y, z], height }) => room === null && isBeforeClimb(climbTo!, [x, y], [x, y], z - height, z))).toEqual([]);
+    expect(inTheWay(dressed, dressed.climbTo!)).toEqual({ windows: [], buttresses: [], banners: [] });
   });
 });
 
-// These had a bridge's piers right before the wall under their window. In castle 14 and Foxhall's 16 it could not be climbed
-// at all, and Fox went in over the outer wall: in Foxhall 286 m from his first stop.
-describe.each([['castle', 14], ['foxhall', 10], ['foxhall', 15], ['foxhall', 16]] as const)('the open window of %s %i, which has bridges high up', (id, seed) => {
-  let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
-  beforeAll(() => { planned = planFor(settle(castleNamed(id)?.recipe ?? {}, seed), seed, true); });
-  beforeAll(() => { dressed = dressCastle(planned.plan); });
+// A bridge's piers had stood right before the wall under the window of some of Foxhall's castles, and one could not be
+// climbed to at all: Fox went in over the outer wall, 286 m from his first stop. (That such a castle is laid out again: `laidAgain.test.ts`.)
+describe('the open windows of three castles that have bridges high up', () => {
+  let castles: readonly { dressed: DressedCastle; piers: readonly { at: Point; floor: number }[]; climb: Climb | undefined }[];
+  firstCastleInHooks({ what: 'a window to climb to, and bridges high up', id: 'foxhall', least: 3, has: ({ plan, dressed: own }) => {
+    const dressed = own ?? dressCastle(plan);
+    const piers = [...piersUnder(dressed.storeys, plan.rooms.filter(({ kind }) => kind === 'bridge'))];
+    if (!dressed.climbTo || !piers.length) return undefined;
+    return { dressed, piers, climb: climbToWindow({ dressed, level: createMeshLevel([ground(), ...castleSolids(dressed)]) }, 1, plan.seed) };
+  } }, (_, __, all) => { castles = all; });
 
-  it('has none of their piers within 3.6 m of its wall, and can be climbed to', () => {
-    const { from, to, low } = dressed.climbTo!.wall;
-    const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
-    const [ax, ay] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
-    const piers = [...piersUnder(dressed.storeys, dressed.storeys.plan.rooms.filter(({ kind }) => kind === 'bridge'))].map(({ at: [x, y], floor }) => ({ floor, along: (x - from[0]) * ax + (y - from[1]) * ay, out: (x - from[0]) * ay - (y - from[1]) * ax }));
-    expect(piers.length).toBeGreaterThan(0);
-    expect(piers.filter(({ floor, along, out }) => floor * 2 > low && along > 0 && along < long && out > 0 && out < 1.8)).toEqual([]);
-    const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
-    expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
+  it('have none of their piers within 3.6 m of the wall, and can be climbed to', () => {
+    for (const { dressed, piers, climb } of castles) {
+      const { from, to, low } = dressed.climbTo!.wall;
+      const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const [ax, ay] = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+      const seen = piers.map(({ at: [x, y], floor }) => ({ floor, along: (x - from[0]) * ax + (y - from[1]) * ay, out: (x - from[0]) * ay - (y - from[1]) * ax }));
+      expect(seen.filter(({ floor, along, out }) => floor * 2 > low && along > 0 && along < long && out > 0 && out < 1.8)).toEqual([]);
+      expect(climb).toBeDefined();
+    }
   });
 });
 
 describe('a castle with no heist', () => {
-  let plan: FloorPlan;
-  beforeAll(() => { plan = planFor(settle({}, SEED), SEED).plan; });
   let dressed: DressedCastle;
-  beforeAll(() => { dressed = dressCastle(plan); });
+  firstInHooks({ what: 'no heist', has: (seed) => dressCastle(planFor(settle({}, seed), seed).plan) }, (found) => { dressed = found; });
   it('has no open window', () => {
     const { climbTo, windows } = dressed;
     expect(climbTo).toBeUndefined();

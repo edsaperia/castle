@@ -2,7 +2,7 @@
 // it, blocked a little way in. All of it is the castle's own walls (`src/castle/insideWalls.ts`), and where a wall is not
 // to be gone along, rubble lies in it. Plain data, in plan coordinates.
 import type { DressedCastle } from '../../castle/dressCastle';
-import type { HollowWall, WallsOfFloor } from '../../castle/insideWalls';
+import { nameOf, otherEnd as other, turnAt, type Turn, waysInside, type HollowWall, type WallsOfFloor } from '../../castle/insideWalls';
 import { FLOOR, HALF_WALL } from '../../castle/measures';
 import { wallsBehind, type Mousehole } from '../../castle/mouseholes';
 import { pointKey } from '../../castle/storeys';
@@ -33,15 +33,11 @@ export interface Maze {
   readonly long: number;
   readonly round: Round;
   readonly seed: number;
+  /** Whether Dog can wait outside, with her nose in at a crack (`noseBy`). */
+  readonly hasDog?: boolean;
 }
 
-export type Turn = 'left' | 'right' | 'straight on' | 'sharp left' | 'sharp right';
-/** How far to the left one turns at a place, between two others: from -π to π. */
-export function turnAt(from: Point, at: Point, to: Point): number {
-  const [ax, ay, bx, by] = [at[0] - from[0], at[1] - from[1], to[0] - at[0], to[1] - at[1]];
-  return Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
-}
-export const nameOf = (turn: number): Turn => (Math.abs(turn) < 0.42 ? 'straight on' : `${Math.abs(turn) > 1.9 ? 'sharp ' : ''}${turn > 0 ? 'left' : 'right'}` as Turn);
+export { nameOf, turnAt, type Turn };
 
 /** The ways on for whoever comes to a node from another. */
 export const onward = ({ nodes }: Pick<Maze, 'nodes'>, from: number, at: number): number[] => nodes[at].links.filter((one) => one !== from);
@@ -73,37 +69,7 @@ export function pathTo({ nodes, way }: Pick<Maze, 'nodes' | 'way'>, from: number
 /** Whether the second door is behind whoever goes from one node to the next. */
 export const isBehind = (maze: Pick<Maze, 'nodes' | 'way'>, from: number, to: number): boolean => pathTo(maze, from, to)[0] !== from;
 
-const other = (wall: HollowWall, end: string) => (pointKey(wall.from) === end ? wall.to : wall.from);
-const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const between = (a: Point, b: Point, share: number): Point => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
-
-/** The shortest way over corners from one hole to each other hole on its floor, no longer than may be. */
-function* waysFrom({ walls, at }: WallsOfFloor, hole: Mousehole, holes: readonly Mousehole[], most: number): Generator<{ hole: Mousehole; corners: Point[]; along: HollowWall[]; long: number }> {
-  const first = walls.get(hole.wall);
-  if (!first) return;
-  interface Step { corner: Point; long: number; before?: Step; by: HollowWall }
-  const best = new Map<string, Step>();
-  const open: Step[] = [first.from, first.to].map((corner) => ({ corner, long: far(hole.at, corner), by: first }));
-  while (open.length) {
-    let k = 0;
-    for (let i = 1; i < open.length; i++) if (open[i].long < open[k].long) k = i;
-    const [step] = open.splice(k, 1);
-    const key = pointKey(step.corner);
-    if (step.long > most || best.has(key)) continue;
-    best.set(key, step);
-    for (const wall of at.get(key) ?? []) if (wall !== step.by) open.push({ corner: other(wall, key), long: step.long + wall.long, before: step, by: wall });
-  }
-  for (const goal of holes) {
-    const wall = walls.get(goal.wall);
-    if (!wall || goal === hole || wall === first) continue;
-    const [end] = [wall.from, wall.to].flatMap((corner) => { const step = best.get(pointKey(corner)); return step && step.by !== wall ? [{ step, long: step.long + far(corner, goal.at) }] : []; }).sort((a, b) => a.long - b.long);
-    if (!end || end.long > most) continue;
-    const corners: Point[] = [];
-    const along: HollowWall[] = [];
-    for (let step: Step | undefined = end.step; step; step = step.before) { corners.unshift(step.corner); along.unshift(step.by); }
-    yield { hole: goal, corners, along: [...along, wall], long: end.long };
-  }
-}
 
 type Castle = { readonly dressed: DressedCastle; readonly level: Level };
 
@@ -147,7 +113,7 @@ export function* findMaze(castle: Castle, from: readonly string[], to: readonly 
     let walls = floors.get(hole.floor);
     if (!walls) floors.set(hole.floor, walls = wallsBehind(storeys, stopped, hole.floor));
     const goals = holes.filter((one) => one.floor === hole.floor && one.room !== room && to.includes(one.room));
-    for (const way of waysFrom(walls, hole, goals, most)) {
+    for (const way of waysInside(walls, hole, goals, most)) {
       if (way.long < LONG.least) continue;
       const out = standBefore(castle, way.hole, false);
       if (!out) continue;
@@ -165,7 +131,7 @@ export function* findMaze(castle: Castle, from: readonly string[], to: readonly 
   return best?.maze;
 }
 
-export const parFor = ({ long, nodes, way }: Pick<Maze, 'long' | 'nodes' | 'way'>): number => Math.round(PAR.both + long / PAR.pace + PAR.each * turnsFrom({ nodes, way }, way[0], way[1]).length);
+export const parFor = ({ long, nodes, way, round }: Pick<Maze, 'long' | 'nodes' | 'way' | 'round'>): number => Math.round(PAR.both + long / PAR.pace + PAR.each * turnsFrom({ nodes, way }, way[0], way[1]).length + PAR.passer * WALLS[round].passers);
 
 function layMaze({ at }: WallsOfFloor, hole: Mousehole, way: { hole: Mousehole; corners: readonly Point[]; along: readonly HollowWall[] }, choices: number, deep: number, rng: () => number) {
   const nodes: { at: Point; kind: Node['kind']; links: number[] }[] = [];

@@ -13,7 +13,7 @@ import { EYE, KIT } from './measures';
 import { createKitEars } from './sounds';
 import { findRoof } from './start';
 import { createKitView, type KitView } from './view';
-import { BUTTONS, INTRO, saysNow, taskNow } from './words';
+import { buttonOf, INTRO, saysNow, taskNow } from './words';
 
 /** The paws hold a rope so far over the feet, as the crew are drawn on one. */
 const HOLD = metres(1.78);
@@ -23,8 +23,8 @@ const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Mat
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** `ropes` is where the castle keeps the ropes left in it: his stay there, and any there already he can climb. */
-export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes()): Playing & { kit: Kit } {
-  const kit = startKit(level, start, ropes);
+export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes(), keepsRope = false): Playing & { kit: Kit; faces(yaw: number): void } {
+  const kit = startKit(level, start, ropes, keepsRope);
   const comers = createComers(level, ropes);
   let [yaw, pitch]: [number, number] = [start.yaw, EYE.pitch];
   /** When a swipe last turned the view: for a while after that it is left where it was put. */
@@ -90,6 +90,7 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes())
     const place = { ...at, yaw: faces };
     if (doing === 'runs' || doing === 'vaults' || doing === 'along a wall') return { ...place, yaw, standing: doing !== 'vaults', vy: doing === 'vaults' ? 1 : 0, walks: { vx: v.x, vz: v.z, pitch: 0, crouching: false }, doing: { feels: kit.row > 2 ? 'delighted' : 'sly' } };
     if (doing === 'climbs') return { ...place, standing: false, vy: 0, doing: { hold: { on: 'wall', out: [out!.x, out!.z] } } };
+    if (kit.sliding) return { ...place, standing: kit.sliding.phase === 'gets off', vy: 0, doing: kit.sliding.phase === 'gets off' ? { feels: 'delighted' } : { hold: { on: 'rope', up: [0, 1, 0], isPulled: false }, feels: 'delighted' } };
     if (kit.on) return { ...place, standing: !kit.on.isHanging, vy: 0, doing: kit.on.isHanging ? { hold: { on: 'rope', up: [0, 1, 0], isPulled: false }, feels: 'sly' } : { feels: 'delighted' } };
     if (rope && (doing === 'swings' || doing === 'down the rope')) {
       const up = unit(sub(rope.anchor, add(at, { x: 0, y: KIT.chest, z: 0 })));
@@ -115,7 +116,7 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes())
     camera,
     get says() { const now = saysNow(kit); return { task: taskNow(kit), left: '', ...(now && { now }) }; },
     intro: INTRO,
-    get button() { return BUTTONS[kit.next]; },
+    get button() { return buttonOf(kit); },
     // Only there while they do something: one that did nothing would lie under the thumb that leaps.
     get actions() {
       return [
@@ -149,6 +150,8 @@ export function roaming(level: Level, start: Spot, ropes: Ropes = createRopes())
       view = undefined;
     },
     kit,
+    /** Seen from behind him at once, turned this way. */
+    faces(next) { [yaw, pitch, eye, far] = [next, EYE.pitch, undefined, EYE.back]; },
   };
 }
 

@@ -14,7 +14,7 @@ export interface Loot {
 
 export const LOOT: Partial<Record<ThingKind, Loot>> = {
   // The first round's, near the outside.
-  'Silver ewer': { name: 'silver ewer', worth: 10, weight: 1.5 },
+  'Silver ewer': { name: 'silver jug', worth: 10, weight: 1.5 },
   'Salt cellar': { name: 'golden salt cellar', worth: 15, weight: 1 },
   // The second's.
   Reliquary: { name: 'reliquary', worth: 35, weight: 3 },
@@ -25,6 +25,8 @@ export const LOOT: Partial<Record<ThingKind, Loot>> = {
   'Scent bottle': { name: 'scent bottle', worth: 45, weight: 0.3 },
   'Jewel casket': { name: 'jewel casket', worth: 80, weight: 4 },
   Crown: { name: 'crown', worth: 200, weight: 2 },
+  // A set's pieces, each worth a little, all of them more (sets.ts).
+  'Gold candlestick': { name: 'gold candlestick', worth: 15, weight: 2 },
 };
 
 /** A bare place on top of a piece: how far to its left as it faces out, how far out from its back, or along it from its middle, and how high. */

@@ -7,9 +7,10 @@ export interface Voice {
   /**
    * Says a line: `now`, over whatever is being said; or `after` the word or two that end the phrase, if that is soon.
    * `begun` is told how many seconds it takes, as it begins; nothing is, if it is not said. A direction that comes late is
-   * dropped; a line of a scene, `isStory`, is given longer, for it is as true a little later.
+   * dropped; a line of a scene, `isStory`, is given longer, for it is as true a little later; and one `isUnhurried`, as
+   * they sit at the table, longer still, for the page may stand still for seconds as the first tap lets sound out.
    */
-  say(line: string, when: 'now' | 'after', more?: { readonly begun?: (seconds: number) => void; readonly isStory?: boolean }): void;
+  say(line: string, when: 'now' | 'after', more?: { readonly begun?: (seconds: number) => void; readonly isStory?: boolean; readonly isUnhurried?: boolean }): void;
   /** Stops within a moment. */
   hush(): void;
   readonly isSpeaking: boolean;
@@ -23,7 +24,7 @@ export interface Voice {
   onSpeaking: ((isSpeaking: boolean) => void) | undefined;
   /** For the checks: the last line said, and those there was no recording for. */
   readonly last: string | undefined;
-  readonly unsaid: readonly string[];
+  readonly unsaid: string[];
 }
 
 export interface VoiceOptions {
@@ -38,8 +39,8 @@ const KEPT_OPEN = 60;
 const FADE = 0.04;
 /** The phrase being said is let end, if that is within so many seconds; else the new line cuts it off. */
 const SOON = 0.5;
-/** A line that is not begun within so many seconds, while its recordings are opened, is dropped: a direction, and a line of a scene. */
-const LATE = { direction: 1, story: 4 } as const;
+/** A line that is not begun within so many seconds, while its recordings are opened, is dropped: a direction, a line of a scene, and a word at the table. */
+const LATE = { direction: 1, story: 4, table: 20 } as const;
 
 export function createVoice({ speaker, fetchPacks }: VoiceOptions): Voice {
   let pack: Pack | undefined;
@@ -105,7 +106,7 @@ export function createVoice({ speaker, fetchPacks }: VoiceOptions): Voice {
         }
       })().catch(() => { asked = undefined; });
     },
-    say(line, when, { begun, isStory = false } = {}) {
+    say(line, when, { begun, isStory = false, isUnhurried = false } = {}) {
       const audio = speaker.context;
       const recorded = pack && recordingsFor(line, pack);
       if (!audio || !recorded) {
@@ -116,7 +117,7 @@ export function createVoice({ speaker, fetchPacks }: VoiceOptions): Voice {
       const own = ++turn;
       const since = audio.currentTime;
       void Promise.all(recorded.map(({ key }) => bufferOf(audio, key))).then((buffers) => {
-        if (own !== turn || audio.currentTime - since > (isStory ? LATE.story : LATE.direction)) return;
+        if (own !== turn || audio.currentTime - since > (isUnhurried ? LATE.table : isStory ? LATE.story : LATE.direction)) return;
         const start = clear(audio, when === 'now') + 0.02;
         last = line;
         let at = start;

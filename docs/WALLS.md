@@ -8,16 +8,25 @@ The castle's walls are half a metre thick, and there is nothing in them. `hollow
 
 ## The mouseholes (`src/castle/mouseholes.ts`)
 
-A small arch with a worn rim at the foot of a wall, one in most rooms, clear of the furniture and the doors. They are a feature of every castle, `mouseholes`, there whether or not anybody goes in. The dark in one is painted on the wall: nothing is cut.
+A small arch with a worn rim at the foot of a wall, in one room of three (seven of ten in the castles of the mice), and in every room of a heist's Mouse's ways that has space for it, never where the others go (strangers took one there for the mouse door), clear of the furniture and the doors. They are a feature of every castle, `mouseholes`, there whether or not anybody goes in. The dark in one is painted on the wall: nothing is cut.
 
-**Somebody lives in each** (`src/castle/holeEyes.ts`). Come within 2.6 m of one, on its side of the wall, and a pair of eyes opens in the dark of it and blinks. They are gone from anybody who runs, and from Fox, Bat or Dog within 0.8 m. Mouse can stand still before one, facing it: she stoops and looks in for 3.4 s, seen from beside the hole, and is looked at, and then they are gone. Once for each hole. It means nothing for a heist, and says nothing.
+**Somebody lives in six of ten** (`src/castle/holeEyes.ts`). Come within 2.6 m of one, on its side of the wall, and a pair of eyes opens in the dark of it and blinks. They are gone from anybody who runs, and from Fox, Bat or Dog within 0.8 m. Mouse can stand still before one, facing it: she stoops and looks in for 3.4 s, seen from beside the hole, and is looked at, and then they are gone. Once for each hole. It means nothing for a heist, and says nothing.
 
 ## The game (`src/minigames/walls/`)
 
-Fox tells Mouse the way: *At the forks: sharp left, right, then left.* She goes in, and from then on it is seen with her own eyes, 36 cm over the floor.
+Fox tells Mouse the way by what lies there: *Sharp left at the web, left at the key, then right at the spoon.* She goes in, and from then on it is seen with her own eyes, 25 cm over the floor.
+
+**What there is in there** (`inside.ts`; its shapes in `src/props/lostThings.ts`):
+
+- **One lost thing at each fork of the way,** half as large again as life, in the middle, with the arrows beside it, and no two alike: a spoon, a button, a candle, a web, a cheese, a key or dice. So what she remembers is what she sees.
+- **Beams** across the way, about every 2.4 m, that she ducks under.
+- **Light by the cracks** into the rooms beside: warm, on the floor and in the air, with dust in it.
+- **Dog's nose** (`noseBy`): where Dog is in the castle and free, and has space, she waits outside by a fork with her nose in at a crack of the right way on. Then Fox does not tell the turn: *…then where Dog's nose is.* Mouse has to look; it is placed only where it is seen from the fork, past any corner. *Good girl.* It is at the last fork that suits. Back from a wrong way it is not seen, and the turn is told. Nobody goes by in the room Dog waits in; and where there is space for only one of them, it is the boots, for those are what players asked for.
+- **Somebody's boots** (`passer.ts`): one goes by in rounds 1 and 2, and two in the harder ones, each beside one of the longest free stretches, of 1.8 m at least, of a room that is neither the one she leaves nor the one she comes to. He sets out towards her as she comes on to it. *Boots! Keep still till he is past.* She is told of him from 4 m. Stood still, she puts her eye to the nearest crack, and sees him come, **stop level with her and turn to the wall** for 1.2 s, though he has heard nothing (*He has stopped. Not a whisker!*), and go on. If she moves within 1.25 m of him he bangs on the wall (*Bang! He heard her.*): she cowers for 1.8 s, whatever is pushed, and it is a noise, as any other. Once each; and he never finds her.
+- **Four fresh players** shaped this. The first two, who saw nobody, found the way between the forks empty and asked for boots to freeze for. The next two froze, and saw mostly stone: they asked for real boots, seen squarely, that stop; for a second scare; and that being heard should cost something.
 
 - **Push** to go on. She goes round a bend by herself, at half her pace, and the view turns no faster than 2.4 radians a second.
-- **Where there are more, she stops,** and an arrow stands in each. Push the way that it points. A stick held on from the way there means straight on after 1.6 s.
+- **Where there are more, she stops,** and an arrow stands in each. Push the way that it points. A stick held on from the way there means straight on after 1.3 s, and the arrow ahead swells and turns gold meanwhile; where none of the ways is straight on she is told: *Let go, then point the way.*
 - **A wrong way ends in rubble,** one or two walls on, and never in sight from the corner. Pull back to turn round; the way is then told anew, for she faces another way.
 - **"Ask Fox again"** (R) tells what is left of it, from where she is and as she faces, or that the way is behind her. It counts as a slip.
 - After 1.2 times the par, one who stands for 5 s is shown the way.
@@ -38,11 +47,11 @@ The par is 4 s, 1.35 m a second and 2.5 s for each choice. The numbers are in `m
 
 ## In a heist
 
-`src/heist/games/walls.ts`: in at the hole of a room on Mouse's way, and out in one that the way comes to later, so it is a way and not a detour. 18 of castles 1 to 24 have one for her.
+`src/heist/games/walls.ts`: in at the hole of a room on Mouse's way, and out in one that the way comes to later, so it is a way and not a detour. 16 of castles 1 to 24 have one for her.
 
 ## Not there yet
 
-- **It is a minigame, not yet a kind of way.** The kinds of ways (`crawled`, #282) want a passage with two ends in the plan; `findMaze` finds both ends, but on the dressed castle.
+- **It is a kind of way where a heist asks for it** (`crawled`, [WAYS.md](WAYS.md)): the castle is dressed for it then. Elsewhere it is placed as a minigame, wherever there is a place for it.
 - **Only on one floor.** The pipes and shafts of the machines (#263) are to take her up and down.
 - **The cracks are not seen from the rooms.**
 - Nobody in a room hears her.

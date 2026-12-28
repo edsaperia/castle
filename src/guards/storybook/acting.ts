@@ -32,7 +32,7 @@ const RUNS = 1.95;
 /** Radians a second from which he shuffles round. */
 const TURNS = 0.7;
 /** Movements that go on in another when they are done. */
-const THEN: Readonly<Record<string, string>> = { fall: 'asleep', 'hold up': 'holding', 'habit begins': 'habit', 'habit ends': 'stand', 'get up': 'stand', alarm: 'stand',
+const THEN: Readonly<Record<string, string>> = { fall: 'asleep', 'hold up': 'holding', begs: 'begging', 'habit begins': 'habit', 'habit ends': 'stand', 'get up': 'stand', alarm: 'stand',
   stirs: 'seated asleep', snorts: 'seated', 'nods off': 'seated asleep', slumps: 'seated asleep', rises: 'stand' };
 const STILL = { left: 0, up: 0 };
 const BLINK = 0.13;
@@ -142,7 +142,7 @@ export function createGuardActing(model: Model, nth = 0): GuardActing {
       const isWalking = top.clip.name === 'walk';
       const search = (body.state === 'searching' || body.state === 'suspicious') && isWalking || (hums > 0 && body.state === 'patrolling' && (isWalking || top.clip.name === 'stand')) ? 1 : 0;
       peers += Math.max(-seconds / 0.3, Math.min(seconds / 0.3, search - peers));
-      const looks = ['stand', 'walk', 'turn', 'wonder'].includes(top.clip.name) ? Math.max(-1.1, Math.min(1.1, body.head ?? 0)) : 0;
+      const looks = ['stand', 'walk', 'turn', 'wonder'].includes(top.clip.name) || body.hasCheese ? Math.max(-1.1, Math.min(1.1, body.head ?? 0)) : 0;
       head += (looks - head) * Math.min(1, seconds * 14);
 
       const feels = top.clip.face ?? (search ? 'awake' : undefined);

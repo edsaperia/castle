@@ -131,7 +131,7 @@ export const openWindow = feature({
   view: ({ camera }) => ({ castle: { dressed }, sky }) => {
     const open = dressed.windows.filter(({ isOpen }) => isOpen);
     if (!open.length) return {};
-    const isByLedge = ({ cell, side, floor }: CastleWindow) => dressed.ledges.some((ledge) => ledge.floor === floor && ledge.ends.some((end) => end.cell === cell && end.side === side));
+    const isByLedge = ({ cell, side, floor }: CastleWindow) => [...dressed.ledges, ...(dressed.ropeway ? [dressed.ropeway] : [])].some((ledge) => ledge.floor === floor && ledge.ends.some((end) => end.cell === cell && end.side === side));
     const outside = new THREE.Group();
     const night = 1 - Math.min(1, sky.direct.source === 'moon' ? 0 : sky.direct.strength / 2);
     const wood = new THREE.MeshLambertMaterial({ color: 0x4a3322 });

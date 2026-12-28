@@ -1,5 +1,7 @@
 // What is said while Bat tries his kit: what the button does now, and the row.
 import { lieOf } from '../../ropes/ropes';
+import type { MinigameResult } from '../frame';
+import type { Says } from '../minigame';
 import type { Kit, Next } from './kit';
 import { KIT } from './measures';
 
@@ -7,10 +9,20 @@ const TASK = 'Go where you like. Hold, and let go.';
 /** What he is about, in the corner. */
 export const taskNow = ({ doing, across }: Kit) => (doing !== 'pulls tight' ? TASK : across!.tight >= KIT.across.tight ? 'Tight. Let go!' : 'Hold, and pull it tight.');
 export const INTRO = 'All of the roof is Bat’s.';
-export const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
+const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
-export function saysNow({ happenings, time, doing, across }: Kit): string | undefined {
-  if (doing === 'aims across' && time - (happenings.at(-1)?.at ?? 0) > 1.2) return across ? (lieOf(across.rope) === 'level' ? 'Level: somebody could walk it. Let go to throw.' : 'It slopes: somebody could slide down it. Let go to throw.') : 'Nothing there to hold. Turn a little.';
+/** Whirling the hook he lets go of it, as Dog does who is wound up. */
+export const buttonOf = ({ next, doing, across }: Kit): string => (doing === 'draws in' ? 'Whirl' : doing !== 'aims across' ? BUTTONS[next] : across?.reach === undefined ? 'Whirl' : 'Let go');
+/** Whether the hook would catch if he let go of it now. */
+export const isReaching = ({ doing, across }: Kit): boolean => doing === 'aims across' && (across?.reach ?? 0) >= KIT.whirl.catches;
+const TOO_SHORT = 'Too short. He draws it in.';
+const REACHES = 'It reaches. Let go!';
+
+export function saysNow(kit: Kit): string | undefined {
+  const { happenings, time, doing, across } = kit;
+  if (doing === 'draws in') return TOO_SHORT;
+  if (isReaching(kit)) return REACHES;
+  if (doing === 'aims across' && time - (happenings.at(-1)?.at ?? 0) > 1.2) return across ? (lieOf(across.rope) === 'level' ? 'Level: somebody could walk it. Hold, to whirl the hook.' : 'It slopes: somebody could slide down it. Hold, to whirl the hook.') : 'Nothing there to hold. Turn a little.';
   // The bar is where these words would be.
   if (doing === 'pulls tight') return undefined;
   const last = happenings.at(-1);
@@ -26,3 +38,33 @@ export function saysNow({ happenings, time, doing, across }: Kit): string | unde
   if (last.kind === 'up the rope') return 'And there it is.';
   return undefined;
 }
+
+// In a heist: the plan told, and he goes by it.
+export const OVER_INTRO = 'And Bat goes over the roofs.';
+export const OVER_TOLD = 'And Bat goes over the roofs.';
+/** Why he does not throw the lever that he lands beside, said for so long: it is why there is a rope at all. */
+const LEVER = 'Bat’s too light for the lever. So he brought a rope.';
+const LEVER_SAID = 3;
+/** A step at a time: he turns to it, whirls the hook, lets go of it as it reaches, and pulls. */
+function stringing(kit: Kit, base: Says, isBridge: boolean): Says {
+  const { doing, across, time, since, happenings } = kit;
+  if (doing === 'pulls tight') return base;
+  if (doing === 'throws across') return { task: 'Over it goes.', left: '' };
+  if (doing === 'draws in') return { task: TOO_SHORT, left: '' };
+  const task = !across ? `Turn, to aim ${isBridge ? 'over the gap' : 'at the other window'}.` : across.reach === undefined ? 'Hold, to whirl the hook.' : 'Let go as it reaches across.';
+  const now = isReaching(kit) ? REACHES : isBridge && time - since < LEVER_SAID && happenings.at(-1)?.kind === 'aims across' ? LEVER : undefined;
+  return { task, left: '', ...(now && { now }) };
+}
+/**
+ * In a heist the button has two names on the way, and keeps each for as long as he is on his feet or in the air, held or
+ * not: a stranger could not learn six that changed as walls went by. At a wall either takes him up it.
+ */
+export const wayButton = ({ doing }: Pick<Kit, 'doing'>): string => (doing === 'leaps' || doing === 'glides' ? 'Wings' : 'Leap');
+/** Until his wings have carried him once. */
+const HOW = 'Leap, then hold: his wings carry him.';
+export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
+  if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
+  if (stage === 'strings') return stringing(kit, base, isBridge);
+  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), left: kit.happenings.some(({ kind }) => kind === 'opens his wings') ? '' : HOW, task: isBridge ? 'To the bridge with its lamps lit.' : 'To the open window.' };
+}
+export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'Over, and the way left behind him.' : 'The long way over, and the rope is there.');

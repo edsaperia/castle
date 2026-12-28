@@ -5,6 +5,7 @@ import { barge } from './barge/onPage';
 import { bonk } from './bonk/onPage';
 import { box } from './box/onPage';
 import { cogs } from './cogs/onPage';
+import { pipes } from './pipes/onPage';
 import { climb } from './climb/onPage';
 import { drop } from './drop/onPage';
 import { evade } from './evade/onPage';
@@ -18,6 +19,7 @@ import { echo } from './echo/onPage';
 import { swing } from './swing/onPage';
 import { brew } from './brew/onPage';
 import { roofs } from './roofs/onPage';
+import { over } from './roofs/overPage';
 import { shot } from './shot/onPage';
 import { snatch } from './snatch/onPage';
 import { topple } from './topple/onPage';
@@ -50,12 +52,14 @@ export const MINIGAMES: readonly Minigame[] = [
   trap,
   swoop,
   roofs,
+  over,
   swing,
   echo,
   bank,
   paw,
   box,
   cogs,
+  pipes,
   brew,
   sweep,
   wheel,
