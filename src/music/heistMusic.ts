@@ -125,7 +125,7 @@ export interface HeistMusic {
 }
 
 /** `air` is the tavern's fire and voices, which have the *Sounds* switch, not this one; `clock` gives the time in seconds. */
-export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer({ onSilent: 'quiet' }), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
+export function createHeistMusic(store: Store, player: MusicPlayer = createMusicPlayer(), air?: TavernAir, clock = () => performance.now() / 1000): HeistMusic {
   let settings = readSound(store, KEY);
   let isDucked = false;
   const volume = () => settings.volume * (isDucked ? UNDER_A_VOICE : 1);
