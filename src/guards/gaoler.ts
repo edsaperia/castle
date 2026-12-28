@@ -20,6 +20,8 @@ export interface Gaoler {
   hears(loud: number): void;
   /** Turns over of himself, with nothing heard, and is no nearer to waking. */
   stirs(): void;
+  /** Sleeps lightly from now on, however soundly until then: what he slept over has been taken from him. */
+  lightens(): void;
   /** By hand from behind, or by something dropped: he sleeps on, and nothing wakes him. */
   knockDown(): void;
   takeKeys(): void;
@@ -60,6 +62,8 @@ export const HOW_ASLEEP = {
 
 /** Sitting up, or lying down again, takes so long. */
 const SITS_UP = 0.35;
+/** How soundly one sleeps who can be woken (`SLEEPER.soundness`). */
+const LIGHTLY = 0.5;
 /** He stirs at half of what wakes him. */
 const STIRS_AT = 0.5;
 /** How much of a noise he forgets in a second. */
@@ -87,7 +91,8 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
   const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
   return {
     get state() { return state; },
-    canWake: soundness < 1,
+    get canWake() { return soundness < 1; },
+    lightens() { soundness = Math.min(soundness, LIGHTLY); },
     get roused() { return roused; },
     get hasKeys() { return hasKeys; },
     get body(): GuardBody {
