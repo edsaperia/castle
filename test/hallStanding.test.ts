@@ -22,7 +22,7 @@ describe('a hall’s chequered tiles', () => {
 
 /** Four tiles by three, with the way out at the far left and ways in at the near corners. */
 const floor = (): BargeFloor => ({
-  room: 'hall', width: 4, height: 3, open: new Uint8Array(12).fill(1), side: TILE, isDarkFirst: true, ways: [0, 3], beyond: 'next', entry: 1,
+  room: 'hall', width: 4, height: 3, open: new Uint8Array(12).fill(1), square: TILE, isDarkFirst: true, ways: [0, 3], beyond: 'next', entry: 1,
   origin: { x: 0, y: 2, z: 0 }, right: { x: 1, y: 0, z: 0 }, away: { x: 0, y: 0, z: -1 }, extent: { left: -1, right: 4, near: -1, far: 3 }, camera: undefined!, close: undefined!,
   door: { square: 8, way: 0, at: { x: 0, y: 2, z: -2 }, wide: 1, gap: 0, through: 1.5 },
 });

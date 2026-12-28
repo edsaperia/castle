@@ -125,7 +125,7 @@ describe('what every minigame shares', () => {
     expect(askedFor('?minigame=climb')).toEqual({ name: 'climb', round: 1, turn: 0 });
     expect(askedFor('?minigame=climb&round=4&turn=2')).toEqual({ name: 'climb', round: 4, turn: 2 });
     expect(askedFor('?minigame=climb&round=9&turn=-3')).toEqual({ name: 'climb', round: 1, turn: 0 });
-    expect(['?minigame=fit&cell', '?minigame=fit', '?minigame=climb&cell', '?cell'].map(asksForCell)).toEqual([true, false, false, false]);
+    expect(['?minigame=fit&cell', '?minigame=snatch', '?minigame=fit', '?minigame=climb&cell', '?cell'].map(asksForCell)).toEqual([true, true, false, false, false]);
   });
 
   it('is listed by the page that chooses one', () => {

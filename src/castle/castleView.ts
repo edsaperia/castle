@@ -16,6 +16,7 @@ import type { Extent } from './extents';
 import type { FeatureView } from './feature';
 import { FEATURES, lightsOf, propsOf } from './features';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
+import type { HeldLight } from './carriedLight';
 import type { CastleMaterials } from './castleMaterials';
 import type { CastleShape } from './createCastle';
 import { turnSky } from './ground';
@@ -85,8 +86,8 @@ export interface CastleView {
   addFigure(object: THREE.Object3D, material: THREE.MeshLambertMaterial): void;
   /** Makes the next `draw` draw, even if nothing has changed: for a picture that must be copied as it is drawn. */
   redrawNext(): void;
-  /** The player's own light so much stronger than usual, from the next picture on. */
-  brighten(times: number): void;
+  /** Which light the player carries, from the next picture on. */
+  hold(light: HeldLight): void;
   readonly effort: Effort;
 }
 
@@ -426,7 +427,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     },
 
     redrawNext() { changed = true; },
-    brighten(times) { materials.light.brighten(times); },
+    hold(light) { materials.light.hold(light); },
     draw(view, seconds, carrier = view, aimed = 1) {
       const zoom = aimed * (view.zoom ?? 1);
       const fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(FIELD_OF_VIEW / 2)) / Math.max(1, zoom)));

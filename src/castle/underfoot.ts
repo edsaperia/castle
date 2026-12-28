@@ -15,7 +15,7 @@ export interface Underfoot {
   readonly size?: number;
 }
 
-const FLOORS = { 'Flagstone floor': 'stone', 'Chequered tile floor': 'tile', 'Plank floor': 'wood' } as const;
+const FLOORS = { 'Flagstone floor': 'stone', 'Chequered tile floor': 'tile', 'Plank floor': 'wood', 'Slab floor': 'stone' } as const;
 
 /** `x`, `y` and `z` are the drawing's coordinates, where y is up. */
 export function underfootIn({ plan, dressed, onLand, grounds }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand'> & { readonly grounds: Grounds | null }): (x: number, y: number, z: number) => Underfoot {

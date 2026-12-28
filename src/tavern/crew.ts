@@ -58,6 +58,8 @@ export interface TavernCrew {
   feel(mood: Mood): void;
   /** Puts what they brought back on the plan. */
   showLoot(kinds: readonly ThingKind[]): void;
+  /** A material in the tavern's own light, for other things in the room (`smuggled.ts`). */
+  lit(look?: THREE.MeshLambertMaterialParameters): THREE.Material;
   /** Where the head of one who is there is, in metres. */
   headOf(who: Sitter): THREE.Vector3;
   /** All of them, posed, as triangles: for the scripts that make the pictures. */
@@ -241,6 +243,7 @@ export function createTavernCrew(room: Pick<Room, 'shadow'>, seed: number, fire:
       mood = next;
       regards.feel(next);
     },
+    lit: (look) => inThisLight(look),
     showLoot(kinds) {
       if (loot) disposeLoot(loot);
       loot = kinds.length ? createLoot(kinds, inThisLight) : undefined;

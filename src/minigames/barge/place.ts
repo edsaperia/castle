@@ -24,7 +24,7 @@ export interface BargeFloor {
   readonly height: number;
   readonly open: Uint8Array;
   /** How wide a square is, in grid units: a tile of the castle's. */
-  readonly side: number;
+  readonly square: number;
   /** Whether the tile of its first square is a dark one. */
   readonly isDarkFirst: boolean;
   /** The tiles before the hall's other ways in, for everybody to be able to get from one to another. */
@@ -170,7 +170,7 @@ export function* findBargeFloor(castle: Castle, level: Level, room: Room, { from
     const right = facing === 0 ? side : facing === 1 ? out : { x: -out.x, z: -out.z };
     const away = { x: right.z, y: 0, z: -right.x };
     const first = facing === 0 ? middleAt(left, depth - 1) : facing === 1 ? middleAt(right_, width - 1) : middleAt(left, 0);
-    const flat = { width, height: depth, open, side: TILE, origin: { ...first, y }, away, right: { ...right, y: 0 } };
+    const flat = { width, height: depth, open, square: TILE, origin: { ...first, y }, away, right: { ...right, y: 0 } };
     const cameFrom = comesIn && midOf(comesIn.edge);
     const distance = (one: number) => {
       const at = squareAt(flat, one);

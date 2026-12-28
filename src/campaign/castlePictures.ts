@@ -28,6 +28,9 @@ const tree = (x: number, y: number, r: number) => path(filled(Array.from({ lengt
 const crag = (half: number) => faint(-half - 34, 46, -half - 19, 22, -half - 24, 8, -half - 6, 4, -half - 1, 0, half + 1, 0, half + 10, 9, half + 6, 20, half + 22, 28, half + 34, 46)
   + Array.from({ length: Math.round(half / 8) }, (_, i) => (i + 0.5) * 16 - half).filter((x) => Math.abs(x) > 14).map((x, i) => hatch(15 + (i % 3) * 7, -6, x, 7 + (i % 2) * 5, x + 5, 8 + (i % 2) * 6)).join('');
 
+/** Water round it, so far to each side of its foot. */
+const moat = (half: number) => { const [a, b] = [half * 0.86, half * 0.7]; return wash('sea', -half, 4, -a, -10, -half * 0.59, -16, half * 0.59, -16, a, -10, half, 4, b, 19, 18, 27, -18, 27, -b, 19)
+  + faintBend(-half, 4, -a, -10, -half * 0.59, -16) + faintBend(half, 4, a, -10, half * 0.59, -16) + faintBend(-half, 4, -b, 19, -14, 27) + faintBend(half, 4, b, 19, 16, 27); };
 /** One small square wall, a gatehouse and a modest keep, in a meadow; and a kitchen that is too large for it, with its chimney going. */
 const mousehold = () => flag('crumb', 0, -76, 0.75)
   + towers([0, 22, 54, 23]) + slits(0, -46)
@@ -50,22 +53,22 @@ const belfry = () => crag(51)
 const hanging = () => line(-24, 0, -24, -30) + line(24, 0, 24, -30) + bend(-26, -29, 0, -25, 26, -29)
   + [-13, 0, 13].map((x) => blob(x - 4, -25, x - 4, -14, x, -9, x + 4, -14, x + 4, -25) + line(x - 3, -9, x - 1, -13) + line(x + 3, -9, x + 1, -13)).join('');
 
-/** Low and broad on its moor: a wall that goes up and down with the ground, square towers with nothing on top, a gatehouse, and a hall for the feasting of a great many hounds. */
-const houndsmoor = () => faintBend(-92, 6, -66, -2, -40, 3, 0, 1, 34, 4, 62, -2, 94, 7)
+/** Low and broad on its moor: a wall that goes up and down with the ground, square towers with nothing on top, a drawbridge let down on its chains, and a hall for the feasting of a great many hounds. */
+const houndsmoor = () => moat(79)
   + flag('drool', 25, -83)
   + keep(25, 0, 24, 78) + slits(20, -66, 30, -66)
   + hall(-14, 60, 40, 30) + [-31, -14, 3].map((x) => lit(x, -36, 7, 13)).join('') + ring(-14, -54, 5)
   + wall(0, -62, -21, -34, -28, -12, -19, 14, -20, 38, -31, 62, -23) + keep(-55, 0, 14, 37, 2) + keep(55, 0, 14, 42, 2) + slits(-55, -28, 55, -33)
   + keep(-13, 0, 11, 30, 2) + keep(13, 0, 11, 30, 2) + gate(0, 0, 7, 19)
-  + grass(-76, 8, 78, 9, -56, 14, 60, 15);
+  + shape(-8, 0, 8, 0, 10, 25, -10, 25) + [6, 12, 18].map((y) => line(-8 - y * 0.08, y, 8 + y * 0.08, y)).join('') + line(-9, -15, -10, 23) + line(9, -15, 10, 23)
+  + waves(-54, 7, 52, 8, -30, 17, 32, 17) + grass(-90, 8, 88, 9);
 /** Somebody's larder. */
 const bone = () => faintBend(-24, 2, -12, -8, 6, -9, 24, 2) + at(1, -8, blob(-4, 0, -3, -14, -8, -17, -7, -23, -1, -22, 1, -23, 7, -24, 9, -18, 4, -14, 5, 0)) + faint(-14, -2, -10, -4) + faint(12, -4, 15, -2);
 
 /** Eight sides in its own water, a bridge to the gate, and in the middle, over the wall, a garden with a cloister round it. */
 const goosemere = () => {
   const goose = (x: number, y: number, size = 1) => at(x, y, blob(-11, -3, -6, -9, 4, -8, 10, -12, 11, -6, 6, -1, -6, 0) + bend(-9, -6, -13, -13, -10, -20) + blob(-11, -23, -7, -22, -8, -17, -12, -18) + line(-12, -21, -17, -19), size);
-  return wash('sea', -112, 4, -96, -10, -66, -16, 66, -16, 96, -10, 112, 4, 78, 19, 18, 27, -18, 27, -78, 19)
-    + faintBend(-112, 4, -96, -10, -66, -16) + faintBend(112, 4, 96, -10, 66, -16) + faintBend(-112, 4, -78, 19, -14, 27) + faintBend(112, 4, 78, 19, 16, 27)
+  return moat(112)
     + flag('honk', 0, -113)
     + towers([-52, 17, 62, 23], [52, 17, 68, 23], [0, 28, 86, 29]) + slits(-52, -52, 52, -58) + lit(-6, -76, 5, 8) + lit(6, -76, 5, 8)
     // The far side of the cloister, and the tops of the trees before it.
@@ -132,7 +135,7 @@ interface Picture { readonly castle: () => string; readonly find: () => string; 
 export const CASTLE_PICTURES: Readonly<Record<string, Picture>> = {
   mousehold: { castle: mousehold, find: cheese, findAt: [-86, -14] },
   'belfry-crag': { castle: belfry, find: hanging, findAt: [100, -52] },
-  houndsmoor: { castle: houndsmoor, find: bone, findAt: [20, 142] },
+  houndsmoor: { castle: houndsmoor, find: bone, findAt: [52, 160] },
   goosemere: { castle: goosemere, find: crossing, findAt: [-136, -30] },
   bearbridge: { castle: bearbridge, find: scratched, findAt: [-112, -118] },
   owlscar: { castle: owlscar, find: snowOwl, findAt: [126, 0] },

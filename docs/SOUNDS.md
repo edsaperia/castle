@@ -69,6 +69,8 @@ At Mouse's lock, with sounds from the others until it has its own:
 | The bow winds, the hook bites, the sack lands | the bolt goes back, and its clunk |
 | A board creaks, three times | the door |
 
+Mouse's other games borrow in the same way until they have sounds of their own (each one's `sounds.ts`): on the trap floor a click for every false stone that is heard; at the puzzle box a click for every square a bolt goes over, and a knock where it is stopped; at the clockwork its ticking, the louder the more of it turns; at the recipe a note for every bottle that is right, higher for one in its place.
+
 In the shot:
 
 | Sound | When |

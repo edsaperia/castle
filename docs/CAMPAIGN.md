@@ -25,6 +25,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 | 7 | Foxhall | foxes (`swank`) | a crag, two rings of wall | 112 m | all four | 3 | Hard | | 3 |
 
 - **Guards** is `watches`: the most scenes past the guards that a heist has there, in its later rounds first. A guard's round needs space, so every castle from the second on has large rooms: with usual ones, Belfry Crag, Houndsmoor and Goosemere had one in 1, 0 and 5 castles of 12, and with large ones in 13, 14 and 16 of 16.
+- **A machine** (`machine`): Belfry Crag has a clock ([MACHINES.md](MACHINES.md)).
 - **Green ground** (`ground: 'green'`): away from the crags and the winter, no castle stands in snow. Where its land is high, the snow line is higher.
 - **The house** is in the recipe: its arms are on the castle's flags, banners and shields, and on the map (`arms.ts`), and its animals are its guards ([GUARDS.md](GUARDS.md)).
 - **Who plays** follows from the paths to the top room (`heistRecipe`).

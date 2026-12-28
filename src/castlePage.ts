@@ -1,5 +1,5 @@
 import { createBlownWord } from './heist/blown';
-import { CARRIED_IN_A_HEIST } from './castle/carriedLight';
+import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -77,6 +77,9 @@ import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
 import narratorsRecordings from './narrator/recordings.pack?url';
 import { toHear } from './castle/toHear';
+import { CLOCK_BELLS } from './machines/clock';
+import { createMachineEars } from './machines/ears';
+import { machinesInPlay } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
@@ -541,6 +544,10 @@ async function build(seed: number) {
     underfoot = underfootIn(castle);
     [guardEars, gaolerEars] = [castle.plan.seed, castle.plan.seed + 1].map((seed) => createGuardEars(underfoot!, seed, houseOf(castle!.plan.seed)));
     sounds.open(toHear(castle, skyOver(castle.plan.seed, asked.sky)));
+    const machines = machinesInPlay(castle.dressed);
+    // Its clock tells the hour that its sky does.
+    for (const run of machines) if (run.machine.name === 'clock') run.put('hands', skyOver(castle.plan.seed, asked.sky).hour);
+    machineEars = machines.length ? createMachineEars(machines) : undefined;
     opening.ready(castle, heistPlay.spotOf('fox'));
     // Fox's recordings are fetched only now that the castle can be walked in, so as not to keep anybody from it.
     if (heistPlay.isOn && narrator.telling.voice) narrator.voice.prepare();
@@ -741,6 +748,8 @@ function frame(now: number) {
     tell(words);
   }
 }
+/** Listens to the castle's machines, if it has any. */
+let machineEars: ReturnType<typeof createMachineEars> | undefined;
 /** A grunt or a gasp of whoever is played, now and then. */
 const smallSounds = createSmallSounds();
 /** Everything of this picture that can be heard, from where the player is and the way they look. */
@@ -752,8 +761,9 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
   const isNearGaoler = gaoler !== undefined && Math.hypot(gaoler.x - x, gaoler.y - y, gaoler.z - z) < GAOLER_HEARD;
   sounds.advance({
     seconds, at: { x, y, z }, listener: { x, y: y + EYE_HEIGHT, z, yaw }, ...underfoot(x, y, z), animal: fox.animal.name,
-    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
+    steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
+  if (machineEars) sounds.hear(machineEars());
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (isInMinigame) {
@@ -824,7 +834,10 @@ function walkAndDraw(now: number) {
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
-    if (heistPlay.tolls) sounds.hear([{ name: 'bell rings', loud: 1, pitch: 0.62, at: { x: walk.player.x + 1, y: walk.player.y + 4, z: walk.player.z } }]);
+    // The castle's own great bell, if it has one.
+    const clock = heistPlay.tolls && castle ? machinesInPlay(castle.dressed).find(({ machine }) => machine.name === 'clock') : undefined;
+    if (clock) clock.ring(CLOCK_BELLS.hour);
+    else if (heistPlay.tolls) sounds.hear([{ name: 'bell rings', loud: 1, pitch: 0.62, at: { x: walk.player.x + 1, y: walk.player.y + 4, z: walk.player.z } }]);
     if (castle && !isInMinigame) sounds.hear(globesInPlay(castle.dressed)?.advance(seconds, walk.player) ?? []);
     const line = heistPlay.takeLine();
     if (line) scenes.tell(line.words, line.who, 3);
@@ -886,14 +899,14 @@ function walkAndDraw(now: number) {
     const lit = scenes.isPlaying ? scenes.light(seen, bodyEye) : undefined;
     const shines = isInMinigame ? minigames.playing?.shines : undefined;
     const { atBars } = heistPlay;
-    if (shines) keyLight.shine(shines, KEY.outside);
+    if (shines) keyLight.shine(shines, shines.strength ?? KEY.outside);
     else if (!lit && atBars) keyLight.shine(atBars, KEY.bars);
     else keyLight.shine(lit ?? bodyEye, lit && lit !== bodyEye ? KEY[scenes.part === 'escape' ? 'outside' : 'inside'] * clearOf(lit) : 0);
     const isLeaving = cut !== undefined && !cut.isPlaying;
     const sceneCut = scenes.takeCut();
     if (isLeaving || sceneCut) view.redrawNext();
     // The dark is to be seen into while a heist is played; the scenes between have a light of their own.
-    view.brighten(heistPlay.isOn && !scenes.isPlaying ? CARRIED_IN_A_HEIST : 1);
+    view.hold(heistPlay.isOn && !scenes.isPlaying ? HEIST_LIGHT : USUAL_LIGHT);
     view.draw(eye ?? seen, seconds, isThird && !eye ? bodyEye : undefined, zoom);
     if (cut && !cut.isPlaying) {
       cutCopied = cutView.capture(canvas);

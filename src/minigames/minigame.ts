@@ -12,7 +12,7 @@ import type { ClubKind } from './bonk/view';
 import type { Standing } from './standing';
 import type { MinigameStage } from './stage';
 
-export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew' | 'tug' | 'sweep';
+export type Name = 'bonk' | 'climb' | 'shot' | 'glide' | 'fit' | 'push' | 'evade' | 'drop' | 'snatch' | 'trap' | 'swoop' | 'barge' | 'bank' | 'topple' | 'swing' | 'box' | 'paw' | 'tray' | 'cogs' | 'echo' | 'brew' | 'tug' | 'sweep';
 
 /** Where it is seen from. With a `distance` of 0 the body is not drawn, as when the eye is where its head is; `body` is how much of it is, from 0 to 1, for a camera that comes close to it. */
 export type Seen = View & { readonly distance?: number; readonly body?: number };
@@ -90,8 +90,8 @@ export interface Playing {
   readonly others: readonly GuardBody[];
   /** Those of the crew who are in it besides the player, drawn as the crew are. */
   readonly friends?: readonly Friend[];
-  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark. */
-  readonly shines?: { readonly x: number; readonly y: number; readonly z: number };
+  /** Where the page's one small warm light is to be, for somebody who has to be seen in the dark; and how strong, for one between near walls. */
+  readonly shines?: { readonly x: number; readonly y: number; readonly z: number; readonly strength?: number };
   /** What it leaves behind once it is over, for the heist to keep and draw as it was left (agreed on #94). */
   readonly leaves?: MinigameLeaves;
   /** What is to be heard since it was last asked, with which of the crew plays it. Without it, it is silent. */

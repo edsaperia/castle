@@ -8,6 +8,9 @@ import { TRAP } from '../src/minigames/trap/measures';
 import { crossing } from '../src/minigames/trap/onPage';
 import { stoneAt, stoneOn, type TrapPlace } from '../src/minigames/trap/place';
 import type { TrapFloor } from '../src/minigames/trap/floor';
+import { chanceOf } from '../src/castle/chance';
+import { floorOf } from '../src/castle/floorOf';
+import { slabAt, slabMiddle } from '../src/castle/slabs';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
@@ -32,14 +35,31 @@ describe.each([2, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
     expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + TRAP[beat.game!.round].par);
   });
 
+  it('is played on the room’s own flagstones, each on one that the castle was laid with', () => {
+    const { place: { ground }, floor } = found[0].laid;
+    const { storeys, workRooms } = castle.dressed;
+    const room = storeys.plan.rooms.find(({ id }) => id === ground.room)!;
+    expect(floorOf(room, workRooms, chanceOf(storeys.plan.seed))).toBe('Slab floor');
+    const taken = new Set<string>();
+    floor.open.forEach((isOpen, stone) => {
+      if (!isOpen) return;
+      const at = stoneAt(ground, stone % floor.wide, Math.floor(stone / floor.wide));
+      const slab = slabAt([at.x, -at.z]);
+      const [x, y] = slabMiddle(...slab);
+      expect(Math.hypot(at.x - x, -at.z - y)).toBeLessThan(1e-6);
+      taken.add(slab.join());
+    });
+    expect(taken.size).toBe(floor.open.reduce((sum, one) => sum + one, 0));
+  });
+
   it('has floor under every stone and nothing standing on it, and can be crossed by thought', () => {
     const { place, floor } = found[0].laid;
     for (const stone of floor.open.keys()) {
       if (!floor.open[stone]) continue;
       const at = stoneAt(place.ground, stone % floor.wide, Math.floor(stone / floor.wide));
       expect(stoneOn(place.ground, floor, at)).toBe(stone);
-      // Nothing from a hand's breadth over the stone to over Mouse's head, within a quarter of a metre of its middle.
-      expect(castle.level.nearest(at.x, at.z, at.y + metres(0.15), at.y + metres(1), metres(0.25))).toBeUndefined();
+      // Nothing from a hand's breadth over the stone to over Mouse's head, to beyond its edges and nearly to its corners: no column's foot between four of them.
+      expect(castle.level.nearest(at.x, at.z, at.y + metres(0.15), at.y + metres(1), metres(0.39))).toBeUndefined();
       expect(castle.level.surfaceBelow(at.x, at.z, at.y + metres(0.3), at.y - metres(0.3))).toBeCloseTo(at.y, 1);
     }
     expect(crossByThought(floor)).toBeDefined();
