@@ -27,8 +27,8 @@ export interface PipesPlace {
 const STANDS = [1, 0.85, 1.15, 0.7].map(metres);
 const EYE = { up: metres(1.5), nearest: metres(1.5), furthest: metres(3), step: metres(0.1) } as const;
 const BEHIND = { out: metres(2.6), aside: metres(0.9), up: metres(1.75) } as const;
-/** How far up and down the picture the panel's top and the goose's bowl are, in halves of its height: the words lie over its top. */
-const FRAME = { top: 0.76, foot: 0.94 } as const;
+/** How far up and down the picture the panel's top and the goose's bowl are, in halves of its height: under the words, which lie over its top. */
+const FRAME = { top: 0.56, foot: 0.94 } as const;
 const LEVEL = metres(0.1);
 
 /** Out from the wall, and to the right of one who looks at it. */
