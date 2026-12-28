@@ -22,7 +22,8 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
-import { isDinnerUp } from './dinner';
+import { throwingLever } from './leverScene';
+import { cooksNow, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { machinesInPlay } from '../machines/live';
 import { MOUSE_DOOR_TRY, throughMouseDoor } from './mouseDoor';
@@ -759,6 +760,29 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     });
     if (isBegun) hud.hide();
     else own.isOver = true;
+    return isBegun;
+  }
+
+  /** Whoever is played, come up to a machine's lever that is still to be thrown: up they jump, and hang on it till it goes over. */
+  function throwLever(player: Player): boolean {
+    const found = castle && levers.come(machinesInPlay(castle.dressed), player);
+    if (!castle || !found) return false;
+    cue('right');
+    const { level } = castle;
+    // It is on their way, and no game of the beat's: that is still to come, or is over, as it was before.
+    const before = game;
+    const own = { beat: -1, isOver: false };
+    game = own;
+    const isBegun = minigames.begin(() => throwingLever(found, level, player), 1, plan!.seed, ({ seconds }) => {
+      game = before;
+      clock = { ...clock, elapsed: clock.elapsed + seconds };
+      guiding = undefined;
+    });
+    if (isBegun) hud.hide();
+    else {
+      game = before;
+      found.throws();
+    }
     return isBegun;
   }
 
@@ -1605,7 +1629,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         }
         if (playing === 'mouse' && goIn(player)) return;
         openDoors(player, seconds);
-        if (castle && levers.come(machinesInPlay(castle.dressed), player)) cue('right');
+        if (throwLever(player)) return;
         // Whoever is locked up is let out by going up to their keys, and then to their door.
         let isFree = false;
         const { dungeon } = castle;
@@ -1694,8 +1718,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return door.isMouses && playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [DOOR_LINES.near] : [];
       })[0];
       // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
-      const own = plan.beats[clock.beat];
-      const isToPull = clock.state === 'running' && !leaving && own?.dinner !== undefined && room === own.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
+      const cooks = cooksNow(plan, clock);
+      const isToPull = !leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
       const near = lineAtDoor ?? (isToPull ? LEVER_LINE : undefined);
       const words = guiding && (near ?? guiding.words);
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
