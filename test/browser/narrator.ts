@@ -108,8 +108,8 @@ try {
   // Round the castle and on to the wall: told of in the air, and then no more while the climb lasts.
   await until('checks.opening.stage === "wall" && !checks.narrator.isTelling', 180_000);
   await page.waitForTimeout(3000);
-  assert.equal(await checks('checks.narrator.voice.last'), 'First, I scale the wall.');
-  step('in the air, “First, I scale the wall.”, and on it he leaves the paws their quiet');
+  assert.equal(await checks('checks.narrator.voice.last'), 'First, I’ll scale the wall.');
+  step('in the air, “First, I’ll scale the wall.”, and on it he leaves the paws their quiet');
 
   await page.goto('http://localhost:4397/castle/?heist&seed=12&time=noon&season=summer&weather=clear&tavern=no&slack=900');
   await until('checks && checks.heist.toSay && checks.narrator.voice.has("The door straight ahead.")', 240_000);
