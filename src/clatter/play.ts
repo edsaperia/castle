@@ -9,9 +9,9 @@ import type { Player } from '../player/movement';
 import type { Walk } from '../player/walk';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
-import { createClatter, type Clatter, type ClatterEvent, type Placed } from './clatter';
+import { carriesOf, createClatter, type Clatter, type ClatterEvent, type Placed } from './clatter';
 import type { Hardness } from '../heist/hardness';
-import { FALLS, type FallKind } from './kinds';
+import { type FallKind } from './kinds';
 import { setClatterInPlay } from './live';
 import { createNotice, NOTICES } from './notice';
 import { standing, type Lying } from './pieces';
@@ -197,7 +197,7 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
         face = { feels: 'afraid', left: WINCES };
         const { kind: over, room } = things[of];
         broken.push({ who, kind: over });
-        for (const act of acts) act({ at, room, by: who, kind: over, carries: FALLS[over].carries });
+        for (const act of acts) act({ at, room, by: who, kind: over, carries: carriesOf(things[of]) });
       }
       show(isBusy || events.length > 0);
       return events.flatMap((event) => heardOf(event, clatter!.things[event.of].placed.kind));
