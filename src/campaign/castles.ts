@@ -22,6 +22,8 @@ export interface CampaignCastle {
   readonly setting: string;
   /** How Fox opens the briefing here: what sort of job it is. Two or three, so that another try does not say the same. */
   readonly jobs: readonly string[];
+  /** Whether Fox tells of its set first of all that there is to take, and not just before the great prize. */
+  readonly opensWithSet?: true;
   /** What it asks of the generator. The rest is the page's own recipe, and gives way where it must. */
   readonly recipe: Wish & { readonly house: HouseName };
   readonly sky: { readonly season: Season; readonly weather: Weather; readonly time: TimeOfDay };
@@ -79,6 +81,7 @@ export const CASTLES: readonly CampaignCastle[] = [
     // With all the grand things of the page's own recipe that two rings of walls leave space for.
     id: 'foxhall', name: 'Foxhall', setting: 'on a crag, within two rings of walls', hardness: 'hard', isGaolerLight: true,
     jobs: ['Okay. Foxhall. This is the big one.', 'Foxhall. I know the family. We’re not invited.', 'This is Foxhall. Two walls, seven floors, and my cousins.'],
+    opensWithSet: true,
     recipe: { hoard: 'foxhall', house: 'swank', strongroom: 'family', watches: 3, loot: 'everyRound', roomSizes: 'grand', size: 28, grandFeature: 'stairwell', stairwells: 1, greatTowers: 2, magic: 0, rounds: 3, floors: 7, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 9, symmetry: 'none', curtainWall: 'concentric', siteKind: 'crag' },
     sky: { season: 'autumn', weather: 'storm', time: 'night' },
   },

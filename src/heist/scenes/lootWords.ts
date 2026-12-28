@@ -111,8 +111,8 @@ const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 
 const shownIn = ({ item, friend, where: { room } }: Beat): Shown => ({ ...(item && { at: item.at }), room, ...(friend && { friend }) });
 
-/** What is shown and counted off: all of it if there is time, or else what is deepest in of each round, and whoever is locked up; the shallowest first, then a set, and the great prize last. */
-export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>, names: ReadonlyMap<string, NamedRoom>): ToSee[] {
+/** What is shown and counted off: all of it if there is time, or else what is deepest in of each round, and whoever is locked up; the shallowest first, then a set, and the great prize last. Where a castle opens with its set, it is told of first of all: six gold candlesticks are the way to say "this is the big one" (Ed, 2026-12-28). */
+export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>, names: ReadonlyMap<string, NamedRoom>, opensWithSet = false): ToSee[] {
   const all = beats.filter((beat) => (beat.item && !isPrize(beat)) || (beat.friend && !beat.isBackup));
   const prize = beats.find(isPrize);
   const most = MOST - (prize ? 1 : 0) - (set ? 1 : 0);
@@ -121,9 +121,12 @@ export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>
   const deepest = all.filter((one) => one.friend || isDeepest(one));
   const spare = deepest.length - most;
   const shown = all.length <= most ? all : deepest.filter((one, i) => one.friend || i === 0 || deepest.slice(1, i + 1).filter(({ friend }) => !friend).length > spare);
+  const pieces = (i: number): ToSee[] => (set ? [{ words: `${COUNTED[i]} ${setTold(set)}`, shown: set.pieces.filter((_, i, { length }) => i % Math.ceil(length / PIECES_SHOWN) === 0).map(({ at, room }) => ({ at, room })), kind: set.kind }] : []);
+  const first = opensWithSet ? pieces(0) : [];
   return [
-    ...shown.map((beat, i): ToSee => ({ words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) })),
-    ...(set ? [{ words: `${COUNTED[shown.length]} ${setTold(set)}`, shown: set.pieces.filter((_, i, { length }) => i % Math.ceil(length / PIECES_SHOWN) === 0).map(({ at, room }) => ({ at, room })), kind: set.kind }] : []),
+    ...first,
+    ...shown.map((beat, nth): ToSee => { const i = nth + first.length; return { words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) }; }),
+    ...(first.length ? [] : pieces(shown.length)),
     ...(prize ? [{ words: placed(PRIZES[prize.item!.kind], prize, names), shown: [{ ...shownIn(prize), isPrize: true as const }], kind: prize.item!.kind }] : []),
   ];
 }

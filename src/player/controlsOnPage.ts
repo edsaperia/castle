@@ -5,6 +5,8 @@ import { deviceStore, readSettings, saveSettings, type ControlSettings } from '.
 import { STICK_REACH } from './sticks';
 
 const HINT_SEEN = 'castle look hint seen';
+/** Seconds in sight after which the hint goes for this visit, though nobody has swiped: a heist can be played for minutes without, and it stood there all the while (#415). */
+const HINT_STAYS = 12;
 
 export interface ControlsOnPage {
   controls: Controls;
@@ -17,7 +19,7 @@ export interface ControlsOnPage {
 
 /**
  * The page has a `#move-stick` with a knob in it, a `#look-hint`, which goes for good once a finger has looked round, and
- * `#crouch` and `#jump` buttons.
+ * for this visit once it has been in sight for a while, and `#crouch` and `#jump` buttons.
  */
 export function setUpControls(surface: HTMLElement): ControlsOnPage {
   const [ring, hint] = ['#move-stick', '#look-hint'].map((selector) => document.querySelector<HTMLElement>(selector)!);
@@ -32,6 +34,13 @@ export function setUpControls(surface: HTMLElement): ControlsOnPage {
   } catch {
     // It shows until it is of use, at each visit.
   }
+  let inSight = 0;
+  const looks = setInterval(() => {
+    // Not while the castle is still being made, and there is nothing to look round at.
+    if (!hint.hidden && !document.body.classList.contains('making') && hint.getClientRects().length > 0 && getComputedStyle(hint).visibility === 'visible') inSight += 0.5;
+    if (inSight >= HINT_STAYS) hint.hidden = true;
+    if (hint.hidden) clearInterval(looks);
+  }, 500);
   const page = phonePage();
   const controls = createControls(surface, ring, settings, () => {
     if (hint.hidden) return;
