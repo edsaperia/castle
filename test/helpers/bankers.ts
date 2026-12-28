@@ -3,7 +3,8 @@
 import type { Level } from '../../src/player/level';
 import { startBank, type BankRun } from '../../src/minigames/bank/bank';
 import { SHOULDER } from '../../src/minigames/bank/measures';
-import { cameraAt, sideOf, turnTo, type Bank } from '../../src/minigames/bank/place';
+import { cameraAt, sideOf, type Bank } from '../../src/minigames/bank/place';
+import { turnTo } from '../../src/sums';
 import { NOTHING_ASKED, type Asked } from '../../src/minigames/frame';
 import { createRng } from '../../src/rng';
 

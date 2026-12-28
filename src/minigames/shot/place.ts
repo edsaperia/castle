@@ -10,6 +10,8 @@ import { createRng, type Rng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import { CAMERA, ROPE, SHOT, SHOULDER, SIZES, SWINGS_IN, type TargetKind } from './measures';
+import { turnTo } from '../../sums';
+import { factOf } from '../roomFacts';
 
 export interface Mark {
   readonly kind: TargetKind;
@@ -63,23 +65,26 @@ export function middleOf(mark: Mark, time: number, swingsIn: number): Vec {
   return { x: hook.x - out.z * share, y: hook.y - Math.sqrt(Math.max(0, hang * hang - share * share)), z: hook.z + out.x * share };
 }
 
-function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng): Range | undefined {
-  const own = SHOT[round];
+/** Where something can hang on a wall, as seen from where the shooter stands: how far off that is, and how far off the middle of the cell it was found from. */
+interface Wall { readonly hook: Vec; readonly out: Vec; readonly side: number; readonly far: number; readonly away: number }
+/** Standing on the middle of one of a room's cells: the feet, the eye, and the walls round about where things can hang, the same in every round. */
+interface Standing { readonly feet: Vec; readonly eye: Vec; readonly walls: readonly Wall[] }
+
+function standingIn(storeys: Storeys, level: Level, room: Room, at: number): Standing | undefined {
   const cast = castIn(level);
   const floor = (room.floor - 1) * 2;
   const cells = room.cells.map((id) => storeys.cells.get(id)!.centre);
-  const [sx, sy] = cells[Math.floor(rng() * cells.length)];
+  const [sx, sy] = cells[at];
   const y = level.surfaceBelow(sx, -sy, floor + metres(0.6), floor - metres(1.2));
   if (y === undefined) return undefined;
   const feet: Vec = { x: sx, y, z: -sy };
   if (!fits(level, feet)) return undefined;
   const eye: Vec = { x: feet.x, y: feet.y + SHOULDER, z: feet.z };
 
-  // Where things can hang: from the middle of each cell far enough off, on to the wall behind it.
-  const found: { hook: Vec; out: Vec; side: number; far: number }[] = [];
+  // Where things can hang: from the middle of each cell, on to the wall behind it.
+  const walls: Wall[] = [];
   for (const [cx, cy] of cells) {
     const away = Math.hypot(cx - sx, cy - sy);
-    if (away < own.far[0] - metres(2.5)) continue;
     const way = Math.atan2(cy - sy, cx - sx);
     for (const turn of [-0.7, 0, 0.7]) {
       for (const high of [2.5, 3.1]) {
@@ -92,13 +97,24 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
         const hook: Vec = { x: from.x + dir.x * hit.distance + out.x * BRACKET, y: from.y + metres(0.35), z: from.z + dir.z * hit.distance + out.z * BRACKET };
         const to = sub(hook, eye);
         const far = Math.hypot(to.x, to.z);
-        if (far < own.far[0] || far > own.far[1]) continue;
         // It faces the shooter, more or less, or it would be hidden by its own wall.
         if (-(to.x * out.x + to.z * out.z) / far < 0.45) continue;
-        found.push({ hook, out, side: Math.atan2(-to.x, -to.z), far });
+        walls.push({ hook, out, side: Math.atan2(-to.x, -to.z), far, away });
       }
     }
   }
+  return { feet, eye, walls };
+}
+
+function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed: number, rng: Rng): Range | undefined {
+  const own = SHOT[round];
+  const cast = castIn(level);
+  const at = Math.floor(rng() * room.cells.length);
+  const standing = factOf(storeys, level, room.id, `shot from cell ${at}`, () => standingIn(storeys, level, room, at));
+  if (!standing) return undefined;
+  const { feet, eye } = standing;
+  // Of those, the ones from cells far enough off, at the round's own distances.
+  const found = standing.walls.filter(({ away, far }) => away >= own.far[0] - metres(2.5) && far >= own.far[0] && far <= own.far[1]);
   const marks: (Mark & { side: number })[] = [];
   for (const kind of own.targets) {
     // The bell is the furthest off that will do; the rest are where they come.
@@ -140,7 +156,6 @@ function tryRoom(storeys: Storeys, level: Level, room: Room, round: Round, seed:
   return { round, seed, feet, yaw, pitch: 0.06, marks: marks.map(({ side: _, ...mark }) => mark), room: room.id };
 }
 
-export const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** The shot that a castle has for a round and a seed, if it has a room for one: in that room, if one is named. The same castle, round and seed always give the same. */
 export function rangeIn(...asked: Parameters<typeof findRange>): Range | undefined {

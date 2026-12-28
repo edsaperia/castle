@@ -13,6 +13,7 @@ import { time } from '../heist/hud';
 import { INSTEAD } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { totalTarget, type Plan } from '../heist/plan';
+import type { Machine } from '../machines/machine';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Outcome } from './narration';
 
@@ -40,6 +41,10 @@ export function theCastle({ recipe }: Pick<FloorPlan, 'recipe'>): Line[] {
     { words: 'Its crown is in the room at the top. By morning it is to be on this table.' },
   ];
 }
+
+/** What is worth knowing of its machines (docs/MACHINES.md), once the castle is made. */
+export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
+export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
 
 const WAYS: Readonly<Record<WayIn, string>> = {
   'over the wall': 'You go over the wall', 'by a window': 'You climb, to an open window high up', 'in a chest': 'You ride in at the gate, shut up in a chest', 'from above': 'You fly in, high up', underneath: 'You dig, and come up inside',

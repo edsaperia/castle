@@ -1,4 +1,5 @@
 // The tavern (docs/TAVERN.md): its files, how the four sit, where they look, and how its lights burn.
+import { seenUp } from '../src/tavern/tavern';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -331,4 +332,16 @@ describe('the loot on the table', () => {
       things.slice(i + 1).forEach((other, j) => expect(middle.distanceTo(other.middle), `${i} and ${i + 1 + j}`).toBeGreaterThan(reach + other.reach));
     });
   });
+});
+
+it('has the ends of the room in the picture on a phone held any way, and never takes the figures nearer than before', () => {
+  // The page as it is drawn: an iPhone 13 upright in its browser, held sideways there, and from the home screen.
+  const shapes = [664 / 390, 750 / 342, 844 / 390];
+  const across = shapes.map((aspect) => seenUp(aspect) * aspect);
+  for (const wide of across) expect(wide).toBeGreaterThan(4.55);
+  expect(Math.max(...across) - Math.min(...across)).toBeLessThan(0.1);
+  // On a window that is as high as it is wide, all four are still in it, 3.25 m across.
+  expect(seenUp(1)).toBeCloseTo(3.25, 6);
+  // And nowhere does it go over as narrow a window with a jump.
+  for (let aspect = 0.5; aspect < 3; aspect += 0.01) expect(Math.abs(seenUp(aspect + 0.01) - seenUp(aspect))).toBeLessThan(0.14);
 });

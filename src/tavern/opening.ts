@@ -25,7 +25,7 @@ import { TIMES_OF_DAY, WEATHERS, type SkySettings, type TimeOfDay, type Weather 
 import { FLIES_FOR, flightTo, onPicture, overhead, thenLookDown, type Flight } from './flight';
 import { climbOn, climbView, findFoothold, type Foothold } from './foothold';
 import { INSTEAD_OF_THAT } from '../heist/scenes/wentWrong';
-import { outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
+import { itsMachines, outcomeOf, theCastle, whoDoesWhat, type Line } from './briefing';
 import { createMenu, type Menu, type Setting } from './menu';
 import { narrate, showOutcome, type Narration, type Outcome } from './narration';
 import { sheetScale } from './planSheet';
@@ -300,7 +300,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       sitDown();
     };
     const usual = outcomeOf(plan, clock, names, story);
-    const free = isUntried ? [{ label: INSTEAD_OF_THAT, choose: another }, { label: 'Tell that one again', choose: again }] : [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }];
+    const free = isUntried ? [{ ...INSTEAD_OF_THAT, choose: another }, { label: 'Tell that one again', note: 'The same castle', choose: again }] : [{ label: 'Again', choose: again }, { label: 'Plan another', choose: another }];
     const { told, choices } = campaign?.home(usual, another) ?? { told: usual, choices: free };
     const show = () => {
       page.tell(told.words);
@@ -366,7 +366,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      return whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand).filter(isHere)[i - known.length];
+      return [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan, names, HARDNESS[page.hardness.now].inHand).filter(isHere)][i - known.length];
     };
     briefing = narrate(whole, line, (said) => {
       page.tell(said?.words);

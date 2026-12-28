@@ -23,6 +23,8 @@ export interface Lid {
   /** Over the floor: nothing lower than `knee` goes, and in the room's plan everything higher than `walls`. */
   readonly knee: number;
   readonly walls: number;
+  /** The front of the room goes from this high, if not from `knee`: lower, where what stands in the room is to be seen whole. */
+  readonly front?: number;
 }
 
 const uniforms = {
@@ -30,7 +32,7 @@ const uniforms = {
   lidAxes: { value: new THREE.Vector4(1, 0, 0, -1) },
   lidBoard: { value: new THREE.Vector4() },
   lidRoom: { value: new THREE.Vector4() },
-  lidHeights: { value: new THREE.Vector2() },
+  lidHeights: { value: new THREE.Vector3() },
 };
 
 /** Takes a lid off, or puts it back with `undefined`. */
@@ -42,7 +44,7 @@ export function setLid(lid: Lid | undefined): void {
   uniforms.lidAxes.value.set(right.x, right.z, away.x, away.z);
   uniforms.lidBoard.value.set(board.left, board.right, board.near, board.far);
   uniforms.lidRoom.value.set(room.left, room.right, room.near, room.far);
-  uniforms.lidHeights.value.set(lid.knee, lid.walls);
+  uniforms.lidHeights.value.set(lid.knee, lid.walls, lid.front ?? lid.knee);
 }
 
 /** Whether a lid is off. */
@@ -50,19 +52,20 @@ export const isLidOff = (): boolean => uniforms.lidOrigin.value.w > 0;
 
 const PARS = `
   uniform vec4 lidOrigin, lidAxes, lidBoard, lidRoom;
-  uniform vec2 lidHeights;
+  uniform vec3 lidHeights;
   varying vec3 vLidPlace;
   bool lidTakes(vec3 place) {
     if (lidOrigin.w <= 0.0) return false;
     float above = place.y - lidOrigin.z;
-    if (above < lidHeights.x) return false;
+    if (above < min(lidHeights.x, lidHeights.z)) return false;
     vec2 from = place.xz - lidOrigin.xy;
     vec2 on = vec2(dot(from, lidAxes.xy), dot(from, lidAxes.zw));
     bool across = on.x > lidRoom.x && on.x < lidRoom.y;
     // Over the walls, in the room's plan or nearer the eye than it.
     if (above > lidHeights.y && across && on.y < lidRoom.w) return true;
     // The front of the room, from its near wall to the board.
-    if (across && on.y > lidRoom.z && on.y < lidBoard.z) return true;
+    if (across && on.y > lidRoom.z && on.y < lidBoard.z) return above > lidHeights.z;
+    if (above < lidHeights.x) return false;
     if (place.y >= cameraPosition.y) return false;
     vec2 meets = cameraPosition.xz + (place.xz - cameraPosition.xz) * (cameraPosition.y - lidOrigin.z) / (cameraPosition.y - place.y) - lidOrigin.xy;
     vec2 at = vec2(dot(meets, lidAxes.xy), dot(meets, lidAxes.zw));

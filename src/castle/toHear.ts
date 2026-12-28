@@ -1,12 +1,21 @@
 // What a castle has to be heard, for the sounds of the world (src/sounds/world.ts).
 import type { SkySettings } from '../sky/settings';
 import { createSky } from '../sky/sky';
-import type { World } from '../sounds/world';
+import type { MachineRun } from '../machines/run';
+import type { Running, World } from '../sounds/world';
+import type { Part } from '../machines/machine';
 import type { OpenCastle } from './createCastle';
 
-export function toHear({ plan, dressed: { lamps, garden }, onLand: { planting }, waters }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand' | 'waters'>, sky: SkySettings): World {
+export function toHear({ plan, dressed: { lamps, garden }, onLand: { planting }, waters }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand' | 'waters'>, sky: SkySettings, machines: readonly MachineRun[] = []): World {
+  /** The parts of its machines that suit, each as loud as it goes. */
+  const going = (suits: (part: Part) => boolean, loud: (run: MachineRun, id: string) => number) => machines.flatMap((run) => run.machine.parts.filter(suits)
+    .map((part) => ({ ...part.at, room: part.room, loud: () => loud(run, part.id), size: part.size })));
   const of = (wanted: string) => lamps.filter(({ kind }) => kind === wanted).map(({ room, light: [x, y, z] }) => ({ x, y: z, z: -y, room }));
-  const fountains = [...garden.pieces, ...(planting?.pieces ?? [])].filter(({ model: { kind } }) => kind === 'Basin fountain' || kind === 'Tiered fountain')
+  const fountains: Running[] = [...garden.pieces.filter(({ isFed }) => !isFed), ...(planting?.pieces ?? [])].filter(({ model: { kind } }) => kind === 'Basin fountain' || kind === 'Tiered fountain')
     .map(({ at: [x, y], model: { width }, fall = 0 }) => ({ x, y: 0.2 * width - fall, z: -y }));
-  return { seed: plan.seed, sky, wind: createSky(sky).wind, fires: of('Fireplace'), torches: of('Wall torch'), waters: { ...waters, fountain: fountains } };
+  // One that a machine feeds sinks when it does; and a mill's wheel splashes at its foot while it turns.
+  fountains.push(...going(({ what }) => what === 'fountain', (run, id) => run.movedOf(id)),
+    ...going(({ kind }) => kind === 'water wheel', (run, id) => run.speedOf(id)).map((wheel) => ({ ...wheel, y: wheel.y - wheel.size })));
+  const stones = going(({ what }) => what === 'millstones', (run, id) => run.speedOf(id));
+  return { seed: plan.seed, sky, wind: createSky(sky).wind, fires: of('Fireplace'), torches: of('Wall torch'), waters: { ...waters, fountain: fountains }, ...(stones.length && { stones }) };
 }

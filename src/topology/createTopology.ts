@@ -148,7 +148,8 @@ class TopologyMaker {
           if (one.through !== who || one.before !== before || one.shared) continue;
           const room = this.putOnPath('destinationRoom', path, one.floor, this.onPath[path][one.floor - 1].length);
           const { squares } = one.place.least ?? {};
-          room.stop = { id: one.stop.id, purpose: one.stop.purpose, ...(squares ? { squares } : {}) };
+          const { aside } = one.place.wants ?? {};
+          room.stop = { id: one.stop.id, purpose: one.stop.purpose, ...(squares ? { squares } : {}), ...(aside ? { aside } : {}), ...(one.seenFrom ? { isSeenFromAbove: true } : {}) };
           rooms.set(one, room);
         }
       };
@@ -166,11 +167,13 @@ class TopologyMaker {
         const isBeside = BESIDE_THE_WAY.has(stop.purpose);
         const place = this.putOnPath(isBeside ? 'junction' : 'destinationRoom', path, floor, this.onPath[path][floor - 1].length);
         standsAt.set(stop.id, place);
-        const own = { id: stop.id, purpose: stop.purpose, ...(stop.wayIn === 'from above' ? { isFromAbove: true } : {}), ...(features.has(stop.id) ? { is: features.get(stop.id)! } : {}) };
+        const looksDown = this.crossings.find((one) => one.seenFrom === stop.id);
+        const own = { id: stop.id, purpose: stop.purpose, ...(stop.wayIn === 'from above' ? { isFromAbove: true } : {}), ...(features.has(stop.id) ? { is: features.get(stop.id)! } : {}), ...(looksDown ? { looksDownOn: looksDown.stop.id } : {}) };
         if (!isBeside) {
           const shared = this.crossings.find((one) => one.shared === stop.id);
           const { squares } = shared?.place.least ?? {};
-          place.stop = shared ? { ...own, ...(squares ? { squares } : {}), also: shared.stop.id } : own;
+          const { aside } = shared?.place.wants ?? {};
+          place.stop = shared ? { ...own, ...(squares ? { squares } : {}), ...(aside ? { aside } : {}), also: shared.stop.id, ...(shared.seenFrom ? { isSeenFromAbove: true } : {}) } : own;
           if (shared) rooms.set(shared, place);
           continue;
         }

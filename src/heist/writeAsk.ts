@@ -64,6 +64,7 @@ type RoomFeature = Exclude<GrandFeature, 'none' | 'stairwell'>;
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
   'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Salt cellar'], least: { high: 2 } },
   'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Astrolabe', 'Jewelled book', 'Reliquary'], least: { high: 4 } },
+  'great kitchen': { purpose: 'kitchen', heights: ['ground'], things: ['Silver ewer'] },
   cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Reliquary', 'Golden king', 'Astrolabe', 'Silver ewer'] },
 };
 
@@ -246,6 +247,8 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
 /** Whose work is for whoever comes after, and who comes: the first of these before the next. */
 const WORKERS: readonly CrewName[] = ['dachshund', 'fox', 'mouse', 'bat'];
 const COMERS: readonly CrewName[] = ['mouse', 'bat', 'fox', 'dachshund'];
+/** What a room is for whose middle is to be clear: it is furnished along its walls, with what there is to take on its desk. */
+const LINED: StopPurpose = 'study';
 /** Rooms that nobody goes through on the way to another, or that are found on the finished castle. */
 const NO_CROSSING: ReadonlySet<StopPurpose> = new Set(['chapel', 'bath room', 'best bedchamber', 'way', 'crown room', 'dungeon']);
 
@@ -270,8 +273,27 @@ function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], 
     delete stop.thing;
   };
   const canBeAt = (stop: HeistStop) => !stop.wayIn && !stop.playedBy && !NO_CROSSING.has(stop.purpose) && !used.has(stop.id);
+  /** Makes a stop's room the one that is furnished along its walls, with something to take there; whoever had that has this one's instead, if it can be at their height. */
+  const lineWalls = (stop: HeistStop) => {
+    const { purpose, thing } = stop;
+    const other = stops.find((one) => one !== stop && one.purpose === LINED);
+    if (other) {
+      // This one's, or if that can't be at its height, another that nobody has.
+      const canBe = (one: StopPurpose) => ONLY_ON[one]?.includes(other.where.height) ?? true;
+      const instead = canBe(purpose) ? purpose : ROUNDS.flatMap(({ rooms }) => rooms).find((one) => canBe(one) && one !== LINED && THINGS[one] && stops.every((stop) => stop.purpose !== one));
+      if (!instead) return;
+      const had = other.thing;
+      Object.assign(other, { purpose: instead });
+      delete other.thing;
+      // What it had to take is in the crossing now: it has what its new room has, if either had something.
+      if ((had || thing) && THINGS[instead]) other.thing = THINGS[instead];
+    }
+    Object.assign(stop, { purpose: LINED, thing: THINGS[LINED] });
+  };
   const add = (stop: HeistStop, use: PlaceUse) => {
-    places.push({ id: `p${places.length - grand.length + 1}`, is: 'crossing', by: [{ who: stop.who, at: stop.id }, use], where: { height: stop.where.height }, least: { squares: [3, 3] }, rank: 'would like' });
+    // Only where the second of them stops there too: a way through is walked across already.
+    if (stop.who === 'dachshund' && 'at' in use) lineWalls(stops.find(({ id }) => id === use.at)!);
+    places.push({ id: `p${places.length - grand.length + 1}`, is: 'crossing', by: [{ who: stop.who, at: stop.id }, use], where: { height: stop.where.height }, least: { squares: [3, 3] }, ...(stop.who === 'dachshund' ? { wants: { aside: 6, isClear: true } } : {}), rank: 'would like' });
     used.add(stop.id);
     if ('at' in use) used.add(use.at);
     met.add([stop.who, use.who].sort().join());
@@ -311,6 +333,12 @@ function madeRoomIn(recipe: RecipeRequest): RecipeRequest {
   return recipe;
 }
 
+/** The same ask, with Fox to look down into a room where Dog has a stop and another of them comes after. */
+function withLookout(ask: HeistAsk): HeistAsk {
+  const seen = ask.places?.find(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund' && by.every(({ who }) => who !== 'fox'));
+  return seen ? { ...ask, places: ask.places!.map((one) => (one === seen ? { ...one, overlookedBy: 'fox' } : one)) } : ask;
+}
+
 /**
  * The recipe of a castle for the heist of a seed: the same castle that was asked for, but built round the heist. A castle
  * that is the same all round its middle has no path for one of the crew alone, so its symmetry holds for its outline only.
@@ -320,5 +348,6 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
   const free: RecipeRequest = (recipe.symmetry ?? DEFAULT_RECIPE.symmetry) === 'none' ? recipe : { ...recipe, symmetryDegree: 'outline' };
   // What can't be had together stays as it was asked for.
   const made = [madeRoomIn(free), free, recipe].find((one) => readRecipe(one).ok) ?? recipe;
-  return { ...made, criticalRoute: writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none') };
+  const ask = writeAsk(seed, Math.min(CREW_NAMES.length, paths), recipe.rounds, recipe.loot, recipe.frees, recipe.crossings, recipe.grandFeature, (recipe.climbingTower ?? 'none') !== 'none');
+  return { ...made, criticalRoute: recipe.overlooks ? withLookout(ask) : ask };
 }

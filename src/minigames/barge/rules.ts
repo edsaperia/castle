@@ -1,6 +1,6 @@
-// Dog's barge (docs/BARGE.md), as plain numbers: a polished floor of squares, on which she goes straight on until something
+// Dog's barge (docs/BARGE.md), as plain numbers: a floor of squares, on which she goes straight on until something
 // stops her. Her force, 1 to 4, is what she spends: each jar broken takes one, and with none left she stops where that jar
-// was. A crate takes all that is left and flies on with it, breaking jars in its turn. Barrels, bales and stone stop
+// was. A crate takes all that is left and flies on with it, breaking jars in its turn. Busts and stone stop
 // anything. The way out bursts for as much force as it has bars. No drawing here.
 import { next, WAYS, type Way } from '../push/puzzle';
 import { FORCES, type Force } from './measures';
@@ -8,7 +8,7 @@ import { FORCES, type Force } from './measures';
 export interface Rink {
   readonly width: number;
   readonly height: number;
-  /** For each square, 1 if it is polished floor: what is not is stone, or barrels. */
+  /** For each square, 1 if it is clear floor: what is not is stone, or a bust on its plinth. */
   readonly open: Uint8Array;
   /** The way out: at the edge of a square, on the way she must be going. */
   readonly door: { readonly square: number; readonly way: Way; readonly bars: Force };
