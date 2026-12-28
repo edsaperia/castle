@@ -11,6 +11,7 @@ import type { PlanRoute } from './plan';
 import { called, floorName, type Mark, type NamedRoom } from './places';
 import { routeTo } from './route';
 import { GONE_ALONG } from './ways';
+import { clamp } from '../sums';
 
 /** One room of a way: the floor it is entered and left on, and the door it is left by, in plan. */
 export interface Segment { room: string; floor: number; out: number; door?: { x: number; y: number }; /** The passage it is left by, if by no door, and where that comes out; and one that is gone along within it, and where that begins. */ by?: { passage: string; out: { x: number; y: number } }; within?: { passage: string; at: { x: number; y: number } } }
@@ -100,8 +101,8 @@ const NEAR_ANOTHER = 3;
 const AS_FAR = 0.5;
 /** So little farther in than the door one comes in by, a way out is in the same wall. */
 const SAME_WALL = 0.25;
-/** A step over the threshold of a wrong room is no wrong turn yet, in grid units. */
-const THRESHOLD = 0.4;
+/** So far through a wrong way out it is no wrong turn yet, in grid units: a metre and a half. */
+const THRESHOLD = 0.75;
 /** A sign's mark is at the way out it hangs by: within this, in grid units, it is the same way out. */
 const SAME = 0.1;
 /** Something in the next room this near its door, in grid units, is seen through it. */
@@ -234,8 +235,8 @@ function into(guide: Guide, room: string, others: readonly string[] = [], door?:
   const thingIn = (words: string) => words.replace(/^.*? (?:with|of) (?:an? |the )?/, '');
   const ofOthers = new Set(others.flatMap((other) => { const own = other === room ? undefined : guide.names.get(other); return own ? [called(own, true), ...own.sights.map(({ words }) => words)].map(thingIn) : []; }));
   const isSeen = (at: readonly { x: number; y: number }[]) => !door || !at.length || at.some((one) => Math.hypot(one.x - door.x, one.y - door.y) < IN_SIGHT && canSee(guide.storeys, room, door.floor, door, one));
-  const own = beyond.sights.filter(({ words }) => !ofOthers.has(thingIn(words)));
-  const name = beyond.sights.length ? (own.find(({ at }) => isSeen(at)) ?? own[0])?.words : ofOthers.has(thingIn(called(beyond, true))) ? undefined : called(beyond, true);
+  const own = beyond.sights.filter(({ words, isCommon }) => !isCommon && !ofOthers.has(thingIn(words)));
+  const name = beyond.sights.length ? own.find(({ at }) => isSeen(at))?.words : ofOthers.has(thingIn(called(beyond, true))) ? undefined : called(beyond, true);
   const verb = beyond.kind === 'courtyard' ? 'out into' : beyond.kind === 'bridge' || beyond.kind === 'wallWalk' ? 'onto' : 'into';
   return name ? `${verb} ${name}` : '';
 }
@@ -640,10 +641,21 @@ export function guideOn(guide: Guide, state: Guiding | undefined, beat: number, 
   return { state: { ...now, words: line.words, mood: line.mood }, cues };
 }
 
-/** Only a step into a room that is not on the way: from there one still sees that it is the wrong one, and turns. */
-function isOnThreshold(guide: Guide, { room: before, segments, at }: Guiding, spot: Spot): boolean {
-  if (!before || !spot.room || segments.some((segment, i) => i >= at && segment.room === spot.room) || isStair(guide.names, spot.room)) return false;
-  return exitsOf(guide.storeys, spot.room, spot.floor, guide.graph).some(({ to, x, y }) => to === before && Math.hypot(x - spot.x, y - spot.y) < THRESHOLD);
+/**
+ * Not yet well through a way out that is not on the way: they still see the room they were in, and a step at a wrong arch
+ * is how one looks through it. One player was twice told "That's not the plan" for one, and would have stopped there (#419).
+ */
+function isOnThreshold({ storeys, graph }: Guide, { room: before, segments, at }: Guiding, spot: Spot): boolean {
+  if (!before || !spot.room || segments.some((segment, i) => i >= at && segment.room === spot.room)) return false;
+  // Down some steps already, they are through.
+  if (spot.height !== undefined && Math.abs(spot.height - (spot.floor - 1) * 2) > ON_STEPS * 2) return false;
+  const isOf = (cell: string, room: string) => { const own = storeys.at(spot.floor, cell); return isRoom(own) && own.id === room; };
+  const isNear = storeys.plan.openings.some(({ floor, between, edge: [[x1, y1], [x2, y2]] }) => {
+    if (floor !== spot.floor || !between.some((cell) => isOf(cell, before)) || !between.some((cell) => isOf(cell, spot.room!))) return false;
+    const along = clamp(((spot.x - x1) * (x2 - x1) + (spot.y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2), 0, 1);
+    return Math.hypot(spot.x - x1 - (x2 - x1) * along, spot.y - y1 - (y2 - y1) * along) < THRESHOLD;
+  });
+  return isNear || exitsOf(storeys, spot.room, spot.floor, graph).some(({ to, x, y }) => to === before && Math.hypot(x - spot.x, y - spot.y) < THRESHOLD);
 }
 
 /** The middle of a room's cells, in plan. */

@@ -32,7 +32,7 @@ export interface NamedRoom {
   /** Whether it is worth naming on the way: a corridor or a store room is not. */
   isNotable: boolean;
   /** For a room or a corridor with no name of its own: "a room with a bed", by each thing to see in it, what is seen best first, and where such things are, in plan. */
-  sights: readonly { words: string; at: readonly { x: number; y: number }[] }[];
+  sights: readonly { words: string; at: readonly { x: number; y: number }[]; /** What nearly every room has, and so tells none by: a torch, a window. */ isCommon?: true }[];
   source?: Source;
   /** In a great kitchen, its other tables: where something can lie that has no place in the hall. */
   spare?: readonly Omit<Source, 'kind'>[];
@@ -205,7 +205,7 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
       ...LIT.map(([kind, words]) => ({ words, at: lamps.filter((lamp) => lamp.kind === kind).map(({ at: [x, y] }) => ({ x, y })) })),
       { words: 'a window', at: windows.map(({ cell, side }) => { const { from, to } = dressed.storeys.cells.get(cell)!.sides[side]; return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 }; }) },
     ].filter(({ at }) => at.length);
-    return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at })) : [{ words: `a dark ${bare}`, at: [] }];
+    return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at, ...((words === 'a torch' || words === 'a window') && { isCommon: true as const }) })) : [{ words: `a dark ${bare}`, at: [] }];
   };
 
   // On the desk of a bell tower or a cloister, and on a mill's chest, is what the heist asked for there.
