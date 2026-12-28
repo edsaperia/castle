@@ -31,6 +31,8 @@ const GOES: Readonly<Record<CrewName, readonly string[]>> = {
 const springing = (name: string) => `springs ${name} from the dungeon`;
 /** Its first scene, which begins with a flight in at a window. */
 const BY_AIR: readonly string[] = ['glides down to a window', 'drops in at a window', 'comes in by the sky'];
+/** The same over the roofs, with a rope left for somebody. */
+const OVER_THE_ROOFS: readonly string[] = ['goes over the roofs', 'takes a rope over the roofs'];
 const WITH_A_SHOT: readonly string[] = ['has a shot to make', 'needs a steady paw', 'takes aim'];
 /** "Here Mouse evades the guards" (Ed, 2026-12-27). */
 const PAST_THE_GUARDS: readonly string[] = ['evades the guards', 'slips past the guards', 'gives the guards the slip'];
@@ -53,7 +55,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
     const does = [
       ...TAKES[who].flatMap((one) => things.map((thing) => one.replace('*', `the ${thing}`))),
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
-      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? BY_AIR : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
+      ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another (links.ts).
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).map((other) => doorDoes(other)),
       // A dinner sent up for the one who waits for it (dinner.ts).
@@ -96,6 +98,7 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
     : beat.kind === 'out' ? 'gets out'
     : beat.friend ? springing(NAMES[beat.friend.who])
     : beat.comesIn?.name === 'glide' ? any(BY_AIR)
+    : beat.comesIn?.name === 'over' ? any(OVER_THE_ROOFS)
     : item?.kind === 'Crown' ? any(FOR_THE_CROWN)
     : beat.game?.watch ? any(beat.game.watch.guards.length > 1 ? PAST_THE_GUARDS : PAST_A_GUARD)
     : item ? any(TAKES[who]).replace('*', `the ${thingName(item.kind)}`)
