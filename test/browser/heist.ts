@@ -740,14 +740,14 @@ const openSeed = async (seed: number) => {
   await signed.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
 };
 await openSeed(19);
-// Before they set out: the fox faces into the castle, and the door to take is off to one side, 52 degrees to the right by
-// the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
+// Before they set out: the fox faces into the castle, and the door to take is off to one side, some 60 degrees to the
+// right by the plan. The line is as they face. Once they turn that way it is ahead, and in the wall to the left: this one is seen
 // edge-on, and nobody finds such a door by "straight ahead" (#371).
 const firstLine = async () => { await signed.waitForTimeout(400); return await signed.textContent('#heist p') as string; };
 await signed.waitForFunction(() => document.querySelector('#heist')?.textContent?.includes('The clock starts as you set out'), null, limit);
 const asTheyStand = await firstLine();
 assert.match(asTheyStand, /^The door [^,.:]*on the right/);
-await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 0.9); });
+await signed.evaluate(() => { const { heist, face } = (window as any).castleChecks; face(heist.plan.starts[0].yaw - 1.1); });
 const asTheyTurn = await firstLine();
 assert.match(asTheyTurn, /^The door [^,.:]*ahead on the left/);
 step(`before they set out, the first line is as the player faces: "${asTheyStand}", and turned to it, "${asTheyTurn}"`);
