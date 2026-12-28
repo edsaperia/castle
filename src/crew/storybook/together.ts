@@ -2,7 +2,7 @@
 // these by `art/storybook/friends.py`.
 
 /** How high each one's shoulders are over its feet. */
-const SHOULDERS: Readonly<Record<string, number>> = { fox: 1.07, dachshund: 0.86, bat: 0.66, mouse: 0.59 };
+export const SHOULDERS: Readonly<Record<string, number>> = { fox: 1.19, dachshund: 0.86, bat: 0.66, mouse: 0.65 };
 
 /** For `doing.beside`: how much taller `other` is than `one`, each by its animal's name. */
 export const tallerBy = (one: string, other: string): number => (SHOULDERS[other] ?? 0.8) - (SHOULDERS[one] ?? 0.8);
