@@ -33,6 +33,8 @@ export interface NavGraph {
   /** The place at the castle's gate and those of its jail, which has to be walked to from there (wayRound.ts); and the same of its strongroom. */
   readonly jail?: { gate: number; places: readonly number[] };
   readonly vault?: { gate: number; places: readonly number[] };
+  /** The joins that something stands on, which `clearJoins` took away: a player walks round it, so whoever is lost where nothing else leads on is told the way by them (`withStoodOn`). */
+  readonly stoodOn?: (readonly [number, number])[];
   /** The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): joined like any other, and no way goes through it while it is here. */
   readonly walled?: number;
   /** The doorway of the castle's strongroom, which is shut for as long as anybody looks, and is a way all the same: its door is opened (`src/castle/strongroom.ts`). */
@@ -368,6 +370,14 @@ export function isBlocked(graph: NavGraph, level: Solid, a: number, b: number): 
   return false;
 }
 
+/** The graph with those joins put back, for a way that is told room by room: a room is only furnished so that one can go round what stands in it. */
+export function withStoodOn(graph: NavGraph): NavGraph {
+  if (!graph.stoodOn?.length) return graph;
+  const next = graph.next.map((own) => [...own]);
+  for (const [a, b] of graph.stoodOn) { next[a].push(b); next[b].push(a); }
+  return { ...graph, next };
+}
+
 /**
  * Takes away every join that furniture, a fountain or the crown stands on, a few at a time so that a phone's page never
  * stops for it. Each call works for about `ms` milliseconds and says whether it is done. If that would cut the jail or the
@@ -376,6 +386,7 @@ export function isBlocked(graph: NavGraph, level: Solid, a: number, b: number): 
 export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boolean {
   let a = 0;
   const cut: [number, number][] = [];
+  const stoodOn = ((graph as { stoodOn?: (readonly [number, number])[] }).stoodOn ??= []);
   return (ms) => {
     const until = performance.now() + ms;
     for (; a < graph.next.length; a++) {
@@ -383,6 +394,7 @@ export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boole
       for (const b of [...graph.next[a]]) {
         if (b < a || a === graph.strong || b === graph.strong || !isBlocked(graph, level, a, b)) continue;
         cut.push([a, b]);
+        stoodOn.push([a, b]);
         graph.next[a].splice(graph.next[a].indexOf(b), 1);
         graph.next[b].splice(graph.next[b].indexOf(a), 1);
       }

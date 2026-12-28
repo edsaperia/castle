@@ -68,7 +68,7 @@ export function createSaid(heist: HeistNow, { hud, showCountdown, doorFrom, isGa
       const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
       const floor = Math.floor(player.y / 2 + 0.2) + 1;
       const ways = waysFor(heist.clock.beat);
-      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === heist.plan ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+      const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, cameIn: heist.cameIn, onward: (from, by = ways) => onwardFrom(by, beat, from, isGameToCome(beat, room)) }, heist.guiding ?? (waiting?.of === heist.plan ? waiting.state : undefined), heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
       if (heist.clock.state === 'running') [heist.guiding, waiting] = [told.state, undefined];
       else {
         setting = told.state;

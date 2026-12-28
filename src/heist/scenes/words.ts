@@ -31,6 +31,8 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
   const just = justDone(plan.beats, beat + 1);
   const friend = just.find((one) => one.friend)?.friend;
   if (friend) return sprungWords(friend.who);
+  // A machine left as it stood sets nothing going.
+  if (isMissed && plan.beats[beat].kind === 'mend') return ANOTHER_WAY;
   const link = just.flatMap(({ links = [] }) => links).at(-1);
   if (link) return link.words;
   if (backup) return backup;

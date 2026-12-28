@@ -114,6 +114,9 @@ export const prizeOf = ({ recipe, seed }: Pick<FloorPlan, 'recipe' | 'seed'>): G
 /** What the pieces of a castle's set are (sets.ts), if its loot has one; a castle that is nobody's has the candlesticks, once it is large enough for a set. */
 export const setKindOf = (hoard: Hoard): ThingKind | undefined => HOARD[hoard === 'mixed' ? 'foxhall' : hoard].set?.[0];
 
+/** Every kind there is a set of. */
+export const SET_KINDS: readonly ThingKind[] = [...new Set(OWNERS.flatMap((of) => HOARD[of].set?.[0] ?? []))];
+
 /** The great prize among these things, if it is there. */
 export const prizeAmong = (kinds: readonly ThingKind[]): GreatPrize | undefined => kinds.find(isGreatPrize);
 

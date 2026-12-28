@@ -52,6 +52,7 @@ Only for a door that a heist has a way to open: those in `VAULTS_IN_HEISTS` (`sr
 - **Asked for** by `writeAsk.ts` (`hasStrongroom`) as the last stop, for the purpose `strongroom`, on the ground; never Mouse's, who is at what opens it. Where the castle has none, `criticalAnswer.ts` gives the top room.
 - **The great prize** stands there (`prizeRoomOf`), and the best of the rest is higher up. The top room is then a room as any other, with no stand in it.
 - **The offer before it** is by its name (`vaultNext` in `rounds.ts`): *We leave now with the astrolabe, or we try the vault for the orrery.* On its button and on the plan: *Try the vault*.
+- **Before Mouse's scene** at the clock its goal says what the clock is to the vault: *Next, our mouse will start the clock that opens the vault.* (`CLOCK_DOES` in `liftWords.ts`). The lift, which it drives too, is told of at the clock.
 - **At the table** it is the last thing told before the time there is: *The vault is last. It will open when the clock strikes twelve, and shut when it stops.*
 - **What is said of it** is in `src/heist/vaultWords.ts`, by what opens it.
 - **It is seen as one comes to it:** the camera leans over the shoulder within 8 m of it, in any castle's room for its great prize (`src/heist/beforePrize.ts`), by the same lean as for what can fall ([CLATTER.md](CLATTER.md)). Straight behind, Bat's head hid the orrery all the way there.
