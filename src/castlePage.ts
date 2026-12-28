@@ -1018,7 +1018,7 @@ function walkAndDraw(now: number) {
     if (tookThing) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
     castle?.strongroom?.tick(seconds, walk.player);
-    sounds.hear(heistPlay.jingled());
+    sounds.hear(heistPlay.jingled(isTrying ? goes.yaw : undefined));
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.

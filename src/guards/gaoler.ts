@@ -85,14 +85,14 @@ export function loudnessOf({ at, carries }: Noise, to: { readonly x: number; rea
 export function createGaoler({ at, soundness, hasKeys: carries = false, how = HOW_ASLEEP.seated, isUnarmed = false }: GaolerSetting): Gaoler {
   let state: GaolerState = 'asleep';
   let clip: string = how.asleep;
-  let [roused, since, hasKeys] = [0, 0, carries];
+  let [roused, since, hasKeys, sleeps] = [0, 0, carries, soundness];
   /** How far he has sat up, 0 to 1. */
   let sat = 0;
   const go = (to: GaolerState, does: string) => { [state, clip, since] = [to, does, 0]; };
   return {
     get state() { return state; },
-    get canWake() { return soundness < 1; },
-    lightens() { soundness = Math.min(soundness, LIGHTLY); },
+    get canWake() { return sleeps < 1; },
+    lightens() { sleeps = Math.min(sleeps, LIGHTLY); },
     get roused() { return roused; },
     get hasKeys() { return hasKeys; },
     get body(): GuardBody {
@@ -105,8 +105,8 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
       if (state === 'up' || state === 'down') return;
       if (state === 'awake') { if (loud > 0) since = Math.min(since, GAOLER_TAKES.snorts); return; }
       // The sounder he sleeps, the less of it he has; a crash beside him stirs anybody, but one who sleeps like a stone never wakes.
-      const most = soundness >= 1 ? STIRS_AT + 0.25 : 1;
-      roused = Math.min(most, roused + Math.max(0, loud) * Math.max(0.6, 1.25 - soundness));
+      const most = sleeps >= 1 ? STIRS_AT + 0.25 : 1;
+      roused = Math.min(most, roused + Math.max(0, loud) * Math.max(0.6, 1.25 - sleeps));
       if (roused >= 1) go('awake', how.wakes);
       else if (roused >= STIRS_AT && state === 'asleep') go('stirring', how.stirs);
     },
@@ -125,7 +125,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     reset() {
       go('asleep', how.asleep);
       sat = 0;
-      [roused, hasKeys] = [0, carries];
+      [roused, hasKeys, sleeps] = [0, carries, soundness];
     },
   };
 }

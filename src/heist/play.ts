@@ -228,7 +228,7 @@ export interface HeistPlay {
   /** What is walked out by whoever has it, and jingles; where it is drawn; and what is to be heard of it since last asked. */
   readonly isCarryingOut: ThingKind | undefined;
   carries(at: Carried | undefined): void;
-  jingled(): readonly HeardAt[];
+  jingled(asked: number | undefined): readonly HeardAt[];
   /** Whether the plan is blown. */
   readonly isBlown: boolean;
   /** Seconds left of the scramble out of a plan that is blown, while there is one; and whether the castle's bell is struck now. */
@@ -560,7 +560,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const speak = (who: CrewName, words: string, isUrgent = false) => { [heist.lines, heist.lineLeft] = isUrgent ? [[{ who, words }], 0] : [[...heist.lines, { who, words }], heist.lineLeft]; };
   heist.seenBy = new Set<CrewName>();
   /** The great prize as it is walked out, if it jingles, and what is still to be heard of it. */
-  let jingling: { readonly own: Jingling; readonly thing: ThingToTake; heard: HeardAt[]; /** The last noise of it, and seconds since. */ last?: { x: number; y: number; z: number; reach: number; since: number } } | undefined;
+  let jingling: { readonly own: Jingling; readonly thing: ThingToTake; heard: HeardAt[]; /** Which way the player would go, by the stick. */ asked?: number; /** The last noise of it, and seconds since. */ last?: { x: number; y: number; z: number; reach: number; since: number } } | undefined;
   const whispered = new Set<CrewName>();
   heist.waved = 0;
   /** What opens the friend's cell cannot be played in this castle after all. */
@@ -608,6 +608,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     jingling = undefined;
     heist.castle?.dungeon?.reset();
     heist.castle?.snuffed.clear();
+    // The rest of the house too: some were woken, and one who sleeps soundly slept lightly by the end.
+    if (heist.castle) for (const { own } of asleepIn(heist.castle.dressed)) own.reset();
     if (heist.castle) {
       openAgain(heist.castle.dressed);
       const train = trainIn(heist.castle.dressed.machines);
@@ -731,7 +733,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   /** The great prize on its way out, in the paws or on the head of whoever has it: what it does, and who hears it. */
   function jingle(player: Player, seconds: number) {
     if (!jingling || heist.leaving || heist.plan?.beats[heist.clock.beat]?.kind !== 'out') return;
-    const does = jingling.own.tick(seconds, player);
+    const does = jingling.own.tick(seconds, player, jingling.asked);
     if (jingling.last) jingling.last.since += seconds;
     if (!does) return;
     const at = { x: player.x, y: player.y + 0.5, z: player.z };
@@ -1679,7 +1681,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const share = last ? last.since / JINGLE.spreads : 1;
       thing.carried = at && { ...at, tips: own.tips, ...(last && share < 1 && { spreads: { x: last.x, y: last.y, z: last.z, reach: last.reach, share } }) };
     },
-    jingled() { const heard = jingling?.heard ?? []; if (jingling) jingling.heard = []; return heard; },
+    jingled(asked) {
+      if (!jingling) return [];
+      const { heard } = jingling;
+      [jingling.heard, jingling.asked] = [[], asked];
+      return heard;
+    },
     get isBlown() { return heist.leaving?.isBlown === true; },
     get scramble() { return heist.clock.state === 'running' && !heist.changing ? scramble.left : undefined; },
     get tolls() { return heist.tolls; },

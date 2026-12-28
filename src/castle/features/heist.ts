@@ -115,7 +115,7 @@ export const heist = feature({
           spread.material.opacity = 0.75 * (1 - spreads.share);
           // Nothing the castle has moves of itself.
           spread.updateMatrix();
-          spread.updateMatrixWorld(true);
+          spread.matrixWorld.multiplyMatrices(object.matrixWorld, spread.matrix);
         }
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);

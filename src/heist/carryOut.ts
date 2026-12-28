@@ -25,7 +25,8 @@ export function withCarriedOut(plan: Plan, guide: Guide, at: number | undefined,
   if (!last?.item || at === undefined) return plan;
   const who = last.who === plan.friend ? springerOf(plan) : last.who;
   const way = (plan.waysOut ?? []).filter((one) => one.who === who).at(-1);
-  const whole = way && routeTo(graph, at, [way.route.path.at(-1)!]);
+  // Behind a table one stands in a place that no way leads from: then from where their own way in came to.
+  const whole = way && (routeTo(graph, at, [way.route.path.at(-1)!]) ?? routeTo(graph, last.route.path.at(-1)!, [way.route.path.at(-1)!]));
   if (!whole) return plan;
   const kindOf = new Map(storeys.plan.rooms.map(({ id, kind }) => [id, kind]));
   const floorOf = new Map(storeys.plan.rooms.map(({ id, floor }) => [id, floor]));

@@ -147,7 +147,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         stopsOf(plan, clock.took).forEach(({ beat, target, took }) => {
           const item = document.createElement('li');
           const place = names()?.get(beat.where.room);
-          const where = place ? called(place) : beat.where.room;
+          // What was carried out is told by that, and not by where it was carried to.
+          const where = beat.kind === 'out' ? beat.words.replace(/\.$/, '') : place ? called(place) : beat.where.room;
           item.textContent = `${where[0].toUpperCase()}${where.slice(1)}: ${took === undefined ? '—' : time(took)} of ${time(target)}`;
           list.append(item);
         });

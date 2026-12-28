@@ -21,17 +21,19 @@ export const JINGLE = {
   /** How far it swings, in radians, and how soon it hangs still again. */
   swings: { tinkles: 0.16, rings: 0.5 }, settles: 1.6,
   /** Seconds in which each is seen to spread as far as it is heard, for whoever has the sound off. */
-  spreads: 0.8,
+  spreads: 1.2,
 } as const;
 
 export interface Jingling {
-  /** A moment with it: what it does now, if anything. */
-  tick(seconds: number, player: Pick<Player, 'x' | 'z' | 'vx' | 'vz' | 'standing' | 'crouching'>): Jingles | undefined;
+  /** A moment with it: what it does now, if anything. `asked` is which way the player would go, by the stick, in radians: a turn
+   * is theirs, and none that the walk makes of itself round a corner or an open door. */
+  tick(seconds: number, player: Pick<Player, 'x' | 'z' | 'vx' | 'vz' | 'standing' | 'crouching'>, asked?: number): Jingles | undefined;
   /** How far it leans just now, in radians. */
   readonly tips: number;
 }
 
 export function createJingling(): Jingling {
+  /** `since` is since it last rang: a tinkle holds back none. */
   let [walked, since, heldFor, swung, time] = [JINGLE.tinkles.every - JINGLE.first, 9, 0, 0, 0];
   let heading: number | undefined;
   let wasStanding = true;
@@ -39,7 +41,7 @@ export function createJingling(): Jingling {
   let [from, isGoing] = [undefined as { x: number; z: number; time: number } | undefined, true];
   return {
     get tips() { return swung * Math.sin(time * 11); },
-    tick(seconds, { x, z, vx, vz, standing, crouching }) {
+    tick(seconds, { x, z, vx, vz, standing, crouching }, asked) {
       time += seconds;
       since += seconds;
       swung *= Math.exp(-JINGLE.settles * seconds);
@@ -53,14 +55,13 @@ export function createJingling(): Jingling {
       wasStanding = standing;
       let isTurned = false;
       heldFor += seconds;
-      if (crouching || speed < JINGLE.still) heading = undefined;
+      if (crouching || asked === undefined || speed < JINGLE.still) heading = undefined;
       else if (heading === undefined || heldFor >= JINGLE.within) {
-        const now = Math.atan2(vx, vz);
-        isTurned = heading !== undefined && Math.abs(Math.atan2(Math.sin(now - heading), Math.cos(now - heading))) > JINGLE.sharp;
-        [heading, heldFor] = [now, 0];
+        isTurned = heading !== undefined && Math.abs(Math.atan2(Math.sin(asked - heading), Math.cos(asked - heading))) > JINGLE.sharp;
+        [heading, heldFor] = [asked, 0];
       }
       const does = (what: Jingles): Jingles => {
-        [since, walked, swung] = [0, 0, JINGLE.swings[what]];
+        [since, walked, swung] = [what === 'rings' ? 0 : since, 0, JINGLE.swings[what]];
         return what;
       };
       // Set down on their feet by the scene before: nothing that they did.
