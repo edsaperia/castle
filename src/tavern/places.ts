@@ -17,5 +17,5 @@ export const MOON_GOES = places.moonGoes as unknown as Place;
 export const BACK_WALL = places.back;
 /** The plan's sheet: its middle on the table, and degrees it is turned. */
 export const PLAN = places.plan;
-/** Where three of them sit, and how high their seats are. The bat hangs from the beam. */
+/** Where three of them sit, and how high their seats are. The bat has a chair of his own (`crewAtTable.ts`); `seats.bat` is where he once hung from the beam. */
 export const SEATS = places.seats;

@@ -31,7 +31,7 @@ The mouse, the bat and the dachshund have bigger heads for their size than the f
 
 ## An animal from a model file
 
-All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB), `bat.glb` (556 KB) and `dachshund.glb` (477 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 5,700 to 8,100 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.53 m to his hood and 1.67 m, hangs from a ceiling by his feet, his knees drawn up as he waits there.
+All four are in `src/crew/storybook/`: `fox.glb` (540 KB), `mouse.glb` (526 KB), `bat.glb` (559 KB) and `dachshund.glb` (477 KB), made by the scripts in [art/storybook](../art/storybook/README.md). Each is one skinned mesh of 5,700 to 8,100 triangles on 30 to 45 bones of its own, with 45 to 54 clips of its own, 41 of them under the same names, and nine shapes of the face. The fox stands 1.70 m to the top of its head and 1.88 m to its ears, as the plain fox did, so that its paws reach what the game asks: a wall 0.25 m before it, a ceiling 1.85 m up and a rope from 1.65 m up. The mouse, 1.23 m and 1.37 m, reaches them all the same: on a wall it clings 0.45 m higher than its own feet would have it, and under a ceiling and on a rope the whole of it is where they are. The bat, 1.53 m to his hood and 1.67 m, hangs from a ceiling by his feet, his knees drawn up as he waits there.
 
 | File in `src/crew/storybook/` | What it is |
 |---|---|
@@ -99,6 +99,7 @@ Played with `doing.play`. One that does not go round stays at its end for as lon
 | `fly laden`, `glide laden` | bat | 0.72, 3.2, going round | As `fly` and `glide`, with something in its feet, straight under it. `doing.banks` works on `glide laden`. |
 | `let go` | bat | 0.7 | From `glide laden` to `glide`: a look down, the feet open, and it bobs up without the weight. |
 | `bow` | bat | 1.8 | A low one, a wing swept out, with one eye up to see how it was taken. |
+| `astride` | bat | 14, going round | On the chair at the tavern's table, turned back to front. The tavern alone plays it. |
 | `at a lock` | mouse | 3, going round | Up on the door by its feet, both paws at the lock, an ear to the wood. |
 | `it gives` | mouse | 1.4 | From there: a jump down, and a look round to see who else heard. |
 | `push`, `pull` | dachshund | 0.16, 0.18, going round | Its chest to a crate, and its teeth in the top edge of one. Each time through is half a metre, so two make a square of a metre at 3.1 and 2.8 m/s. |
