@@ -11,7 +11,7 @@ import { everyLineWrong, justSoWords } from './wentWrong';
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 /** Of a friend sprung from a cell, and of one whom a guard has led off to it. Fox tells it, and says "me" of Fox. */
-export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'I am with you again.' : `${NAMES[who]} is with us.`);
+export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'Fox is with us again.' : `${NAMES[who]} is with us.`);
 export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : NAMES[who]}.`;
 
 /** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */

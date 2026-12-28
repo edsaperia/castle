@@ -35,9 +35,10 @@ export function checkCameraWalksOf(seeds: readonly number[]) {
       console.log(`camera walk, castle ${seed}: ${JSON.stringify({ walks: own.length, ...figuresOf(own) })}`);
     });
 
-    it('never looks more than 25° down with a wall close behind while the player looks level', () => {
+    it('never looks more than 25° down with a wall close behind while the player looks level, or 32° down a stair', () => {
       expect(own.length).toBe(Math.min(WAYS, castle.plan.beats.length));
       expect(figuresOf(own).steepest).toBeLessThanOrEqual(25.01);
+      expect(figuresOf(own).steepestDownhill).toBeLessThanOrEqual(32.01);
     });
   });
 

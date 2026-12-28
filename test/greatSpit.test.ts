@@ -11,7 +11,9 @@ import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { carriesUnder, COVER } from '../src/machines/cover';
 import { createMachineEars } from '../src/machines/ears';
-import { createLevers, LEVER_REACH } from '../src/machines/levers';
+import { PAWS_UP, throwingLever } from '../src/heist/leverScene';
+import { createLevers, knobOf, LEVER_REACH } from '../src/machines/levers';
+import { NOTHING_ASKED } from '../src/minigames/frame';
 import { machineRefusals, type Part } from '../src/machines/machine';
 import { outOfOrder, startMachine } from '../src/machines/run';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -67,7 +69,8 @@ describe('the great spit, going', () => {
     const run = startMachine(machine);
     run.fail('flue', 'shut');
     run.tick(8);
-    expect([going(run), run.movedOf('lever')]).toEqual([['kitchen fire'], 0]);
+    // The lever stays over, as it was left.
+    expect([going(run), run.movedOf('lever')]).toEqual([['kitchen fire'], 1]);
     run.mend('flue');
     run.tick(8);
     expect([going(run).length, run.movedOf('lever')]).toEqual([machine.parts.length, 1]);
@@ -160,32 +163,91 @@ describe('the lever of the great spit, in a heist', () => {
     const [run, levers] = [startMachine(machine), createLevers()];
     // It had been going a while, with the waiter on its way down.
     run.tick(15);
-    expect(levers.come([run], away)).toBeUndefined();
+    expect(levers.come([run], away, true)).toBeUndefined();
     run.tick(8);
     expect([run.faultOf('flue'), going(run), run.movedOf('dumb waiter'), run.movedOf('waiter in the hall')]).toEqual(['shut', ['kitchen fire'], 0, 0]);
-    expect(levers.come([run], by)).toBe(run);
-    expect(levers.come([run], by)).toBeUndefined();
+    const found = levers.come([run], by, true)!;
+    expect([found.run, found.lever.id, run.faultOf('flue'), run.movedOf('lever')]).toEqual([run, 'lever', 'shut', 0]);
+    found.throws();
+    expect([levers.come([run], by, true), run.movedOf('lever')]).toEqual([undefined, 1]);
     run.tick(14);
     expect([run.faultOf('flue'), run.movedOf('waiter in the hall')]).toEqual([undefined, 1]);
   });
 
   it('is not thrown from the floor above, is shut again for another go, and open where there is no heist', () => {
     const [run, levers] = [startMachine(machine), createLevers()];
-    levers.come([run], away);
-    expect(levers.come([run], { ...by, y: 2 })).toBeUndefined();
-    levers.come([run], by);
+    levers.come([run], away, true);
+    expect(levers.come([run], { ...by, y: 2 }, true)).toBeUndefined();
+    levers.come([run], by, true)!.throws();
     levers.reset();
-    levers.come([run], away);
-    expect(run.faultOf('flue')).toBe('shut');
+    levers.come([run], away, true);
+    expect([run.faultOf('flue'), run.movedOf('lever')]).toEqual(['shut', 0]);
     levers.open();
     expect(run.faultOf('flue')).toBeUndefined();
+  });
+
+  it('is not thrown by somebody who only goes past it, but by whoever goes right up to it', () => {
+    const [run, levers] = [startMachine(machine), createLevers()];
+    expect(levers.come([run], by, false)).toBeUndefined();
+    expect(levers.come([run], { ...by, z: lever.z + metres(0.8) }, false)?.run).toBe(run);
   });
 
   it('leaves a fault of another kind as it is, and a machine without a lever alone', () => {
     const broken = startMachine({ ...machine, parts: machine.parts.map((one) => (one.id === 'flue' ? { ...one, fault: 'broken' as const } : one)) });
     const bare = startMachine({ ...machine, parts: machine.parts.filter(({ kind }) => kind !== 'lever') });
     const levers = createLevers();
-    expect([levers.come([broken, bare], by), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
+    expect([levers.come([broken, bare], by, true), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
+  });
+});
+
+describe('throwing it', () => {
+  const lever = named(machine.parts, 'lever');
+  const start = { x: lever.at.x + Math.sin(lever.yaw) * metres(1.2), y: 0, z: lever.at.z + Math.cos(lever.yaw) * metres(1.2) };
+  const begin = () => {
+    const [run, levers] = [startMachine(machine), createLevers()];
+    const found = levers.come([run], start, true)!;
+    return { run, found, playing: throwingLever(found, {}, start) };
+  };
+  /** Goes on until `until`, with the machine going too, as on the page. */
+  function goOn({ run, playing }: ReturnType<typeof begin>, until: () => boolean, each = () => {}): number {
+    let time = 0;
+    for (; !until() && time < 15; time += 1 / 60) { playing.tick(1 / 60, NOTHING_ASKED); run.tick(1 / 60); each(); }
+    return time;
+  }
+
+  it('has them hang by their paws from the knob, off the floor, until it goes over with them', () => {
+    const own = begin();
+    const { run, playing } = own;
+    expect(playing.body).toMatchObject({ x: start.x, y: 0, z: start.z });
+    let hung = 0;
+    goOn(own, () => run.faultOf('flue') === undefined, () => {
+      if (!playing.body.doing.play?.startsWith('rope')) return;
+      hung++;
+      const [{ x, y, z }, knob] = [playing.body, knobOf(lever, run.movedOf('lever'))];
+      expect(Math.hypot(x - knob.x, y + PAWS_UP - knob.y, z - knob.z)).toBeLessThan(metres(0.12));
+    });
+    // About a second and a half of it.
+    expect(hung).toBeGreaterThan(80);
+    expect(run.movedOf('lever')).toBe(1);
+    // The lowest of any of the crew on a rope is 0.86 m over their place: they never come down through the floor.
+    expect(knobOf(lever, 1).y - PAWS_UP + metres(0.86)).toBeGreaterThan(0);
+  });
+
+  it('is over once the last wheel goes, with them on the floor before the hearth, in under six seconds', () => {
+    const own = begin();
+    const took = goOn(own, () => own.playing.result !== undefined);
+    expect([took < 6, own.run.machine.parts.every(({ id }) => own.run.stateOf(id) === 'going')]).toEqual([true, true]);
+    const { x, y, z } = own.playing.ends;
+    expect([y, Math.hypot(x - lever.at.x, z - lever.at.z) > metres(0.8)]).toEqual([0, true]);
+  });
+
+  it('is thrown all the same if it is broken off, but only once', () => {
+    const { run, playing } = begin();
+    playing.dispose();
+    expect(run.faultOf('flue')).toBeUndefined();
+    run.fail('flue', 'broken');
+    playing.dispose();
+    expect(run.faultOf('flue')).toBe('broken');
   });
 });
 

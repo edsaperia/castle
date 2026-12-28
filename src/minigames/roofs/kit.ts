@@ -49,6 +49,8 @@ export interface Kit {
   readonly canGoAcross: boolean;
   /** Begins to aim at one, or leaves it. */
   goAcross(): void;
+  /** Has him stand somewhere and string this one, and no other: turned this way to begin with, he finds the line of it. */
+  strings(at: Vec, yaw: number, rope: Strung): void;
   /** The rope across as he aims, throws and pulls it: how far the hook has got, from 0 to 1, and how tight it is. */
   readonly across: { readonly rope: Strung; readonly thrown: number; readonly tight: number } | undefined;
   /** Set down again where he began. */
@@ -87,6 +89,8 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
   let seen: { from: Vec; yaw: number } | undefined;
   let turn = 0;
   let strung: Strung | undefined;
+  let given: Strung | undefined;
+  let isWound = false;
   let tight = 0;
   let hold: Vec | undefined;
   let looked = -9;
@@ -456,6 +460,11 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
 
   // --- one pulled tight across a drop, for somebody else
   function acrossAt(look: number): Strung | undefined {
+    if (given) {
+      const [{ at: a }, { at: b }] = given.ends;
+      const far = length(sub(a, at)) > length(sub(b, at)) ? a : b;
+      return Math.abs(turnBy(look, yawOf(sub(far, at)))) < KIT.across.finds ? given : undefined;
+    }
     const near = edge(look);
     // One from there is enough.
     if (!near || ropes.all.some((rope) => lieOf(rope) !== 'hangs' && rope.ends.some(({ at: end }) => length(sub(end, near.anchor)) < KIT.across.apart))) return undefined;
@@ -469,14 +478,17 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     const look = yaw + KIT.across.looks[turn];
     if (acrossAt(look)) seen = { from: at, yaw: look };
   }
-  function aims(seconds: number, asked: KitAsked, isLetGo: boolean) {
+  function aims(seconds: number, asked: KitAsked, isNew: boolean, isLetGo: boolean) {
     v = vec(0, 0, 0);
     yaw -= asked.right * KIT.across.turns * seconds;
     if (time - looked > KIT.hook.looks * 0.6) {
       looked = time;
       strung = acrossAt(yaw);
     }
-    if (!isLetGo) return;
+    // What he held on to as he came is not the rope.
+    if (isNew) isWound = true;
+    if (!isLetGo || !isWound) return;
+    isWound = false;
     strung = acrossAt(yaw);
     if (!strung) return tell('falls short');
     tell('throws across');
@@ -487,7 +499,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     if (isLetGo && tight >= across.tight) {
       ropes.leave(strung!);
       tell(lieOf(strung!) === 'level' ? 'is tight, level' : 'is tight, sloping');
-      [strung, seen] = [undefined, undefined];
+      [strung, seen, given] = [undefined, undefined, undefined];
       return now('runs');
     }
     tight = Math.max(0, tight + (isHeld ? across.pulls : -across.eases) * seconds);
@@ -570,7 +582,15 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     get lean() { return lean; }, get slope() { return slope; }, get canGoDown() { return doing === 'runs' && (ropeAt(ropes, at, 'top', KIT.down.near, STEP_HEIGHT) !== undefined || edge() !== undefined); }, get row() { return row; }, get best() { return best; }, happenings,
     get canGoAcross() { return doing === 'runs' && seen !== undefined && length(sub(seen.from, at)) < KIT.across.moved; },
     get across() { return strung && (doing === 'aims across' || doing === 'throws across' || doing === 'pulls tight') ? { rope: strung, thrown: doing === 'aims across' ? 0 : doing === 'throws across' ? Math.min(1, (time - since) / KIT.across.flies) : 1, tight: doing === 'pulls tight' ? tight : 0 } : undefined; },
+    strings(place, look, own) {
+      [at, v, yaw, given, strung, looked] = [vec(place.x, place.y, place.z), vec(0, 0, 0), look, own, undefined, -9];
+      [rope, on, out, over, hold, lean, slope] = [undefined, undefined, undefined, undefined, undefined, 0, 0];
+      isWound = false;
+      tell('aims across');
+      now('aims across');
+    },
     goAcross() {
+      if (given) return;
       if (doing === 'aims across' || doing === 'pulls tight') {
         strung = undefined;
         return now('runs');
@@ -579,6 +599,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
       yaw = seen!.yaw;
       v = vec(0, 0, 0);
       looked = -9;
+      isWound = false;
       tell('aims across');
       now('aims across');
     },
@@ -586,6 +607,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
       at = vec(start.x, start.y, start.z);
       v = vec(0, 0, 0);
       yaw = start.yaw;
+      given = undefined;
       [rope, on, out, over, hold, strung, seen, lean, slope] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, 0, 0];
       now('runs');
     },
@@ -622,7 +644,7 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
       else if (doing === 'climbs') climbs(seconds, asked);
       else if (doing === 'swings') swings(seconds, wish, asked);
       else if (doing === 'down the rope') goesDown(seconds, asked.isHeld);
-      else if (doing === 'aims across') aims(seconds, asked, isLetGo);
+      else if (doing === 'aims across') aims(seconds, asked, isNew, isLetGo);
       else if (doing === 'throws across') {
         if (time - since >= KIT.across.flies) { tight = 0; tell('holds across'); now('pulls tight'); }
       } else if (doing === 'pulls tight') pulls(seconds, asked.isHeld, isLetGo);

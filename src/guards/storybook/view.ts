@@ -8,6 +8,7 @@ import type { Pose } from '../../crew/motion';
 import { createModelFigure } from '../../crew/storybook/modelFigure';
 import type { Model } from '../../crew/storybook/readModel';
 import { hangingBar } from '../../props/hangingBar';
+import { napkin } from '../../props/napkin';
 import type { HouseName } from '../../houses';
 import type { Surface } from '../../materials/surface';
 import { METRES_PER_UNIT, metres } from '../../scale';
@@ -68,6 +69,8 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   const [p, q, s, p1, q1] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Quaternion()];
   const one = new THREE.Vector3(1, 1, 1);
   let out = 0;
+  /** Round his neck, on the bone of his chest: made the first time he has one. */
+  let bib: THREE.Mesh | undefined;
 
   /** Where a bone is from his feet, as his pose has it. */
   function placeOf(bone: THREE.Object3D, into: THREE.Matrix4) {
@@ -120,6 +123,12 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
       else bones.keys.scale.setScalar(1);
       if (!body.hasLantern) bones.lantern.scale.setScalar(GONE);
+      if (body.hasNapkin && !bib) {
+        bib = new THREE.Mesh(napkin(), material);
+        bib.position.fromArray(rest.neck);
+        bones.chest.add(bib);
+      }
+      if (bib) bib.visible = body.hasNapkin === true;
       // Out of a pocket.
       out = Math.max(0, Math.min(1, out + (acting.showsTreat ? seconds : -seconds) / COMES_OUT));
       bones.treat.scale.setScalar(Math.max(GONE, out * (2 - out)));
@@ -134,6 +143,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
     at: (bone, into) => bones[bone].getWorldPosition(into),
     dispose() {
       figure.dispose();
+      bib?.geometry.dispose();
       material.dispose();
     },
   };

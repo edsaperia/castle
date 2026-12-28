@@ -38,6 +38,8 @@ export interface Part {
   readonly to?: Vec;
   /** For a kind that comes in several: which. For `works`, what the castle has: *drawbridge*. */
   readonly what?: string;
+  /** For a clock's train, which of Mouse's clockworks it is (`src/minigames/cogs/works.ts`). */
+  readonly works?: { readonly round: 1 | 2 | 3 | 4 | 5; readonly seed: number };
   /** What it gives, where that is not what its kind gives: a drum that a weight pulls round gives turning. */
   readonly gives?: Flow;
   /** How far what it moves goes, in grid units: a weight down, a rope up. */

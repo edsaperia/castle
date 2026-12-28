@@ -28,6 +28,10 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 - **How many castles:** of heists 100 to 121, 9 of 22 have one. More would have one if a ledge could go round a corner of the wall: 13 of 20 by the shapes alone, against 9.
 - **Beams** over tall halls are found too (`beamsOver`), but none is built: in the 11 castles tried, none stands where Fox is going.
 
+## Bat's rope for Fox
+
+Where Bat can string a rope from window to window that saves Fox much of a walk, Fox's way goes by it: a passage called *our rope*, that is there only because of Bat's scene before it ([ROPES.md](ROPES.md), *In a heist*).
+
 ## From the ask to the words
 
 1. **The ask** (`CriticalWay.kinds`, `src/recipe/criticalRoute.ts`): the kinds a way is to have besides walking, in order. They are only a wish. `notTheirs` (`src/heist/ways.ts`) says if one is asked of somebody who does not do it (`KINDS_OF`).

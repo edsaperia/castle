@@ -17,7 +17,9 @@ import type { MachineRun } from '../machines/run';
 import type { Level } from '../player/level';
 import { SPIT } from '../spitMeasures';
 import { NAMES } from './crewNames';
-import { dinnerDoes } from './dinnerWords';
+import type { Clock } from './clock';
+import { dinnerDoes, ridesDoes } from './dinnerWords';
+import { WAITER_PAR } from './waiterScene';
 import { called, type NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
 
@@ -67,6 +69,15 @@ export function fedWatch(watch: Watch, hatch: Hatch): Watch {
 export const isDinnerUp = (runs: readonly MachineRun[]): boolean =>
   runs.some((run) => run.machine.parts.some(({ id, what }) => what === 'hall waiter' && run.stateOf(id) === 'going'));
 
+/** Seconds into the beat after the kitchen's for which its lever is still told of: what was to be had there may be taken before they have looked round. */
+const STILL_TOLD = 8;
+/** The beat in the kitchen that whoever is played is at, or has only just done. */
+export function cooksNow({ beats }: Pick<Plan, 'beats'>, { state, beat, elapsed }: Pick<Clock, 'state' | 'beat' | 'elapsed'>): Beat | undefined {
+  if (state !== 'running') return undefined;
+  const [last, now] = [beats[beat - 1], beats[beat]];
+  return now?.dinner ? now : last?.dinner && last.who === now?.who && elapsed < STILL_TOLD ? last : undefined;
+}
+
 /** The easiest of the scenes past a guard: he is the first that anybody meets. */
 const ROUND: Round = 1;
 
@@ -91,9 +102,11 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
     const { x, y, z } = hatch.part.at;
     const place = names.get(hall);
     const cook = plan.beats[by];
-    const words = dinnerDoes(cook.who, beat.who);
+    // Mouse is small enough to go up with it; and not for herself, who would be there already.
+    const rides = cook.who === 'mouse' && beat.who !== 'mouse';
+    const words = rides ? ridesDoes(beat.who) : dinnerDoes(cook.who, beat.who);
     return { ...plan, beats: plan.beats.map((one, k): Beat => {
-      if (k === by) return { ...one, dinner: { for: beat.who }, ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
+      if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
       if (k !== i) return one;
       return {
         ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
