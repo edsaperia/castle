@@ -8,6 +8,7 @@ import { ENDS, FALLING, FLYING, GRACE, HELP, MEASURES, SLOWS } from './measures'
 import { STEPS, type Drop, type GuardPost, type Vec } from './lay';
 import { landingOf, onOval } from './space';
 import type { Thing } from './things';
+import { clamp } from '../../sums';
 
 /** `caught` and `knocked` are hits; `beside` a friend it still counts; `missed` it does not; `done without` is after too many. `looks up` is a guard's. */
 export type DropKind = 'lets go' | 'nothing to drop' | 'caught' | 'beside' | 'knocked' | 'missed' | 'looks up' | 'next' | 'done without' | 'draught';
@@ -60,7 +61,6 @@ export interface DropRun {
   tick(seconds: number, asked: Asked): void;
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** So much of a time round for each thing, and a moment to begin with. */

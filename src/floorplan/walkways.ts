@@ -36,10 +36,11 @@ const STAIRS: readonly RoomKind[] = ['stairTower', 'straightStair', 'stairwell']
 interface Step { cell: string; i: number; side: Side }
 type Link = readonly [string, string];
 
-export function addWalkways(plan: FloorPlan): FloorPlan {
+/** With `overlooks`, the places that are to look down into another, whatever else there is to be: each has a gallery with a door from it. */
+export function addWalkways(plan: FloorPlan, overlooks: readonly { from: string; over: string }[] = []): FloorPlan {
   const { walkways, cloisters } = plan.recipe;
-  if (walkways === 'none' && cloisters === 0) return plan;
-  return new Planner(plan).add();
+  if (walkways === 'none' && cloisters === 0 && overlooks.length === 0) return plan;
+  return new Planner(plan).add(overlooks);
 }
 
 /** A stretch of a walkway's deck: along which of its sides, from where to where, and how high at each end over the plan's ground. */
@@ -132,9 +133,13 @@ class Planner {
     for (const room of this.rooms) for (let i = 0; i < room.floorsHigh; i++) for (const cell of room.cells) this.at.set(`${room.floor + i} ${cell}`, room);
   }
 
-  add(): FloorPlan {
+  add(overlooks: readonly { from: string; over: string }[]): FloorPlan {
     const { walkways, cloisters } = this.plan.recipe;
     const most = MOST[walkways];
+    for (const { from, over } of overlooks) {
+      const [room, hall] = [from, over].map((id) => this.rooms.find(({ place }) => place === id));
+      if (room && hall && hall.floorsHigh > 1 && room.floor === hall.floor + 1) this.lineHall(hall, room);
+    }
     this.layCloisters(cloisters);
     this.climbCourts(most.outsideStair);
     this.lineHalls(most.gallery);
@@ -338,11 +343,13 @@ class Planner {
     let left = most;
     for (const hall of halls) {
       if (left <= 0) break;
+      if (this.walkways.some(({ over }) => over === hall.id)) continue;
       left -= this.lineHall(hall);
     }
   }
 
-  private lineHall(hall: Room): number {
+  /** A gallery in a hall, with a door into a room if it is for that one. */
+  private lineHall(hall: Room, only?: Room): number {
     const floor = hall.floor + 1;
     const own = new Set(hall.cells);
     const rings = this.ringsOf(hall.cells).sort((a, b) => b.length - a.length);
@@ -352,7 +359,7 @@ class Planner {
     const make = (steps: readonly Step[], doors: Opening[], isRing: boolean): Walkway =>
       ({ id: '', kind: 'gallery', over: hall.id, floor, sides: steps.map(({ cell, side: { from, to } }) => ({ cell, edge: [from, to] })), isRing, footFirst: true, doors });
     const tryStretch = (steps: readonly Step[], isRing: boolean): number => {
-      const able = this.shuffled(steps.filter((step) => this.canHaveDoor(floor, step)));
+      const able = this.shuffled(steps.filter((step) => this.canHaveDoor(floor, step) && (!only || this.in(floor, step.side.beyond) === only)));
       // First from what the topology knows, and then on to a room of the castle's own that is then reached this way.
       const isOwn = (step: Step) => { const { place, connection } = this.in(floor, step.side.beyond) as Room; return place === null && connection === null; };
       able.sort((a, b) => Number(isOwn(a)) - Number(isOwn(b)));
@@ -371,7 +378,7 @@ class Planner {
       }
       return 0;
     };
-    if (isRound && (hall.cells.length > 12 || this.rng() < 0.6)) {
+    if (isRound && !only && (hall.cells.length > 12 || this.rng() < 0.6)) {
       const put = tryStretch(ring, true);
       if (put) return put;
     }
@@ -389,7 +396,7 @@ class Planner {
       });
     // In a hall two cells wide it keeps to one side, and leaves half of the hall open.
     const straightFirst = this.shuffled(stretches).sort((a, b) => b.length - a.length);
-    for (const steps of straightFirst.slice(0, 12)) {
+    for (const steps of only ? straightFirst : straightFirst.slice(0, 12)) {
       const put = tryStretch(steps, false);
       if (put) return put;
     }

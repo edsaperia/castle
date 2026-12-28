@@ -1,7 +1,7 @@
 // The scene past the guards as the page plays it: the player's own walk and the camera behind them, with the guards on
 // their rounds, their light on the floor, and words.
 import { hastenTo, untilItStrikes } from '../../machines/clock';
-import { isCovered, underBells } from '../../machines/cover';
+import { carriesUnder, underMachines } from '../../machines/cover';
 import { machinesInPlay } from '../../machines/live';
 import type { OpenCastle } from '../../castle/createCastle';
 import { underfootIn } from '../../castle/underfoot';
@@ -80,7 +80,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
   const { level } = castle;
   const machines = machinesInPlay(castle.dressed);
   const clock = machines.find(({ machine }) => machine.name === 'clock');
-  const isStriking = () => isCovered(machines);
+  // With no place given, only what is heard all over the castle: its bells.
+  const isStriking = () => carriesUnder(machines) < 1;
   // Once in a castle, its clock strikes a quarter while they are at it: a few seconds in which nobody hears them.
   if (clock && !hastened.has(clock)) {
     hastened.add(clock);
@@ -119,7 +120,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
 
   /** Something in the castle goes over with a crash: `heist-noise` on the window, its detail where it is and how far it carries, in grid units (#163). */
   const hearNoise = (event: Event) => {
-    const { at, carries } = underBells(castle.dressed, (event as CustomEvent<{ at: { x: number; y: number; z: number }; carries: number }>).detail);
+    const { at, carries } = underMachines(castle.dressed, (event as CustomEvent<{ at: { x: number; y: number; z: number }; carries: number }>).detail);
     run.noise(at, carries);
   };
   globalThis.addEventListener?.('heist-noise', hearNoise);
