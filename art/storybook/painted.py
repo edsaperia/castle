@@ -13,6 +13,11 @@ from faces import Head
 INK, HOLLOW = '#150d10', '#120b0e'
 
 
+def blend(a, b, t):
+    """Between two colours, as a colour in words, which a face can be sorted by."""
+    return '#' + ''.join(f'{round(min(1, max(0, v)) * 255):02x}' for v in mix(a, b, t))
+
+
 class Skull(Head):
     """A head that things can be laid on, from before it."""
 
@@ -79,7 +84,7 @@ class Eye:
     """One eye of flat pieces. at: its middle as seen from before (across, up), in the head's own measure; size: its half width and height;
     aside: how far it looks to its side, and so how it lies on the skull."""
 
-    def __init__(self, h, side, at, size, aside=.35, up=.0, bulge=.15, roll=0.):
+    def __init__(self, h, side, at, size, aside=.35, up=.0, bulge=.15, roll=0., ball=.34):
         self.h, self.side, self.k = h, side, h.k
         self.n = unit(A(side * aside, -1, up))
         self.out = unit(np.cross(A(0, 0, 1), self.n) * -side)
@@ -101,6 +106,9 @@ class Eye:
         D = np.array([d for *_, d in found])
         self.fit = np.linalg.lstsq(A_, D, rcond=None)[0]
         self.fit[3:] *= 1 - bulge
+        # A ball and not a plate: it stands out in its middle, and is back at the skin at its rim, so that the light goes round it.
+        out = ball * min(size) * self.k
+        self.fit += A(out, 0, 0, -out, 0, -out)
         # And far enough out that hardly any of the skin comes through it.
         self.clear = float(np.clip(np.percentile(D - A_ @ self.fit, 92), 0, .02 * self.k))
 
@@ -142,11 +150,15 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), l
         shut = pick('up') <= pick('low') + 4 or lo_ > 0
         cut = (lambda u: foot(u)) if shut else (lambda u: np.maximum(np.minimum(up + tilt * u, top(u)), foot(u)))
         lo, hi = foot(U), cut(U)
-        # The dark of the socket, the white, and the lid's skin above it.
-        big = U * 1.07
-        e.piece(big, np.minimum(lo, 0 if lo_ <= 0 else lo) - .11 * (.35 + .65 * round_(U)), np.maximum(top(U), hi) + .045, .0030, crease, 4)
-        e.piece(U, lo, hi, .0050, white, 4)
-        e.piece(U, hi, np.maximum(top(U), hi), .0072, lid, 2, FUR)
+        # Below it only a warm shadow, and no line. The white goes to a warm grey towards its corners, and is in the shade of the lid.
+        soft, shade_ = blend(lid, INK, .20), '#8d7468'
+        e.piece(U * 1.05, np.minimum(lo, 0 if lo_ <= 0 else lo) - .075 * round_(U), np.maximum(top(U), hi) + .03, .0018, soft, 4)
+        mid = (U[:-1] + U[1:]) / 2
+        corner = np.clip((np.abs(mid) - .45) / .55, 0, 1) ** 1.6 * .42
+        # Enough rows that it bends as what lies on it does, or its flat faces come through the iris.
+        under = (0, .02, .05, .12, .26, .50)
+        e.piece(U, lo, hi, .0032, lambda r, c: blend(white, shade_, max(corner[c], under[r])), 7)
+        e.piece(U, hi, np.maximum(top(U), hi), .0072, lid, 3, FUR)
         # The iris goes to its corner, up under the lid, and is cut off by both.
         lx, lz = f['look']
         cx = float(np.clip(lx * side, -.62, .62))
@@ -156,28 +168,32 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), l
         r = iris_r * f['iris'] * (.55 + .45 * min(1, f['iris']))
         # As far under the lid on both sides, however the lid slants, so that the two are of a size from straight before it.
         cy = max(line - r * peep / ratio, -low * max(-lo_, .3) + r * .5 / ratio) + lz
-        for rr, out, col, m in ((r * 1.13, .0064, INK, 13), (r, .0076, iris[1], 13), (r * .80, .0088, iris[0], 7), (pupil_r * f['iris'] * f['pupil'] / max(f['iris'], .1) ** .5, .0100, '#0e080a', 7)):
+        # Dark at its edge and under the lid, and lit from within below; and a deep pupil.
+        edge, light = blend(iris[1], INK, .55), blend(iris[0], '#ffb84a', .22)
+        glow = lambda r_, c: blend(iris[1], light, (1, .80, .50, .18, 0)[r_])
+        for rr, out, col, m, rows, low_ in ((r * 1.07, .0076, edge, 17, 6, 0), (r * .96, .0092, glow, 17, 6, 0), (pupil_r * f['iris'] * f['pupil'] / max(f['iris'], .1) ** .5, .0106, '#0b0607', 13, 3, 0)):
             t = np.linspace(math.pi, 0, m)
             x = np.clip(cx + rr * np.cos(t), -.97, .97)
-            y0, y1 = cy - (0 if col != iris[0] else .06) - rr / ratio * np.sin(t), cy + (0 if col != iris[0] else -.10) + rr / ratio * np.sin(t)
+            y0, y1 = cy - rr / ratio * np.sin(t), cy + rr / ratio * np.sin(t)
             a, b = foot(x), cut(x)
-            e.piece(x, np.clip(y0, a, b), np.clip(y1, a, b), out, col, 4)
-        for gx, gy, gr in ((-.34, .30, .24), (.34, -.42, .12)):        # what light there is in it, always on the one side
-            t = np.linspace(math.pi, 0, 5)
-            x = np.clip(cx + (gx * side * 1. ) * r + gr * r * np.cos(t), -.97, .97)
-            y = min(cy + gy * r / ratio, line - .16)
+            e.piece(x, np.clip(y0, a, b), np.clip(y1, a, b), out, col, rows)
+        # One large soft light, always on the one side, which goes only some of the way with the iris, as a light does on a ball that turns, and over against it one that is hardly there.
+        for gx, gy, gr, col, out in ((-.30, .26, .31, blend(iris[1], '#ffffff', .22), .0116), (-.30, .28, .23, '#fffdf6', .0124), (.36, -.44, .13, blend(light, '#ffffff', .22), .0116)):
+            t = np.linspace(math.pi, 0, 9)
+            x = np.clip(cx * .8 + gx * side * r + gr * r * np.cos(t), -.97, .97)
+            y = min(cy + gy * r / ratio, line - .20)
             a, b = foot(x), cut(x)
-            e.piece(x, np.clip(y - gr * r / ratio * np.sin(t), a, b), np.clip(y + gr * r / ratio * np.sin(t), a, b), .0112, '#fffdf4')
-        # The lid's edge: one dark line across, longer than the eye.
+            e.piece(x, np.clip(y - gr * r / ratio * np.sin(t), a, b), np.clip(y + gr * r / ratio * np.sin(t), a, b), out, col)
+        # The lid's edge: heavy in its middle, and nothing at its ends.
         V = np.linspace(-1.10, 1.10 + wing, 14)
         base = cut(np.clip(V, -1, 1)) + np.maximum(0, V - 1) * (.9 + tilt)
-        thick = lash * np.interp(V, (-1.1, -.8, .7, 1.1, 1.1 + wing), (.35, 1, 1, .9, .05))
-        e.piece(V, base - thick * .25, base + thick, .0124, INK)
+        thick = lash * np.interp(V, (-1.1, -.75, .1, .7, 1.05, 1.1 + wing), (.0, .45, 1, 1, .55, .0))
+        e.piece(V, base - thick * .25, base + thick, .0136, INK)
         for j in range(spikes):
             u = .62 + .22 * j
             b = float(cut(np.array(min(u, 1.))))
             x = np.array([u, u + .13, u + .26])
-            e.piece(x, np.array([b, b + .12, b + .27]), np.array([b + .12, b + .22, b + .29]), .0126, INK)
+            e.piece(x, np.array([b, b + .12, b + .27]), np.array([b + .12, b + .22, b + .29]), .0138, INK)
         # The brow: one stroke, thick by the nose, where it touches the lid.
         by, bt = pick('brow') / 40, (f['browtilt'] + (f.get('cock') or 0) * side) / 30
         B = np.linspace(*brow_long, 9)
@@ -186,7 +202,7 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.15, iris=('#b8691c', '#5a2b10'), l
         y = rest * .55 + .50 * high + brow_gap + by - bt * (B - .1) * 1.15 + f['browbend'] / 40 * (1 - B * B) + .10 * np.sin(t * math.pi)
         y = np.maximum(y, cut(np.clip(B, -1, 1)) + lash * .8)
         w = brow_t * np.interp(t, (0, .10, .35, .75, 1), (.30, .92, 1, .70, .06))
-        e.piece(B, y, y + w, .0140, brow, 2, CLOTH)
+        e.piece(B, y, y + w, .0150, brow, 2, CLOTH)
 
 
 def hollow(M, s, h, ring=8.2, col=HOLLOW, near=.93):

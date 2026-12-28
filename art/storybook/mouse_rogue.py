@@ -22,7 +22,7 @@ RESTS = {
     'sceptical': dict(up=14, low=-46, tilt=0, look=(.44, 0), browL=16, browR=-5, browtilt=1, cock=4, browbend=3, smile=.05, skew=-.5),
     'careful': dict(up=26, low=-46, tilt=-5, look=(.44, 0), browL=2, browR=2, browtilt=12, browbend=2, smile=.1, skew=.2),
 }
-REST = RESTS[os.environ.get('MOUSE_REST', 'intent')]
+REST = RESTS[os.environ.get('MOUSE_REST', 'sceptical')]
 SKIN = dict(fur='#a59a96', deep='#6b5a54', light='#a48a78', pale='#efe7dc', lid='#7d706c')
 ROWS = [(.175, .095, .080, .090), (.215, .120, .104, .110), (.27, .118, .105, .104), (.33, .104, .094, .092), (.385, .102, .088, .086), (.445, .088, .074, .074), (.50, .062, .055, .055)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .6, 'spine': .4}, {'spine': .7, 'chest': .3}, {'spine': .1, 'chest': .9}, {'chest': 1}, {'chest': .4, 'neck': .6}]
