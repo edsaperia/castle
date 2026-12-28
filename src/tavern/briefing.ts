@@ -5,6 +5,7 @@ import { CREW_NAMES, type CrewName } from '../heist/ask';
 import { CROWNED, NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { clockFace } from '../heist/countdown';
+import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
 import { LOOT } from '../heist/loot';
 import type { HeistPlay } from '../heist/play';
 import { worth } from '../heist/rounds';
@@ -12,7 +13,7 @@ import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
-import { totalTarget, type Plan } from '../heist/plan';
+import { totalTarget, type Beat, type Plan } from '../heist/plan';
 import type { Machine } from '../machines/machine';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Outcome } from './narration';
@@ -62,24 +63,34 @@ export const HER_OWN_DOOR = 'And Mouse has a door of her own. The rest of us wai
 /** Why the dungeon. Two strangers had walked for three minutes and more before they learnt it from a whisper through the bars. */
 export const lockedUp = (who: CrewName): Line => (who === 'fox' ? { words: 'And they have me in the dungeon. I come home too.' } : { words: `And they have ${NAMES[who]} in the dungeon. ${NAMES[who]} comes home too.` });
 
+/** The first thing that one of them does for another: "Bat takes a key, so that Mouse can open a door." Fox by name, as in how he gets in. */
+function forAnother(beats: readonly Beat[]): string | undefined {
+  const beat = beats.find(({ links }) => links?.length);
+  if (!beat) return undefined;
+  const [{ kind, for: forWho, words }] = beat.links!;
+  const does = kind === 'door' ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
+  return does ? `${NAMES[beat.who]} ${does(forWho)}.` : words;
+}
+
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
 export function whoDoesWhat(plan: Plan, names: ReadonlyMap<string, NamedRoom>): Line[] {
-  const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])];
+  const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
+  // Whoever is locked up does not come in, and is told of before the rest.
+  const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])].filter((who) => who !== friend);
   const crew = order.map((who): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by ?? 'by the gate';
-    // What they are there for; or where they go, if it is only to go there.
     const all = plan.beats.filter((beat) => beat.who === who);
-    const why = all.filter(({ item, friend }) => item || friend);
-    const stops = (why.length ? why : all).map(({ where, item, friend }) => {
+    if (!all.length) return { who, words: `${wayIn(who, by, true)}.` };
+    // What they are there for: what is to be had, or else what they do for another. A room without a reason is not named.
+    const stops = all.flatMap(({ where, item, friend }) => {
+      if (!item && !friend) return [];
       const place = names.get(where.room);
-      const room = place ? called(place) : 'a room';
-      return friend ? `${room}, for ${friend.who === 'fox' ? 'me' : NAMES[friend.who]}` : item ? `${room}, for the ${thingName(item.kind)}` : room;
+      return [`${place ? called(place) : 'a room'}, for ${friend ? (friend.who === 'fox' ? 'me' : NAMES[friend.who]) : `the ${thingName(item!.kind)}`}`];
     });
-    if (!stops.length) return { who, words: `${wayIn(who, by, true)}.` };
-    return { who, words: `${wayIn(who, by)}. ${capital(stops.join('; then '))}.` };
+    const why = stops.length ? `${capital(stops.join('; then '))}.` : forAnother(all);
+    return { who, words: `${wayIn(who, by)}.${why ? ` ${why}` : ''}` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
   return [...(friend ? [lockedUp(friend)] : []), ...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
 }
 

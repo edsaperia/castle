@@ -29,7 +29,7 @@ describe('the briefing', () => {
 
   it('then tells each of the crew their way in and their rooms, whoever is first first, and the time there is', () => {
     expect(whoDoesWhat(PLAN, NAMES)).toEqual([
-      { who: 'mouse', words: 'Mouse rides in at the gate, shut up in a chest. A guard room.' },
+      { who: 'mouse', words: 'Mouse rides in at the gate, shut up in a chest.' },
       { who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the crown room, for the crown.' },
       { who: 'bat', words: 'Bat flies in, high up, and waits. We may need him yet.' },
       { words: 'About three minutes for all of it. If the time runs out, the plan is blown.' },
@@ -42,6 +42,22 @@ describe('the briefing', () => {
     expect(lines[0]).toEqual({ words: 'And they have Mouse in the dungeon. Mouse comes home too.' });
     // Not the guard room, where there is nothing to be had.
     expect(lines[1]).toEqual({ who: 'fox', words: 'Fox goes over the wall. The library, for the book; then the dungeon, for Mouse.' });
+  });
+
+  it('gives whoever takes nothing the reason they go, and never a room without one', () => {
+    const link = (who: Beat['who'], kind: string, does: object) => ({ ...beat(who, 'b', 60), kind, links: [does] }) as unknown as Beat;
+    const told = (own: Beat) => whoDoesWhat({ ...PLAN, crew: [own.who], beats: [beat(own.who, 'a', 50), own] }, NAMES)[0].words;
+    expect(told(link('bat', 'walk', { kind: 'key', for: 'mouse', words: '' }))).toBe('Bat flies in, high up. Bat takes a key, so that Mouse can open a door.');
+    // Fox by one name in one line, and a door for him.
+    expect(told(link('fox', 'unbar', { kind: 'door', for: 'mouse', words: '' }))).toBe('Fox goes over the wall. Fox unbars a door, so that Mouse can come through.');
+    expect(told(link('mouse', 'pass', { kind: 'key', for: 'fox', words: '' }))).toBe('Mouse rides in at the gate, shut up in a chest. Mouse brings me the key.');
+  });
+
+  it('does not have whoever is locked up come in at the gate', () => {
+    const beats = [{ ...beat('fox', 'b', 60), friend: { who: 'mouse' } }, beat('mouse', 'a', 60, 'Book')] as Beat[];
+    expect(whoDoesWhat({ ...PLAN, crew: ['fox'], beats }, NAMES).map(({ words }) => words)).toEqual([
+      'And they have Mouse in the dungeon. Mouse comes home too.', 'Fox goes over the wall. A guard room, for Mouse.', 'About two minutes for all of it. If the time runs out, the plan is blown.',
+    ]);
   });
 
   it('tells of a clock where there is one', () => {
