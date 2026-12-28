@@ -784,7 +784,8 @@ const named: string[] = [];
 for (const [i, { room, floor, colour }] of way.slice(0, -1).entries()) {
   await intoRoom(room, floor, signed);
   await signed.waitForFunction((i: number) => (window as any).castleChecks.heist.guiding.at === i, i, { timeout: 10_000 });
-  if (!colour) continue;
+  // In the room of a door to unbar, that is what is said.
+  if (!colour || /We unbar/.test(await signed.textContent('#heist .heist-line') as string)) continue;
   await signed.waitForTimeout(300);
   const line = await signed.textContent('#heist .heist-line') as string;
   assert.ok(line.includes(`by the ${colour} shield`), `the sign in ${room} is ${colour}, and the line on the screen is "${line}"`);

@@ -17,7 +17,9 @@ import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
 import { shotOfLake } from '../castle/geese';
-import { seenIn, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
+import { goesBehindWater } from '../heist/behindWater';
+import { faceOf } from '../castle/sleepers';
+import { seenIn, shotOfSleeper, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
 import { toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
@@ -135,6 +137,16 @@ const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 /** Not one of the lines of what there is to take: the last of the briefing. */
 const WHERE_THEY_ARE = -1;
+/** The shot of those whose castle it is: out on their lake, or one of them asleep in bed. None where neither is to be seen. */
+function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys }, level }: OpenCastle): LootShot | undefined {
+  if (geese) return (share) => shotOfLake(geese, share);
+  for (const one of sleepers.asleep) {
+    const face = faceOf(one);
+    const shot = one.how === 'inBed' && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw);
+    if (shot) return shot;
+  }
+  return undefined;
+}
 /** A shot of the film: over which of its lines, and where a little light is, before the face of one who is locked up. */
 interface FilmShot { readonly line: number; readonly at: LootShot; readonly face?: { readonly x: number; readonly y: number; readonly z: number } }
 
@@ -393,9 +405,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      // The time there is, which is the last, is told over a shot of those whose castle it is, where they are out and to be seen.
-      const inSight = (lines: Line[]) => (castle!.onLand.geese ? lines.map((one, i) => (i === lines.length - 1 ? { ...one, film: WHERE_THEY_ARE } : one)) : lines);
-      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
+      // The time there is, which is the last, is told over a shot of those whose castle it is, where they are out and to be seen, or of one of them asleep till spring.
+      const inSight = (lines: Line[]) => (whereTheyAre(castle!) ? lines.map((one, i) => (i === lines.length - 1 ? { ...one, film: WHERE_THEY_ARE } : one)) : lines);
+      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines, goesBehindWater(plan.beats, castle.dressed.plan)), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();
@@ -437,8 +449,8 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
         const face = { x: bars.x - Math.sin(bars.yaw) * metres(0.75), y: bars.y + FACE[friend.who], z: bars.z - Math.cos(bars.yaw) * metres(0.75) };
         return { line, face, at: shotOfThing(level, { ...seenIn(dressed.storeys, bars, room), friend: { who: friend.who, facing: bars.yaw } }, i) };
       }) };
-      const { geese } = castle.onLand;
-      if (geese) film = { drawn: 0, shots: [...film.shots, { line: WHERE_THEY_ARE, at: (share) => shotOfLake(geese, share) }] };
+      const theirs = whereTheyAre(castle);
+      if (theirs) film = { drawn: 0, shots: [...film.shots, { line: WHERE_THEY_ARE, at: theirs }] };
       return true;
     }
     if (isFilmReady()) return false;

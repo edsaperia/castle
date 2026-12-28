@@ -37,7 +37,7 @@ function joined(line: string, { beat, at, mood }: Guiding): string {
 }
 
 /** Stood still for so long, in seconds, whoever plays is given the whole line; and one line stays for at least so long, unless they have gone wrong. */
-export const READS = { after: 0.9, stays: 1.1 } as const;
+export const READS = { stays: 1.1 } as const;
 /**
  * A guide's line for the eye of someone on the move: which way, and no more. Two strangers were given a thousand words in
  * their first three minutes, most of them these lines written anew at each step, and read the first two of each. The whole of

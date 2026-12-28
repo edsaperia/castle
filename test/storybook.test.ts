@@ -139,7 +139,8 @@ describe.each(KNOWN)('the storybook $name', ({ name: who, tall, hips: hipsAt, go
       play(60, () => ({ player: at(0, 0, 0), doing: { play: 'bonk', strikesAt: 1.75 } }), note);
       for (const banks of [1, -1]) play(90, () => ({ player: at(0, 0, 0), doing: { play: 'glide laden', banks } }), note);
       for (const doing of [WALL_AHEAD, CEILING, ROPE]) play(60, () => ({ player: at(0, 1, 0, { standing: false }), doing }), note);
-      expect(Object.keys(model.clips).filter((clip) => !played.has(clip))).toEqual([]);
+      // The bat's chair is the tavern's, which plays that itself (test/tavern.test.ts).
+      expect(Object.keys(model.clips).filter((clip) => !played.has(clip))).toEqual(who === 'bat' ? ['astride'] : []);
     });
 
     it('strides with the ground: its paces go as far as it does', () => {

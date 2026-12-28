@@ -43,7 +43,7 @@ export function underfootIn({ plan, dressed, onLand, grounds }: Pick<OpenCastle,
         const [dx, dy] = [u - at[0], v - at[1]];
         return Math.abs(dx * cos + dy * sin) < along && Math.abs(dy * cos - dx * sin) < across;
       });
-      const surface = isOnRug ? 'rug' : isOnFloor ? FLOORS[floorOf(here, workRooms, chance)] : 'stone';
+      const surface = isOnRug ? 'rug' : isOnFloor ? FLOORS[floorOf(here, workRooms, chance, plan)] : 'stone';
       return { surface, room: here.id, size: here.cells.length * here.floorsHigh };
     }
     // Up on the walls and the roofs it is stone. So is whatever stands over the ground outside.

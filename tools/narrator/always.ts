@@ -11,7 +11,7 @@ import type { ThingKind } from '../../src/play/carry';
 import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
-import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
+import { VAULT_LINE, CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
 import { everyTask } from '../../src/minigames/bonk/words';
 import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
 import { LEVER_LINE } from '../../src/heist/dinnerWords';
@@ -62,7 +62,7 @@ export const ALWAYS: readonly string[] = [
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
-  CLOCK_LINE,
+  CLOCK_LINE, VAULT_LINE,
   // Of a dinner sent up to a guard, and of whoever is in the kitchen for it.
   LEVER_LINE, ...Object.values(DINNER),
   // Of the briefing, and home: what is said depends on how hard it is, and on how it went.

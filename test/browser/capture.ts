@@ -122,7 +122,7 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
     for (let i = 1; await page.evaluate(() => (window as any).castleChecks.scenes.part === 'plan'); i++) { await page.waitForTimeout(700); await picture(`plan-${i}`); }
     await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, { timeout: 60_000 });
     const told: string[] = await page.evaluate(() => (window as any).lines);
-    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.some((words) => line.startsWith(words!)) && / will spring (me|(?:the|our) (?:mouse|bat|dog)(?: friend)?) from the dungeon\.$/.test(line)), [...told].join(' / '));
+    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.some((words) => line.startsWith(words!)) && /(?: will|’ll) spring (me|(?:the|our) (?:mouse|bat|dog)(?: friend)?) from the dungeon\.$/.test(line)), [...told].join(' / '));
     await until('!heist.isCutting');
     assert.equal(await animal(), rescuer);
     assert.equal(await read('heist.plan.beats[heist.clock.beat].isBackup'), true);
