@@ -39,6 +39,8 @@ export interface Filling {
   isHalf?: boolean;
   /** How large the castle's own rooms are. */
   sizes?: RoomSizes;
+  /** The sizes of the rooms beside the routes, where they are not the routes' own: a heist's castle of grand rooms has them on its ways, and no more than large ones beside them. */
+  besides?: RoomSizes;
   /** Fills only these cells, and leaves the rest, and whatever can't be reached yet, for another time. */
   within?: ReadonlySet<number>;
   /** Places whose rooms no other room is to open from: the stops of a critical route. */
@@ -54,7 +56,7 @@ export interface Filling {
  * reached and no new way round is made. Ground that is not built on becomes courtyards. In a building with a symmetry
  * each is done together with its images.
  */
-export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', keepsCorridors = false, closed, fromWall }: Filling, rng: Rng): void {
+export function fillIn(building: Building, { topRoom, isHalf = false, within, sizes = 'usual', besides = sizes, keepsCorridors = false, closed, fromWall }: Filling, rng: Rng): void {
   building.endReserve();
   const { lattice, floors } = building;
   const cells = Array.from({ length: lattice.count }, (_, cell) => cell).filter((cell) => building.inside[cell] && (!within || within.has(cell)));
@@ -247,12 +249,12 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
   function largeRoom(floor: number, corner: number): { group: number[]; floorsHigh: number } | null {
     const onAll = (group: readonly number[], high: number) => group.every((cell) => cell >= 0 && !building.curtain[cell]
       && Array.from({ length: high }, (_, i) => floor + i).every((on) => on <= floors && waits(on, cell)));
-    for (let attempt = 0; attempt < (sizes === 'grand' ? 10 : 6); attempt++) {
+    for (let attempt = 0; attempt < (besides === 'grand' ? 10 : 6); attempt++) {
       const shape = pick(LARGE);
       const [first] = shape;
       const group = shape.map(([a, b]) => lattice.at(lattice.a(corner) + a - first[0], lattice.b(corner) + b - first[1]));
       if (!onAll(group, 1) || group.some((cell) => spanned.has(cell)) || !building.keptBy(group)) continue;
-      const wanted = rng() < (sizes === 'grand' ? 0.45 : 0.2) ? 2 + Math.floor(rng() * (sizes === 'grand' ? 2 : 1)) : 1;
+      const wanted = rng() < (besides === 'grand' ? 0.45 : 0.2) ? 2 + Math.floor(rng() * (besides === 'grand' ? 2 : 1)) : 1;
       let floorsHigh = 1;
       // Not the top floor of a great tower or a block on arches: those keep all their storeys.
       while (floorsHigh < wanted && onAll(group, floorsHigh + 1) && !group.some((cell) => building.spanFrom[cell] > 0 || building.height[cell] > building.mainFloors)) floorsHigh++;
@@ -313,7 +315,7 @@ export function fillIn(building: Building, { topRoom, isHalf = false, within, si
       }
       for (const corner of order) {
         if (!waits(floor, corner) || spanned.has(corner)) continue;
-        const group = leftOver(floor, corner, sizes === 'grand' ? 7 : 5);
+        const group = leftOver(floor, corner, besides === 'grand' ? 7 : 5);
         if (building.keptBy(group)) add('chamber', floor, group);
       }
     }
