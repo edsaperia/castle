@@ -29,7 +29,7 @@ export interface Voice {
 
 export interface VoiceOptions {
   readonly speaker: Speaker;
-  /** Each fetches a file of recordings: what every heist needs first, and then the rest. */
+  /** Each fetches a file of recordings: what every heist needs first, and then the others in turn. */
   readonly fetchPacks: readonly (() => Promise<ArrayBuffer>)[];
 }
 

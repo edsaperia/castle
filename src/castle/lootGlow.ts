@@ -12,10 +12,16 @@ export interface Glowing { readonly kind: ThingKind; readonly at: { x: number; y
 export const AFTER_GLOW = 8;
 /** How much of its own colour each gives, where no light falls on it: without, it would be a black shape before its own glow in a dark room. The crown has the room's light instead. */
 const SHINES = 0.45;
+/** And so much more of it on the sides that look up and to the left, as from a candle held by whoever looks, so that a thing has a shape and gold has a shine. */
+const [LIT, GLEAM] = [0.8, 0.7] as const;
 /** What the things to take are painted with, but for the crown. */
 export function lootMaterial(): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  material.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${SHINES.toFixed(2)};`); };
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float litShare = max(0.0, dot(normal, vec3(-0.37, 0.74, 0.56)));
+  totalEmissiveRadiance += diffuseColor.rgb * (${SHINES.toFixed(2)} + ${LIT.toFixed(2)} * litShare) + (diffuseColor.rgb + vec3(0.03, 0.02, 0.0)) * ${GLEAM.toFixed(2)} * pow(litShare, 20.0);`);
+  };
   return material;
 }
 /** So many at once, with room for a set of a kind over several rooms. */

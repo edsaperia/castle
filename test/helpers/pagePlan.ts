@@ -46,8 +46,8 @@ export function pagePlan(dressed: DressedCastle, level: Level, graph: NavGraph, 
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
   /** What is put in takes nobody over the bridge that Bat comes to before Fox walks his rope. */
   const kept = (plan: Plan, change: (plan: Plan) => Plan) => withRopeKept(plan, change(plan), flight, dressed, graph);
-  const linked = kept(told, (plan) => withLinks(plan, { ...guide, holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed), { dressed, level }));
+  const linked = kept(told, (plan) => withLinks(plan, { ...guide, holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed, level), wayInWindow(flight, dressed), { dressed, level }));
   const lifted = withLiftKept(linked, guide, { dressed, level }, flight);
-  const filled = withAllFour(withSet(kept(lifted, (plan) => withSomething(plan, guide, level)), dressed, graph), guide, dressed, level, clearOf(dressed));
+  const filled = withAllFour(withSet(kept(lifted, (plan) => withSomething(plan, guide, level)), dressed, graph), guide, dressed, level, clearOf(dressed, level));
   return withoutEmpty(withDarkLink(withScenes(filled, dressed, level, names, graph), graph, dressed.lamps), { ...guide, marks: marksOf(dressed, filled.signs) });
 }

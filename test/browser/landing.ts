@@ -1,8 +1,9 @@
 // The guard on the landing in a whole chain (docs/HEIST.md, *The guard on the landing*), on `vite preview` of the build, at the size
 // of a phone held sideways: Owlscar's Mouse past him on her way to the star clock, the clock set going once and for all, and then
 // whoever the lift is for up past him on it.
-//   node test/browser/landing.ts [folder for pictures, or -] [seed] [bonked or locked]
-// Or she is caught by him, and bonked free or locked up and sprung: her clock is still to be mended after (a player stood at it
+//   node test/browser/landing.ts [folder for pictures, or -] [seed, or -] [bonked or locked]
+// With no seed it looks for the first castle that has him on her way to her clock: one named by its number was another castle a
+// night later, with nothing wrong (#386). Or she is caught by him, and bonked free or locked up and sprung: her clock is still to be mended after (a player stood at it
 // with nothing to do, #407).
 // CI does not run it; it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
@@ -16,7 +17,8 @@ import { playEvadeOut } from '../helpers/playEvade.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
-const seed = Number(process.argv[3] ?? 10);
+/** Looked through in this order: 3 first, which has him as this is written, for each one that has not takes a minute. */
+const SEEDS = process.argv[3] && process.argv[3] !== '-' ? [Number(process.argv[3])] : [3, ...Array.from({ length: 20 }, (_, i) => i + 1)];
 const how = process.argv[4] as 'bonked' | 'locked' | undefined;
 const outDir = mkdtempSync(join(tmpdir(), 'castle-landing-'));
 const step = (text: string) => console.log(`ok  ${text}`);
@@ -41,9 +43,17 @@ try {
   };
   const beat = 'heist.plan.beats[heist.clock.beat]';
 
-  await page.goto(`http://localhost:4404/heist/?castle=owlscar&seed=${seed}&tavern=no&try=cogs&slack=900&time=noon`);
-  await until('heist?.plan', 300_000);
-  await until(`heist.clock.state === 'running' && !heist.isCutting && !scenes.isPlaying && !document.body.classList.contains('making') && ${beat}.kind === 'mend' && ${beat}.onStairs`, 240_000);
+  let found: number | undefined;
+  for (const seed of SEEDS) {
+    await page.goto(`http://localhost:4404/heist/?castle=owlscar&seed=${seed}&tavern=no&try=cogs&slack=900&time=noon`);
+    await until('heist?.plan', 300_000);
+    await until("heist.clock.state === 'running' && !heist.isCutting && !scenes.isPlaying && !document.body.classList.contains('making')", 240_000);
+    // The guards are placed a little after the rest of the plan; and a heist begun at her clock is one that has it.
+    if (await until(`${beat}.kind === 'mend' && ${beat}.onStairs`, 20_000).then(() => true, () => false)) { found = seed; break; }
+    console.log(`    none in ${seed}`);
+  }
+  assert.ok(found !== undefined, `a castle of ${SEEDS.join(', ')} has him on her way to the clock`);
+  step(`he is on her way to the clock in Owlscar ${found}`);
   const mends = await read<number>('heist.clock.beat');
   await read(`(({ x, y, z }) => placePlayer(x, y + 0.02, z, 0))(${beat}.onStairs.watch.start)`);
   await until('minigames.isPlaying && minigames.playing.run.watch');

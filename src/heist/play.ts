@@ -40,7 +40,7 @@ import type { Table } from '../minigames/paw/place';
 import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
-import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
+import { keysHeld, LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
 import { withSomething } from './fuller';
 import { isInReach } from './inReach';
 import { SLEEPS_IN, createCaught } from './caughtInPlay';
@@ -148,6 +148,8 @@ export interface HeistPlay {
   readonly doors: readonly DoorInPlay[];
   /** The links' keys (links.ts), and how many hands each has reached, for the checks. */
   readonly keys: readonly KeyInPlay[];
+  /** Those of them that somebody has, and who. */
+  readonly keysHeld: ReturnType<typeof keysHeld>;
   /** The links' windows (links.ts), and how far each is open, for the checks. */
   readonly windows: readonly WindowInPlay[];
   /** The rooms the links have left dark so far (links.ts), for the checks. */
@@ -572,7 +574,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.seekingRide, heist.filmingRide] = [undefined, undefined];
     heist.clock = startClock();
     [heist.countdown, heist.isCounting] = [startCountdown(SLACK ?? HARDNESS[hardness.now].inHand), false];
-    heist.plan = heist.made && paced(heist.made, HARDNESS[hardness.now].times);
+    heist.plan = heist.made && paced(heist.made, hardness.times);
     heist.guiding = undefined;
     heist.arrived = undefined;
     [heist.cut, heist.changing, heist.offer, heist.leaving, heist.away, heist.hasOffered, heist.changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
@@ -806,7 +808,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!own) return;
     if (isGathered(heist.plan, beat) && next.route.path[0] === heist.plan.beats[beat - 1].route.path.at(-1)) {
       const from = placeOf(at, heist.here) ?? placeOf(at);
-      if (from !== undefined) next = begunFrom(heist.graph, next, from, HARDNESS[hardness.now].times);
+      if (from !== undefined) next = begunFrom(heist.graph, next, from, hardness.times);
       heist.plan = { ...heist.plan, beats: heist.plan.beats.map((one, i) => (i === beat ? next : one)) };
     }
     const [first] = next.route.path;
@@ -874,17 +876,20 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** A scene begun at a link (linksInPlay.ts): the beat's clock stands while it is played, and goes on by what it took. */
-  function playAt({ make, notBegun }: LinkScene): boolean {
-    const own = { beat: heist.clock.beat, isOver: false };
+  function playAt({ make, notBegun, isAside }: LinkScene): boolean {
+    const before = heist.game;
+    const own = { beat: isAside ? -1 : heist.clock.beat, isOver: false };
     heist.game = own;
     const isBegun = minigames.begin(make, 1, heist.plan!.seed, ({ seconds }) => {
       own.isOver = true;
-      heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + seconds };
+      if (isAside) heist.game = before;
+      else heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + seconds };
       heist.guiding = undefined;
     });
     if (isBegun) hud.hide();
     else {
       own.isOver = true;
+      if (isAside) heist.game = before;
       notBegun?.();
     }
     return isBegun;
@@ -1071,7 +1076,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return reset(false);
       }
     }
-    const { beats } = paced(heist.made, HARDNESS[hardness.now].times);
+    const { beats } = paced(heist.made, hardness.times);
     const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
     const darks = heist.made.darks?.filter(({ by }) => !isBegun(by));
     const [scene] = heist.countdown.scenes.slice(-1);
@@ -1362,7 +1367,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     start();
   });
   // Chosen at the table, where the plan may be ready already: its times are of the hardness it is played at.
-  hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, HARDNESS[hardness.now].times); });
+  hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, hardness.times); });
 
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
@@ -1401,6 +1406,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     // As the castle draws them: what it was never told of is not there for a check either.
     get doors() { return (heist.castle && heistInPlay(heist.castle.dressed)?.doors) ?? []; },
     get keys() { return heist.keys; },
+    get keysHeld() { return keysHeld(heist); },
     get windows() { return heist.windows; },
     get dark() { return dark; },
     get keyLine() { return heist.keyLineNow; },
@@ -1725,7 +1731,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           heist.names = nameRooms(heist.castle.dressed);
           heist.marks = marksOf(heist.castle.dressed, heist.made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed), wayInWindow(heist.flight, heist.castle.dressed), heist.castle), heist.flight, heist.castle.dressed, heist.graph);
+          if (heist.made) heist.made = withRopeKept(heist.made, withLinks(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks, holes: roomsWithHoles(heist.castle.dressed) }, heist.castle.dressed.doors, clearOf(heist.castle.dressed, heist.castle.level), wayInWindow(heist.flight, heist.castle.dressed), heist.castle), heist.flight, heist.castle.dressed, heist.graph);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (heist.made) heist.made = withLiftKept(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle, heist.flight);
           // Something to take in a scene that is left short and empty (fuller.ts).
@@ -1733,7 +1739,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           // A set over a floor in the last round of a larger castle (sets.ts).
           if (heist.made) heist.made = withSet(heist.made, heist.castle.dressed, heist.graph);
           // And the last scene of the family's vault as the four that it is (allFour.ts).
-          if (heist.made) heist.made = withAllFour(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level, clearOf(heist.castle.dressed));
+          if (heist.made) heist.made = withAllFour(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: heist.marks }, heist.castle.dressed, heist.castle.level, clearOf(heist.castle.dressed, heist.castle.level));
           heist.placing = heist.made && placeScenes(heist.made, heist.castle.dressed, heist.castle.level, heist.names, heist.graph, { seen: tried.seen(), wants: tried.wants });
           // The castle has been cleared since the starts were found, so that a spot in the furniture has given way to
           // another. Whoever has set out meanwhile is left where they are.

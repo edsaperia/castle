@@ -32,7 +32,18 @@ export interface CampaignCastle {
   readonly frees?: CrewName;
   /** Whether the gaoler sleeps so lightly that running wakes him (src/heist/lightSleeper.ts): everywhere but where the jail is met first. */
   readonly isGaolerLight?: boolean;
+  /** Whether it is where the game is learnt, and gives more time (`LEARNING`). */
+  readonly isLearnt?: true;
 }
+
+/**
+ * Where the game is learnt (Mousehold), its clock gives so much more for each scene the first time, and so much more again
+ * after each try there that was blown, but no more than after so many; and never less for having been good (#161: two
+ * fresh players, seven tries, and nobody took anything in the first castle).
+ */
+export const LEARNING = { first: 2, eachBlown: 1.5, mostBlown: 3 } as const;
+/** How much more time a castle's scenes have, after so many blown tries at it. */
+export const learningTimes = (castle: Pick<CampaignCastle, 'isLearnt'>, blown: number): number => (castle.isLearnt ? LEARNING.first * LEARNING.eachBlown ** Math.min(blown, LEARNING.mostBlown) : 1);
 
 /** None of the grand things that the page's own recipe asks for. */
 const PLAIN = {
@@ -42,7 +53,7 @@ const PLAIN = {
 /** So many paths, so many of the crew: the fox alone, then the mouse, the bat and the dachshund (`heistRecipe`). */
 export const CASTLES: readonly CampaignCastle[] = [
   {
-    id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy',
+    id: 'mousehold', name: 'Mousehold', setting: 'in a meadow in a wood', frees: 'mouse', hardness: 'easy', isLearnt: true,
     jobs: ['A quick job, in and out. This is Mousehold.', 'Mousehold. Small castle, small beds, good silver.', 'This is Mousehold. Home before the candle’s out.'],
     recipe: { hoard: 'mousehold', house: 'crumb', watches: 0, ...PLAIN, climbingTower: 'one', grandFeature: 'great kitchen', machine: 'spit', shortWalks: 12, roomSizes: 'large', size: 14, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 1, otherDestinationRooms: 2, curtainWall: 'square', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'mouse' },
     sky: { season: 'summer', weather: 'clear', time: 'night' },
@@ -56,8 +67,8 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual', isGaolerLight: true,
     jobs: ['Houndsmoor. They keep dogs. One of them leaves with us.', 'This is Houndsmoor. Everything in it has a nose.', 'Houndsmoor. Flat, open, and we stay upwind.'],
-    recipe: { hoard: 'houndsmoor', house: 'drool', watches: 1, ...PLAIN, climbingTower: 'low', shortWalks: 1, roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'moat', machine: 'treadwheel', frees: 'dachshund' },
-    sky: { season: 'autumn', weather: 'overcast', time: 'night' },
+    recipe: { hoard: 'houndsmoor', house: 'drool', household: 'out hunting', watches: 1, ...PLAIN, climbingTower: 'low', shortWalks: 1, roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'moat', machine: 'treadwheel', frees: 'dachshund' },
+    sky: { season: 'autumn', weather: 'clear', time: 'morning' },
   },
   {
     id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual', isGaolerLight: true,

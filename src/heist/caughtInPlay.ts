@@ -10,7 +10,7 @@ import type { CrewName } from './ask';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
 import { HEIST } from './measures';
 import { goesOnWith, loseTime, sceneStart } from './countdown';
-import { HARDNESS, type HardnessChoice } from './hardness';
+import type { HardnessChoice } from './hardness';
 import type { HeistHud } from './hud';
 import { barredNow, LINK_KINDS, type LinksNow } from './linksInPlay';
 import { leastFor, seekLockedUp, springSeconds, withBackup, type LockedUp } from './lockedUp';
@@ -52,7 +52,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
       heist.rescue = heist.isNobodyNear ? undefined : yield* seekRescue(own, level, { caught: who, from, to: placesToTake(own, heist.castle!.dungeon?.room, gatePlace(own, heist.castle!.plan.gate), seed), others: each, round, seed });
       // Too late, whoever came is the nearest to the cell as well.
       const others = heist.rescue ? new Map([[heist.rescue.rescuer, each.get(heist.rescue.rescuer)!]]) : each;
-      heist.locked = yield* seekLockedUp({ graph: own, dressed, level, names: heist.names!, marks: heist.marks, caught: who, from, others, round, seed, full: new Set(heist.prisoners.values()), barred: new Set(barredNow(linksNow()).keys()), broken, times: HARDNESS[hardness.now].times });
+      heist.locked = yield* seekLockedUp({ graph: own, dressed, level, names: heist.names!, marks: heist.marks, caught: who, from, others, round, seed, full: new Set(heist.prisoners.values()), barred: new Set(barredNow(linksNow()).keys()), broken, times: hardness.times });
     })();
   }
 

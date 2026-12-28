@@ -17,7 +17,7 @@ import { planInHooks } from './castleInHooks';
 /** The campaign's heists that its counts are over: each castle on seeds 3, 5 and 9. */
 export const CAMPAIGN_SEEDS = [3, 5, 9] as const;
 
-/** For each of these castles and seeds: every beat starts where that one of the crew last was, unless the plan says otherwise. */
+/** For each of these castles and seeds: every beat starts where that one of the crew last was, unless the plan says otherwise, and the plan passes every one of its checks. */
 export function checkPlannedHeists(heists: readonly (readonly [id: string, seed: number])[]): void {
   describe.each(heists)('the heist in %s, seed %i, as the page makes it', (id, seed) => {
     let [planned, dressed, level, graph, plan] = [] as unknown as [Planned, DressedCastle, Level, NavGraph, Plan];
@@ -32,6 +32,10 @@ export function checkPlannedHeists(heists: readonly (readonly [id: string, seed:
     // in a later round, or beside the last of them where walks are short, or where their way in begins.
     it('has every beat start where that one of the crew last was, unless the plan says why not', () => {
       expect(checkPlan(plan, dressed, graph, level).filter((problem) => /does not start/.test(problem))).toEqual([]);
+    });
+
+    it('passes every check of the plan', () => {
+      expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
     });
   });
 }

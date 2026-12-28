@@ -1,6 +1,9 @@
 // What each room of a castle is, as a player would know it: by what can be seen in it. A kitchen by its big hearth, a
 // chapel by its altar, a library by its tall bookcases. Read from the castle's own furniture, so the words are true.
+import type { Level } from '../player/level';
 import { isRoom } from '../castle/storeys';
+import { trainIn } from '../castle/machines/clockTrain';
+import { liftPlaceOf } from '../castle/machines/liftPlace';
 import type { HeistStop } from './ask';
 import type { DressedCastle } from '../castle/dressCastle';
 import { prizeUp } from '../castle/crown';
@@ -96,10 +99,21 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   straightStair: { name: 'stair', landmark: 'the steps' },
   stairwell: { name: 'open stairwell', landmark: 'the flights round the open middle' },
 };
+/** The stairwell of a lift, at whose head stands the star clock that drives it (src/castle/machines/clockTrain.ts): told by that. */
+const CLOCK_STAIRWELL: Reading = { name: 'open stairwell', landmark: 'the star clock' };
+
+/** The lift's stairwell, if the castle has the clock that drives it. */
+function clockStairwell({ storeys, machines }: Pick<DressedCastle, 'storeys' | 'machines'>): string | undefined {
+  const place = trainIn(machines) && liftPlaceOf(storeys.plan);
+  const shaft = place && storeys.at(place.well.from, place.shaft);
+  return isRoom(shaft) ? shaft.id : undefined;
+}
+
 /** What a thing to take stands on in each sort of room that has one, by the room's name. */
 export const TABLES_IN: Readonly<Record<string, readonly FurnishingKind[]>> = Object.fromEntries([...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ name, take }) => (take ? [[name, take.from]] : [])));
 /** What to look for in a room with no name of its own, what is seen best from its door first. */
 const SIGHTS: readonly [FurnishingKind, string][] = [
+  ['Boot rack', 'an empty boot rack'],
   ['Single bed', 'a bed'], ['Truckle bed', 'a low bed'], ['Day bed', 'a couch'], ['Tall bookcase', 'a tall bookcase'], ['Bookcase and ladder', 'a bookcase and its ladder'],
   ['Globe', 'a globe'], ['Chess table', 'a chess table'], ['Card table', 'a card table'], ['Tapestry', 'a tapestry'], ['Suit of armour', 'a suit of armour'], ['Weapon rack', 'a weapon rack'],
   ['Trophy', 'a trophy of arms'], ['Shield', 'a shield on the wall'], ['Crossed weapons', 'crossed weapons on the wall'], ['Banner', 'a banner'], ['Wardrobe', 'a wardrobe'], ['Dresser', 'a dresser'],
@@ -254,12 +268,13 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const prize = prizeOf(plan);
   const prizeRoom = prizeRoomOf(plan);
 
+  const clockRoom = clockStairwell(dressed);
   const kitchens = new Set((plan.critical?.places ?? []).flatMap((one) => (one.given && one.asked.is === 'great kitchen' ? one.rooms : [])));
   const read = plan.rooms.map((room) => {
     const own = pieces.get(room.id) ?? [];
     const counts = new Map<FurnishingKind, number>();
     for (const { model: { kind } } of own) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-    const found = (!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind];
+    const found = room.id === clockRoom ? CLOCK_STAIRWELL : ((!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind]);
     // A bare corridor has nothing to tell it by.
     const reading = found?.landmark === PRIZE ? (room.id === prizeRoom ? topRoomOf(prize, room.purpose === 'strongroom') as Reading : undefined) : found?.landmark ? found : undefined;
     let source: Source | undefined;
@@ -308,9 +323,10 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
 export const ONLY_WAYS: ReadonlySet<NamedRoom['kind']> = new Set(['corridor', 'stairTower', 'straightStair', 'stairwell', 'courtyard', 'wallWalk', 'bridge', 'gateHall']);
 /**
  * Whether a place by a wall is clear of everything the castle has put there: furniture, what hangs on the walls, the
- * leaves of its doors where they stand open against them, and low windows. For a link's key to hang where it can be seen (links.ts).
+ * leaves of its doors where they stand open against them, and low windows. With the castle's stone (`level`) and the way the wall faces, of a
+ * pier's side too, which stands out before a wall and had a key inside it. For a link's key to hang where it can be seen (links.ts).
  */
-export function clearOf(dressed: DressedCastle): (x: number, y: number, height: number, isUnderWindow?: boolean) => boolean {
+export function clearOf(dressed: DressedCastle, level?: { cast?: Level['cast'] | undefined }): (x: number, y: number, height: number, isUnderWindow?: boolean, facing?: readonly [number, number]) => boolean {
   const all = propsOf(dressed).flatMap(({ props: { models, pieces } }) => pieces.map(({ at, model }) => {
     const { kind, width, furniture } = models[model];
     // A door's leaf turns on its hinge, and lies along the wall as far as it is wide.
@@ -321,8 +337,14 @@ export function clearOf(dressed: DressedCastle): (x: number, y: number, height: 
     const { from, to } = dressed.storeys.cells.get(cell)!.sides[side];
     return { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2, reach: width / 2 + 0.25, foot, top };
   });
+  /** From before it, the wall is seen where the board and the key on it would be: 26 cm across, and down to the foot of the board. */
+  const isSeen = (x: number, y: number, height: number, [fx, fy]: readonly [number, number]) => !level?.cast || [-1, 0, 1].every((side) => [0.62, 0.38].every((up) => {
+    const [ex, ey] = [x + fx * 0.3 - fy * side * 0.07, y + fy * 0.3 + fx * side * 0.07];
+    // To a hair before the key, whose place is 0.2 behind this one.
+    return level.cast!(ex, height + up, -ey, -fx, 0, fy, 0.5 - 0.01) === undefined;
+  }));
   // Under a window may be asked for, where nothing else is clear.
-  return (x, y, height, isUnderWindow = false) => !all.some(({ at: [px, py, pz], reach }) => Math.abs(pz - height) < 1 && Math.hypot(px - x, py - y) < reach)
+  return (x, y, height, isUnderWindow = false, facing) => (!facing || isSeen(x, y, height, facing)) && !all.some(({ at: [px, py, pz], reach }) => Math.abs(pz - height) < 1 && Math.hypot(px - x, py - y) < reach)
     && (isUnderWindow || !windows.some((one) => one.foot < height + 0.8 && one.top > height && Math.hypot(one.x - x, one.y - y) < one.reach));
 }
 

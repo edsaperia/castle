@@ -8,7 +8,7 @@ export interface Check {
 
 export const CHECKS: readonly Check[] = [
   { run: 'blownOnTheTray', minutes: 3 },
-  { run: 'campaign - mousehold', minutes: 4.5 },
+  { run: 'campaign - mousehold', minutes: 5 },
   { run: 'campaign - belfry-crag:14', minutes: 7.5 },
   { run: 'capture - 104 - bonked,nobody', minutes: 5.5 },
   { run: 'capture - 104 - late,blown', minutes: 6.5 },
@@ -28,8 +28,8 @@ export const CHECKS: readonly Check[] = [
   { run: 'heistSite', minutes: 3 },
   { run: 'heistWindow -', minutes: 1.5 },
   { run: 'landing -', minutes: 3 },
-  { run: 'landing - 10 bonked', minutes: 2.5 },
-  { run: 'landing - 10 locked', minutes: 2.5 },
+  { run: 'landing - - bonked', minutes: 2.5 },
+  { run: 'landing - - locked', minutes: 2.5 },
   { run: 'vault -', minutes: 3 },
   { run: 'vault - 22', minutes: 3 },
   { run: 'allFour -', minutes: 3 },
