@@ -40,6 +40,9 @@ function beastFigure(bits: string): Figure {
   };
 }
 
+/** A house's beast, as a figure (#213). */
+export const beastFigureOf = (house: HouseName): Figure => beastFigure(HOUSE_ARMS[house].beast);
+
 /**
  * One of the three forms of a house's arms (#213): 0, the beast large with a stripe of the second colour down each side,
  * as its guards are striped; 1, the field in two tones with four small beasts; 2, the beast large on the plain field.

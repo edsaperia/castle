@@ -4,7 +4,7 @@ import { readAddress, writeAddress } from '../src/castle/address';
 import { castleSolids, createCastle, DEMO_RECIPE, firstPlan, startBefore } from '../src/castle/createCastle';
 import { fromLine } from '../src/castle/garden';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { looksOut, Sightlines } from '../src/castle/sight';
+import { looksOut, sightlinesOf } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
 import { createFloorPlan } from '../src/floorplan/createFloorPlan';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -186,7 +186,7 @@ describe('what is seen', () => {
 
   it.each(SOME)('has no holes in walls, floors and ceilings, and hardly ever a face seen from behind: %s', (_, one) => {
     each([one], (castle) => {
-      const sightlines = new Sightlines(castle.dressed.storeys);
+      const sightlines = sightlinesOf(castle.dressed);
       let [rays, backs] = [0, 0];
       const holes: string[] = [];
       let last = { at: '', outside: false };
@@ -204,7 +204,7 @@ describe('what is seen', () => {
 
   it.each(SOME)('is always among the rooms that are drawn: %s', (_, one) => {
     each([one], (castle) => {
-      const sightlines = new Sightlines(castle.dressed.storeys);
+      const sightlines = sightlinesOf(castle.dressed);
       let drawn = 0;
       let last = { at: '', sight: sightlines.from(0, 0, 0) };
       const missing = new Set<string>();
@@ -251,7 +251,7 @@ describe('looking out', () => {
 
   it('never misses the outside, wherever a level look really meets it', () => {
     const [castle] = ON_LAND;
-    const sightlines = new Sightlines(castle.dressed.storeys);
+    const sightlines = sightlinesOf(castle.dressed);
     const { tree, owners } = facesOf(castle.dressed);
     const ray = new THREE.Ray();
     let met = 0;

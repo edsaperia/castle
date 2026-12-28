@@ -74,6 +74,26 @@
   font-weight: bold;
 }
 
+/* Of a set: a mark for each piece there is, filled for each that is ours. */
+#heist .heist-pieces {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+#heist .heist-pieces i {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border: 1.5px solid;
+  transform: rotate(45deg);
+}
+
+#heist .heist-pieces .is-ours {
+  background: currentcolor;
+}
+
 /* Gone wrong: said plainly, and seen at a glance. */
 #heist .heist-line.is-wrong {
   color: #ffc9b8;

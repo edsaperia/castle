@@ -2,6 +2,8 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
+import { NICHE_BACK, NICHE_SIZES, NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
+import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
 import { FURNITURE_KINDS, hasCandles, hasFire, isFlat, isFreeStanding, MANGER, PARTITION, sizesOf, stallsIn, type FurnitureKind } from '../furnitureFitting';
@@ -32,6 +34,7 @@ import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import type { Place } from './meshData';
 import { isIndoors, isRoom, type Side, type Storeys } from './storeys';
 import { waysLooksOf, type Look } from './waysLooks';
+import type { Niche } from './dressCastle';
 import { metres } from '../scale';
 import { POT, POTS_IN_ROW, rowOfPots } from '../potsFitting';
 import { rowOfSlippers, SLIPPERS } from '../slippersFitting';
@@ -44,11 +47,12 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains' | 'Cushion' | 'Stair runner' | 'Stone beast' | NicheThing;
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
   'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Altarpiece', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
+  'Stone beast', 'Niche candle', 'Oil lamp', 'Carved head', 'Jug',
   ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind) && !isFlat(kind)),
 ]);
 
@@ -67,6 +71,8 @@ export interface Model {
   door?: DoorPart;
   railing?: RailingPart;
   arms?: ArmsPart;
+  /** For a runner up a spiral stair (#213): its octagon round its middle, and the side its landing is on. */
+  stair?: { octagon: readonly Point[]; landing: number };
   /** The house's arms over a doorway (#213): over every one of a grand castle's ways, so it tells no room from another. */
   isOverDoorway?: true;
   /** For a chamber's furniture: its `length` is its height. */
@@ -85,11 +91,11 @@ export interface Model {
 }
 
 /** What is dyed in the livery of the house whose castle it is (#213). */
-const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner']);
+const LIVERY_KINDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Large rug', 'Runner', 'Tapestry', 'Banner', 'Stair runner', 'Stone beast']);
 
 /** What tells one model from another. */
-export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isPutUp, isEmpty }: Model): string =>
-  `${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
+export const modelKey = ({ kind, width, length, version, design, door, railing, arms, isOverDoorway, furniture, painting, house, livery, breakfasts, isPutUp, isEmpty, stair }: Model): string =>
+  `${stair ? `up ${JSON.stringify(stair)} ` : ''}${kind} ${width.toFixed(3)} ${length.toFixed(3)} ${version} ${design ?? ''}${door ? JSON.stringify(door) : ''}${railing ? JSON.stringify(railing) : ''}${arms ? JSON.stringify(arms) : ''}${furniture ? JSON.stringify(furniture) : ''}${painting ? choiceKey(painting) : ''}${house ? ` ${house.seed}/${house.house}` : ''}${livery ? ` in ${livery}` : ''}${breakfasts ? ` for ${breakfasts}` : ''}${isPutUp ? ' put up' : ''}${isEmpty ? ' empty' : ''}${isOverDoorway ? ' over a doorway' : ''}`;
 
 /** Something solid: across, out along `facing` from its place, and up. `aside` is how far to the left its middle is, as one faces the way it does. */
 export interface Block { width: number; from: number; to: number; height: number; aside?: number }
@@ -132,6 +138,8 @@ export interface FurnishOptions {
   atLevers?: readonly { room: string; own: Footprint }[];
   /** Rooms furnished by something else, such as the chapel: left alone here. */
   apart?: ReadonlySet<string>;
+  /** The niches in the spiral stairs' walls (#213): the house's shield hangs in each. */
+  niches?: readonly Niche[];
 }
 
 /** Clear floor left round a carpet, and between a run's walls and a table's space. */
@@ -178,7 +186,7 @@ const LEVELS = { banner: { width: 0.5, height: 1.05 } };
 const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
 const GREAT_ROOM = 0.2;
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set() }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set(), niches = [] }: FurnishOptions): RoomFurnishings {
   const leavesIn = (room: string) => [...leavesOnly(room), ...atLevers.flatMap((one) => (one.room === room ? [one.own] : []))];
   const { plan } = storeys;
   const only = onlyPurposes(plan);
@@ -932,12 +940,67 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     }
   }
 
+  // A runner up every spiral stair, in the house's livery (#213).
+  for (const { kind, room: id, bottom } of plan.stairs) {
+    const room = plan.rooms.find((one) => one.id === id);
+    if (kind !== 'spiral' || !room) continue;
+    const cell = storeys.cells.get(bottom.cell)!;
+    // Turned so that its landing's side is first and lies across +x, so that stairs of one shape have one runner.
+    const outline = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
+    const landing = landingOf(plan, bottom.floor, cell);
+    const [p, q] = [outline[landing], outline[(landing + 1) % outline.length]];
+    const turn = Math.atan2((p[1] + q[1]) / 2, (p[0] + q[0]) / 2);
+    const octagon = outline.map((_, k) => outline[(landing + k) % outline.length]).map(([x, y]): Point => [round(x * Math.cos(turn) + y * Math.sin(turn)), round(y * Math.cos(turn) - x * Math.sin(turn))]);
+    add({ kind: 'Stair runner', width: 1, length: 1, version: 0, stair: { octagon, landing: 0 } }, room, [...cell.centre, baseOf(bottom.floor)], turn);
+  }
+  // In each niche of a spiral stair, one thing (#213): mostly a candle or an oil lamp, which light the steps before them,
+  // else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
+  // and the shield is in at most one of any four.
+  const inNiches = new Map<string, NicheKind[]>();
+  for (const { room: id, cell: own, side: i, floor, foot, width } of niches) {
+    const room = plan.rooms.find((one) => one.id === id);
+    if (!room) continue;
+    const side = storeys.cells.get(own)!.sides[i];
+    const [nx, ny] = leftOf(direction(side.from, side.to));
+    const facing = Math.atan2(ny, nx);
+    // Against the niche's back, at the middle of the wall.
+    const back = NICHE_BACK + 0.006;
+    const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * back, (side.from[1] + side.to[1]) / 2 + ny * back];
+    const before = inNiches.get(id) ?? [];
+    const base = foot + NICHE_FOOT;
+    // The house's shield, in its own form, where it hangs no higher than arms do (docs/ARMS.md).
+    const display: Display = { kind: 'Shield', shield: forms[0] };
+    const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
+    const over = base - Math.floor(base / FLOOR + 1e-6) * FLOOR;
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP);
+    inNiches.set(id, [...before, kind]);
+    if (kind === 'Stone beast') {
+      const size = width - 0.12;
+      add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);
+    } else if (kind === 'Shield') {
+      add({ kind, width: fit!.width, length: fit!.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
+    } else {
+      add({ kind, width: NICHE_SIZES[kind].width, length: NICHE_SIZES[kind].height, version: 0 }, room, [...middle, base], facing);
+      if (kind === 'Niche candle' || kind === 'Oil lamp') {
+        const out = NICHE_THING.out + 0.05;
+        candles.push({ room: id, light: [middle[0] + nx * out, middle[1] + ny * out, base + (kind === 'Oil lamp' ? NICHE_THING.lampFlame : NICHE_THING.candleFlame) + 0.05], ...NICHE_LIGHT });
+      }
+    }
+  }
+
   // In a sunken hall all that is in its ground storey goes down with its floor.
   const drops = new Map(plan.rooms.flatMap((room) => (storeys.dropOf(room) > 0 ? [[room.id, storeys.dropOf(room)] as const] : [])));
   const down = (room: string | null, [x, y, z]: Place): Place => [x, y, z < FLOOR ? z - (drops.get(room ?? '') ?? 0) : z];
   const sunk = (lights: readonly RoomLamp[]) => lights.map((one) => ({ ...one, light: down(one.room, one.light) }));
   return { models, pieces: pieces.map((piece) => ({ ...piece, at: down(piece.room, piece.at) })), candles: sunk(candles), fires: sunk(fires) };
 }
+
+/** What is in a spiral stair's niche stands so high over its sill; and how strong and far its light, if it burns. */
+const NICHE_FOOT = 0.12;
+const round = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
+/** The highest that arms hang over their floor (test/castleArms.test.ts). */
+const SHIELD_TOP = 1.52;
+const NICHE_LIGHT = { strength: 0.6, reach: 4 };
 
 /** The house's arms over a doorway: so far over its arch's top, at most so high, as far from the side's ends, and no higher, in a room one storey high, than under its beams. */
 const OVER_DOORWAY = { above: 0.1, most: 0.36, piers: 0.3, highest: 1.86 } as const;

@@ -17,12 +17,15 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export interface HardnessChoice {
   readonly now: Hardness;
+  /** Each beat's target beside the usual one: the hardness's own `times`, and as much more as whoever made it gives. */
+  readonly times: number;
   set(next: Hardness): void;
   /** Hears of every change. */
   listen(hear: () => void): void;
 }
 
-export function createHardness(store: Store | undefined): HardnessChoice {
+/** `more`: by how much more again the times are, asked afresh each time, as a campaign's first castle gives (src/campaign/). */
+export function createHardness(store: Store | undefined, more: () => number = () => 1): HardnessChoice {
   let now: Hardness = 'usual';
   const hearing: (() => void)[] = [];
   try {
@@ -31,6 +34,7 @@ export function createHardness(store: Store | undefined): HardnessChoice {
   } catch { /* A private window may keep nothing. */ }
   return {
     get now() { return now; },
+    get times() { return HARDNESS[now].times * more(); },
     set(next) {
       now = next;
       try { store?.setItem(KEY, next); } catch { /* It holds for this visit. */ }

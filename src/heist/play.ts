@@ -82,8 +82,8 @@ import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
 import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
-import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
-import type { OfferView } from './hud';
+import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, OFFER_RISK, offerTaken, outAct, offerWay, roundOf, won } from './rounds';
+import type { OfferView, Told } from './hud';
 import { roundShut } from './walledUp';
 import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
@@ -245,9 +245,6 @@ const [SEES, THROUGH] = [6, 0.7];
 const PRIZE_SEEN = 2.5;
 const WAVES = { for: 1.8, every: 4.6 } as const;
 
-/** What going deeper puts at stake, on its button. */
-const OFFER_RISK = new URLSearchParams(globalThis.location?.search ?? '').has('castle') ? 'Out of time, and the castle is not won' : 'Out of time, and the plan is blown';
-
 /** Whoever is next stands this near to the one before, 2 m, or not beside them at all; and where that one steps to then, to the side and ahead. */
 const CLOSE_BY = 1;
 /** Who stands so near where another plays or goes is in the way of it (0.7 m); looked for so many places along a way. */
@@ -316,7 +313,7 @@ export interface HeistNow {
   cameIn?: Guide['cameIn'];
   ropeLeft: Plan['rope'];
   guiding: Guiding | undefined;
-  arrived: { words: string; left: number } | undefined;
+  arrived: { words: string; left: number; /** Of a set, a piece of which was just taken. */ pieces?: Told['pieces'] } | undefined;
   /** What was said of the shut thing last pushed at, for as long again as it stays said. */
   shutSaid: { words: string; left: number } | undefined;
   metFor: number | undefined;
@@ -574,7 +571,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.seekingRide, heist.filmingRide] = [undefined, undefined];
     heist.clock = startClock();
     [heist.countdown, heist.isCounting] = [startCountdown(SLACK ?? HARDNESS[hardness.now].inHand), false];
-    heist.plan = heist.made && paced(heist.made, HARDNESS[hardness.now].times);
+    heist.plan = heist.made && paced(heist.made, hardness.times);
     heist.guiding = undefined;
     heist.arrived = undefined;
     [heist.cut, heist.changing, heist.offer, heist.leaving, heist.away, heist.hasOffered, heist.changes] = [undefined, undefined, undefined, undefined, new Set(), false, 0];
@@ -808,7 +805,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     if (!own) return;
     if (isGathered(heist.plan, beat) && next.route.path[0] === heist.plan.beats[beat - 1].route.path.at(-1)) {
       const from = placeOf(at, heist.here) ?? placeOf(at);
-      if (from !== undefined) next = begunFrom(heist.graph, next, from, HARDNESS[hardness.now].times);
+      if (from !== undefined) next = begunFrom(heist.graph, next, from, hardness.times);
       heist.plan = { ...heist.plan, beats: heist.plan.beats.map((one, i) => (i === beat ? next : one)) };
     }
     const [first] = next.route.path;
@@ -897,7 +894,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
 
   /**
    * A set's pieces are taken by whoever passes one, in any scene, as a thing is by walking up to it; and it is said how many
-   * of how many are had: "Two of six." (sets.ts).
+   * of how many are had: "Two of six amber necklaces" (sets.ts).
    */
   function takeSet(player: Player) {
     const set = heist.plan?.set;
@@ -907,7 +904,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (piece.isTaken || !heist.castle || !isInReach(player, piece.at, heist.castle.level)) continue;
       piece.isTaken = true;
       cue('right');
-      heist.arrived = { words: setTakenWords(pieces.filter(({ isTaken }) => isTaken).length, pieces.length), left: ARRIVED };
+      const had = pieces.filter(({ isTaken }) => isTaken).length;
+      heist.arrived = { words: setTakenWords(had, set), left: ARRIVED * 1.5, pieces: { had, all: pieces.length } };
     }
   }
 
@@ -1075,7 +1073,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return reset(false);
       }
     }
-    const { beats } = paced(heist.made, HARDNESS[hardness.now].times);
+    const { beats } = paced(heist.made, hardness.times);
     const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
     const darks = heist.made.darks?.filter(({ by }) => !isBegun(by));
     const [scene] = heist.countdown.scenes.slice(-1);
@@ -1365,7 +1363,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     start();
   });
   // Chosen at the table, where the plan may be ready already: its times are of the hardness it is played at.
-  hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, HARDNESS[hardness.now].times); });
+  hardness.listen(() => { if (heist.made && heist.clock.state === 'waiting') heist.plan = paced(heist.made, hardness.times); });
 
   /** The room the player is in, if any. */
   const roomOf = ({ x, y, z }: Player) => {
@@ -1832,7 +1830,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         else {
           const way = offerWay(heist.offer.byOut, heist.offer.byDeeper, heist.offer.outBy, heist.offer.deeperTo);
           heist.toSay = offered(way, heist.offer.byOut.still);
-          hud.show(heist.plan, heist.clock, { words: heist.offer.words, mood: 'go', arrived: heist.arrived?.words, offer: { ...heist.offer.view, way } });
+          hud.show(heist.plan, heist.clock, { words: heist.offer.words, mood: 'go', arrived: heist.arrived?.words, pieces: heist.arrived?.pieces, offer: { ...heist.offer.view, way } });
           return;
         }
       }
