@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { build, preview } from 'vite';
 import { backupWords, everyLineWrong } from '../../src/heist/scenes/wentWrong.ts';
 import { openCell } from '../helpers/openCell.ts';
-import { playOut } from '../helpers/playOut.ts';
+import { endBeat } from '../helpers/endBeat.ts';
 import { beginWatch, toWatch } from '../helpers/toWatch.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -169,12 +169,14 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
       }
       await page.waitForTimeout(700);
     }
-    await page.waitForFunction(() => (window as any).castleChecks.scenes.part === 'closing', null, { timeout: 60_000 });
+    // The change after it, whichever part of it is on by now: where few pictures are drawn, the first may be over.
+    await page.waitForFunction(() => (window as any).castleChecks.scenes.part !== undefined, null, { timeout: 60_000 });
     await page.waitForTimeout(2500);
     await picture('out');
   }
   await until(`heist.capture.phase === "${isBonked ? 'freed on the way' : 'sprung'}"`, 180_000);
-  await until('!heist.isCutting && !minigames.isPlaying');
+  // An offer after it waits on the plan until it is answered.
+  await page.waitForFunction(() => { const { scenes, heist, minigames } = (window as any).castleChecks; if (scenes.isAsking) scenes.answer('deeper'); return !heist.isCutting && !minigames.isPlaying; }, null, { timeout: 60_000, polling: 200 });
   assert.equal(await animal(), who);
   // After one that the plan did not have, the beat that was broken off.
   const now = own + (isBonked ? 0 : 1);
@@ -203,16 +205,7 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
   assert.deepEqual(await page.evaluate(() => { const { drawnOthers, fox } = (window as any).castleChecks; return drawnOthers().includes(fox().animal); }), false);
   step(`${how}: ${who} goes on from ${Math.round(along * 100)}% of the guard's way, ${Math.round(left - has)} s off the countdown since the cut (${Math.round(taken)} s of it played): "${await read('heist.stage') ?? stage}"`);
   // Their beat can be ended from there, and the next one begins.
-  // A barred door on their way is lifted by hand, and then they go on.
-  for (let again = 0; again < 4 && await read(`heist.clock.beat === ${now} && heist.clock.state !== "done"`); again++) {
-    await page.evaluate(() => {
-      const { heist, placePlayer } = (window as any).castleChecks;
-      const at = heist.endOf(heist.clock.beat);
-      placePlayer(at.x, at.y + 0.02, at.z, 0);
-    });
-    await page.waitForTimeout(2000);
-    if (await read('minigames.playing?.meterName === "Bar"')) await playOut(page);
-  }
+  await endBeat(page, now);
   await until(`heist.clock.beat > ${now} || heist.clock.state === "done"`);
   step('and does what they came for');
 }

@@ -116,15 +116,20 @@ for (let tries = 0; tries < 6 && struck < 0; tries++) {
   await page.waitForFunction(() => (window as any).castleChecks.guards.bodies().every((body: Body) => body.state === 'patrolling'), null, { timeout: 30_000 });
   // From near by: a bolt shot level falls short of a guard some 5 units off, which is how far ahead some of the places are.
   i = await standBefore(3);
-  // The bolt leaves from where the last picture had them, so they are drawn there, and drawn again once they have aimed.
-  const drawn = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  await drawn();
-  const target = (await bodies())[i];
-  const [x, , z] = await player();
-  await page.evaluate((yaw: number) => (window as any).castleChecks.face(yaw), Math.atan2(x - target.x, z - target.z));
-  await drawn();
+  // The bolt leaves from where the last picture had them. Aimed in one picture and shot in the next, however few are drawn a
+  // second: a guard who has seen them walks on in between.
   since = await logged();
-  await page.keyboard.press('g');
+  const [x, z, target] = await page.evaluate((i: number) => new Promise((done) => {
+    const { player, guards, face } = (window as any).castleChecks;
+    requestAnimationFrame(() => {
+      const [{ x, z }, at] = [player(), { ...guards.bodies()[i] }];
+      face(Math.atan2(x - at.x, z - at.z));
+      requestAnimationFrame(() => {
+        for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g' }));
+        done([x, z, { x: at.x, z: at.z }]);
+      });
+    });
+  }), i) as [number, number, { x: number; z: number }];
   for (let k = 0; k < 20 && struck < 0; k++) {
     if ((await changesOf(i, since)).includes('stunned')) struck = i;
     else await wait(100);
