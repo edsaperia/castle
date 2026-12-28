@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
@@ -16,17 +16,17 @@ import { parOf } from '../src/minigames/shot/shot';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 describe('the minigames in a heist', () => {
   let [dressed, level, graph, names, told, plan] = [] as unknown as [DressedCastle, Level, NavGraph, Map<string, NamedRoom>, Plan, Plan];
+  // A castle with a room for a minigame in each of its rounds. Seed 21 was one until the vaults started on the rims of
+  // their columns' capitals (#303): with the vault fuller round the columns of the room its round 2 had for the shot,
+  // the shot finds no marks there that are in plain sight and clear of the stone. A step in each hook.
+  dressedInHooks(settle({}, 31), 31, true, (own) => { dressed = own; });
+  beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
+  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
   beforeAll(() => {
-    // A castle with a room for a minigame in each of its rounds. Seed 21 was one until the vaults started on the rims of
-    // their columns' capitals (#303): with the vault fuller round the columns of the room its round 2 had for the shot,
-    // the shot finds no marks there that are in plain sight and clear of the stone.
-    dressed = dressCastle(planFor(settle({}, 31), 31, true).plan);
-    level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]);
-    graph = buildNavGraph(dressed.storeys);
-    while (!clearJoins(graph, level)(1000));
     names = nameRooms(dressed);
     told = planFromAnswer(dressed, graph, level)!.plan;
     plan = withGames(told, dressed, level, names);

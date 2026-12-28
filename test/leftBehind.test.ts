@@ -8,6 +8,7 @@ import type { Furnishing } from '../src/castle/furnish';
 import { GEESE } from '../src/castle/geese';
 import { settle } from '../src/castle/wish';
 import { rowOfSlippers } from '../src/slippersFitting';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const goosemere = castleNamed('goosemere')!.recipe;
 
@@ -49,10 +50,7 @@ describe.each([1, 5, 8, 12, 14, 20])('what is left behind in Goosemere, seed %i'
 
 describe('a castle whose household is not out', () => {
   let castle: DressedCastle;
-  beforeAll(() => {
-    const recipe = { ...settle(goosemere, 1), household: 'any' } as const;
-    castle = dressCastle(planFor(recipe, 1).plan);
-  });
+  dressedInHooks({ ...settle(goosemere, 1), household: 'any' }, 1, false, (own) => { castle = own; });
   it('has neither', () => {
     expect(castle.furnishings.models.some(({ kind, breakfasts }) => kind === 'Slippers' || breakfasts)).toBe(false);
   });

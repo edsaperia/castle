@@ -1,8 +1,7 @@
 // No scene of nothing (src/heist/fuller.ts, #425): a walk that a link has left short takes what its room has. In the
 // page's own castles, made as the page makes them, a step in each hook.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { roomsWithHoles } from '../src/castle/mouseholes';
 import { settle } from '../src/castle/wish';
 import type { NavGraph } from '../src/guards/navigation';
@@ -18,11 +17,12 @@ import type { Level } from '../src/player/level';
 import { withScenes } from '../src/heist/watches';
 import { wayInWindow } from '../src/heist/wayInWindow';
 import { standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 // 1: Dog's hole makes Mouse's way to the kitchen short, and she takes a key there. 8: Bat's own way to the library is short. 2: nothing to mend.
 describe.each([[1, ['mouse']], [8, ['bat']], [2, []]] as const)('castle %i', (seed, whose) => {
   let [dressed, level, graph, ways, names, before, plan] = [] as unknown as [DressedCastle, Level, NavGraph, WaysIn, Map<string, NamedRoom>, Plan, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle({}, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle({}, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
   beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
   beforeAll(() => {

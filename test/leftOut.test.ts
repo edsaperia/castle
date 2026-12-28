@@ -1,8 +1,8 @@
 // Scenes that came to nothing are left out of the plan once the minigames are placed (src/heist/leftOut.ts).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
@@ -15,11 +15,12 @@ import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 let [dressed, guide, level, told, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan, Plan];
 // Bearbridge 13, where a walk came to nothing, and whoever is next would go on without it by a
 // shorter way than past the guards. A step in each hook.
-beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, 13), 13, true).plan); }, 60_000);
+dressedInHooks(settle(castleNamed('bearbridge')!.recipe, 13), 13, true, (own) => { dressed = own; });
 beforeAll(() => {
   const graph = buildNavGraph(dressed.storeys);
   level = createMeshLevel(castleSolids(dressed));

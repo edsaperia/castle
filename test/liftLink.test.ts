@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { withCarriers } from '../src/castle/carriers';
-import { castleSolids, planFor, type OpenCastle } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { castleSolids, type OpenCastle } from '../src/castle/createCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, isDriven, LIFT_DRIVE, moveCarriers } from '../src/castle/machines/lift';
 import { liftPlaceOf } from '../src/castle/machines/liftPlace';
 import { putTogether, trainIn, trainOf } from '../src/castle/machines/clockTrain';
@@ -31,6 +31,7 @@ import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movement';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const { recipe } = castleNamed('owlscar')!;
 const TICK = 1 / 60;
@@ -55,7 +56,7 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [22,
   let [dressed, stone, level, graph, before, plan] = [] as unknown as [DressedCastle, Level, Level, NavGraph, Plan, Plan];
   let runs: MachineRun[];
   let tends: ((seconds: number) => void)[];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => {
     stone = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
     level = withCarriers(stone, carriersIn(dressed));

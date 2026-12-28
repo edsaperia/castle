@@ -2,8 +2,7 @@
 // the offer before it names it, and in Owlscar the star clock is put on to strike twelve as whoever goes gets to the door.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import type { ShutWay } from '../src/castle/shutWays';
 import { openStrongroom, standIn, strongroomEars, type Strongroom } from '../src/castle/strongroom';
 import { starClock } from '../src/castle/machines/starClock';
@@ -22,6 +21,7 @@ import { setMachinesInPlay } from '../src/machines/live';
 import { startMachine, type MachineRun } from '../src/machines/run';
 import { whoDoesWhat } from '../src/tavern/briefing';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const LINES = VAULT_LINES.clock;
 const wishOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
@@ -40,7 +40,7 @@ describe.each([2, 10, 16])('Owlscar %i', (seed) => {
   let [dressed, graph, ways, plan] = [] as unknown as [DressedCastle, NavGraph, WaysIn, Plan];
   let [level, strong]: [ReturnType<typeof standOn>['level'], Strongroom] = [] as never;
   let runs: MachineRun[] = [];
-  beforeAll(() => { dressed = dressCastle(planFor(wishOf('owlscar', seed), seed, true).plan); }, 60_000);
+  dressedInHooks(wishOf('owlscar', seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
   beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
   beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); strong = openStrongroom({ dressed }, new Set<ShutWay>())!; }, 60_000);
@@ -117,7 +117,7 @@ describe('Owlscar 12, where Mouse’s shortest way to the clock is over the brid
   let [dressed, plan] = [] as unknown as [DressedCastle, Plan];
   let made: ReturnType<typeof standOn>;
   let ways: WaysIn;
-  beforeAll(() => { dressed = dressCastle(planFor(wishOf('owlscar', 12), 12, true).plan); }, 60_000);
+  dressedInHooks(wishOf('owlscar', 12), 12, true, (own) => { dressed = own; });
   beforeAll(() => { made = standOn(dressed); }, 60_000);
   beforeAll(() => { ways = waysIn(dressed, made.level, made.graph); }, 60_000);
   beforeAll(() => { plan = pagePlan(dressed, made.level, made.graph, ways); }, 60_000);
@@ -135,7 +135,7 @@ describe('a castle that found no room for one', () => {
   let [dressed, plan] = [] as unknown as [DressedCastle, Plan];
   let made: ReturnType<typeof standOn>;
   let ways: WaysIn;
-  beforeAll(() => { dressed = dressCastle(planFor(settle({ ...castleNamed('owlscar')!.recipe, strongroom: 'none' }, 10), 10, true).plan); }, 60_000);
+  dressedInHooks(settle({ ...castleNamed('owlscar')!.recipe, strongroom: 'none' }, 10), 10, true, (own) => { dressed = own; });
   beforeAll(() => { made = standOn(dressed); }, 60_000);
   beforeAll(() => { ways = waysIn(dressed, made.level, made.graph); }, 60_000);
   beforeAll(() => { plan = pagePlan(dressed, made.level, made.graph, ways); }, 60_000);
