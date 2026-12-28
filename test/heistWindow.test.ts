@@ -5,12 +5,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
+import { castleNamed } from '../src/campaign/castles';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer, startsOf } from '../src/heist/fromAnswer';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../src/heist/openingClimb';
-import { findBatsWayIn, isByRope, startsIn, withWayIn } from '../src/heist/batRope';
+import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from '../src/heist/batRope';
 import type { BatFlight } from '../src/heist/batFlight';
+import { wayInWindow } from '../src/heist/wayInWindow';
 import { LINK_WINDOW, windowFact, windowWords, withLinks } from '../src/heist/links';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';
@@ -22,9 +24,10 @@ import { flatGround } from './helpers/castleChecks';
 const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while (!next.done) next = made.next(); return next.value; };
 
 // Seeds whose Bat glides in: in 49 Mouse is nearest his window, in 8 Fox is a few steps from it, in 12 Dog. In 2 he comes to a high bridge instead.
-describe.each([49, 8, 12])('the window in castle %i of the page’s own wishes', (seed) => {
-  let [made, dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph, Start[], BatFlight, Plan, Plan];
-  beforeAll(() => { made = planFor(settle({}, seed), seed, true).plan; });
+// In the campaign's Foxhall 3 he comes over the roofs with his rope, to a window.
+describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes', 8], ['of the page’s own wishes', 12], ['foxhall', 3]] as const)('the window in castle %s, seed %i', (named, seed) => {
+  let [made, dressed, level, graph, starts, flight, plan, linked] = [] as unknown as [FloorPlan, DressedCastle, Level, NavGraph, Start[], BatFlight | BatRope, Plan, Plan];
+  beforeAll(() => { made = planFor(settle(named === 'foxhall' ? castleNamed('foxhall')!.recipe : {}, seed), seed, true).plan; });
   beforeAll(() => { dressed = dressCastle(made); });
   beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
@@ -35,28 +38,27 @@ describe.each([49, 8, 12])('the window in castle %i of the page’s own wishes',
   });
   beforeAll(() => {
     const found = run(findBatsWayIn({ dressed, level }, graph, starts, dressed.plan.seed));
-    if (!found || isByRope(found)) throw new Error(`castle ${seed} has no flight in`);
+    if (!found) throw new Error(`castle ${seed} has no way in for Bat`);
     flight = found;
   });
-  beforeAll(() => { plan = withWayIn(planFromAnswer(dressed, graph, level, startsIn(starts, flight, graph), 'bat', false)!.plan, flight); });
+  beforeAll(() => { plan = withWayIn(planFromAnswer(dressed, graph, level, startsIn(starts, flight, graph), 'bat', isByRope(flight) && flight.passage !== undefined)!.plan, flight); });
   beforeAll(() => {
     const names = nameRooms(dressed);
-    linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), flight.glide.course.window);
+    linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed));
   });
 
-  it('is opened from inside by another of the crew, in a scene of their own just before Bat glides in at it', () => {
+  it('is opened from inside by another of the crew, in a scene of their own just before Bat comes in at it', () => {
     expect(linked.windows).toHaveLength(1);
     const [window] = linked.windows!;
     const [opener, flier] = [linked.beats[window.by], linked.beats[window.for]];
     expect(window.for).toBe(window.by + 1);
-    expect(flier.comesIn?.name).toBe('glide');
+    expect(flier.comesIn?.name).toBe(isByRope(flight) ? 'over' : 'glide');
     expect(flier.who).toBe('bat');
     expect(opener.who).not.toBe('bat');
     expect(opener.kind).toBe('unlatch');
-    expect(window.room).toBe(flight.glide.course.window.room);
-    // It ends where Bat comes down, inside the window, and is no long walk.
-    const inside = linked.starts!.find(({ who }) => who === 'bat')!.node;
-    expect(opener.route.path.at(-1)).toBe(inside);
+    expect(window.room).toBe(wayInWindow(flight, dressed)!.room);
+    // It ends in the window's own room, wherever the plan starts Bat, and is no long walk.
+    const inside = opener.route.path.at(-1)!;
     expect(graph.room[inside]).toBe(window.room);
     expect(opener.route.length).toBeLessThanOrEqual(LINK_WINDOW.farthest);
     // From where their last beat left them, or where they came in.
@@ -88,7 +90,7 @@ describe.each([49, 8, 12])('the window in castle %i of the page’s own wishes',
     expect(opener.leaves).toContain(fact);
     expect(flier.needs).toContain(fact);
     expect(flier.slower[fact]).toBe(LINK_WINDOW.slower);
-    expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: windowWords(opener.who, 'bat'), at: window.at });
+    expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: windowWords(opener.who, 'bat', window.told), at: window.at });
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
   });
 

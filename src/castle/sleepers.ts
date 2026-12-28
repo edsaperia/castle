@@ -1,6 +1,7 @@
 // Who is asleep in a castle whose house sleeps by day (docs/ASLEEP.md): in a few of its bedchambers, with the curtains
 // drawn, one of the house each. The bats hang from a bar under the ceiling. Plain data: features/sleepers.ts draws them.
 import type { Point } from '../grid/grid';
+import type { HOW_ASLEEP } from '../guards/gaoler';
 import { metres } from '../scale';
 import type { Room } from '../floorplan/floorPlan';
 import type { CastleWindow } from './dressCastle';
@@ -26,7 +27,7 @@ export const ASLEEP = {
 } as const;
 
 /** Where one hangs: the place on the floor under the middle of its bar, facing the way they do, in plan coordinates and a height. */
-export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number }
+export interface Sleeper { readonly room: string; readonly at: readonly [x: number, y: number, z: number]; readonly facing: number; /** Hanging from a bar, flat on a bed or a floor, or on a stool at a table. */ readonly how: keyof typeof HOW_ASLEEP }
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
@@ -66,7 +67,7 @@ function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room
   });
   const [best] = all.sort((a, b) => a.by - b.by);
   // They face away from their bed, into the room.
-  return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(best.y - bed.at[1], best.x - bed.at[0]) };
+  return best && { room: room.id, at: [best.x, best.y, z], facing: Math.atan2(best.y - bed.at[1], best.x - bed.at[0]), how: 'hanging' };
 }
 const reachOf = ({ block }: Furnishing) => (block ? Math.hypot(block.width / 2, (block.to - block.from) / 2) : 0);
 function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {

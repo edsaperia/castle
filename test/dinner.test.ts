@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { nameHouse } from '../src/houses';
 import { castleNamed } from '../src/campaign/castles';
+import { greatSpit } from '../src/castle/machines/spit';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
-import { cooksNow, hatchOf, isDinnerUp } from '../src/heist/dinner';
+import { cooksNow, hatchOf, isDinnerUp, keepDown } from '../src/heist/dinner';
 import { dinnerDoes, ridesDoes } from '../src/heist/dinnerWords';
 import { goingUp, TAKES as PARTS, WAITER_PAR, WAITER_WORDS } from '../src/heist/waiterScene';
 import { NOTHING_ASKED } from '../src/minigames/frame';
@@ -267,4 +268,24 @@ it('says who does it for whom', () => {
   expect([dinnerDoes('mouse', 'fox'), dinnerDoes('fox', 'fox'), dinnerDoes('fox', 'bat')]).toEqual([
     'gets the dinner going, so that I can slip by behind it', 'gets the dinner going, to slip by behind it', 'gets the dinner going, so that Bat can slip by behind it',
   ]);
+});
+
+it('the waiter stays below for whoever is to get in, once it has come down, and goes up again when nobody is', () => {
+  const machine = greatSpit({ kitchen: 'kitchen', hall: 'hall', hearth: { foot: { x: 0, y: 0, z: 0 }, yaw: 0 }, waiter: { foot: { x: 3, y: 0, z: 0 }, yaw: 0 }, storey: 2 });
+  const run = startMachine(machine);
+  const hatch = { machine, part: machine.parts.find(({ what }) => what === 'hall waiter')! };
+  const [low, high] = ['dumb waiter', hatch.part.id];
+  let [top, downAt] = [0, -1];
+  for (let t = 0; t < 60; t += 0.1) {
+    run.tick(0.1);
+    top = Math.max(top, run.movedOf(low));
+    // From when it is on its way down.
+    if (top === 1) keepDown(run, hatch);
+    if (top === 1 && downAt < 0 && run.movedOf(low) < 0.03) downAt = t;
+    if (downAt >= 0) expect(Math.max(run.movedOf(low), run.movedOf(high))).toBeLessThan(0.05);
+  }
+  expect(downAt).toBeGreaterThan(5);
+  expect([run.stateOf(low), run.stateOf(high)]).toEqual(['going', 'going']);
+  for (let t = 0; t < 9; t += 0.1) run.tick(0.1);
+  expect(run.movedOf(low)).toBeGreaterThan(0.9);
 });
