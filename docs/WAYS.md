@@ -70,7 +70,7 @@ Where Bat can string a rope from window to window that saves Fox much of a walk,
 - **Nobody is left without a way:** it comes up by itself once Fox's scene is over, or as soon as anybody leaves.
 - **Guards** go over no such bridge, whether it is up or down (`offBridges`, `src/guards/play.ts`).
 - **Bat's scene** is his first, over the roofs to the gap ([ROPES.md](ROPES.md), *In a heist*). Where there is no way for him to it, the rope is simply there from the end of the scene before (`tendBridge`, `src/heist/play.ts`).
-- **How many heists have one,** of seeds 1 to 12, with the plans made as the page makes them: Goosemere 4, Bearbridge 2, Owlscar 2, Foxhall 3. 30 of the 48 have the ledge or the rope. **With the crossings on** in the other three, Goosemere still has 4, Bearbridge 2, Owlscar none and Foxhall 3 (2026-12-28).
+- **How many heists have one,** of seeds 1 to 12, with the plans made as the page makes them: Goosemere 4, Bearbridge 2, Owlscar 2, Foxhall 3. 30 of the 48 have the ledge or the rope. **With the crossings on** in the other three, Goosemere had 4, Bearbridge 2, Owlscar none and Foxhall 3; since Goosemere asks for Mouse's own ways as well, it has none (2026-12-28).
 
 ## From the ask to the words
 
