@@ -15,7 +15,7 @@ export const minigames = feature({
   view: ({ materials }) => ({ castle: { dressed } }) => {
     const object = new THREE.Group();
     const stage: MinigameStage = {
-      group: new THREE.Group(), carried: materials.light.uniforms, library: materials.library, leaf: (door, room) => looseLeaf(materials, dressed, door, room),
+      group: new THREE.Group(), castle: dressed, carried: materials.light.uniforms, library: materials.library, leaf: (door, room) => looseLeaf(materials, dressed, door, room),
       litAt: (material, room, at) => lightAsAt(material, materials.light, lightAt(dressed, room, at)),
     };
     stage.group.name = 'Minigame';

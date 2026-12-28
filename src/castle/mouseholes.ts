@@ -1,7 +1,9 @@
-// Mouseholes: small arches at the foot of a wall, one in most rooms, into the ways inside the walls (`insideWalls.ts`).
-// They are there in every castle, whether or not anybody goes in by one. Plain data, and a little stone.
+// Mouseholes: small arches at the foot of a wall, one to every three rooms or so, into the ways inside the walls
+// (`insideWalls.ts`): fewer would do nobody any good, and one that is everywhere is not found. They are there in every
+// castle, whether or not anybody goes in by one, and where a heist's Mouse goes, in each room of her ways. Plain data, and a little stone.
 import type { Point } from '../grid/grid';
 import { metres } from '../scale';
+import { crawlsOf } from './crawled';
 import { blindKey } from './doors';
 import type { Building } from './feature';
 import { frameOf } from './halfWall';
@@ -18,6 +20,8 @@ export interface Mousehole {
   /** Its middle on that wall's own line, in plan, and the way out of it into the room. */
   readonly at: Point;
   readonly out: Point;
+  /** Whether somebody is at home (`holeEyes.ts`). */
+  readonly isHome: boolean;
 }
 
 /** Half its width, and how high it is up to its curve and its crown. */
@@ -26,12 +30,23 @@ const RIM = { wide: metres(0.07), proud: metres(0.025) } as const;
 /** What stands on the floor keeps this far from one, and only what is lower than this counts. */
 const CLEAR = metres(0.45);
 const LOW = metres(0.7);
-const KINDS = new Set(['chamber', 'destinationRoom', 'corridor', 'greatHall', 'towerRoom']);
+export const HOLED = new Set(['chamber', 'destinationRoom', 'corridor', 'greatHall', 'towerRoom']);
 /** A wall shorter than this has none, for the piers at its ends. */
 const SHORTEST = metres(1.5);
 
+/** The share of the rooms with space for one that has it: of any house's castle, and of the mice's own. And the share of the holes with somebody at home. */
+const SHARE = { any: 0.33, mice: 0.7, home: 0.6 } as const;
+
+/** The rooms that a heist's Mouse goes through, from stop to stop; or that the others do. */
+function roomsOf({ critical }: Building['plan'], isMouse: boolean): ReadonlySet<string> {
+  const own = new Set((critical?.stops ?? []).flatMap(({ asked: { id, who } }) => ((who === 'mouse') === isMouse ? [id] : [])));
+  return new Set((critical?.ways ?? []).flatMap((way) => (way.given && own.has(way.asked.from) ? way.rooms : [])));
+}
+
 /** Every one of a castle, and the sides of its cells whose walls are stopped by a door that leads nowhere, by `blindKey`. */
 export interface Mouseholes { readonly holes: Mousehole[]; readonly stopped: string[] }
+
+export const roomsWithHoles = ({ mouseholes: { holes } }: { readonly mouseholes: Pick<Mouseholes, 'holes'> }): ReadonlySet<string> => new Set(holes.map(({ room }) => room));
 
 /** The hollow walls of a floor, that the holes on it lead into. */
 export function wallsBehind(storeys: Storeys, stopped: readonly string[], floor: number): WallsOfFloor {
@@ -40,26 +55,45 @@ export function wallsBehind(storeys: Storeys, stopped: readonly string[], floor:
 }
 
 export function makeMouseholes(castle: Building): Mouseholes {
-  const { storeys, chance, made } = castle;
+  const { storeys, chance, made, plan } = castle;
+  const share = plan.recipe.house === 'crumb' ? SHARE.mice : SHARE.any;
+  const hers = roomsOf(plan, true);
+  // Where the others go Mouse is sent to a door of theirs, to go in at the tiny one in it: a hole there would be taken for that.
+  const theirs = roomsOf(plan, false);
   const stopped = [...castle.blind.keys()];
   const found: Mousehole[] = [];
   const things = [made.furnishings, made.doors].flatMap(({ models, pieces }) => pieces.map(({ model, room, at }) => ({ room, at, reach: Math.hypot(models[model].width, models[model].length) / 2 })));
   const inRoom = new Map<string, typeof things>();
   for (const thing of things) { const own = inRoom.get(thing.room); if (own) own.push(thing); else inRoom.set(thing.room, [thing]); }
+  // First those that somebody is to go in or out by, in the walls that their way runs in.
+  const crawls = crawlsOf(storeys);
   for (let floor = storeys.lowest; floor <= storeys.highest; floor++) {
     const byRoom = new Map<string, { wall: HollowWall; out: Point }[]>();
     for (const wall of wallsBehind(storeys, stopped, floor).walls.values()) for (const { room, out } of wall.rooms) byRoom.set(room, [...(byRoom.get(room) ?? []), { wall, out }]);
     for (const [id, walls] of byRoom) {
       const room = storeys.plan.rooms.find((one) => one.id === id);
-      if (!room || !isIndoors(room) || room.floor !== floor || !KINDS.has(room.kind) || storeys.dropOf(room)) continue;
+      if (!room || !isIndoors(room) || room.floor !== floor || !HOLED.has(room.kind) || storeys.dropOf(room)) continue;
+      // A way that is crawled has its holes, whoever else goes through its rooms.
+      const asked = crawls.ends.filter((end) => end.room === id && end.floor === floor);
+      if (!asked.length && (theirs.has(id) || (!hers.has(id) && chance(`has a mousehole ${id}`) >= share))) continue;
       const base = (floor - 1) * FLOOR;
       const near = (inRoom.get(id) ?? []).filter(({ at }) => at[2] - base < LOW);
       const spots = walls.filter(({ wall }) => wall.long >= SHORTEST).flatMap(({ wall, out }) => [0.5, 0.33, 0.67].map((share) => ({
         wall: wall.key, out, at: [wall.from[0] + (wall.to[0] - wall.from[0]) * share, wall.from[1] + (wall.to[1] - wall.from[1]) * share] as Point,
         by: chance(`mousehole ${id} ${wall.key} ${share}`),
       }))).sort((a, b) => a.by - b.by);
-      const spot = spots.find(({ at, out }) => near.every(({ at: [x, y], reach }) => Math.hypot(x - at[0] - out[0] * HALF_WALL, y - at[1] - out[1] * HALF_WALL) > reach + CLEAR));
-      if (spot) found.push({ room: id, floor, wall: spot.wall, at: spot.at, out: spot.out });
+      const isFree = ({ at, out }: { at: Point; out: Point }) => near.every(({ at: [x, y], reach }) => Math.hypot(x - at[0] - out[0] * HALF_WALL, y - at[1] - out[1] * HALF_WALL) > reach + CLEAR);
+      for (const wall of new Set(asked.map((end) => end.wall))) {
+        // In the middle of it if it can be, well clear of the piers.
+        const { at: [mx, my] } = asked.find((end) => end.wall === wall)!;
+        const off = ({ at: [x, y] }: { at: Point }) => Math.hypot(x - mx, y - my);
+        const own = spots.filter((spot) => spot.wall === wall).sort((a, b) => off(a) - off(b));
+        const at = own.find(isFree) ?? own[0];
+        if (at) found.push({ room: id, floor, wall, at: at.at, out: at.out, isHome: false });
+      }
+      if (asked.length) continue;
+      const spot = spots.find(isFree);
+      if (spot) found.push({ room: id, floor, wall: spot.wall, at: spot.at, out: spot.out, isHome: chance(`at home ${id}`) < SHARE.home });
     }
   }
   for (const hole of found) drawHole(castle, hole);

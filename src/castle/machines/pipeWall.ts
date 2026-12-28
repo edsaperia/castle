@@ -7,8 +7,8 @@ import type { MachineRun } from '../../machines/run';
 import type { Round } from '../../minigames/frame';
 import { flowOf, layCourse, type Course, type Outlet, type Turns } from '../../minigames/pipes/course';
 
-/** What they are called in the machine, and which of the pipes' rounds they are: the one that a heist's second asks for. */
-export const PIPES = { id: 'panel', fountain: 'fountain', goose: 'goose', round: 2 } as const;
+/** What they are called in the machine, and which of the pipes' rounds they are: the third, for fresh players found the second too easy. */
+export const PIPES = { id: 'panel', fountain: 'fountain', goose: 'goose', round: 3 } as const;
 
 export interface PipeWall {
   /** The castle's own, or while they are played by themselves another round's. */

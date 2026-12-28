@@ -21,6 +21,7 @@ import type { Level } from '../player/level';
 import { metres } from '../scale';
 import { NAMES } from './crewNames';
 import { waterDoes } from './fountainWords';
+import { sightFrom } from '../minigames/tug/place';
 import { withGame } from './games';
 import { heistGameNamed } from './games/list';
 import { HEIST } from './measures';
@@ -38,6 +39,8 @@ const ROUNDS: readonly Round[] = [1, 1, 2];
 /** Whoever wonders has them this far out of the corner of his eye, in radians, or stone between. */
 const ASIDE = 0.35;
 
+/** The opening look is so far from him and from what is to be taken, and turns no further from the one to the other. */
+const LOOKS = { near: metres(3), far: metres(14), turns: 1.7 } as const;
 const LEVEL = metres(0.1);
 /** So many rounds are tried, at most. */
 const TRIED = 90;
@@ -71,14 +74,30 @@ export function* fountainRounds(fountain: Part, level: Level, floor: number, rou
   return rounds.sort((a, b) => a.far - b.far).slice(0, TRIED).map(({ way }) => way);
 }
 
+/** The opening look at him where he stands now, and from him to what is to be taken: from a place that sees both, and has the least to turn; or only at that, if there is none. */
+function glanceAt({ places, straight, glance: { x, y, z }, prize }: Watch, him: Spot, level: Level): Watch['glance'] {
+  const thing = { x: prize!.x, y: prize!.y + metres(0.5), z: prize!.z };
+  const eyes = [...straight, ...places].flatMap((spot) => {
+    const eye = { x: spot.x, y: spot.y + metres(1.9), z: spot.z };
+    const [toIt, toHim] = [thing, him].map((at) => Math.hypot(at.x - eye.x, at.z - eye.z));
+    const turn = turnBetween(yawTowards(eye, thing), yawTowards(eye, him));
+    return toIt > LOOKS.near && toIt < LOOKS.far && toHim > LOOKS.near && toHim < LOOKS.far && Math.abs(turn) < LOOKS.turns ? [{ eye, turn, worth: Math.abs(turn) + (toIt + toHim) / LOOKS.far }] : [];
+  }).sort((a, b) => a.worth - b.worth);
+  const best = eyes.find(({ eye }) => { const sees = sightFrom(level, eye); return sees(thing) && [1.1, 1.5].every((up) => sees({ x: him.x, y: him.y + metres(up), z: him.z })); });
+  if (!best) return { x, y, z, yaw: yawTowards({ x, y, z }, thing) };
+  const yaw = yawTowards(best.eye, thing);
+  return { ...best.eye, yaw, from: yaw + best.turn, hasGuard: true };
+}
+
 /** The same scene with the fountain dry: he stands at the basin where his back is best turned to whoever walks by, and there he stays. Nothing where he would have them in sight from any side of it. */
 export function dryWatch(watch: Watch, fountain: Part, level: Level, sees: number): Watch | undefined {
   const floor = watch.start.y;
   const turned = besideIt(fountain, level, floor).map((spot) => ({ spot, aside: Math.min(...watch.straight.map((at) => (Math.hypot(at.x - spot.x, at.z - spot.z) > sees ? Math.PI : Math.abs(turnBetween(spot.yaw, yawTowards(spot, at)))))) })).sort((a, b) => b.aside - a.aside)[0];
   if (!turned || turned.aside < ASIDE + Math.PI / 6) return undefined;
   const at: Post = { ...turned.spot, stands: WONDERS };
+  const glance = glanceAt(watch, at, level);
   // A round has two ends: he never comes to leave the first for the other, which is hardly a step away.
-  return { ...watch, guards: [{ posts: [at, { ...at, x: at.x + 0.01 }], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, fountain: 'dry' };
+  return { ...watch, guards: [{ posts: [at, { ...at, x: at.x + 0.01 }], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, glance, fountain: 'dry' };
 }
 
 /** Somewhere to stand by a thing, as near as can be, and the doorway that the beat's way comes into its room by. */

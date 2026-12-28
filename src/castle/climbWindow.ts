@@ -34,8 +34,8 @@ const ENDS = 0.2;
 const VIEW = 20;
 /** The window's middle is so far from both ends of it. */
 const BESIDE = 0.5;
-/** What each is worth, in cells walked to the first stop. */
-const WORTH = { storey: 8, air: 2, wide: 1.5, room: 5, view: 0.8 } as const;
+/** What each is worth, in cells walked to the first stop. A room that somebody has a stop in is had only where there is no other: whoever climbs in has a door to go through first. */
+const WORTH = { stop: 1000, storey: 8, air: 2, wide: 1.5, room: 5, view: 0.8 } as const;
 /** A bridge's pier whose middle is so near the wall is in the way of the climb, whose camera needs 3.6 m, as far as this to each side of it. */
 const PIER_BEFORE = { out: metres(3.6) + PIER, aside: PIER + 0.1 } as const;
 /** Not a window to come in by: outside, or no floor to drop on to. */
@@ -85,6 +85,7 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
   const first = stops.find((stop) => stop.given && stop.asked.who === who && !stop.asked.wayIn);
   if (who === undefined || !first?.given) return undefined;
   const steps = walkFrom(storeys, first.room);
+  const stopsIn = new Set(stops.flatMap((stop) => (stop.given && !stop.asked.wayIn ? [stop.room] : [])));
   // A tower built for it is where it is climbed to, however low the castle. No other wall is looked at.
   const tower = storeys.plan.climbingTower?.window;
   let best: { window: Omit<ClimbWindow, 'way'>; cost: number } | undefined;
@@ -100,7 +101,7 @@ export function chooseClimbWindow(storeys: Storeys, roofs: ReadonlyMap<string, R
         if (!found) return;
         const { clear, air, view, wall } = found;
         const wide = distance(wall.from, wall.to);
-        const cost = far + Math.max(0, far - NEAR) - WORTH.storey * clear - WORTH.air * air - WORTH.view * view - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0);
+        const cost = far + Math.max(0, far - NEAR) - WORTH.storey * clear - WORTH.air * air - WORTH.view * view - WORTH.wide * Math.min(WIDE.most, wide) + (room.kind === 'corridor' ? WORTH.room : 0) + (stopsIn.has(room.id) ? WORTH.stop : 0);
         if (!best || cost < best.cost - 1e-9) best = { window: { room: room.id, floor: room.floor, cell: id, side: i, wall }, cost };
       });
     }

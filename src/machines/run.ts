@@ -27,10 +27,15 @@ export interface MachineRun {
   standWith(id: string, fault: Fault): void;
   /** Puts what a part has moved to so much: a clock's hands to an hour. */
   put(id: string, moved: number): void;
+  /** Takes what is on a part off it, for a scene that has it in hand: the cover of a waiter, the cheese of a spit. */
+  bare(id: string, isBare: boolean): void;
+  isBare(id: string): boolean;
   /** Strikes a bell, whoever does it: its clock, or somebody who swings from it. */
   ring(id: string): void;
   /** Seconds since it was last struck: Infinity if it never was. */
   rungAgo(id: string): number;
+  /** How fast all of it goes, by whoever drives it: 1 is its own pace. */
+  pace: number;
   tick(seconds: number): void;
   /** The last 32 things that happened. */
   readonly happenings: readonly MachineHappening[];
@@ -52,8 +57,10 @@ export function startMachine(machine: Machine): MachineRun {
     if (!own) throw new Error(`The ${machine.name} has no ${id}.`);
     return own;
   };
+  const bared = new Set<string>();
   const happenings: MachineHappening[] = [];
   let count = 0;
+  let pace = 1;
   const tell = (kind: MachineTold, part: string) => { happenings.push({ kind, part, number: ++count }); if (happenings.length > 32) happenings.shift(); };
 
   function step(seconds: number) {
@@ -71,7 +78,7 @@ export function startMachine(machine: Machine): MachineRun {
       const isDone = part.rests === undefined ? part.ends && own.moved >= 1 : own.rests > 0;
       own.speed = own.isGoing && !isDone ? Math.min(1, own.speed + seconds / EASES.goes) : Math.max(0, own.speed - seconds / EASES.rests);
       const before = own.moved;
-      own.moved += (own.isBack ? -1 : 1) * part.rate * own.speed * seconds;
+      own.moved += (own.isBack ? -1 : 1) * part.rate * own.speed * pace * seconds;
       if (!part.ends) continue;
       if (!own.isGoing && part.back) own.moved -= part.back * seconds;
       own.moved = Math.min(1, Math.max(0, own.moved));
@@ -83,6 +90,8 @@ export function startMachine(machine: Machine): MachineRun {
 
   return {
     machine, happenings,
+    get pace() { return pace; },
+    set pace(next) { pace = next; },
     part: (id) => of(id).part,
     stateOf(id) {
       const { fault, isGoing } = of(id);
@@ -114,6 +123,8 @@ export function startMachine(machine: Machine): MachineRun {
         if (part.ends) own.moved = part.starts ?? 0;
       }
     },
+    bare(id, isBare) { if (isBare) bared.add(of(id).part.id); else bared.delete(id); },
+    isBare: (id) => bared.has(id),
     ring(id) { of(id).rung = 0; tell('rings', id); },
     rungAgo: (id) => of(id).rung,
     tick(seconds) {

@@ -88,6 +88,8 @@ class RoomGraph {
   }
 }
 
+/** So many passages of a kind are tried for a way. */
+const NEAREST = 24;
 const NONE: Partial<Record<StopPurpose, string>> = {
   court: 'No court can be reached.', cloister: 'No cloister can be reached.', 'wall-walk': 'No stretch of wall-walk can be reached.', cellar: 'The castle has no passage from underneath.', dungeon: 'The castle has no place for a dungeon.',
 };
@@ -234,6 +236,10 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       return { way: null, without: [...without, { kind: first, why: 'No door on the way has one round it.' }] };
     }
     type Found = { rooms: string[]; passed: number; stretches: PassageTaken[] };
+    // There can be hundreds, and few are anywhere near: those that would be the shortest if nothing were in the way, by either way through.
+    const [there, back] = [graph.passedTo(from), graph.passedTo(to)];
+    const about = ({ from: { room: a }, to: { room: b } }: Passage) => Math.min((there.get(a) ?? Infinity) + (back.get(b) ?? Infinity), (there.get(b) ?? Infinity) + (back.get(a) ?? Infinity));
+    const near = new Map([...new Set(wanted)].map((kind) => [kind, passages.filter((one) => one.kind === kind).map((one) => ({ one, by: about(one) })).filter(({ by }) => by <= mostRooms).sort((x, y) => x.by - y.by).slice(0, NEAREST).map(({ one }) => one)]));
     const on = (so: Found, left: readonly PassageKind[]): Found | null => {
       const here = so.rooms.at(-1)!;
       const been = new Set([...guarded, ...so.rooms.slice(0, -1)]);
@@ -243,7 +249,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
         return last && { ...so, rooms: [...so.rooms, ...last.rooms.slice(1)], passed: so.passed + last.passed };
       }
       const [kind, ...rest] = left;
-      const tries = passages.filter((one) => one.kind === kind && !so.stretches.some(({ passage }) => passage === one.id)).flatMap((one) => [{ one, ends: [one.from.room, one.to.room], isBackwards: false }, ...(one.isOneWay ? [] : [{ one, ends: [one.to.room, one.from.room], isBackwards: true }])]);
+      const tries = near.get(kind)!.filter((one) => !so.stretches.some(({ passage }) => passage === one.id)).flatMap((one) => [{ one, ends: [one.from.room, one.to.room], isBackwards: false }, ...(one.isOneWay ? [] : [{ one, ends: [one.to.room, one.from.room], isBackwards: true }])]);
       return tries.reduce<Found | null>((best, { one, ends: [near, far], isBackwards }) => {
         const into = go(near, new Set([...been, ...(near === to ? [] : [to])]));
         if (!into) return best;
@@ -303,14 +309,18 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     return { asked: way, given: true, ...first, ...lacking, second: answer };
   };
 
-  /** One gets out over the wall wherever somebody got in there, and by a window only if one came in by it. */
+  /**
+   * One gets out over the wall wherever somebody got in there, and by a window only if one came in by it. With its walks to be
+   * short, and somebody sprung who knows the castle from below, the secret passage is a way out for everybody.
+   */
   function findWaysOut(): CriticalAnswer['waysOut'] {
     const places = asked.stops.flatMap(({ id, who, wayIn }) => (entries.has(id) ? [{ who, by: wayIn!, room: found.get(id)!.id }] : []));
+    const passage = plan.recipe.shortWalks && plan.recipe.frees !== null ? under?.room : undefined;
     const lastOf = new Map<string, CriticalStop>();
     for (const stop of asked.stops) if (stop.round !== undefined && found.has(stop.id)) lastOf.set(`${stop.who} ${stop.round}`, stop);
     return [...lastOf.values()].map(({ id, who, round }) => {
       const from = found.get(id)!.id;
-      const outs = [{ by: 'gate' as const, room: gateHall.id }, ...places.filter((one) => one.by === 'over the wall' || one.who === who)]
+      const outs = [{ by: 'gate' as const, room: gateHall.id }, ...places.filter((one) => one.by === 'over the wall' || one.who === who), ...(passage ? [{ by: 'underneath' as const, room: passage }] : [])]
         .flatMap(({ by, room }) => { const way = graph.wayOut(from, room); return way ? [{ who, round: round!, from: id, by, ...way }] : []; });
       return outs.reduce((least, one) => (one.passed < least.passed ? one : least));
     });

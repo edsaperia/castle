@@ -87,9 +87,13 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
     // He looks at the basin, there where he stands and where each of his rounds begins.
     const { at: basin } = castle.dressed.machines.flatMap(({ parts }) => parts).find(({ what }) => what === 'fountain')!;
     for (const { guards: [{ posts: [at] }] } of [watch!, fed!]) expect(Math.abs(turnBetween(at.yaw, yawTowards(at, basin)))).toBeLessThan(0.05);
-    const said = [watch!, fed!].map((one) => { const own = startEvade(one, castle.level); const first = saysNow(own); while (own.isLooking) own.tick(1 / 60, STILL); return [first, saysNow(own)]; });
+    const said = [watch!, fed!].map((one) => { const own = startEvade(one, castle.level); let looked = saysNow(own); while (own.isLooking) { looked = saysNow(own); own.tick(1 / 60, STILL); } return [looked, saysNow(own)]; });
     expect(said.map(([, now]) => now)).toEqual(['He looks after the fountain. He’s fond of it.', 'His fountain has stopped. Slip by behind him.']);
     expect(said[0][0]).toBe(`There’s the ${watch!.prize!.words}.`);
+    // The opening look at the dry fountain begins at him, if he is in sight from there, and ends at what is to be taken.
+    const { glance, prize, guards: [{ posts: [him] }] } = fed!;
+    expect(Math.abs(turnBetween(glance.yaw, yawTowards(glance, prize!)))).toBeLessThan(0.01);
+    expect(Math.abs(turnBetween(glance.from!, yawTowards(glance, him)))).toBeLessThan(0.01);
     expect(taskOf(fed!, undefined, 'straight ahead')).toBe(`Past the guard, unseen, to the ${fed!.prize!.words}, straight ahead.`);
     const walked = walkStraight(startEvade(fed!, castle.level, undefined, howLitIn(castle)));
     expect([walked.result !== undefined, walked.wentRound, walked.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);

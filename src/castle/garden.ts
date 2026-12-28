@@ -80,8 +80,12 @@ const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
 const plus = (a: Point, b: Point, by = 1): Point => [a[0] + b[0] * by, a[1] + b[1] * by];
 const middleOf = ({ from, to }: { from: Point; to: Point }): Point => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
 
-export function fromLine([x, y]: Point, { from, to }: { from: Point; to: Point }): number {
-  const [dx, dy] = minus(to, from);
+export function fromLine(at: Point, { from, to }: { from: Point; to: Point }): number {
+  // Asked hundreds of thousands of times for a court, so it makes no lists.
+  const x = at[0];
+  const y = at[1];
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
   const long = dx * dx + dy * dy;
   const share = long > 0 ? Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / long)) : 0;
   return Math.hypot(x - from[0] - dx * share, y - from[1] - dy * share);
@@ -146,7 +150,27 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     const shutGates = sides.filter(({ cell, beyond, ...side }) => { const stand = storeys.standing(1, cell, { beyond, ...side }); return stand.kind === 'wall' && stand.opening !== null && BARRED.includes(stand.opening); }).map(middleOf);
     // Under a bridge there are piers, and no sky.
     const bridged = cells.filter(({ id }) => Array.from({ length: storeys.highest - 1 }, (_, i) => i + 2).some((floor) => storeys.at(floor, id) !== undefined));
-    const fromWalls = (at: Point) => Math.min(...sides.map((side) => fromLine(at, side))) - HALF_WALL;
+    // Asked of every place on a fine grid over the court, so it makes no lists.
+    const fromWalls = (at: Point) => {
+      let least = Infinity;
+      for (const side of sides) least = Math.min(least, fromLine(at, side));
+      return least - HALF_WALL;
+    };
+    /**
+     * Whether a place is further than `clear` from every wall, as `fromWalls(at) > clear` says: a wall whose box is further
+     * off than that by a hair need not be measured.
+     */
+    const boxes = sides.map(({ from, to }) => [Math.min(from[0], to[0]), Math.max(from[0], to[0]), Math.min(from[1], to[1]), Math.max(from[1], to[1])] as const);
+    const isClearOfWalls = (at: Point, clear: number) => {
+      const reach = clear + HALF_WALL + 1e-6;
+      for (let k = 0; k < sides.length; k++) {
+        const [left, right, low, high] = boxes[k];
+        const [dx, dy] = [Math.max(left - at[0], 0, at[0] - right), Math.max(low - at[1], 0, at[1] - high)];
+        if (dx * dx + dy * dy > reach * reach) continue;
+        if (!(fromLine(at, sides[k]) - HALF_WALL > clear)) return false;
+      }
+      return true;
+    };
     const isUnderSky = (at: Point, reach: number) => bridged.every(({ centre }) => Math.hypot(at[0] - centre[0], at[1] - centre[1]) > 1.25 + reach);
     const inCourt = ([x, y]: Point) => own.has(storeys.cellAt(x, y) ?? '');
     const court: GardenPiece[] = [];
@@ -156,7 +180,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
       const [left, low] = [0, 1].map((axis) => Math.min(...cells.map(({ centre }) => centre[axis])) - 1.5);
       const [across, up] = [0, 1].map((axis) => Math.ceil((Math.max(...cells.map(({ centre }) => centre[axis])) + 1.5 - [left, low][axis]) / STEP));
       const at = (i: number): Point => [left + (i % across) * STEP, low + Math.floor(i / across) * STEP];
-      const free = Array.from({ length: across * up }, (_, i) => inCourt(at(i)) && fromWalls(at(i)) > BODY_RADIUS + PIER_OUT - HALF_WALL && rails.every((rail) => fromLine(at(i), rail) > rail.radius + BODY_RADIUS));
+      const free = Array.from({ length: across * up }, (_, i) => inCourt(at(i)) && isClearOfWalls(at(i), BODY_RADIUS + PIER_OUT - HALF_WALL) && rails.every((rail) => fromLine(at(i), rail) > rail.radius + BODY_RADIUS));
       const open = Uint8Array.from(free, Number);
       /** Which stretch of free ground each way leads to; a number below 0 for a way that leads nowhere. */
       const parts = () => {

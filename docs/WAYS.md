@@ -14,7 +14,7 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | `forced` | Dog | "We break through the cracked wall straight ahead" |
 | `over` | Bat | "We go over by the hall's roof behind us" |
 
-**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Nobody asks for the other kinds yet.
+**Every heist asks for `balanced` on Fox's ways** (`OWN_WAYS`, `src/heist/writeAsk.ts`), and the rest of a way is walked. It is only a wish: no castle is passed over for want of it. Mouse's way inside the walls (`crawled`) is asked for with the recipe's `ownWays` (`&ownways=1`), which Goosemere has; but not on her way to the cloister there, where she has the pipes to turn, for a beat has one minigame. Nobody asks for the other kinds yet.
 
 ## Fox's ledge
 
@@ -28,6 +28,19 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 - **How many castles:** of heists 100 to 121, 9 of 22 have one. More would have one if a ledge could go round a corner of the wall: 13 of 20 by the shapes alone, against 9.
 - **Beams** over tall halls are found too (`beamsOver`), but none is built: in the 11 castles tried, none stands where Fox is going.
 
+## Inside the walls (`crawled`)
+
+The hollow walls are the castle's own ([WALLS.md](WALLS.md)). The maker gives the shortest way through them, for each two rooms of a floor that have no door from one to the other, that is 7 to 28 m long and has two corners or more where Mouse can go wrong. There are 80 to 550 in a castle, found in about 50 ms, and only those that somebody's way goes by matter to the rest (`crawlsOf`):
+
+- **The dressing** leaves their walls whole: no grille and no blind door is set into them. The mouseholes of the two rooms are in the walls that the way begins and ends in, as near their middle as can be, and furniture keeps off the floor before them.
+- **The minigame** *Inside the walls* is played along it, from the one hole to the other.
+
+Mouse has one in 10 of 20 heists in Goosemere (9 of them with the fountain's guard as well), 16 in Bearbridge, 18 in Owlscar and 15 in Foxhall, 10 to 28 m long. The crew's walks are 2 to 9% longer for it.
+
+## Bat's rope for Fox
+
+Where Bat can string a rope from window to window that saves Fox much of a walk, Fox's way goes by it: a passage called *our rope*, that is there only because of Bat's scene before it ([ROPES.md](ROPES.md), *In a heist*).
+
 ## From the ask to the words
 
 1. **The ask** (`CriticalWay.kinds`, `src/recipe/criticalRoute.ts`): the kinds a way is to have besides walking, in order. They are only a wish. `notTheirs` (`src/heist/ways.ts`) says if one is asked of somebody who does not do it (`KINDS_OF`).
@@ -37,12 +50,14 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 5. **The plan** (`PlanRoute.stretches`): from which place of the path to which, in what kind, by which passage. It is left out where all is walked; `stretchesOf` gives it either way. `checkPlan` checks that they make up the whole way, that each passage is there, and that its kind is one of theirs.
 6. **The words** (`src/heist/guide.ts`, `words.ts`): the line for the room it begins in, and its part of the way in one sentence. The verbs are `GONE_ALONG` in `src/heist/ways.ts`, and the rest is the passage's own `called`.
 
+7. **The minigame** (`src/heist/ownWays.ts`): before any other is placed, each such stretch gets the one whose `goesBy` is its kind, along that very passage (`asked.along`, `src/heist/games/game.ts`). Where there is none, or it has no place in the castle as furnished, or that kind is in the heist already, the way is walked after all and told so.
+
 ## Adding a passage
 
 1. Write a maker (`PassageMaker`): it looks at a finished plan and gives every passage of its kind that there is a place for. Put it on a line in `PASSAGE_MAKERS`.
 2. Draw it, as a feature that reads `plan.passages`.
-3. Play it: `stretches` says when the way comes to it.
-4. Have a heist ask for its kind, in `src/heist/writeAsk.ts`.
+3. Play it: give its minigame the kind as `goesBy`, and have its `place` use `along`.
+4. Have a heist ask for its kind: a line in `ASKED_OF`, in `src/heist/ways.ts`.
 
 ## Not there yet
 

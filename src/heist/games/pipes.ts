@@ -8,7 +8,7 @@ import type { HeistGame } from './game';
 
 export const pipes: HeistGame = {
   name: 'pipes', who: 'mouse', isRough: true,
-  harder: [[2]],
+  harder: [[3]],
   *place(castle, { room }) {
     const part = pipesIn(castle.dressed.machines);
     if (part?.room !== room) return undefined;

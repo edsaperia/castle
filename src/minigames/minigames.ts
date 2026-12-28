@@ -19,6 +19,7 @@ import { echo } from './echo/onPage';
 import { swing } from './swing/onPage';
 import { brew } from './brew/onPage';
 import { roofs } from './roofs/onPage';
+import { over } from './roofs/overPage';
 import { shot } from './shot/onPage';
 import { snatch } from './snatch/onPage';
 import { topple } from './topple/onPage';
@@ -51,6 +52,7 @@ export const MINIGAMES: readonly Minigame[] = [
   trap,
   swoop,
   roofs,
+  over,
   swing,
   echo,
   bank,

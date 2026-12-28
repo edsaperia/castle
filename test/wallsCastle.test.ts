@@ -31,8 +31,13 @@ describe.each([6, 8])('the ways inside the walls of castle %i', (seed) => {
   it('are led into by at most one hole in a room, clear of what stands on its floor', () => {
     const { mouseholes: { holes }, furnishings: { models, pieces }, storeys } = castle.dressed;
     expect(new Set(holes.map(({ room }) => room)).size).toBe(holes.length);
-    // In half of all the rooms that are indoors, at least.
-    expect(holes.length).toBeGreaterThan(storeys.plan.rooms.filter(({ openToSky }) => !openToSky).length * 0.5);
+    // In a sixth to a half of all the rooms that are indoors, and with somebody at home in some of them.
+    const share = holes.length / storeys.plan.rooms.filter(({ openToSky }) => !openToSky).length;
+    expect(share).toBeGreaterThan(1 / 6);
+    expect(share).toBeLessThan(0.5);
+    const home = holes.filter(({ isHome }) => isHome).length / holes.length;
+    expect(home).toBeGreaterThan(0.35);
+    expect(home).toBeLessThan(0.85);
     for (const { room, floor, at: [x, y], out } of holes) for (const { model, room: own, at } of pieces) {
       if (own !== room || at[2] - (floor - 1) * 2 > metres(0.6)) continue;
       const { width, length } = models[model];

@@ -1,19 +1,23 @@
 // Where in a castle there is a trap floor: on the large square flagstones that some of its chambers and destination rooms
 // are laid with as the castle is dressed (`src/castle/slabs.ts`), and on those very stones. It is crossed from its left to
-// its right. Plain data, in the drawing's coordinates.
+// its right, where the room's own lever is on the wall (`src/castle/floorLevers.ts`). Plain data, in the drawing's coordinates.
 import { roomBehind } from '../cameras';
 import type { OpenCastle } from '../../castle/createCastle';
 import { chanceOf } from '../../castle/chance';
 import { floorOf } from '../../castle/floorOf';
 import { SLAB, slabAt, slabMiddle, SLAB_WAYS } from '../../castle/slabs';
+import { FROM_WALL, lyingBy, stepOut, type Lying } from '../../castle/floorLevers';
 import { isIndoors } from '../../castle/storeys';
+import { knobOf } from '../../machines/levers';
+import type { Part } from '../../machines/machine';
+import type { Point } from '../../grid/grid';
 import type { Room } from '../../floorplan/floorPlan';
 import { castIn } from '../../play/bolts';
 import type { View } from '../../player/walk';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import { ROUNDS, type Round } from '../frame';
-import { cameraFor, joinedFrom } from '../push/place';
+import { cameraFor, joinedFrom, shallowest } from '../push/place';
 import { factOf } from '../roomFacts';
 import type { Board } from './floor';
 import { STONE, TRAP } from './measures';
@@ -30,7 +34,7 @@ export interface TrapGround {
   /** High over the floor, with all of the board in the picture. */
   readonly camera: View;
 }
-export interface TrapPlace { readonly ground: TrapGround; readonly board: Board }
+export interface TrapPlace { readonly ground: TrapGround; readonly board: Board; readonly lever: Part }
 
 /** Mouse's own height, under which a stone has to be clear; and how level with the rest it has to be. */
 const HEAD = metres(1.2);
@@ -38,7 +42,9 @@ const LEVEL = metres(0.05);
 /** Nothing stands so near a stone's middle: a column's foot where four stones meet is on all of them. */
 const REACH = SLAB * 0.6;
 /** Of a board's stones, at least so many have to be there and to be come to. */
-const ENOUGH = 0.8;
+const ENOUGH = 0.7;
+/** The stones are to be so large in the picture beside what they could be. */
+const STILL_LARGE = 0.87;
 /** The room's plan is this much larger than its stones, for its walls. */
 const WALLS = metres(1.4);
 /** Behind Mouse's shoulder: so far back at most, so high, and looking down so much. */
@@ -90,8 +96,8 @@ function measureClear({ dressed: { storeys }, level }: Castle, room: Room): { y:
   return { y, from, wide, high, clear, inside };
 }
 
-/** The four ways a board can lie on the lattice: how many columns and rows of the lattice a step to the right and a step away are. */
-const LAYS = [[[1, 0], [0, 1]], [[0, 1], [-1, 0]], [[-1, 0], [0, -1]], [[0, -1], [1, 0]]] as const;
+/** The rows that have a stone in the first column, those nearest the middle first. */
+const rowsOf = (open: Uint8Array, wide: number, high: number) => [...Array(high).keys()].filter((v) => open[v * wide]).sort((a, b) => Math.abs(a - (high - 1) / 2) - Math.abs(b - (high - 1) / 2));
 
 /** The best board of a size in a room: as many of its stones there as can be, all joined to where Mouse begins, with a way out at the far side. */
 function boardIn(castle: Castle, room: Room, [wide, high]: readonly [number, number], seed: number): TrapPlace | undefined {
@@ -100,34 +106,59 @@ function boardIn(castle: Castle, room: Room, [wide, high]: readonly [number, num
   const { y, from, clear } = found;
   const isClear = (column: number, row: number) => column >= 0 && row >= 0 && column < found.wide && row < found.high && clear[row * found.wide + column] === 1;
   const rng = createRng(seed * 911 + [...room.id].reduce((sum, letter) => sum * 31 + letter.charCodeAt(0), 7));
-  let best: { lay: (typeof LAYS)[number]; at: readonly [number, number]; worth: number; open: Uint8Array } | undefined;
-  for (const lay of LAYS) for (let column = 0; column < found.wide; column++) for (let row = 0; row < found.high; row++) {
-    const [[rc, rr], [ac, ar]] = lay;
-    const open = new Uint8Array(wide * high);
-    let count = 0;
-    for (let v = 0; v < high; v++) for (let u = 0; u < wide; u++) if (isClear(column + rc * u + ac * v, row + rr * u + ar * v)) { open[v * wide + u] = 1; count++; }
-    if (count < ENOUGH * wide * high) continue;
-    const worth = count + rng() * 2;
-    if (best && worth <= best.worth) continue;
-    const start = [...Array(high).keys()].filter((v) => open[v * wide]).sort((a, b) => Math.abs(a - (high - 1) / 2) - Math.abs(b - (high - 1) / 2))[0];
-    if (start === undefined) continue;
-    const joined = joinedFrom(open, wide, high, start * wide);
-    if (joined.reduce((sum, one) => sum + one, 0) < ENOUGH * wide * high || !joined.some((one, stone) => one && stone % wide === wide - 1)) continue;
-    best = { lay, at: [column, row], worth, open: joined };
-  }
-  if (!best) return undefined;
-  const { lay: [[rc, rr], [ac, ar]], at: [column, row], open } = best;
+  const lever = castle.dressed.floorLevers.find((one) => one.room === room.id);
+  if (!lever) return undefined;
   const [[ax, ay], [bx, by]] = SLAB_WAYS;
   const wayOf = (c: number, r: number): Way => ({ x: ax * c + bx * r, z: -(ay * c + by * r) });
-  const [right, away] = [wayOf(rc, rr), wayOf(ac, ar)];
-  const [ox, oy] = slabMiddle(from[0] + column, from[1] + row);
+  const out: Point = [Math.sin(lever.yaw), -Math.cos(lever.yaw)];
+  const step = stepOut(out);
+  if (!step) return undefined;
+  let best: { lying: Lying; worth: number; open: Uint8Array } | undefined;
+  for (let far = SLAB / 2, last = ''; far < FROM_WALL; far += SLAB / 2) {
+    const stone = slabAt([lever.at.x + out[0] * far, -lever.at.z + out[1] * far]);
+    if (last === stone.join()) continue;
+    last = stone.join();
+    for (const lying of lyingBy(stone, step, [wide, high])) {
+      const { at, right: [rc, rr], away: [ac, ar], row } = lying;
+      const open = new Uint8Array(wide * high);
+      let count = 0;
+      for (let v = 0; v < high; v++) for (let u = 0; u < wide; u++) if (isClear(at[0] - from[0] + rc * u + ac * v, at[1] - from[1] + rr * u + ar * v)) { open[v * wide + u] = 1; count++; }
+      if (count < ENOUGH * wide * high) continue;
+      // The nearer to its wall the better.
+      const worth = count - 4 * (far / SLAB) + rng();
+      if (best && worth <= best.worth) continue;
+      const start = rowsOf(open, wide, high)[0];
+      if (start === undefined) continue;
+      const joined = joinedFrom(open, wide, high, start * wide);
+      // Mouse can come to the lever from the end of its row, or of one beside it.
+      if (joined.reduce((sum, one) => sum + one, 0) < ENOUGH * wide * high || ![-1, 0, 1].some((by) => row + by >= 0 && row + by < high && joined[(row + by) * wide + wide - 1])) continue;
+      best = { lying, worth, open: joined };
+    }
+  }
+  if (!best) return undefined;
+  const { lying, open } = best;
+  const [right, away] = [wayOf(...lying.right), wayOf(...lying.away)];
+  const [ox, oy] = slabMiddle(...lying.at);
   const origin = { x: ox, y, z: -oy };
-  const camera = cameraFor({ width: wide, height: high, origin, right: { ...right, y: 0 }, away: { ...away, y: 0 }, open, square: STONE });
+  const floor = { width: wide, height: high, origin, right: { ...right, y: 0 }, away: { ...away, y: 0 }, open, square: STONE };
+  const [close, all] = [cameraFor(floor), cameraFor(floor, [knobOf(lever, 0)])];
+  // With the lever in the picture too, unless its stones would be too small for a thumb by that.
+  const camera = shallowest(all, floor) > shallowest(close, floor) * STILL_LARGE ? all : close;
   const along = castle.dressed.storeys.cells;
   const outline = room.cells.flatMap((id) => along.get(id)!.cell.outline.map(([x, z]) => [x - origin.x, -z - origin.z] as const));
   const [us, vs] = [right, away].map((way) => outline.map(([x, z]) => x * way.x + z * way.z));
   const extent = { left: Math.min(...us) - WALLS, right: Math.max(...us) + WALLS, near: Math.min(...vs) - WALLS, far: Math.max(...vs) + WALLS };
-  return { ground: { room: room.id, origin, right, away, extent, camera }, board: { wide, high, open } };
+  const ground = { room: room.id, origin, right, away, extent, camera };
+  // Mouse begins, of the rows nearest the middle, on one from where the lever can be seen.
+  const rows = rowsOf(open, wide, high);
+  const knob = knobOf(lever, 0);
+  const seesIt = (v: number) => {
+    const eye = behind({ ground }, castle.level, 0, v);
+    const [dx, dy, dz] = [knob.x - eye.x, knob.y - eye.y, knob.z - eye.z];
+    const far = Math.hypot(dx, dy, dz);
+    return !castle.level.cast?.(eye.x, eye.y, eye.z, dx / far, dy / far, dz / far, far - metres(0.15));
+  };
+  return { ground, board: { wide, high, open, rows: { start: rows.find(seesIt) ?? rows[0], lever: lying.row } }, lever };
 }
 
 /** The floor for a round and a seed, in `room` if one is named: of the round's own size, or else of an easier round's. */
@@ -144,7 +175,7 @@ export function trapPlaceIn(castle: Castle, round: Round, seed: number, inRoom?:
 }
 
 /** Low behind Mouse on a stone, looking the way it is to cross, as far back as the room lets it. */
-export function behind({ ground }: TrapPlace, level: OpenCastle['level'], column: number, row: number): View {
+export function behind({ ground }: Pick<TrapPlace, 'ground'>, level: OpenCastle['level'], column: number, row: number): View {
   const { right } = ground;
   const at = { ...stoneAt(ground, column, row), y: ground.origin.y + CLOSE.high };
   const back = roomBehind(castIn(level), at, { x: -right.x, y: 0, z: -right.z }, CLOSE.back, metres(0.4));
