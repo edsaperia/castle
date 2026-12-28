@@ -5,13 +5,15 @@ import type { MachineRun } from '../machines/run';
 import type { Running, World } from '../sounds/world';
 import type { Part } from '../machines/machine';
 import type { OpenCastle } from './createCastle';
+import { EMBERS } from './snuffed';
 import { isDry, STANDING_WATER } from './wetCellar';
 
-export function toHear({ plan, dressed: { lamps, garden }, onLand: { planting }, waters }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand' | 'waters'>, sky: SkySettings, machines: readonly MachineRun[] = []): World {
+export function toHear({ plan, dressed: { lamps, garden }, onLand: { planting }, waters, snuffed }: Pick<OpenCastle, 'plan' | 'dressed' | 'onLand' | 'waters'> & Partial<Pick<OpenCastle, 'snuffed'>>, sky: SkySettings, machines: readonly MachineRun[] = []): World {
   /** The parts of its machines that suit, each as loud as it goes. */
   const going = (suits: (part: Part) => boolean, loud: (run: MachineRun, id: string) => number) => machines.flatMap((run) => run.machine.parts.filter(suits)
     .map((part) => ({ ...part.at, room: part.room, loud: () => loud(run, part.id), size: part.size })));
-  const of = (wanted: string) => lamps.filter(({ kind }) => kind === wanted).map(({ room, light: [x, y, z] }) => ({ x, y: z, z: -y, room }));
+  // What is out from the start, or down to embers, does not crackle.
+  const of = (wanted: string) => lamps.filter(({ kind, room, light: [x, y] }) => kind === wanted && (snuffed?.shareOf(room, x, y) ?? 1) > EMBERS).map(({ room, light: [x, y, z] }) => ({ x, y: z, z: -y, room }));
   const fountains: Running[] = [...garden.pieces.filter(({ isFed }) => !isFed), ...(planting?.pieces ?? [])].filter(({ model: { kind } }) => kind === 'Basin fountain' || kind === 'Tiered fountain')
     .map(({ at: [x, y], model: { width }, fall = 0 }) => ({ x, y: 0.2 * width - fall, z: -y }));
   // One that a machine feeds sinks when it does; and a mill's wheel splashes at its foot while it turns.
