@@ -21,7 +21,8 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
   // The house by the seed that it was planned with in the end; and dressed in a hook of its own, in that house's livery.
   let planned: Planned;
   planInHooks(settle(castleNamed('foxhall')!.recipe, seed), seed, true, (own) => { planned = own; });
-  beforeAll(() => { nameHouse(planned.plan.seed, 'swank'); dressed = dressCastle(planned.plan); });
+  // Twenty seconds, as in `dressedInHooks`: dressing Foxhall is one step, and a slow machine has taken more than ten.
+  beforeAll(() => { nameHouse(planned.plan.seed, 'swank'); dressed = dressCastle(planned.plan); }, 20_000);
   beforeAll(() => {
     const stairs = new Set(dressed.plan.rooms.filter(({ kind }) => kind === 'stairTower').map(({ id }) => id));
     has = new Map([
