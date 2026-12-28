@@ -1,32 +1,34 @@
 // Which phrases Fox is to record, from the lines of many castles: every phrase there is, but for the rare ones that others make
-// up well ("the door by the green shield" + "on your left"). Plain data.
+// up well ("the door by the green shield" + "on the left"). Plain data.
 import { keysFor } from '../../src/narrator/pack';
+import { thingName } from '../../src/heist/beats/pickUp';
 import { EVERY_WORD, floorName } from '../../src/heist/places';
 import { keyOf, phrasesOf, type Phrase } from '../../src/narrator/phrases';
 
 /** In fewer than this share of the castles, a phrase that others make up has no recording of its own. */
-const RARE = 0.45;
+const RARE = 0.75;
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
 /** What a line may come to need that a few castles do not show: the sides, the colours, the floors and the numbers. */
 const ATOMS = [
-  ...['on your left', 'on your right', 'ahead on your left', 'ahead on your right', 'straight ahead', 'behind you', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
+  ...['on the left', 'on the right', 'ahead on the left', 'ahead on the right', 'straight ahead', 'behind us', 'at the far end'].flatMap((side) => [`${side},`, `${side}.`]),
   ...['door', 'arch', 'stair', 'spiral stair', 'way through'].flatMap((what) => ['', 'nearer ', 'farther ', 'nearest ', 'far ', 'left-hand ', 'right-hand ', 'second ', 'third '].map((which) => `the ${which}${what},`)),
   ...['red', 'blue', 'green', 'gold', 'white', 'black'].flatMap((colour) => ['door', 'arch', 'stair', 'spiral stair', 'way through'].map((what) => `the ${what} by the ${colour} shield,`)),
-  ...NUMBERS.slice(1, 9).flatMap((n, i) => (i ? [`up ${n} floors,`, `down ${n} floors,`, `${n} floors,`, `${n} more floors,`] : [`up ${n} floor,`, `down ${n} floor,`, `${n} floor,`, `${n} more,`])),
+  ...NUMBERS.slice(1, 9).flatMap((n, i) => (i ? [`up ${n} floors,`, `down ${n} floors,`, `${n} floors,`, `${n} more floors,`] : [`up ${n} floor,`, `down ${n} floor,`, `${n} floor,`, `${n} more floor,`])),
   ...['nine', 'ten', 'eleven', 'twelve'].map((n) => `${n} floors,`),
   ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
   ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
-  ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
+  ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`the ${floor}.`, `to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
   'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
+  ...EVERY_WORD.takes.flatMap(({ kind, on }) => [`we take the ${thingName(kind)},`, `from ${on}.`]),
   ...EVERY_WORD.sights.map((sight) => `${sight}.`),
   ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
   ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
     const way = ['court'].includes(name) ? 'out into' : ['bridge', 'wall-walk'].includes(name) ? 'onto' : 'into';
     const one = /^[aeiou]/.test(name) ? 'an' : 'a';
     // There is never a second crown room, and "a stables" is not said.
-    return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables'].includes(name) ? [] : [one])].flatMap((which) => [`${way} ${which} ${name}.`, `${which} ${name},`]), ...(landmark ? [`look for ${landmark}.`] : [])];
+    return [`${way} another ${name}.`, ...['the', ...(['crown room', 'stables'].includes(name) ? [] : [one])].flatMap((which) => [`${way} ${which} ${name}.`, `${which} ${name},`]), ...(landmark ? [`the one with ${landmark}.`] : [])];
   }),
 ];
 

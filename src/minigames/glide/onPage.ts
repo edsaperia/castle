@@ -12,7 +12,7 @@ import { FLAP } from './measures';
 import { beside, layGlide, wayAt, type Glide } from './hoops';
 import { createGlideEars } from './sounds';
 import { createGlideView, type GlideView } from './view';
-import { INTRO, resultWords, saysNow, TASK } from './words';
+import { INTRO, TOLD, resultWords, saysNow, TASK } from './words';
 
 /** The middle of its body as it lies on the air, over its feet. */
 const MIDDLE = metres(0.7);
@@ -135,6 +135,7 @@ export function gliding(glide: Glide, isStill = globalThis.matchMedia?.('(prefer
       return { task: TASK, left: run.flaps === 0 ? 'no flaps' : run.flaps === 1 ? 'one flap' : `${run.flaps} flaps`, ...(now && { now }) };
     },
     intro: INTRO,
+    told: TOLD,
     button: 'Flap',
     meter: undefined,
     meterName: '',

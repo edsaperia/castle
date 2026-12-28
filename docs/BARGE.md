@@ -11,7 +11,7 @@ A minigame (`src/minigames/barge/`, `?minigame=barge&round=1..5`), from the clas
 - A **crate** takes all the force she has left, and flies on with it, breaking jars in its turn, or striking another crate.
 - The **barricade** over the way out has 2 or 3 **bars**, shown as red spots, and bursts for a force of as many: hers, or a crate's. Held to less, it holds.
 - Before she goes, in rounds 1 and 2, chevrons show how far she would get, a frame is round each thing that would break, a gold paw print lies where she would stop, and the barricade's spots light up. From round 3 only her way to the first thing she would hit is shown.
-- *Undo* takes back a charge, as many as there are; *Again* begins afresh. After twice the par, the next charge is told.
+- *Undo* takes back a charge, as many as there are; *Again* begins afresh. After twice the par, the next charge is told: which way to point her, and how hard.
 
 ## What stands on the floor (`lay.ts`)
 
@@ -29,7 +29,7 @@ A smaller hall has fewer things, and a larger one up to a third more. They never
 
 ## Where it can be (`place.ts`)
 
-**On the castle's own chequered tiles, a tile a square** (Ed, 2026-12-27: "if the puzzle has a grid, can that be the floor of the castle itself"; [#263](https://github.com/edsaperia/castle/issues/263)). The board is the whole of a hall: every tile that is clear and can be come to from the way out, 17 to 120 of them, no more than 17 across the picture and 11 into it. What is not clear is what the castle has there already. The tiles lie to the castle's grid ([TEXTURES.md](TEXTURES.md)), so a row of them runs straight out by the doorway with the barricade in it. She begins at the tile nearest the way she came in by. The lid taken off the room and the camera are the push's ([PUSH.md](PUSH.md)), but that what stands on the floor is seen whole up to 1.35 m. It stops every few milliseconds as it looks.
+**On the castle's own chequered tiles, a tile a square** (Ed, 2026-12-27: "if the puzzle has a grid, can that be the floor of the castle itself"; [#263](https://github.com/edsaperia/castle/issues/263)). The board is the whole of a hall: every tile that is clear and can be come to from the way out, 17 to 120 of them, no more than 17 across the picture and 11 into it. What is not clear is what the castle has there already. While it is played those tiles are in shadow, for a pillar can take four of them. The tiles lie to the castle's grid ([TEXTURES.md](TEXTURES.md)), so a row of them runs straight out by the doorway with the barricade in it. She begins at the tile nearest the way she came in by. The lid taken off the room and the camera are the push's ([PUSH.md](PUSH.md)), but that what stands on the floor is seen whole up to 1.35 m. It stops every few milliseconds as it looks.
 
 ## It stands in the hall (`hall.ts`, `src/minigames/standing.ts`)
 
