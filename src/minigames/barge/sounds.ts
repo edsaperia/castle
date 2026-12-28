@@ -1,5 +1,7 @@
 // What is heard of Dog's barge (docs/SOUNDS.md), from what happens in it, with sounds there are already: paws scrabbling,
 // crockery, a thud, timber, and a rising note as she is wound up. Plain data.
+import { woundUpSound } from '../windUp';
+import { againSounds } from '../again';
 import { createRng } from '../../rng';
 import type { HeardAt } from '../../sounds/ears';
 import type { BargeKind, BargeRun } from './run';
@@ -17,7 +19,7 @@ export function createBargeEars(run: BargeRun): (animal: string) => HeardAt[] {
     /** Bits coming down one after another. */
     const patter = (count: number, from: number) => { for (let i = 0; i < count; i++) add('vase chinks', 0.7 - i * 0.07, 1.1 + rng() * 0.6, from + i * 0.09 + rng() * 0.07); };
     const SOUNDS: Readonly<Partial<Record<BargeKind, () => void>>> = {
-      'wound up': () => add('clean spring', 0.8, 0.9 + 0.2 * run.force),
+      'wound up': () => woundUpSound(add, run.force),
       goes: () => add('leap', 1.1, 0.7),
       breaks() {
         // Each one higher than the last, in one charge.
@@ -42,8 +44,7 @@ export function createBargeEars(run: BargeRun): (animal: string) => HeardAt[] {
         add('lid rings', 0.6, 0.8, 1.1);
         add('clean spring', 1.1, 2, 0.5);
       },
-      again: () => add('breath out', 0.7),
-      undo: () => add('put down', 0.5, 0.9),
+      ...againSounds(add, 0.5),
     };
     for (const { kind, number } of run.happenings) if (number > told) SOUNDS[kind]?.();
     told = run.happenings.at(-1)?.number ?? told;

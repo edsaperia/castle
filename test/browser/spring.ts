@@ -98,7 +98,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
   if (by === 'lock') {
     // Mouse needs no keys: at the door the lock begins. Left alone it fills itself in the end, which goes faster here.
-    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`pick the lock on ${one}’s door, `), name, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`Mouse picks the lock on ${one}’s door, `), name, limit);
     await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
     // The eye is where Mouse's head is, so nothing of Mouse is before the lock.
@@ -112,6 +112,9 @@ for (const [castle, seed, who, name] of CASTLES) {
     assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().dungeon.keys.isTaken), false);
   } else if (by === 'snatch') {
     // Bat is up in the air as soon as he has the room for it, and takes the keys and the lock on the wing.
+    // Where he has none from the place their door is seen from, he goes on to the door, and is up from there.
+    await page.waitForTimeout(3000);
+    if (!await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying)) await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.run?.part === 'round', null, limit);
     await picture('1-snatch');
     for (let i = 0; i < 400 && await page.evaluate(() => (window as any).castleChecks.minigames.isPlaying); i++) {
@@ -125,7 +128,7 @@ for (const [castle, seed, who, name] of CASTLES) {
     assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
     await put(places.keys);
     await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
-    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`you have the keys. Now ${one}’s door`), name, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`we have the keys. Now ${one}’s door`), name, limit);
     await put(places.door);
   }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
@@ -138,7 +141,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   await page.waitForFunction(() => { const { scenes } = (window as any).castleChecks; return !scenes.isPlaying || scenes.part === 'plan' && scenes.time > 7.4; }, null, limit);
   await picture('3-plan');
   await settle();
-  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`Leave now with ${one}`), name, limit);
+  await page.waitForFunction((one: string) => (window as any).castleChecks.heist.offer?.startsWith(`We leave now with ${one}`), name, limit);
   await page.waitForTimeout(600);
   await picture('4-offer');
   step(`${castle}: the offer begins with ${name}`);
@@ -181,6 +184,23 @@ for (const [castle, seed, who, name] of CASTLES) {
   assert.deepEqual(await page.evaluate((one: string) => { const c = (window as any).castleChecks; const { dungeon } = c.castle(); return [dungeon.keys.isTaken, dungeon.things.isGone, ...dungeon.cells.map(({ door }: any) => door.share), c.heist.story, c.heist.others().some(({ who: own }: any) => own === one)]; }, who),
     [false, false, ...Array.from({ length: await page.evaluate(() => (window as any).castleChecks.castle().dungeon.cells.length) }, () => 0), undefined, true]);
   step(`${castle}: started again, ${name} is behind bars, and the keys are on their board`);
+
+  // Another castle, with fewer cells than this one has: nobody is looked for in a cell that it has not got.
+  assert.deepEqual(await page.evaluate(() => {
+    const { heist, castle } = (window as any).castleChecks;
+    const own = castle();
+    const before = heist.others().length;
+    try {
+      heist.open(Object.create(own, { dungeon: { value: { ...own.dungeon, cells: [] } } }));
+      return [heist.others().length < before, heist.atBars, undefined];
+    } catch (error) {
+      return [false, undefined, String(error)];
+    } finally {
+      heist.open(own);
+    }
+  }), [true, undefined, undefined]);
+  await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.beats.length, null, limit);
+  step(`${castle}: and a castle with fewer cells can be opened after it`);
 
   // Out of time with Mouse at the lock: the lock is over, the door is shut, and whoever is in there is at the bars.
   if (by === 'lock') {

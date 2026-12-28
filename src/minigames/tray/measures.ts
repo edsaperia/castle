@@ -37,8 +37,8 @@ export const KNOCK = { from: metres(3.2), costs: 0.22, spares: 0.9 } as const;
 /** Barrels stop her nearly dead, and she is not hit again for so long. */
 export const BARRELS = { keeps: 0.4, half: metres(0.38) } as const;
 export const JAR = { half: metres(0.26), keeps: 0.985 } as const;
-/** Held for so long before she sets off, she is wound up to each force. */
-export const WINDS = [0, 0.42, 0.78, 1.14] as const;
+/** Held for so long before she sets off, she is wound up to each force: as in the barge (`src/minigames/windUp.ts`). */
+export { WINDS } from '../windUp';
 /** Held longer than this, she is off all the same. */
 export const LONGEST_WIND = 2.6;
 /** She skids to a stop, and is proud, for so long. */

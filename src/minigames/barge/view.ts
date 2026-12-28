@@ -62,6 +62,7 @@ export function createBargeView(stage: MinigameStage, floor: BargeFloor, run: Ba
     set.playing(!isIdle);
     if (lift !== undefined) set.lid(lift);
     if (gone) set.plinths(gone);
+    set.find(lift !== undefined && lift > 0.5 ? dog : undefined);
     const { state, charging, wound, broken } = now;
     const time = isIdle ? now.time + LATER : now.time;
     const burstAt = now.burstAt ?? (isOpen ? now.time : undefined);

@@ -4,7 +4,7 @@
 import { isGateWound } from './machines/wheelPlace';
 import { walksOf } from './askedRooms';
 import { distance, direction } from '../architecture/plan';
-import { DOOR, fitLeaves, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
+import { DOOR, fitLeaves, fitMouseDoor, fitWicket, heightIn, LEAF, openLeaf, type ArchedWay } from '../doorFitting';
 import { BACK_FACE, entrancesOf, outOfFrame } from './entrances';
 import type { Opening, Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
@@ -13,6 +13,7 @@ import { modelKey, type Furnishing, type Furnishings, type Model } from './furni
 import { frameOf, SURROUND } from './halfWall';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import type { Lamp } from './lamps';
+import type { CastleLedge } from './ledges';
 import { COURT_WAY, type Narrows } from './railings';
 import type { WorkRooms } from './workRooms';
 import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
@@ -21,7 +22,7 @@ import { isIndoors, isRoom, type Filling, type PlanCell, type Side, type Storeys
 /** What fills a way: planked or iron leaves, with a wicket in one if there is room, or a portcullis. */
 export interface DoorStyle { kind: 'door' | 'iron gate' | 'portcullis'; leaves: 1 | 2; isGrand: boolean; hasWicket: boolean }
 /** One leaf, or a portcullis, as `src/props/doors.ts` makes it. */
-export interface DoorPart extends DoorStyle { way: ArchedWay; hand: 'left' | 'right'; isRaised: boolean }
+export interface DoorPart extends DoorStyle { /** Mouse's own door is at its foot. */ mouseDoor?: 'shut'; way: ArchedWay; hand: 'left' | 'right'; isRaised: boolean }
 
 /** A shallow arch in one cell's half of a wall, with closed doors in it. */
 export interface BlindWay { floor: number; cell: string; side: number; hole: Hole; style: DoorStyle }
@@ -49,6 +50,8 @@ const baseOf = (floor: number) => (floor - 1) * FLOOR;
 /** Gates across courts keep this far from each other. */
 const APART = 6;
 /** The shares of plain walls that have a blind door, and of the ends of corridors. */
+/** The share of plain single doors with a mouse door, where it is no house of mice: there every door has one. Only those that hang on the left, for each other kind of leaf is one more to draw. */
+const MOUSE_DOORS = 0.25;
 const BLIND = { corridorEnd: 0.5, destinationRoom: 0.1, gateHall: 0.12, chamber: 0.025 };
 
 export interface BlindOptions { storeys: Storeys; chance(name: string): number }
@@ -141,10 +144,13 @@ export interface HangOptions extends BlindOptions { hasVault(room: Room): boolea
   /** Where gates could stand across a court. */
   narrows: readonly Narrows[];
   workRooms: WorkRooms;
+  /** The ledges outside: no leaf stands before the windows that one goes out to them by. */
+  ledges?: readonly CastleLedge[];
 }
 
-export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms }: HangOptions): Doors {
+export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges = [] }: HangOptions): Doors {
   const { plan } = storeys;
+  const isOfMice = plan.recipe.house === 'crumb';
   const models: Model[] = [];
   const numbers = new Map<string, number>();
   const pieces: Furnishing[] = [];
@@ -241,6 +247,10 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     for (const cell of between) noteWay(floor, cell, edge);
   }
   for (const { floor, cell, edge } of plan.gates) noteWay(floor, cell, edge);
+  for (const { floor, ends } of ledges) for (const { cell, side } of ends) {
+    const { from, to } = storeys.cells.get(cell)!.sides[side];
+    noteWay(floor, cell, [from, to]);
+  }
 
   /** What a leaf has to keep clear of in and round one cell on one floor. */
   interface Surroundings {
@@ -372,7 +382,9 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
         const leaves = hands.map((hand) => stand(hand, lean, off));
         if (!leaves.every(({ hand, middle, front, leaf }) => isFree(leaf, way.top, floor, room, cell, side, isWide) && isUnderCeiling(hand, middle, front))) continue;
         for (const { hand, middle, front, leaf, open } of leaves) {
-          add(partOf(style, way, hand), idOf(room), middle, floor, Math.atan2(front[1], front[0]), true, open);
+          // The right one of two has it, as it has the wicket.
+          const hasMouses = style.kind === 'door' && (style.leaves === 1 || hand === 'right') && !partOf(style, way, hand).hasWicket && fitMouseDoor(fit) && (isOfMice || (style.leaves === 1 && !style.isGrand && hand === 'left' && chance(`mouse door ${name}`) < MOUSE_DOORS));
+          add({ ...partOf(style, way, hand), ...(hasMouses && { mouseDoor: 'shut' as const }) }, idOf(room), middle, floor, Math.atan2(front[1], front[0]), true, open);
           taken.set(floor, [...(taken.get(floor) ?? []), leaf]);
         }
         return true;

@@ -345,7 +345,7 @@ describe('the words of a plan', () => {
     told = step(told.state, spotIn(off!, start.floor));
     expect(told.cues).toEqual(['wrong']);
     expect(told.state.mood).toBe('wrong');
-    expect(told.state.words).toMatch(new RegExp(`^Not that way\\. Back (through the (door|arch|way through) you came in by|out into |to the stair you came by)`));
+    expect(told.state.words).toMatch(new RegExp(`^That’s not the plan\\. Back (through the same (door|arch|way through)|out into |to the same stair)`));
     // Where the graph has no way on at all (furniture can cut part of it off that a player can still walk out of), the same:
     // back into the room they came from. Before, the line stuck on the old way, said as if from its first room.
     const { heist: { graph }, guide, index, beat } = climbing();
@@ -355,12 +355,12 @@ describe('the words of a plan', () => {
     for (let i = 1; i <= k; i++) alone = guideOn({ ...guide, graph: cut }, alone.state, index, beat.route, act, spotIn(segments[i].room, segments[i].floor), 0.5);
     alone = guideOn({ ...guide, graph: cut }, alone.state, index, beat.route, act, spotIn(off!, start.floor), 0.5);
     expect(alone.state.segments[1].room).toBe(start.room);
-    expect(alone.state.words).toMatch(/^Not that way\. Back /);
+    expect(alone.state.words).toMatch(/^That’s not the plan\. Back /);
     // Back on the way: right again, and the way goes on from there.
     told = step(told.state, spotIn(start.room, start.floor));
     expect(told.cues).toEqual(['right']);
     expect(told.state.mood).not.toBe('wrong');
-    expect(told.state.words).not.toMatch(/^Not that way/);
+    expect(told.state.words).not.toMatch(/^That’s not the plan/);
   });
 
   it('keep a stair’s line until the right floor, say how many more, and say when the player has gone too far', () => {
@@ -375,21 +375,21 @@ describe('the words of a plan', () => {
     expect(told.state.mood).toBe('climb');
     if (stair.out - stair.floor > 1) {
       told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.floor + 1 });
-      expect(told.state.words).toMatch(/^Keep going: one more/);
+      expect(told.state.words).toMatch(/^One more floor/);
     }
     // One floor too far.
     told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out + 1 });
-    expect(told.state.words).toMatch(/^Too far: back down one floor, to the /);
+    expect(told.state.words).toMatch(/^Too far, for the plan: down one floor, to the /);
     expect(told.cues).toEqual(['wrong']);
     // By height, as the page tells it: part way up the last flight, nearly there; below where they got on, the wrong way.
     const at = (height: number) => step(told.state, { ...spotIn(stair.room, stair.floor), floor: Math.floor(height / 2 + 0.2) + 1, height });
     told = at((stair.out - 1) * 2 - 0.9);
-    expect(told.state.words).toMatch(new RegExp(`^Nearly there: off at the next landing, on the ${floorName(stair.out)}, by the door on your right as you come to it\\.$`));
+    expect(told.state.words).toMatch(new RegExp(`^The next landing is ours, on the ${floorName(stair.out)}, by the door on the right as we come to it\\.$`));
     told = at((stair.floor - 1) * 2 - 2);
-    if (stair.floor > 1) expect(told.state.words).toBe('Wrong way: up this stair, not down.');
+    if (stair.floor > 1) expect(told.state.words).toBe('The plan goes up this stair, not down.');
     // On the floor to leave by: off here, and by which door.
     told = step(told.state, { ...spotIn(stair.room, stair.floor), floor: stair.out });
-    expect(told.state.words).toMatch(new RegExp(`^Off here, on the ${floorName(stair.out)}\\. (The|Just here|Go|Straight on|Turn round) `));
+    expect(told.state.words).toMatch(new RegExp(`^This is our floor, the ${floorName(stair.out)}\\. (The|Just here|Left|Right|Straight on|Back the other way)\\b`));
   });
 
   it('say more to a player who stands and hesitates', () => {
@@ -403,9 +403,9 @@ describe('the words of a plan', () => {
     // Standing: left and right as the player faces now.
     let told = step(walkTo(k).state, spotIn(segments[k].room, segments[k].floor), 0.5);
     const short = told.state.words;
-    expect(short).not.toMatch(/Look for/);
+    expect(short).not.toMatch(/The one with/);
     for (let s = 0; s < 5; s++) told = step(told.state, spotIn(segments[k].room, segments[k].floor), 1);
-    expect(told.state.words).toMatch(/Look for /);
+    expect(told.state.words).toMatch(/The one with /);
     expect(told.state.words, `${short} / ${told.state.words}`).toContain(short.replace(/\.$/, ''));
   });
 
@@ -439,7 +439,7 @@ describe('the words of a plan', () => {
           if (canSee(dressed.storeys, room.id, segment.out, spot, door)) return;
           unseen++;
           const words = wayOut(guide, { room: room.id, floor: segment.out }, spot, 0, segments[i + 1].room, door).words;
-          if (/^(Not the one you tried: )?(Straight on|Go left|Go right|Turn round|(Straight on|Turn (left|right|round) and go) to the end), then (left|right)( and round the next corner)?: /.test(words)) {
+          if (/^(Not the one we tried: )?(Straight on|Left|Right|Back the other way|Straight on to the end|(Left|Right), and on to the end|Back the other way, to the end), then (left|right)( and round the next corner)?: /.test(words)) {
             told++;
             // Walking towards the turn, the turn stays the one first told: it does not flicker as the player goes.
             const bend = bendTo(guide, { room: room.id, floor: segment.out }, spot, door)!;
@@ -470,8 +470,8 @@ describe('the words of a plan', () => {
         const lines = linesAlong({ graph, storeys: dressed.storeys, names, marks: marksOf(dressed) }, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item));
         beats++;
         byMarks += lines.filter(({ words }) => / by (a|the) [a-z ]+,/.test(words)).length;
-        bending += lines.filter(({ words }) => /^(Straight on|Go left|Go right|Turn round|(Straight on|Turn (left|right|round) and go) to the end), then (left|right)( and round the next corner)?: /.test(words)).length;
-        inside += lines.filter(({ words }) => / Then just inside, (on your (left|right)|back on yourself), /.test(words)).length;
+        bending += lines.filter(({ words }) => /^(Straight on|Left|Right|Back the other way|Straight on to the end|(Left|Right), and on to the end|Back the other way, to the end), then (left|right)( and round the next corner)?: /.test(words)).length;
+        inside += lines.filter(({ words }) => / Then just inside, (on the (left|right)|back the other way), /.test(words)).length;
         rooms += lines.length;
         guesses += lines.filter(({ isOne }) => !isOne).length;
       }

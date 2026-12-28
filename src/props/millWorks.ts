@@ -11,6 +11,8 @@ export const MILL = {
   pit: { deep: 0.4, radius: 0.48, pegs: 24, gain: 24 / 9 },
   stones: { deep: 0.72, high: 1.16, radius: 0.4, thick: 0.1 },
   hoist: { deep: 1.62, high: 1.56 },
+  /** The wheel that the sluice's chain is wound on: how far beside the middle of the stones, and out of the wall. */
+  hand: { aside: 1, deep: 0.45, high: 0.5, radius: 0.27 },
 } as const;
 const { pit, stones, hoist } = MILL;
 const PINION = { radius: (pit.radius - 0.05) / pit.gain, staves: 9 } as const;
@@ -48,6 +50,25 @@ export function uprightShaft(library: MaterialLibrary, high: number): Turning {
   // Its foot turns in an iron cup on a beam.
   object.add(shaft, new Parts(library).add('Rough timber', box(0.2, 0.1, 0.9, 0, 0.05, 0)).add('Wrought iron', upright(0.07, 0.1, 0.14, 10)).build('Its bearing'));
   return { object, turn: (moved) => { shaft.rotation.y = moved; } };
+}
+
+/** How far round the hand wheel goes as the chain runs out from end to end, in radians. */
+const HAND_TURNS = 11;
+/** An iron hand wheel with grips on its rim, between two posts on the floor, and the drum on its axle that a chain is wound on. About its axle, `high` over the floor. */
+export function handWheel(library: MaterialLibrary, radius: number, high: number): Turning {
+  const wheel = new Parts(library);
+  const about = (angle: number) => new THREE.Matrix4().makeRotationX(angle);
+  wheel.add('Wrought iron', new THREE.TorusGeometry(radius, 0.02, 6, 28).rotateY(Math.PI / 2).translate(0.1, 0, 0)).add('Wrought iron', across(0.022, -0.17, 0.17, 8)).add('Wrought iron', across(0.05, 0.07, 0.13, 10));
+  for (let k = 0; k < 6; k++) wheel.add('Wrought iron', box(0.02, radius, 0.024, 0.1, radius / 2, 0), about((k * Math.PI) / 3)).add('Rough timber', across(0.016, 0.1, 0.2, 7).translate(0, radius, 0), about(((k + 0.5) * Math.PI) / 3));
+  wheel.add('Rough timber', across(0.075, -0.1, 0.05, 12));
+  for (let k = 0; k < 4; k++) wheel.add('Wrought iron', new THREE.TorusGeometry(0.083, 0.011, 4, 14).rotateY(Math.PI / 2).translate(-0.08 + k * 0.035, 0, 0));
+  const stand = new Parts(library);
+  for (const x of [-0.14, 0.24]) stand.add('Rough timber', box(0.05, high + 0.09, 0.1, x, (0.09 - high) / 2, 0)).add('Rough timber', box(0.07, 0.06, 0.42, x, 0.03 - high, 0));
+  stand.add('Wrought iron', across(0.02, 0.16, 0.24, 8));
+  const object = new THREE.Group();
+  const own = wheel.build('Hand wheel');
+  object.add(own, stand.build('Its posts'));
+  return { object, turn: (moved) => { own.rotation.x = moved * HAND_TURNS; } };
 }
 
 /** How far the frame under the stones goes to each side, and in and out. */

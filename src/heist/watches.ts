@@ -12,9 +12,15 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
+import { withLedges } from './games/balance';
 import { placeGames, placeRough, type RoughAsked } from './games';
+import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
-import { called, type NamedRoom } from './places';
+import { placeDinner } from './dinner';
+import { kindOf } from './beats';
+import { linesAlong, turningsOf } from './guide';
+import { called, marksOf, type NamedRoom } from './places';
+import { signsAt, type Sign } from './signs';
 import type { Beat, Plan } from './plan';
 
 /** The scene's own rounds that each round of the heist may ask for, the wished one first: the first they meet is an easy one. */
@@ -23,6 +29,11 @@ const HARDER: readonly (readonly Round[])[] = [[1, 2], [2, 1], [3, 2, 1]];
 const MOST = 14;
 /** It begins as the player comes this near to its start, or into its room no further from it than whoever walks in may be. */
 const NEAR = metres(2);
+/** Turned to it by no more than 50 degrees to either side: whoever has just come in by a window is not sent out by it again before they have looked round. */
+const TURNED = Math.cos((50 * Math.PI) / 180);
+
+/** The scene's way out and the way's own turning are the same doorway within this. */
+const BESIDE = metres(2);
 
 /** The ways a beat goes through rooms, from doorway to doorway. */
 export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Through[] {
@@ -39,8 +50,15 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
-  const settled = yield* placeWatches(yield* placeGames(withDogsWork(plan, dressed.storeys, graph, names), dressed, level, names), dressed, level, names, graph);
-  return yield* placeRough(settled, plan, dressed, level, names, { ...rough, graph });
+  // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
+  const bare = withClockwork(withLedges(plan, dressed, level, graph), dressed, level, names);
+  // The castle's own story first: the guard who waits for his dinner.
+  const waiting = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
+  const watched = yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
+  yield;
+  const settled = yield* placeShields(watched, dressed, level, names, graph);
+  yield;
+  return yield* placeRough(settled, bare, dressed, level, names, { ...rough, graph });
 }
 
 /** The same all at once, for a page that has nothing else to do. */
@@ -50,6 +68,33 @@ export function withScenes(...asked: Parameters<typeof placeScenes>): Plan {
     const { done, value } = placing.next();
     if (done) return value;
   }
+}
+
+/**
+ * A shield by the way out of each scene past the guards, and one of another colour by a wrong way out, by the rule that all
+ * signs have (signs.ts): at a run nobody has the time to tell one doorway from another. The ways are then told by them too.
+ */
+export function* placeShields(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
+  const { signs: had = [] } = plan;
+  const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, had) };
+  const forks = plan.beats.flatMap(({ route, game }) => {
+    const { exit, room } = game?.watch ?? {};
+    return exit ? turningsOf(guide, route).filter((one) => one.room === room && Math.hypot(one.way.x - exit.x, one.way.y + exit.z) < BESIDE) : [];
+  });
+  let signs: readonly Sign[] = had;
+  for (const room of new Set(forks.map((one) => one.room))) {
+    yield;
+    signs = signsAt(dressed, guide, level, forks.filter((one) => one.room === room), plan.seed, signs);
+  }
+  if (signs.length === had.length) return plan;
+  const signed = { ...guide, marks: marksOf(dressed, signs) };
+  const beats = [...plan.beats];
+  for (const [i, beat] of beats.entries()) {
+    if (!beat.stages) continue;
+    yield;
+    beats[i] = { ...beat, stages: linesAlong(signed, beat.route, kindOf(beat.kind).act(names.get(beat.where.room)!, beat.item, beat.friend)).map(({ room, words }) => ({ room, words })) };
+  }
+  return { ...plan, beats, signs: [...signs] };
 }
 
 export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph): Generator<void, Plan> {
@@ -91,7 +136,8 @@ export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, 
  * little before its room, where the guards can be seen from, or as they come in close by; for one who comes in by some other
  * way there is none, for its beginning would have to snatch them across the room.
  */
-export function beginsAt({ room, watch }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z }: Pick<Player, 'x' | 'y' | 'z'>): boolean {
+export function beginsAt({ room, watch, from }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z, yaw = 0 }: Pick<Player, 'x' | 'y' | 'z'> & Partial<Pick<Player, 'yaw'>>): boolean {
+  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within && Math.cos(yaw - from.yaw) > TURNED;
   if (!watch) return here === room;
   const far = Math.hypot(x - watch.start.x, z - watch.start.z);
   return Math.abs(y - watch.start.y) < metres(0.5) && (far < NEAR || here === room && far < JOINS);

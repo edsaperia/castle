@@ -10,6 +10,7 @@ import { designsOf, FURNITURE_KINDS, hasCandles, isFlat, isFreeStanding, type Fu
 import type { Level } from '../src/player/level';
 import { BODY_RADIUS } from '../src/player/measures';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { BED } from '../src/castle/slabs';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
 import { DUNGEON_KINDS, WORK_KINDS } from './helpers/workKinds';
 
@@ -75,7 +76,10 @@ describe('the furniture of the chambers', () => {
         for (const across of [-0.47, 0, 0.47]) for (const out of [0.06, 0.5, 0.97]) {
           const [x, y] = placeOn(piece, across, out);
           expect(storeys.at(room.floor, storeys.cellAt(x, y)), `${kind} in ${room.id}`).toBe(room);
-          expect(stone.surfaceBelow(x, -y, baseOf(room) + 0.05, baseOf(room) - 0.05), `${kind} in ${room.id}`).toBeCloseTo(piece.at[2], 3);
+          // Over a joint between slabs, the floor is their bed.
+          const down = piece.at[2] - (stone.surfaceBelow(x, -y, baseOf(room) + 0.05, baseOf(room) - 0.05) ?? NaN);
+          expect(down, `${kind} in ${room.id}`).toBeGreaterThan(-0.0005);
+          expect(down, `${kind} in ${room.id}`).toBeLessThan(BED + 0.0005);
           expect(stone.nearest(x, -y, baseOf(room) + 0.05, baseOf(room) + piece.block!.height * 0.98, 0.01), `${kind} in ${room.id} at ${across}, ${out}`).toBeUndefined();
         }
       }

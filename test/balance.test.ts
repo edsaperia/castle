@@ -2,16 +2,19 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
 import type { OpenCastle } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { settle } from '../src/castle/wish';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
 import { balance } from '../src/minigames/balance/onPage';
 import { parOf, startBalance, type BalanceRun } from '../src/minigames/balance/balance';
 import { BALANCE, GUST, SLIP } from '../src/minigames/balance/measures';
-import { beamsIn, findCourse, hungCloths, ledgesOn, type Course, type Stretch } from '../src/minigames/balance/place';
+import { alongStrung, beamsIn, findCourse, hungCloths, ledgesOn, ropesIn, type Course, type Stretch } from '../src/minigames/balance/place';
+import { buildNavGraph } from '../src/guards/navigation';
+import { createRopes } from '../src/ropes/ropes';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { metres } from '../src/scale';
-import { balancer, balanceOut, BALANCERS, plainCourse, TICK } from './helpers/balancers';
+import { balancer, balanceOut, BALANCERS, plainCourse, plainRope, TICK } from './helpers/balancers';
 
 const GO = { ...NOTHING_ASKED, isHeld: true };
 const until = (run: BalanceRun, is: () => boolean, asked = NOTHING_ASKED) => { for (let i = 0; i < 6000 && !is(); i++) run.tick(TICK, asked); };
@@ -24,12 +27,16 @@ describe('balancing', () => {
     expect(run.far).toBe(0);
     until(run, () => run.slips > 0 || run.on === 1, GO);
     expect(run.slips).toBe(1);
-    // Hung by the paws, and up again where it was.
+    // Hung by the paws, a little further back; and up again only for the asking.
     const at = run.far;
-    until(run, () => run.hangs === undefined);
-    expect(run.far).toBe(at);
-    expect(run.lean).toBe(0);
-    expect(SLIP.takes).toBeGreaterThan(1);
+    const from = run.time;
+    until(run, () => run.time > from + SLIP.takes + 1, GO);
+    expect(run.hangs).toBeDefined();
+    until(run, () => run.time > from + SLIP.takes + 1.2);
+    until(run, () => run.hangs === undefined, GO);
+    expect(run.time - from).toBeLessThan(SLIP.takes + 2);
+    expect(run.far).toBeCloseTo(at, 1);
+    expect(run.lean).toBeCloseTo(0, 1);
   });
 
   it('is not moved by a gust when it is down for it, and is thrown by one when it is up', () => {
@@ -56,6 +63,41 @@ describe('balancing', () => {
       return run.whiskers;
     };
     expect([letGo(0.2), letGo(0.8)]).toEqual([1, 0]);
+  });
+
+  it('is over the edge of a ledge by itself if one only holds the button, wall or no wall', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = startBalance({ ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] });
+      until(run, () => run.isAcross || run.slips > 0, GO);
+      expect([seed, run.slips]).toEqual([seed, 1]);
+    }
+  });
+
+  it.each([['a ledge and a beam', plainCourse], ['a rope', plainRope]] as const)('never ends well on %s for one who only holds the button', (_, course) => {
+    for (const round of ROUNDS) for (const seed of [1, 2, 3, 4]) {
+      const run = startBalance(course(round, seed));
+      until(run, () => run.result !== undefined, GO);
+      expect([round, seed, run.result?.grade === 'well']).toEqual([round, seed, false]);
+      expect(run.whiskers).toBe(0);
+    }
+  });
+
+  it('is no way along to lean on the wall all the time', () => {
+    const slips = [1, 2, 3, 4, 5, 6].map((seed) => {
+      const course = { ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] };
+      const run = startBalance(course);
+      // The wall is on the left of this one.
+      until(run, () => run.isAcross || run.slips > 0, { ...GO, right: -0.4 });
+      return run.slips;
+    });
+    expect(slips.reduce((sum, one) => sum + one, 0)).toBeGreaterThanOrEqual(5);
+  });
+
+  it.each(ROUNDS)('has gusts on a short ledge as well, at round %i: one while one learns to go, and two or more after', (round) => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = balanceOut({ ...plainCourse(round, seed), stretches: [plainCourse(round, seed).stretches[0]] }, balancer('practised', seed));
+      expect(run.happenings.filter(({ kind }) => kind === 'gust').length).toBeGreaterThanOrEqual(round === 1 ? 1 : 2);
+    }
   });
 
   it('leans on the wall along a ledge, and falls only away from it', () => {
@@ -113,6 +155,54 @@ describe('balancing', () => {
   });
 });
 
+describe('along a rope that is pulled tight', () => {
+  it('swings after a gust, crouched or not, and hangs still again after a while', () => {
+    const run = startBalance(plainRope(2, 3));
+    until(run, () => run.gust.blows > 0);
+    expect(run.isSwinging).toBe(false);
+    until(run, () => run.gust.blows === 0);
+    expect([run.isSwinging, run.slips]).toEqual([true, 0]);
+    const from = run.time;
+    until(run, () => !run.isSwinging);
+    expect(run.time - from).toBeGreaterThan(0.5);
+    expect(run.time - from).toBeLessThan(BALANCE[2].calm[0] - 1);
+  });
+
+  it('tips over whoever gets up too soon more than whoever waits', () => {
+    const leanOf = (waits: boolean) => Math.max(...[1, 2, 3, 4, 5].map((seed) => {
+      const run = startBalance(plainRope(1, seed));
+      // Some way out, where it swings.
+      until(run, () => run.far > 1.5, GO);
+      until(run, () => run.gust.blows > 0);
+      until(run, () => run.gust.blows === 0 && (!waits || !run.isSwinging));
+      const from = run.time;
+      let most = 0;
+      until(run, () => { most = Math.max(most, Math.abs(run.lean)); return run.time > from + 0.7 || run.slips > 1; }, GO);
+      return most;
+    }));
+    expect(leanOf(false)).toBeGreaterThan(leanOf(true) + 0.1);
+  });
+
+  it('goes down a little in its middle, from hook to hook', () => {
+    const course = plainRope(1, 1);
+    const [{ from, to }] = course.stretches;
+    const run = balanceOut(course, balancer('master', 1));
+    expect(run.isAcross).toBe(true);
+    expect(run.at.y).toBeCloseTo(to.y, 5);
+    const other = startBalance(course);
+    until(other, () => other.far > other.long / 2, GO);
+    expect(other.at.y).toBeLessThan((from.y + to.y) / 2 - metres(0.15));
+  });
+
+  it.each(ROUNDS)('at round %i can be gone along without a slip, and even a poor player gets there', (round) => {
+    for (const seed of [1, 2, 3, 4]) {
+      const run = balanceOut(plainRope(round, seed), balancer('master', seed));
+      expect([seed, run.isAcross, run.slips, run.result?.grade]).toEqual([seed, true, 0, 'well']);
+      for (const name of BALANCERS) expect([name, seed, balanceOut(plainRope(round, seed), balancer(name, seed)).isAcross]).toEqual([name, seed, true]);
+    }
+  });
+});
+
 describe('on the page', () => {
   it('leaves the player inside, where it ends, once it is over', () => {
     const course = plainCourse(1, 1);
@@ -159,5 +249,29 @@ describe('ways to balance on in a castle', () => {
     const find = (): Course | undefined => all(findCourse(dressed, level, 1, 5));
     expect(find()).toBeDefined();
     expect(find()).toEqual(find());
+  });
+});
+
+describe('ropes to balance on in a castle', () => {
+  let dressed: DressedCastle;
+  let level: Level;
+  beforeAll(() => { dressed = dressCastle(firstPlan(settle({}, 18), 18)); });
+  beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); });
+  it('go from the walks on the walls, level across a drop and with nothing between Fox and the picture', () => {
+    const ropes = (() => { const search = ropesIn(buildNavGraph(dressed.storeys), level); for (;;) { const { done, value } = search.next(); if (done) return value; } })();
+    expect(ropes.length).toBeGreaterThan(0);
+    const left = createRopes();
+    for (const rope of ropes.slice(0, 6)) {
+      const own = left.leave(rope);
+      const stretch = alongStrung(own, level, own.stands!.top)!;
+      expect([stretch.kind, stretch.rope]).toEqual(['rope', own.id]);
+      expect(stretch.drop).toBeGreaterThan(metres(3));
+      expect(fits(level, stretch.lands)).toBe(true);
+      left.bend(own.id, stretch.from);
+      expect(left.bent?.id).toBe(own.id);
+    }
+    // One that only hangs is none.
+    const [rope] = ropes;
+    expect(alongStrung(left.leave({ ...rope, ends: [rope.ends[0], { ...rope.ends[1], by: 'nothing' }] }), level, rope.stands!.top)).toBeUndefined();
   });
 });

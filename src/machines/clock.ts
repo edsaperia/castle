@@ -16,6 +16,9 @@ export function strokesAt(hour: number, quarter: number): Stroke[] {
   return Array.from({ length: ((hour + 11) % 12) + 1 }, (_, k) => ({ bell: CLOCK_BELLS.hour, after: k * BETWEEN.hours }));
 }
 
+/** The clock that all the castle hears, if it has one: what has hands, and a bell for the hour that is no small one in a room. */
+export const clockAmong = (runs: readonly MachineRun[]): MachineRun | undefined => runs.find(({ machine: { parts } }) => parts.some(({ kind }) => kind === 'hands') && parts.some(({ id, what }) => id === CLOCK_BELLS.hour && what !== 'hung'));
+
 /** Strikes a clock's bells as its hands come to each quarter. */
 export function strikes(run: MachineRun): (seconds: number) => void {
   const quarterNow = () => Math.floor(run.movedOf('hands') * 4 + 1e-6);
@@ -36,6 +39,12 @@ export function hastenTo(run: MachineRun, seconds: number): void {
   if (run.stateOf('hands') !== 'going') return;
   const hour = run.movedOf('hands');
   run.put('hands', Math.max(hour, Math.floor(hour + 0.25) + 0.75 - seconds / HOUR));
+}
+
+/** Puts a clock that stands still to just before its next quarter, that it may strike so many seconds after its hands go: never the hour, which can be twelve strokes. */
+export function hastenOn(run: MachineRun, seconds: number): void {
+  const next = Math.floor(run.movedOf('hands') * 4 + 1e-6) + 1;
+  run.put('hands', (next % 4 ? next : next + 1) / 4 - seconds / HOUR);
 }
 
 /** Seconds until a clock begins to strike, or undefined while it stands still. */

@@ -1,5 +1,6 @@
 // What a kitchen has: a great hearth with its spit and cauldron, a bread oven, a work table, pans, and a water butt.
 import * as THREE from 'three';
+import { SPIT } from '../spitMeasures';
 import { ball, box, Joinery, lathe, rod, type Order } from './furnitureWork';
 
 /** A pan seen from the front, hanging by its handle: its bowl round and its handle up. */
@@ -9,7 +10,9 @@ function hangingPan(work: Joinery, x: number, top: number, z: number, radius: nu
   work.solid('iron', box(0.022, 0.21, 0.012, x, top - 0.105, z + 0.03));
 }
 
-export function kitchenHearth({ width, depth, height }: Order): Joinery {
+export function kitchenHearth(order: Order): Joinery {
+  if (order.design === 'Great spit') return greatHearth(order);
+  const { width, depth, height } = order;
   const work = new Joinery();
   const [jamb, deep, lintel] = [0.32, depth - 0.25, 1.42];
   const inside = width - jamb * 2;
@@ -42,6 +45,33 @@ export function kitchenHearth({ width, depth, height }: Order): Joinery {
   work.add('meat', new THREE.SphereGeometry(0.5, 10, 7).scale(0.4, 0.23, 0.23).translate(inside * 0.16, spit, at)).add('ivory', new THREE.CylinderGeometry(0.015, 0.02, 0.1, 6).rotateZ(Math.PI / 2).translate(inside * 0.16 + 0.23, spit + 0.03, at));
   // On the lintel's ledge, a few pots.
   for (const [share, stuff] of [[-0.36, 'pewter'], [0.36, 'copper'], [0.25, 'pewter']] as const) work.add(stuff, lathe([[0.045, 0], [0.06, 0.03], [0.045, 0.1], [0.055, 0.13], [0, 0.12]], width * share, lintel + 0.24, deep - 0.05, 8), true);
+  return work;
+}
+
+/** The hearth of a great spit (docs/MACHINES.md): a chimney breast up to the ceiling, the same on both sides, for the machine's wheels to go on. */
+function greatHearth({ width, height }: Order): Joinery {
+  const work = new Joinery();
+  const { front, spit } = SPIT;
+  const [jamb, lintel, thick] = [0.3, 1.62, 0.2];
+  const inside = width - jamb * 2;
+  const mouth = new THREE.Shape([[-width / 2, 0], [-inside / 2, 0], [-inside / 2, lintel - 0.38]].map(([x, y]) => new THREE.Vector2(x, y)));
+  // A low arch over the fire, in the front of the breast.
+  mouth.quadraticCurveTo(-inside * 0.4, lintel - 0.02, 0, lintel).quadraticCurveTo(inside * 0.4, lintel - 0.02, inside / 2, lintel - 0.38);
+  mouth.lineTo(inside / 2, 0).lineTo(width / 2, 0).lineTo(width / 2, height).lineTo(-width / 2, height).closePath();
+  work.solid('stone', new THREE.ExtrudeGeometry(mouth, { depth: thick, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, front - thick));
+  for (const side of [-1, 1]) work.solid('stone', box(jamb, height, front - thick, side * (width - jamb) / 2, height / 2, (front - thick) / 2));
+  work.solid('stone', box(width + 0.06, 0.1, 0.14, 0, 1.86, front + 0.02));
+  work.solid('stone', box(width, 0.08, 1.36, 0, 0.04, 0.68));
+  work.solid('soot', box(inside, lintel + 0.1, 0.03, 0, lintel / 2 + 0.05, 0.015)).solid('soot', box(inside, 0.03, front - thick, 0, lintel + 0.12, (front - thick) / 2));
+  // Large logs across two irons.
+  const middle = 0.5;
+  for (const side of [-1, 1]) work.solid('iron', box(0.04, 0.32, 0.04, side * inside * 0.3, 0.24, middle + 0.34)).solid('iron', box(0.04, 0.04, 0.68, side * inside * 0.3, 0.16, middle));
+  work.solid('soot', box(inside * 0.85, 0.05, 0.6, 0, 0.1, middle));
+  for (const [y, z, long] of [[0.25, -0.2, 0.8], [0.25, 0, 0.74], [0.25, 0.2, 0.84], [0.41, -0.1, 0.68], [0.41, 0.1, 0.62]] as const) work.solid('bark', new THREE.CylinderGeometry(0.09, 0.1, inside * long, 8).rotateZ(Math.PI / 2).translate(0.1 * z, y, middle + z));
+  work.fire(-inside * 0.36, inside * 0.36, 0.4, middle, 0.75);
+  // What the spit lies on, and a wide pan for what little drips.
+  for (const side of [-1, 1]) work.solid('iron', box(0.045, spit.up - 0.06, 0.045, side * (spit.long / 2 - 0.1), (spit.up + 0.06) / 2, spit.out)).solid('iron', box(0.045, 0.045, 0.24, side * (spit.long / 2 - 0.1), 0.1, spit.out));
+  work.add('copper', lathe([[0, 0.02], [0.24, 0.03], [0.31, 0.09], [0.32, 0.1], [0.3, 0.1], [0.23, 0.045], [0, 0.035]], 0, 0.08, spit.out - 0.22, 18));
   return work;
 }
 

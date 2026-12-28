@@ -17,6 +17,8 @@ export interface Slips {
   /** Which slip of the heist a beat's was, from 1; undefined for one that went as planned. */
   nthOf(beat: number): number | undefined;
   walked(beat: number): readonly Place[];
+  /** How many there have been. */
+  readonly count: number;
   clear(): void;
 }
 
@@ -33,6 +35,7 @@ export function createSlips(): Slips {
     now: () => ++count,
     nthOf: (beat) => noted.get(beat),
     walked: (beat) => ways.get(beat) ?? [],
+    get count() { return count; },
     clear() { ways.clear(); noted.clear(); count = 0; },
   };
 }
