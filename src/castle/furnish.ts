@@ -2,7 +2,7 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
-import { NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
+import { NICHE_BACK, NICHE_SIZES, NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
 import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
@@ -51,6 +51,7 @@ export type FurnishingKind =
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
   'Tapestry', 'Bookshelf', 'Landscape painting', 'Portrait painting', 'Altarpiece', 'Banner', 'Shield', 'Weapon', 'Crossed weapons', 'Trophy', 'Weapon rack', 'Suit of armour',
+  'Stone beast', 'Niche candle', 'Oil lamp', 'Carved head', 'Jug',
   ...FURNITURE_KINDS.filter((kind) => !isFreeStanding(kind) && !isFlat(kind)),
 ]);
 
@@ -866,8 +867,13 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const room = plan.rooms.find((one) => one.id === id);
     if (kind !== 'spiral' || !room) continue;
     const cell = storeys.cells.get(bottom.cell)!;
-    const octagon = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
-    add({ kind: 'Stair runner', width: 1, length: 1, version: 0, stair: { octagon, landing: landingOf(plan, bottom.floor, cell) } }, room, [...cell.centre, baseOf(bottom.floor)], 0);
+    // Turned so that its landing's side is first and lies across +x, so that stairs of one shape have one runner.
+    const outline = cell.cell.outline.map(([x, y]): Point => [x - cell.centre[0], y - cell.centre[1]]);
+    const landing = landingOf(plan, bottom.floor, cell);
+    const [p, q] = [outline[landing], outline[(landing + 1) % outline.length]];
+    const turn = Math.atan2((p[1] + q[1]) / 2, (p[0] + q[0]) / 2);
+    const octagon = outline.map((_, k) => outline[(landing + k) % outline.length]).map(([x, y]): Point => [round(x * Math.cos(turn) + y * Math.sin(turn)), round(y * Math.cos(turn) - x * Math.sin(turn))]);
+    add({ kind: 'Stair runner', width: 1, length: 1, version: 0, stair: { octagon, landing: 0 } }, room, [...cell.centre, baseOf(bottom.floor)], turn);
   }
   // In each niche of a spiral stair, one thing (#213): mostly a candle or an oil lamp, which light the steps before them,
   // else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
@@ -880,20 +886,23 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const [nx, ny] = leftOf(direction(side.from, side.to));
     const facing = Math.atan2(ny, nx);
     // Against the niche's back, at the middle of the wall.
-    const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * 0.01, (side.from[1] + side.to[1]) / 2 + ny * 0.01];
+    const back = NICHE_BACK + 0.006;
+    const middle: Point = [(side.from[0] + side.to[0]) / 2 + nx * back, (side.from[1] + side.to[1]) / 2 + ny * back];
     const before = inNiches.get(id) ?? [];
-    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined);
-    inNiches.set(id, [...before, kind]);
     const base = foot + NICHE_FOOT;
+    // The house's shield, in its own form, where it hangs no higher than arms do (docs/ARMS.md).
+    const display: Display = { kind: 'Shield', shield: forms[0] };
+    const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
+    const over = base - Math.floor(base / FLOOR + 1e-6) * FLOOR;
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP);
+    inNiches.set(id, [...before, kind]);
     if (kind === 'Stone beast') {
       const size = width - 0.12;
       add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);
     } else if (kind === 'Shield') {
-      const display: Display = { kind: 'Shield', shield: 'Heater shield' };
-      const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
-      if (fit) add({ kind, width: fit.width, length: fit.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
+      add({ kind, width: fit!.width, length: fit!.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
     } else {
-      add({ kind, width: 0.2, length: 0.2, version: 0 }, room, [...middle, base], facing);
+      add({ kind, width: NICHE_SIZES[kind].width, length: NICHE_SIZES[kind].height, version: 0 }, room, [...middle, base], facing);
       if (kind === 'Niche candle' || kind === 'Oil lamp') {
         const out = NICHE_THING.out + 0.05;
         candles.push({ room: id, light: [middle[0] + nx * out, middle[1] + ny * out, base + (kind === 'Oil lamp' ? NICHE_THING.lampFlame : NICHE_THING.candleFlame) + 0.05], ...NICHE_LIGHT });
@@ -910,6 +919,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
 /** What is in a spiral stair's niche stands so high over its sill; and how strong and far its light, if it burns. */
 const NICHE_FOOT = 0.12;
+const round = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
+/** The highest that arms hang over their floor (test/castleArms.test.ts). */
+const SHIELD_TOP = 1.52;
 const NICHE_LIGHT = { strength: 0.6, reach: 4 };
 
 

@@ -1,5 +1,6 @@
 // A floor plan dressed as solid architecture (docs/CASTLE.md): walls, floors, ceilings, roofs, stairs, battlements and
 // windows, as plain meshes. The inside of each room is kept apart from the outside, so that only what can be seen is drawn.
+import { NICHE_BACK } from '../nicheFitting';
 import { hearthWall, type FloorPlan, type Room, type RoomPurpose } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { blindKey, chooseBlindWays, type BlindWay } from './doors';
@@ -616,7 +617,7 @@ class Dresser {
       const niche = stand.opening || !indoors ? undefined : this.nicheHoles.get(`${floor} ${id} ${i}`);
       const hole = stand.opening ? wayThrough(stand.opening, side.length) : blind?.hole ?? window?.hole ?? peep ?? niche ?? (isSlit ? SLIT : undefined);
       // A niche's back is the other half of the wall.
-      if (niche) panel(maker, 'Carved stone', frame, (side.length - niche.width) / 2 - 0.01, (side.length + niche.width) / 2 + 0.01, 0.004, niche.sill, niche.top + 0.01);
+      if (niche) panel(maker, 'Carved stone', frame, (side.length - niche.width) / 2 - 0.01, (side.length + niche.width) / 2 + 0.01, NICHE_BACK, niche.sill, niche.top + 0.01);
       if (blind) this.blindBack(maker, frame, blind);
       if (isSlit) this.takeWall(frame, SLIT.width, base + SLIT.sill, base + SLIT.top);
       if (isSlit) panel(maker, 'Wrought iron', frame, (side.length - SLIT.width) / 2 - 0.01, (side.length + SLIT.width) / 2 + 0.01, 0.004, SLIT.sill, SLIT.top);

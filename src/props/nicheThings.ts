@@ -21,6 +21,8 @@ export function nicheThing(library: MaterialLibrary, kind: NicheThing): THREE.Gr
     flames.push(addCandle(parts, 'Wrought iron', 0, 0, z, 1.6, NICHE_THING.candleFlame - 0.03 * 1.6));
   } else if (kind === 'Oil lamp') {
     // A shallow clay lamp, its spout towards the steps, on a small stone foot.
+    // Its handle is behind it, so it stands a little further out.
+    const z = NICHE_THING.out + metres(0.02);
     parts.add('Carved stone', turned([[0, 0], [0.05, 0], [0.05, 0.012], [0.03, 0.02], [0.03, 0.035], [0.045, 0.04], [0, 0.04]].map(([r, h]) => [metres(r), metres(h)] as const), 0, 0, z, 10));
     parts.addWith(CLAY, new THREE.SphereGeometry(metres(0.055), 10, 4, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).rotateX(Math.PI).scale(1, 0.55, 1.25).translate(0, metres(0.07), z));
     parts.addWith(CLAY, new THREE.CylinderGeometry(metres(0.012), metres(0.016), metres(0.06), 8).rotateX(Math.PI / 2 - 0.25).translate(0, metres(0.072), z + metres(0.07)));
@@ -38,9 +40,11 @@ export function nicheThing(library: MaterialLibrary, kind: NicheThing): THREE.Gr
     parts.add('Carved stone', new THREE.TorusGeometry(metres(0.076), metres(0.008), 5, 18).rotateX(Math.PI / 2 - 0.15).translate(0, middle + metres(0.06), z));
   } else {
     // A round-bellied clay jug with a lip and a handle.
+    // Stood out a little further than the rest, for its handle is behind it.
     const r = metres(0.07);
-    parts.addWith(CLAY, turned([[0, 0], [0.8, 0], [0.75, 0.2], [1, 0.9], [0.95, 1.5], [0.55, 2.2], [0.5, 2.7], [0.68, 3.1], [0.6, 3.1], [0.4, 2.7], [0, 2.5]].map(([a, h]) => [a * r, h * r] as const), 0, 0, z, 10));
-    parts.addWith(CLAY, new THREE.TorusGeometry(r * 0.75, r * 0.13, 6, 14, Math.PI * 1.1).rotateZ(-Math.PI * 0.55).rotateY(Math.PI / 2).translate(0, r * 1.75, z - r * 0.7));
+    const out = z + r * 0.6;
+    parts.addWith(CLAY, turned([[0, 0], [0.8, 0], [0.75, 0.2], [1, 0.9], [0.95, 1.5], [0.55, 2.2], [0.5, 2.7], [0.68, 3.1], [0.6, 3.1], [0.4, 2.7], [0, 2.5]].map(([a, h]) => [a * r, h * r] as const), 0, 0, out, 10));
+    parts.addWith(CLAY, new THREE.TorusGeometry(r * 0.75, r * 0.13, 6, 14, Math.PI * 1.1).rotateZ(-Math.PI * 0.55).rotateY(Math.PI / 2).translate(0, r * 1.75, out - r * 0.7));
   }
   const group = parts.build(kind);
   for (const place of flames) group.add(flame(CANDLE.flame * (kind === 'Oil lamp' ? 1.2 : 1.1), place));

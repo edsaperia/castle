@@ -96,6 +96,7 @@ describe.each([2, 5])('the spiral stairs of Foxhall %i', (seed) => {
     }
     const lit = [...up.values()].flat().filter((kind) => kind === 'Niche candle' || kind === 'Oil lamp').length;
     expect(lit).toBeGreaterThan(dressed.niches.length * 0.3);
+    for (const kinds of up.values()) expect(kinds.filter((kind) => kind === 'Niche candle' || kind === 'Oil lamp').length).toBeLessThanOrEqual(3);
     expect(candles.filter(({ room }) => room !== null && niches.has(room)).length).toBeGreaterThanOrEqual(lit);
   });
 
@@ -128,5 +129,12 @@ describe('what is in the next niche up a stair', () => {
     expect(nicheKind(0.999, ['Shield', 'Jug', 'Oil lamp', 'Carved head'], true)).toBe('Shield');
     // Without the beast there is 8: candle 3, lamp 2, then the head from 5 to 6.
     expect(nicheKind(5.5 / 8, [], false)).toBe('Carved head');
+  });
+  it('takes no light once three niches of the stair have one', () => {
+    // Three lights are below and the head is just below: the beast's 1.5, the jug's 1 and the shield's 1 are left, 3.5 in all.
+    const below: NicheKind[] = ['Niche candle', 'Jug', 'Oil lamp', 'Carved head', 'Niche candle', 'Carved head'];
+    expect(nicheKind(0, below, true)).toBe('Stone beast');
+    expect(nicheKind(1.6 / 3.5, below, true)).toBe('Jug');
+    expect(nicheKind(0.999, below, true)).toBe('Shield');
   });
 });
