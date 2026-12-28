@@ -1,6 +1,7 @@
 // Over the roofs, as a heist has it: Bat's kit, from high on the castle to an open window that is told, any way he likes;
 // and there the rope that he strings across to another, which stays for Fox (docs/ROPES.md, *In a heist*).
 import type { OpenCastle } from '../../castle/createCastle';
+import { ropeOver } from '../../castle/drawnBridges';
 import type { Level } from '../../player/level';
 import { createRopes, type Ropes } from '../../ropes/ropes';
 import type { MinigameResult } from '../frame';
@@ -8,7 +9,7 @@ import type { Minigame, Playing } from '../minigame';
 import type { Kit } from './kit';
 import { metres } from '../../scale';
 import { roaming } from './onPage';
-import { isAtWindow, layOver, parOfOver, type Over } from './over';
+import { bridgeEnds, isAtWindow, layOver, parOfOver, windowEnd, type Over } from './over';
 import { createMarksView, type MarksView } from './view';
 import { OVER_INTRO, OVER_TOLD, overSays, overVerdict } from './words';
 
@@ -19,7 +20,8 @@ const ASKEW = 0.32;
 
 export type OverStage = 'over' | 'strings' | 'done';
 export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()): Playing & { readonly kit: Kit; faces(yaw: number): void; readonly over: Over; readonly stage: OverStage } {
-  const base = roaming(level, over.begins, ropes);
+  // His one rope is for the far end.
+  const base = roaming(level, over.begins, ropes, true);
   const { kit } = base;
   const { window } = over;
   const par = parOfOver(over);
@@ -37,6 +39,8 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     kit.strings(over.sill, over.along + ASKEW, over.rope);
     base.faces(over.along + ASKEW);
   }
+  /** Right over it, or nearly: it is time to drop. */
+  const isOverIt = () => kit.doing === 'glides' && kit.at.y - window.y > metres(3) && Math.hypot(kit.at.x - window.x, kit.at.z - window.z) < (kit.at.y - window.y) * 0.8;
   function sees(): boolean {
     const [dx, dy, dz] = [window.x - kit.at.x, window.y + metres(0.6) - (kit.at.y + metres(1)), window.z - kit.at.z];
     const far = Math.hypot(dx, dy, dz);
@@ -67,7 +71,7 @@ export function overRoofs(level: Level, over: Over, ropes: Ropes = createRopes()
     get body() { return stage === 'done' ? { ...over.sill, yaw: over.along, standing: true, vy: 0, doing: { feels: 'delighted' as const } } : base.body; },
     // From where he throws it is seen from one place, and the picture cuts to that.
     camera: (seconds) => (stage === 'over' ? base.camera(seconds) : over.seat),
-    get says() { return overSays(kit, stage, base.says); },
+    get says() { return overSays(kit, stage, base.says, over.isBridge === true, isOverIt()); },
     intro: OVER_INTRO,
     told: OVER_TOLD,
     get button() { return stage === 'done' ? '' : base.button; },
@@ -112,9 +116,10 @@ export const over: Minigame = {
   name: 'over',
   label: 'Over and across',
   begin({ dressed, level, ropes, plan }: OpenCastle, _round, seed) {
-    if (!dressed.ropeway) return undefined;
-    for (const end of [0, 1] as const) {
-      const search = layOver(dressed, level, dressed.ropeway, end, seed || plan.seed);
+    const bridges = dressed.drawnBridges.flatMap((bridge) => bridgeEnds(ropeOver(bridge)));
+    const windows = dressed.ropeway ? ([0, 1] as const).flatMap((k) => windowEnd(dressed.ropeway!, level, k) ?? []) : [];
+    for (const end of [...windows, ...bridges]) {
+      const search = layOver(dressed, level, end, seed || plan.seed);
       for (;;) {
         const { done, value } = search.next();
         if (!done) continue;

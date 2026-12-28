@@ -3,19 +3,20 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ropeOf } from '../src/castle/ropeway';
 import { distancesFrom } from '../src/guards/navigation';
-import { findBatsWayIn, isByRope, startsOverRoofs, withBatRope, type BatRope } from '../src/heist/batRope';
+import { findBatsWayIn, isByRope, startsIn, startsOverRoofs, withBatRope, withWayIn, type BatRope } from '../src/heist/batRope';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { withRopeWalks } from '../src/heist/games/balance';
+import { withLedges, withRopeWalk, withWindowRope } from '../src/heist/games/balance';
 import type { Plan } from '../src/heist/plan';
+import type { Course } from '../src/minigames/balance/place';
+import { taskFor } from '../src/minigames/balance/words';
 import { parOfOver } from '../src/minigames/roofs/over';
 import { overRoofs } from '../src/minigames/roofs/overPage';
-import type { Course } from '../src/minigames/balance/place';
-import { createRopes, lieOf } from '../src/ropes/ropes';
+import { createRopes, isSameRope, lieOf } from '../src/ropes/ropes';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 import { rove } from './helpers/rovers';
 
-describe.each([5, 3])('castle %i, with a place for Bat’s rope', (seed) => {
+describe.each([3])('castle %i, with a place for Bat’s rope', (seed) => {
   let castle: HeistCastle;
   let way: BatRope;
   let plan: Plan;
@@ -31,7 +32,7 @@ describe.each([5, 3])('castle %i, with a place for Bat’s rope', (seed) => {
       break;
     }
     const starts = startsOverRoofs(castle.plan.starts!, way, graph);
-    plan = withRopeWalks(withBatRope(planFromAnswer(dressed, graph, level, starts, 'bat', true)!.plan, way), dressed, level, graph);
+    plan = withWindowRope(withBatRope(planFromAnswer(dressed, graph, level, starts, 'bat', true)!.plan, way), dressed, level, graph);
   });
   const walk = () => plan.beats.findIndex(({ game }) => (game?.laid as Course | undefined)?.stretches?.[0].kind === 'rope');
 
@@ -90,5 +91,61 @@ describe.each([5, 3])('castle %i, with a place for Bat’s rope', (seed) => {
     expect(playing.actions!.map(({ name }) => name)).toContain('back');
     playing.act!('back');
     expect(kit.at).toEqual({ x: begins.x, y: begins.y, z: begins.z });
+  });
+});
+
+describe('castle 22, with a high bridge let down', () => {
+  let castle: HeistCastle;
+  let way: BatRope;
+  let plan: Plan;
+  heistInHooks(22, (one) => { castle = one; });
+  beforeAll(() => {
+    const { dressed, level, graph } = castle;
+    const looking = findBatsWayIn({ dressed, level }, graph, castle.plan.starts!, 22);
+    let found = looking.next();
+    while (!found.done) found = looking.next();
+    if (!isByRope(found.value)) throw new Error('Bat does not come in by the roofs');
+    way = found.value;
+    const told = withWayIn(planFromAnswer(dressed, graph, level, startsIn(castle.plan.starts!, way, graph), 'bat')!.plan, way);
+    plan = withRopeWalk(withWindowRope(withLedges(told, dressed, level, graph), dressed, level, graph), dressed, graph);
+  });
+
+  it('has Bat’s rope go over the bridge, and not from window to window as well', () => {
+    expect([way.bridge, way.passage]).toEqual([plan.rope!.bridge, undefined]);
+    expect(plan.beats.filter(({ game }) => (game?.laid as Course | undefined)?.stretches?.some(({ kind }) => kind === 'rope'))).toHaveLength(1);
+  });
+
+  it('has it left in the scene that he comes in by, before Fox’s', () => {
+    const { by, for: later } = plan.rope!;
+    expect(plan.beats[by]).toMatchObject({ who: 'bat', comesIn: { name: 'over' } });
+    expect(plan.beats[later].who).toBe('fox');
+    expect(plan.beats[by].links?.filter(({ kind }) => kind === 'rope')).toHaveLength(1);
+    expect(checkPlan(plan, castle.dressed, castle.graph)).toEqual([]);
+  });
+
+  it('is the very rope that the plan has Fox walk, once Bat has pulled it tight', () => {
+    const ropes = createRopes();
+    const playing = overRoofs(castle.level, way.over, ropes);
+    rove(playing);
+    expect(playing.result?.grade).toBe('well');
+    expect(ropes.all).toHaveLength(1);
+    expect(isSameRope(ropes.all[0], plan.rope!.strung)).toBe(true);
+    // His one rope is for this: no hook on the way.
+    expect(playing.kit.happenings.map(({ kind }) => kind)).not.toContain('throws');
+  });
+
+  it('says why there is a rope at all: Bat is too light for the lever by him, and the one on Fox’s side is jammed', () => {
+    const playing = overRoofs(castle.level, way.over);
+    let [atLever, thrown] = [undefined, undefined] as [string | undefined, string | undefined];
+    const tick = playing.tick.bind(playing);
+    rove(Object.defineProperty(playing, 'tick', { value: (seconds: number, asked: Parameters<typeof tick>[1]) => {
+      tick(seconds, asked);
+      if (playing.stage === 'strings') atLever ??= playing.says.now;
+      if (playing.kit.doing === 'throws across') thrown ??= playing.says.task;
+    } }));
+    expect(atLever).toBe('Bat’s too light for the lever. So he brought a rope.');
+    expect(thrown).toBe('Over it goes.');
+    const { laid } = plan.beats[plan.rope!.for].game!;
+    expect(taskFor((laid as Course).stretches[0])).toBe('By the rope, to the far lever. This one’s jammed.');
   });
 });

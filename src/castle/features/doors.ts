@@ -11,11 +11,11 @@ declare module '../feature' {
 export const doors = feature({
   name: 'doors',
 
-  make({ plan, storeys, chance, hasVault, hasWindow, blind, workRooms, ledges, ropeway, made: { lamps }, takeWall }) {
+  make({ plan, storeys, chance, hasVault, hasWindow, blind, workRooms, ledges, ropeway, drawnBridges, made: { lamps }, takeWall }) {
     // Gates that swing need all the space there is.
     const { isByStair } = alongWalkways(plan);
     const narrows = narrowsOf(storeys, chance).filter(({ cell, side }) => !isByStair(storeys, cell) && !isByStair(storeys, side.beyond!));
-    const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges: [...ledges, ...(ropeway ? [ropeway] : [])] });
+    const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges: [...ledges, ...(ropeway ? [ropeway] : [])], drawnBridges });
     // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
     for (const { cell, side } of hung.crossed) {
       for (const id of [cell, side.beyond!]) {
