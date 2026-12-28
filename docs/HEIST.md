@@ -79,6 +79,27 @@ Ed, 2026-12-27: "Make all three, we can have variety based on scene / character"
 - **Sounds** (for #103): `heist-cut` on the window, its detail `{ kind, from, to, phase }`, the phase `start`, `switch` (the moment the picture changes: the drum's beat for a straight cut) or `end`.
 - **On a phone** (`cutView.ts`): the last picture is copied to a canvas over the castle's, once, in the very picture it is drawn in (`CastleView.redrawNext` makes sure that one is drawn; a copy taken later can come back empty on an iPhone). The transition is that copy moved, or a round hole in the dark, in plain CSS: no second drawing of the castle. It sits beside the castle's canvas, so a page drawn sideways turns it too.
 
+## The plan's parts, linked
+
+Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their parts connect." Six links were put to him on #94, and he said "Yes!" to all six. Each link is something one of the crew makes so in their scene that another's later scene really needs. It is seen in the castle, and said in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out." Links 2 (the key) and 3 (the lamps out) come next. Bat's courier minigame, Mouse's lock (#174) and Dog's push (#166) will each take the place of a walk where they fit.
+
+**Link 1, a door unbarred** (`links.ts`, the `linkDoors` feature, and the castle's `shut` ways, `src/castle/shutWays.ts`):
+- **The door.** A doorway on a later beat's way, shut and barred from the side that beat goes into. While shut it is in the castle's `shut` set, so its level stops everybody at it; it is taken out of the set the moment it is wholly open.
+- **The opener.** One of the others opens it by walking up to it on its barred side, within 1.2 m. The bar is lifted off, the door swings open over 0.8 s, and it stays open. From the other side it cannot be opened, so the one who needs it really needs the opener.
+- **Two ways to make it:**
+  - Where one of the crew already goes through that door from its barred side before the other needs it, that beat opens it, and nothing is added.
+  - Otherwise the nearest of the others gets a scene of their own, a beat of the new kind `unbar`, just before the beat that needs the door. They are sent from where their last beat left them, or where they came in, by a way that doesn't itself go through the door, and no further than 45 grid units (90 m). Their next beat, and their ways out, go on from the door. The beat's target is the walk and 10 s, less in later rounds, as for any beat.
+- **Only a door nobody has gone through before** is used, so nobody is stopped by it before it is opened.
+- **Getting out early,** blown or at an offer, the crew unbar any door still shut, so nobody is kept in.
+- **As data:** on the opener's beat, `links: [{ words, for, kind: 'door', beat, at }]` (`PlanLink`, for the plan on the table), and `leaves` a fact that the needing beat `needs`, with 30 s slower without it. On the plan, `doors` gives where each door is and which beats open and need it. `HeistPlay.doors` gives each door and how far open it is.
+- **Words:**
+  - On the plan, and said after the opener's scene, as one of the crew says it (Fox is "I"): "I unbar a door, so that Dog can come through." or "Mouse unbars a door, so that I can come through."
+  - The goal of an `unbar` scene says the same in the change's form.
+  - Near the door, on the screen: "Unbar the door."
+  - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
+
+In the four castles of the tests, there is a door to link in all four: one where two of the crew go through one door from its two sides, and three where somebody is sent.
+
 ## Rounds: leave or go deeper
 
 Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder. Leave early with smaller loot or keep going for bigger loot but more risk." The plan is three rounds, each deeper in the castle and with less time for each beat (`ROUNDS` in `measures.ts`); the crown is the last round's prize. First build: walking and picking up only.
@@ -213,6 +234,7 @@ Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 
 - `test/heist.test.ts`: floors as a Briton counts them, written out by hand; the stages, in the way's order, short, the last the place; going on a stage, and a new way from a room off it; an instrument that counts how often a walker who knows only the words has to guess (over six castles: 45 guesses in 33 beats and 402 rooms passed, between 4.5 ways on average, against 204 with only the last line), asserting only that the stages make it guess less; the clock by hand-worked numbers; over six castles of different shapes, every plan passes the check, names only what is on its way and never a turn or a distance, is the same for the same seed, and can be carried out within its targets by a walker who moves as the player does and never runs; and the check finds what is wrong with a broken plan.
 - `test/heistScenes.test.ts`: when each part of a change is; what is on the plan, by hand, and never the way to come; the goals of 48 heists, each short and only of what its scene has; the pencil lines, the same each time and near their walls; the table's camera, and a picture of the table laid just under what is drawn on it; and in a real castle that no closing or opening shot goes through stone in any room, that the opening shot ends exactly at the page's own camera, and that each escape is seen all the way and is outside.
+- `test/heistLinks.test.ts`: in four castles, the door on both ways, barred on the opener's side and gone through by nobody before. Walked as the player walks: the opener comes within reach of it while it is shut, and the other is stopped by it until it is open. Its link and fact are on the plan, and the plan's check passes.
 - `test/heistRounds.test.ts`: where the offer is made, what things are worth, and the words of the offer and the end, by hand.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, every way out walked, and leaving after any round, or blown before anyone has moved, by each of the crew once, from where they stand, within its target.
 - `test/heistWords.test.ts`: in three castles as the page rolls them, the words held to the castle itself: where a spiral stair's steps begin and wind, by their heights; left-hand and right-hand only of two in the picture, and never swapped by turning; what a room is told by is in it.
