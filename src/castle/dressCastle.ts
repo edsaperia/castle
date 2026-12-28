@@ -768,7 +768,7 @@ class Dresser {
    * How far a column's abacus reaches at a corner of a room's cells, for its vault to start at the rim (#303): as far
    * as the column drawn there reaches (`piers`), or 0 where none is, or where the corner is beside an octagon, whose
    * vaults meet as #82 has them, or on a light well, whose shaft is cut through its vault where that vault always was,
-   * or against a wall under a vault only a storey high.
+   * or against a wall under a vault only a storey high, or in a room with a stair, where what is up by the vault is the stair's and the clock's.
    */
   private reachAt(room: Room, floor: number, at: Point): number {
     const key = `${room.id} ${floor} ${pointKey(at)}`;
@@ -785,7 +785,7 @@ class Dresser {
         return [cell.outline[(i + n - 1) % n], cell.outline[(i + 1) % n]].every((other) => Math.abs((other[0] - at[0]) * (centre[1] - at[1]) - (other[1] - at[1]) * (centre[0] - at[0])) > 1e-6);
       });
       const isOnWell = floor === 0 && round.some(({ id }) => this.wells.has(id));
-      if (isPlain && !isOnWell && round.length > 0 && !this.isWideHall(round[0].id, floor) && room.kind !== 'stairTower' && room.kind !== 'straightStair') {
+      if (isPlain && !isOnWell && round.length > 0 && !this.isWideHall(round[0].id, floor) && room.kind !== 'stairTower' && room.kind !== 'straightStair' && room.kind !== 'stairwell') {
         if (this.reachWalls?.floor !== floor) this.reachWalls = { floor, walls: wallsAt(this.storeys, floor) };
         const isFree = (this.reachWalls.walls.get(pointKey(at)) ?? new Set()).size === 0;
         // Against a wall under a storey's own vault, what stands by the wall needs the room under the vault that it had,
