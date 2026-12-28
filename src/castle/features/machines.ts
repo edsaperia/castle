@@ -56,7 +56,7 @@ export const machines = feature({
       own.object.rotation.set(own.object.rotation.x, yaw, 0, 'YXZ');
       if (room !== null) lightInRoom(own.object, materials.light, dressed.roomNumbers.get(room)!, SKY_SHARE);
       (room === null ? outside : rooms.get(room)!).add(own.object);
-      return [{ run, id, room, shown: NaN, ...own }];
+      return [{ run, id, room, shown: NaN, bare: false, ...own }];
     }));
     let seen: { rooms: ReadonlySet<string>; outside: boolean } | undefined;
     let last: number | undefined;
@@ -70,9 +70,10 @@ export const machines = feature({
         for (const tend of tends) tend(seconds);
         for (const one of drawn) {
           const moved = one.run.movedOf(one.id);
-          if (!one.show || moved === one.shown || (seen && !(one.room === null ? seen.outside : seen.rooms.has(one.room)))) continue;
-          one.shown = moved;
-          one.show(moved);
+          const bare = one.run.isBare(one.id);
+          if (!one.show || (moved === one.shown && bare === one.bare) || (seen && !(one.room === null ? seen.outside : seen.rooms.has(one.room)))) continue;
+          [one.shown, one.bare] = [moved, bare];
+          one.show(moved, bare);
           placeByHand(one.object);
         }
       },

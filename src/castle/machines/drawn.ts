@@ -23,8 +23,8 @@ import { entersAt, liftPlaceOf } from './liftPlace';
 export interface DrawnPart {
   /** About the part's own middle, its axle along z where its `yaw` is 0. */
   readonly object: THREE.Object3D;
-  /** Only while it can be seen, and moves: how far it has moved. */
-  show?(moved: number): void;
+  /** Only while it can be seen, and moves: how far it has moved, and whether what is on it is taken off. */
+  show?(moved: number, isBare?: boolean): void;
 }
 export type DrawPart = (part: Part, materials: CastleMaterials, plan: FloorPlan) => DrawnPart | undefined;
 

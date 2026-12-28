@@ -4,7 +4,7 @@ import { LEVER_LEANS, LEVER_PIN } from '../../machines/levers';
 import type { Part } from '../../machines/machine';
 import { chain } from '../../props/chain';
 import { rope } from '../../props/machineParts';
-import { bellArm, fan, fanEye, hungBell, laidForOne, lever, leverBracket, spitWithCheese, waiterShaft, waiterTray } from '../../props/spitWorks';
+import { bellArm, fan, fanEye, hungBell, laidForOne, cheeseWedge, lever, leverBracket, spitRod, waiterCover, waiterShaft, waiterTray } from '../../props/spitWorks';
 import { metres } from '../../scale';
 import { SPIT } from '../../spitMeasures';
 import type { CastleMaterials } from '../castleMaterials';
@@ -30,13 +30,15 @@ function waiter({ reach = 0 }: Part, isAbove: boolean): DrawnPart {
   const top = isAbove ? metres(high) : reach - metres(0.3);
   mesh(waiterShaft({ wide, deep, high: top / metres(1), low }, out, isAbove), object);
   if (isAbove) mesh(laidForOne({ wide, low, front: deep - out }), object);
+  const cover = mesh(waiterCover(), object);
   const [own, line] = [mesh(waiterTray(tray), object), mesh(rope(), object)];
   line.position.y = top;
-  return { object, show(moved) {
+  return { object, show(moved, isBare = false) {
     const y = metres(low) + (moved - (isAbove ? 1 : 0)) * reach;
     const [head, isHere] = [y + metres(0.88), isAbove ? y > metres(0.02) : y + metres(0.4) < top];
     own.visible = isHere;
-    own.position.y = y;
+    own.position.y = cover.position.y = y;
+    cover.visible = isHere && !isBare;
     // Above, the rope comes up through the floor until the tray does; below, it goes with the tray.
     const foot = isHere ? head : isAbove ? 0 : top;
     line.visible = top - foot > 0.01;
@@ -93,8 +95,8 @@ export const SPIT_PARTS: Readonly<Record<string, DrawSpit | undefined>> = {
 export const SPIT_WORKS: Readonly<Record<string, DrawSpit | undefined>> = {
   spit({ size }) {
     const object = new THREE.Group();
-    const own = mesh(spitWithCheese(size), object);
-    return { object, show(moved) { own.rotation.x = moved; } };
+    const [own, cheese] = [mesh(spitRod(size), object), mesh(cheeseWedge(), object)];
+    return { object, show(moved, isBare = false) { own.rotation.x = cheese.rotation.x = moved; cheese.visible = !isBare; } };
   },
   'dumb waiter': (part) => waiter(part, false),
   'hall waiter': (part) => waiter(part, true),

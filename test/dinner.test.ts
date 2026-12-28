@@ -10,7 +10,9 @@ import { piecesOf, withPieces } from '../src/castle/pieceLevel';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { cooksNow, hatchOf, isDinnerUp } from '../src/heist/dinner';
-import { dinnerDoes } from '../src/heist/dinnerWords';
+import { dinnerDoes, ridesDoes } from '../src/heist/dinnerWords';
+import { goingUp, TAKES as PARTS, WAITER_PAR, WAITER_WORDS } from '../src/heist/waiterScene';
+import { NOTHING_ASKED } from '../src/minigames/frame';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
@@ -22,6 +24,7 @@ import { evading } from '../src/minigames/evade/onPage';
 import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { BODY_RADIUS } from '../src/player/measures';
 import { playEvade } from './helpers/playEvade';
 
 /** Walks straight for the way out with no thought of him, as soon as the opening look is over. */
@@ -66,8 +69,8 @@ describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinn
     expect(game!.room).toBe(hatchOf(dressed)!.part.room);
     expect(by).toBeGreaterThanOrEqual(0);
     expect(by).toBeLessThan(at);
-    expect([round! > 1, plan.beats[by].round, plan.beats[by].dinner]).toEqual([true, round, { for: who }]);
-    const does = dinnerDoes(plan.beats[by].who, who);
+    expect([round! > 1, plan.beats[by].round, plan.beats[by].dinner]).toEqual([true, round, { for: who, ...(plan.beats[by].who === 'mouse' && { rides: true }) }]);
+    const does = plan.beats[by].who === 'mouse' ? ridesDoes(who) : dinnerDoes(plan.beats[by].who, who);
     expect(goalOf(plan, by, nameRooms(dressed)).does).toBe(does);
     // Told on the plan as a link where one does it for another.
     expect(plan.beats[by].links?.filter(({ kind }) => kind === 'dinner').map(({ beat }) => beat) ?? []).toEqual(plan.beats[by].who === who ? [] : [at]);
@@ -90,6 +93,15 @@ describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinn
     expect([run.result !== undefined, run.wentRound, run.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);
   });
 
+  it('has floor beside the hatch, where Mouse climbs out behind him, clear of where he stands', () => {
+    const hatch = hatchOf(dressed)!;
+    const scene = goingUp(hatch, startMachine(hatch.machine), level, { x: 0, y: 0, z: 0 }, 1);
+    const { x, y, z } = scene.ends;
+    expect(level.nearest(x, z, y + 0.15, y + 0.8, BODY_RADIUS)).toBeUndefined();
+    expect(level.surfaceBelow(x, z, y + 0.2, y - 0.2)).toBeCloseTo(hatch.part.at.y, 1);
+    expect(Math.hypot(x - hatch.part.at.x, z - hatch.part.at.z)).toBeGreaterThan(0.55);
+  });
+
   it('has a napkin on both ways, and eats only once he has it', () => {
     const { watch, fed } = plan.beats.find(isHis)!.game!;
     nameHouse(dressed.plan.seed, 'crumb');
@@ -103,6 +115,76 @@ describe.each([1, 4, 5, 7, 9, 10, 13, 14, 15])('the guard who waits for his dinn
     const tables = pieces.filter((piece) => piece.room === room && models[piece.model].kind === 'Trestle table');
     // A cell is 1.7 units across, and a table lies along the middle of one.
     for (const { at: [x, y] } of tables) expect(Math.hypot(x - at.x, y + at.z)).toBeGreaterThan(1);
+  });
+});
+
+describe('Mouse, up with the dinner', () => {
+  const flat = { cast: () => undefined, surfaceBelow: (_x: number, _z: number, top: number) => top - 0.2, nearest: () => undefined } as unknown as Level;
+  let hatch: NonNullable<ReturnType<typeof hatchOf>>;
+  beforeAll(() => { hatch = hatchOf(made(9))!; }, 60_000);
+  const begin = (seed = 1) => { const run = startMachine(hatch.machine); return { run, scene: goingUp(hatch, run, flat, { x: hatch.part.at.x, y: 0, z: hatch.part.at.z + 1 }, seed) }; };
+  type Own = ReturnType<typeof begin>;
+  /** Goes on until it is at one part of it, with the machine going too. */
+  const goTo = ({ run, scene }: Own, part: keyof typeof PARTS | 'over', press = false) => {
+    let time = 0;
+    for (; time < 60 && (part === 'over' ? !scene.result : scene.doing !== part); time += 1 / 60) { scene.tick(1 / 60, { ...NOTHING_ASKED, press }); run.tick(1 / 60); }
+    return time;
+  };
+  const press = ({ scene }: Own) => scene.tick(1 / 60, { ...NOTHING_ASKED, press: true });
+  const wait = ({ scene }: Own, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) scene.tick(1 / 60, NOTHING_ASKED); };
+
+  it('is handed out, and past him, if she keeps still until his paw is out', () => {
+    const own = begin();
+    goTo(own, 'rings');
+    expect([own.run.movedOf('waiter in the hall'), own.run.rungAgo('dinner bell') < 0.1, own.scene.camera(0).distance]).toEqual([1, true, 0]);
+    goTo(own, 'asks');
+    expect([own.scene.isReady, own.scene.button, own.scene.others[0].act?.clip]).toEqual([true, WAITER_WORDS.button, 'begs']);
+    press(own);
+    expect(own.scene.doing).toBe('takes');
+    goTo(own, 'over');
+    expect([own.scene.result!.mistakes, own.scene.result!.seconds < WAITER_PAR + 1]).toEqual([0, true]);
+    // He has turned from where she came out.
+    const [{ yaw, x, z }] = own.scene.others;
+    const { ends } = own.scene;
+    expect(-Math.sin(yaw) * (ends.x - x) - Math.cos(yaw) * (ends.z - z)).toBeLessThan(0);
+  });
+
+  it('gives him a start if it moves too soon: the cover goes on, and he looks again', () => {
+    const own = begin();
+    goTo(own, 'looks');
+    // Not for a button that was down already.
+    press(own);
+    expect(own.scene.doing).toBe('looks');
+    wait(own, 0.4);
+    press(own);
+    expect([own.scene.doing, own.scene.others[0].state]).toEqual(['starts', 'chasing']);
+    goTo(own, 'asks');
+    press(own);
+    goTo(own, 'over');
+    expect(own.scene.result!.mistakes).toBe(1);
+  });
+
+  it('has him look again, and again hold out his paw, if nothing comes', () => {
+    const own = begin();
+    goTo(own, 'asks');
+    expect(goTo(own, 'looks')).toBeGreaterThan(1.5);
+    goTo(own, 'asks');
+    expect(own.scene.result).toBeUndefined();
+  });
+
+  it('is never the same wait: from 1.3 to 2.9 seconds', () => {
+    const waits = Array.from({ length: 12 }, (_, seed) => { const own = begin(seed); goTo(own, 'looks'); return goTo(own, 'asks'); });
+    expect(Math.min(...waits)).toBeGreaterThan(1.25);
+    expect(Math.max(...waits)).toBeLessThan(2.95);
+    expect(Math.max(...waits) - Math.min(...waits)).toBeGreaterThan(0.6);
+  });
+
+  it('leaves the dinner up and its cover on, however it ends', () => {
+    const own = begin();
+    expect(own.run.isBare('waiter in the hall')).toBe(true);
+    own.scene.dispose();
+    own.run.tick(20);
+    expect([own.run.movedOf('waiter in the hall'), own.run.isBare('waiter in the hall'), own.run.isBare('great spit')]).toEqual([1, false, false]);
   });
 });
 
