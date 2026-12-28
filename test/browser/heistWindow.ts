@@ -40,7 +40,7 @@ await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.beats.
 const window_ = await heist<{ room: string; by: number; for: number; at: { x: number; y: number; z: number }; out: [number, number]; inside: { x: number; y: number; z: number }; words: string; who: string }>(
   '(heist.plan.windows ?? []).map(({ room, by, for: need, at, out, inside }) => ({ room, by, for: need, at, out, inside, words: heist.plan.beats[by].links.find(({ kind }) => kind === "window").words, who: heist.plan.beats[by].who }))[0]');
 assert.ok(window_, 'castle 8 has a window for Bat, opened from inside');
-assert.match(window_.words, /^(I open|(Mouse|Dog) opens) a window, so that Bat can come in\.$|^(I|Mouse|Dog) (leaves?|draws?) (a window open|back the shutters) for Bat\.$/);
+assert.match(window_.words, /^(I open|(Mouse|Dog) opens) a window, so that Bat can come in\.$/);
 const name = (who: string) => (who === 'fox' ? 'Fox' : who === 'dachshund' ? 'Dog' : who[0].toUpperCase() + who.slice(1));
 
 /** A scene played to its end by putting the player where it ends, a minigame on the way played out. */

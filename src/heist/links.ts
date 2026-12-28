@@ -126,12 +126,13 @@ export const keyDoes = (forWho: Beat['who']): string => `takes a key, so that ${
 export const passDoes = (forWho: Beat['who']): string => `brings ${namedAfter(forWho)} the key`;
 /** What the one who shoots out a room's lamps does: "shoots out the lamps, so that Bat can cross unseen". */
 export const darkDoes = (forWho: Beat['who']): string => `shoots out the lamps, so that ${named(forWho)} can cross unseen`;
-/** What the one who opens a window from inside does, told one of three ways by the castle's seed, so that it is not the same in every heist: "opens a window, so that Bat can come in". */
-export const windowDoes = (forWho: Beat['who'], seed = 0): string => [
-  `opens a window, so that ${named(forWho)} can come in`,
-  `leaves a window open for ${namedAfter(forWho)}`,
-  `draws back the shutters for ${namedAfter(forWho)}`,
-][seed % 3];
+/**
+ * What the one who opens a window from inside does: "opens a window, so that Bat can come in". One telling for now: more,
+ * so that it is not the same in every heist, come through the voices' one place for how Fox names the crew (#226), and
+ * `told` on the window chooses among them.
+ */
+const WINDOW_TELLINGS: readonly ((forWho: Beat['who']) => string)[] = [(forWho) => `opens a window, so that ${named(forWho)} can come in`];
+export const windowDoes = (forWho: Beat['who'], told = 0): string => WINDOW_TELLINGS[told % WINDOW_TELLINGS.length](forWho);
 
 /** What one of the crew does, as a sentence: "Mouse unbars a door, so that I can come through."; for Fox, "I unbar ...". */
 function sentence(by: Beat['who'], does: string): string {
@@ -169,7 +170,7 @@ export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => 
 export function everyLinkLine(): string[] {
   const crew = Object.keys(NAMES) as Beat['who'][];
   const each = (words: (by: Beat['who'], other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).map((other) => words(by, other)));
-  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), ...[0, 1, 2].flatMap((seed) => each((by, other) => windowWords(by, other, seed))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyBreakLine()];
+  return [...each(doorWords), ...each(keyWords), ...each(passWords), ...each(darkWords), ...WINDOW_TELLINGS.flatMap((_, told) => each((by, other) => windowWords(by, other, told))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
@@ -736,7 +737,7 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, flier, 'open the window', `On to ${there}: open the window for ${NAMES[flier.who]}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
-  const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % 3 };
+  const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };
   const fact = windowFact(own);
   const link: PlanLink = { words: windowWords(best.who, flier.who, own.told), for: flier.who, kind: 'window', beat: need + 1, at: own.at };
   const beats = linked.beats.map((beat, i): Beat => {
