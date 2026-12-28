@@ -40,7 +40,7 @@ describe('past the guards, in the first three castles that have a scene with shi
       expect(Math.hypot(right.door.x - exit.x, right.door.y + exit.z)).toBeLessThan(1);
       expect(signs.length).toBeGreaterThan(1);
       signs.forEach((a, i) => signs.slice(i + 1).forEach((b) => expect(areUnlike(a.colour, b.colour)).toBe(true)));
-      expect(besideOf({ exit, ...watch }, marksOf(dressed, plan.signs).get(watch.room)!)).toBe(`the ${right.colour} shield`);
+      expect(besideOf({ exit, ...watch }, marksOf(dressed, plan.signs).get(watch.room)!.filter(({ words }) => words))).toBe(`the ${right.colour} shield`);
     }
   });
 
