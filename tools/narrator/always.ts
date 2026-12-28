@@ -39,7 +39,7 @@ export const SELDOM: readonly string[] = [
 
 export const ALWAYS: readonly string[] = [
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
-  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, and, then, here, last of all.',
+  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
   ...everyLinkLine(), ...everyLiftLine(), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
@@ -70,7 +70,7 @@ export const ALWAYS: readonly string[] = [
 
 /** What any heist may say in its first minutes, whichever castle it is: at the table, on the way in, on every way, and at its first change. */
 export const SOON: readonly string[] = [
-  ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
+  ...CASTLES.flatMap(({ jobs }) => jobs), ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), ...everyWayIn(), 'First, I’ll scale the wall.', 'Over the wall. The clock starts at the top.',
   'And, the door on the left.', 'Then, the arch on the right.', beginning(undefined), ...Object.values(WARNINGS), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.',
   'That’s not the plan.', 'Too far, for the plan.', 'The plan goes up this stair, not down.', 'The plan goes down this stair, not up.', 'Blown! Run!',
 ];
