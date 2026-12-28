@@ -35,6 +35,8 @@ Two rooms side by side on a floor, indoors, with a wall between them and no door
 
 `line` is the run: it begins 2.5 m before the wall and ends 2.5 m past it, with the wall in its middle.
 
+There are 31 to 187 in a castle, found in 8 to 19 ms. Asked for on each of Dog's ways, 72 of 87 ways take one: 19 castles of 20 in Goosemere, 12 in Bearbridge, 14 in Owlscar and 16 in Foxhall. In 7 of those there was no way at all without it, in 11 it passes fewer rooms than walking, in 7 as many, and in 47 more.
+
 **No heist asks for it yet**, and nothing draws or plays it. Whoever does that also keeps the dressing off it, as `crawlsOf` does for Mouse's walls: no blind door, picture or furniture on the wall or in the run, on both sides. A wall that Mouse crawls inside (`crawlsOf(storeys).walls`) must not be broken.
 
 ## From the ask to the words
