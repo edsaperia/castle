@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { placeRough } from '../src/heist/games';
 import { brew as inHeist } from '../src/heist/games/brew';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { BenchPlace } from '../src/minigames/bench';
@@ -9,26 +8,23 @@ import { brewing } from '../src/minigames/brew/onPage';
 import { inRow } from '../src/minigames/brew/brew';
 import { fits } from '../src/play/body';
 import { metres } from '../src/scale';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([1, 5, 12])('the recipe in the heist of castle %i', (seed) => {
+const having = heistsWithInHooks(3, inHeist);
+
+describe.each([0, 1, 2])('the recipe in a heist, the one %i after the first that has it', (nth) => {
   let castle: HeistCastle;
-  let plan: Plan | undefined;
+  let plan: Plan;
   let [beat, place, round, own] = [] as unknown as [Beat, BenchPlace, Round, number];
-  heistInHooks(seed, (made) => { castle = made; });
   beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [inHeist] });
-    while (!plan) {
-      const { done, value } = search.next();
-      if (done) plan = value;
-    }
+    ({ castle, plan } = having()[nth]);
     beat = plan.beats.find(({ game }) => game?.name === 'brew')!;
     ({ place, round, seed: own } = beat.game!.laid as { place: BenchPlace; round: Round; seed: number });
   });
 
   it('is Mouse’s, on clear floor in the very room, with the plan’s time added to the beat', () => {
     expect([beat.who, beat.game!.isRough, place.room]).toEqual(['mouse', true, beat.game!.room]);
-    expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + BREW[round].par);
+    expect(beat.target).toBe(castle.plan.beats[plan.beats.indexOf(beat)].target + BREW[round].par);
     const { at, right, stand } = place;
     // Under both ends of the bench as well.
     for (const k of [-1, 0, 1]) expect(castle.level.nearest(at.x + right.x * k * metres(0.38), at.z + right.z * k * metres(0.38), at.y + metres(0.1), at.y + HIGH, metres(0.15))).toBeUndefined();

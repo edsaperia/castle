@@ -24,28 +24,30 @@ import type { Player } from '../src/player/movement';
 import { firstCastle } from './helpers/firstCastle';
 
 interface Heist { made: FloorPlan; dressed: DressedCastle; graph: NavGraph; level: Level; plan: Plan; hers: number }
-/** The heist of a castle of Goosemere, with where in it Dog breaks her wall, if she does. */
-function heistIn(seed: number, wish: RecipeRequest): Heist | undefined {
-  const made = planFor(settle({ ...castleNamed('goosemere')!.recipe, ownWays: 1, ...wish }, seed), seed, true).plan;
-  if (!made.walledUp) return undefined;
-  const dressed = dressCastle(made);
-  const graph = buildNavGraph(dressed.storeys);
-  const level = createMeshLevel(castleSolids(dressed));
-  while (!clearJoins(graph, level)(1000));
-  const plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
-  const at = graph.walled!;
-  // Her ram at that very doorway: there may be another, where she is sent to open a way (dogBreaks.ts).
-  const hers = plan.beats.findIndex(({ game }) => { const place = game?.name === 'ram' ? (game.laid as LaidRam).place : undefined; return place !== undefined && Math.hypot(place.at.x - graph.x[at], place.at.z + graph.y[at]) < 0.01; });
-  return hers < 0 ? undefined : { made, dressed, graph, level, plan, hers };
-}
-/** The first heist that is so, of seeds 1 to 40: a hook to each castle, which has a hook's own time. */
+/** The first heist that is so, of the castles of seeds 1 to 40 of Goosemere, with where in it Dog breaks her wall: a hook to each step of each castle, which has a hook's own time. */
 function firstHeist(is: (heist: Heist) => boolean, done: (heist: Heist) => void, wish: RecipeRequest = {}) {
   let found: Heist | undefined;
-  for (let seed = 1; seed <= 40; seed++) beforeAll(() => {
-    if (found) return;
-    const heist = heistIn(seed, wish);
-    if (heist && is(heist)) done(found = heist);
-  });
+  for (let seed = 1; seed <= 40; seed++) {
+    let own: Partial<Heist> | undefined;
+    const step = (act: (own: Heist) => void) => beforeAll(() => { if (!found && own) act(own as Heist); });
+    beforeAll(() => {
+      if (found) return;
+      const made = planFor(settle({ ...castleNamed('goosemere')!.recipe, ownWays: 1, ...wish }, seed), seed, true).plan;
+      own = made.walledUp && { made };
+    });
+    step((one) => { one.dressed = dressCastle(one.made); });
+    step((one) => { one.graph = buildNavGraph(one.dressed.storeys); one.level = createMeshLevel(castleSolids(one.dressed)); });
+    step(({ graph, level }) => { while (!clearJoins(graph, level)(1000)); });
+    step((one) => {
+      const { dressed, graph, level } = one;
+      one.plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
+      const at = graph.walled!;
+      // Her ram at that very doorway: there may be another, where she is sent to open a way (dogBreaks.ts).
+      one.hers = one.plan.beats.findIndex(({ game }) => { const place = game?.name === 'ram' ? (game.laid as LaidRam).place : undefined; return place !== undefined && Math.hypot(place.at.x - graph.x[at], place.at.z + graph.y[at]) < 0.01; });
+      if (one.hers >= 0 && is(one)) done(found = one);
+      own = undefined;
+    });
+  }
 }
 
 let [made, dressed, graph, level, plan, at, hers] = [] as unknown as [FloorPlan, DressedCastle, NavGraph, Level, Plan, number, number];

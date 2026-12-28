@@ -20,7 +20,7 @@ m = lambda metres: metres / F.SCALE
 
 # where things are at rest, in the model's units
 HIP = F.RIG.at('hips')[2]
-HAND_REST = (.235, -.03, F.RIG.at('handL')[2] - .02)
+HAND_REST = (.235 + .5 * (F.RIG.at('handL')[0] - F.RIG0.at('handL')[0]), -.03, F.RIG.at('handL')[2] - .02)
 DOWN, IN = (.12, -.25, -1), (-1, -.15, 0)
 WALL = -m(.25)                       # the wall's face, before it
 CEILING = m(1.85)
@@ -411,7 +411,7 @@ def under(t, going):
         lift = lifted(u, duty) * going
         # Turned over and about, its left is still +x.
         sg = 1 if q == 'L' else -1
-        a.hand(q, (.155, -.215 - r * off, top - .046 - .05 * lift), (.9, .1, -.5), (0, -1, .05), (0, 0, 1), of='world')
+        a.hand(q, (.155, -.215 - r * off, top - .050 - .05 * lift), (.9, .1, -.5), (0, -1, .05), (0, 0, 1), of='world')
         u = (t + ph + .5 + .06) % 1
         off = _hold(u, duty)
         lift = lifted(u, duty) * going

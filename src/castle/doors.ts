@@ -81,6 +81,8 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
   for (const room of plan.rooms) {
     // Over the floor of a sunken hall they would hang in the air.
     if (!isIndoors(room) || isStair(room) || storeys.dropOf(room) > 0) continue;
+    // Nor beside a strongroom's door that the mill's water hides, nor in there: one that leads nowhere would be taken for it.
+    if (plan.wetCellar?.room === room.id || room.purpose === 'strongroom') continue;
     const walls = room.cells.flatMap((cell) => plainWalls(room.floor, cell).map((wall) => ({ cell, ...wall })));
     if (room.kind === 'greatHall') {
       // Great doors at its far end, as far as can be from the ways that people come in by.
@@ -372,7 +374,7 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
       const leaf: Footprint = { at: [middle[0] + front[0] * shift - (run[0] * LEAF.pin) / 2, middle[1] + front[1] * shift - (run[1] * LEAF.pin) / 2], run, long, wide };
       // Which side of it the wall beside the way is, where the corner behind an open door is (`src/castle/pieceLevel.ts`).
       const wallOnFront = along[0] * way1 * front[0] + along[1] * way1 * front[1] > 0;
-      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront } };
+      return { hand, middle, front, leaf, open: { hingeOnLeft: hand === 'right', wallOnFront, shuts: [-along[0] * way1, -along[1] * way1] as const } };
     };
     /** Places along a leaf and its height there, where that is over the lowest that a vault comes down to. */
     const tops = Array.from({ length: 15 }, (_, k) => (k / 14) * fit.width).map((from) => [from, heightIn(way, from + DOOR.gap)] as const).filter(([, top]) => top > LOWEST_VAULT);
@@ -463,6 +465,13 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     }
     const [isWide, roll] = [hole.width > 0.7, chance(`door ${name}`)];
     const isOutside = !isIndoors(a) || !isIndoors(b);
+    // The strongroom's is drawn as its great door (`strongroom.ts`): one leaf, that opens to where it is seen from, and else inwards.
+    const strong = plan.strongroom;
+    if (strong && [a, b].some(({ id }) => id === strong.room)) {
+      const [inside, before] = strong.between;
+      if (![before, inside].some((id) => hang(GRAND_SINGLE, floor, id, edge, name))) hang(SINGLE, floor, inside, edge, name);
+      continue;
+    }
     // A stable is open to its court.
     if (isOutside && [a, b].some(({ id }) => workRooms.get(id)?.use === 'stable')) continue;
     const grand = isGrand(a) || isGrand(b);

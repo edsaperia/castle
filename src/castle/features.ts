@@ -26,6 +26,7 @@ import { entrances } from './features/entrances';
 import { furnishings } from './features/furnishings';
 import { garden } from './features/garden';
 import { globes } from './features/globes';
+import { geese } from './features/geese';
 import { greatArches } from './features/greatArches';
 import { guards } from './features/guards';
 import { heist } from './features/heist';
@@ -43,8 +44,10 @@ import { planting } from './features/planting';
 import { prototypes } from './features/prototypes';
 import { railings } from './features/railings';
 import { ropes } from './features/ropes';
+import { sleepers } from './features/sleepers';
 import { secretPassage } from './features/secretPassage';
 import { stairs } from './features/stairs';
+import { strongroom } from './features/strongroom';
 import { walkways } from './features/walkways';
 import { wallParts } from './features/wallParts';
 import { wideHalls } from './features/wideHalls';
@@ -78,11 +81,14 @@ export const FEATURES: readonly AnyFeature[] = [
   chapel,
   crypts,
   furnishings,
+  sleepers,
   candlelit,
   dungeon,
   linkDoors,
+  strongroom,
   greatDoors,
   gaoler,
+  geese,
   garden,
   cloths,
   mouldings,

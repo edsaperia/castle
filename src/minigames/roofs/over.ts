@@ -33,7 +33,11 @@ export interface Over {
   /** Where he is seen from as he throws, with him and the other window in the picture. */
   readonly seat: View;
   readonly long: number;
+  /** The bridge's other half: the rope can be thrown from there as well, by one who has come down on that. */
+  readonly either?: OverSide;
 }
+/** Where he comes to and stands to throw, and is seen from as he does. */
+export type OverSide = Pick<Over, 'window' | 'sill' | 'along' | 'seat'>;
 
 const TURNS = [0, 0.45, -0.45, 0.9, -0.9] as const;
 export const OVER = {
@@ -45,6 +49,8 @@ export const OVER = {
   before: 0.35,
   /** He has come to the window within so far of it, level, and so much up or down. */
   comes: metres(1.5), up: metres(1.6),
+  /** And to a bridge, once he is on its deck within so far of where one stands. */
+  lands: metres(2.6),
   /** For one round a corner, how far out from the window its turn is, and how much higher for each of that. */
   turns: [metres(12), metres(18), metres(24)], rises: [0.3, 0.55, 0.9],
   /** For one that has to be dropped to, so high over it. */
@@ -141,8 +147,19 @@ function shownFrom(level: Level, own: Pick<Over, 'window' | 'sill' | 'rope' | 'i
   return best?.at;
 }
 
-/** Whether he has come to the window. */
-export const isAtWindow = ({ x, y, z }: Vec, { window }: Pick<Over, 'window'>): boolean => Math.hypot(x - window.x, z - window.z) < OVER.comes && Math.abs(y - window.y) < OVER.up;
+/** Whether he has come to the window; or to an end of a bridge, over its gap or on its deck. */
+export const isAtWindow = ({ x, y, z }: Vec, { window, sill, isBridge }: Pick<Over, 'window' | 'sill' | 'isBridge'>): boolean => (Math.hypot(x - window.x, z - window.z) < OVER.comes && Math.abs(y - window.y) < OVER.up)
+  || (isBridge === true && Math.hypot(x - sill.x, z - sill.z) < OVER.lands && Math.abs(y - sill.y) < OVER.up);
+/** Which side of the gap he has come to, if any. */
+export const sideAt = (at: Vec, over: Over): OverSide | undefined => [over, ...(over.either ? [over.either] : [])].find((side) => isAtWindow(at, { ...side, isBridge: over.isBridge }));
+/** The other half of a bridge, as the first is. */
+function otherHalf(level: Level, { sill, rope, window: { out } }: OverEnd): OverSide | undefined {
+  const { top, foot } = rope.stands!;
+  const own = Math.hypot(top.x - sill.x, top.z - sill.z) < Math.hypot(foot.x - sill.x, foot.z - sill.z) ? foot : top;
+  const end = bridgeEnds(rope).find((one) => one.sill === own && one.window.out.x * out.x + one.window.out.z * out.z > 0);
+  const seat = end && seatFor(level, own, out, end.other, true);
+  return end && seat && { window: end.window, sill: own, along: Math.atan2(-(end.other.x - own.x), -(end.other.z - own.z)), seat };
+}
 
 /** Whether wings alone bring one there, as it is flown out beforehand, with no fall on the way; every press `late` by so many ticks. */
 function* isFlown(level: Level, over: Over, late: number): Generator<void, boolean> {
@@ -241,7 +258,8 @@ export function* layOver({ storeys }: Pick<DressedCastle, 'storeys'>, level: Lev
     for (const late of OVER.late) if (!(yield* isFlown(level, over, late))) { isSure = false; break; }
     if (!isSure) continue;
     const shown = shownFrom(level, own, by ?? { x: begins.x, y: begins.y + metres(2.2), z: begins.z });
-    return { ...over, ...(shown && { shownFrom: shown }) };
+    const either = end.isBridge && otherHalf(level, end);
+    return { ...over, ...(shown && { shownFrom: shown }), ...(either && { either }) };
   }
   return undefined;
 }

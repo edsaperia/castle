@@ -76,7 +76,7 @@ export function makeMouseholes(castle: Building): Mouseholes {
     for (const wall of wallsBehind(storeys, stopped, floor).walls.values()) for (const { room, out } of wall.rooms) byRoom.set(room, [...(byRoom.get(room) ?? []), { wall, out }]);
     for (const [id, walls] of byRoom) {
       const room = storeys.plan.rooms.find((one) => one.id === id);
-      if (!room || !isIndoors(room) || room.floor !== floor || storeys.dropOf(room)) continue;
+      if (!room || !isIndoors(room) || room.floor !== floor || room.purpose === 'strongroom' || storeys.dropOf(room)) continue;
       // A way that is crawled has its holes, whoever else goes through its rooms.
       const asked = crawls.ends.filter((end) => end.room === id && end.floor === floor);
       if (!asked.length && !looks.some((one) => one.room === id) && (!HOLED.has(room.kind) || theirs.has(id) || (!hers.has(id) && chance(`has a mousehole ${id}`) >= share))) continue;

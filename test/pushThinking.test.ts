@@ -7,6 +7,7 @@ import { boardOf, distancesToSolved, makePuzzle, next, WAYS, type Puzzle } from 
 import { startPush } from '../src/minigames/push/run';
 import { saysNow } from '../src/minigames/push/words';
 import { createRng } from '../src/rng';
+import { expectWithin } from './helpers/pace';
 
 // Puzzles that need thinking (docs/PUSH.md): a greedy player, and barrels that make ways one square wide.
 
@@ -85,12 +86,8 @@ describe('the puzzles chosen for needing thought', () => {
 
   it('makes a round 5 puzzle in under 1.5 s [timed]', () => {
     const { size: [width, height], crates, best } = PUSH[5];
-    let slowest = 0;
     for (let seed = 1; seed <= 3; seed++) {
-      const begun = performance.now();
-      makePuzzle(floorOf(width, height, 'bare'), width, height, Math.floor(width / 2), crates, best, createRng(seed * 31), 12, thinkingFor(5));
-      slowest = Math.max(slowest, performance.now() - begun);
+      expectWithin(`a round 5 puzzle, seed ${seed}`, 1500, () => makePuzzle(floorOf(width, height, 'bare'), width, height, Math.floor(width / 2), crates, best, createRng(seed * 31), 12, thinkingFor(5)));
     }
-    expect(slowest).toBeLessThan(1500);
   }, 20_000);
 });

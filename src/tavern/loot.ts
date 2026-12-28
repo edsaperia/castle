@@ -1,6 +1,6 @@
 // What the crew bring back, on the table: the same shapes that were taken in the castle, in the tavern's light.
 import * as THREE from 'three';
-import type { ThingKind } from '../play/carry';
+import { isGreatPrize, THING_SIZES, type ThingKind } from '../play/carry';
 import type { MaterialLibrary } from '../materials/library';
 import { crown } from '../props/crown';
 import { thingShape } from '../props/playThings';
@@ -8,8 +8,8 @@ import { metres } from '../scale';
 import { PLAN, TABLE } from './places';
 
 const [GILDING, VELVET] = [0xf0b040, 0x7a1626];
-/** The crown is in the middle of the sheet, clear of the candle, and the rest are round it: metres from there, and turned by so much. */
-const CROWN = { x: 0.02, z: 0.03, across: 0.24 };
+/** The great prize is in the middle of the sheet, clear of the candle, and the rest are round it: metres from there, and turned by so much. */
+const PRIZE = { x: 0.02, z: 0.03, across: 0.24 };
 /** The sheet's half sizes, in metres, and a little over: a book may lie across its edge. */
 const SHEET = { across: PLAN.wide / 2 + 0.05, deep: PLAN.high / 2 + 0.05 };
 /** Between two things, in metres. */
@@ -26,18 +26,18 @@ function sizeOf(shape: THREE.BufferGeometry): Size {
 }
 
 /**
- * Where things of these sizes each stand on the sheet, in metres from its middle: as near the crown, which is in the
+ * Where things of these sizes each stand on the sheet, in metres from its middle: as near the great prize, which is in the
  * middle, as they fit, the largest first, and a tall one not before it, where it would hide it. One that no longer fits has no place.
  */
 function placesFor(sizes: readonly Size[]): ({ x: number; z: number } | undefined)[] {
-  const taken = [{ x: CROWN.x, z: CROWN.z, reach: CROWN.across / 2 }];
+  const taken = [{ x: PRIZE.x, z: PRIZE.z, reach: PRIZE.across / 2 }];
   const places: ({ x: number; z: number } | undefined)[] = sizes.map(() => undefined);
   const order = sizes.map((size, i) => ({ i, ...size })).sort((a, b) => b.reach - a.reach || a.i - b.i);
   for (const { i, reach, tall } of order) {
     let best: { x: number; z: number; far: number } | undefined;
     for (let x = -SHEET.across + reach; x <= SHEET.across - reach; x += 0.01) {
       for (let z = -SHEET.deep + reach; z <= SHEET.deep - reach; z += 0.01) {
-        const far = Math.hypot(x - CROWN.x, z - CROWN.z) + Math.max(0, z - CROWN.z) * tall * 25;
+        const far = Math.hypot(x - PRIZE.x, z - PRIZE.z) + Math.max(0, z - PRIZE.z) * tall * 25;
         if (best && far >= best.far) continue;
         if (taken.every((other) => Math.hypot(x - other.x, z - other.z) >= reach + other.reach + APART)) best = { x, z, far };
       }
@@ -58,7 +58,7 @@ export function createLoot(kinds: readonly ThingKind[], lit: (look: THREE.MeshLa
   group.position.set(PLAN.at[0], TABLE.top + ON_SHEET, PLAN.at[1]);
   const small = lit({ vertexColors: true });
   const scale = 1 / metres(1);
-  const shapes = kinds.flatMap((kind) => (kind === 'Crown' ? [] : [thingShape(kind)]));
+  const shapes = kinds.flatMap((kind) => (isGreatPrize(kind) ? [] : [thingShape(kind)]));
   const places = placesFor(shapes.map(sizeOf));
   shapes.forEach((shape, i) => {
     const place = places[i];
@@ -70,16 +70,25 @@ export function createLoot(kinds: readonly ThingKind[], lit: (look: THREE.MeshLa
     thing.scale.setScalar(scale);
     group.add(thing);
   });
-  if (kinds.includes('Crown')) {
+  const prize = kinds.find(isGreatPrize);
+  if (prize && prize !== 'Crown') {
+    const thing = new THREE.Mesh(thingShape(prize), small);
+    thing.position.set(PRIZE.x, 0, PRIZE.z);
+    thing.rotation.y = 0.35;
+    // As large as it is, where the sheet has the space for it.
+    thing.scale.setScalar(scale * Math.min(1, (metres(PRIZE.across) / 2) / THING_SIZES[prize].radius));
+    group.add(thing);
+  }
+  if (prize === 'Crown') {
     const gold = lit({ color: GILDING, side: THREE.DoubleSide });
     // The castle's own crown, all of one gold: its textures would be made for this alone.
-    const one = crown({ seed: 1, span: () => 1, get: () => gold } as unknown as MaterialLibrary, { diameter: metres(CROWN.across), height: metres(CROWN.across) });
+    const one = crown({ seed: 1, span: () => 1, get: () => gold } as unknown as MaterialLibrary, { diameter: metres(PRIZE.across), height: metres(PRIZE.across) });
     one.traverse((part) => {
       if (!(part instanceof THREE.Mesh) || part.material === gold) return;
       const { name, color } = part.material as THREE.MeshStandardMaterial;
       part.material = lit({ color: name === 'Velvet' ? VELVET : color.clone().multiplyScalar(1.8) });
     });
-    one.position.set(CROWN.x, 0, CROWN.z);
+    one.position.set(PRIZE.x, 0, PRIZE.z);
     one.rotation.y = 0.35;
     one.scale.setScalar(scale);
     group.add(one);

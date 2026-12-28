@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { startKit, whirled, type Kit, type KitAsked } from '../src/minigames/roofs/kit';
 import { KIT } from '../src/minigames/roofs/measures';
-import { isReaching } from '../src/minigames/roofs/words';
+import { drawnReach, isReaching } from '../src/minigames/roofs/words';
 import { askedFor } from '../src/minigames/names';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { createRopes, lieOf } from '../src/ropes/ropes';
@@ -332,7 +332,7 @@ describe('a rope across, for somebody else', () => {
     const ropes = createRopes();
     const kit = aiming(ropes);
     // Its reach swells to the far tower and sinks back, again and again.
-    for (const held of [0.3, KIT.whirl.takes * 0.8, KIT.whirl.takes * 1.1]) {
+    for (const held of [0.3, KIT.whirl.takes * 0.85, KIT.whirl.takes * 1.1]) {
       go(kit, held, { up: 0, isHeld: true });
       expect(isReaching(kit)).toBe(false);
       go(kit, 3, { up: 0 }, ({ doing }) => doing === 'draws in');
@@ -343,6 +343,40 @@ describe('a rope across, for somebody else', () => {
     throwsIt(kit);
     go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
     expect(kinds(kit).at(-1)).toBe('holds across');
+  });
+
+  it('catches still where it is let go of a little after it reached, and is whirled at once by one who holds as it comes in', () => {
+    const kit = aiming();
+    go(kit, 3, { up: 0, isHeld: true }, isReaching);
+    go(kit, 3, { up: 0, isHeld: true }, (one) => !isReaching(one));
+    go(kit, KIT.whirl.late - 0.08, { up: 0, isHeld: true });
+    expect(isReaching(kit)).toBe(false);
+    go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    expect(kinds(kit).at(-1)).toBe('holds across');
+
+    const other = aiming();
+    go(other, 0.3, { up: 0, isHeld: true });
+    go(other, 1, { up: 0 }, ({ doing }) => doing === 'draws in');
+    go(other, 3, { up: 0, isHeld: true }, isReaching);
+    go(other, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    expect(kinds(other).at(-1)).toBe('holds across');
+  });
+
+  it('is drawn touching the ring only while it would catch', () => {
+    for (let t = 0; t < KIT.whirl.takes; t += 1 / 60) {
+      const reach = whirled(t);
+      if (reach >= KIT.whirl.catches) expect(drawnReach(reach)).toBe(1);
+      else expect(drawnReach(reach)).toBeLessThan(0.85);
+    }
+  });
+
+  it('is aimed by a swipe as well as by the stick', () => {
+    const [kit, other] = [aiming(), aiming()];
+    const before = kit.yaw;
+    for (let i = 0; i < 10; i++) kit.tick(TICK, asks({ up: 0, swiped: 0.02 }));
+    expect(kit.yaw - before).toBeCloseTo(0.2, 6);
+    go(other, 0.2, { up: 0 });
+    expect(other.yaw).toBeCloseTo(before, 6);
   });
 
   it('reaches for long enough to be let go of by hand, and not at once', () => {

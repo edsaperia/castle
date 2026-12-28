@@ -11,6 +11,7 @@ import { altarpiece } from '../src/props/altarpiece';
 import { propBounds } from '../src/props/parts';
 import type { Surface } from '../src/materials/surface';
 import { USUAL_RECIPE } from './helpers/usualRecipe';
+import { expectWithin } from './helpers/pace';
 
 const choice = (subject: PaintingChoice['subject'], seed: number): PaintingChoice => ({ subject, seed, frame: 'Gilt', size: 'Canvas', house: { seed: 5, house: 0 } });
 const picture = (one: PaintingChoice, long = 96) => paintingPicture(one, UPRIGHT.has(one.subject) ? 0.78 : 1.35, long);
@@ -126,12 +127,12 @@ describe("a castle's paintings", () => {
 
   it('are all painted at their sizes in under 1.5 seconds [timed]', () => {
     // One castle's set, as a thread paints it: twelve pictures.
-    const start = performance.now();
-    for (const work of collectionOf(1)) {
-      const { width, height } = sizeOf(work);
-      paintingPicture(work, width / height, paintingPixels(Math.max(width, height) * 0.8));
-    }
-    expect(performance.now() - start).toBeLessThan(1500);
+    expectWithin('a castle’s twelve paintings', 1500, () => {
+      for (const work of collectionOf(1)) {
+        const { width, height } = sizeOf(work);
+        paintingPicture(work, width / height, paintingPixels(Math.max(width, height) * 0.8));
+      }
+    });
   });
 });
 
