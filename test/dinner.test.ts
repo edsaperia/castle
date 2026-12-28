@@ -266,7 +266,7 @@ it('tells of the lever in the kitchen’s beat, and for a moment after it to the
 
 it('says who does it for whom', () => {
   expect([dinnerDoes('mouse', 'fox'), dinnerDoes('fox', 'fox'), dinnerDoes('fox', 'bat')]).toEqual([
-    'gets the dinner going, so that I can slip by behind it', 'gets the dinner going, to slip by behind it', 'gets the dinner going, so that Bat can slip by behind it',
+    'gets the dinner going, so that I can slip by behind it', 'gets the dinner going, to slip by behind it', 'gets the dinner going, so that {bat} can slip by behind it',
   ]);
 });
 

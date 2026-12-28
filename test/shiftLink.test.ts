@@ -45,13 +45,13 @@ describe('the sacks that Dog shifts', () => {
       const after = plan.beats[link.beat];
       expect(after.who).toBe(link.for);
       expect(link.beat).toBeGreaterThan(by);
-      expect(link.words).toMatch(/^Dog shifts the sacks, so that (Mouse|Bat) can come through\.$/);
-      expect(goalOf(plan, by, names).words).toContain(link.words.slice(4, -1));
+      expect(link.words).toMatch(/^(The dog|Our dog(?: friend)?) shifts the sacks, so that (?:the|our) (?:mouse|bat|dog)(?: friend)? can come through\.$/);
+      expect(goalOf(plan, by, names).words).toMatch(/ (?:the|our) dog(?: friend)? will shift the sacks, so that (?:the|our) (?:mouse|bat)(?: friend)? can come through\.$/);
       // It is on their way, on her board: and there they are told whose work it is, in that scene and in none before.
       const room = after.route.through.find((one) => (plan.beats[by].game!.laid as LaidCells).rooms.includes(one)) ?? after.where.room;
       const said = (beat: number) => beenHere({ plan, clock: { beat } as Clock } as LinksNow, { ...link.at } as Player, room);
       expect(after.route.path.some((node) => Math.hypot(graph.x[node] - link.at.x, graph.y[node] + link.at.z) < 0.1)).toBe(true);
-      expect([said(link.beat), said(by)]).toEqual(['Dog has been here.', undefined]);
+      expect([said(link.beat), said(by)]).toEqual(['The dog has been here.', undefined]);
     }
   }, 30_000);
 });

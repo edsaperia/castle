@@ -3,7 +3,7 @@ import type { SwoopRun } from './swoop';
 
 export const INTRO = 'Draw one line through every candle.';
 /** And what Fox says of it meanwhile. */
-export const TOLD = 'One line, through every candle. That’s Bat.';
+export const TOLD = 'One line, through every candle. That’s our bat.';
 /** How long something that has just happened is spoken of. */
 const SAID_FOR = 1.3;
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];

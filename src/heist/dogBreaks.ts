@@ -10,7 +10,7 @@ import { TASKS } from '../minigames/ram/words';
 import type { Round } from '../minigames/frame';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
-import { NAMES } from './crewNames';
+import { doer, doing, everyForm, our, spokenOf } from './crewNames';
 import { isGathered } from './goingOn';
 import type { Beat, Plan, PlanRoute } from './plan';
 import { routeTo } from './route';
@@ -91,17 +91,16 @@ export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, 
   return undefined;
 }
 
-const named = (who: Beat['who']) => (who === 'fox' ? 'I' : NAMES[who]);
-/** What she does, for a goal: "breaks through a wall, so that Mouse can come through". */
-export const breakDoes = (forWho: Beat['who'], shut: LaidRam['shut']): string => `${shut === 'stones' ? 'breaks through a wall' : 'shoulders a door open'}, so that ${named(forWho)} can come through`;
-/** The link in one short sentence: "Dog breaks through a wall, so that I can come through." */
-export const breakWords = (forWho: Beat['who'], shut: LaidRam['shut']): string => `${NAMES.dachshund} ${breakDoes(forWho, shut)}.`;
+/** What she does, for a goal: "breaks through a wall, so that our mouse can come through". */
+export const breakDoes = (forWho: Beat['who'], shut: LaidRam['shut']): string => `${shut === 'stones' ? 'breaks through a wall' : 'shoulders a door open'}, so that ${doer(forWho)} can come through`;
+/** The link in one short sentence: "The dog breaks through a wall, so that I can come through." */
+export const breakWords = (forWho: Beat['who'], shut: LaidRam['shut'], turn = 0): string => spokenOf(`${doing('dachshund', breakDoes(forWho, shut))}.`, turn);
 /** What her scene is for, under the way's own line all along it. */
-export const breakGoal = (forWho: Beat['who']): string => `To break a way open for ${forWho === 'fox' ? 'me' : NAMES[forWho]}`;
+export const breakGoal = (forWho: Beat['who']): string => `To break a way open for ${forWho === 'fox' ? 'me' : our(forWho)}`;
 /** Said to whoever comes to it after her. */
-export const BEEN_HERE = 'Dog has been here.';
+export const BEEN_HERE = 'The dog has been here.';
 /** Every line of these, for whoever records them. */
-export const everyBreakLine = (): string[] => [...(['fox', 'mouse', 'bat'] as const).flatMap((who) => (['stones', 'door'] as const).map((shut) => breakWords(who, shut))), BEEN_HERE];
+export const everyBreakLine = (): string[] => [...(['fox', 'mouse', 'bat'] as const).flatMap((who) => (['stones', 'door'] as const).flatMap((shut) => everyForm(`${doing('dachshund', breakDoes(who, shut))}.`))), BEEN_HERE];
 
 /** The ram as her scene has it. */
 export const gameOf = ({ laid, from }: Break): NonNullable<Beat['game']> => ({ name: 'ram', round: laid.round, seed: laid.seed, room: from, laid, isRough: true });

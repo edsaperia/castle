@@ -51,7 +51,7 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
     expect(door).toMatchObject({ by: at, for: at + 1, room: own.where.room, other: own.game!.room });
     expect(own).toMatchObject({ who: 'dachshund', leaves: [doorFact(door)], game: { name: 'ram' } });
     expect(after.needs).toContain(doorFact(door));
-    expect(own.links![0].words).toMatch(/^Dog .* so that (I|Mouse|Bat) can come through\.$/);
+    expect(own.links![0].words).toMatch(/^(?:The|Our) dog(?: friend)? .* so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can come through\.$/);
     // Nobody with fewer scenes than hers could have been left out, of Mouse at least.
     const does = (who: string) => plan.beats.filter((beat) => beat.who === who && beat.kind !== 'out').length;
     expect(does('dachshund')).toBeLessThanOrEqual(does('mouse'));
@@ -65,7 +65,8 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
 });
 
 it('is told by Fox, who is I', () => {
-  expect(breakWords('fox', 'stones')).toBe('Dog breaks through a wall, so that I can come through.');
-  expect(breakWords('mouse', 'door')).toBe('Dog shoulders a door open, so that Mouse can come through.');
-  expect(new Set(everyBreakLine()).size).toBe(7);
+  expect(breakWords('fox', 'stones')).toBe('The dog breaks through a wall, so that I can come through.');
+  expect(breakWords('mouse', 'door')).toBe('The dog shoulders a door open, so that our mouse can come through.');
+  // Each of the six in three ways, and that she has been there.
+  expect(new Set(everyBreakLine()).size).toBe(19);
 });

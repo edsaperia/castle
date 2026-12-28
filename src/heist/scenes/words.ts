@@ -1,6 +1,6 @@
 // What the narrator says between two scenes: what is ours now, and then who is next, where they are and what for.
 import type { CrewName } from '../ask';
-import { NAMES } from '../crewNames';
+import { our, ourFirst } from '../crewNames';
 import { GREAT_PRIZES, type ThingKind } from '../../play/carry';
 import { called, type NamedRoom } from '../places';
 import { SLEEPER_SAYS } from '../lightSleeper';
@@ -13,14 +13,17 @@ import { everyLineWrong, justSoWords } from './wentWrong';
 const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 
 /** Of a friend sprung from a cell, and of one whom a guard has led off to it. Fox tells it, and says "me" of Fox. */
-export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'Fox is with us again.' : `${NAMES[who]} is with us.`);
-export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : NAMES[who]}.`;
+export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'Old fox is with us again.' : `${ourFirst(who)} is with us.`);
+export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : our(who)}.`;
 
 /** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */
 export const ANOTHER_WAY = 'Another way, then.';
 
-/** Of a thing as it is taken: "The silver jug is ours." */
-export const oursWords = (kind: ThingKind): string => LOOT[kind]?.says ?? `The ${LOOT[kind]?.name ?? kind.toLowerCase()} is ours.`;
+/** Of a thing as it is taken: "The silver jug is ours.", "The moonstone earrings are ours." */
+export function oursWords(kind: ThingKind): string {
+  const name = LOOT[kind]?.name ?? kind.toLowerCase();
+  return LOOT[kind]?.says ?? `The ${name} ${/(earrings|spectacles|scales)$/.test(name) ? 'are' : 'is'} ours.`;
+}
 
 /** Of the scene just done: what it has made so for another, before what it was itself. `isMissed`, that its guard or its shot was never met; `backup`, what is said where it did not go by the plan. */
 export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, NamedRoom>, isMissed = false, backup?: string): string {
@@ -39,12 +42,12 @@ export function doneWords(plan: Plan, beat: number, names: ReadonlyMap<string, N
 
 /** Of each as they get away. */
 const AWAY: Readonly<Record<CrewName, string>> = {
-  fox: 'I go out the way I came.', mouse: 'Mouse leaves by the road, as luggage.', bat: 'Bat has never used a door.', dachshund: 'And Dog, from below.',
+  fox: 'I go out the way I came.', mouse: 'The mouse leaves by the road, as luggage.', bat: 'Our bat has never used a door.', dachshund: 'And the dog, from below.',
 };
 export const awayWords = (who: CrewName): string => AWAY[who];
 /** The same, for those who go down the long shot's rope after a hit (zipLine.ts). */
 export const AWAY_BY_ROPE: Readonly<Partial<Record<CrewName, string>>> = {
-  fox: 'I go down our own rope.', mouse: 'Mouse goes down it after me.', dachshund: 'And Dog, last, under the umbrella.',
+  fox: 'I go down our own rope.', mouse: 'The mouse goes down it after me.', dachshund: 'And our dog, last, under the umbrella.',
 };
 
 /** Every line of the escapes and of the way home, for whoever records them. */
