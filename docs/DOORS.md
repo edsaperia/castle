@@ -89,3 +89,12 @@ A leaf is one model for each size, style and hand, drawn with the furnishings (`
 - An open leaf set out from the wall, to clear a shaft's base, shows a gap of up to 20 cm by its hinges.
 - Doors to rooms are as wide as their ways, 1.72 m at most: only the gates, the great grilles and the blind arches are larger.
 - A grille's bars take one light, from the side they front, and throw no shadow.
+
+## A leaf that hides its doorway
+
+An open leaf is not drawn where it comes between the camera and the player (`src/castle/seeThrough.ts`, [FOX.md](FOX.md)). Nor, since a stranger in Bearbridge took the leaf for the way in, "and the real doorway was hidden beside it", in two cases more (`leavesBefore`), with the player within 4 m of the doorway:
+
+- **It stands before its own doorway,** over 3 of 5 places in it: at any door.
+- **It stands broadside beside a slit of its doorway,** which is seen less than half as wide as the leaf, and looks like a door that is shut: only at the doorway that the heist's way goes through next. At every door, ten to fifteen leaves a minute would come and go; so it is some four to six.
+
+It stays where nothing of the doorway is in plain sight, for then it is all that says a door is there. Two fresh players, each given one of every pair of pictures: beside a slit, both ways of drawing in four pictures each, they chose the real doorway in 2 of 4 with the leaf drawn and in 4 of 4 without, but were less sure of it (2 of 5, from 3).

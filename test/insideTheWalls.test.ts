@@ -130,10 +130,14 @@ describe('somebody going by', () => {
 
   it('hears one who goes on, and bangs on the wall: she cowers till he goes on, whatever is pushed', () => {
     const run = begin();
+    expect(run.sinceBang).toBe(Infinity);
     for (let i = 0; i < 600 && !run.beside?.isBanging; i++) run.tick(TICK, { ...NOTHING_ASKED, up: 1 });
     expect(saysNow(run)).toBe('Bang! He heard her.');
+    // From then the wall jumps and crumbles, as it is drawn.
+    expect(run.sinceBang).toBeCloseTo(0, 6);
     const at = run.at;
     go(run, HEARS.listens * 0.8, 1);
+    expect(run.sinceBang).toBeCloseTo(HEARS.listens * 0.8, 1);
     expect(run.at).toEqual(at);
     // And with the stick held on she goes on, and he hears no more.
     go(run, HEARS.listens + 2, 1);
@@ -213,7 +217,7 @@ describe('Dog’s nose', () => {
   it('is told in place of a turn, from the way there; and back from a wrong way the turn is told', () => {
     const lost = lostAt(withDog, { fork: 1 });
     expect(lost.get(1)).toBe('nose');
-    expect(wayIn(forksFrom(withDog, lost, 0, 1))).toBe(`Where Dog’s nose is, then right at the ${lost.get(2)}.`);
+    expect(wayIn(forksFrom(withDog, lost, 0, 1))).toBe(`Where the dog’s nose is, then right at the ${lost.get(2)}.`);
     expect(forksFrom(withDog, lost, 5, 1)[0]).toEqual({ turn: 'left' });
   });
 

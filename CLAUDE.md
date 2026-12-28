@@ -211,6 +211,7 @@ Literal, stable names for the game's parts, added as they are decided. Geometry 
 - **strongroom**: a castle's vault, as the code calls it, behind its **great door**; **stand**: where the thing worth most is, in it. **opener**: what the door opens by, such as the star clock's striking.
 - **clock** (a castle's): the machine in a bell tower that tells the hour outside. **strike**: what its bells do at a quarter or an hour. **face** / **hands**: where it tells the hour.
 - **machine** / **part**: something in a castle that works, such as its clock / one piece of it, which drives the next. **fault**: why a part does not go: missing, broken, jammed or shut.
+- **great prize**: what a castle's heist is about, on the stand in its top room: Foxhall's is the crown, the only one in the game. **keepsake**: a thing that is nothing to anybody else, as the fox cub's portrait. **hoard**: whose loot a castle has, one of the seven castles' or things drawn from all of them (**mixed**).
 - **minigame**: a short piece of play that a heist's plan can place as a beat. **round**: how far into the heist it is, 1 to 5, and so how hard. **par**: the seconds it is meant to take.
 - **weak wall** / **walled up**: a wall between two rooms that Dog could break, where going round is long / the one of them in a heist's castle that is a doorway shut with loose stones until she does.
 - **set**: one prize in several pieces over the rooms of a floor or two in a larger castle's last round, such as gold candlesticks, each taken by whoever passes it (`src/heist/sets.ts`).

@@ -15,6 +15,7 @@ const NOTHING_GRAND = {
   highBridges: 0,
   wetCellar: 0,
   loot: 'chance',
+  hoard: 'mixed',
   frees: null,
   asleep: null,
   climbingTower: 'none',
