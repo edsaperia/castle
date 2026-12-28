@@ -24,7 +24,7 @@ import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
-import { crownHookIn, keptFor } from './crownHook';
+import { crownHookIn, keptFor, wayToHook } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
@@ -648,6 +648,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       }
       if (placed.length) break;
     }
+    // In the family's vault, all but what would stand in the way to the crown.
+    const hook = purpose === 'strongroom' ? crownHookIn(storeys) : undefined;
+    const lanes = hook ? wayToHook(storeys, hook) : [];
+    placed = placed.filter(({ width, depth, at: [x, y], facing }) => !lanes.some((lane) => overlaps({ at: [x + (Math.cos(facing) * depth) / 2, y + (Math.sin(facing) * depth) / 2], run: [-Math.sin(facing), Math.cos(facing)], long: width / 2, wide: depth / 2 }, lane)));
     // One chain is enough for anybody.
     if (purpose === 'dungeon cell') placed = placed.filter(({ kind }, i) => placed.findIndex((one) => one.kind === kind) === i);
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {
