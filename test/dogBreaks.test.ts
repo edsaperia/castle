@@ -1,5 +1,5 @@
 // Where Dog can be sent to break a way open for somebody else (src/heist/dogBreaks.ts).
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { BREAK, breakWords, everyBreakLine, findBreak, type Break } from '../src/heist/dogBreaks';
 import { pathLength } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
@@ -7,18 +7,31 @@ import { doorFact, withLinks } from '../src/heist/links';
 import { clearOf, marksOf } from '../src/heist/places';
 import { stand } from '../src/minigames/ram/onPage';
 import type { LaidRam } from '../src/minigames/ram/onPage';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-// In the first two she can be, and has least to do; in the next Mouse has less; and in the last every such doorway is too far.
-describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, false]])('Dog in the heist’s castle %i', (seed, canBeSent, isChosen) => {
+const linkedIn = (castle: HeistCastle) => { const { plan, graph, dressed, names } = castle; return withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), undefined, castle); };
+function breakIn({ plan, graph, dressed, level }: HeistCastle): Break | undefined {
+  const search = findBreak(plan, graph, dressed, level);
+  let step = search.next();
+  while (!step.done) step = search.next();
+  return step.value;
+}
+
+/** Two castles where she is sent; one where she could be, and it is left to another; and one where every such doorway is too far. */
+const kinds = { sent: [], left: [], none: [] } as { sent: HeistCastle[]; left: HeistCastle[]; none: HeistCastle[] };
+const KEPT = { sent: 2, left: 1, none: 1 } as const;
+firstHeistInHooks({ what: 'after which two castles where Dog is sent to break a way, one where it is left to another and one with none have all been found', among: 60, has: (castle) => {
+  const kind = !breakIn(castle) ? 'none' : linkedIn(castle).beats.some((beat) => beat.kind === 'break') ? 'sent' : 'left';
+  if (kinds[kind].length < KEPT[kind]) kinds[kind].push(castle);
+  return kinds.sent.length === KEPT.sent && kinds.left.length && kinds.none.length ? true : undefined;
+} }, () => undefined);
+
+describe.each([['sent', 0, true, true], ['sent', 1, true, true], ['left', 0, true, false], ['none', 0, false, false]] as const)('Dog in the heist of a castle where she is: %s %i', (kind, nth, canBeSent, isChosen) => {
   let castle: HeistCastle;
-  heistInHooks(seed, (own) => { castle = own; });
+  beforeAll(() => { castle = kinds[kind][nth]; });
   it(canBeSent ? 'is sent to a doorway that another goes through later, and nobody before' : 'is sent nowhere', () => {
-    const { plan, graph, dressed, level } = castle;
-    const search = findBreak(plan, graph, dressed, level);
-    let step = search.next();
-    while (!step.done) step = search.next();
-    const found: Break | undefined = step.value;
+    const { plan, graph } = castle;
+    const found = breakIn(castle);
     expect(found !== undefined).toBe(canBeSent);
     if (!found) return;
     const { route, need, from, to, laid } = found;
@@ -40,8 +53,8 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
   });
 
   it(isChosen ? 'opens the way in the plan, which is solid until she is through and open to whoever comes after' : 'leaves it to another', () => {
-    const { plan, graph, dressed, level, names } = castle;
-    const linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), undefined, castle);
+    const { plan, graph, dressed, level } = castle;
+    const linked = linkedIn(castle);
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
     const at = linked.beats.findIndex(({ kind }) => kind === 'break');
     expect(at >= 0).toBe(isChosen);
@@ -55,7 +68,7 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
     const { path } = after.route;
     const k = path.findIndex((id) => graph.kind[id] === 'way' && Math.hypot(graph.x[id] - door.at[0], graph.y[id] - door.at[1]) < 0.01);
     expect(pathLength(graph, path.slice(0, k + 1))).toBeLessThanOrEqual(BREAK.soon);
-    expect(own.links![0].words).toMatch(/^Dog .* so that (I|Mouse|Bat) can come through\.$/);
+    expect(own.links![0].words).toMatch(/^(?:The|Our) dog(?: friend)? .* so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can come through\.$/);
     // Nobody with fewer scenes than hers could have been left out, of Mouse at least.
     const does = (who: string) => plan.beats.filter((beat) => beat.who === who && beat.kind !== 'out').length;
     expect(does('dachshund')).toBeLessThanOrEqual(does('mouse'));
@@ -69,7 +82,8 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
 });
 
 it('is told by Fox, who is I', () => {
-  expect(breakWords('fox', 'stones')).toBe('Dog breaks through a wall, so that I can come through.');
-  expect(breakWords('mouse', 'door')).toBe('Dog shoulders a door open, so that Mouse can come through.');
-  expect(new Set(everyBreakLine()).size).toBe(7);
+  expect(breakWords('fox', 'stones')).toBe('The dog breaks through a wall, so that I can come through.');
+  expect(breakWords('mouse', 'door')).toBe('The dog shoulders a door open, so that our mouse can come through.');
+  // Each of the six in three ways, and that she has been there.
+  expect(new Set(everyBreakLine()).size).toBe(19);
 });

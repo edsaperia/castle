@@ -81,7 +81,7 @@ describe('the puzzles chosen for needing thought', () => {
     const run = startPush({ board: { ...board, open }, start: state, best: 1, falseStarts: 0, barrels: [5 + 2] }, 1, 25);
     run.tick(1 / 60, { right: 1, up: 0, press: false, isHeld: false });
     expect(run.blocked).toBe('barrel');
-    expect(saysNow(run)).toBe('Barrels: too heavy for Dog to shift. Find a way round.');
+    expect(saysNow(run)).toBe('Barrels: too heavy for our dog to shift. Find a way round.');
   });
 
   it('makes a round 5 puzzle in under 1.5 s [timed]', () => {
