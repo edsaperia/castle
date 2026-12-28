@@ -1678,8 +1678,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
       // Aloud, that it is blown is said once, with the first step of the way out.
       const isFirstOut = guiding?.at === 0 && leaving?.isBlown && clock.beat === (leaving.blownOn ?? clock.beat - 1) + 1;
-      // Near a link's door, its own line is said in place of the way's (links.ts).
-      if (shown) toSay = guided(shown, isFirstOut ? words! : isAtDoor ? DOOR_LINES.near : shown.words, player.y);
+      // Near a link's door, what to do is shown in place of the way's line, and not said: Fox tells the plan, and orders nobody (#94).
+      if (shown) toSay = guided(shown, isFirstOut ? words! : shown.words, player.y);
       hud.show(plan, clock, held(), (setting && { words: setting.words, mood: setting.mood }) ?? (guiding && { words: words!, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
     },
     reset: () => reset(),
