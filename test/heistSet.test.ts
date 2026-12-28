@@ -1,6 +1,7 @@
 // A set (src/heist/sets.ts; Ed, on #408: "Six solid gold candlesticks spread throughout the sixth floor"): one prize in
 // several pieces over the rooms of a floor or two, in the last round of a larger castle, each on somebody's way. In
 // castles of the campaign, made as the page makes them, a step in each hook; and its words, by hand.
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -25,7 +26,9 @@ const run = <T>(made: Generator<void, T>): T => { let next = made.next(); while 
 /** A castle of the campaign and its plan, linked, as the page makes it, a step in each hook. */
 function planInHooks(id: string, seed: number, done: (made: { dressed: DressedCastle; graph: NavGraph; linked: Plan; plan: Plan }) => void) {
   let [dressed, level, graph, starts, linked] = [] as unknown as [DressedCastle, Level, NavGraph, Start[], Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); });
+  let plan: FloorPlan;
+  beforeAll(() => { ({ plan } = planFor(settle(castleNamed(id)!.recipe, seed), seed, true)); });
+  beforeAll(() => { dressed = dressCastle(plan); });
   beforeAll(() => { level = createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]); });
   beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); });
   beforeAll(() => {

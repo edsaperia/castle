@@ -250,10 +250,18 @@ export function writeAsk(seed: number, asked: HeistAsked = {}): HeistAsk {
   const isWatered = feature === 'cloister' && own.isToMend;
   const scoreOf = (one: HeistAsk) => (isWatered && one.places?.some(({ is, by }) => is === 'cloister' && by.length > 1) ? 100 : isWatered ? -100 : 0) + (crossings ? goodOf(one) : BEST) + (feature !== 'stairwell' || isUpStairwell(one) ? BEST + 1 : 0) + 4 * Number(hasLift && isForLift(one));
   const rolled = ask(null, crossings > 0 ? null : 0);
-  if (scoreOf(rolled) === BEST * 2 + 1 + 4 * Number(hasLift) + (isWatered ? 100 : 0)) return rolled;
+  const best = BEST * 2 + 1 + 4 * Number(hasLift) + (isWatered ? 100 : 0);
+  let [found, score] = [rolled, scoreOf(rolled)];
   // With somebody to cross, another order of turns than the one rolled, if that has Dog and another of them stop in one room, or two of them in the grand feature.
-  const others = [null, ...ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize)))].flatMap((order) => (feature === 'none' || feature === 'stairwell' ? [ask(order, 0)] : [null, 0, 1, 2, 3, 4].map((passedOver) => ask(order, passedOver))));
-  return others.reduce((one, other) => (scoreOf(other) > scoreOf(one) ? other : one), rolled);
+  for (const order of [null, ...ordersOf(CREW_NAMES.slice(1, Math.max(1, crewSize)))]) {
+    for (const passedOver of feature === 'none' || feature === 'stairwell' ? [0] : [null, 0, 1, 2, 3, 4]) {
+      if (score === best) return found;
+      const other = ask(order, passedOver);
+      const its = scoreOf(other);
+      if (its > score) [found, score] = [other, its];
+    }
+  }
+  return found;
 }
 
 /** Whether the way through its stairwell is a deep one, from a stop that is on somebody's path. */
@@ -371,13 +379,19 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
   const waysNow = () => waysOf(stops);
   // The castle's own machine has its stop before a crossing has any: of Dog's stops, the one that leaves her another for a crossing, where one does.
   const tried = (choice: number) => {
-    const own = structuredClone(stops);
+    const own = stops.map((stop): HeistStop => ({ ...stop, where: { ...stop.where } }));
     const mill = hasMill ? millFor(own, grand, choice) : undefined;
-    return { own, mill, places: crossingsIn(own, waysOf(own), crossings, [...grand, ...(mill ? [mill] : [])]) };
+    return { own, mill, places: choice > 0 && !mill ? [] : crossingsIn(own, waysOf(own), crossings, [...grand, ...(mill ? [mill] : [])]) };
   };
   const isDogs = ({ places }: ReturnType<typeof tried>) => places.some(({ is, by }) => is === 'crossing' && by[0].who === 'dachshund');
-  const tries = hasMill && crossings > 0 ? [0, 1, 2, 3].map(tried).filter(({ mill }) => mill) : [];
-  const { own: chosen, mill, places } = tries.find(isDogs) ?? tries[0] ?? tried(0);
+  let best = tried(0);
+  for (let choice = 1; hasMill && crossings > 0 && best.mill && !isDogs(best) && choice <= 3; choice++) {
+    const other = tried(choice);
+    // There are no more of her stops to try.
+    if (!other.mill) break;
+    if (isDogs(other)) best = other;
+  }
+  const { own: chosen, mill, places } = best;
   // Into the same stops, which are held by what is above.
   stops.forEach((stop, i) => {
     for (const key of Object.keys(stop)) delete (stop as unknown as Record<string, unknown>)[key];
