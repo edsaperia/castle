@@ -71,6 +71,7 @@ export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0):
   if (guards.some(({ state }) => state !== 'patrolling')) return run.isOnlyHeard ? 'He’s heard something. Don’t be there when he looks!' : 'He’s seen something. Out of his light!';
   const ofBells = saysOfBells(bells);
   if (ofBells) return ofBells;
+  if (latest('nearly')) return 'By a whisker.';
   if (latest('calm')) return 'He thinks it was a draught.';
   if (watch.dinner && time < DINNER_FOR) return DINNER[watch.dinner];
   if (watch.dinner === 'fed') return undefined;

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { prism } from '../src/architecture/parts';
 import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
-import { createFollowCamera, FOLLOW, freeShare, hiddenByFigure, type FollowView } from '../src/player/followCamera';
+import { createFollowCamera, FOLLOW, freeShare, hiddenByFigure, type FollowView, type Kept } from '../src/player/followCamera';
+import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, tick, type Player } from '../src/player/movement';
 import { createWalk, type View } from '../src/player/walk';
@@ -413,5 +414,62 @@ describe('the camera anywhere in a cluttered place', () => {
       tried++;
     }
     expect(tried).toBe(300);
+  });
+});
+
+describe('what the camera keeps in view, and what it goes through', () => {
+  const run = (level: Level, eyes: (k: number) => View, pictures: number, kept: readonly Kept[] = []) => {
+    const camera = createFollowCamera(level);
+    return Array.from({ length: pictures }, (_, k) => camera.follow(eyes(k), k ? 1 / 60 : 0, false, false, kept));
+  };
+
+  it('stands behind a door leaf as if there were none, but never behind a wall', () => {
+    // 1 m behind the player, right across the line.
+    const leaf = box(-1, 0, 0.5, 1, 1.2, 0.55);
+    const [open, whole] = [createMeshLevel([floor]), createMeshLevel([floor, leaf])];
+    const eye = () => eyeOf(0, 0, 0);
+    expect(run({ ...whole, pastLeaves: open }, eye, 60).at(-1)).toEqual(run(open, eye, 60).at(-1));
+    expect(run(whole, eye, 60).at(-1)!.distance).toBeLessThan(0.6);
+  });
+
+  it('goes to where a guard can be seen that the player sees past a corner, and back once he can be seen from behind them', () => {
+    // A wall to the right of the player, whose corner is just before them: he stands beyond it, to the right.
+    const wall = box(0.17, 0, -0.6, 3, 2.5, -0.4);
+    const level = createMeshLevel([floor, wall]);
+    const guard: Kept = { x: 0.35, y: 0, z: -4, counts: 1 };
+    const sees = (seen: View) => FOLLOW.keptAt.some(([aside, over]) => {
+      const way = new THREE.Vector3(guard.x + aside, over, guard.z).sub(placeOf(seen));
+      const far = way.length();
+      way.normalize();
+      return level.cast!(seen.x, seen.y, seen.z, way.x, way.y, way.z, far) === undefined;
+    });
+    const eye = () => eyeOf(0, 0, 0);
+    expect(sees(run(level, eye, 120).at(-1)!)).toBe(false);
+    const kept = run(level, eye, 120, [guard]);
+    expect(sees(kept.at(-1)!)).toBe(true);
+    // Never in one bound.
+    const seen = createFollowCamera(level);
+    let before = seen.follow(eye(), 0, false, false, []);
+    for (let k = 0; k < 120; k++) {
+      const now = seen.follow(eye(), 1 / 60, false, false, [guard]);
+      expect(placeOf(now).distanceTo(placeOf(before))).toBeLessThan(0.085);
+      before = now;
+    }
+    // With nobody to see any more, it is where it always is.
+    for (let k = 0; k < 300; k++) before = seen.follow(eye(), 1 / 60, false, false, []);
+    expect(before.place).toBe(0);
+  });
+
+  it('comes in before a post that a turn sweeps through its line, and does not jump at it', () => {
+    // Behind the player and to the left: as they turn right, their line goes over it and past it.
+    const post = box(-0.75, 0, 0.85, -0.6, 2, 1);
+    const level = createMeshLevel([floor, post]);
+    const turning = run(level, (k) => eyeOf(0, 0, 0, -Math.max(0, k - 10) / 60 * 3), 90);
+    const nearest = Math.min(...turning.map(({ distance }) => distance));
+    expect(nearest).toBeLessThan(1.25);
+    turning.forEach((seen, k) => {
+      expect(level.nearest(seen.x, seen.z, seen.y - 0.05, seen.y + 0.05, 0.09)).toBeUndefined();
+      if (k) expect(turning[k - 1].distance - seen.distance, `picture ${k}`).toBeLessThan(0.085);
+    });
   });
 });
