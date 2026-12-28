@@ -3,7 +3,7 @@
 import type { Point } from '../../grid/grid';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { isBehind, nameOf, onward, parFor, pathTo, turnAt, turnsFrom, type Maze, type Turn } from './maze';
-import { forksFrom, lostAt, type Boots, type Fork, type Lost } from './inside';
+import { forksFrom, lostAt, type Boots, type Fork, type Lost, type Nose } from './inside';
 import { createPasser, type Passer, type PasserTold } from './passer';
 import { HELP, PACE, STICK, STOPS, TAKES } from './measures';
 
@@ -59,10 +59,10 @@ const CUTS = 0.17;
 /** How long the way stays written up once it is asked for again. */
 const TOLD_FOR = 4;
 
-export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] = []): WallsRun {
+export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] = [], nose?: Nose): WallsRun {
   const { nodes, way } = maze;
   const par = parFor(maze);
-  const lost = lostAt(maze);
+  const lost = lostAt(maze, nose);
   const last = way[way.length - 1];
   const happenings: WallsHappening[] = [];
   let doing: WallsRun['doing'] = 'goes in';

@@ -1,138 +1,75 @@
-// A playtest of the heist by fresh eyes (docs/HEIST.md, *Playtests*): the real castle in a browser, played a turn at a
-// time by someone who has only what a player has, the picture on the screen and the words, through a few commands over
-// HTTP. Between turns the castle is held still (`castleChecks.hold`), so that thinking costs no time on the heist's clock.
-//   node test/browser/heistPlaytest.ts <site, e.g. http://localhost:4400/castle/> <port> <seed> <folder for pictures and the log> [more of the address]
-// With `&walks` in that, the beats' minigames are left out, for a playtest of the walking alone; `&time=night` has it dark.
-// Then, from the player's side:
-//   curl -s localhost:<port>/look            the picture and the words, as they are
-//   curl -s localhost:<port>/turn?deg=-45     turn on the spot: left is negative, right positive
-//   curl -s localhost:<port>/walk?s=1.5       walk forward for so many seconds (0.2 to 4); /back?s=1 steps back
-//   curl -s localhost:<port>/side?s=1&to=left steps sideways
-//   any of those with &how=run or &how=creep  at a run, or crouched
-// Each answers with the path of a new picture and the words on the screen, and says when something beside the player was
-// heard to clink or to crash (src/clatter/). The log (log.json in the folder) has, besides,
-// where the player was and in which room, and the heist's clock, for whoever reads the results afterwards. CI does not
-// run it; it needs the global Playwright, as `iphone.ts`.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// An instrument for playtests of a heist by fresh eyes, from one scene to the next (docs/MINIGAMES.md; `playtest.ts` keeps one
+// minigame): the page's whole clock stands still between moves, and what they do goes in as touches, as a thumb's would.
+//   node test/browser/heistPlaytest.ts [port] [folder of the build]     keeps the page
+//   curl -s "localhost:4800/new?heist&try=ram&seed=1&out=/tmp/a"     begins, from the beat that has the ram, and gives a picture.
+//     `&upright` is a phone held upright whose rotation is locked: its picture is shown as it is held
+//   curl -s "localhost:4800/do?out=/tmp/a&stick=0,1&for=1.5"     walks on for 1.5 s, and gives four pictures of it in one
+//     `swipe=100,0` looks round, `button=0-0.9` holds the round button, `tap=420,150` taps, in a picture of 844 by 390
+// It asserts nothing.
 import { createServer } from 'node:http';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-
-const [site, portText, seedText, folder, more = ''] = process.argv.slice(2);
-if (!site || !portText || !seedText || !folder) throw new Error('usage: node test/browser/heistPlaytest.ts <site> <port> <seed> <folder>');
-mkdirSync(folder, { recursive: true });
+import { build, preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
+const port = Number(process.argv[2] ?? 4800);
+let outDir = process.argv[3];
+if (!outDir) await build({ logLevel: 'silent', build: { outDir: outDir = mkdtempSync(join(tmpdir(), 'castle-heist-playtest-')), emptyOutDir: true } });
+await preview({ logLevel: 'silent', build: { outDir }, preview: { port: port + 1, strictPort: true } });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
-// A phone held sideways, as Ed plays.
-const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
-const errors: string[] = [];
-page.on('pageerror', (error: Error) => errors.push(error.message));
-await page.goto(`${site}?heist${more}&tavern=no&slack=900&seed=${seedText}&time=noon&season=summer&weather=clear`);
-const limit = { timeout: 300_000 };
-await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
-await page.waitForFunction(() => (window as any).castleChecks.heist.plan, null, limit);
-// The keys' help is for the first look; a playtester moves by command.
-await page.addStyleTag({ content: '#help { display: none !important; }' });
-
-// Where the game puts them: the heist's own start, from which its first line is told. The clock starts as they set out.
-await page.waitForTimeout(500);
-await page.evaluate(() => (window as any).castleChecks.hold(true));
-if (more.includes('&walks')) await page.evaluate(() => { (window as any).castleChecks.minigames.begin = () => false; });
-// What a player would hear of the things that can fall, put into words.
-await page.evaluate(() => {
-  const { clatter } = (window as any).castleChecks;
-  const heard: string[] = ((window as any).playtestHeard = []);
-  const advance = clatter.advance;
-  const [rocked, over] = [new Set<number>(), new Set<number>()];
-  clatter.advance = (...asked: unknown[]) => {
-    const sounds = advance(...asked);
-    clatter.clatter?.things.forEach(({ lean, isOver }: { lean: number; isOver: boolean }, i: number) => {
-      if (isOver && !over.has(i)) heard.push('a great crash, close by');
-      else if (lean !== 0 && !isOver && !rocked.has(i)) heard.push('a clink, close by');
-      if (isOver) over.add(i);
-      else over.delete(i);
-      if (lean !== 0) rocked.add(i);
-      else rocked.delete(i);
-    });
-    return sounds;
-  };
-});
-
-interface Entry { turn: number; act: string; words: string; room?: string; floor: number; at: number[]; clock: unknown; picture: string }
-const log: Entry[] = [];
-let turn = 0;
-
-async function state() {
-  return page.evaluate(() => {
-    const { castle, player, heist } = (window as any).castleChecks;
-    const me = player();
-    const { storeys } = castle().dressed;
-    const floor = Math.floor(me.y / 2 + 0.2) + 1;
-    const here = storeys.at(floor, storeys.cellAt(me.x, -me.z));
-    const { state, beat, elapsed, took } = heist.clock;
-    return {
-      words: document.querySelector('#heist')?.textContent ?? '',
-      lines: [...document.querySelectorAll('#heist p, #heist li')].map((one) => one.textContent ?? ''),
-      room: here && 'id' in here ? here.id : undefined, floor, at: [me.x, me.y, me.z, me.yaw],
-      clock: { state, beat, elapsed, took, beats: heist.plan.beats.length, targets: heist.plan.beats.map((one: { target: number }) => one.target) },
-    };
-  });
+interface Session { page: any; cdp: any; isUpright: boolean; count: number }
+interface Taken { image: string; state: object; at?: number }
+const sessions = new Map<string, Session>();
+const settle = (page: any) => page.clock.runFor(34);
+async function begin(q: URLSearchParams): Promise<string> {
+  const out = q.get('out')!, isUpright = q.has('upright'); q.delete('out'); q.delete('upright');
+  await sessions.get(out)?.page.context().close();
+  const page = await (await browser.newContext({ viewport: isUpright ? { width: 390, height: 844 } : { width: 844, height: 390 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  page.on('pageerror', (error: Error) => console.log(out, 'ERR', error.message));
+  await page.clock.install();
+  await page.goto(`http://localhost:${port + 1}/castle/?${q}&tavern=no&time=day&weather=clear`);
+  await page.waitForFunction(() => { const { heist } = (window as any).castleChecks ?? {}; return heist?.clock?.state === 'running' && !heist.isCutting && !document.body.classList.contains('making'); }, null, { timeout: 260000, polling: 200 });
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1500)));
+  const cdp = await page.context().newCDPSession(page);
+  const own = { page, cdp, isUpright, count: 0 };
+  sessions.set(out, own);
+  return shoot(out, [await picture(own)]);
 }
-
-async function answer(act: string): Promise<string> {
-  // A picture or two for what was done to show.
-  await page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
-  const now = await state();
-  const picture = join(folder, `turn-${String(++turn).padStart(3, '0')}.jpg`);
-  await page.screenshot({ path: picture, type: 'jpeg', quality: 75 });
-  const heard: string[] = await page.evaluate(() => (window as any).playtestHeard.splice(0) as string[]);
-  log.push({ turn, act: heard.length ? `${act} (${heard.join('; ')})` : act, words: now.lines.join(' | '), room: now.room, floor: now.floor, at: now.at, clock: now.clock, picture });
-  writeFileSync(join(folder, 'log.json'), JSON.stringify({ seed: Number(seedText), errors, log }, null, 1));
-  const ears = heard.length ? `you hear: ${heard.join('; ')}\n` : '';
-  const over = now.clock.state === 'done' ? '\nThe heist is over: every beat is done.' : now.clock.state === 'blown' ? '\nThe heist is over: the plan is blown.' : '';
-  return `picture: ${picture}\nwords on the screen:\n${now.lines.map((line: string) => `  ${line}`).join('\n')}${over}\n${ears}`;
+const state = (page: any): Promise<object> => page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return { beat: heist.clock.beat, state: heist.clock.state, who: heist.plan.beats[heist.clock.beat]?.who, room: heist.room, game: Boolean(minigames.isPlaying), cut: heist.isCutting }; });
+async function picture({ page }: Session): Promise<Taken> { return { image: (await page.screenshot({ type: 'jpeg', quality: 75 })).toString('base64'), state: await state(page) }; }
+async function shoot(out: string, taken: Taken[]): Promise<string> {
+  const s = sessions.get(out)!, file = `${out}-${String(++s.count).padStart(3, '0')}.jpg`, many = taken.length > 1;
+  const sheet = await browser.newPage({ viewport: { width: many ? 1688 : 844, height: 390 } });
+  // An upright phone's page is drawn a quarter round, and shown here as it is held.
+  const turn = s.isUpright ? 'position:absolute;left:0;top:390px;width:390px;height:844px;transform-origin:0 0;transform:rotate(-90deg)' : 'width:844px;height:390px;display:block';
+  await sheet.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(${many ? 2 : 1},844px)}div{position:relative;width:844px;height:390px;overflow:hidden}img{${turn}}b{position:absolute;left:46%;bottom:2px;font:12px sans-serif;background:#000;color:#fff;padding:2px 5px}</style>${taken.map(({ image, at }) => `<div><img src="data:image/jpeg;base64,${image}">${at === undefined ? '' : `<b>after ${at.toFixed(1)} s</b>`}</div>`).join('')}`);
+  await sheet.waitForFunction(() => [...document.images].every((image) => image.complete));
+  writeFileSync(file, await sheet.screenshot({ type: 'jpeg', quality: 78, fullPage: true })); await sheet.close();
+  // Where they are by the game's own reckoning is for whoever runs this, and not told to the tester.
+  console.log(file, JSON.stringify(taken.at(-1)!.state));
+  return JSON.stringify({ picture: file });
 }
-
-/** Lets the castle go on for so long, with a key held. */
-async function hold(key: string | undefined, seconds: number, how: string | null) {
-  if (how === 'creep') await page.keyboard.press('KeyC');
-  if (how === 'run') await page.keyboard.down('ShiftLeft');
-  await page.evaluate(() => (window as any).castleChecks.hold(false));
-  if (key) await page.keyboard.down(key);
-  await page.waitForTimeout(seconds * 1000);
-  if (key) await page.keyboard.up(key);
-  if (how === 'run') await page.keyboard.up('ShiftLeft');
-  // The player stops at once on letting go; a moment for the last step to be walked.
-  await page.waitForTimeout(120);
-  if (how === 'creep') await page.keyboard.press('KeyC');
-  await page.evaluate(() => (window as any).castleChecks.hold(true));
+async function move(q: URLSearchParams): Promise<string> {
+  const out = q.get('out')!, s = sessions.get(out)!, { page, cdp } = s;
+  const at = ([x, y]: number[]) => (s.isUpright ? { x: 390 - y, y: x } : { x, y });
+  const pair = (name: string) => q.get(name)?.split(',').map(Number);
+  const long = Math.min(6, Math.max(0.1, Number(q.get('for') ?? 1)));
+  const [stick, swipe, tap] = [pair('stick'), pair('swipe'), pair('tap')];
+  const button = q.get('button')?.split('-').map(Number);
+  const down = new Map<number, number[]>();
+  const send = async (type: string) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, p]) => ({ id, ...at(p) })) }); };
+  const events: [number, () => Promise<void>][] = [];
+  if (stick) { events.push([0, async () => { down.set(1, [78, 306]); await send('touchStart'); }], [0.03, async () => { down.set(1, [78 + stick[0] * 60, 306 - stick[1] * 60]); await send('touchMove'); }], [long - 0.02, async () => { down.delete(1); await send('touchEnd'); }]); }
+  if (button) { const own = [777, 324]; events.push([button[0], async () => { down.set(2, own); await send('touchStart'); }], [Math.min(long - 0.01, Math.max(button[1], button[0] + 0.05)), async () => { down.delete(2); await send('touchEnd'); }]); }
+  if (tap) events.push([0, async () => { down.set(3, tap); await send('touchStart'); }], [0.08, async () => { down.delete(3); await send('touchEnd'); }]);
+  if (swipe) { const from = [600 - Math.sign(swipe[0]) * 60, 160]; const n = 8; events.push([0, async () => { down.set(4, from); await send('touchStart'); }]); for (let i = 1; i <= n; i++) events.push([0.05 * i, async () => { down.set(4, [from[0] + (swipe[0] * i) / n, from[1] + (swipe[1] * i) / n]); await send('touchMove'); }]); events.push([0.05 * n + 0.05, async () => { down.delete(4); await send('touchEnd'); }]); }
+  const count = 4, taken: Taken[] = [];
+  for (let i = 1; i <= count; i++) events.push([(long * i) / count, async () => { taken.push({ ...(await picture(s)), at: (long * i) / count }); }]);
+  events.sort((a, b) => a[0] - b[0]);
+  let now = 0;
+  for (const [when, act] of events) { const wait = Math.round((when - now) * 1000); if (wait > 0) { await page.clock.runFor(wait); now = when; } await act(); }
+  await settle(page);
+  return shoot(out, taken);
 }
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, Number.isFinite(value) ? value : low));
-let busy = Promise.resolve('');
-createServer((request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
-  const go = async (): Promise<string> => {
-    const seconds = clamp(Number(url.searchParams.get('s')), 0.2, 4);
-    const how = url.searchParams.get('how');
-    const at = how ? ` at a ${how}` : '';
-    switch (url.pathname) {
-      case '/look': return answer('look');
-      case '/turn': {
-        const degrees = clamp(Number(url.searchParams.get('deg')), -180, 180);
-        // Right is a smaller yaw.
-        await page.evaluate((radians: number) => { const { player, face } = (window as any).castleChecks; face(player().yaw - radians); }, (degrees * Math.PI) / 180);
-        // The camera comes round behind the fox, while the walk and the clock stay held.
-        await page.waitForTimeout(1500);
-        return answer(`turn ${degrees}`);
-      }
-      case '/walk': await hold('KeyW', seconds, how); return answer(`walk ${seconds}${at}`);
-      case '/back': await hold('KeyS', seconds, how); return answer(`back ${seconds}`);
-      case '/side': await hold(url.searchParams.get('to') === 'left' ? 'KeyA' : 'KeyD', seconds, how); return answer(`side ${url.searchParams.get('to')} ${seconds}`);
-      default: return 'commands: /look, /turn?deg=, /walk?s=, /back?s=, /side?s=&to=left|right, each with &how=run|creep if wanted\n';
-    }
-  };
-  // One command at a time, in the order they come.
-  busy = busy.then(go, go);
-  busy.then((text) => response.end(text), (error: Error) => { response.statusCode = 500; response.end(`${error.message}\n`); });
-}).listen(Number(portText), () => console.log(`playtest of seed ${seedText} ready on port ${portText}`));
+createServer((request, response) => { const { pathname, searchParams } = new URL(request.url!, 'http://localhost'); (pathname === '/new' ? begin(searchParams) : move(searchParams)).then((t) => response.end(`${t}\n`), (error: Error) => { response.statusCode = 500; response.end(`${error.message}\n`); }); }).listen(port, () => console.log('ready'));

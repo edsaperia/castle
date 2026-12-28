@@ -12,6 +12,7 @@ import { cue } from './guide';
 import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
 import { BEEN_HERE } from './dogBreaks';
 import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } from './links';
+import { HEIST } from './measures';
 import { liftingBar, throughMouseDoor } from './mouseDoor';
 import type { Beat, LinkDoor, Plan } from './plan';
 import type { HeistNow, Spot } from './play';
@@ -192,6 +193,8 @@ export interface LinkKind {
   leave?(heist: HeistNow): void;
   /** In every picture of a plan, a change between scenes too. */
   swing?(links: LinksNow, seconds: number): void;
+  /** In a picture of whoever is played, in their own scene, before anything is done at the links. */
+  toBegin?(heist: HeistNow): void;
   /** The scenes whoever is played may begin at one, first to last; the first that begins is all of the picture. */
   scenes?(heist: HeistNow, player: Player): LinkScene[];
   /** And then, in the same picture: what they do to one by coming up to it. */
@@ -208,6 +211,8 @@ export interface LinkKind {
   endOf?(heist: HeistNow, beat: Beat, i: number, y: number): { x: number; y: number; z: number } | undefined;
   /** What is said near one, given in place of the way's own line. */
   near?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
+  /** What is said near one before the way's own line, which goes on after it. */
+  first?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
 }
 
 /** A link's key, taken from its nail and handed on. */
@@ -216,6 +221,7 @@ export const KEYS: LinkKind = {
   clear(heist) { heist.keys = []; },
   backTo(heist, i) { for (const one of heist.keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length; },
   backedUp(heist) { heist.keys.forEach((one, k) => { one.key = heist.plan!.keys![k]; }); },
+  toBegin(heist) { comeToBeMet(heist); },
   play(links, player) { handKeys(links, player); },
   // A beat in which a link's key comes to somebody is done only once it has.
   handed(heist) { return heist.keys.find(({ key }) => key.hands.some(({ beat: own }) => own === heist.clock.beat))?.handed; },
@@ -235,6 +241,18 @@ export const KEYS: LinkKind = {
   // And near a link's key, what is done with it.
   near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving ? keyLine(links, player, room) : undefined; },
 };
+
+/** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
+function comeToBeMet(heist: HeistNow) {
+  if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
+  heist.metFor = heist.clock.beat;
+  const met = metIn(heist.plan, heist.keys, heist.clock.beat);
+  const own = met && heist.spots.get(met.who);
+  if (!own || heist.prisoners.has(met.who)) return;
+  const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
+  if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
+  heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
+}
 
 /** A link's door: barred, with a mouse door in it, or locked; shut, and solid, until it is wholly open. */
 export const DOORS: LinkKind = {
@@ -336,8 +354,8 @@ export const WINDOWS: LinkKind = {
 
 /** The way that Dog breaks open for another of the crew (dogBreaks.ts): only what is said at it is a link's. */
 export const RAMMED: LinkKind = {
-  // Whoever comes after her sees whose work the way is.
-  near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
+  // Whoever comes after her sees whose work the way is, and still which way to go.
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
 };
 
 /** A room's lamps shot out for another to cross dark. */

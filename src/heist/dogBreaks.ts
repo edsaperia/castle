@@ -17,9 +17,11 @@ import { routeTo } from './route';
 
 /**
  * She walks no further than 90 m to it, as anybody sent to a link's door does. From further off, up to 180 m, her scene begins
- * on the way, no further from its end than 40 m. The other's way is reckoned so many seconds longer without her.
+ * on the way, no further from its end than 40 m. The other's way is reckoned so many seconds longer without her. They come to
+ * it within 40 m of where their scene begins, so as to see what was done for them: a stranger who came to one three floors on
+ * called it a broken promise.
  */
-export const BREAK = { walks: metres(90), farthest: metres(180), longest: metres(40), slower: 30 } as const;
+export const BREAK = { walks: metres(90), farthest: metres(180), longest: metres(40), soon: metres(40), slower: 30 } as const;
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
 
 export interface Break {
@@ -70,7 +72,7 @@ export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, 
       // The wall that is hers to break on her own way (walledUp.ts) is no doorway to be sent to.
       const [near, way, beyond] = [path[k - 1], path[k], path[k + 1]];
       const [from, to] = [graph.room[near], graph.room[beyond]];
-      if (graph.kind[way] !== 'way' || way === graph.walled || gone.has(way) || barred(way) || !from || !to || from === to || STAIRS.has(graph.roomKind[near]) || STAIRS.has(graph.roomKind[beyond])) continue;
+      if (graph.kind[way] !== 'way' || way === graph.walled || gone.has(way) || barred(way) || pathLength(graph, path.slice(0, k + 1)) > BREAK.soon || !from || !to || from === to || STAIRS.has(graph.roomKind[near]) || STAIRS.has(graph.roomKind[beyond])) continue;
       const upTo = routeTo(graph, here, [near], new Set([way]), true);
       if (!upTo || upTo.length > BREAK.farthest) continue;
       const whole = [...upTo.path, way, beyond];
@@ -94,6 +96,8 @@ const named = (who: Beat['who']) => (who === 'fox' ? 'I' : NAMES[who]);
 export const breakDoes = (forWho: Beat['who'], shut: LaidRam['shut']): string => `${shut === 'stones' ? 'breaks through a wall' : 'shoulders a door open'}, so that ${named(forWho)} can come through`;
 /** The link in one short sentence: "Dog breaks through a wall, so that I can come through." */
 export const breakWords = (forWho: Beat['who'], shut: LaidRam['shut']): string => `${NAMES.dachshund} ${breakDoes(forWho, shut)}.`;
+/** What her scene is for, under the way's own line all along it. */
+export const breakGoal = (forWho: Beat['who']): string => `To break a way open for ${forWho === 'fox' ? 'me' : NAMES[forWho]}`;
 /** Said to whoever comes to it after her. */
 export const BEEN_HERE = 'Dog has been here.';
 /** Every line of these, for whoever records them. */
