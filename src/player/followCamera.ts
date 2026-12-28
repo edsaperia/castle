@@ -158,8 +158,9 @@ export const FOLLOW = {
    * often, in seconds, and only once it has been short for `after`, or for `walking` while the player walks on: a pillar passed at a walk swings nothing, nor does anything while another of its places has the room. In the open, only where it would be at the eye.
    * `wide`: before a wall this near (`wall`), where there is nothing to see that way, as in a doorway turned to its side, it goes round as far as these if
    * less has no room, and at once where it would be at the eye: or there was nobody in the picture and nothing but stone.
+   * On a spiral stair, for one with their back to the newel, before a wall as near as `wallOnStair`, and to whichever side has the room.
    */
-  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], wall: metres(1.5), tryEvery: 0.08, after: 0.3, walking: 0.9 },
+  aside: { short: metres(1.75), room: metres(2.1), enough: metres(2.1), by: [0.3, 0.45, 0.6], against: 0.3, wide: [0.9, 1.2, 1.5], wall: metres(1.5), wallOnStair: metres(2), tryEvery: 0.08, after: 0.3, walking: 0.9 },
   /** On a spiral stair it goes round to look across the well: the share still to go after a second, and no faster than so many radians a second; faster in at the head of one, where on its way round it is at the animal's eye. `unseen`: and as good as at once while the animal is not in the picture at all, for there is only a wall to be seen till it is round. */
   swings: { eases: Math.exp(-5), fastest: 2.2, atHead: 3.5, unseen: 12, easesUnseen: Math.exp(-14) },
   /** There it stands higher, over the steps, wherever it has this much room, and until it has less than `wellWhole`; and the animal, who hides nothing but the wall, is drawn whole from so near. */
@@ -350,7 +351,7 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     const pivot = [own.x, own.y - EYE_HEIGHT + pivotOver, own.z] as const;
     const line = { ...HOME, right: 0 };
     // Faced by a wall, as one who stands in a doorway and turns to its side, there is nothing to see that way.
-    const isFaced = !isOnStair && level.cast!(own.x, own.y, own.z, -Math.sin(own.yaw), 0, -Math.cos(own.yaw), FOLLOW.aside.wall) !== undefined;
+    const isFaced = level.cast!(own.x, own.y, own.z, -Math.sin(own.yaw), 0, -Math.cos(own.yaw), isOnStair ? FOLLOW.aside.wallOnStair : FOLLOW.aside.wall) !== undefined;
     const roomAt = (by: number) => freeShare(level, pivot, lineTo(line, own.yaw + by, own.pitch)) * lengthOf(line);
     const room = roomAt(rather);
     const hasRoom = room >= (aside === rather ? least : Math.max(least, FOLLOW.aside.enough));
@@ -372,6 +373,8 @@ export function createFollowCamera(whole: Level, isStraight = false): FollowCame
     // Last, far round: along the doorway, or the corridor whose wall it is.
     if (isFaced && isFar && roomAt(aside) >= FOLLOW.aside.short) return aside;
     if (isFaced) for (const by of FOLLOW.aside.wide) if (roomAt(by * side) >= FOLLOW.aside.room) return by * side;
+    // By a stair's newel, facing its wall, only one side has it: over the steps below, where they leave the most height.
+    if (isFaced && isOnStair && room < FOLLOW.tight) for (const by of FOLLOW.aside.wide) if (roomAt(-by * side) >= FOLLOW.aside.room) return -by * side;
     return rather;
   }
 
