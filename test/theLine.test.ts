@@ -21,8 +21,8 @@ beforeAll(() => { plan = planFor(settle(castleNamed('foxhall')!.recipe, 17), 17,
 beforeAll(() => { dressed = dressCastle(plan); }, 60_000);
 beforeAll(() => { level = createMeshLevel(castleSolids(dressed)); lines = linesThrough(dressed.storeys, dressed.roofs); line = theLine(dressed.storeys, dressed.roofs)!; }, 60_000);
 
-// And one with nothing longer than 38 m.
-beforeAll(() => { without = dressCastle(planFor(settle(castleNamed('foxhall')!.recipe, 10), 10, true).plan); }, 60_000);
+// And Mousehold, which is too small for one.
+beforeAll(() => { without = dressCastle(planFor(settle(castleNamed('mousehold')!.recipe, 1), 1, true).plan); }, 60_000);
 
 const along = ({ window: { at }, way }: TheLine, far: number) => [at[0] + way[0] * far, at[1] + way[1] * far] as const;
 

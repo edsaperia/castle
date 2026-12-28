@@ -62,7 +62,7 @@ At Foxhall the bolt is to go straight through the castle and cut the cord of the
 - **Over the open** once at the most: out at one window, over a court or a low roof, and in at another.
 - **45 m or more,** with one to three walls to open. Of all those, the one that goes furthest within walls.
 
-**The count:** 13 of 15 different Foxhalls have one, 48 to 68 m long, through 3 to 8 rooms. Eight of them go 50 m or more within walls. It is found in 20 to 40 ms. It ends on the first or second floor over the ground, and the crown is on the seventh storey, 11 to 75 m to the side, so its cord has that far to run.
+**The count:** 12 of 13 different Foxhalls (20 seeds) have one, 48 to 68 m long, through 5 to 8 rooms. Eight of them go 50 m or more within walls. It is found in 25 to 50 ms. It ends on the first or second floor over the ground, and the crown is on the seventh storey, 11 to 75 m to the side, so its cord has that far to run.
 
 **Nothing uses it yet:** no window is made for it, nothing is kept off it, and no heist asks for it.
 
