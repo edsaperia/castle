@@ -307,6 +307,20 @@ Ed, 2026-12-27: "if a bit of a plan is flubbed, then luckily fox made a backup p
 - **A win** ends with *"And that is exactly how it went."* over the finished plan. **Leaving early** is a plan that worked, and a modest one: it is as it was.
 - **A second way for every link** in the plan's data, to be seen in faint pencil from the start, is not there yet: until it is, the other line is the way that was walked.
 
+## Who is at home
+
+Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home ([#429](https://github.com/edsaperia/castle/issues/429)). A castle says which in its recipe (`household`, and `&household=` in an address).
+
+**`on the lake`: Goosemere's geese** (`src/castle/geese.ts`, drawn by the `geese` feature, the goose herself in `src/props/goose.ts`). Eight of them are out on the water until breakfast, one behind another from the largest to the smallest, and the last is always a little behind.
+
+- **Where:** the nearest open water that is seen from the castle's side towards it, at three heights, over the land and its trees. In the 14 different castles that seeds 1 to 26 give there always is some, its middle 84 to 128 m from the castle's; finding it takes 5 to 40 ms, with the land.
+- **In the briefing** the time that there is, the last of what Fox says, is told over a shot of them from across the lake, with the castle behind (`shotOfLake`). From the wall or the flight round the castle they are too small and too far off to be made out by one who does not look for them: a stranger had the eggs and the one by the fire, and never knew where the others were.
+- **When the countdown runs out** they all look round at once, but for the last, who notices a moment later. The honk is heard through every wall, with *Blown!*. They run along the water and are up, fly round outside the walls, never over them, and go in at the front gate, whose great doors are thrown open for them if they are shut. By the time the first is there, in 13 to 25 s, the crew has long been caught, for a plan that is blown is over in some four seconds; they are seen on their way by whoever is outside.
+- **Until then** one of them says something along the line now and then, which is heard only out of doors.
+- **When the heist begins again** they are back on the lake.
+- **One of them didn't go** (`src/castle/stayedBehind.ts`): she sits on a cushion by the fire of the hall where breakfast is laid, off everybody's way if there is such a place, with her head under her wing, in the ninth egg's cosy. She hears, stirs, wakes and sees as whoever else is asleep in a castle does ([ASLEEP.md](ASLEEP.md), `curled`): nobody who creeps, and anybody who runs. Fox's words for her are `GOOSE_SAYS` (`lightSleeper.ts`).
+- **What they left** (`leaveBehind` in `src/castle/furnish.ts`): breakfast for eight, an egg each under a striped cosy, from the largest to the smallest, and one egg cup too many, whose egg is eaten (`src/props/tables.ts`); and eight pairs of slippers in a row just inside a door to a court or out of the castle (`src/props/slippers.ts`, sized in `src/slippersFitting.ts`). Both are where most of the crew's ways go by: the castle's own great hall is passed by one way in eight at most, so breakfast is in the hall that the heist asked for. Of 11 castles, 10 have the breakfast on somebody's way, and all have the slippers.
+
 ## Minigames
 
 At most one beat in each round has a shot ([MINIGAMES.md](MINIGAMES.md)) on its way, and at most one a rough one: `games.ts` takes a finished plan and gives it back with them, each in a room that the beat goes through or ends in and that has a place for one. It is a part of the beat (`beat.game`) and not a kind of beat, for halls and courts are walked through, and most rooms walked *to* are too small. The heist's rounds ask for the minigame's rounds 2, 3 and 4, and for easier ones where the rooms are too small.
