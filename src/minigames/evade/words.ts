@@ -5,23 +5,31 @@ import { NAMES } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { EvadeRun } from './evade';
 import { EVADE } from './measures';
-import type { Watch } from './place';
+import { isTurned, type Watch } from './place';
 import { turnBetween, yawTowards } from '../../guards/senses';
 import { metres } from '../../scale';
 
 /** Something to see, where it is in plan: "the tapestry", "a window". */
 export interface Sight { readonly words: string; readonly x: number; readonly y: number }
 
-/** Where the way out is for somebody who looks along `yaw`, in the heist's own words. */
-export function wayOutOf({ exit }: Watch, { x, z, yaw }: { x: number; z: number; yaw: number }): string {
-  const side = turnBetween(yaw, yawTowards({ x, y: 0, z }, exit));
+/** Of a way to something, the place to walk to next: so far on along it, which a low wall or a pillar between never hides. */
+const AHEAD = metres(2.4);
+function nextOn({ straight, exit }: Pick<Watch, 'straight' | 'exit'>, { x, z }: { x: number; z: number }) {
+  const far = straight.map((at) => Math.hypot(at.x - x, at.z - z));
+  const nearest = far.indexOf(Math.min(...far));
+  return straight.slice(nearest).find((at) => Math.hypot(at.x - straight[nearest].x, at.z - straight[nearest].z) >= AHEAD) ?? exit;
+}
+
+/** Where the way out is for somebody who looks along `yaw`, in the heist's own words; to something that is to be taken, where the way there goes. */
+export function wayOutOf(watch: Pick<Watch, 'straight' | 'exit' | 'prize'>, { x, z, yaw }: { x: number; z: number; yaw: number }): string {
+  const side = turnBetween(yaw, yawTowards({ x, y: 0, z }, watch.prize ? nextOn(watch, { x, z }) : watch.exit));
   const to = side > 0 ? 'on your left' : 'on your right';
   return Math.abs(side) < 0.3 ? 'straight ahead' : Math.abs(side) < 0.85 ? `ahead ${to}` : Math.abs(side) > 2.4 ? 'behind you' : to;
 }
 
 /** The task. `to` is what lies beyond the way out, by name, `by` what is beside it, and `where` the way out is for them now. */
-export const taskOf = (watch: Watch, to: string | undefined, where: string, by?: string): string =>
-  watch.isOnStair ? 'Past the guard on the landing, unseen, and on up the stairs.' : `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${by ? `by ${by}, ` : ''}${where}${to ? `, to ${to}` : ''}.`;
+export const taskOf = (watch: Watch, to: string | undefined, where: string, by?: string): string => (watch.isOnStair ? 'Past the guard on the landing, unseen, and on up the stairs.' : watch.prize ? `Past the guard, unseen, to the ${watch.prize.words}, ${where}.` :
+  `Past the ${watch.guards.length > 1 ? 'guards' : 'guard'}, unseen, and out by the doorway ${by ? `by ${by}, ` : ''}${where}${to ? `, to ${to}` : ''}.`);
 
 /** Something is by a guard's post within this of it. */
 const BY = metres(2.2);
@@ -58,6 +66,8 @@ export const DINNER = { hungry: 'He’s waiting for his dinner. It’s late.', f
 /** As he turns with his mouth full: he sees only what moves. */
 export const LOOKS_ROUND = 'His mouth’s full, and he’s looking round. We’re furniture.';
 const DINNER_FOR = 9;
+/** And of one who looks after a fountain. */
+export const FOUNTAIN = { running: 'He looks after the fountain. He’s fond of it.', dry: 'His fountain has stopped. Slip by behind him.' } as const;
 
 /** Of the castle's clock: that it is about to strike, for so long before; and that it does. */
 const BEFORE = 4;
@@ -71,7 +81,7 @@ export const saysOfBells = (bells: Bells | undefined): string | undefined => (be
 export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0): string | undefined {
   const { happenings, time, heldFor, guards, watch } = run;
   if (run.isLooking && watch.isOnStair) return ON_THE_STAIRS;
-  if (run.isLooking) return watch.glance.from !== undefined && time < EVADE.looksFor * EVADE.looksAtHim[0] ? (guards.length > 1 ? 'There’s one of them.' : 'There he is.') : 'That’s the way out.';
+  if (run.isLooking) return watch.glance.from !== undefined && time < EVADE.looksFor * EVADE.looksAtHim[0] ? (guards.length > 1 ? 'There’s one of them.' : 'There he is.') : watch.prize ? `There’s the ${watch.prize.words}.` : 'That’s the way out.';
   if (heldFor !== undefined) return run.isTaken && heldFor > NABBED ? nabbed(who) : heldFor > 0.5 ? HELD : undefined;
   const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
   if (latest('put back')) return 'Wriggled free, and back into hiding.';
@@ -82,7 +92,8 @@ export function saysNow(run: EvadeRun, who?: CrewName, bells?: Bells, late = 0):
   if (latest('nearly')) return 'By a whisker.';
   if (latest('calm')) return 'He thinks it was a draught.';
   if (watch.dinner && time < DINNER_FOR) return DINNER[watch.dinner];
-  if (watch.dinner === 'fed') return undefined;
+  if (watch.fountain && time < DINNER_FOR) return FOUNTAIN[watch.fountain];
+  if (isTurned(watch)) return undefined;
   // The first times, what he goes by.
   if (watch.round <= 2 && !happenings.some(({ kind }) => kind === 'hidden')) return time < 7.5 + late ? 'He sees as far as his light falls. Crouched, less far.' : time < 12 + late ? undefined : time < 17 + late ? 'Running is heard. Walking is not, unless you are close.' : undefined;
   return undefined;

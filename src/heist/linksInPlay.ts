@@ -4,20 +4,25 @@
 // holds how far each has got, and asks these in each picture.
 import type { OpenCastle } from '../castle/createCastle';
 import type { NavGraph } from '../guards/navigation';
+import type { MinigamePlay } from '../minigames/play';
 import { type Player } from '../player/movement';
 import type { Clock } from './clock';
 import type { CrewName } from './ask';
 import { cue } from './guide';
 import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
 import { BEEN_HERE } from './dogBreaks';
-import { KEY_LINES, LINK_KEY, LINK_WINDOW } from './links';
-import type { LinkDoor, Plan } from './plan';
-import type { Spot } from './play';
+import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } from './links';
+import { HEIST } from './measures';
+import { liftingBar, throughMouseDoor } from './mouseDoor';
+import type { Beat, LinkDoor, Plan } from './plan';
+import type { HeistNow, Spot } from './play';
 
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
 export const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
 /** How near a link's key, or one of the crew, the player comes to take it or hand it on; and how near to be told to. */
 const [KEY_REACH, KEY_TOLD] = [LINK_KEY.reach, 4];
+/** Mouse goes in at her own door from so near: 1.7 m. */
+const MOUSE_REACH = 0.85;
 
 /** What the links are played with, as the heist has it just now. */
 export interface LinksNow {
@@ -164,3 +169,202 @@ export function openWindows({ windows, clock, playing, plan }: LinksNow, player:
     }
   }
 }
+
+/** A scene that whoever is played may begin at a link, in their own scene: what it is played with, and what is done if it cannot begin. */
+export interface LinkScene {
+  readonly make: Exclude<Parameters<MinigamePlay['begin']>[0], string>;
+  notBegun?(): void;
+}
+
+/**
+ * One kind of the plan's links, as it is played: what it does at each point of the heist, where it does anything there.
+ * They are asked in the order of `LINK_KINDS`; for what is said near one, the first that has a line says it.
+ */
+export interface LinkKind {
+  /** Put in play afresh from the plan, as the heist begins and begins again. */
+  begin?(heist: HeistNow, links: LinksNow): void;
+  /** Taken out of play, with the castle. */
+  clear?(heist: HeistNow, links: LinksNow): void;
+  /** The heist gone back to beat `i`: as those before it left them. */
+  backTo?(heist: HeistNow, i: number): void;
+  /** The plan has a backup in it now (lockedUp.ts): the same ones, as that plan has them. */
+  backedUp?(heist: HeistNow): void;
+  /** Leaving: nobody is kept behind one. */
+  leave?(heist: HeistNow): void;
+  /** In every picture of a plan, a change between scenes too. */
+  swing?(links: LinksNow, seconds: number): void;
+  /** In a picture of whoever is played, in their own scene, before anything is done at the links. */
+  toBegin?(heist: HeistNow): void;
+  /** The scenes whoever is played may begin at one, first to last; the first that begins is all of the picture. */
+  scenes?(heist: HeistNow, player: Player): LinkScene[];
+  /** And then, in the same picture: what they do to one by coming up to it. */
+  play?(links: LinksNow, player: Player, seconds: number): void;
+  /** Whether the beat whose clock it is has opened one, for a beat that is done once it has. */
+  isOpened?(heist: HeistNow): boolean;
+  /** For a key: how many hands it has reached, if it is handed in the beat whose clock it is. */
+  handed?(heist: HeistNow): number | undefined;
+  /** Once the clock has gone on in a picture. */
+  ticked?(links: LinksNow): void;
+  /** Beat `beat` is over, however they got on. */
+  ended?(heist: HeistNow, beat: number): void;
+  /** Where beat `i` ends, if it is at one of these: `y` is the height of its way's end. */
+  endOf?(heist: HeistNow, beat: Beat, i: number, y: number): { x: number; y: number; z: number } | undefined;
+  /** What is said near one, given in place of the way's own line. */
+  near?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
+  /** What is said near one before the way's own line, which goes on after it. */
+  first?(heist: HeistNow, links: LinksNow, player: Player, room: string | undefined): string | undefined;
+}
+
+/** A link's key, taken from its nail and handed on. */
+export const KEYS: LinkKind = {
+  begin(heist) { heist.keys = (heist.plan?.keys ?? []).map((key) => ({ key, handed: 0 })); },
+  clear(heist) { heist.keys = []; },
+  backTo(heist, i) { for (const one of heist.keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length; },
+  backedUp(heist) { heist.keys.forEach((one, k) => { one.key = heist.plan!.keys![k]; }); },
+  toBegin(heist) { comeToBeMet(heist); },
+  play(links, player) { handKeys(links, player); },
+  // A beat in which a link's key comes to somebody is done only once it has.
+  handed(heist) { return heist.keys.find(({ key }) => key.hands.some(({ beat: own }) => own === heist.clock.beat))?.handed; },
+  endOf(heist, beat, i) {
+    // Where a link's key is to be had next in this beat: under its nail, or where the one who has it, or the one it goes
+    // to, was left. Once it has come to them, the beat's own end.
+    const one = beat.hand !== undefined ? heist.keys.find(({ key: own }) => own.hands.some(({ beat: at }) => at === i)) : undefined;
+    if (one && one.handed < beat.hand!) {
+      const { hands, at, facing } = one.key;
+      if (one.handed === 0) return { x: at.x + facing[0] * 0.5, y: at.y - LINK_KEY.high, z: at.z - facing[1] * 0.5 };
+      const [holder, next] = [hands[one.handed - 1].who, hands[one.handed].who];
+      const spot = heist.spots.get(beat.who === next ? holder : next);
+      if (spot) return { x: spot.x, y: spot.y, z: spot.z };
+    }
+    return undefined;
+  },
+  // And near a link's key, what is done with it.
+  near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving ? keyLine(links, player, room) : undefined; },
+};
+
+/** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
+function comeToBeMet(heist: HeistNow) {
+  if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
+  heist.metFor = heist.clock.beat;
+  const met = metIn(heist.plan, heist.keys, heist.clock.beat);
+  const own = met && heist.spots.get(met.who);
+  if (!own || heist.prisoners.has(met.who)) return;
+  const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
+  if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
+  heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
+}
+
+/** A link's door: barred, with a mouse door in it, or locked; shut, and solid, until it is wholly open. */
+export const DOORS: LinkKind = {
+  // The links' doors: shut and barred again, and solid (the castle's shut ways) until they are wholly open.
+  begin(heist) {
+    for (const { door } of heist.doors) heist.castle?.shut.delete(door);
+    heist.doors = shutByLinks(heist.plan).map((door) => ({ door, share: 0 }));
+    for (const { door } of heist.doors) heist.castle?.shut.add(door);
+  },
+  clear(heist) {
+    for (const { door } of heist.doors) heist.castle?.shut.delete(door);
+    heist.doors = [];
+  },
+  // And whatever those beats open is open: the links' doors, with their keys handed on.
+  backTo(heist, i) {
+    for (const one of heist.doors) if (one.door.by < i) {
+      one.share = 1;
+      heist.castle?.shut.delete(one.door);
+    }
+  },
+  backedUp(heist) {
+    const doors = shutByLinks(heist.plan);
+    heist.doors.forEach((one, k) => {
+      const isShut = heist.castle!.shut.delete(one.door);
+      one.door = doors[k];
+      if (isShut) heist.castle!.shut.add(one.door);
+    });
+  },
+  // Getting out, nobody is kept behind a door that was never opened: the crew unbar what is in their way.
+  leave(heist) {
+    for (const one of heist.doors) {
+      one.share = 1;
+      heist.castle?.shut.delete(one.door);
+    }
+  },
+  swing(links, seconds) { swingDoors(links, seconds); },
+  scenes(heist, player) { return [...(heist.playing === 'mouse' ? goIn(heist, player) : []), ...liftBar(heist, player)]; },
+  play(links, player, seconds) { openDoors(links, player, seconds); },
+  isOpened(heist) { return heist.doors.some(({ door, share, isHeld }) => door.by === heist.clock.beat && share > 0 && !isHeld); },
+  // A door that was to be unbarred in it is open, however they got on: whoever it was for would be stuck before it.
+  ended(heist, beat) {
+    for (const one of heist.doors) if (one.door.by === beat && one.share === 0) {
+      one.share = 1;
+      heist.castle?.shut.delete(one.door);
+    }
+  },
+  // A door to unbar is reached on its barred side, close enough to lift the bar.
+  endOf(heist, beat, i, y) {
+    const door = beat.kind === 'unbar' ? heist.doors.find(({ door: own }) => own.by === i)?.door : undefined;
+    return door && { x: door.at[0] + door.out[0] * DOOR_REACH * 0.6, y, z: -(door.at[1] + door.out[1] * DOOR_REACH * 0.6) };
+  },
+  // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
+  // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
+  near(heist, _links, _player, room) {
+    return heist.clock.state !== 'running' || heist.leaving?.isBlown ? undefined : heist.doors.flatMap(({ door, share }) => {
+      if (door.by !== heist.clock.beat || share > 0 || (door.lock !== undefined && door.lock !== 'bar')) return [];
+      return door.isMouses && heist.playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [doorLine(heist.names?.get(door.other))] : [];
+    })[0];
+  },
+};
+
+/**
+ * Whoever is played, come up to a barred door from the side it is barred on: they take hold of the bar, and lift it for as
+ * long as the button is held; then the door swings open, and stays so (#366: it unbarred itself, and with what?).
+ */
+function liftBar(heist: HeistNow, player: Player): LinkScene[] {
+  const one = heist.doors.find(({ door: { lock, at: [x, y, z], out }, share }) => (lock === undefined || lock === 'bar') && share === 0
+    && Math.hypot(player.x - x, -player.z - y) <= DOOR_REACH && (player.x - x) * out[0] + (-player.z - y) * out[1] > 0 && Math.abs(player.y - z) < 1.2);
+  if (!one || !heist.castle || !heist.playing || !heist.plan) return [];
+  const { level } = heist.castle;
+  const who = heist.playing;
+  return [{ make: () => liftingBar(one, level, player, heist.plan!.beats[one.door.for].who as CrewName, who), notBegun() { one.share = 0.01; } }];
+}
+
+/** Mouse, come up to a door with a mouse door in it, from the side that it is not barred on: in she goes, and has the bar off. */
+function goIn(heist: HeistNow, player: Player): LinkScene[] {
+  const one = heist.doors.find(({ door: { isMouses, by, at: [x, y, z], out }, share }) => isMouses && by === heist.clock.beat && share === 0
+    && Math.hypot(player.x - x, -player.z - y) <= MOUSE_REACH && (player.x - x) * out[0] + (-player.z - y) * out[1] < 0 && Math.abs(player.y - z) < 1.2);
+  if (!one || !heist.castle) return [];
+  const { level } = heist.castle;
+  return [{ make: () => throughMouseDoor(one, level, player, heist.plan!.beats[one.door.for].who as CrewName) }];
+}
+
+/** A link's window, opened from inside for whoever comes in at it. */
+export const WINDOWS: LinkKind = {
+  begin(heist) { heist.windows = (heist.plan?.windows ?? []).map((window) => ({ window, share: 0 })); },
+  clear(heist) { heist.windows = []; },
+  backedUp(heist) { heist.windows.forEach((one, k) => { one.window = heist.plan!.windows![k]; }); },
+  leave(heist) { for (const one of heist.windows) one.share = 1; },
+  play(links, player, seconds) { openWindows(links, player, seconds); },
+  isOpened(heist) { return heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share > 0); },
+  // A window to open is reached from inside, where Bat comes down.
+  endOf(heist, beat, i) {
+    const window = beat.kind === 'unlatch' ? heist.windows.find(({ window: own }) => own.by === i)?.window : undefined;
+    return window && { ...window.inside };
+  },
+  near(heist, _links, _player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown && heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share === 0 && room === window.room) ? WINDOW_LINES.near : undefined; },
+};
+
+/** The way that Dog breaks open for another of the crew (dogBreaks.ts): only what is said at it is a link's. */
+export const RAMMED: LinkKind = {
+  // Whoever comes after her sees whose work the way is, and still which way to go.
+  first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
+};
+
+/** A room's lamps shot out for another to cross dark. */
+export const DARKS: LinkKind = {
+  begin(_heist, { dark }) { dark.clear(); },
+  clear(_heist, { dark }) { dark.clear(); },
+  // Once the beat with a link's shot is done, its room's lamps are out, and stay out.
+  ticked(links) { darken(links); },
+};
+
+/** The kinds of link, in the order that they are asked: a new kind is one more. */
+export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, RAMMED, DARKS];

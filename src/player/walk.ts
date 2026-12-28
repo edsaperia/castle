@@ -19,6 +19,8 @@ export interface View {
   readonly alsoFrom?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   /** Above 1, narrower than the page's own view, as from far off: so many times. */
   readonly zoom?: number;
+  /** Its zoom may be under 1, for a picture wider than the page's own; without this, one under 1 counts as 1. */
+  readonly isWide?: boolean;
 }
 
 export interface Walk {

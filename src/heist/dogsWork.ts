@@ -98,10 +98,15 @@ export function dogsWorkIn(plan: Plan, storeys: Storeys, graph: NavGraph): DogsW
   for (const dog of beats.filter(({ beat }) => beat.who === 'dachshund')) {
     const near = new Set(around(dog.cells, AROUND).map(({ floor, cell }) => keyAt(floor, cell)));
     for (const other of beats.filter(({ beat, index }) => index > dog.index && FOR.includes(beat.who))) {
-      const shared = other.cells.filter(({ floor, cell }) => near.has(keyAt(floor, cell)));
-      if (!shared.length) continue;
       // A crossing laid out for these two (#312): only its squares with nothing on them, and the plate on one off every way.
       const crossing = plan.places?.find(({ is, by }) => is === 'crossing' && by[0]?.beat === dog.index && by.some(({ beat }) => beat === other.index));
+      // They meet near Dog's way, and anywhere in their crossing, which may be wider than that: Dog may end at one end of it, and the other go through the far one.
+      const isInCrossing = ({ floor, cell }: Place) => {
+        const room = crossing && floor === crossing.floor ? storeys.at(floor, cell) : undefined;
+        return isRoom(room) && room.id === crossing!.room;
+      };
+      const shared = other.cells.filter((one) => near.has(keyAt(one.floor, one.cell)) || isInCrossing(one));
+      if (!shared.length) continue;
       // On the crossing's floor, if there is one, for that is where they meet as the castle was laid out.
       const floor = crossing && shared.some((one) => one.floor === crossing.floor) ? crossing.floor : shared[0].floor;
       const onFloor = shared.filter((one) => one.floor === floor);
