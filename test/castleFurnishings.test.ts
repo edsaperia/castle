@@ -71,8 +71,8 @@ describe('the furnishings', () => {
       const level = createMeshLevel([...[...castle.rooms.values()].flat().map(({ positions, index }) => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1)))]);
       for (const { model, at: [x, y, z], facing, room } of pieces) {
         const { kind, width, length: fitted, furniture } = models[model];
-        // Furniture is looked at in castleFurniture.test.ts.
-        if (ON_WALLS.has(kind) || furniture) continue;
+        // Furniture is looked at in castleFurniture.test.ts. A spiral stair's runner lies on its steps (test/spiralStairs.test.ts).
+        if (ON_WALLS.has(kind) || furniture || kind === 'Stair runner') continue;
         // With a carpet's fringe, 0.04 at each end. Square ones have none.
         const length = fitted + ((kind === 'Large rug' || kind === 'Runner') && fitted > width + 0.01 ? 0.08 : 0);
         const own = plan.rooms.find(({ id }) => id === room)!;
@@ -125,6 +125,8 @@ describe('the models of the furnishings', () => {
     const { models: made, pictures } = packed;
     made.forEach(({ pieces, flames }, i) => {
       const { kind, width, length } = some[i];
+      // A spiral stair's runner is as large as its stair, which it is made from.
+      if (kind === 'Stair runner') return;
       const box = new THREE.Box3();
       for (const { geometry } of pieces) box.union(new THREE.Box3().setFromArray(geometry.attributes.find(({ name }) => name === 'position')!.numbers));
       const size = box.getSize(new THREE.Vector3());
@@ -138,7 +140,7 @@ describe('the models of the furnishings', () => {
         expect(isUpright ? size.y : size.z, kind).toBeCloseTo(length + (isFringed ? 0.08 : 0), isCarpet ? 2 : 1);
       }
       if (isUpright) expect(box.min.z, kind).toBeGreaterThan(-0.001);
-      expect(flames.length > 0, kind).toBe(kind === 'Trestle table' || (some[i].furniture !== undefined && (hasCandles(kind as FurnitureKind, some[i].furniture!.design) || hasFire(kind as FurnitureKind))));
+      expect(flames.length > 0, kind).toBe(kind === 'Trestle table' || kind === 'Niche candle' || kind === 'Oil lamp' || (some[i].furniture !== undefined && (hasCandles(kind as FurnitureKind, some[i].furniture!.design) || hasFire(kind as FurnitureKind))));
       for (const { material } of pieces) if (material !== null && !['Rough timber', 'Carved stone', 'Tapestry'].includes(material)) expect(pictures.has(material)).toBe(true);
     });
   });

@@ -158,6 +158,10 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 `test/helpers/bankers.ts` plays it by a script, from *master* to *poor*. In a heist it is Fox's (`src/heist/games/bank.ts`).
 
+## The vault (`src/minigames/haul/`)
+
+Dog hauls the great door of Foxhall's vault open ([STRONGROOM.md](STRONGROOM.md)), by a chain on the wheel of it. **It is the sluice's haul** (`src/minigames/sluice/hauling.ts`), and so the tug's rules, with a door in place of a river: the bar over the picture and the door itself show how far she has it. As it goes over she lets go, and it swings wide by itself. It needs the floor before that door, which every one of them has, and somewhere to see her and the wheel from (`haulsAt`). `?castle=foxhall&minigame=haul&seed=4`.
+
 ## The steady paw (`src/minigames/paw/`)
 
 Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
@@ -179,7 +183,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 **What it needs of a castle:** 1.6 m of bare wall in a room with a ceiling, and 2.8 m of clear floor before it. Castles 1 to 20 all have it at every round. In a castle that is nobody's, or whose house has no guard of its own yet, a plain guard is asleep on his feet with his face to the wall.
 
-**The crown** (#407, [STRONGROOM.md](STRONGROOM.md), *Foxhall's*): the same game with the crown in place of the keys. One of the family is asleep in the vault, and the crown hangs by a gold ring from a hook of steel behind him. Fox holds the ring from the side it has come from, so that neither paw nor arm is before the bends still to come, and the crown hangs behind the wire. **Just as it is free the cousin sits up and stirs** (`CROWN_LINGERS`, off the clock), and Fox keeps still; he drops off again, and the crown is held up in the light. If the time runs out, he rolls over and it slides off by itself, so nobody leaves without it. `?castle=foxhall&minigame=paw&round=3&seed=3` tries it by itself. Not in the heist yet.
+**The crown** (#407, [STRONGROOM.md](STRONGROOM.md), *Foxhall's*): the same game with the crown in place of the keys. One of the family is asleep in the vault, and the crown hangs by a gold ring from a hook of steel that grows out of his chair. Fox holds the ring from the side it has come from, so that neither paw nor arm is before the bends still to come, and the crown hangs behind the wire. **Just as it is free the cousin sits up and stirs** (`CROWN_LINGERS`, off the clock), and Fox keeps still; he drops off again, and the crown is held up in the light. If the time runs out, he rolls over and it slides off by itself, so nobody leaves without it. `?castle=foxhall&minigame=paw&round=3&seed=3` tries it by itself. In the heist it is the last thing of all.
 
 `wire.ts` bends the hook, `paw.ts` is the run, `place.ts` finds the wall, and `test/helpers/paws.ts` plays it by a script. In a heist it is Fox's (`src/heist/games/paw.ts`).
 

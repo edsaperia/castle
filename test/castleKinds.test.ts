@@ -3,7 +3,7 @@ import { readAddress } from '../src/castle/address';
 import { placeCloths } from '../src/castle/cloths';
 import { createCastle, firstPlan } from '../src/castle/createCastle';
 import { dressCastle } from '../src/castle/dressCastle';
-import { Sightlines } from '../src/castle/sight';
+import { sightlinesOf } from '../src/castle/sight';
 import { settle } from '../src/castle/wish';
 import { siteEdge } from '../src/floorplan/siteEdge';
 import { each, halfOf, look } from './helpers/castleChecks';
@@ -71,7 +71,7 @@ describe('castles of every kind', () => {
     ['an irregular wall', BRIDGE_AT_A_TOWER], ['a half turn', KINDS[1]], ['two rings, eightfold', KINDS[2]],
   ] as const).flatMap(([name, one]) => [[name, 0, one], [name, 1, one]] as const))('have no holes, and draw all that is seen: %s, half %i of the rooms', (_, half, one) => {
     each([halfOf(one, half)], (castle) => {
-      const sightlines = new Sightlines(castle.dressed.storeys);
+      const sightlines = sightlinesOf(castle.dressed);
       const wrong = new Set<string>();
       let last = { at: '', sight: sightlines.from(0, 0, 0) };
       look(castle, ({ room, x, y, feet }, hit) => {

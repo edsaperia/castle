@@ -520,7 +520,7 @@ export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Fur
   }
   const kept = pieces.filter(({ model, room, at: [x, y, z], facing, block }) => {
     const { kind, width, length } = models[model];
-    if (kind === 'Large rug' || kind === 'Runner' || kind === 'Straw') return true;
+    if (kind === 'Large rug' || kind === 'Runner' || kind === 'Straw' || kind === 'Stair runner') return true;
     const own = standsOn({ kind, width, length }, { at: [x, y], facing, block });
     return !(byRoom.get(room) ?? []).some(({ leaf, low, high }) => z < high && z + (isStanding(kind) ? 1 : length) > low && overlaps(leaf, own));
   });

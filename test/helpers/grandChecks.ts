@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { castleSolids, firstPlan, startBefore } from '../../src/castle/createCastle';
 import { dressCastle } from '../../src/castle/dressCastle';
 import type { CastleGround } from '../../src/castle/ground';
-import { Sightlines } from '../../src/castle/sight';
+import { sightlinesOf } from '../../src/castle/sight';
 import type { Point } from '../../src/grid/grid';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import type { RecipeRequest } from '../../src/recipe/recipe';
@@ -27,7 +27,7 @@ export function walkEveryRoute({ plan, level, start, ground }: Standing & { grou
 
 /** Looks round from every room: there are no holes, and all that is seen is among the rooms that are drawn. */
 export function lookRound(castle: Standing) {
-  const sightlines = new Sightlines(castle.dressed.storeys);
+  const sightlines = sightlinesOf(castle.dressed);
   let last = { at: '', sight: sightlines.from(0, 0, 0) };
   let [rays, backs] = [0, 0];
   const [holes, missing] = [new Set<string>(), new Set<string>()];

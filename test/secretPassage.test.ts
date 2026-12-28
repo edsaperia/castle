@@ -7,7 +7,7 @@ import { bothLevels, buildLand, buildStone, planFor, terrainFor, type Outdoors, 
 import { passageLand } from '../src/castle/features/secretPassage';
 import { floorOf, insideOf, passagePits, type SecretPassage } from '../src/castle/secretPassage';
 import { isInPit, PITS_MAP } from '../src/castle/pits';
-import { Sightlines } from '../src/castle/sight';
+import { sightlinesOf } from '../src/castle/sight';
 import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
 import { dachshundByPassage } from '../src/heist/scenes/escapes';
@@ -162,7 +162,7 @@ describe.each([
 
   it('is drawn from the cellar, and the cellar from it', () => {
     const { room, cell } = planned.plan.underground!.wayUnder!;
-    const sight = new Sightlines(stone.dressed.storeys);
+    const sight = sightlinesOf(stone.dressed);
     const [x, y] = stone.dressed.storeys.cells.get(cell)!.centre;
     expect(sight.from(x, y, -2).outside).toBe(true);
     expect(sight.from(...at(1), -2).rooms.has(room)).toBe(true);

@@ -5,6 +5,7 @@ import type { DressedCastle } from '../castle/dressCastle';
 import { isRoom } from '../castle/storeys';
 import type { NavGraph } from '../guards/navigation';
 import type { Level } from '../player/level';
+import { isGreatPrize } from '../play/carry';
 import { BEAT_KINDS } from './beats';
 import { isGathered } from './goingOn';
 import { LINK_KINDS } from './links';
@@ -55,7 +56,8 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
     if (!BEAT_KINDS.some(({ kind }) => kind === beat.kind)) say('no such kind of beat');
     const room = rooms.get(beat.where.room);
     if (!room) return say('no such room');
-    if (room.floor !== beat.where.floor) say(`the room is on floor ${room.floor}, not ${beat.where.floor}`);
+    // A room that rises through several floors is on each of them: a stairwell's head is where its clock is.
+    if (beat.where.floor < room.floor || beat.where.floor > room.floor + Math.max(1, room.floorsHigh) - 1) say(`the room is on floors ${room.floor} to ${room.floor + Math.max(1, room.floorsHigh) - 1}, not ${beat.where.floor}`);
 
     // The way: from where the last beat ended, joined all along, into the room.
     const { path } = beat.route;
@@ -102,9 +104,10 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       // player meets of a piece is a plain block round all that is on it, so that says nothing of how high its top is.
       const { source, spare = [] } = names.get(beat.where.room) ?? {};
       if (![...(source ? [source] : []), ...spare].some(({ at }) => Math.hypot(at.x - x, at.y - y, at.z - z) <= 0.01)) say(`the ${beat.item.kind} stands on nothing`);
-      // And that block is there.
+      // And that block is there, but where the great prize hangs from a hook.
       const surface = level?.surfaceBelow(x, z, y + 1, y - 0.05);
-      if (level && surface === undefined) say(`there is no furniture where the ${beat.item.kind} is`);
+      const hangs = dressed.crown[3] !== undefined && source?.kind === beat.item.kind && isGreatPrize(beat.item.kind);
+      if (level && surface === undefined && !hangs) say(`there is no furniture where the ${beat.item.kind} is`);
     }
 
     // The words: only what is on the way, the room itself, and how to know it.

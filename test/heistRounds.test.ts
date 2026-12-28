@@ -99,9 +99,20 @@ describe('the heist in rounds', () => {
   });
 
   it('shows the offer plain at a glance: what leaving keeps, and what going deeper is for', () => {
-    expect(offerHeld(['Silver ewer', 'Salt cellar'])).toBe('The swan-necked jug and the golden salt cellar');
-    expect(offerHeld([])).toBe('Nothing yet');
-    expect(offerNext(['Reliquary'])).toBe('The reliquary');
+    expect(offerHeld(['Silver ewer', 'Salt cellar'])).toBe('We keep the swan-necked jug and the golden salt cellar');
+    expect(offerHeld([])).toBe('We have nothing yet');
+    expect(offerNext(['Reliquary'])).toBe('There’s still the reliquary');
+    expect(offerNext(['Reliquary', 'Amber necklace', 'Amber necklace'])).toBe('There’s still the reliquary and two amber necklaces');
+    expect(offerNext([])).toBe('There’s more further in');
+  });
+
+  it('counts the pieces of a set by how many there are, wherever they come among the rest', () => {
+    const set = { kind: 'Amber necklace', all: 6 } as const;
+    expect(offerHeld(['Amber necklace', 'Golden king'], undefined, set)).toBe('We keep one of six amber necklaces and the carved chess king');
+    expect(offerHeld(['Golden king', 'Amber necklace', 'Silver trout', 'Amber necklace'], 'mouse', set)).toBe('We keep our mouse, the carved chess king, two of six amber necklaces and the silver trout');
+    expect(offerHeld(Array.from({ length: 6 }, () => 'Amber necklace' as const), undefined, set)).toBe('We keep all six amber necklaces');
+    // None of it had yet, it is not spoken of here.
+    expect(offerHeld(['Golden king'], undefined, set)).toBe('We keep the carved chess king');
   });
 
   it('says a door both ways begin through once, and each way by itself where they part', () => {
