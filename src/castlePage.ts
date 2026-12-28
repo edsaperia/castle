@@ -37,6 +37,7 @@ import { createCutView } from './heist/cutView';
 import { createScenes } from './heist/scenes/scenes';
 import { createEscapeProps } from './heist/scenes/escapeProps';
 import { findEscapes, type Escapes } from './heist/scenes/escapes';
+import { escapesNow } from './heist/zipLine';
 import { OPENING_GOAL } from './heist/scenes/goals';
 import { createKeyLight } from './heist/scenes/keyLight';
 import { outsideOf } from './heist/scenes/outside';
@@ -247,7 +248,8 @@ const scenes = createScenes({
     const [down, back] = (fox.animal.name === 'dachshund' ? [0.19, 0.05] : [0.03, 0]).map(metres);
     return { x: m[12] - m[4] * down + m[8] * back, y: m[13] - m[5] * down + m[9] * back, z: m[14] - m[6] * down + m[10] * back, turn: motion!.facing };
   },
-  escapes: () => escapes,
+  // Down the long shot's rope, for those whose way out it is after a hit.
+  escapes: () => escapesNow(escapes, heistPlay.plan, castle?.ropes),
   become(who, { x, y, z, yaw }) {
     fox.become(animalNamed(who));
     startWalk({ ...placePlayer(x, y, z, yaw), standing: true });

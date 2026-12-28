@@ -115,14 +115,13 @@ export function standsAside({ stands, ends: [{ at: top }, { at: foot }] }: Castl
 }
 
 /** One after another down the same rope: each sets off a little after the one before, once that one is well down it, and steps aside once down. */
-export function rideDown(rope: CastleRope, who: readonly string[]): RideDown | undefined {
+export function rideDown(rope: CastleRope, who: readonly string[], asides: readonly Vec[] = who.map((_, i) => standsAside(rope, i, who.length))): RideDown | undefined {
   const first = who.map((one) => startSliding(rope, one));
   if (first.some((one) => !one)) return undefined;
   let riders = first as Sliding[];
   /** Seconds since the one before set off, for each. */
   let waited = 0;
   let going = 1;
-  const asides = who.map((_, i) => standsAside(rope, i, who.length));
   const steppedAside = (one: Sliding, i: number): Sliding => (one.phase === 'down' ? { ...one, feet: between(one.feet, asides[i], one.since / SLIDE.steps) } : one);
   return {
     get riders() { return riders.map(steppedAside); },
