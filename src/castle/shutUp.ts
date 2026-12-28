@@ -1,19 +1,22 @@
 // What burns in a house that is shut up for the winter (docs/ASLEEP.md, *Until spring*): night lights, as few
-// as light the ways through the castle, for the one who gets up to find his way by, and none in the other rooms; low fires; and no candle besides.
+// as light the ways through the castle, for the one who gets up to find his way by, and none in the other rooms; its fires down to embers but one; and no candle besides.
 // What is out is as if it had been put out (snuffed.ts), and nobody's bolt or wing finds it. Plain data.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { walksOf } from './askedRooms';
 import type { DressedCastle } from './dressCastle';
 import type { Lamp } from './lamps';
 import { FLOOR } from './measures';
+import { EMBERS } from './snuffed';
 import { isRoom, type Storeys } from './storeys';
 
 export const SHUT_UP = {
   /** Every place on a way through a room has a night light within so much of it, if the room has a lamp there: 8 m. */
   within: 4,
+  /** The night watch's own fire, for somebody has to be up. */
+  watch: 0.6,
   /** How much of its light each kind gives as a night light, and what is left of a fire. */
-  share: { 'Wall torch': 0.85, 'Floor candelabrum': 0.7, Chandelier: 0.5, Lantern: 1, Fireplace: 0.35 },
-} as const satisfies { within: number; share: Record<Lamp['kind'], number> };
+  share: { 'Wall torch': 0.85, 'Floor candelabrum': 0.7, Chandelier: 0.5, Lantern: 1, Fireplace: EMBERS },
+} as const satisfies { within: number; watch: number; share: Record<Lamp['kind'], number> };
 
 /** How much of what burns at a place of a room does so from the start, 0 to 1. */
 export type BurnsLow = (room: string | null, x: number, y: number) => number;
@@ -39,10 +42,16 @@ export function burnsLowIn(dressed: Lit): BurnsLow {
   for (const { room, at } of pieces) put(room, at, fires.some((one) => one.room === room && Math.hypot(one.light[0] - at[0], one.light[1] - at[1]) < HEARTH) ? SHUT_UP.share.Fireplace : 0);
   for (const { room, light } of fires) put(room, light, SHUT_UP.share.Fireplace);
   for (const one of nightLights(dressed.storeys, lamps)) put(one.room, one.light, SHUT_UP.share[one.kind]);
+  const watch = watchIn(dressed.storeys.plan, lamps);
+  if (watch) put(watch.room, watch.light, SHUT_UP.watch);
   const low: BurnsLow = (room, x, y) => shares.get(`${room} ${x} ${y}`) ?? 1;
   known.set(dressed, low);
   return low;
 }
+
+/** The fire that is kept in: the night watch's, in a guard room, if one has a hearth. */
+export const watchIn = ({ rooms }: Pick<FloorPlan, 'rooms'>, lamps: readonly Lamp[]): Lamp | undefined =>
+  lamps.find(({ kind, room }) => kind === 'Fireplace' && rooms.some(({ id, purpose }) => id === room && purpose === 'guard room'));
 
 /** The places of a room that the ways through it go by: the middles of its cells, in plan. */
 function goneBy(plan: FloorPlan, storeys: Storeys): Map<string, [number, number, number][]> {

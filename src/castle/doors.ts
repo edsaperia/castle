@@ -14,7 +14,7 @@ import type { Point } from '../grid/grid';
 import { openEdges, vaultOver } from './ceilings';
 import { modelKey, type Furnishing, type Furnishings, type Model } from './furnish';
 import { frameOf, SURROUND } from './halfWall';
-import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
+import { away, cornersOf, overlaps, strip, type Footprint, isStanding, standsOn } from './footprint';
 import type { Lamp } from './lamps';
 import type { CastleLedge } from './ledges';
 import { postsOf, type DrawnBridge } from './drawnBridges';
@@ -497,8 +497,6 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
   return { models, pieces, blind, crossed, hung };
 }
 
-/** What a furnishing takes up out from its wall, and a table with room to walk by along each side and round its ends. */
-const DEEP = { onWall: 0.16, besideTable: 1.24, beyondTable: 0.15 };
 
 /** What the leaves in each room take up, standing open. */
 export function leavesOf(doors: Doors): (room: string) => readonly Footprint[] {
@@ -523,14 +521,8 @@ export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Fur
   const kept = pieces.filter(({ model, room, at: [x, y, z], facing, block }) => {
     const { kind, width, length } = models[model];
     if (kind === 'Large rug' || kind === 'Runner' || kind === 'Straw') return true;
-    const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
-    const isStanding = kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
-    /** How far what is on a wall stands out from it. */
-    const deep = Math.max(DEEP.onWall, block?.to ?? 0);
-    const own: Footprint = kind === 'Trestle table' ? { at: [x, y], run: [fx, fy], long: length / 2 + DEEP.beyondTable, wide: DEEP.besideTable / 2 }
-      : isStanding ? { at: [x, y], run: [fx, fy], long: Math.max(width, length) / 2 + 0.05, wide: Math.max(width, length) / 2 + 0.05 }
-        : { at: [x + (fx * deep) / 2, y + (fy * deep) / 2], run: [-fy, fx], long: width / 2, wide: deep / 2 };
-    return !(byRoom.get(room) ?? []).some(({ leaf, low, high }) => z < high && z + (isStanding ? 1 : length) > low && overlaps(leaf, own));
+    const own = standsOn({ kind, width, length }, { at: [x, y], facing, block });
+    return !(byRoom.get(room) ?? []).some(({ leaf, low, high }) => z < high && z + (isStanding(kind) ? 1 : length) > low && overlaps(leaf, own));
   });
   // Only the models still used, in the order they were.
   const used = [...new Set(kept.map(({ model }) => model))].sort((a, b) => a - b);

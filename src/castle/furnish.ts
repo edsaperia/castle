@@ -21,7 +21,7 @@ import type { RoomLamp } from './daylight';
 import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
-import { overlaps, type Footprint } from './footprint';
+import { overlaps, type Footprint, standsOn } from './footprint';
 import { crownHookIn, keptFor } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
@@ -30,6 +30,7 @@ import { spitWallsOf } from './machines/spitPlace';
 import { floorOf } from './floorOf';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import type { Place } from './meshData';
+import { comesInBy, isSeen, tracesOf, waysOf, waysWithout } from './winterSeen';
 import { isIndoors, isRoom, type Side, type Storeys } from './storeys';
 import { waysLooksOf, type Look } from './waysLooks';
 import { metres } from '../scale';
@@ -144,6 +145,10 @@ const BY_DOOR = 3;
 const BEFORE_ROW = 0.7;
 /** The honey put up for the winter: so many rows besides the larder's, each seen from within so far, this near to straight ahead and on a wall this square to them, by whoever goes by. */
 const HONEY = { rows: 4, seen: 5, ahead: 0.75, square: 0.35 } as const;
+/** What can go under a sheet where it stands: nothing that there is ever something to take on, or that a room is named by. */
+const TO_COVER: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Globe', 'Dresser', 'Wardrobe', 'Washstand', 'Folding screen', 'Day bed', 'Card table', 'Portrait painting', 'Landscape painting']);
+/** A chair under a dust sheet, and how far from its wall it stands. */
+const SHEETED_CHAIR = { chair: { kind: 'High-backed chair', width: 0.36, length: 0.32, version: 0, isPutUp: true }, out: 0.24 } as const satisfies { chair: Model; out: number };
 interface Step { readonly x: number; readonly y: number; readonly way: number }
 /** How many of those steps have a place of a wall before them, the nearer the more. */
 const aheadOf = (steps: readonly Step[], [u, v]: readonly [number, number], facing: number): number => steps.reduce((sum, { x, y, way }) => {
@@ -292,14 +297,14 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return Math.max(0.25, HALF_WALL / Math.tan(angle / 2) + (angle < Math.PI / 2 - 0.01 ? DEEPEST / Math.tan(angle) : 0));
   };
 
-  /** The walls of a room with nothing in them or on them yet. */
-  function plainWalls(room: Room): PlainWall[] {
+  /** The walls of a room with nothing in them or on them yet; for what is low, under a window or a torch as well. */
+  function plainWalls(room: Room, isLow = false): PlainWall[] {
     const own = lamps.filter((lamp) => lamp.room === room.id);
     return storeys.levelCells(room).flatMap((id) => {
       const { sides } = storeys.cells.get(id)!;
       return Array.from({ length: storeys.topFloorOf(room, id) - room.floor + 1 }, (_, i) => room.floor + i).flatMap((floor) => sides.flatMap((side, i): PlainWall[] => {
         const stand = storeys.standing(floor, id, side);
-        if (stand.kind !== 'wall' || stand.opening || side.length < 0.99 || hasWindow(floor, id, i) || isAtLiftHead(plan, floor, id)) return [];
+        if (stand.kind !== 'wall' || stand.opening || side.length < 0.99 || (!isLow && hasWindow(floor, id, i)) || isAtLiftHead(plan, floor, id)) return [];
         const [nx, ny] = leftOf(direction(side.from, side.to));
         const facing = Math.atan2(ny, nx);
         // Clear of the piers at its ends, and of the next wall where that leans in over a sharp corner.
@@ -309,7 +314,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
         const [length, along] = [side.length - start - end, (side.length + start - end) / 2 / side.length];
         const middle = [side.from[0] + (side.to[0] - side.from[0]) * along + nx * HALF_WALL, side.from[1] + (side.to[1] - side.from[1]) * along + ny * HALF_WALL] as const;
         const near = own.filter(({ at }) => Math.abs(at[2] + storeys.dropOf(room) - baseOf(floor)) < 1.5 && Math.hypot(at[0] - middle[0], at[1] - middle[1]) < side.length * 0.55);
-        if (near.some(({ kind }) => kind === 'Wall torch' || kind === 'Fireplace')) return [];
+        if (near.some(({ kind }) => (!isLow && kind === 'Wall torch') || (isLow && kind === 'Floor candelabrum') || kind === 'Fireplace')) return [];
         return [{ length, middle, facing, floor, hasStand: near.length > 0, name: `${room.id} ${id} ${i} ${floor}`, cell: id, side, isBroad: corners.every(({ from, to }) => to - from > Math.PI / 2 - 0.01) }];
       }));
     });
@@ -851,16 +856,16 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return steps;
   }
 
-  /** Stands a row of small things on the floor along a plain wall, with nothing on them nor before them: where `costs` is least, and where that is undefined, never. */
-  function standRow(row: Model, costs: (room: Room, at: readonly [number, number], facing: number) => number | undefined, block: Furnishing['block'] = null): boolean {
-    const [best] = plan.rooms.filter((room) => !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room).flatMap((wall) => {
+  /** Stands a row of small things on the floor along a plain wall, with nothing on them nor before them: where `costs` is least, and where that is undefined, never. `out` is how far from the wall its own middle is, for something low that goes under a window too. */
+  function standRow(row: Model, costs: (room: Room, at: readonly [number, number], facing: number) => number | undefined, block: Furnishing['block'] = null, out = 0): boolean {
+    const [best] = plan.rooms.filter((room) => !room.openToSky && !apart.has(room.id)).flatMap((room) => plainWalls(room, out > 0).flatMap((wall) => {
       if (wall.floor !== room.floor || wall.length < row.width) return [];
-      const before = blockAt(wall.middle, wall.facing, { width: row.width, from: 0, to: BEFORE_ROW });
+      const before = blockAt(wall.middle, wall.facing, { width: row.width, from: 0, to: out > 0 ? out * 2 : BEFORE_ROW });
       const by = costs(room, wall.middle, wall.facing);
       if (by === undefined || pieces.some(({ room: own, block, at: [u, v], facing }) => own === room.id && block && overlaps(before, blockAt([u, v], facing, block)))) return [];
       return [{ room, wall, by }];
     })).sort((a, b) => a.by - b.by);
-    if (best) add(row, best.room, [...best.wall.middle, baseOf(best.room.floor)], best.wall.facing, block);
+    if (best) add(row, best.room, [best.wall.middle[0] + Math.cos(best.wall.facing) * out, best.wall.middle[1] + Math.sin(best.wall.facing) * out, baseOf(best.room.floor)], best.wall.facing, block);
     return best !== undefined;
   }
 
@@ -872,17 +877,20 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const covered = new Map<number, number>();
     for (const piece of pieces) {
       const model = models[piece.model];
-      if (model.kind !== 'Trestle table') continue;
+      if (model.kind !== 'Trestle table' && model.kind !== 'High-backed chair') continue;
       if (!covered.has(piece.model)) covered.set(piece.model, models.push({ ...model, isPutUp: true }) - 1);
       piece.model = covered.get(piece.model)!;
     }
     const isLarder = (room: Room) => ['store room', 'kitchen'].includes(purposes.get(room.id) ?? room.purpose ?? '');
     const used = new Set<string>();
     // By a bridge its lever wants the wall (drawnBridges.ts).
-    const byBridge = new Set(plan.openings.flatMap(({ floor, between }) => { const all = between.map((cell) => storeys.at(floor, cell)).filter(isRoom); return all.some(({ kind }) => kind === 'bridge') ? all.map(({ id }) => id) : []; }));
+    // Whatever stands where a door's leaf swings is taken away as the doors are hung (doors.ts), and nothing is to stand where somebody throws a lever.
+    const isKept = (model: Model, room: string, piece: { readonly at: readonly number[] } & Pick<Furnishing, 'facing' | 'block'>) => !leavesIn(room).some((leaf) => overlaps(leaf, standsOn(model, piece)));
+    const traces = () => tracesOf({ models, pieces: pieces.filter((piece) => isKept(models[piece.model], piece.room, piece)) });
+    const potsBlock = (count: number): Block => ({ width: rowOfPots(count), from: 0, to: metres(POT.wide + POT.wall), height: metres(POT.high * 1.9) });
     const stand = (cost: (room: Room, at: readonly [number, number], facing: number) => number | undefined) => {
-      const costs: typeof cost = (room, at, facing) => (used.has(room.id) || byBridge.has(room.id) || room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) ? undefined : cost(room, at, facing));
-      if (POTS_IN_ROW.some((count) => standRow({ kind: 'Honey pots', width: rowOfPots(count), length: metres(POT.high), version: count }, costs, { width: rowOfPots(count), from: 0, to: metres(POT.wide + POT.wall), height: metres(POT.high * 1.9) }))) used.add(pieces.at(-1)!.room!);
+      const costs = (count: number): typeof cost => (room, at, facing) => (used.has(room.id) || room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) || !isKept({ kind: 'Honey pots', width: rowOfPots(count), length: 0, version: 0 }, room.id, { at, facing, block: potsBlock(count) }) ? undefined : cost(room, at, facing));
+      if (POTS_IN_ROW.some((count) => standRow({ kind: 'Honey pots', width: rowOfPots(count), length: metres(POT.high), version: count }, costs(count), potsBlock(count)))) used.add(pieces.at(-1)!.room!);
     };
     // One in the larder, and the others where they are before the eyes of whoever comes by.
     stand((room) => (isLarder(room) ? -passed(room.id) : undefined));
@@ -894,6 +902,24 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       const isNew = ways.some((rooms) => rooms.includes(room.id) && !rooms.some((one) => used.has(one)));
       return seen ? -seen - (isNew ? 1000 : 0) : undefined;
     });
+    // And on each way that goes by nothing of all this, a sheet over what stands there already; or else a chair under one, by a wall.
+    const { chair, out } = SHEETED_CHAIR;
+    const purposeOf = new Map(plan.rooms.map(({ id, purpose }) => [id, purpose]));
+    for (const rooms of waysOf(plan)) {
+      if (!waysWithout(storeys, traces()).includes(rooms)) continue;
+      const comesIn = comesInBy(storeys, rooms);
+      const stands = pieces.find((piece) => { const { model, room, at } = piece; return TO_COVER.has(models[model].kind) && purposeOf.get(room) !== 'portrait gallery' && comesIn.some((one) => one.room === room && isSeen(one, at)) && isKept(models[model], room, piece); });
+      if (stands) {
+        stands.model = models.push({ ...models[stands.model], isPutUp: true }) - 1;
+        continue;
+      }
+      standRow(chair, (room, [x, y], facing) => {
+        const at = [x + Math.cos(facing) * out, y + Math.sin(facing) * out];
+        if (!isKept(chair, room.id, { at, facing, block: null })) return undefined;
+        const seen = room.purpose === 'strongroom' || ON_THE_WAY.has(room.kind) ? [] : comesIn.filter((one) => one.room === room.id && isSeen(one, at));
+        return seen.length ? Math.min(...seen.map(({ at: [u, v] }) => Math.hypot(at[0] - u, at[1] - v))) : undefined;
+      }, { width: chair.width, from: -chair.length / 2, to: chair.length / 2, height: 0.75 }, out);
+    }
   }
 
   armsOverDoorways();
