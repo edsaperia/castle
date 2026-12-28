@@ -5,6 +5,9 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { parOf, startBank, type BankRun } from '../src/minigames/bank/bank';
 import { BANK, BELL, SHOULDER, SHOWN, WHISKER } from '../src/minigames/bank/measures';
 import { faceFor, pathOf, wayTo, type Shield } from '../src/minigames/bank/path';
+import { takenIn } from '../src/minigames/bank/hung';
+import { stand } from '../src/minigames/bank/onPage';
+import { standingFor } from '../src/minigames/standing';
 import { bankIn, cameraAt, type Bank } from '../src/minigames/bank/place';
 import { saysNow } from '../src/minigames/bank/words';
 import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
@@ -199,6 +202,38 @@ describe('a bank shot in a castle', () => {
     const isRight = (x - found.feet.x) * Math.cos(run.yaw) - (z - found.feet.z) * Math.sin(run.yaw) > 0;
     expect(saysNow(run)).toBe(`The next rope wants another shield, to the ${isRight ? 'right' : 'left'}.`);
   });
+  it('knows what is on the walls already', () => {
+    const isTaken = takenIn(dressed);
+    const { furnishings: { models, pieces } } = dressed;
+    const painting = pieces.find(({ model }) => /painting/.test(models[model].kind))!;
+    const [x, y, z] = painting.at;
+    expect(isTaken({ x, y: z + models[painting.model].length / 2, z: -y }, 0.2)).toBe(true);
+  });
+  // The rounds that a heist has it at. At the hardest there may be nowhere left, and played by itself it then hangs them anywhere.
+  it.each([1, 2, 3] as const)('at round %i hangs its shields over none of that', (round) => {
+    const isTaken = takenIn(dressed);
+    const { shields } = bankIn(dressed.storeys, level, round, 9, undefined, isTaken)!;
+    for (const { at, size } of shields) expect(isTaken(at, size)).toBe(false);
+  });
+
+  it('hangs there before it is played, and stays as it was left', () => {
+    const laid = bankIn(dressed.storeys, level, 1, 9, undefined, takenIn(dressed))!;
+    const own = stand(laid, dressed);
+    expect(own.rooms).toContain(laid.room);
+    expect(standingFor(laid)).toBe(own);
+    expect(own.isDown).toEqual([false, false]);
+    // Played, and one of them cut: that one lies there after, and the other hangs on.
+    const before = own.version;
+    own.isPlayed = true;
+    own.leftAs([true, false]);
+    own.isPlayed = false;
+    expect(own.version).toBeGreaterThan(before);
+    expect(own.isDown).toEqual([true, false]);
+    // Gone by, all are down.
+    own.open();
+    expect(own.isDown).toEqual([true, true]);
+  });
+
   it('is the same each time', () => {
     expect(bankIn(dressed.storeys, level, 1, 9)).toEqual(bankIn(dressed.storeys, level, 1, 9));
   });

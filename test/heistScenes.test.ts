@@ -191,7 +191,7 @@ describe('in a real castle', () => {
 
   it('no shot of a scene’s end or beginning goes through stone, in any room, whoever it is of', () => {
     const { level } = castle;
-    let [count, cameIn] = [0, 0];
+    let [count, cameIn, wentBack] = [0, 0, 0];
     const near: number[] = [];
     // One room in three, for there are hundreds.
     for (const room of castle.plan.rooms.filter((one, i) => i % 3 === 0 && one.kind !== 'stairTower')) {
@@ -210,6 +210,13 @@ describe('in a real castle', () => {
       // With something in the paws it comes in close on that, and through no stone either.
       const taking = closingShot(level, own, subject, { x: x - Math.sin(yaw) * 0.3, y: floor + 0.38, z: -y - Math.cos(yaw) * 0.3 });
       for (let share = 0; share <= 1.0001; share += 0.1) expect(isInAir(level, taking(share)), `taking, the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
+      // And with that put on the head, it is back out and up for it.
+      const crowning = closingShot(level, own, subject, { x: x - Math.sin(yaw) * 0.3, y: floor + 0.38, z: -y - Math.cos(yaw) * 0.3 }, [0.5, 0.8]);
+      for (let share = 0; share <= 1.0001; share += 0.1) expect(isInAir(level, crowning(share)), `crowning, the ${who} in ${room.id} at ${share.toFixed(2)}`).toBe(true);
+      const off = (view: { x: number; z: number }) => Math.hypot(view.x - x, view.z + y);
+      expect(crowning(0.4)).toEqual(taking(0.4));
+      expect(crowning(1).y).toBeGreaterThan(taking(1).y - 1e-6);
+      if (off(crowning(1)) > off(taking(1)) * 1.2) wentBack++;
       const offAt = (share: number) => Math.hypot(taking(share).x - x, taking(share).y - floor - 0.55, taking(share).z + y);
       if (offAt(0.36) > 0.8) { expect(offAt(0.7), `${who} in ${room.id}`).toBeLessThan(offAt(0.36) * 0.85); cameIn++; }
       // The end of the closing shot is of a face, and not from inside it: a head is no more than 0.2 across.
@@ -221,6 +228,7 @@ describe('in a real castle', () => {
       }
     }
     expect(cameIn).toBeGreaterThan(5);
+    expect(wentBack).toBeGreaterThan(count / 2);
     expect(count).toBeGreaterThan(15);
     expect(Math.min(...near), 'the nearest').toBeGreaterThan(0.27);
   });

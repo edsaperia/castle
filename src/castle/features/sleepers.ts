@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createGaoler, HOW_ASLEEP, loudnessOf, type Noise } from '../../guards/gaoler';
 import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
-import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
+import { createHouseGuard, inRed, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf, type HouseName } from '../../houses';
 import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, MOUSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
@@ -32,6 +32,8 @@ declare module '../feature' {
 const DIM = 0.3;
 /** By the candle on a table, as the gaoler is. */
 const BY_CANDLE = 0.75;
+/** The cousin's brush is out beside his chair: behind it, seen from its end, it is only a large pale shape before the crown's hook. */
+const BRUSH_ASIDE = -1.1;
 /** And the light of a night light, and how lit whoever sleeps by it is. */
 const BY_NIGHT = { strength: 0.6, reach: 2.2 };
 const NIGHT_LIT = 0.6;
@@ -155,7 +157,7 @@ export const sleepers = feature({
         }
         return { from, to, floor, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(how === 'onBack' && { says: MOUSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
+      return { room, at, bar, own, how, isGuest, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(how === 'onBack' && { says: MOUSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -185,7 +187,7 @@ export const sleepers = feature({
             return;
           }
           // Not before the castle is shown, for whatever is in it by then is kept where it is.
-          if (!one.guard && source.model) object.add((one.guard = createHouseGuard(source.model, i)).object);
+          if (!one.guard && source.model) object.add((one.guard = createHouseGuard(one.isGuest ? inRed(source.model) : source.model, i)).object);
           one.own.tick(seconds);
           let day = 0;
           for (const { glare, swings, width, flickers, isIn } of one.curtains) {
@@ -203,7 +205,7 @@ export const sleepers = feature({
             }
             day = Math.max(day, swings > 0 ? share : 0);
           }
-          one.guard?.show(one.how === 'onBack' ? { ...one.own.body, hasNightcap: true } : one.own.body, seconds, one.how === 'seated' ? BY_CANDLE : one.how === 'onBack' ? NIGHT_LIT : DIM + 0.6 * day, seen.has(one.room));
+          one.guard?.show(one.isGuest ? { ...one.own.body, tailAside: BRUSH_ASIDE } : one.how === 'onBack' ? { ...one.own.body, hasNightcap: true } : one.own.body, seconds, one.how === 'seated' ? BY_CANDLE : one.how === 'onBack' ? NIGHT_LIT : DIM + 0.6 * day, seen.has(one.room));
         });
       },
       dispose() {
