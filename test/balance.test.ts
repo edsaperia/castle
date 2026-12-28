@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import type { OpenCastle } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
+import { balance } from '../src/minigames/balance/onPage';
 import { parOf, startBalance, type BalanceRun } from '../src/minigames/balance/balance';
 import { BALANCE, GUST, SLIP } from '../src/minigames/balance/measures';
 import { beamsIn, findCourse, hungCloths, ledgesOn, type Course, type Stretch } from '../src/minigames/balance/place';
@@ -108,6 +110,19 @@ describe('balancing', () => {
       for (const name of BALANCERS) expect([name, seed, balanceOut(plainCourse(round, seed), balancer(name, seed)).isAcross]).toEqual([name, seed, true]);
     }
     if (round > 1) expect(BALANCE[round].grows).toBeGreaterThan(BALANCE[(round - 1) as 1].grows);
+  });
+});
+
+describe('on the page', () => {
+  it('leaves the player inside, where it ends, once it is over', () => {
+    const course = plainCourse(1, 1);
+    const level = { cast: () => undefined, nearest: () => undefined, surfaceBelow: () => undefined } as unknown as Level;
+    const playing = balance.beginLaid!({ level, ropes: { bend() {} } } as unknown as OpenCastle, course)! as ReturnType<NonNullable<typeof balance.beginLaid>> & { run: BalanceRun };
+    const player = balancer('master', 1);
+    for (let i = 0; i < 6000 && !playing.result; i++) playing.tick(TICK, player(playing.run));
+    expect(playing.result).toBeDefined();
+    expect(playing.body).toMatchObject({ ...course.stretches[1].lands, standing: true });
+    expect(playing.ends).toMatchObject(course.stretches[1].lands);
   });
 });
 
