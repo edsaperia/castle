@@ -23,6 +23,7 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
+import { BEEN_HERE } from './dogBreaks';
 import { DOOR_LINES, KEY_LINES, LINK_KEY, withDarkLink, withLinks } from './links';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
@@ -432,7 +433,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     things = (plan?.beats ?? []).flatMap(({ item }) => (item ? [{ kind: item.kind, at: item.at, turn: item.turn, isTaken: false }] : []));
     // The links' doors: shut and barred again, and solid (the castle's shut ways) until they are wholly open.
     for (const { door } of doors) castle?.shut.delete(door);
-    doors = (plan?.doors ?? []).map((door) => ({ door, share: 0 }));
+    // What Dog is to ram stands there by itself, and is solid until she is through (dogBreaks.ts).
+    doors = (plan?.doors ?? []).filter(({ lock }) => lock !== 'ram').map((door) => ({ door, share: 0 }));
     for (const { door } of doors) castle?.shut.add(door);
     keys = (plan?.keys ?? []).map((key) => ({ key, handed: 0 }));
     dark.clear();
@@ -1679,7 +1681,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           names = nameRooms(castle.dressed);
           marks = marksOf(castle.dressed, made?.signs);
           // The plan's parts linked: a door one of the crew opens for another (links.ts).
-          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors, clearOf(castle.dressed));
+          if (made) made = withLinks(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed.doors, clearOf(castle.dressed), castle);
           // And a lift that Mouse sets going for another (liftLink.ts).
           if (made) made = withLift(made, { graph, storeys: castle.dressed.storeys, names, marks }, castle.dressed, castle.level);
           placing = made && placeScenes(made, castle.dressed, castle.level, names, graph, { seen: tried.seen(), wants: tried.wants });
@@ -1902,6 +1904,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         if (door.by !== clock.beat || share > 0 || door.lock === 'key') return [];
         return door.isMouses && playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [DOOR_LINES.near] : [];
       })[0];
+      // Whoever comes after her sees whose work the way is.
+      const broken = clock.state === 'running' && !leaving?.isBlown ? plan.doors?.find((door) => door.lock === 'ram' && door.for === clock.beat && room === door.other && Math.hypot(door.at[0] - player.x, door.at[1] + player.z) <= KEY_TOLD) : undefined;
       // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
       const cooks = cooksNow(plan, clock);
       const isToPull = !leaving && cooks !== undefined && room === cooks.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
@@ -1910,7 +1914,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // And near a link's key, what is done with it.
       const keyWords = clock.state === 'running' && !leaving ? keyLine(player, room) : undefined;
       keyLineNow = keyWords;
-      const near = keyWords ?? lineAtDoor ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
+      const near = keyWords ?? lineAtDoor ?? (broken && BEEN_HERE) ?? (isToPull ? LEVER_LINE : isToGoUp() ? WAITER_WORDS.near : undefined) ?? atClock ?? atLift;
       const words = guiding && (near ?? guiding.words);
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
       if (shown) toSay = guided(shown, near ?? shown.words, player.y);

@@ -3,24 +3,28 @@
 // (`src/minigames/ram/`), and on. Where she can be sent, her scene there, and what is said of it. Plain data: `links.ts`
 // chooses between this and the other ways of opening a door for somebody, and puts the scene in the plan.
 import type { DressedCastle } from '../castle/dressCastle';
-import type { NavGraph } from '../guards/navigation';
+import { pathLength, type NavGraph } from '../guards/navigation';
 import { RAM } from '../minigames/ram/measures';
 import { ramOnTheWay, type LaidRam } from '../minigames/ram/onPage';
 import { TASKS } from '../minigames/ram/words';
 import type { Round } from '../minigames/frame';
 import type { Level } from '../player/level';
+import { metres } from '../scale';
 import { NAMES } from './crewNames';
 import { isGathered } from './goingOn';
 import type { Beat, Plan, PlanRoute } from './plan';
 import { routeTo } from './route';
 
-/** She is sent no further than this, in grid units along the way; and the other's way is reckoned so many seconds longer without her. */
-export const BREAK = { farthest: 45, slower: 30 } as const;
+/**
+ * She walks no further than 90 m to it, as anybody sent to a link's door does. From further off, up to 180 m, her scene begins
+ * on the way, no further from its end than 40 m. The other's way is reckoned so many seconds longer without her.
+ */
+export const BREAK = { walks: metres(90), farthest: metres(180), longest: metres(40), slower: 30 } as const;
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
 
 export interface Break {
   readonly laid: LaidRam;
-  /** From where she is, up to the doorway and through it, to the first place beyond. */
+  /** From where she is, or from nearer where that is far, up to the doorway and through it, to the first place beyond. */
   readonly route: PlanRoute;
   /** The beat of whoever comes after, which hers goes just before; the rooms before and beyond the doorway. */
   readonly need: number;
@@ -36,6 +40,18 @@ function whereSheIs({ beats, starts }: Plan, at: number): number | undefined {
   return last ? last.route.path.at(-1) : starts?.find(({ who }) => who === 'dachshund')?.node;
 }
 
+const routeOf = (graph: NavGraph, path: number[]): PlanRoute => {
+  const rooms = path.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
+  return { path, length: pathLength(graph, path), through: rooms.slice(1, -1) };
+};
+
+/** The end of a long way, from somewhere that somebody has walked before: in a round after the first a scene may begin so (`checkPlan.ts`). */
+function fromFurtherOn(graph: NavGraph, { path }: PlanRoute, walked: ReadonlySet<number>): PlanRoute | undefined {
+  // Not in the doorway, nor beyond it.
+  const from = path.findIndex((id, i) => i < path.length - 2 && walked.has(id) && graph.kind[id] === 'cell' && !Number.isNaN(graph.height[id]) && pathLength(graph, path.slice(i)) <= BREAK.longest);
+  return from < 0 ? undefined : routeOf(graph, path.slice(from));
+}
+
 /**
  * The nearest doorway to her that another of the crew goes through in a later scene, that nobody has gone through before,
  * and that has a place for her ram. It stops as it looks.
@@ -43,11 +59,12 @@ function whereSheIs({ beats, starts }: Plan, at: number): number | undefined {
 export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, level: Level): Generator<void, Break | undefined> {
   if (!plan.crew.includes('dachshund')) return undefined;
   const barred = (way: number) => plan.doors?.some(({ at: [x, y, z] }) => Math.hypot(graph.x[way] - x, graph.y[way] - y) < 0.01 && Math.abs((graph.floor[way] - 1) * 2 - z) < 1) ?? false;
-  const found: (Omit<Break, 'laid'> & { way: number; round: number })[] = [];
+  const found: (Omit<Break, 'laid'> & { way: number; round: number; far: number })[] = [];
   const gone = new Set<number>();
   for (const [need, beat] of plan.beats.entries()) {
     const { path } = beat.route;
     const here = whereSheIs(plan, need);
+    const isLater = (beat.round ?? 1) > 1;
     // Nor before the first beat of a round, which goes on from where the last one ended.
     if (need > 0 && here !== undefined && beat.who !== 'dachshund' && beat.kind !== 'out' && !isGathered(plan, need)) for (let k = 1; k < path.length - 1; k++) {
       const [near, way, beyond] = [path[k - 1], path[k], path[k + 1]];
@@ -56,14 +73,14 @@ export function* findBreak(plan: Plan, graph: NavGraph, dressed: DressedCastle, 
       const upTo = routeTo(graph, here, [near], new Set([way]), true);
       if (!upTo || upTo.length > BREAK.farthest) continue;
       const whole = [...upTo.path, way, beyond];
-      const rooms = whole.reduce<string[]>((all, id) => (graph.room[id] && all.at(-1) !== graph.room[id] ? [...all, graph.room[id]] : all), []);
-      const long = (a: number, b: number) => Math.hypot(graph.x[a] - graph.x[b], graph.y[a] - graph.y[b]);
-      found.push({ way, from, to, need, round: beat.round ?? 1, route: { path: whole, length: upTo.length + long(near, way) + long(way, beyond), through: rooms.slice(1, -1) } });
+      const all = routeOf(graph, whole);
+      const route = all.length <= BREAK.walks ? all : isLater && plan.beats[need - 1].who !== 'dachshund' ? fromFurtherOn(graph, all, gone) : undefined;
+      if (route) found.push({ way, from, to, need, round: beat.round ?? 1, far: all.length, route });
     }
     for (const id of path) gone.add(id);
     yield;
   }
-  for (const { way, round, ...one } of found.sort((a, b) => a.route.length - b.route.length)) {
+  for (const { way, round, far: _, ...one } of found.sort((a, b) => a.far - b.far)) {
     const laid = yield* ramOnTheWay(dressed, level, Math.min(3, Math.max(1, round)) as Round, plan.seed * 31 + one.need, one.from, { to: one.to });
     // Between the two rooms there may be another doorway, which is not the one on the way.
     if (laid && Math.hypot(laid.place.at.x - graph.x[way], laid.place.at.z + graph.y[way]) < 0.05) return { ...one, laid };

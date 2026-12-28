@@ -143,8 +143,11 @@ export interface LinkDoor {
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;
-  /** How it is kept shut: barred on one side (the default), or locked, to be opened from either side by whoever has its key. */
-  lock?: 'bar' | 'key';
+  /**
+   * How it is kept shut: barred on one side (the default), locked, to be opened from either side by whoever has its key, or
+   * walled up or jammed, for Dog's ram, which draws it and has it solid by itself (`dogBreaks.ts`).
+   */
+  lock?: 'bar' | 'key' | 'ram';
 }
 
 /**

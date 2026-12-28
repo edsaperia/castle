@@ -28,10 +28,16 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 
 **In a heist** (`src/heist/games/ram.ts`): in a room that Dog's way goes through, at the doorway it goes on by, and never where somebody goes that way in a beat before.
 
+## Dog has been here (`src/heist/dogBreaks.ts`)
+
+**In a heist she can be sent to open a way for another of the crew:** to a doorway that they go through in their next scene and that nobody has gone through before, on the side they come from, through it, and on. It is a scene of her own, just before theirs. *"Dog breaks through a wall, so that Mouse can come through."* And as they come to it: *"Dog has been here."*
+
+- **How far:** up to 90 m from where she is. In a round after the first, up to 180 m, with her scene beginning on the way, somewhere that has been walked before, no further than 40 m from its end.
+- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Of heists 1 to 20 Dog can in 11 and does in 8, and Mouse does in 8.
+- It is in the plan's `doors`, as anything else that is kept shut, with the lock `ram`; but it stands there, and is solid, by itself.
+
 ## Not yet
 
-- **Somebody who comes after** is not in the plan yet. `src/heist/dogBreaks.ts` finds the doorway for it: one that another of the crew goes through in a later scene and nobody before, near enough for Dog to be sent there first. Of heists 1 to 20, 7 have one (1, 6, 7, 10, 12, 14 and 20); in the rest she is more than 90 m from any. It has her scene's words too. `links.ts` is to choose between her and the others who can open a door.
 - A wall with **no doorway** behind it: a passage of the kind `forced` ([WAYS.md](WAYS.md)). It needs a maker that finds two rooms side by side with a long way round, and a hole in the stone there. The stones, the game and the open way after it are then these.
-- The heist does not yet say to whoever comes after that this way is Dog's doing.
 - Guards walk their rounds as if it were open, as they do for all that stands for a game.
 - In *Only walk* no doorway is shut for it: it would shut a way.
