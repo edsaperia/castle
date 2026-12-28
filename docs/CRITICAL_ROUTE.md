@@ -71,7 +71,7 @@ In 20 castles of each with its grand feature, two of the crew stop in the featur
 
 Fox looks down into Dog's room in 6 of 20 castles in Goosemere, 12 in Bearbridge, 7 in Owlscar and none in Foxhall, whose stops for Fox are floors above Dog's. It takes a tenth to a fifth longer to plan in the first two.
 
-With Dog first and the room for a puzzle, counted over the 64 different castles that 20 seeds of each gave: a crossing in 17 of 17 in Goosemere, 16 of 18 in Bearbridge, 14 of 14 in Owlscar and 12 of 15 in Foxhall. All but four of those 59 have 15 squares or more.
+With Dog first and the room for a puzzle, counted over the 65 different castles that 20 seeds of each gave: a crossing in 17 of 17 in Goosemere, 16 of 18 in Bearbridge, 15 of 18 in Owlscar and 7 of 12 in Foxhall. Of those 55, 50 have 15 squares or more.
 
 ## Known limits
 
