@@ -9,6 +9,7 @@ import type { Strung } from '../ropes/stringing';
 import { metres } from '../scale';
 import { SPIT } from '../spitMeasures';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import type { Footprint } from './footprint';
 import { FLOOR } from './measures';
 import { isBuilt, type Storeys } from './storeys';
 
@@ -133,6 +134,16 @@ export function postsOf(bridge: Pick<DrawnBridge, 'near' | 'far' | 'sides'>): re
   const { way: [wx, wy] } = overIt(bridge);
   return [postAt(near, [-wx, -wy], sides[0]), postAt(far, [wx, wy], sides[1])];
 }
+/** Where whoever throws a lever of it stands and hangs, for nothing else to stand there: by the post and on past it, in the room that it is in. */
+export function leverSpots(bridge: DrawnBridge): { room: string; own: Footprint }[] {
+  const { way: [wx, wy] } = overIt(bridge);
+  return postsOf(bridge).map(([x, y], i) => {
+    const out = i ? 1 : -1;
+    return { room: i ? bridge.farRoom : bridge.nearRoom, own: { at: [x + wx * out * SPOT.on, y + wy * out * SPOT.on], run: [wx, wy], long: SPOT.long, wide: SPOT.wide } };
+  });
+}
+/** So far on from the post is the middle of it, and so far it goes from there along the way and to each side: 1.6 m by 1.4 m. */
+const SPOT = { on: 0.25, long: 0.4, wide: 0.35 } as const;
 /** `way` is the way off the bridge. */
 const postAt = ([x, y]: Point, [wx, wy]: Point, side: Side): Point => [x + wx * POST.past - side * wy * POST.aside, y + wy * POST.past + side * wx * POST.aside];
 

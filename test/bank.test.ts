@@ -6,6 +6,7 @@ import { parOf, startBank, type BankRun } from '../src/minigames/bank/bank';
 import { BANK, BELL, SHOULDER, SHOWN, WHISKER } from '../src/minigames/bank/measures';
 import { faceFor, pathOf, wayTo, type Shield } from '../src/minigames/bank/path';
 import { bankIn, cameraAt, type Bank } from '../src/minigames/bank/place';
+import { saysNow } from '../src/minigames/bank/words';
 import { NOTHING_ASKED, ROUNDS, type Round } from '../src/minigames/frame';
 import { castIn } from '../src/play/bolts';
 import { fits } from '../src/play/body';
@@ -75,6 +76,69 @@ describe('the bank shot', () => {
     expect(struck.result!.grade).toBe('badly');
   });
 
+  /** Past the showing, and aimed at the shield so far to the side of the place that would cut the rope. */
+  const aimedAside = (own: Bank, aside: number) => {
+    const from = cameraAt(eye, 0, 0);
+    const yaw = Math.atan2(from.x - (at.x + aside), from.z - at.z);
+    const again = cameraAt(eye, yaw, 0);
+    const run = startBank({ ...own, yaw: Math.atan2(again.x - (at.x + aside), again.z - at.z), pitch: Math.atan2(at.y - again.y, Math.hypot(at.x - again.x, at.z - again.z)) }, hall);
+    for (let t = 0; t < SHOWN + 0.1; t += TICK) run.tick(TICK, NOTHING_ASKED);
+    return run;
+  };
+
+  it('shows how far the line goes by the rope, which one who sees nothing else can close, and lights the rope when it is on it', () => {
+    // Three quarters of the way on to the other, for the dots go no further than 9 m.
+    const [x, z] = [at.x + (rope.x - at.x) * 0.75, at.z + (rope.z - at.z) * 0.75];
+    const run = aimedAside(table(1, { ropes: [{ ...rope, x, z }] }), 0.35 * M);
+    run.tick(TICK, { ...NOTHING_ASKED, isHeld: true });
+    expect(run.isOnRope).toBeUndefined();
+    expect(run.wide).toMatchObject({ which: 0, goes: 'by' });
+    const first = run.wide!.off;
+    expect(first).toBeGreaterThan(0.35 * M);
+    expect([run.wide!.to.x, run.wide!.to.z]).toEqual([x, z]);
+    // Pushed one way, and the other if that opens the gap: nothing else is looked at.
+    let [push, last] = [0.3, first];
+    let ticks = 0;
+    for (; ticks < 600 && run.isOnRope === undefined; ticks++) {
+      run.tick(TICK, { ...NOTHING_ASKED, right: push, isHeld: true });
+      const now = run.wide?.off ?? last;
+      if (now > last + 1e-6) push = -push;
+      last = now;
+    }
+    expect(run.isOnRope).toBe(0);
+    expect(ticks * TICK).toBeLessThan(5);
+    expect(run.wide).toBeUndefined();
+    for (let i = 0; i < 600 && run.cutAt[0] === undefined; i++) run.tick(TICK, NOTHING_ASKED);
+    expect([run.misses, run.cutAt[0] !== undefined]).toEqual([0, true]);
+  });
+
+  it('shows no gap to a rope that another shield is for: it would only lead astray', () => {
+    const [x, z] = [at.x + (rope.x - at.x) * 0.75, at.z + (rope.z - at.z) * 0.75];
+    const other: Shield = { ...shield, at: { ...at, x: at.x - 3 * M } };
+    const run = aimedAside(table(1, { ropes: [{ ...rope, x, z }], shields: [shield, other], ways: [{ shields: [1], aim: other.at }] }), 0.35 * M);
+    run.tick(TICK, { ...NOTHING_ASKED, isHeld: true });
+    expect([run.shield, run.wide]).toEqual([0, undefined]);
+  });
+
+  it('keeps the mark of a bolt that went wide until one cuts, and says no more of the line than its dots do', () => {
+    // At round 5 the line ends 1.5 m after the shield: it is for the eye to say where it goes on to.
+    const run = aimedAside(table(5), 0.3 * M);
+    run.tick(TICK, { ...NOTHING_ASKED, isHeld: true });
+    expect([run.isOnShield, run.wide, run.isOnRope, run.wentWide]).toEqual([true, undefined, undefined, undefined]);
+    for (let i = 0; i < 600 && !(run.misses && !run.flight); i++) run.tick(TICK, NOTHING_ASKED);
+    expect(run.misses).toBe(1);
+    expect(run.wentWide!.off).toBeGreaterThan(0.35 * M);
+    run.tick(TICK, NOTHING_ASKED);
+    expect(saysNow(run)).toMatch(/^Wide, by half a metre|^Just wide/);
+  });
+
+  it('is seen from the same place with the button held, however long', () => {
+    const run = aimedAside(table(), 0.3 * M);
+    const before = run.camera;
+    for (let i = 0; i < 60; i++) run.tick(TICK, { ...NOTHING_ASKED, isHeld: true });
+    expect(run.camera).toEqual(before);
+  });
+
   it('is kinder after misses, and ends by itself when nothing is done', () => {
     const run = startBank(table(5), hall);
     const shown = () => run.line?.shown ?? 0;
@@ -123,6 +187,17 @@ describe('a bank shot in a castle', () => {
     const run = bankOut(found, level, banker('master', 1));
     expect(run.cutAt.every((when) => when !== undefined)).toBe(true);
     expect(run.misses).toBe(0);
+  });
+  it('says which way the other shield is, once the first rope is down', () => {
+    const found = bankIn(dressed.storeys, level, 1, 9)!;
+    const run = startBank(found, level);
+    const who = banker('master', 1);
+    for (let i = 0; i < 60 * 60 && !(run.cutAt.some((when) => when !== undefined) && !run.flight); i++) run.tick(TICK, who(run));
+    for (let i = 0; i < 60 * 2; i++) run.tick(TICK, NOTHING_ASKED);
+    const { x, z } = found.shields[found.ways[run.cutAt.findIndex((when) => when === undefined)].shields[0]].at;
+    // To the right of the way it looks, as seen from over it.
+    const isRight = (x - found.feet.x) * Math.cos(run.yaw) - (z - found.feet.z) * Math.sin(run.yaw) > 0;
+    expect(saysNow(run)).toBe(`The next rope wants another shield, to the ${isRight ? 'right' : 'left'}.`);
   });
   it('is the same each time', () => {
     expect(bankIn(dressed.storeys, level, 1, 9)).toEqual(bankIn(dressed.storeys, level, 1, 9));

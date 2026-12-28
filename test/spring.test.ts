@@ -16,7 +16,7 @@ import { checkPlan } from '../src/heist/checkPlan';
 import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { kindOf } from '../src/heist/beats';
-import { bearing, sideWords } from '../src/heist/guide';
+import { sideFrom } from '../src/heist/guide';
 import { nameRooms, type NamedRoom } from '../src/heist/places';
 import { crewAfter, type Beat, type Plan } from '../src/heist/plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, offerHeld, offerWords } from '../src/heist/rounds';
@@ -251,7 +251,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
   it('takes everybody home once the friend is out, whatever comes after', () => {
     const at = plan.beats.indexOf(beat);
     for (let done = at + 1; done <= plan.beats.length; done++) {
-      for (const kind of ['left early', 'crown', 'blown'] as const) {
+      for (const kind of ['left early', 'prize', 'blown'] as const) {
         const { escapes } = endOf(plan, done, [], kind, 2, kind === 'blown' && done > at + 1 ? done - 1 : undefined);
         expect(escapes.map(({ who }) => who)).toEqual([...plan.crew, frees]);
       }
@@ -311,17 +311,17 @@ describe('the words of it', () => {
     const friend = { who: 'bat', cell: 1, by: 'keys', node: 0 } as const;
     const act = (door?: string) => kindOf('spring').act({} as NamedRoom, undefined, friend, door);
     expect(act()).toBe('the keys first, and then Bat’s door');
-    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('we have the keys. Now Bat’s door, on the left');
-    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('we have the keys. Now Bat’s door, behind us');
+    expect(act(sideFrom({ x: 0, y: 0, facing: 0, as: 'in' }, { x: -3, y: 0 }))).toBe('we have the keys. Now Bat’s door, on the left as we come in');
+    expect(act(sideFrom({ x: 0, y: 0, facing: 0, as: 'in' }, { x: 0, y: -3 }))).toBe('we have the keys. Now Bat’s door, behind us as we come in');
   });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {
-    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with Mouse, or we go deeper for the crown, worth 200 more coins. 40 s in hand.');
-    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with Bat, and the silver jug, worth 10 coins, or we go deeper. 40 s in hand.');
-    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver jug, worth 10 coins']);
+    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with Mouse, or we go deeper for the crown. 40 s in hand.');
+    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with Bat, and the swan-necked jug, or we go deeper. 40 s in hand.');
+    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the swan-necked jug']);
     expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
-    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver jug, worth 10 coins. Left further in: the crown.');
+    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the swan-necked jug. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {
     expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon.', 'Mouse came out of the dungeon, and took the crown.']);

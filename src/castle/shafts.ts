@@ -7,6 +7,8 @@ import type { CastleWindow, DressedCastle } from './dressCastle';
 import { sideOf, type Side as LandingSide } from '../lighting/pools';
 import { shaftThrough, type WindowPane } from '../lighting/shaft';
 import { createWindowLights, type WindowLights } from '../lighting/windowLights';
+import { CURTAINS } from '../props/curtains';
+import { metres } from '../scale';
 import type { Sky } from '../sky/sky';
 import type { Point } from '../grid/grid';
 import type { Storeys } from './storeys';
@@ -93,7 +95,8 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
   object.name = 'Light shafts';
   // An open window has no picture for the light to bring in.
   const lit = windows.filter(({ isOpen }) => !isOpen).flatMap((window) => {
-    const pane = paneOf(window, storeys);
+    // Only a line of it, where the curtains are drawn.
+    const pane = { ...paneOf(window, storeys), ...(window.isCurtained && { width: metres(CURTAINS.gap) }) };
     const shaft = shaftThrough(pane, sky.direct);
     return shaft ? [{ window, pane, shaft, middle: new THREE.Vector3(pane.foot.x, pane.foot.z + pane.height / 2, -pane.foot.y) }] : [];
   });

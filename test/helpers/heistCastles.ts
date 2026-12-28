@@ -11,6 +11,7 @@ import type { Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import { piecesOf, withLeaves, withPieces } from '../../src/castle/pieceLevel';
+import { firstCastleInHooks, type Asked, type Sought } from './firstCastle';
 
 export interface HeistCastle { dressed: DressedCastle; level: Level; graph: NavGraph; names: Map<string, NamedRoom>; plan: Plan }
 
@@ -24,6 +25,19 @@ export function toldIn({ plan: made, dressed: own }: Planned, isIn: (plan: Plan)
   const { plan } = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Level)!;
   return isIn(plan) ? { made, dressed, graph, plan } : undefined;
 }
+
+/** A heist's castle on flat ground, with what the movement knows of its pieces, as the page has it: what one hops onto, and the doors that stand open. */
+function heistOf({ plan: made, dressed: own }: Planned): HeistCastle {
+  const dressed = own ?? dressCastle(made);
+  const level = withPieces(withLeaves(createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed, false)]), dressed), piecesOf(dressed));
+  const graph = buildNavGraph(dressed.storeys);
+  while (!clearJoins(graph, level)(1000));
+  return { dressed, level, graph, names: nameRooms(dressed), plan: planFromAnswer(dressed, graph, level)!.plan };
+}
+
+/** The first castle whose heist has something. `mayHave` looks at the floor plan alone, which is much quicker, and spares building those that can't. */
+export const firstHeistInHooks = <T>({ has, mayHave = () => true, ...sought }: Omit<Sought<T>, 'has'> & Asked & { has: (castle: HeistCastle, seed: number) => T | undefined; mayHave?: (plan: FloorPlan) => boolean }, done: (found: T, seed: number, all: readonly T[]) => void) =>
+  firstCastleInHooks({ ...sought, has: (planned, seed) => (mayHave(planned.plan) ? has(heistOf(planned), seed) : undefined) }, done);
 
 /** The page's own castle of a seed, built round its heist, on flat ground, with the plan it is told: made in hooks, a step in each. */
 export function heistInHooks(seed: number, done: (castle: HeistCastle) => void, wish: Parameters<typeof settle>[0] = {}) {

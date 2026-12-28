@@ -38,6 +38,16 @@ describe('the rough ones in a heist', () => {
     for (const { name, who } of own) if (whose[name]) expect(who).toBe(whose[name]);
   });
 
+  it('are where they are best, if some of their places are better, and else in the first', () => {
+    const rooms = bare.beats.filter(({ who, kind }) => who === 'mouse' && kind !== 'out').flatMap(({ route, where }) => [...new Set([...route.through, where.room])]);
+    const [first, best] = [rooms[0], rooms.at(-1)!];
+    expect(first).not.toBe(best);
+    const picky = (better: string | undefined): HeistGame => ({ ...made('a', 'mouse'), hasBetter: true, *place(_, { room }) { yield; return { par: 10, task: 'Try it.', laid: { room }, ...(room === better && { isWorthMore: true as const }) }; } });
+    const roomOf = (game: HeistGame) => rough({ games: [game] }, bare).beats.find((beat) => beat.game?.name as string === 'a')!.game!.room;
+    expect(roomOf(picky(best))).toBe(best);
+    expect(roomOf(picky(undefined))).toBe(roomOf(made('a', 'mouse')));
+  });
+
   it('leave what is there already as it was, and give their beats their own time', () => {
     const plan = rough({ games: [shot, made('e')] });
     plan.beats.forEach((beat, i) => {

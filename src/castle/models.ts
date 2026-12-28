@@ -13,6 +13,8 @@ import { doorLeaf, ironGateLeaf, portcullis } from '../props/doors';
 import { altarpiece } from '../props/altarpiece';
 import { baluster, FROM_AFAR } from '../props/balusters';
 import { banner, lectern, painting } from '../props/furnishings';
+import { metres } from '../scale';
+import { drawnCurtains } from '../props/curtains';
 import { furniture } from '../props/furniture';
 import { railingPost, railings, stoneBay } from '../props/railings';
 import { FINE_WORK } from '../props/sheetWork';
@@ -95,6 +97,7 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
     case 'Tomb': return tomb(library);
     // Every way with bars springs from the same height.
     case 'Cell bars': return cellBars(library, { ...wayThrough(width > 1 ? 'greatGrille' : 'grille', 1), width, top: length });
+    case 'Drawn curtains': return drawnCurtains(library, { width: w / metres(1), height: l / metres(1) });
     case 'Oak chair': case 'High-backed chair': return chair(library, { isHigh: kind === 'High-backed chair' });
     default: return undefined;
   }
