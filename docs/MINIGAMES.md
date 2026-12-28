@@ -1,6 +1,6 @@
 # Minigames
 
-Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards". Bat has a second, **the drop**. Two are the others' own: **the lock** is Mouse's, and **the push** is Dog's.
+Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/grappling hook one." They are pieces of play that a heist's plan can place as beats ([HEIST.md](HEIST.md), [issue #94](https://github.com/edsaperia/castle/issues/94#issuecomment-8110956456)). The first two are **the climb** and **the shot**. The third, **the glide**, is the bat's: "Bat should have a flying one, where you are gliding down to the castle and have to aim through hoops that show the correct flight path." (Ed, the same day.) The fourth, **past the guards**, is a walk, from his example of a scene's goal: "Here Mouse evades the guards". Bat has a second, **the drop**. Two are the others' own: **the lock** is Mouse's, and **the push** is Dog's. Since then each of the crew is given a family of puzzles built on the classics (#222); Mouse's are **the trap floor**, **the puzzle box**, **the clockwork** and **the recipe**.
 
 `minigames.html` plays one by itself: which, at which round, in which castle and at what hour. It opens the castle's page with `?minigame=climb&round=2&seed=6&time=night`; the card at the end has *Again*, the rounds either side and *Another wall*. With nothing asked for in the address, the castle is just as it was. The prototypes' switch is not needed.
 
@@ -120,7 +120,7 @@ A bolt wasted costs twice, as a mistake and a noise. A mark left when the bolts 
 
 ## The bank shot (`src/minigames/bank/`)
 
-Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
+Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Ropes with sacks on them hang round a corner or behind a pillar, where no straight shot goes, and shields hang on the walls. Each rope is shown for a moment, and after that it is seen through the stone as a gold line.
 
 **The skill:** point at a shield, and a dotted line shows the way in and only some of the way out, through the stone as well. Hold the button and the picture closes in and the bow turns finely; let go and the bolt flies. It leaves a shield as a ball leaves a cushion, with no fall. The picture rides behind it, off the shield and on to the rope. Let go with no shield before it, nothing is shot.
 
@@ -137,7 +137,7 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 | 4 | 3 | 1 | 1 | 2 | 2 m | 16 cm |
 | 5 | 3 | 2 | 2 | 2 | 1.5 m | 14 cm |
 
-**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two.
+**What it needs of a castle:** a room with 3.5 m to a wall, and a ceiling 2.7 m up or more within about 15 m that is out of sight from there. It is found in all of castles 1 to 40 at every round; where there is nowhere for three ropes, there are two. What can be reckoned is reckoned before a line is looked along, and a room has so many looks and no more.
 
 | File | |
 |---|---|
@@ -150,7 +150,7 @@ Fox's, from billiards ([issue #222](https://github.com/edsaperia/castle/issues/2
 
 ## The steady paw (`src/minigames/paw/`)
 
-Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
+Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. A guard is asleep at his table with his head on his arms, and his keys hang on a crooked hook behind him. Fox brings the ring along the hook, over every bend and off its end.
 
 **The skill:** hold the button to lift the ring off the wire, move it with the stick, and let go to hang it on the wire again. **The hook heaves with each of his breaths**: a ring that hangs on it goes with it, and one that is held up is struck by it. So it is brought from dip to dip, a breath to each; the wire reddens for 0.8 s before the breath comes. Let go on a slope, the ring slides back to a dip.
 
@@ -172,7 +172,7 @@ Fox's, from the wire loop and *Operation* ([issue #222](https://github.com/edsap
 
 ## The sweep (`src/minigames/sweep/`)
 
-Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and no sounds yet. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
+Fox's, from *Frogger* ([issue #222](https://github.com/edsaperia/castle/issues/222)). **Rough**: plain shapes, and sounds borrowed from the others. Lanterns swing on their chains down a long floor, each throwing a pool of light to and fro. Fox goes from dark to dark, to the gold line at the far end.
 
 **The skill:** a dash goes to the next dark strip between two rows, which no light ever reaches. The stick to the left or right chooses the side to land on; up, it goes over two rows at once; down, it only changes sides. A paw print shows where it lands, and the dots on the way are red where there is light just now. Hold the button to crouch, and let go to dash as the light leaves. In the light for a tenth of a second, Fox is seen and is back in the last dark strip, 0.9 s the poorer; after that the pools are a little smaller.
 
@@ -291,6 +291,18 @@ Bat's fifth, and rough like *One swoop* (#222): a flight from memory, along his 
 - **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing.
 - **Rough:** plain shapes, borrowed sounds, and in most castles it is short.
 
+## Over the roofs (`src/minigames/roofs/`)
+
+Bat's kit, to find its feel ([#269](https://github.com/edsaperia/castle/issues/269)): no task, no clock, and nothing to win. `?bat` in the castle's address sets him down on a roof, with a seed (`?bat&seed=8`) or a campaign's castle (`?bat&castle=belfry-crag`) if one is wanted. It is in no heist yet.
+
+- **Two thumbs.** The stick is where he goes, and one button is always the next thing. It says what that is (`Kit.next`): *Leap*, *Along* (a wall), *Up* (it), *Hook*, *Wings*, and *Let go* while it is held. A swipe turns the view, which goes back behind him 0.9 s after.
+- **He never has to stop.** What is no higher than 1.2 m he vaults with no press. A wall met in the air is taken while the button is held; a swing that meets a wall goes on up it or along it.
+- **The hook** is thrown at the best thing over him within 18 m, looked for eight times a second in seven directions (`findHold`): something overhead, by the prototype hook's own aim (`src/play/grapple.ts`), or else the top of a wall. A ring shows where it would hold. The rope is a pendulum, and the stick drives it.
+- **Nothing hurts him.** Falling fast near the ground, his wings catch him.
+- ***Rope down*** is offered wherever a drop is just before him, over a battlement too: down while the button is held, and the rope stays hanging. ***Back up*** is offered when he stands 6 m or more under where he began.
+
+Every number is in `measures.ts`. `kit.ts` is plain rules over a `Level`; `view.ts` draws the rope, the hook and the ring.
+
 ## The push (`src/minigames/push/`)
 
 Dog's: crates pushed and pulled over a real room's floor, as in Sokoban, until every plate is held down. Always solvable,
@@ -363,7 +375,77 @@ Every number is in `measures.ts`. None has been ruled on by Ed.
 | `view.ts`, `src/props/lockWorks.ts`, `src/materials/polishedMetal.ts` | The drawing. The metal takes its light from a painted ball (a "matcap"), so it shines by night as by day |
 | `onPage.ts`, `words.ts`, `sounds.ts` | The eye that comes in and goes back, what is said, and what is heard |
 
-Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Until those movements are in its model it stands as usual. Close up only the lock's own two paws are drawn.
+Mouse stands 0.39 m from the lock while it is being picked, playing `at a lock`, and goes back to `stand` as it is filled, playing `it gives`. Close up only the lock's own two paws are drawn.
+
+## The trap floor (`src/minigames/trap/`)
+
+Mouse's second, and rough (#222): *Minesweeper* on a room's own floor. Ed, 2026-12-27: "if the puzzle has a grid, can that be the floor of the castle itself" (#263). Some rooms are laid with large square flagstones, 67 cm across, as the castle is dressed (`src/castle/slabs.ts`; [CASTLE.md](CASTLE.md)), and the game is played on those very stones: they are there before it, in *Only walk* too, and stay after it. Some of them are **false**, and a lever is at the far side. While it is played, stones that nobody has listened at are in shade; that, the numbers, the pegs and the lever are all it adds.
+
+**The skill:** a number says how many of the eight stones round it are false. **Tap** a stone, and Mouse runs there over those that are known, treads on it and listens; where nothing is heard, the stones round it open by themselves. **Hold** a stone to put a **peg** in it, carry one there from the **pouch**, or tap the pouch to have pegs in hand. Tap a number whose false stones are all pegged, and Mouse runs over the rest beside it. Taps wait their turn. With keys: the arrows and Space, and R pegs.
+
+A false stone tips: Mouse hangs from its edge for 3.2 s and is heard, and the stone is known from then on. After one and a half times the par, a stone that must be sound starts to shine. At the lever the false stones lock, one after another, and the floor is safe for whoever comes next.
+
+| Round | Stones | Of them, false | What has to be worked out | How often | Par |
+|---|---|---|---|---|---|
+| 1 | 9 by 6 | 14% | one number at a time | 5 to 10 times | 30 s |
+| 2 | 10 by 6 | 17% | one number at a time | 6 to 14 | 45 s |
+| 3 | 11 by 7 | 19% | two numbers together | 12 to 22 | 60 s |
+| 4 | 12 by 7 | 20.5% | two numbers together | 16 to 30 | 75 s |
+| 5 | 13 by 7 | 22% | two numbers together | 20 to 42 | 90 s |
+
+**It never needs a guess:** `floor.ts` lays floors until one can be crossed by thought alone (`crossByThought`), with as much of it as the round asks, or as near to that as it finds. `place.ts` finds the board: a room with those flagstones where at least four in five of the board's stones are whole, level, clear and joined to where Mouse begins. Where the round's own size does not fit it takes an easier round's. 14 of castles 1 to 24 have one on Mouse's way.
+
+## The puzzle box (`src/minigames/box/`)
+
+Mouse's third, and rough (#222): bars that slide past each other, the classic of the car park, as the **bolts** in the lid of a box. Each slides along its own length, under the finger, as far as the others let it. **With the gold one all the way to the right** the box opens by itself. A bolt in the way of one that is pushed shakes; *Undo* takes back a slide, *Again* all of them. One bolt moved twice in a row has made one slide.
+
+The fewest slides are 3 or 4, 5 or 6, 7 or 8, 9 to 11 and 12 to 15 in the five rounds, and the par 25, 40, 55, 75 and 90 s. After one and a quarter times the par the next bolt to slide shines, with where to, worked out from wherever one has got to.
+
+The **lids** (`lids.ts`, 24 for a round, and each the other way up as well) are made beforehand by `npm run boxes` (`tools/box/make.ts`, 15 s), so nothing has to be looked for as it begins; a test solves every one. The box stands on a metre of clear floor (`src/minigames/bench.ts`, which the next two share): every one of castles 1 to 24 has a place on Mouse's way.
+
+## The clockwork (`src/minigames/cogs/`)
+
+Mouse's fourth, and rough (#222): gear trains. A clock lies open on a bench: a blue wheel that drives, a gold one or two that are to turn as the arrow on them shows, pegs, and loose **cogs** of five sizes. **Drag a cog onto a peg:** if it touches one that turns, it turns at once, the other way about. The arrow is green when a wheel turns as shown, and red when it turns the wrong way: then it takes one cog more, or one less. Three in a ring jam. What is in the way of a cog is ringed in red.
+
+**It lifts a grille** across the doorway into the next room on Mouse's way, where there is one that can be seen from the room (`src/minigames/gate.ts`; 23 of castles 1 to 24): that is shown first, nobody gets through it meanwhile, and once every wheel is right the picture goes to it as it goes up. Without one the clock only strikes.
+
+| Round | Cogs needed, and to spare | Gold wheels | Pegs that lead there the wrong way | Par |
+|---|---|---|---|---|
+| 1 | 2 | 1 | no | 25 s |
+| 2 | 3 | 1 | no | 40 s |
+| 3 | 4 and 1 | 1 | yes | 55 s |
+| 4 | 5 and 1 | 2 | yes | 75 s |
+| 5 | 6 | 2 | yes | 90 s |
+
+`works.ts` makes each from a train that works, checks that no fewer cogs would do, and turns every wheel so that its teeth are in the other's gaps. After one and a quarter times the par, one cog after another finds its own peg.
+
+## The recipe (`src/minigames/brew/`)
+
+Mouse's fifth, and rough (#222): *Mastermind* with bottles. It is `brew` in the code, for a castle has a recipe already. **Put bottles in the rack** in an order, by tapping or dragging; one let go on another changes places with it. **Tap the pot**, and the smoke says how near that was: **gold** for a bottle in its place, **blue** for one that belongs in another, none for the rest. In rounds 1 and 2 each bottle's smoke is over it; from round 3 all of it comes out of the pot together, and the words count it. A slate keeps every try. Once it is right the brew turns to gold.
+
+Three bottles of 4, 6, 5 and 6 in rounds 1 to 4, and four of 6 in round 5; the par is 25, 40, 60, 75 and 90 s. After one and a quarter times the par, one bottle after another goes to its own place and stays.
+
+Heists ask for these three one round harder than their own: fresh players found the first ones easy.
+
+## The snatch (`src/minigames/snatch/`)
+
+Bat's way with a cell: the keys off their hook on the wing, and then the lock. The drop needs a tall hall; this is the same kind of game for a jail one storey high. He goes round and round under the vault by himself, "languid and acrobatic; effortless movement, tricks and showing off" (Ed, 2026-12-27).
+
+**The skill:** one button, at the moment. A light hangs on his way where what he wants lies straight ahead. It turns from white to yellow as he comes to it, and green: a press then sends him down, he has the keys in passing, and comes back up with a roll. The second time round it is the lock, and the door swings open as he lands. Pressed too soon or too late, he only goes round again, and is told which it was: time, never a bump or a noise.
+
+| Round | Pace | The light is green for |
+|---|---|---|
+| 1 | 2.7 m/s | 0.52 s |
+| 2 | 3.2 m/s | 0.4 s |
+| 3 | 3.8 m/s | 0.3 s |
+| 4 | 4.4 m/s | 0.23 s |
+| 5 | 5 m/s | 0.18 s |
+
+After two misses it is green 1.7 times as long, and after four he goes by himself as it turns. Every number is in `measures.ts`. None has been ruled on by Ed.
+
+- **Where** (`lay.ts`): a ring in the air of the gaoler's own room, 0.85 to 1.3 m from its middle and as high as there is air, from which both the keys and a cell's door lie open; and a seat that sees the whole of it, with nothing that matters under a thumb. 26 of 30 jails of Houndsmoor that Bat came to had one. In the others he has the keys as Fox does.
+- **By itself:** `?minigame=snatch&round=1`, in a castle with a dungeon.
+- **It opens the dungeon's own door,** and takes its own ring of keys; broken off, the door is shut again.
 
 ## The bonk (`src/minigames/bonk/`)
 
@@ -392,6 +474,8 @@ Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 
 
 **The glide's playtests.** Six fresh players, given only pictures and words. The first three had two flights each: all got in, understood the goal at once, and gave it 4 of 5 for fun and 3 for how clear it was. They swung past rings after letting go, could not judge how far off a ring was, had the bat in the way, and were not told what most rings gave, which side a gust came from, or what *noticed* meant. So the spot was added, the bat levels at once, the camera went up, and each ring, gust and lantern has its words. The next three had one flight each, at rounds 1, 2 and 4: 8, 6 and 4 rings through the middle, against 1 to 3 in every flight before, with 0, 1 and 2 missed; clear 4, 4 and 3, fun 4 each. They took the spot for a firefly, lost it behind the bat, did not know what a flap was for, and overshot with small pushes. Since then the spot has a shape of its own and shows through the bat, the flap is told of once, and a small push does less; that has not been played by anybody new. *The plan says 24 s* was unclear to five of the six: a limit or a target? Those words are every minigame's.
 
+**The snatch's playtests.** Three fresh players, given only pictures and words, with time standing still while they thought; two games each, at rounds 1 and 3, 2 and 4, 2 and 5. All knew at once what to do, and finished in 7 to 9 s with one press too late between them: clear 4 or 5 of 5, fun 3 or 4, and too easy (2, where 3 is right) but at round 5. All saw a masked show-off in him, and liked the roll with the keys best. All three asked to see the prisoner come out: in a heist that is the next scene, and by itself Dog now does. The ring round the keys turned green as the light did, which made two of one; the keys were pale; he sank out of the picture at the end; and the rounds felt alike. Since then only the light is green, he lands in the picture, and rounds 2 to 5 are quicker. That has been played by nobody new, and nobody has played it with time running.
+
 **The drop's playtests.** Fresh players, given only pictures and words, two or three games each, in four goes with changes between them. All knew at once what to do, and "Bonk! Out like a candle" was what most of them liked best.
 
 - **The first three** (a camera behind Bat): 6, 6 and 7 of 10, and 4 for round 5; 2 to 7 misses a game. The mark could touch the ring, or even be green, and miss; nothing said to wait for green, nor whether a miss was early or late; green was too short, and the picture turned too much to keep anybody in sight. So the ring became honest, the guards' rings go ahead of them, misses are told apart, and the view keeps to one place.
@@ -404,6 +488,8 @@ Three more played it after that (rounds 1 and 2, 2 and 3, and 4). Clear 5, 3.5, 
 - `test/climb.test.ts`: the rules of the climb on walls drawn by hand; that every way laid at every round can be climbed by plain leaps; that the players come out in the order of their skill, and wild pressing does badly; and on a real castle, that holds are on bare stone and clear of the banners, that it ends standing on the wall-walk, and that it begins in the open.
 - `test/shot.test.ts`: the same for the shot, in a bare hall; and on a real castle, that every round has a place with every mark in plain sight.
 - `test/fit.test.ts`: the lock's cuts over 200 seeds in every round, its rules, its help, and players in the order of their skill. `test/fitCastle.test.ts`: the doors it is on, in three castles.
+- `test/trap.test.ts`, `box.test.ts`, `cogs.test.ts` and `brew.test.ts`: Mouse's four puzzles: their rules, their help, and that every one that is laid can be solved, by a solver. `test/trapCastle.test.ts` and the others so named: where they are in a heist's castle, and each solved there by a finger on the picture.
+- `node test/browser/mouse.ts [folder]`: those four in the built page, solved by touch. CI does not run it.
 - `test/glide.test.ts`: the rules of the glide on ways drawn by hand; that it always ends inside; that players come out in the order of their skill; how fast the picture may turn. `test/glideCastle.test.ts`: on a real castle on its land, that the way, the rings, the bat and the camera are clear of stone, however it is flown.
 - `test/bonk.test.ts`: the guard's walk and his looks back; that a patient player always does it, in every round, one who runs at him mostly doesn't, and one who does nothing never does. `test/watches1.test.ts` and `watches2.test.ts`: that every castle has a place for it.
 - `test/drop.test.ts`: the drop's rules over a floor drawn by hand: where things fall, that green is a hit wherever a guard is on his round, its help, its words. `test/dropCastle.test.ts`: in a castle built round its heist, that the air, the floor and the view are clear, that everybody can be hit, and that it always ends.

@@ -36,6 +36,7 @@ The ground floor takes no more than about four stops. If no castle is found with
 
 - **`stops`** and **`ways`**: each that was asked for, once: given, with its rooms, or not, with the reason. A way in over the wall, by a window or from above has its `entry`: the cell they come to, and the open one beyond its edge. From above there is nearly always a large window there, unless a roof stands close against it. `passed` counts the things between two stops: rooms, stairs, and stretches of corridor, however many cells or pieces long.
   Whoever doesn't come by the gate keeps out of its hall, but where every other way is longer than was asked.
+- **Kinds of ways:** a way can be asked to go by a beam, a pipe or a roof, and the answer says where it does ([WAYS.md](WAYS.md)).
 - **`forks`**: each room on a way with more than one way on, with the door to take and the doors not to. What stands by them can tell which is which.
 - **`waysOut`**: for each of the crew and each round, the shortest way out from their last stop of it: by the gate, over the wall where somebody came in there, or by the window that they came in by.
 - **`places`**: each that was asked for, given only if everybody who was to come there does: its rooms, the door that each comes in by and leaves by, and what it `offers`. Left out where none was asked for.

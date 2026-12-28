@@ -6,12 +6,13 @@
 import type { Storeys } from '../castle/storeys';
 import type { Room } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
+import type { PassageKind } from '../recipe/criticalRoute';
 
 /** Floors are 2 apart: 4 m. */
 export const heightOf = (floor: number): number => (floor - 1) * 2;
 
 /** A place `round` a light well, or the foot of a court's outside stair, is by a corner of its cell. */
-export type PlaceKind = 'cell' | 'way' | 'stair' | 'round';
+export type PlaceKind = 'cell' | 'way' | 'stair' | 'round' | 'passage';
 
 /** A graph as plain arrays: the places, each with its plan position, and who is joined to whom. */
 export interface NavGraph {
@@ -28,6 +29,8 @@ export interface NavGraph {
   readonly roomKind: (Room['kind'] | '')[];
   /** Each place's neighbours. */
   readonly next: number[][];
+  /** The castle's passages (docs/WAYS.md): the places along each, and the cells' places at its ends. Nobody's `next` has them: `withPassages` in `src/heist/route.ts` gives them to whoever goes by one. */
+  readonly passages?: readonly { id: string; kind: PassageKind; places: readonly number[]; ends: readonly [number, number] }[];
 }
 
 /** The rooms a stair runs through: they are walked only along their stairs. */
@@ -207,7 +210,15 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
       for (const head of heads) b.join(ring[8], head.way);
     }
   }
-  return b.graph;
+  if (!plan.passages?.length) return b.graph;
+  // The places along each passage are joined to nothing here: nobody walks there who is not told to.
+  const passages = plan.passages.flatMap(({ id, kind, from, to, line }) => {
+    const ends = [from, to].map(({ floor, cell }) => b.cells.get(`${floor} ${cell}`));
+    if (ends[0] === undefined || ends[1] === undefined) return [];
+    const places = line.map(([x, y, height]) => b.add([x, y], height, Math.max(1, Math.round(height / 2) + 1), 'passage'));
+    return [{ id, kind, places, ends: [ends[0], ends[1]] as const }];
+  });
+  return { ...b.graph, passages };
 }
 
 /** The places joined to `from`, it among them: those a guard can get to. */

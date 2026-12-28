@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOTHING_ASKED, ROUNDS, type Asked, type Round } from '../src/minigames/frame';
+import { stand } from '../src/minigames/tug/onPage';
+import type { TugPlace } from '../src/minigames/tug/place';
 import { startTug, type Phase, type TugRun } from '../src/minigames/tug/tug';
 import { createRng } from '../src/rng';
 import { tugger } from './helpers/tuggers';
@@ -81,3 +83,16 @@ function tugger_(run: TugRun, slow: number): Partial<Asked> {
   if (!own) players.set(run, own = tugger(run, slow));
   return own(1 / 60);
 }
+
+describe('the portcullis as it stands in the castle', () => {
+  const place: TugPlace = { room: 'hall', beyond: 'gallery', at: { x: 3, y: 2, z: -4 }, out: { x: 0, z: -1 }, wide: 1, arch: { width: 1, springing: 0.6, top: 1.4 }, through: 1, camera: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 } };
+  it('is down across its doorway until it has been played or left, and up from then on', () => {
+    const own = stand({ place, round: 1, seed: 1 });
+    expect(own.shut()).toMatchObject([{ at: [3, 4, 2], half: 0.5, high: 1.4 }]);
+    expect(own.shut(), 'the same each time it is asked').toBe(own.shut());
+    const was = own.version;
+    own.open();
+    expect(own.shut()).toEqual([]);
+    expect(own.version).toBeGreaterThan(was);
+  });
+});

@@ -221,6 +221,9 @@ describe('the narrator', () => {
     time = 3;
     expect(narrator.own('mouse', 'taken')).toBe(true);
     expect(said).toEqual([lines[0]]);
+    // But whoever is caught cries out, however lately somebody spoke.
+    narrator.own('mouse', 'caught');
+    expect(said.splice(1)).toEqual([`now: ${ownLine('mouse', 'caught')}`]);
     time = 10;
     narrator.own('mouse', 'taken');
     expect(said).toEqual(lines);
@@ -255,6 +258,31 @@ describe('the narrator', () => {
     narrator.follow(1, now('c'));
     narrator.follow(1, now('c'));
     expect(said.at(-1)).toBe('after: c.');
+  });
+  it('begins a minigame with its line, after the cry of one whom a guard has just taken', () => {
+    let time = 0;
+    const { said, narrator, voice } = make(undefined, () => time);
+    const speaks = (is: boolean) => { (voice as { isSpeaking: boolean }).isSpeaking = is; };
+    narrator.begin('Quietly, now.');
+    expect(said).toEqual(['now: Quietly, now.']);
+    narrator.own('mouse', 'caught');
+    speaks(true);
+    narrator.begin('Up behind him.');
+    time = 2;
+    narrator.follow(1, undefined);
+    expect(said).toEqual(['now: Quietly, now.', `now: ${ownLine('mouse', 'caught')}`]);
+    speaks(false);
+    narrator.follow(0.1, undefined);
+    narrator.follow(0.1, undefined);
+    expect(said.slice(2)).toEqual(['now: Up behind him.']);
+    // A warning is said at once, and nothing of what waited comes after it.
+    time = 20;
+    narrator.own('mouse', 'rescued');
+    narrator.begin('Quietly, now.');
+    narrator.warn('Ten seconds.');
+    time = 30;
+    narrator.follow(0.1, undefined);
+    expect(said.at(-1)).toBe('now: Ten seconds.');
   });
   it.each([undefined, ''])('says a scene’s own line at once, over the heist’s, which waits until it is over, told by %j', (none) => {
     const { said, narrator } = make();

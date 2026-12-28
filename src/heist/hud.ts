@@ -1,5 +1,6 @@
 // What the player sees of the heist: one line at a time in the top left, the countdown at the top in the middle, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
+import { WHY_NOT } from './scenes/wentWrong';
 import { NAMES } from './crewNames';
 import type { Clock } from './clock';
 import { clockFace, COUNTDOWN } from './countdown';
@@ -142,6 +143,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       // What was left on the countdown at the end, in place of how far ahead or behind.
       const spare = left > 0 ? `Done, with ${clockFace(left)} to spare.` : 'Done, as time ran out.';
       if (clock.state === 'blown') return fill(`blown ${clock.beat}`, () => [line('Time ran out: the plan is blown.'), results(), button()]);
+      // A plan that was blown was never tried: there is no time to its name.
+      if (ending === WHY_NOT) return fill(`not tried ${clock.took.length}`, () => [line(ending, 'heist-ending'), button()]);
       return fill(`done ${clock.took.length} ${ending ?? ''} ${spare}`, () => [...(ending ? [line(ending, 'heist-ending')] : []), line(spare), results(), button()]);
     },
     countdown(view) {

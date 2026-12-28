@@ -3,6 +3,7 @@
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
 import { STEP } from '../minigames/tray/course';
+import { filming } from '../minigames/tray/film';
 import { LOOT, RIDE } from '../minigames/tray/measures';
 import { courseOn } from '../minigames/tray/place';
 import type { LaidTray } from '../minigames/tray/onPage';
@@ -37,7 +38,7 @@ export function* rideOn(beat: Beat, graph: NavGraph, level: Level, seed: number)
   const near = path.filter((id) => graph.room[id] && Math.abs(graph.height[id] - y) < 0.7).sort((a, b) => far(a) - far(b))[0];
   if (near === undefined) return undefined;
   const round = Math.min(5, Math.max(1, (beat.round ?? 2) - 1)) as Round;
-  const laid: LaidTray = { course, round, seed };
+  const laid: LaidTray = { course, film: filming(level, course), round, seed };
   return { name: RIDE_NAME, round, seed, room: graph.room[near], laid, isRough: true };
 }
 
@@ -53,7 +54,7 @@ export function rideFrom(game: NonNullable<Beat['game']>, { x, y, z }: { x: numb
   const near = far.indexOf(Math.min(...far));
   const rest = points.slice(near);
   const [length, drops] = [(rest.length - 1) * STEP, rest.length ? rest[0].y - rest.at(-1)!.y : 0];
-  return far[near] < NEAR && length >= RIDE.least && drops >= RIDE.drops ? { ...game, room, laid: { ...laid, course: { points: rest, length, drops } } } : undefined;
+  return far[near] < NEAR && length >= RIDE.least && drops >= RIDE.drops ? { ...game, room, laid: { ...laid, course: { points: rest, length, drops }, film: laid.film.joined(near * STEP) } } : undefined;
 }
 
 /** The shield laden with what the crew has: no more than it holds, the best of it, the least of that the first to fall. */

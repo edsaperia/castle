@@ -28,7 +28,7 @@ export function crossing(place: TrapPlace, floor: TrapFloor, level: OpenCastle['
   let wide = 844 / 390;
   const pouch = (): Place => ({ x: -Math.min(-POUCH.x, wide - POUCH.reach), y: POUCH.y });
   let seen: View = camera;
-  const over = (at: Place) => underFinger(seen, at, origin.y + metres(0.1));
+  const over = (at: Place) => underFinger(seen, at, origin.y);
   const run = startTrap(floor, (at) => { const on = over(at); return on && stoneOn(ground, board, on); }, ({ x, y }) => Math.hypot(x - pouch().x, y - pouch().y) < POUCH.reach);
   const near = behind(place, level, floor.start % board.wide, Math.floor(floor.start / board.wide));
   const ears = createTrapEars(run);
@@ -63,7 +63,7 @@ export function crossing(place: TrapPlace, floor: TrapFloor, level: OpenCastle['
       const { doing, since } = run;
       const own = spot();
       return {
-        ...own, y: own.y + metres(0.1) - (doing === 'hangs' ? metres(0.35) : 0), standing: true, vy: 0,
+        ...own, y: own.y - (doing === 'hangs' ? metres(0.35) : 0), standing: true, vy: 0,
         doing: since !== undefined ? { feels: 'delighted' as const, ...(since > LOCKS.lever && { play: 'take' }) } : doing === 'hangs' ? { feels: 'afraid' as const, play: 'cling' } : doing === 'listens' ? { feels: 'alert' as const, play: 'crouch' } : { feels: 'sly' as const },
       };
     },

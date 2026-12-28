@@ -36,7 +36,9 @@ To add one: its script in `art/tavern/taverns/`, its line in `taverns.ts`, its c
 
 **Home.** Once each of the crew has been seen to get away, the finished plan is held on the picture and they are back at the table under it ([HEIST.md](HEIST.md), *Getting away*). Whatever was carried out is on the plan, and they are glad. If nothing was, the plan is bare, the candle burns low, their ears are down, and nobody meets another's eye. Beside them is how it went: what came of it, what was carried out with its worth and the worth of it all, what each of the crew did, and each beat, how long it took and how long it had. *Again* is the same heist from the wall; *Plan another* sits them down to a new castle.
 
-**In the campaign** ([CAMPAIGN.md](CAMPAIGN.md)) the castle, its sky and how hard it is are the map's, so by the plan is only the way back to the map, and at home the stars come first, with *On to* the next castle, *Once more* or *Try again: another castle*, and *Back to the map*.
+**Home from a plan that was blown** ([HEIST.md](HEIST.md), *When it goes wrong*) nobody has been anywhere: they are still over the plan, the candle lower. Nobody speaks; somebody coughs, 1.1 s in; and at 2.6 s Fox takes a new sheet, which slides over the old one, and says *"So. Instead…"*. Beside them is where that plan fell apart, and *What did we do instead?*, which is another castle, or *Tell that one again*, which is the same.
+
+**In the campaign** ([CAMPAIGN.md](CAMPAIGN.md)) the castle, its sky and how hard it is are the map's, so by the plan is only the way back to the map, and at home the stars come first, with *On to* the next castle, *Once more* or *Try again: another castle*, and *Back to the map*. A plan that was blown shows no stars, and has *What did we do instead?* and *Back to the map*.
 
 *Start again*, and *New castle* with the heist on, begin on the wall. `?tavern=no` in the address leaves all of it out and starts on the road, for the browser checks that want that.
 
@@ -134,7 +136,7 @@ The seats ask only for what any animal in `src/crew/` can do: the shared pose, t
 - `test/tavernBriefing.test.ts`: the narrator's lines for a plan written by hand and for a real castle's heist, and how a heist is said to have gone.
 - `node test/browser/tavern.ts [folder]`: the built page at a phone's size both ways up and a computer's, each view, the candle out, no errors, and what a picture takes. CI does not run it.
 - `test/tavernOpening.test.ts`: the sheet and the castle from above are of one size; the flight never jumps, goes round the outside and through no stone, and there is none where every way is barred; the wall can be climbed, and nobody falls off it; how hard; the outline in the window.
-- `node test/browser/tavernStart.ts [folder] [seed] [castle]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *Plan another*; and the graphics memory held on the way. CI does not run it.
+- `node test/browser/tavernStart.ts [folder] [seed] [castle]`: the whole of it by touch: the table, the briefing, the flight, the wall, a heist won and home, *Again*, a heist blown and home, *What did we do instead?*; and the graphics memory held on the way. CI does not run it.
 
 ## The page's address
 

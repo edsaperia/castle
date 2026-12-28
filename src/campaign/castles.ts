@@ -44,22 +44,22 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'belfry-crag', name: 'Belfry Crag', setting: 'on a crag', frees: 'bat', hardness: 'easy', isGaolerLight: true,
-    recipe: { house: 'dangle', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', towerRise: 4, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
+    recipe: { house: 'dangle', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'great tower', machine: 'clock', towerRise: 4, roomSizes: 'large', size: 16, rounds: 2, floors: 3, floorsBelow: 1, pathsToTopRoom: 2, otherDestinationRooms: 2, curtainWall: 'square', siteKind: 'crag', entrance: 'porch', frees: 'bat' },
     sky: { season: 'autumn', weather: 'hazy', time: 'dusk' },
   },
   {
     id: 'houndsmoor', name: 'Houndsmoor', setting: 'on an open moor', frees: 'dachshund', hardness: 'usual', isGaolerLight: true,
-    recipe: { house: 'drool', watches: 1, ...PLAIN, climbingTower: 'low', roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'gatehouse', frees: 'dachshund' },
+    recipe: { house: 'drool', watches: 1, ...PLAIN, climbingTower: 'low', roomSizes: 'large', size: 18, rounds: 2, floors: 4, grandFeature: 'great hall', floorsBelow: 1, pathsToTopRoom: 3, otherDestinationRooms: 3, curtainWall: 'irregular', ground: 'green', siteKind: 'valley', entrance: 'moat', machine: 'treadwheel', frees: 'dachshund' },
     sky: { season: 'autumn', weather: 'overcast', time: 'night' },
   },
   {
     id: 'goosemere', name: 'Goosemere', setting: 'in its own water', hardness: 'usual', isGaolerLight: true,
-    recipe: { house: 'honk', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'cloister', cloisters: 1, roomSizes: 'large', size: 22, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', ground: 'green', siteKind: 'valley', entrance: 'moat' },
+    recipe: { house: 'honk', machine: 'waterworks', watches: 1, ...PLAIN, climbingTower: 'one', grandFeature: 'cloister', cloisters: 1, roomSizes: 'large', size: 22, rounds: 3, floors: 4, floorsBelow: 1, pathsToTopRoom: 4, otherDestinationRooms: 5, curtainWall: 'octagonal', ground: 'green', siteKind: 'valley', entrance: 'moat' },
     sky: { season: 'spring', weather: 'clear', time: 'dawn' },
   },
   {
     id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual', isGaolerLight: true,
-    recipe: { house: 'scratch', watches: 2, ...PLAIN, climbingTower: 'one', roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
+    recipe: { house: 'scratch', machine: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {

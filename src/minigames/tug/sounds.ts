@@ -25,12 +25,12 @@ export function createTugEars(run: TugRun): (animal: string) => HeardAt[] {
       'held on': () => add('breath out', 1),
       flies: () => { add('leap', 1.3, 1.2); add('gasps', 1, 0.8); },
       crash() {
-        add('stone breaks', 2, 0.5);
         add('sack lands', 2, 0.4);
+        add('lid rings', 1.8, 0.45);
         add('armour lands', 1.5, 0.9, 0.05);
-        add('board creaks', 1.4, 0.6);
-        for (const [after, pitch] of [[0.22, 0.6], [0.38, 0.8], [0.6, 0.95], [0.9, 0.8]]) add('stone lands', 1.3 - after, pitch, after);
-        add('lid rings', 0.8, 0.8, 0.9);
+        // The chain runs up over its wheel, and the grille comes to rest.
+        for (let i = 0; i < 7; i++) add('armour lands', 0.5, 1.3 + i * 0.1, i * 0.06);
+        add('lid rings', 1.2, 0.7, 0.45);
         add('guard groans', 0.9, 1, 1.3);
         add('clean spring', 1, 2, 0.5);
       },

@@ -10,7 +10,7 @@ import './narrator.css';
 export interface Telling { readonly voice: boolean; readonly words: boolean }
 
 const KEY = 'castle narrator';
-/** The crew's own words are at least so many seconds apart. */
+/** The crew's own words are at least so many seconds apart, but for the cry of whoever is caught. */
 const OWN_APART = 6;
 /** And begin within this, once asked for, in seconds: it takes a moment to open a recording. */
 const OWN_BEGINS = 0.5;
@@ -31,6 +31,8 @@ export interface Narrator {
   follow(seconds: number, now: ToSay | undefined): void;
   /** Says a warning at once. If it cuts off the heist's line, that is said again after it, briefly. */
   warn(line: string): void;
+  /** Says the one line of a minigame as it begins: at once, or after a word of the crew's own that is being said, as when a guard has just taken one of them. */
+  begin(line: string): void;
   /** One of the crew says something of their own, in their own voice. Whether they can be heard, though they may hold their tongue: over a scene's own line, or on the heels of the last. */
   own(who: CrewName, moment: Moment): boolean;
   /** Says a line of a scene of its own (the briefing, the plan between scenes) at once, and `hold` hears how many seconds it takes. With none, or an empty one, stops, and the heist's go on. */
@@ -54,6 +56,8 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
   let lastOwn = -Infinity;
   /** The word being said is one of theirs, and the way waits for its end, unless it is wrong. */
   let isOwn = false;
+  /** A minigame's line, for after that. */
+  let first: string | undefined;
   voice.onSpeaking = under;
   let shown: string | undefined;
   /** Words switched off are shown all the same whenever the line cannot be heard: the way is never lost with them. */
@@ -78,11 +82,16 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
     follow(seconds, toSay) {
       show(toSay?.words);
       latest = toSay;
-      if (!telling.voice || isTelling) return;
+      if (!telling.voice || isTelling) return void (first = undefined);
       // A line's turn waits for the voice: it is not used up in silence.
       if (!voice.canBeHeard) return;
       if (!voice.isSpeaking && now() - lastOwn > OWN_BEGINS) isOwn = false;
       if (isOwn && !toSay?.isWrong) return;
+      if (first) {
+        const line = first;
+        first = undefined;
+        return voice.say(line, 'now');
+      }
       const next = turns.advance(seconds, toSay, voice.isSpeaking);
       if (next) {
         isOwn = false;
@@ -92,14 +101,19 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
     warn(line) {
       if (!line || !telling.voice || isTelling || !voice.canBeHeard) return;
       isOwn = false;
+      first = undefined;
       const rest = voice.isSpeaking ? latest?.brief ?? latest?.words : undefined;
       voice.say(rest ? `${line} ${rest}` : line, 'now');
+    },
+    begin(line) {
+      if (isOwn) first = line;
+      else this.warn(line);
     },
     own(who, moment) {
       const line = ownLine(who, moment, said.get(moment));
       if (!telling.voice || !voice.canBeHeard || !voice.has(line)) return false;
-      // Only a word in passing.
-      if ((isTelling && voice.isSpeaking) || now() - lastOwn < OWN_APART) return true;
+      // Only a word in passing, but for a cry.
+      if ((isTelling && voice.isSpeaking) || (moment !== 'caught' && now() - lastOwn < OWN_APART)) return true;
       isOwn = true;
       said.set(moment, (said.get(moment) ?? 0) + 1);
       lastOwn = now();

@@ -6,11 +6,12 @@
 // - Lamps, worked out for each pixel from the few in its own room. They are looked up in a small picture by the room's
 //   number, so that the number of lamps in the castle costs nothing, and no lamp shines through a wall.
 // - The player's own light (`carriedLight.ts`), where there is little other.
+import type { CornerLight } from './copies';
 import * as THREE from 'three';
 import { eyesUsedTo } from '../lighting/shaft';
 import type { View } from '../player/walk';
 import type { Sky } from '../sky/sky';
-import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_STRENGTH, CARRIED_UNIFORMS, carriedBy, carriedFlicker, type CarriedUniforms } from './carriedLight';
+import { ADD_CARRIED_LIGHT, CARRIED_LIGHT, CARRIED_UNIFORMS, carriedBy, carriedFlicker, USUAL_LIGHT, type CarriedUniforms, type HeldLight } from './carriedLight';
 import type { RoomLamp } from './daylight';
 import type { Snuffed } from './snuffed';
 import { MOST_LAMPS, MOST_LAMPS_OUTSIDE } from './lamps';
@@ -56,8 +57,8 @@ export interface CastleLight {
   setSunThroughGlass(map: THREE.Texture | null): void;
   /** Makes the lamps flicker, the player's own too: the time in seconds. */
   flicker(seconds: number): void;
-  /** How strong the player's own light is, beside its usual strength. */
-  brighten(times: number): void;
+  /** Which light the player carries. */
+  hold(light: HeldLight): void;
   /** Puts the player's own light where they hold it, for a camera that is in its place already. */
   carry(view: View, camera: THREE.Camera): void;
 }
@@ -99,9 +100,10 @@ export function createCastleLight(): CastleLight {
     carriedAt: { value: new THREE.Vector3() },
     carriedAhead: { value: new THREE.Vector3(0, 0, -1) },
     carriedColour: { value: new THREE.Color() },
+    carriedNear: { value: USUAL_LIGHT.near },
   };
   uniforms.lamps.value.needsUpdate = true;
-  let times = 1;
+  let { strength } = USUAL_LIGHT;
   /** What burns in the rooms, for its light to go as it is put out. */
   let burning: { lamps: ReadonlyMap<RoomLamp, number>; data: Float32Array; snuffed: Snuffed; version: number; at: number } | undefined;
   /** Lets each lamp's light go, or come, as its candles have. */
@@ -144,9 +146,12 @@ export function createCastleLight(): CastleLight {
     flicker(seconds) {
       fade(seconds);
       uniforms.seconds.value = seconds % 1000;
-      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * CARRIED_STRENGTH * times * carriedFlicker(seconds % 1000));
+      uniforms.carriedColour.value.copy(FLAME_LIGHT).multiplyScalar(LAMP_GAIN * strength * carriedFlicker(seconds % 1000));
     },
-    brighten(asked) { times = asked; },
+    hold(light) {
+      strength = light.strength;
+      uniforms.carriedNear.value = light.near;
+    },
     carry(view, { matrixWorldInverse }) {
       const { at, ahead } = carriedBy(view);
       uniforms.carriedAt.value.copy(at).applyMatrix4(matrixWorldInverse);
@@ -240,6 +245,29 @@ export function lightByCorner<T extends THREE.Material>(material: T, { uniforms 
       .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', `(vCornerLight.r + vCornerLight.g > 0.0 ? ${INDOOR_FOG} : 1.0)`));
   };
   material.customProgramCacheKey = () => 'light by corner';
+  return material;
+}
+
+/** Lights a material as all of what it is on would be at one place, instanced or not: `corner` is the light there, as `cornerLight` has it. */
+export function lightAsAt<T extends THREE.Material>(material: T, { uniforms }: CastleLight, corner: CornerLight): T {
+  const [room, spill, sky] = [Math.round(corner[0] * 255) + 256 * Math.round(corner[1] * 255), corner[2], corner[3]];
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { ownRoomNumber: { value: room }, ownSpill: { value: spill }, ownSkyShare: { value: sky } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vPlace = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
+        #else
+          vPlace = (modelMatrix * vec4(position, 1.0)).xyz;
+        #endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform int ownRoomNumber;\nuniform float ownSpill, ownSkyShare;')
+      .replace('#include <lights_pars_begin>', `#include <lights_pars_begin>\n${PARS}`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${lightCorner('ownRoomNumber', 'ownSpill', 'ownSkyShare')}`)
+      .replace('#include <fog_fragment>', FOG.replace('FOG_SHARE', String(INDOOR_FOG)));
+  };
+  material.customProgramCacheKey = () => 'light as at';
   return material;
 }
 
