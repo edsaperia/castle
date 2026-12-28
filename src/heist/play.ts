@@ -322,6 +322,7 @@ export interface HeistNow {
   cameFrom: { who: CrewName; at: Spot } | undefined;
   isWarned: boolean;
   isCurtainTold: boolean;
+  isSunTold: boolean;
   tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
@@ -473,6 +474,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const sleepers = new Map<Gaoler, LightSleeper>();
   heist.isWarned = false;
   heist.isCurtainTold = false;
+  heist.isSunTold = false;
   const scramble = createScramble();
   heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
@@ -544,7 +546,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.game, heist.owed, heist.isOver] = [undefined, 0, false];
     missed.clear();
     slips.clear();
-    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned, heist.isCurtainTold] = [false, undefined, false, false];
+    [heist.hasSeenPrize, heist.cameFrom, heist.isWarned, heist.isCurtainTold, heist.isSunTold] = [false, undefined, false, false, false];
     sleepers.clear();
     scramble.stop();
     heist.tolls = 0;
@@ -660,10 +662,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const gaoler = dungeon && gaolerOf(dressed);
     for (const { room: theirs, own, says, curtains } of [...(gaoler ? [{ room: dungeon.room, own: gaoler, says: undefined, curtains: undefined }] : []), ...asleepIn(dressed)]) if (own.canWake) {
       if (curtains) {
-        const { light, isBrushed } = stirCurtains(curtains, player, seconds);
+        const { light, isBrushed, isLit } = stirCurtains(curtains, player, seconds);
         if (light > 0) own.hears(light);
         if (isBrushed && !heist.isCurtainTold) speak(heist.playing, SLEEPER_SAYS.curtain, true);
+        else if (isLit && !heist.isSunTold) speak(heist.playing, SLEEPER_SAYS.sun, true);
         heist.isCurtainTold ||= isBrushed;
+        heist.isSunTold ||= isLit;
       }
       pastOne(own, theirs, player, room, seconds, says);
     }

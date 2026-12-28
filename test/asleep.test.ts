@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
 import { ASLEEP } from '../src/castle/sleepers';
-import { curtainsInTheSun, SUN_LINE } from '../src/castle/sleepersInTheSun';
+import { curtainsInTheSun, lineOfSun, SUN_LINE, sunBetween } from '../src/castle/sleepersInTheSun';
 import { createSnuffed } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
 import { readModel } from '../src/crew/storybook/readModel';
@@ -13,8 +13,10 @@ import { createGaoler, GAOLER_TAKES, HOW_ASLEEP } from '../src/guards/gaoler';
 import type { HeistStop } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { HOUSE_NAMES } from '../src/houses';
-import { brushes, CURTAIN, SLEEPER, stirCurtains } from '../src/heist/lightSleeper';
+import { brushes, CURTAIN, isInSun, SLEEPER, stirCurtains, SUNBEAM } from '../src/heist/lightSleeper';
+import { WALK_SPEED } from '../src/player/measures';
 import { metres } from '../src/scale';
+import { createSky } from '../src/sky/sky';
 
 const AT = { x: 1, y: 0, z: 2, yaw: 0.5 };
 const wait = (one: ReturnType<typeof createGaoler>, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) one.tick(1 / 30); };
@@ -69,7 +71,7 @@ describe('a drawn curtain', () => {
   });
   it('swings for a while after, lets the day in for as long, and is told of once each time', () => {
     const all = [curtain(), curtain()];
-    expect(stirCurtains(all, by(5, 3), 0.1)).toEqual({ light: 0, isBrushed: false });
+    expect(stirCurtains(all, by(5, 3), 0.1)).toEqual({ light: 0, isBrushed: false, isLit: false });
     expect(stirCurtains(all, by(0.1, 0.3), 0.1).isBrushed).toBe(true);
     expect(stirCurtains(all, by(0.1, 0.3), 0.1).isBrushed).toBe(false);
     let light = 0;
@@ -90,6 +92,45 @@ describe('a drawn curtain', () => {
       }
       expect(last, `${touches} touches`).toBe(state);
     }
+  });
+});
+
+describe('the line of sun between two curtains', () => {
+  // In at the window at 0, between heights of 3 and 4 over a floor at 2, along x, and down by a half for each unit.
+  const sun = { x: 0, z: 0, dx: 1, dz: 0, falls: 0.5, low: 3, high: 4, reach: 5 };
+  const at = (x: number, z = 0, y = 2) => ({ x, y, z, vx: 0.3, vz: 0 });
+  const curtain = () => ({ from: { x: 0, z: -9 }, to: { x: 0, z: -8 }, floor: 2, swings: 0, sun });
+  it('is over the head of whoever is by the window, in their way further in, and in the floor beyond that', () => {
+    expect([0.1, 1, 2, 3.9, 4.1, -1].map((x) => isInSun(sun, 2, at(x)))).toEqual([false, true, true, true, false, false]);
+    expect([0.9, 1.1, -1.1].map((share) => isInSun(sun, 2, at(2, share * SUNBEAM.near)))).toEqual([true, false, false]);
+    expect(isInSun(sun, 2, at(2, 0, 0))).toBe(false);
+    expect(isInSun({ ...sun, reach: 1.9 }, 2, at(2))).toBe(false);
+  });
+  it('is told of as one steps in, and again if they come back', () => {
+    const all = [curtain()];
+    expect(stirCurtains(all, at(2, 1), 0.1)).toEqual({ light: 0, isBrushed: false, isLit: false });
+    expect(stirCurtains(all, at(2), 0.1).isLit).toBe(true);
+    expect(stirCurtains(all, at(2), 0.1).isLit).toBe(false);
+    stirCurtains(all, at(2, 1), 0.1);
+    expect(stirCurtains(all, at(2), 0.1).isLit).toBe(true);
+  });
+  it('has nobody stir who is gone through once, even creeping; twice has them stir, and standing in it wakes them', () => {
+    const creep = WALK_SPEED * 0.4;
+    /** How they sleep at their lightest, by where the player is at each moment. */
+    const after = (seconds: number, z: (t: number) => number) => {
+      const [own, all, states] = [createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HOW_ASLEEP.hanging }), [curtain()], new Set<string>()];
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        const { light } = stirCurtains(all, at(2, z(t)), 1 / 30);
+        if (light) own.hears(light);
+        own.tick(1 / 30);
+        states.add(own.state);
+      }
+      return [...states];
+    };
+    const across = 1 / creep;
+    expect(after(across, (t) => t * creep - 0.5)).toEqual(['asleep']);
+    expect(after(across * 2, (t) => Math.abs(t - across) * creep - 0.5)).toEqual(['asleep', 'stirring']);
+    expect(after(8, () => 0)).toContain('awake');
   });
 });
 
@@ -144,18 +185,60 @@ describe('without a heist, a castle asleep by day', () => {
     const [now, before] = [day, awake].map((one) => others.reduce((sum, room) => sum + mean(one, room), 0));
     expect(now).toBeGreaterThan(before * 0.97);
   });
-  it('has two cloths before each drawn window for the sun, with a line between them and nothing beyond the window', () => {
+  it('has two cloths before each drawn window for the sun, and the line between them is where the sun comes in to the middle of the room’s curtains', () => {
+    const { direct } = createSky({ hour: 14.3, season: 'autumn', weather: 'hazy' });
     const drawn = day.dressed.windows.filter(({ isCurtained }) => isCurtained);
-    const cloths = curtainsInTheSun(day.dressed);
-    expect(cloths).toHaveLength(drawn.length * 2);
-    drawn.forEach(({ width, foot, top }, k) => {
-      const [a, b] = cloths.slice(k * 2, k * 2 + 2).map((one) => { one.computeBoundingBox(); return one.boundingBox!; });
-      expect(a.distanceToPoint(b.clampPoint(a.getCenter(new THREE.Vector3()), new THREE.Vector3()))).toBeCloseTo(SUN_LINE, 1);
-      expect([a.min.y, a.max.y]).toEqual([expect.closeTo(foot - 0.12, 5), expect.closeTo(top + 0.12, 5)]);
-      expect(Math.hypot(a.max.x - a.min.x, a.max.z - a.min.z)).toBeGreaterThan(width / 2 - SUN_LINE);
-    });
-    expect(curtainsInTheSun(awake.dressed)).toEqual([]);
+    // On four sides of the castle, so that some have the sun.
+    for (const turn of [0, 1, 2, 3]) {
+      const { x, y, z } = direct.direction;
+      const direction = [{ x, y, z }, { x: -y, y: x, z }, { x: -x, y: -y, z }, { x: y, y: -x, z }][turn];
+      const cloths = curtainsInTheSun(day.dressed, direction).map((one) => new THREE.Mesh(one, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+      expect(cloths).toHaveLength(drawn.length * 2);
+      drawn.forEach((window, k) => {
+        const line = sunBetween(window, day.dressed.storeys, { ...direct, direction });
+        if (!line) return;
+        const isLit = (aside: number) => {
+          const from = new THREE.Vector3(line.x - line.dz * aside, (line.low + line.high) / 2, line.z + line.dx * aside);
+          return new THREE.Raycaster(from, new THREE.Vector3(direction.x, direction.z, -direction.y)).intersectObjects(cloths.slice(k * 2, k * 2 + 2)).length === 0;
+        };
+        expect([0, 0.4, -0.4, 1.2, -1.2].map((share) => isLit(share * SUN_LINE)), `${window.cell} ${window.side}`).toEqual([true, true, true, false, false]);
+      });
+    }
+    expect([0, 1, 2, 3].map((k) => (Math.PI / 2) * k).filter((turn) => {
+      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+      const { x, y, z } = direct.direction;
+      return drawn.some((window) => sunBetween(window, day.dressed.storeys, { ...direct, direction: { x: x * cos - y * sin, y: x * sin + y * cos, z } }));
+    }).length).toBeGreaterThan(1);
+    expect(curtainsInTheSun(awake.dressed, direct.direction)).toEqual([]);
   });
+});
+
+it('the sun is between the curtains only on its own side of the castle, by day, and falls into the room to its floor', () => {
+  const asked = CASTLES.find(({ id }) => id === 'belfry-crag')!;
+  const recipe = settle(asked.recipe, 5);
+  const { dressed } = buildStone(recipe, 5, planFor(recipe, 5, false));
+  const lines = (hour: number) => dressed.windows.filter(({ isCurtained }) => isCurtained).map((one) => ({ one, line: sunBetween(one, dressed.storeys, createSky({ hour, season: 'autumn', weather: 'hazy' }).direct) }));
+  const lit = lines(15).filter(({ line }) => line);
+  expect(lit.length).toBeGreaterThan(0);
+  expect(lit.length).toBeLessThan(lines(15).length);
+  for (const { one, line } of lit) {
+    const [cx, cy] = dressed.storeys.cells.get(one.cell)!.centre;
+    expect((cx - line!.x) * line!.dx + (-cy - line!.z) * line!.dz).toBeGreaterThan(0);
+    expect(line!.falls).toBeGreaterThan(0.1);
+    // As far as it goes it is in their room; and it is drawn where it counts, and nowhere else.
+    const [room, floor] = [dressed.storeys.plan.rooms.find(({ id }) => id === one.room)!, (one.floor - 1) * 2];
+    expect(room.cells).toContain(dressed.storeys.cellAt(line!.x + line!.dx * (line!.reach - 0.05), -(line!.z + line!.dz * (line!.reach - 0.05))));
+    const drawn = lineOfSun(line!, floor);
+    drawn.computeBoundingBox();
+    expect(drawn.boundingBox!.min.y).toBeGreaterThanOrEqual(floor - 1e-4);
+    expect(drawn.boundingBox!.max.y).toBeCloseTo(line!.high, 5);
+    const places = drawn.getAttribute('position');
+    const furthest = Math.max(...Array.from({ length: places.count }, (_, k) => (places.getX(k) - line!.x) * line!.dx + (places.getZ(k) - line!.z) * line!.dz));
+    expect(furthest).toBeGreaterThan(line!.reach * 0.98);
+    expect(furthest).toBeLessThanOrEqual(line!.reach + 1e-4);
+    expect([line!.low, line!.high < one.top]).toEqual([one.foot, true]);
+  }
+  expect(lines(0).every(({ line }) => !line)).toBe(true);
 });
 
 it('the moonstone earrings are what lies by the bedside in Belfry Crag, in every heist that is sent there', () => {

@@ -101,8 +101,35 @@ await page.evaluate(() => (window as any).castleChecks.placePlayer(...(window as
 await page.waitForTimeout(150);
 await picture('curtain');
 await page.waitForFunction(() => (window as any).told.some((words: string) => words.startsWith('Mind the curtains')) && (window as any).told.includes('He stirs. We go softly.'), null, { timeout: 20_000 });
-await page.keyboard.press('KeyC');
 console.log('ok  a curtain brushed past swings, and the day that comes in has him stir');
+
+const crouches = async (wanted: boolean) => { if (await page.evaluate(() => (window as any).castleChecks.fox().crouching) !== wanted) await page.keyboard.press('KeyC'); };
+// The line of sun between two of them, crept through to and fro where nobody is near a curtain: he feels it flicker.
+await page.waitForTimeout(12_000);
+await page.evaluate(() => {
+  const { castle, placePlayer, sleepers } = (window as any).castleChecks;
+  const { level } = castle();
+  (window as any).told = [];
+  for (const { curtains = [] } of sleepers()) for (const { sun, floor } of curtains) if (sun) for (const far of [1.2, 1.5, 0.9, 1.8, 2.2]) for (const aside of [0.3, -0.3]) {
+    const [x, z] = [sun.x + sun.dx * far - sun.dz * aside, sun.z + sun.dz * far + sun.dx * aside];
+    if (sun.high - sun.falls * far < floor + 0.3 || level.nearest(x, z, floor + 0.1, floor + 0.8, 0.2) || level.nearest(x + sun.dz * aside * 2, z - sun.dx * aside * 2, floor + 0.1, floor + 0.8, 0.2)) continue;
+    // Facing across it.
+    const [ax, az] = [sun.dz * Math.sign(aside), -sun.dx * Math.sign(aside)];
+    return placePlayer(x, floor + 0.02, z, Math.atan2(-ax, -az));
+  }
+  throw new Error('no line of sun to go through');
+});
+await page.waitForTimeout(1500);
+await picture('sun');
+await crouches(true);
+for (const key of ['KeyW', 'KeyS', 'KeyW', 'KeyS']) {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(1300);
+  await page.keyboard.up(key);
+}
+await page.waitForFunction(() => (window as any).told.includes('Not through the line of sun. This one feels it flicker.') && (window as any).told.includes('He stirs. We go softly.'), null, { timeout: 20_000 });
+await crouches(false);
+console.log('ok  the line of sun, gone through again and again, has him stir');
 // Asleep again, and back beside one.
 await page.waitForTimeout(12_000);
 await byOne();

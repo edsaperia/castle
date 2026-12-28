@@ -9,8 +9,9 @@ Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense 
 - **Curtains** (`src/props/curtains.ts`): red velvet over every window of those rooms, 5 cm apart in the middle, for a line of daylight. They are props, so they are lit where they hang; nobody bumps into them. `isCurtained` on a window lets 5% of its light into the room (`ASLEEP.letsIn`), and a shaft of sun only as wide as the line.
 - **Nothing burns there** (`createSnuffed`): no candle and no torch, not even once the castle's lights are all lit again, and a fire is banked to 30%.
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
-- **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow.
+- **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow. Where the castle's own walls stand in the sun's way outside, the line is there all the same, as every window's shaft is.
 - **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for the moonstone earrings on its vanity (`loot.ts`). In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room.
+- **What is said** (`BY_DAY`, `src/narrator/crew.ts`): by day nobody of the crew speaks of the night.
 - Without a heist, the plan, the furniture and the windows are the same as in a castle where nobody sleeps.
 
 ## Waking them
@@ -23,8 +24,10 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 | `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
-A run is heard from 9 m and a walk from 3.5 m; creeping never. A crash near by counts too (`heist-noise`). They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. 
+A run is heard from 9 m and a walk from 3.5 m; creeping never, and nobody through a wall: whoever is told *He stirs* is to be able to see who. A crash near by counts too (`heist-noise`), through walls as well. They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. 
 **Daylight wakes them too** (`stirCurtains`, `lightSleeper.ts`): whoever moves within 75 cm of a drawn curtain, creeping or not, brushes it; it swings for 1.6 s, the day blazes in, and that rouses them. One touch has them stir, and more of them wake. It is told once: *Mind the curtains. It is the day that wakes this one.*
+
+**The line of sun wakes them** (`SUNBEAM`, `isInSun`, `sunBetween`): whoever goes through the line that falls in between the curtains, creeping or not, makes it flicker. Through it once is nothing, and is told once: *Not through the line of sun. This one feels it flicker.* Twice has them stir, and standing in it wakes them. It is drawn as it counts (`lineOfSun`): lit air down from the curtains and a stripe on the floor, as far as the room's wall, flickering while somebody is in it. It is over one's head by the window, in one's way further in, and in the floor beyond. The sun is on one side of the castle only, so in Belfry Crag's afternoon about every other castle has a room with one.
 
 Their snoring is heard from as far as the gaoler's. `asleepIn(dressed)` in `src/guards/live.ts` is who they are, for whoever wants to listen to them or wake them.
 

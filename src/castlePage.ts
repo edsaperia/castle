@@ -480,10 +480,15 @@ addEventListener('heist-says', (event) => {
 });
 // In the air, what the first of them is to do, where there is a wall for it.
 addEventListener('castle opening', (event) => { if ((event as CustomEvent<string>).detail === 'air' && typeof heistPlay.openingClimb === 'object') scenes.tell(OPENING_GOAL.words, OPENING_GOAL.who, 4.5); });
+/** Whether it is day outside, dawn and dusk not counted. */
+const isDayNow = () => {
+  const { hour, season } = skyOver(seedNow, asked.sky);
+  return ['morning', 'noon', 'afternoon'].includes(timeOfDayAt(hour, season));
+};
 // A guard has one of the crew (src/heist/capture.ts).
 addEventListener('heist-capture', (event) => {
   const { who, phase } = (event as CustomEvent<{ who: CrewName; phase: string } | undefined>).detail ?? {};
-  if (who && phase === 'led off') narrator.own(who, 'caught');
+  if (who && phase === 'led off') narrator.own(who, 'caught', isDayNow());
   if (who && phase === 'freed on the way') narrator.own(who, 'rescued');
 });
 // At the table nothing of the castle is heard.
@@ -881,7 +886,7 @@ function sayTheirOwn() {
     const who = fox.animal.name as CrewName;
     // Not as they come out of a cell: "In I go" is of a way in.
     if (heistPlay.capture?.who === who) greeted.add(who);
-    if (!greeted.has(who) && narrator.own(who, 'first')) greeted.add(who);
+    if (!greeted.has(who) && narrator.own(who, 'first', isDayNow())) greeted.add(who);
   }
 }
 addEventListener('castle opening', ({ detail }: CustomEventInit<string>) => { if (detail === 'table' || detail === 'home') greeted.clear(); });
@@ -1182,9 +1187,11 @@ Object.assign(window, {
     guards: guardsPlay,
     /** Has the gaoler do as a check says, by whatever has a guard's body. */
     playGaoler: (one: Gaoler | undefined) => { if (castle) setGaolerInPlay(castle.dressed, one); },
-    /** The castle's machines as they go, for a check to stop one. */
     /** The geese out on the lake, for a check to call home. */
     geese: () => castle && geeseInPlay(castle.dressed),
+    /** Whoever else is asleep there, and their curtains. */
+    sleepers: () => (castle ? asleepIn(castle.dressed) : []),
+    /** The castle's machines as they go, for a check to stop one. */
     machines: () => (castle ? machinesInPlay(castle.dressed) : []),
     clatter,
     heist: heistPlay,

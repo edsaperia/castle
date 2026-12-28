@@ -3,9 +3,9 @@
 // wakes and looks about, and if he sees anybody he has them up, which costs time. Then he takes it for a dream. How a
 // gaoler sleeps and wakes is src/guards/gaoler.ts. Plain data.
 import type { Gaoler } from '../guards/gaoler';
-import type { DrawnCurtain } from '../guards/live';
+import type { DrawnCurtain, SunLine } from '../guards/live';
 import type { Player } from '../player/movement';
-import { WALK_SPEED } from '../player/measures';
+import { BODY_HEIGHT, WALK_SPEED } from '../player/measures';
 import { metres } from '../scale';
 
 export const SLEEPER = {
@@ -39,18 +39,41 @@ export function brushes({ from, to, floor }: Pick<DrawnCurtain, 'from' | 'to' | 
   return Math.hypot(from.x + dx * t - x, from.z + dz * t - z) < CURTAIN.near;
 }
 
-/** A moment of a room's curtains: those brushed past begin to swing, and how much the day that they let in wakes who sleeps there. */
-export function stirCurtains(curtains: readonly DrawnCurtain[], player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz'>, seconds: number): { light: number; isBrushed: boolean } {
-  let [light, isBrushed] = [0, false];
+/** The line of sun between two curtains (docs/ASLEEP.md): whoever goes through it, creeping or not, makes it flicker, and the sleeper feels that. */
+export const SUNBEAM = {
+  /** So near its middle one is in it. */
+  near: metres(0.3),
+  /** Each time one steps into it, and for each second in it. Through it once is nothing; to and fro, or standing there, has them stir. */
+  steps: 0.4,
+  stands: 0.3,
+} as const;
+
+/** Whether a player stands in a line of sun: it falls as it goes, and is over their head by the window and in the floor further in. */
+export function isInSun({ x, z, dx, dz, falls, low, high, reach }: SunLine, floor: number, player: Pick<Player, 'x' | 'y' | 'z'>): boolean {
+  if (Math.abs(player.y - floor) > metres(1.5)) return false;
+  const [ax, az] = [player.x - x, player.z - z];
+  const along = ax * dx + az * dz;
+  return along > 0 && along < reach && Math.abs(ax * dz - az * dx) < SUNBEAM.near && high - falls * along > player.y && low - falls * along < player.y + BODY_HEIGHT;
+}
+
+/** A moment of a room's curtains: those brushed past begin to swing, and how much that day, and the flicker of the line of sun wakes who sleeps there. */
+export function stirCurtains(curtains: readonly DrawnCurtain[], player: Pick<Player, 'x' | 'y' | 'z' | 'vx' | 'vz'>, seconds: number): { light: number; isBrushed: boolean; isLit: boolean } {
+  let [light, isBrushed, isLit] = [0, false, false];
   for (const one of curtains) {
     one.swings = Math.max(0, one.swings - seconds);
     if (brushes(one, player)) {
       isBrushed ||= one.swings === 0;
       one.swings = CURTAIN.swings;
     }
-    if (one.swings > 0) light = CURTAIN.light * seconds;
+    if (one.swings > 0) light = Math.max(light, CURTAIN.light * seconds);
+    const isIn = one.sun !== undefined && isInSun(one.sun, one.floor, player);
+    if (isIn) {
+      light += SUNBEAM.stands * seconds + (one.isIn ? 0 : SUNBEAM.steps);
+      isLit ||= !one.isIn;
+    }
+    one.isIn = isIn;
   }
-  return { light, isBrushed };
+  return { light, isBrushed, isLit };
 }
 
 export type SleeperTells = 'stirs' | 'wakes' | 'sees';
@@ -78,7 +101,8 @@ export function createLightSleeper(): LightSleeper {
       const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
       const far = Math.hypot(player.x - x, player.z - z);
       const loud = isOnHisFloor ? footsteps(player, far) * seconds : 0;
-      if (loud > 0) gaoler.hears(loud);
+      // Not through a wall, for whoever is told that he stirs is to see who it is.
+      if (loud > 0 && isClear()) gaoler.hears(loud);
       const { state } = gaoler;
       const [before] = [was];
       was = state;
@@ -102,6 +126,7 @@ export type SleeperSays = Readonly<Record<SleeperTells | 'near', string>>;
 export const SLEEPER_SAYS = {
   near: 'This one sleeps lightly. So nobody runs.',
   curtain: 'Mind the curtains. It is the day that wakes this one.',
+  sun: 'Not through the line of sun. This one feels it flicker.',
   stirs: 'He stirs. We go softly.',
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',

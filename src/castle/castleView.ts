@@ -409,7 +409,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       camera.position.set(0, 500, 0);
       camera.rotation.set(Math.PI / 2, 0, 0);
       renderer.render(scene, camera);
-      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed));
+      mapSunThroughGlass(sheet, stone.meshes.filter(({ name }) => name === 'Stained glass from outside'), curtainsInTheSun(dressed, seen.direct.direction));
       stoodAt = '';
       changed = true;
     },

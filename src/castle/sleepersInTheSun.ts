@@ -2,21 +2,75 @@
 // for the sun to fall in by.
 import * as THREE from 'three';
 import { frameOf } from './halfWall';
-import { HALF_WALL } from './measures';
-import type { DressedCastle } from './dressCastle';
+import { FLOOR, HALF_WALL } from './measures';
+import type { CastleWindow, DressedCastle } from './dressCastle';
+import type { SunLine } from '../guards/live';
+import { dot, rightOf, shaftThrough, type DirectLight } from '../lighting/shaft';
 import { metres } from '../scale';
+import { betweenCurtains, paneOf, slantIn } from './shafts';
 
 /** Wider than the cloths hang apart, for the sun's map of the whole castle has no finer lines. */
 export const SUN_LINE = metres(0.12);
 
-export function curtainsInTheSun({ windows, storeys }: Pick<DressedCastle, 'windows' | 'storeys'>): THREE.BufferGeometry[] {
-  return windows.filter(({ isCurtained }) => isCurtained).flatMap(({ cell, side: i, width, foot, top }) => {
+/** How bright the line of sun is drawn: the air in it, and what it falls on. */
+const LIT = { air: 0.075, stripe: 0.8 } as const;
+
+/** `direction`: towards the sun. It slants through the wall to the line at the inner face, so the line out here is as far aside. */
+export function curtainsInTheSun({ windows, storeys }: Pick<DressedCastle, 'windows' | 'storeys'>, direction: DirectLight['direction']): THREE.BufferGeometry[] {
+  return windows.filter(({ isCurtained }) => isCurtained).flatMap((window) => {
+    const { cell, side: i, width, foot, top } = window;
     const side = storeys.cells.get(cell)!.sides[i];
     const { at, length } = frameOf(side.from, side.to, 0);
+    const pane = paneOf(window, storeys);
+    const out = HALF_WALL + 0.03;
     // Outside the wall's face, to be before the glass wherever the sun is.
-    const corner = (along: number, z: number) => { const [x, y] = at(length / 2 + along, -HALF_WALL - 0.03, 0); return [x, z, -y]; };
-    const [near, far, low, high] = [SUN_LINE / 2, width / 2 + 0.12, foot - 0.12, top + 0.12];
-    return [[near, far], [-far, -near]].map(([a, b]) => new THREE.BufferGeometry()
+    const corner = (along: number, z: number) => { const [x, y] = at(length / 2 + along, -out, 0); return [x, z, -y]; };
+    const aside = -(slantIn(pane, direction, HALF_WALL + out)?.aside ?? 0);
+    // Which way along the side is to the right from the room.
+    const [ax, ay] = [side.to[0] - side.from[0], side.to[1] - side.from[1]];
+    const line = Math.sign(dot(rightOf(pane), { x: ax, y: ay, z: 0 })) * aside;
+    const [low, high] = [foot - 0.12, top + 0.12];
+    // No line at all where it would be beyond the window.
+    const [from, to, gap] = [-width / 2 - 0.12, width / 2 + 0.12, Math.abs(line) < width / 2 ? SUN_LINE / 2 : 0];
+    const middle = gap ? line : 0;
+    return [[from, middle - gap], [middle + gap, to]].map(([a, b]) => new THREE.BufferGeometry()
       .setAttribute('position', new THREE.Float32BufferAttribute([...corner(a, low), ...corner(b, low), ...corner(b, high), ...corner(a, high)], 3)).setIndex([0, 1, 2, 0, 2, 3]));
   });
+}
+
+/** The line of sun that a drawn window lets into its room, where its shaft is drawn (`shafts.ts`): none by the moon's light, or if the sun is not on that side. */
+export function sunBetween(window: CastleWindow, storeys: DressedCastle['storeys'], light: DirectLight & { source: string }): SunLine | undefined {
+  const pane = light.source === 'sun' ? betweenCurtains(window, storeys, light) : undefined;
+  const shaft = pane && shaftThrough(pane, light);
+  if (!pane || !shaft) return undefined;
+  const { travel: { x, y, z } } = shaft;
+  const level = Math.hypot(x, y);
+  const [dx, dy, falls] = [x / level, y / level, -z / level];
+  const room = storeys.plan.rooms.find(({ id }) => id === window.room)!;
+  const cells = new Set(room.cells);
+  const [low, high] = [pane.foot.z, pane.foot.z + pane.height];
+  const most = (high - ((room.floor - 1) * FLOOR - storeys.dropOf(room))) / falls;
+  let reach = 0.1;
+  while (reach < most && cells.has(storeys.cellAt(pane.foot.x + dx * (reach + HALF_WALL), pane.foot.y + dy * (reach + HALF_WALL)) ?? '')) reach += 0.05;
+  return { x: pane.foot.x, z: -pane.foot.y, dx, dz: -dy, falls, low, high, reach: Math.min(reach, most) };
+}
+
+/** That line as it is drawn: a sheet of lit air from the curtains down, and the stripe that it makes on the floor and up the wall. White, and dimmer further off. */
+export function lineOfSun({ x, z, dx, dz, falls, low, high, reach }: SunLine, floor: number): THREE.BufferGeometry {
+  const [places, shades]: [number[], number[]] = [[], []];
+  type Spot = readonly [along: number, y: number, aside: number];
+  const face = (corners: readonly Spot[], share: number) => {
+    for (let k = 2; k < corners.length; k++) for (const [along, y, aside] of [corners[0], corners[k - 1], corners[k]]) {
+      places.push(x + dx * along - dz * aside, y, z + dz * along + dx * aside);
+      const shade = share * (1 - 0.45 * (along / reach));
+      shades.push(shade, shade * 0.93, shade * 0.77);
+    }
+  };
+  const [first, last] = [low, high].map((from) => Math.min(reach, (from - floor) / falls));
+  const [half, over] = [SUN_LINE / 2, floor + 0.025];
+  face([[0, low, 0], [first, low - falls * first, 0], ...(first < reach && last >= reach ? [[reach, floor, 0] as const] : []), [last, high - falls * last, 0], [0, high, 0]], LIT.air);
+  if (last > first) face([[first, over, -half], [last, over, -half], [last, over, half], [first, over, half]], LIT.stripe);
+  const [foot, head] = [Math.max(floor, low - falls * reach), high - falls * reach];
+  if (head > foot + 0.01) face([[reach - 0.02, foot, -half], [reach - 0.02, head, -half], [reach - 0.02, head, half], [reach - 0.02, foot, half]], LIT.stripe);
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3)).setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
 }
