@@ -6,37 +6,40 @@ import type { Player } from '../player/movement';
 import { bowSeat } from '../minigames/bowSeat';
 import { ease } from '../minigames/crane';
 import { judge, type Happening } from '../minigames/frame';
-import type { Body, Playing, Seen, Spot } from '../minigames/minigame';
+import type { Body, Friend, Playing, Seen, Spot } from '../minigames/minigame';
 import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
+import type { CrewName } from './ask';
+import { NAMES } from './crewNames';
 import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
 import type { DoorInPlay } from './live';
-import type { CrewName } from './ask';
 
 /** Seconds: up to it, through it, and back out of the big door's way. */
-const TAKES = { up: 0.45, through: 1.15, back: 0.7 } as const;
+const TAKES = { up: 0.8, through: 1.4, back: 0.7 } as const;
 /** The bar goes up in so many seconds of heaving, and sinks again so much slower. */
 const [HEAVES, SINKS] = [0.9, 2.2];
 /** As the bar is drawn, it is off at this share of the door's opening. */
 const OFF = 1 / 3;
 /** Where she stands: before it, at the bar, and clear of the big door's swing. */
-const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2) } as const;
+const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2), waits: metres(1.25), aside: metres(0.75) } as const;
 
 /** `?heist&try=mousedoor` begins just before one. */
 export const MOUSE_DOOR_TRY = 'mousedoor';
 
-export const MOUSE_DOOR_WORDS = { task: 'In by the mouse door, and lift the bar.', heave: 'Hold to lift the bar.', off: 'That’s the bar. In you come.' } as const;
-/** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
-export const BAR_WORDS = { task: 'Lift the bar off the door.', heave: MOUSE_DOOR_WORDS.heave, off: 'That’s the bar.' } as const;
+/** Whom it is for is in every line: fresh players lifted the bar and did not know who came in by it. */
+export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door, to let ${friend} in.`, heave: `Hold to lift the bar for ${friend}.`, off: `That’s the bar. In you come, ${friend}.` });
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
-/** Whoever is played, come up to a barred door on its barred side: up to the bar, and it is lifted for as long as the button is held. */
-export const liftingBar = (one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, who: CrewName): Playing => throughMouseDoor(one, level, from, who);
+/** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
+export const barWords = (friend: string) => ({ ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} in.` });
 
-/** Mouse through her own door; or, given someone else, only the bar lifted, from its own side. */
-export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, who?: CrewName): Playing {
+/** Whoever is played, come up to a barred door on its barred side: up to the bar, and it is lifted for as long as the button is held. */
+export const liftingBar = (one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName, who: CrewName): Playing => throughMouseDoor(one, level, from, friend, who);
+
+/** Mouse through her own door; or, given someone else who lifts it, only the bar, from its own side. */
+export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName, who?: CrewName): Playing {
   const isThrough = who === undefined;
-  const words = isThrough ? MOUSE_DOOR_WORDS : BAR_WORDS;
+  const words = (isThrough ? mouseDoorWords : barWords)(NAMES[friend]);
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
   /** So far through her own door from the middle of the wall, in the drawing's coordinates; for the bar alone, the middle. */
@@ -45,6 +48,9 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
   /** How far aside of the way it is seen from: hinged on the one side, from the other. */
   const [{ run, leaves: count }] = hungAt(one.door);
   const away = metres(1.5) * (count === 1 && run[0] * oy - run[1] * ox < 0 ? -1 : 1);
+  // Whoever it is for waits outside, before the big door, and off her way to her own.
+  const wait = on(-STANDS.waits);
+  const friends: readonly Friend[] = [{ who: friend, at: { ...wait, x: wait.x - oy * STANDS.aside * Math.sign(away), z: wait.z - ox * STANDS.aside * Math.sign(away) }, doing: { feels: 'alert' } }];
   const ends = on(STANDS.clear, inward + Math.PI);
   const happenings: Happening<Kind>[] = [];
   let [time, since, lifted, told] = [0, 0, 0, 0];
@@ -126,6 +132,7 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
     get verdict() { return result && words.off; },
     ends,
     others: [],
+    friends,
     heard(): HeardAt[] {
       const heard: HeardAt[] = [];
       for (const { number, kind } of happenings) {

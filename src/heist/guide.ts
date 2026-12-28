@@ -25,6 +25,8 @@ export interface Guide {
   names: ReadonlyMap<string, NamedRoom>;
   /** What can be seen in each room, to tell a way out by (places.ts). */
   marks?: ReadonlyMap<string, readonly Mark[]>;
+  /** The rooms with a mousehole that leads nowhere for the heist: Mouse is sent to no door of her own from there. */
+  holes?: ReadonlySet<string>;
   /** The way on from a place to where the beat ends, for one that has to go by somewhere: else the shortest (goingOn.ts). */
   onward?: (from: number) => PlanRoute | undefined;
 }
@@ -662,3 +664,9 @@ export function linesAlong(guide: Guide, route: PlanRoute, act: string): { room:
     return { room: segments[i + 1].room, words, isOne };
   });
 }
+
+/**
+ * Tells the page's sounds (#103) of a moment worth one: `heist-cue` on the window, its detail the cue: 'right' for a step
+ * done, 'wrong' for a wrong turn, 'arrived' for a beat's place reached.
+ */
+export const cue = (kind: Cue) => globalThis.dispatchEvent?.(new CustomEvent('heist-cue', { detail: kind }));

@@ -32,7 +32,7 @@ describe.each([13, 18, 53])('a castle whose wall follows its land, of seed %i', 
   });
 });
 
-describe.each([10, 16])('Foxhall’s seed %i, whose window is behind a bridge’s piers', (seed) => {
+describe.each([1, 40])('Foxhall’s seed %i, whose window is behind a bridge’s piers', (seed) => {
   const recipe = settle(castleNamed('foxhall')!.recipe, seed);
   let [first, plan, again] = [] as unknown as [FloorPlan, FloorPlan, readonly FloorPlan[]];
   beforeAll(() => { first = createFloorPlan(heistRecipe(recipe, seed), seed); });

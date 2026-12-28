@@ -118,6 +118,11 @@ body.heist-ended #heist-plan {
   touch-action: manipulation;
 }
 
+/* Three strangers pressed one that looked ready and was not. */
+#heist-plan .offer-answer:disabled {
+  filter: brightness(0.6) saturate(0.6);
+}
+
 #heist-plan .offer-answer span {
   display: block;
 }
