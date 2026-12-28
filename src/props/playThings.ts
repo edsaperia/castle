@@ -188,6 +188,13 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         about(jewel(0, ring * 0.62 + 0.006, 0.007, RUBY, 0.018)),
       ]);
     }
+    case 'Gold candlestick':
+      // Taller than an iron one, on a broad foot, with a knop half way up and rubies round it; a white candle.
+      return joined([
+        lathe([[0, 0], [0.07, 0], [0.066, 0.012], [0.03, 0.03], [0.016, 0.06], [0.014, 0.14], [0.03, 0.155], [0.032, 0.17], [0.016, 0.185], [0.013, 0.29], [0.04, 0.3], [0.036, 0.315], [0, 0.315]], GOLD),
+        ...jewels(0.031, 0.162, 4, RUBY),
+        tinted(post(metres(0.017), metres(0.05), 0, metres(0.31), 0), IVORY),
+      ]);
     case 'Chess pawn':
       return joined([
         lathe([[0, 0], [0.018, 0], [0.016, 0.008], [0.007, 0.018], [0.006, 0.032], [0, 0.032]], IVORY),
