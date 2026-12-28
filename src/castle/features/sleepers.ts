@@ -4,19 +4,23 @@ import { createGaoler, HOW_ASLEEP, loudnessOf, type Noise } from '../../guards/g
 import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
-import { houseOf } from '../../houses';
+import { houseOf, type HouseName } from '../../houses';
 import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { hangingBar } from '../../props/hangingBar';
+import { prizeVaultOf } from '../../floorplan/strongroom';
+import { byHook, COUSINS_TABLE, crownHookIn, type CrownHook } from '../crownHook';
 import { leavesOf } from '../doors';
 import { feature } from '../feature';
 import { frameOf } from '../halfWall';
 import { FLOOR, HALF_WALL } from '../measures';
+import { OUT } from '../../minigames/paw/measures';
 import { metres, METRES_PER_UNIT } from '../../scale';
 import { createSittingGoose } from '../sittingGoose';
+import { airSeenFrom, lineOfSun, sunBetween } from '../sleepersInTheSun';
 import { stayedBehind } from '../stayedBehind';
 import { POT } from '../../potsFitting';
-import { curtainsOver, potBy, sleepersIn, type Sleepers } from '../sleepers';
+import { curtainsOver, potBy, sleepersIn, SLEEPS, type Sleepers } from '../sleepers';
 
 declare module '../feature' {
   interface Made { sleepers: Sleepers }
@@ -24,6 +28,9 @@ declare module '../feature' {
 
 /** How lit they are, by what comes in between the curtains. */
 const DIM = 0.3;
+/** By the candle on a table, as the gaoler is. */
+const BY_CANDLE = 0.75;
+const SUPPER_CANDLE = { strength: 0.8, reach: 3 } as const;
 
 /** The day between two curtains that swing, one across and one high: as bright as it is in the middle, and fading over the cloths and to its ends. */
 function dayBetween(colour: number): THREE.BufferGeometry {
@@ -38,23 +45,39 @@ function dayBetween(colour: number): THREE.BufferGeometry {
   return plane;
 }
 
+/** The cousin at his supper table, with his face to the wall and his back to the crown. */
+function cousinAt(hook: CrownHook): Sleepers {
+  const { room, at: [x, y], out: [ox, oy], base } = hook;
+  const { wide, deep, high } = COUSINS_TABLE;
+  const [sx, sy] = byHook(hook, OUT.guard);
+  return {
+    models: [{ kind: 'Gaoler table', width: wide, length: high, version: 0, furniture: { design: 'With supper', timber: 'oak', depth: deep } }],
+    // He is in the way too, and his chair.
+    pieces: [{ model: 0, room, at: [x, y, base], facing: Math.atan2(oy, ox), block: { width: wide, from: 0, to: OUT.hook, height: high } }],
+    // His face is to the wall: a guard's model looks the other way from its `facing`.
+    asleep: [{ room, at: [sx, sy, base], facing: Math.atan2(oy, ox), how: 'seated', isGuest: true }],
+  };
+}
+
 export const sleepers = feature({
   name: 'sleepers',
 
   make({ storeys, plan, windows, chance, made: { furnishings, lamps, doors } }) {
+    // One of the family in their own vault, with the crown behind him (crownHook.ts).
+    const hook = crownHookIn(storeys);
+    if (hook && prizeVaultOf(plan)) return cousinAt(hook);
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
-    // By day the bats, so far: the others have no pose for a bed's curtains yet. Till spring they are on their beds.
-    const isInBed = plan.recipe.asleep === 'until spring';
-    if (!isInBed && (plan.recipe.asleep !== 'by day' || plan.recipe.house !== 'dangle')) return { models: [], pieces: [], asleep: [] };
+    const how = plan.recipe.household === 'asleep until spring' ? 'inBed' : plan.recipe.household === 'asleep by day' ? SLEEPS[plan.recipe.house as HouseName] : undefined;
+    if (!how) return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
     const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
-    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside, isInBed });
+    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside, how });
     const rooms = new Set(asleep.map(({ room }) => room));
     const drawn = windows.filter(({ room }) => rooms.has(room));
     for (const window of drawn) window.isCurtained = true;
     const curtains = curtainsOver(drawn, storeys);
-    if (!isInBed) return { ...curtains, asleep };
+    if (how !== 'inBed') return { ...curtains, asleep };
     // And what each of them had last, by the bed.
     const pot = curtains.models.length;
     return {
@@ -64,6 +87,8 @@ export const sleepers = feature({
     };
   },
   props: (own) => own,
+  // The candle on a guest's supper table, which is all the light by the crown.
+  lights: ({ asleep }) => asleep.flatMap(({ room, at: [x, y, z], isGuest }) => (isGuest ? [{ room, light: [x, y, z + metres(1.15)] as const, ...SUPPER_CANDLE }] : [])),
 
   view: () => ({ castle: { dressed }, sky }) => {
     const house = houseOf(dressed.plan.seed);
@@ -73,9 +98,9 @@ export const sleepers = feature({
     const object = new THREE.Group();
     object.name = 'Asleep';
     const [blaze, dayMaterial] = [dayBetween(sky.direct.source === 'sun' ? 0xffedc4 : 0x5f7394), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })];
-    const all = asleep.map(({ room, at: [x, y, z], facing, how }) => {
+    const all = asleep.map(({ room, at: [x, y, z], facing, how, isGuest = false }) => {
       const at = { x, y: z, z: -y, yaw: facing + Math.PI / 2 };
-      const own = createGaoler({ at, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] });
+      const own = createGaoler({ at, soundness: isGuest ? 1 : SLEEPER.soundness, how: HOW_ASLEEP[how], isUnarmed: isGuest });
       let bar: THREE.Mesh | undefined;
       if (how === 'hanging') {
         bar = hangingBar(FLOOR * METRES_PER_UNIT);
@@ -85,8 +110,12 @@ export const sleepers = feature({
         object.add(bar);
       }
       // Each of the room's curtains, and the day behind it, which is seen as it swings.
-      const isWokenByDay = dressed.plan.recipe.asleep === 'by day';
-      const curtains = !isWokenByDay ? [] : dressed.windows.filter((window) => window.isCurtained && window.room === room).map(({ cell, side: i, width, foot, top }) => {
+      const isWokenByDay = dressed.plan.recipe.household === 'asleep by day';
+      // Whoever is in bed is higher than that.
+      const theirs = dressed.storeys.plan.rooms.find(({ id }) => id === room)!;
+      const floor = (theirs.floor - 1) * FLOOR - dressed.storeys.dropOf(theirs);
+      const curtains = !isWokenByDay ? [] : dressed.windows.filter((window) => window.isCurtained && window.room === room).map((window) => {
+        const { cell, side: i, width, foot, top } = window;
         const side = dressed.storeys.cells.get(cell)!.sides[i];
         const { at: on, length } = frameOf(side.from, side.to, 0);
         const spot = (along: number, out: number) => { const [px, py] = on(length / 2 + along, HALF_WALL + out, 0); return { x: px, z: -py }; };
@@ -97,9 +126,22 @@ export const sleepers = feature({
         glare.scale.set(0, top - foot, 1);
         glare.visible = false;
         object.add(glare);
-        return { from, to, floor: z, swings: 0, glare, width };
+        const sun = sunBetween(window, dressed.storeys, sky.direct);
+        const line = sun && new THREE.Group();
+        const flickers = { now: 1 };
+        if (line) {
+          const { air, stripe } = lineOfSun(sun, floor);
+          for (const [shape, isAir] of [[air, true], [stripe, false]] as const) {
+            const one = new THREE.Mesh(shape, dayMaterial.clone());
+            one.renderOrder = 1;
+            one.onBeforeRender = (_, __, camera) => { one.material.opacity = flickers.now * (isAir ? airSeenFrom(sun, camera.position) : 1); };
+            line.add(one);
+          }
+          object.add(line);
+        }
+        return { from, to, floor, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.asleep === 'until spring' && { says: BEAR_SAYS }) };
+      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -114,7 +156,10 @@ export const sleepers = feature({
       object,
       showFor: ({ rooms }) => {
         seen = rooms;
-        for (const { room, bar } of all) if (bar) bar.visible = rooms.has(room);
+        for (const { room, bar, curtains } of all) {
+          if (bar) bar.visible = rooms.has(room);
+          for (const { line } of curtains) if (line) line.visible = rooms.has(room);
+        }
       },
       move(time) {
         const seconds = Math.min(0.1, Math.max(0, time - last));
@@ -129,7 +174,9 @@ export const sleepers = feature({
           if (!one.guard && source.model) object.add((one.guard = createHouseGuard(source.model, i)).object);
           one.own.tick(seconds);
           let day = 0;
-          for (const { glare, swings, width } of one.curtains) {
+          for (const { glare, swings, width, flickers, isIn } of one.curtains) {
+            // It flickers as somebody goes through it.
+            flickers.now = isIn ? 0.5 + 0.3 * Math.sin(time * 23) : 1;
             // Open in a moment, and slowly to again, with a swing in it.
             const share = Math.min(1, (CURTAIN.swings - swings) * 6 + 0.3) * Math.min(1, swings / 0.9) * (0.8 + 0.2 * Math.cos(swings * 9));
             glare.visible = swings > 0 && seen.has(one.room);
@@ -142,13 +189,16 @@ export const sleepers = feature({
             }
             day = Math.max(day, swings > 0 ? share : 0);
           }
-          one.guard?.show(one.own.body, seconds, DIM + 0.6 * day, seen.has(one.room));
+          one.guard?.show(one.own.body, seconds, one.how === 'seated' ? BY_CANDLE : DIM + 0.6 * day, seen.has(one.room));
         });
       },
       dispose() {
         globalThis.window?.removeEventListener('heist-noise', hears);
         setAsleep(dressed, undefined);
-        for (const { guard } of all) guard?.dispose();
+        for (const { guard, curtains } of all) {
+          guard?.dispose();
+          for (const { line } of curtains) line?.traverse((one) => { if (one instanceof THREE.Mesh) for (const own of [one.geometry, one.material]) own.dispose(); });
+        }
         goose?.dispose();
         for (const one of [blaze, dayMaterial]) one.dispose();
       },

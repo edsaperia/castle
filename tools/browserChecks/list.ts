@@ -31,6 +31,7 @@ export const CHECKS: readonly Check[] = [
   { run: 'landing - 10 bonked', minutes: 2.5 },
   { run: 'landing - 10 locked', minutes: 2.5 },
   { run: 'vault -', minutes: 3 },
+  { run: 'allFour -', minutes: 3 },
   // Its pictures go with the run's, if it fails.
   { run: 'houseGuards crumb <pictures>', minutes: 1.5 },
   { run: 'hudRoom - 1/6', minutes: 3.5 },

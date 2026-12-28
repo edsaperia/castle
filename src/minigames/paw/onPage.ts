@@ -1,6 +1,9 @@
 // The steady paw as the page plays it: the sleeper at his table, the fox behind him, and the hook close to.
 import type { OpenCastle } from '../../castle/createCastle';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
+import { asleepIn } from '../../guards/live';
+import { setCrownPlayed } from '../../castle/crownHook';
+import { playStage } from '../../play/stage';
 import type { GuardBody } from '../../guards/guards';
 import { houseOf } from '../../houses';
 import type { Minigame, Playing } from '../minigame';
@@ -27,6 +30,10 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
     const since = isCrown ? sinceFree(run) : undefined;
     return since !== undefined && since < STIRS ? since : run.stirring;
   };
+  // The cousin is the castle's own, and only told when to stir.
+  const cousin = isCrown ? asleepIn(dressed).find(({ room }) => room === table.room)?.own : undefined;
+  let stirred = 0;
+  if (isCrown) setCrownPlayed(dressed, true);
   const sleeper = (): GuardBody => ({
     ...placeAt(table, canSit ? OUT.guard : STANDS), yaw, state: 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0,
     hasLantern: false, isByCandle: true, isBareheaded: true, hasKeys: false,
@@ -34,7 +41,12 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
   });
   return {
     round: table.round,
-    tick: (seconds, asked) => run.tick(seconds, asked),
+    tick(seconds, asked) {
+      run.tick(seconds, asked);
+      const times = run.stirs + Number(run.isFree);
+      if (times > stirred) cousin?.stirs();
+      stirred = times;
+    },
     body: { ...feet, yaw, standing: true, vy: 0, doing: {} },
     camera: () => ({ ...eye, yaw, pitch: -0.1, distance: 0 }),
     get says() {
@@ -43,6 +55,8 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
     },
     intro: isCrown ? CROWN_INTRO : INTRO,
     isPointed: true,
+    // The top of the crown's wire is where the words would be.
+    ...(isCrown && { saysLow: true as const }),
     get button() { return run.isFree ? isCrown ? 'Softly' : 'Got them' : run.isHeld ? 'Let go' : 'Hold'; },
     get meter() { return 1 - run.roused; },
     meterName: 'Asleep',
@@ -55,12 +69,19 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
     ends: { ...feet, yaw },
     // For whoever has a locked door to come to (#94): off the hook, however many clinks it took.
     get leaves() { return run.result && run.isFree && !isCrown ? { room: table.room, crates: [], plates: [], fact: 'has keys' as const } : undefined; },
-    get others() { return [sleeper()]; },
+    get others() { return cousin ? [] : [sleeper()]; },
     // He sleeps on at his table, which is still there too.
-    get stays() { return [sleeper()]; },
+    get stays() { return cousin ? [] : [sleeper()]; },
     heard: createPawEars(run, placeAt(table, OUT.hook, 0, HOOK_UP)),
-    draw(stage, seconds) { (view ??= createPawView(stage, run, table, canSit)).draw(run, seconds); },
+    draw(stage, seconds) {
+      // Once it is over the castle has its hook again, and the crown is gone from it.
+      if (isCrown && run.result) {
+        setCrownPlayed(dressed, false);
+        if (playStage.prizeOnStand) playStage.prizeOnStand.visible = false;
+      }
+      (view ??= createPawView(stage, run, table, canSit && !isCrown)).draw(run, seconds); },
     dispose() {
+      if (isCrown) setCrownPlayed(dressed, false);
       view?.dispose();
       view = undefined;
     },

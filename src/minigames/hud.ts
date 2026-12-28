@@ -2,6 +2,7 @@
 // what the button does, and at the end how it went. Words only, in the heist's own box and manner.
 import type { MinigameResult, Round } from './frame';
 import type { Playing } from './minigame';
+import { onlyPlays } from './onlyPlays';
 import './minigames.css';
 
 export interface HudHandlers { again(): void; round(round: Round): void; another(): void; leave(): void; /** One of the minigame's own small buttons. */ act?(name: string): void }
@@ -169,16 +170,16 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
         aim.style.setProperty('--open', (1 - steady).toFixed(2));
         aim.style.setProperty('--ready', `${Math.round(ready * 360)}deg`);
       }
-      page.classList.toggle('minigame-walks', playing.button === '' || playing.walksToo === true);
+      page.classList.toggle('minigame-walks', playing.isSteered === true || playing.walksToo === true);
       page.classList.toggle('minigame-bare', playing.button === '');
-      page.classList.toggle('minigame-done', playing.isDone === true);
+      page.classList.toggle('minigame-plays', onlyPlays(playing));
       page.classList.toggle('minigame-ready', playing.isReady === true);
       page.classList.toggle('minigame-idle', playing.isIdle === true);
       page.classList.toggle('minigame-low', playing.saysLow === true);
       if (jump) put(jump, playing.button);
       const own = buttons ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
-      actions.hidden = own.length === 0 || playing.isDone === true;
+      actions.hidden = own.length === 0 || onlyPlays(playing);
       if (are !== actionsAre) {
         actionsAre = are;
         actions.replaceChildren(...own.map(({ name, label, isOff }) => {
@@ -229,7 +230,8 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready', 'minigame-idle', 'minigame-low');
+      // Every one that `show` has put there: one left behind would hide the stick from whoever walks on.
+      page.classList.remove(...[...page.classList].filter((name) => name === 'minigame' || name.startsWith('minigame-')));
       if (jump) put(jump, jumpWords);
     },
   };

@@ -184,6 +184,17 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 - **What is small on a table** is drawn only within 5 units, on at most two tables of a size.
 - Table candles have flames, but the room's own lamps give the light.
 
+## Spiral stairs
+
+A spiral stair is the castle's tightest room, and was the darkest (#213). Now there is something in sight from every step going up, on the wall before it or the next wall up the turn, and no two turns of a castle are alike, so that one knows which stair one is on (`test/spiralStairs.test.ts`).
+
+- **Windows** climb with the steps: on an outside wall, by chance on half of the turn's floors, each with its sill a little over the step before it. They have no glass, to see out of, and the light through them falls on the steps (`shafts.ts`).
+- **Openings** (`Peep` in `dressCastle.ts`) are slits into the room beside, too narrow for anybody, which the sightlines see through as the game does (`sightlinesOf` in `sight.ts`). A room seen through one always has a lamp: a torch on the wall across from it, or one hung over its middle where it has no wall to spare (`lamps.ts`).
+- **Niches** (`Niche`) are on the other inside walls, and what stands in each differs (`src/nicheFitting.ts`, made in `src/props/nicheThings.ts`): mostly a candle or an oil lamp, which light the steps before them, else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike, and the shield is in at most one of four.
+- Where a wall's feature would not fit under the floor above, it goes on the same wall a storey up, where the turn has climbed to it.
+- **The runner** up every turn is in the house's livery: a plain field in its first colour, a gold border down both edges, and its beast small and whole on every seventh tread, upright to whoever comes up (`src/props/stairRunner.ts`, `src/materials/stairRunner.ts`). It is laid by length and never stretched.
+- A room is lit by its first six lamps, so in a stair with many candles the last of them have flames but give no light.
+
 ## The kitchen's chimney
 
 A castle whose chimney smokes is a castle with somebody in it. Over the hearth of a castle's kitchen a tall stack of its white stone, with two pots, comes out of the roof (`src/castle/chimneys.ts`): its flue is taken to go up in the hearth's own wall. Where a bridge or a court is in the way it leans aside in its first storey, and goes up through the bay beside. It keeps clear of the spires and of the ropeway's windows. Each of the campaign's castles has one.

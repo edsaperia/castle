@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beastPath } from '../src/campaign/arms';
 import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles';
-import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
+import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot, farWords } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
 import { NEXT_STAR, setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
@@ -260,4 +260,13 @@ describe('the campaign’s addresses', () => {
     expect([mapFrom(), mapFrom(mousehold), mapFrom(mousehold, 2)]).toEqual(['map.html', 'map.html?from=mousehold&had=0', 'map.html?from=mousehold&had=2']);
     expect([castleNamed('mousehold'), castleNamed('nowhere'), castleNamed(null)]).toEqual([mousehold, undefined, undefined]);
   });
+});
+
+it('a castle that is not known yet can be pressed on the map, and says who is in it and which comes first', () => {
+  const [first, second] = CASTLES;
+  const map = drawMap({ record: { starsOf: () => 0, isOpen: (castle) => castle === first, furthest: first }, link: () => '#' });
+  for (const { id } of CASTLES.slice(1)) expect(map).toMatch(new RegExp(`data-far="${id}"[\\s\\S]*?class="press"`));
+  expect(map).not.toContain(`data-far="${first.id}"`);
+  expect(farWords(second, first)).toBe('Our bat is in there somewhere. Mousehold first.');
+  expect(farWords(CASTLES.at(-1)!, second)).toBe('Nobody we know has been that far. Belfry Crag first.');
 });

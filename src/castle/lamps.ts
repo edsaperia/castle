@@ -15,7 +15,7 @@ import type { Place } from './meshData';
 import { BACK_FACE, entrancesOf, outOfFrame, PORCH_BUTTRESS } from './entrances';
 import type { ClimbWindow } from './climbWindow';
 import type { CastleLedge } from './ledges';
-import type { CastleWindow } from './dressCastle';
+import type { CastleWindow, Peep } from './dressCastle';
 import { landingOf } from './stairs';
 import type { PlanCell, Side, Storeys } from './storeys';
 import type { WorkRooms } from './workRooms';
@@ -113,9 +113,11 @@ export interface LampOptions {
   /** The window that a heist's climber comes in by. */
   climbTo?: ClimbWindow;
   ledges?: readonly CastleLedge[];
+  /** The openings from the spiral stairs into the rooms beside them (#213): what is seen through one is never dark. */
+  peeps?: readonly Peep[];
 }
 
-export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo, ledges = [], plantWall }: LampOptions): Lamp[] {
+export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, workRooms, windows, climbTo, ledges = [], plantWall, peeps = [] }: LampOptions): Lamp[] {
   const { plan } = storeys;
 
   const isByGallery = (room: Room, cell: string) => plan.walkways.some(({ over, sides }) => over === room.id && sides.some((side) => side.cell === cell));
@@ -417,5 +419,36 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return drop === 0 || one.kind === 'Chandelier' ? one : { ...one, at: down(one.at), light: down(one.light) };
   };
 
-  return [...plan.rooms.flatMap((room) => withWaysLit(room, lampsOf(room).slice(0, MOST_LAMPS)).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
+  const lamps = [...plan.rooms.flatMap((room) => withWaysLit(room, lampsOf(room).slice(0, MOST_LAMPS)).map((one) => sunk(one, storeys.dropOf(room)))), ...outdoorLamps()];
+  // A room that a spiral stair's opening looks into, and that has no lamp, has a torch on the wall across from the opening,
+  // which is what is seen through it (#213).
+  for (const { floor, beyond: { room, cell: id, side: through } } of peeps) {
+    if (lamps.some((lamp) => lamp.room === room)) continue;
+    const cell = storeys.cells.get(id)!;
+    const facing = inwardOf(cell.sides[through]);
+    const [across] = plainWalls(floor, cell).filter((side) => side !== cell.sides[through]).sort((a, b) => dot(inwardOf(a), facing) - dot(inwardOf(b), facing));
+    // Else on a wall of the room's nearest other cell that has one, turned most towards the opening.
+    const [x, y] = cell.centre;
+    const near = (other: PlanCell) => Math.hypot(other.centre[0] - x, other.centre[1] - y);
+    const others = (plan.rooms.find(({ id: own }) => own === room)?.cells ?? []).map((other) => storeys.cells.get(other)!).filter((other) => other !== cell).sort((a, b) => near(a) - near(b));
+    const elsewhere = others.map((other) => plainWalls(floor, other).sort((a, b) => toward(b, cell.centre) - toward(a, cell.centre))[0]).find(Boolean);
+    const wall = across ?? elsewhere;
+    if (wall) lamps.push(onWall('Wall torch', room, wall, (floor - 1) * FLOOR + TORCH_HEIGHT));
+    // Else, where it has no wall to spare, a lamp hung over its middle.
+    else {
+      const own = plan.rooms.find(({ id: one }) => one === room)!;
+      const ceiling = ceilingOver(own, floor, id) ?? (floor - 1) * FLOOR + (hasVault(own) ? VAULT_TOP - 0.13 : TIMBER_CEILING);
+      lamps.push(lamp('Chandelier', room, [...cell.centre, ceiling], chance(`chandelier ${room} ${id}`) * Math.PI, 0));
+    }
+  }
+  return lamps;
+
+  /** How much a wall faces a point: its inward way, against the way from the wall to the point. */
+  function toward(side: Side, [px, py]: Point): number {
+    const [nx, ny] = inwardOf(side);
+    const [mx, my] = [(side.from[0] + side.to[0]) / 2, (side.from[1] + side.to[1]) / 2];
+    return (nx * (px - mx) + ny * (py - my)) / (Math.hypot(px - mx, py - my) || 1);
+  }
 }
+
+const dot = ([ax, ay]: Point, [bx, by]: Point) => ax * bx + ay * by;

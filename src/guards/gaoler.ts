@@ -37,6 +37,8 @@ export interface GaolerSetting {
   readonly hasKeys?: boolean;
   /** How he sleeps: at a table, unless it is said. */
   readonly how?: HowAsleep;
+  /** Without a halberd: a guest, and no guard. */
+  readonly isUnarmed?: boolean;
 }
 
 /** How one of a house sleeps, by the names of his movements: asleep, disturbed, woken, and off again. */
@@ -74,7 +76,7 @@ export function loudnessOf({ at, carries }: Noise, to: { readonly x: number; rea
   return far < carries ? 1 - (0.6 * far) / carries : 0;
 }
 
-export function createGaoler({ at, soundness, hasKeys: carries = false, how = HOW_ASLEEP.seated }: GaolerSetting): Gaoler {
+export function createGaoler({ at, soundness, hasKeys: carries = false, how = HOW_ASLEEP.seated, isUnarmed = false }: GaolerSetting): Gaoler {
   let state: GaolerState = 'asleep';
   let clip: string = how.asleep;
   let [roused, since, hasKeys] = [0, 0, carries];
@@ -89,7 +91,7 @@ export function createGaoler({ at, soundness, hasKeys: carries = false, how = HO
     get body(): GuardBody {
       return {
         x: at.x, y: at.y - metres(how.sinks ?? 0) * sat, z: at.z, yaw: at.yaw + (state === 'stirring' ? (how.sways ?? 0) * Math.sin(since * 7) * (1 - since / GAOLER_TAKES.stirs) : 0), state: state === 'down' ? 'stunned' : 'patrolling', awareness: roused, stride: 0, speed: 0, down: 0,
-        hasLantern: false, isByCandle: how.isAtTable ?? false, isBareheaded: true, ...(!how.isAtTable && { isUnarmed: true }), hasKeys, act: { clip },
+        hasLantern: false, isByCandle: how.isAtTable ?? false, isBareheaded: true, ...((isUnarmed || !how.isAtTable) && { isUnarmed: true }), hasKeys, act: { clip },
       };
     },
     hears(loud) {

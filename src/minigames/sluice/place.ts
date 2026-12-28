@@ -15,7 +15,8 @@ import { sightFrom, viewFrom } from '../tug/place';
 /** Of the mill's parts, the one that is let go of to stop it. */
 export const HAND_WHEEL = 'hand wheel';
 
-export interface SluicePlace {
+/** Where she hauls at something: what a chain comes to her from. */
+export interface HaulPlace {
   readonly room: string;
   /** Under the middle of the hand wheel, on the floor, and the way to it from where she hauls, level and of length 1. */
   readonly at: Vec;
@@ -24,6 +25,9 @@ export interface SluicePlace {
   readonly wheel: Vec;
   readonly radius: number;
   readonly camera: View;
+}
+
+export interface SluicePlace extends HaulPlace {
   /** Where the stones are seen to stop from, once she has let go, if there is anywhere. */
   readonly after?: View;
   /** In a castle whose mill has its water standing in a cellar, where that is seen to run off from: the head of its stair. */
@@ -51,6 +55,39 @@ function downTheStair(level: Level, water: Part | undefined): View | undefined {
   return { ...eye, yaw: Math.atan2(-(mark.x - eye.x), -(mark.z - eye.z)), pitch: Math.atan2(mark.y - eye.y, DOWN.at - DOWN.on) };
 }
 
+/** Where she is seen best from as she hauls at a chain from a place, if there is floor for her there. `sees` is how high the wheel has to be in sight, in metres, and `off` how far before it; from the side that `keepsTo` points to, if it is seen from there. It stops now and then as it looks. */
+export function* haulsAt(level: Level, place: Pick<HaulPlace, 'at' | 'out'>, { sees, off, keepsTo }: { readonly sees: number; readonly off: number; readonly keepsTo?: { readonly x: number; readonly z: number } } = { sees: 1.7, off: 0 }): Generator<void, View | undefined> {
+  const { at: { y }, out } = place;
+  for (let far = HAULS.from - HAULS.shifts; far <= HAULS.from + HAULS.shifts + 1e-9; far += HAULS.shifts / 2) {
+    const { x, z } = inFrom(place, far);
+    const under = level.surfaceBelow(x, z, y + metres(0.5), y - metres(0.5));
+    if (under === undefined || Math.abs(under - y) > LEVEL || level.nearest(x, z, y + metres(0.1), y + metres(0.8), metres(0.3))) return undefined;
+  }
+  yield;
+  const point = (far: number, up: number) => { const { x, z } = inFrom(place, far); return { x, y: y + metres(up), z }; };
+  const [near, end] = [HAULS.from - HAULS.shifts, HAULS.from + HAULS.shifts];
+  const marks = [point(off, sees), point(near, 0.75), point(HAULS.from, 0.75), point(end, 0.75), point(end, 0.3)];
+  const framed = [point(-metres(0.6), 1.7), point(-metres(0.6), 0), point(end + metres(0.45), 1.35), point(end + metres(0.45), 0)];
+  const middle = point(HAULS.from / 2, 0.85);
+  let best: { worth: number; view: View } | undefined;
+  for (let i = 0; i < SEEN.turns; i++) {
+    const turn = (i / SEEN.turns) * 2 * Math.PI;
+    const isAside = keepsTo !== undefined && Math.cos(turn) * keepsTo.x + Math.sin(turn) * keepsTo.z > 0.2;
+    for (const high of SEEN.highs) for (let far = SEEN.least; far <= SEEN.most; far += SEEN.step) {
+      const from = { x: middle.x + Math.cos(turn) * far, y: y + high, z: middle.z + Math.sin(turn) * far };
+      const view = viewFrom(level, from, middle, framed);
+      if (!view) continue;
+      const isInSight = sightFrom(level, from);
+      // Square on to the chain is best.
+      const square = Math.abs(Math.cos(turn) * out.z - Math.sin(turn) * out.x);
+      const worth = (view.zoom / far) * (0.35 + 0.65 * square) + (isAside ? 100 : 0);
+      if ((!best || worth > best.worth) && marks.every(isInSight)) best = { worth, view };
+    }
+    yield;
+  }
+  return best?.view;
+}
+
 /** Always the same for the same castle. It stops now and then as it looks. */
 export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<OpenCastle['dressed'], 'machines'>; readonly level: Level }, inRoom?: string): Generator<void, SluicePlace | undefined> {
   const parts = millOf(dressed.machines)?.parts;
@@ -64,33 +101,9 @@ export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<Op
   const y = level.surfaceBelow(before.x, before.z, stones.at.y + metres(0.6), stones.at.y - metres(0.6));
   if (y === undefined) return undefined;
   const place = { at: { x: wheel.at.x, y, z: wheel.at.z }, out };
-  for (let far = HAULS.from - HAULS.shifts; far <= HAULS.from + HAULS.shifts + 1e-9; far += HAULS.shifts / 2) {
-    const { x, z } = inFrom(place, far);
-    const under = level.surfaceBelow(x, z, y + metres(0.5), y - metres(0.5));
-    if (under === undefined || Math.abs(under - y) > LEVEL || level.nearest(x, z, y + metres(0.1), y + metres(0.8), metres(0.3))) return undefined;
-  }
-  yield;
+  const camera = yield* haulsAt(level, place);
+  if (!camera) return undefined;
   const point = (far: number, up: number) => { const { x, z } = inFrom(place, far); return { x, y: y + metres(up), z }; };
-  const [near, end] = [HAULS.from - HAULS.shifts, HAULS.from + HAULS.shifts];
-  const marks = [point(0, 1.7), point(near, 0.75), point(HAULS.from, 0.75), point(end, 0.75), point(end, 0.3)];
-  const framed = [point(-metres(0.6), 1.7), point(-metres(0.6), 0), point(end + metres(0.45), 1.35), point(end + metres(0.45), 0)];
-  const middle = point(HAULS.from / 2, 0.85);
-  let best: { worth: number; view: View } | undefined;
-  for (let i = 0; i < SEEN.turns; i++) {
-    const turn = (i / SEEN.turns) * 2 * Math.PI;
-    for (const high of SEEN.highs) for (let far = SEEN.least; far <= SEEN.most; far += SEEN.step) {
-      const from = { x: middle.x + Math.cos(turn) * far, y: y + high, z: middle.z + Math.sin(turn) * far };
-      const view = viewFrom(level, from, middle, framed);
-      if (!view) continue;
-      const isInSight = sightFrom(level, from);
-      // Square on to the chain is best.
-      const square = Math.abs(Math.cos(turn) * out.z - Math.sin(turn) * out.x);
-      const worth = (view.zoom / far) * (0.35 + 0.65 * square);
-      if ((!best || worth > best.worth) && marks.every(isInSight)) best = { worth, view };
-    }
-    yield;
-  }
-  if (!best) return undefined;
   // And then the stones on their frame, the pit wheel under them, and the hand wheel beside.
   const { x: sx, z: sz } = stones.at;
   const wide = stones.size + metres(0.3);
@@ -111,5 +124,5 @@ export function* findSluicePlace({ dressed, level }: { readonly dressed: Pick<Op
     yield;
   }
   const down = downTheStair(level, parts!.find(({ id }) => id === STANDING_WATER));
-  return { room: wheel.room, ...place, wheel: wheel.at, radius: wheel.size, camera: best.view, ...(then && { after: then.view }), ...(down && { down }) };
+  return { room: wheel.room, ...place, wheel: wheel.at, radius: wheel.size, camera, ...(then && { after: then.view }), ...(down && { down }) };
 }

@@ -31,9 +31,10 @@ import { FOR_US } from '../src/minigames/wheel/words';
 import { DINNER, IN_THE_DARK } from '../src/minigames/evade/words';
 import { aloud, beginning, forTheEar, meanwhile, WARNINGS } from '../src/heist/spoken';
 import { overTheWall } from '../src/tavern/opening';
-import { CLOCK_LINE, count, everyWayIn, HER_OWN_DOOR, theJob, whoDoesWhat } from '../src/tavern/briefing';
-import { everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
+import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR, NO_TIME_LEFT, theJob, whoDoesWhat } from '../src/tavern/briefing';
+import { BY_DAY, everyOwnLine, ownKey, quoted } from '../src/narrator/crew';
 import { CREW_NAMES } from '../src/heist/ask';
+import { our, the } from '../src/heist/crewNames';
 import { joinPacks, readPack, recordingsFor } from '../src/narrator/pack';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -42,6 +43,8 @@ const files = ['recordings', 'seldom'].map((name) => readFileSync(`src/narrator/
 const packs = files.map((file) => readPack(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer));
 const [first] = packs;
 const pack = packs.reduce(joinPacks);
+/** Whose door it is, in the dungeon: Fox tells it, and says "my". */
+const THEIRS = CREW_NAMES.map((who) => (who === 'fox' ? 'my' : `${the(who)}’s`));
 const unsaid = (lines: readonly string[]) => lines.filter((line) => line && !recordingsFor(line, pack));
 
 describe('Fox’s recordings', () => {
@@ -51,11 +54,17 @@ describe('Fox’s recordings', () => {
     expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
   });
   it('have each of the crew’s own lines, in their own voice', () => {
-    for (const own of everyOwnLine()) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
+    const byDay = new Set(Object.values(BY_DAY));
+    for (const own of everyOwnLine()) if (!byDay.has(own.line)) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
     for (const lines of [WHISPERS, THANKS]) for (const who of CREW_NAMES) {
       expect(quoted(lines[who])?.who, lines[who]).toBe(who);
       expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual([who]);
     }
+  });
+  it('have what the crew say by day instead [to be recorded]', () => {
+    const own = everyOwnLine().filter(({ line }) => Object.values(BY_DAY).includes(line));
+    expect(own).toHaveLength(Object.keys(BY_DAY).length);
+    expect(own.map(ownKey).filter((key) => !pack.has(key))).toEqual([]);
   });
   it('are two files, each small enough for a phone’s first visit, with nothing in both', () => {
     for (const { byteLength } of files) expect(byteLength / 1e6).toBeLessThan(6);
@@ -71,7 +80,7 @@ describe('Fox’s recordings', () => {
       ...EVERY_WORD.takes.map(({ kind, on }) => `The chapel: we take the ${LOOT[kind]!.name} from ${on}.`),
       ...EVERY_WORD.rooms.map(({ name }) => `The ${name}: the one with the altar.`),
       'The door on the left, into an open stairwell. After it, an open stairwell.', ...everyOutAct().map((act) => `The gate hall: ${act}.`),
-      ...Array.from({ length: 30 }, (_, i) => `About ${count(i + 1, 'minute')} for all of it.`),
+      NO_TIME_LEFT,
       ...[1, 2, 3, 4, 5, 6, 7, 8].map((floor) => `This is our floor, the ${floorName(floor)}.`),
       ...(['fox', 'mouse', 'bat', 'dachshund'] as const).map((who) => meanwhile(who).words), overTheWall(),
     ])).toEqual([]);
@@ -85,7 +94,7 @@ it('tell every goal and every last line of the plan, every offer, and how it wen
   const offers = kinds.flatMap((kind, i) => [offerWords([], [kind], 40), offerWords([kind], [kind], 270, 'mouse'), offerWords([kind], [kinds[(i + 1) % kinds.length], kind], -5), offerWords([], [kinds[(i + 2) % kinds.length], kind, kinds[(i + 1) % kinds.length]], 5)]);
   const ends = [false, true].flatMap((isBlown) => [[], [kinds[0]]].flatMap((out) => [1, 2, 3].map((round) => `${endingHeadline(out, isBlown, round, 3)} 1:05 to spare.`)));
   expect(offers.length).toBe(4 * kinds.length);
-  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...everyLootLine(places), ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).flatMap(({ why }) => Array.from({ length: 30 }, (_, i) => `${why} That gives us about ${count(i + 1, 'minute')}.`)), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...['old fox', 'our mouse', 'our bat', 'our dog'].flatMap((name) => [`The dungeon: the keys first, and then ${name.replace('our', 'the').replace('old fox’s', 'my')}’s door.`, `The dungeon: we have the keys. Now ${name.replace('our', 'the')}’s door.`, `Out after round 2 of 3, with ${name}.`, `Blown in round 1, but ${name} is out.`]), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...['old fox', 'our mouse', 'our bat', 'our dog'].flatMap((name) => [`Our mouse picks the lock on ${name.replace('our', 'the')}’s door, behind us.`, `The bat flies for the keys, and then ${name.replace('our', 'the')}’s door.`, `These are in ${name}’s way. And then the dog is in theirs.`]), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
+  const all = [...everyGoal(Object.values(LOOT).map(({ name }) => name), places), ...everyLastLine(), ...everyLootLine(places), ...CASTLES.flatMap(({ jobs }) => jobs), ...Object.values(AT_HOME).map(({ why }) => why), ...[...offers, ...ends, 'We have the crown. The time ran out.'].map(aloud), ...Object.values(WARNINGS), ...THEIRS.flatMap((their) => [`The dungeon: the keys first, and then ${their} door.`, `The dungeon: we have the keys. Now ${their} door.`]), ...CREW_NAMES.map((who) => `Out after round 2 of 3, with ${our(who)}.`), 'The dungeon: the one with the barred cells.', ...everyWayIn(), 'And, the door on the left.', 'Then, the arch on the right.', ...THEIRS.flatMap((their) => [`Our mouse picks the lock on ${their} door, behind us.`, `The bat flies for the keys, and then ${their} door.`]), ...CREW_NAMES.map((who) => `These are in ${our(who)}’s way. And then the dog is in theirs.`), ...everyTask(), ...everyIntro(), beginning(undefined), CLOCK_LINE, HER_OWN_DOOR, IN_THE_DARK, ...everyLinkLine(), LEVER_LINE, FOR_US, ...Object.values(DINNER)];
   expect(unsaid(all)).toEqual([]);
   // He tells the plan, and speaks to nobody (Ed, 2026-12-27).
   expect(all.filter((words) => !quoted(words) && /\byour?\b/i.test(words))).toEqual([]);

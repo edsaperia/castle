@@ -15,6 +15,7 @@ import { phonePage } from '../../player/drawnPage';
 import { STAND_STILL, type Player } from '../../player/movement';
 import type { View, Walk } from '../../player/walk';
 import { metres } from '../../scale';
+import type { ThingKind } from '../../play/carry';
 import type { CrewName } from '../ask';
 import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
@@ -55,6 +56,8 @@ export interface Change {
   readonly tellsTheWay?: boolean;
   /** Whoever is next begins in the sky, by a flight of their own. */
   readonly isFlown?: boolean;
+  /** Whoever is next goes on at once where this one left off: a cut to them, and no plan. */
+  readonly isStraightOn?: boolean;
   /** What the scene was for, if that is a thing: it is taken now, and seen to be. */
   readonly thing?: ThingToTake;
   /** Or if it is a friend, who comes out now. */
@@ -62,7 +65,7 @@ export interface Change {
   /** The next scene is for the bell tower: it is seen first, from under the bells as they are struck, down to what is to be had there. */
   readonly tower?: Tower;
   /** Before an offer: the best that the next round has, where it stands, and what is said of it. */
-  readonly stake?: { readonly seen: Seen; readonly words: string; readonly isPrize: boolean };
+  readonly stake?: { readonly seen: Seen; readonly kind?: ThingKind; readonly turn?: number; readonly words: string; readonly isPrize: boolean };
   /** Something is taken by one who goes straight on: that is seen, and nothing else. */
   readonly isTake?: boolean;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
@@ -82,6 +85,8 @@ export interface ScenesPage {
   readonly table?: { readonly slant: string; readonly above: string };
   level(): Level | undefined;
   blueprint(): Blueprint | undefined;
+  /** How large a thing is, and what stands about it, for a shot of it. */
+  aboutThing?(kind: ThingKind, at: Seen['at'], turn?: number): Pick<Seen, 'size' | 'around'>;
   /** Where the paws are, as drawn. */
   paws(): { x: number; y: number; z: number };
   /** How the arms must be for the paws to be on a thing, for somebody who stands and faces so. */
@@ -276,7 +281,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
+  const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
+  const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, isStraightOn: own.isStraightOn ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
   function putAway() {
@@ -576,8 +582,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       closing = next.friend ? shotOfTwo(level, { who: next.from, at: next.friend.stands, facing: next.friend.stands.yaw }, { who: next.friend.who, at: next.friend.to, facing: next.friend.to.yaw }, next.friend.side, next.friend.from) : closingShot(level, from, { who: next.from, at, facing: stand?.yaw ?? faced }, next.thing?.at);
       body.classList.add('in-change');
       if (next.isStopped) collar = byTheCollar(level, next.from, player);
-      // Straight on to the plan from the middle of a scene: the picture as it is has still to be copied.
-      if (next.isBend) [before, index] = [from, -1];
+      // Straight on to the plan from the middle of a scene, or to whoever is next: the picture as it is has still to be copied.
+      if (next.isBend || next.isStraightOn) [before, index] = [from, -1];
       else reach(timeline.pieces[0].part);
     },
     advance(seconds, walk) {
@@ -638,7 +644,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' || part === 'down' || part === 'above') drawPlan(part, share);
       if (part === 'bells') say(change.words[1]);
       if (part === 'stake') say(change.stake!.words);
-      if (part === 'opening' && !change.tellsTheWay) say(now.share < 0.5 && !change.isOffer ? change.words[1] : '');
+      if (part === 'opening' && !change.tellsTheWay) say((now.share < 0.5 || change.isStraightOn) && !change.isOffer ? change.words[1] : '');
     },
     takeCut() {
       const asked = cut;
@@ -660,7 +666,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' || part === 'down') return from(over(0));
       if (part === 'above') return from(over(share * NEARER));
       const level = page.level()!;
-      if (part === 'stake') return from((stake ??= shotOfThing(level, change.stake!.seen, 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
+      if (part === 'stake') return from((stake ??= shotOfThing(level, stakeSeen(change.stake!), 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
       opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);

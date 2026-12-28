@@ -42,7 +42,9 @@ export const setWheelLeft = (dressed: object, isLeft: boolean): void => {
 export const isWheelLeft = (dressed: object): boolean => leftIn === dressed;
 
 /** A drawn curtain of a sleeper's room: its two ends at the wall in the drawing's x and z, the height of the floor, and for how much longer it swings, in seconds. */
-export interface DrawnCurtain { readonly from: { readonly x: number; readonly z: number }; readonly to: { readonly x: number; readonly z: number }; readonly floor: number; swings: number }
+export interface DrawnCurtain { readonly from: { readonly x: number; readonly z: number }; readonly to: { readonly x: number; readonly z: number }; readonly floor: number; swings: number; /** The line of sun that falls in between the two halves, if any does, and whether the player is in it. */ readonly sun?: SunLine; isIn?: boolean }
+/** A line of sun, in the drawing's units: from the middle of the window, the way it goes over the floor, how much it falls in each unit of that, between which heights it comes in, and how far it goes before a wall. */
+export interface SunLine { readonly x: number; readonly z: number; readonly dx: number; readonly dz: number; readonly falls: number; readonly low: number; readonly high: number; readonly reach: number }
 /** Whoever else of the house is asleep somewhere in a castle, and in which room (docs/ASLEEP.md): their drawing says who. */
 export interface AsleepIn { readonly room: string; readonly own: Gaoler; /** What Fox says of them, where that is not what he says of a gaoler. */ readonly says?: SleeperSays; readonly curtains?: readonly DrawnCurtain[] }
 let others: { readonly dressed: object; readonly asleep: readonly AsleepIn[] } | undefined;

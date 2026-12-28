@@ -1,7 +1,7 @@
 // The film of what there is to take (#408), on `vite preview` of the build, at the size of a phone held sideways:
 //   node test/browser/lootFilm.ts [folder for pictures, or -] [castle, or goosemere] [seed, or 9]
-// The briefing opens with the castle's own job, and then cuts to each thing where it stands, by itself, in some 15 s; a tap goes
-// on to the next, *Skip* leaves them all, and *Let's go* pressed before the castle is furnished shows nothing empty. And before
+// The briefing opens with the castle's own job, and then cuts to each thing where it stands, by itself, for as long as Fox
+// speaks of it; a tap goes on to the next, *Skip* leaves them all, and *Let's go* pressed before the castle is furnished shows nothing empty. And before
 // the offer to leave or go deeper, the next round's best is seen. CI does not run it; it needs a global Playwright.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -36,6 +36,10 @@ async function open(address: string) {
 const note = (page: any) => page.evaluate(() => {
   const w = window as any;
   w.lines = [];
+  // When he ends of himself: for a line that cuts him off he does not.
+  const { voice } = w.castleChecks.narrator;
+  const told = voice.onSpeaking;
+  voice.onSpeaking = (isSpeaking: boolean) => { told?.(isSpeaking); const now = w.lines.at(-1); if (!isSpeaking && now) now.heard = performance.now() / 1000 - now.at; };
   const look = () => {
     const words = document.querySelector('.tavern-line')?.textContent;
     const isFilm = document.querySelector('#tavern')?.classList.contains('is-filming') === true;
@@ -47,7 +51,7 @@ const note = (page: any) => page.evaluate(() => {
   };
   look();
 });
-type Told = { words: string; isFilm: boolean; at: number; isFurnished: boolean };
+type Told = { words: string; isFilm: boolean; at: number; isFurnished: boolean; heard?: number };
 const lines = (page: any) => page.evaluate(() => (window as any).lines) as Promise<Told[]>;
 
 try {
@@ -68,6 +72,9 @@ try {
     last = now;
     await page.waitForTimeout(100);
   }
+  const things = await page.evaluate(() => (window as any).castleChecks.opening.inSight) as { kind: string; share: number }[];
+  assert.ok(things.length > 1 && things.every(({ share }) => share > 0.5), `nothing hides what is told of: ${JSON.stringify(things)}`);
+  step(`each thing is in plain sight: ${things.map(({ kind, share }) => `${kind} ${Math.round(share * 100)}%`).join(', ')}`);
   const told = await lines(page);
   const film = told.filter(({ isFilm }) => isFilm);
   assert.ok(told[0].words.includes(name) && !told[0].isFilm, told[0].words);
@@ -76,7 +83,15 @@ try {
   assert.match(film.at(-1)!.words, /^And the (crown|big one, .+), at the very top\.$/);
   assert.deepEqual(told.slice(0, film.length + 2).map(({ isFilm }) => isFilm), [false, ...film.map(() => true), false]);
   const lasted = told[film.length + 1].at - film[0].at;
-  assert.ok(lasted > 6 && lasted < 18, `${lasted} s of film`);
+  // Each shot is there until he has been heard out, and hardly longer: with nobody speaking the film was under 18 s, and what he says of five things is some 22 s by itself.
+  const shots = film.map(({ words, at, heard = 0 }, i) => ({ words, heard, stays: told[i + 2].at - at }));
+  console.log(shots.map(({ words, heard, stays }) => `    ${heard.toFixed(1)} s spoken of ${stays.toFixed(1)}  ${words}`).join('\n'));
+  for (const { words, heard, stays } of shots) {
+    assert.ok(heard > 1, `he is heard out: ${words}`);
+    assert.ok(stays - heard < 1.5 || stays < 3.5, `${stays} s, of which he speaks for ${heard}: ${words}`);
+  }
+  const quiet = lasted - shots.reduce((sum, { heard }) => sum + heard, 0);
+  assert.ok(lasted > 6 && quiet < 6, `${lasted} s of film, ${quiet} s of it with nothing said`);
   step(`“${told[0].words}” and then ${film.length} shots by themselves in ${lasted.toFixed(1)} s: ${film.map(({ words }) => `“${words}”`).join(' ')}`);
   assert.ok(!/great hall|chapel|study/.test((await lines(page)).slice(film.length + 1).map(({ words }) => words).join(' ')));
   await page.context().close();

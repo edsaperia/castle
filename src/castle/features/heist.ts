@@ -11,9 +11,10 @@ import { crown as crownShape } from '../../props/crown';
 import { thingShape } from '../../props/playThings';
 import { signShield } from '../../props/signShield';
 import { lightInRoom } from '../castleLight';
-import { AFTER_GLOW, createLootGlow } from '../lootGlow';
+import { AFTER_GLOW, createLootGlow, lootMaterial } from '../lootGlow';
 import { isRoom } from '../storeys';
 import { CROWN } from '../crown';
+import { isCrownPlayed } from '../crownHook';
 import { feature } from '../feature';
 
 const MOST = 8;
@@ -28,8 +29,8 @@ export const heist = feature({
   view: ({ materials: { library, light } }) => ({ castle: { plan, dressed } }) => {
     const object = new THREE.Group();
     object.name = 'Heist things';
-    // Drawn after their glow, so that each stands out before it, and gleams a little of itself.
-    const material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x3d3222, transparent: true });
+    // Drawn after their glow, so that nothing of it is over them.
+    const material = lootMaterial();
     // Each kind is made as it is first to be seen: a castle has only its own.
     const meshes = new Map<ThingKind, THREE.InstancedMesh>();
     const meshOf = (kind: Exclude<ThingKind, 'Crown'>) => {
@@ -48,7 +49,7 @@ export const heist = feature({
     // Lit as it is on its stand, wherever it goes: gold with nothing to reflect is all but black.
     lightInRoom(crown, light, dressed.roomNumbers.get(plan.rooms.find(({ kind }) => kind === 'topRoom')!.id)!, 0.2);
     crown.visible = false;
-    crown.traverse((one) => { one.frustumCulled = false; });
+    crown.traverse((one) => { one.frustumCulled = false; one.renderOrder = AFTER_GLOW; });
     object.add(crown);
     // The signs hang still, so they are placed once for each plan.
     const { face, steel } = signShield();
@@ -98,8 +99,9 @@ export const heist = feature({
       move(seconds) {
         for (const mesh of meshes.values()) mesh.count = 0;
         const play = heistInPlay(dressed);
+        // The crown's would be all there is to see while it is lifted off its hook.
         // It goes with the thing into the paws that lift it, and out as they put it away.
-        glow.show((play?.things ?? []).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
+        glow.show((play?.things ?? []).filter(({ kind }) => kind !== 'Crown' || !isCrownPlayed(dressed)).map(({ kind, at, isTaken, carried }) => ({ kind, at, isTaken: isTaken && !(carried && carried.size > 0.95), held: carried && Math.hypot(carried.x - at.x, carried.y - at.y, carried.z - at.z) > 0.02 ? carried : undefined })), isSeen, seconds);
         const signs = play?.signs ?? NONE;
         if (signs !== hung) hang(signs);
         crown.visible = false;

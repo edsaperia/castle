@@ -34,7 +34,7 @@ export interface Narrator {
   /** Says the one line of a minigame as it begins: at once, or after a word of the crew's own that is being said, as when a guard has just taken one of them. */
   begin(line: string): void;
   /** One of the crew says something of their own, in their own voice. Whether they can be heard, though they may hold their tongue: over a scene's own line, or on the heels of the last. */
-  own(who: CrewName, moment: Moment): boolean;
+  own(who: CrewName, moment: Moment, isDay?: boolean): boolean;
   /** Says a line of a scene of its own (the briefing, the plan between scenes) at once, and `hold` hears how many seconds it takes. With none, or an empty one, stops, and the heist's go on. */
   tell(line: string | undefined, hold?: (seconds: number) => void): void;
   /** Says the heist's line again. */
@@ -125,8 +125,8 @@ export function createNarrator(store: Store, voice: Voice, under: (isDown: boole
       // It is what the whole minigame is about, so it is as true if the page stalls as the minigame begins.
       else atOnce(line, { isStory: true });
     },
-    own(who, moment) {
-      const line = ownLine(who, moment, said.get(moment));
+    own(who, moment, isDay) {
+      const line = ownLine(who, moment, said.get(moment), isDay);
       if (!telling.voice || !voice.canBeHeard || !voice.has(line)) return false;
       // Only a word in passing, but for a cry.
       if ((isTelling && voice.isSpeaking) || (moment !== 'caught' && now() - lastOwn < OWN_APART)) return true;
