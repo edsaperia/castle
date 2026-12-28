@@ -20,7 +20,13 @@ WINE, WINE_D, WINE_L = '#8f2c42', '#6a1f32', '#a63e54'
 SKINS, BONY = ('#8a4159', '#7c384f', '#94485f', '#7c384f'), '#563a5c'
 CLAW, CORD, CORD_L, CORD_D = '#ece4d2', '#a8925c', '#bda86f', '#8a7647'
 GOLD = '#b98438'
-STUFFS.update({HOOD, HOOD_D, VEST, VEST_D, PANTS, PANTS_D, PANTS_L, WINE, WINE_D, WINE_L, CORD, CORD_L, CORD_D})
+# By the outfit: his hood and its shade, his vest and its torn edge, his trousers (itself, dark, light), his sash (itself, dark, light).
+HOODS = ByStep({1: ('#6b5c4a', '#473b2f'), 2: (HOOD, HOOD_D), 3: (HOOD, HOOD_D), 5: ('#2f2438', '#1b1420')})
+VESTS = ByStep({1: (SACK, SACK_D), 3: (VEST, VEST_D), 5: ('#2f2429', '#211a1e')})
+TROUSERS = ByStep({1: ('#575048', '#463f38', '#676055'), 3: (PANTS, PANTS_D, PANTS_L), 5: ('#2c2c37', '#212129', '#393a47')})
+SASHES = ByStep({1: ('#7c5148', '#5f3d37', '#8d6258'), 2: (WINE, WINE_D, WINE_L), 3: (WINE, WINE_D, WINE_L)})
+SASHES[5] = SASHES[3]
+STUFFS.update({*sum(map(list, [*HOODS.values(), *VESTS.values(), *TROUSERS.values(), *SASHES.values()]), []), VEST, VEST_D, PANTS, PANTS_D, PANTS_L, WINE, WINE_D, WINE_L, CORD, CORD_L, CORD_D})
 ROWS = [(.66, .130, .092, .108), (.72, .136, .098, .110), (.78, .118, .090, .096), (.84, .106, .084, .088), (.92, .128, .097, .100), (1.00, .158, .112, .106), (1.07, .160, .102, .102),
         (1.12, .118, .082, .088), (1.17, .062, .058, .060)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .7, 'spine': .3}, {'hips': .2, 'spine': .8}, {'spine': .6, 'chest': .4}, {'chest': 1}, {'chest': 1}, {'chest': .8, 'neck': .2}, {'chest': .3, 'neck': .7}]
@@ -28,6 +34,10 @@ WAIST = {'hips': .75, 'spine': .25}
 
 REST = dict(up=24, low=-48, tilt=-2, look=(.24, 0), browL=13, browR=1, browtilt=5, cock=4, browbend=6, smile=.35, skew=.55)       # half asleep, and one brow up
 SKIN = dict(fur=FURRY, deep=FUR_D, pale=PALE, lid='#4a3152')
+
+
+import os
+PLEATED = os.environ.get('BAT_RUFF') == 'pleats'       # for the fifth outfit, until Ed has seen both
 
 
 def make(F, step):
@@ -38,18 +48,19 @@ def make(F, step):
         f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
         f.update(face_extra or {})
         G = Wardrobe(M, Body(ROWS, WEIGHTS), F.RIG0, OWN)
-        trunk(M)
+        trunk(M, step)
         for s, sg in (('L', 1), ('R', -1)):
-            leg(F, M, s, sg)
-            arm(F, M, G, s, sg, curl[sg < 0])
+            leg(F, M, s, sg, step)
+            arm(F, M, G, s, sg, curl[sg < 0], step)
             wing(F, M, s, sg)
-        sash(M, G)
-        rope(M, G)
-        hook(M)
-        ruff(M, G)
+        ByStep({1: rags, 2: patched, 3: lambda *_: None, 4: hard, 5: mail})[step](F, M, G)
+        sash(M, G, step)
+        rope(M, G, .020 if step > 3 else 0)
+        hook(M, step)
+        (pleats if step == 5 and PLEATED else ruff)(M, G)
         skull = painted.bat(M, F.MID, F.HEAD, f, SKIN)
         ears(F, M)
-        hood(F, M, G, skull)
+        hood(F, M, G, skull, step)
         M.cape = M.scarf = None
         G.weather()
         F.build(M)
@@ -57,19 +68,20 @@ def make(F, step):
     return made
 
 
-def trunk(M):
+def trunk(M, step):
     n = 12
     th = np.arange(n) * 2 * math.pi / n
     P = [np.stack([np.sin(th) * w, .01 - np.cos(th) * np.where(np.cos(th) > 0, fr, bk), np.full(n, z)], 1) for z, w, fr, bk in ROWS]
-    s = M.grid(P, WEIGHTS, lambda r, c: FURRY if r >= 7 or r == 6 and c in (0, 11) else VEST, True, CLOTH, soft=.35)
-    for z in (.955, 1.005, 1.055):       # laced
+    s = M.grid(P, WEIGHTS, lambda r, c: FURRY if r >= 7 or r == 6 and c in (0, 11) else VESTS[step][0], True, CLOTH, soft=.35)
+    for z in (.955, 1.005, 1.055) if step < 4 else ():       # laced
         for w in (1, -1):
             M.tube([A(w * .014, -.104 - .02 * (z - .95) / .1, z), A(-w * .014, -.104 - .02 * (z - .92) / .1, z + .034)], [.0036] * 2, 'chest', TAN, n=3, mat=CLOTH)
     return s
 
 
-def leg(F, M, s, sg):
+def leg(F, M, s, sg, step):
     """Baggy to the calf, where a strap gathers it, and a thin bare shin below."""
+    PANTS, PANTS_D, PANTS_L = TROUSERS[step]
     t, k, q = f'thigh{s}', f'shin{s}', f'foot{s}'
     if sg > 0:
         M.ball((0, .012, .705), (.132, .108, .082), 'hips', PANTS_D, n=10, rows=5, mat=CLOTH)
@@ -82,10 +94,13 @@ def leg(F, M, s, sg):
             v = M.V[g.idx[r][c]]
             v[:2] = path[r][:2] + (v[:2] - path[r][:2]) * (1 - (.10 if c % 2 else -.02) + rng.uniform(-.03, .03))
             v[2] += rng.uniform(-.012, .012)
+    if step < 3:         # let out with whatever there was
+        M.patch(g, (2.6 if sg > 0 else 7.6, 3.4), 1.1, SACK if step == 1 else WINE_D, 8 * sg, stitch=ROPE), M.patch(g, (4.4 if sg > 0 else 6.0, 2.1), .8, LINEN_D, -10, stitch=ROPE)
     b, c = path[-1], F.RIG0.at(q)
     M.tube([b + A(0, 0, .012), b - A(0, 0, .010)], [.051, .051], k, BROWN, n=9, base=True, mat=CLOTH, soft=.3)
     M.tube([b + A(0, 0, .02), lerp(b, c, .45), c + A(0, 0, .010), c - A(0, 0, .030)], [.038, .034, .030, .036], [k, k, {k: .5, q: .5}, q], [FURRY, FUR_D, FUR_D], n=8, tip=.01)
     f = A(c[0], c[1], 0)
+    since = len(M.V)
     M.tube([f + A(0, .052, .032), f + A(0, .010, .044), f + A(sg * .004, -.055, .036), f + A(sg * .006, -.105, .027)], [(.024, .024), (.042, .036), (.050, .031), (.048, .022)], q, FUR_D, n=8, tip=.008, base=True, phase=math.pi / 8)
     for i in range(4):
         x = (i - 1.5) / 1.5
@@ -93,20 +108,31 @@ def leg(F, M, s, sg):
         d = unit(A(x * .42 + sg * .04, -1, -.06))
         M.tube([o, o + d * .032, o + d * .056], [.0165, .0155, .0125], q, FURRY, n=5, tip=.003)
         M.tube([o + d * .050 + A(0, 0, .003), o + d * .070 + A(0, 0, .004)], [.0085, .0055], q, CLAW, n=4, tip=.026, mat=METAL)
+    for v in M.V[since:]:       # a sole to stand on
+        v[2] = 0 if v[2] < .016 else v[2]
 
 
-def arm(F, M, G, s, sg, curl):
+def arm(F, M, G, s, sg, curl, step):
     u, v, w = F.ARM[s]
     a, b, c = (F.RIG0.at(k) for k in (u, v, w))
     d = unit(c - b)
     M.tube([a + A(-sg * .050, 0, -.012), a, lerp(a, b, .45), b, lerp(b, c, .30), lerp(b, c, .72), c], [.048, .054, .045, .039, .042, .034, .029],
            ['chest', {u: .7, 'chest': .3}, u, {u: .5, v: .5}, v, v, {v: .6, w: .4}], [FURRY, FURRY, FURRY, FUR_L, FURRY, FUR_D], n=8, up=(0, -1, 0), tip=.005, base=True)
     # The edge of the vest, torn off at the shoulder.
-    M.tube([lerp(a, b, -.12), lerp(a, b, .06), lerp(a, b, .13)], [.066, .064, .058], {u: .55, 'chest': .45}, VEST_D, n=8, up=(0, -1, 0), mat=CLOTH, soft=.3)
+    M.tube([lerp(a, b, -.12), lerp(a, b, .06), lerp(a, b, .13)], [.066, .064, .058], {u: .55, 'chest': .45}, VESTS[step][1], n=8, up=(0, -1, 0), mat=CLOTH, soft=.3)
     since = len(M.T)
     paw(M, sg, c, d, (-sg * .8, 0, -.4), w, FUR_D, curl, 1.16, claw=CLAW, fbone=f'fing{s}', fingers=4, flen=1.12)
     M.T[since:] = [(*t[:4], METAL if t[3] == CLAW else t[4], *t[5:]) for t in M.T[since:]]
-    G.wraps(b, c, .42, .98, .046, .040, v, BROWN, 4, seed=5 + sg)
+    if step > 3:         # a plate over the wraps, from his elbow to his wrist
+        d = unit(c - b)
+        out = unit(A(sg * .92, -.40, .10) - d * A(sg * .92, -.40, .10).dot(d))
+        side = unit(np.cross(d, out))
+        P = np.array([[lerp(b, c, t) + out * math.cos(rad(a)) * r + side * math.sin(rad(a)) * r for a in (-78, -40, 0, 40, 78)] for t, r in ((.06, .070), (.18, .062), (.52, .058), (.88, .053), (.96, .056))])
+        flip = np.dot(np.cross(P[1][3] - P[1][2], P[2][2] - P[1][2]), out) < 0
+        M.grid(P, v, lambda r, _: (WORN if step == 4 else IRON) if r in (0, 3) else HIDE_ if step == 4 else IRON_D, False, CLOTH if step == 4 else METAL, soft=.3, flip=flip)
+    if step == 5:
+        G.chain(G.round(a, b, (.16, .55, .98), (.062, .055, .049), {u: .85, v: .15}, IRON_D, n=9), 0, 2, across=2, down=4)
+    G.wraps(b, c, .42, .98, .046, .040, v, BROWN if step > 1 else SACK_D, 4, seed=5 + sg)
     G.wraps(b, c, .52, .84, .050, .045, v, LINEN if sg > 0 else SACK, 2, seed=8 + sg)
 
 
@@ -149,7 +175,8 @@ def wing(F, M, s, sg):
     M.grid(np.array(P), lambda r, c: W[r][c], SKINS[1], False, CLOTH, soft=.5, flip=sg > 0)
 
 
-def sash(M, G):
+def sash(M, G, step):
+    WINE, WINE_D, WINE_L = SASHES[step]
     G.band([(.812, .014), (.796, .026), (.752, .030), (.722, .030), (.706, .018)], lambda r, c: (WINE, WINE_L, WINE, WINE_D)[(r + c // 5) % 4], -180, 180, 16, w=lambda z, a: WAIST, soft=.4, folds=.003)
     for z, o, l in ((.783, .031, 5), (.742, .034, -7)):
         path = [G.B.at(z + .010 * math.sin(rad(a + l * 20)), a, o) for a in range(-180, 181, 24)]
@@ -161,9 +188,10 @@ def sash(M, G):
         M.grid(np.array(P), 'sash', lambda r, c: col if c != 1 else (WINE_L if col == WINE else WINE), False, CLOTH, soft=.35)
 
 
-def rope(M, G):
+def rope(M, G, out=0.):
     """Wound and slung: over his left shoulder, across his chest to his right hip, and up over his back."""
     way = [(.118, .005, 1.142), (.092, -.092, 1.090), (.040, -.126, 1.010), (-.030, -.120, .925), (-.098, -.088, .850), (-.140, -.005, .812), (-.108, .080, .842), (-.030, .122, .925), (.050, .128, 1.020), (.104, .086, 1.105)]
+    way = [tuple(A(*p) + unit(A(p[0], p[1] - .01, 0)) * out + A(0, 0, out if p[2] > 1.08 else 0)) for p in way]
     q = unit(A(.78, 0, -.62))
     rng = np.random.default_rng(6)
     for i in range(5):
@@ -172,10 +200,11 @@ def rope(M, G):
         M.tube(P, [.0118] * len(P), [G.B.on(p[2]) for p in P], (CORD, CORD_L, CORD, CORD_D, CORD)[i], n=5, mat=CLOTH, soft=.4)
     on = G.B.on(.9)
     for line in ([(-.078, -.112, .920), (-.046, -.146, .918), (-.010, -.142, .880), (-.024, -.120, .858)], [(-.064, -.122, .884), (-.028, -.150, .904), (.008, -.138, .926)]):
-        M.tube([A(*p) for p in line], [.0125] * len(line), on, CORD_L, n=5, tip=.004, base=True, mat=CLOTH, soft=.4)
+        M.tube([A(*p) - A(0, out, 0) for p in line], [.0125] * len(line), on, CORD_L, n=5, tip=.004, base=True, mat=CLOTH, soft=.4)
 
 
-def hook(M):
+def hook(M, step):
+    IRON, IRON_L = (RUST, '#8a6350') if step == 1 else (R.IRON, R.IRON_L)
     """Three iron claws, at his left hip."""
     w = {'hips': .8, 'thighL': .2}
     t = A(.128, -.122, .760)
@@ -212,6 +241,44 @@ def ruff(M, G):
                 M.tri(*(q if n_ @ up > 0 else q[::-1]), col, FUR, .3)
 
 
+def pleats(M, G):
+    """A ruff such as people wear, of starched linen in one long fold."""
+    n = 44
+    w = {'chest': .5, 'neck': .5}
+    P = []
+    for r, (wide, k) in enumerate(((.082, .35), (.140, .8), (.196, 1))):
+        P.append([A(math.sin(a) * wide, -math.cos(a) * wide * .90 - .004, 1.168 - .012 * r - .016 * math.cos(a) + (.021 if i % 2 else -.021) * k) for i, a in enumerate(np.arange(n) * 2 * math.pi / n)])
+    P = np.array(P)
+    M.grid(P, w, lambda r, c: ('#e6dcc6', '#cfc3aa')[c % 2], True, CLOTH, soft=.1, flip=True)
+    M.grid(np.array([P[2], P[2] * A(1.012, 1.012, 1) - A(0, 0, .004)]), w, WINE, True, CLOTH, soft=.1, flip=True)
+
+
+def rags(F, M, G):
+    G.band([(1.055, .008), (.96, .012), (.86, .012), (.80, .020)], LINEN_D, 60, 200, 9, ragged=.03, seed=6)
+    G.band([(.745, .024), (.68, .034), (.62, .040)], SACK, -46, 46, 7, w=G.skirts(.74), ragged=.06, seed=7)
+
+
+def patched(F, M, G):
+    G.band([(1.055, .008), (.96, .012), (.86, .012), (.80, .018)], BROWN, 70, 170, 6, seed=6)
+
+
+def hard(F, M, G):
+    G.hardened(lambda s: [], None, [(.865, .070, .008), (.930, .072, .009)], .118)
+
+
+def mail(F, M, G):
+    s = G.band([(1.085, .006), (1.02, .010), (.94, .010), (.85, .012)], IRON_D, -180, 180, 16)
+    G.chain(s, .2, 2.2, across=2, down=4)
+    for k, z in enumerate((.828, .884, .940)):
+        G.lame(z, .066, .010 + .001 * k, 9, 351, UMBER if k % 2 else SOOT, 16, lip=IRON)
+    for sg in (1, -1):
+        for j, (z, o) in enumerate(((.585, .068), (.650, .054))):
+            G.lame(z, .076, o, *sorted((sg * 40, sg * 140)), UMBER if j else SOOT, 6, lip=IRON, w=G.skirts(.74))
+    for s, sg in (('L', 1), ('R', -1)):
+        a, b = F.RIG0.at('arm' + s), F.RIG0.at('fore' + s)
+        G.plates(a + A(-sg * .002, 0, .012), b, (sg * .74, 0, .68), .114, 3, {'arm' + s: .45, 'chest': .55}, {'arm' + s: .92, 'chest': .08}, UMBER, lip=IRON, stud=R.BRASS, drop=.44)
+
+
 EAR = [(a, w, c) for a, w, c in ((0, .058, 0), (.060, .084, .0), (.145, .086, .004), (.225, .056, .010), (.285, .016, .010))]
 
 
@@ -221,12 +288,15 @@ def ears(F, M):
         ear(M, sd, o, (sd * .40, .05, 1), (sd * .30, -1, .05), [(a * F.HEAD, w * F.HEAD, c * F.HEAD) for a, w, c in EAR], b, FURRY, '#bd7378', rim=FUR_D, tipcol=FUR_D, tipn=1, dish=.95)
 
 
-def hood(F, M, G, skull):
+def hood(F, M, G, skull, step):
     """Deep, and cut for his ears; its foot goes into his ruff. It is on a bone of its own, so that it can be let down."""
+    HOOD, HOOD_D = HOODS[step]
     k = F.HEAD * A(.915, .915, .72)       # no lower than his jaw, or it would be over the ruff
-    s = faces.cowl(M, F.MID + A(0, .004, .046), k, HOOD, HOOD_D, tuck=.60, peak=.010, brim=.006, droop=.030, over=.030, open_=.040, edge=GOLD, edge_r=.0085, head='hood')
+    s = faces.cowl(M, F.MID + A(0, .004, .046), k, HOOD, HOOD_D, tuck=.60, peak=.010, brim=.006, droop=.030, over=.030, open_=.040, edge=GOLD if step > 2 else None, edge_r=.0085, head='hood')
     painted.hollow(M, s, skull)
     G.brushed(s, HOOD, 60, seed=31)
+    if step < 3:
+        M.patch(s, (3.6, 2.9), .9, LINEN_D if step == 1 else VEST, 14, stitch=ROPE), M.patch(s, (8.6, 3.2), .8, BROWN, -10, stitch=ROPE)
     G.wide.add(M.S.index(s))
     for sd, b in ((1, 'earL'), (-1, 'earR')):
         o, d = F.RIG0.at(b), unit(A(sd * .40, .05, 1))

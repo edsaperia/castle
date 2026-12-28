@@ -83,7 +83,7 @@ export interface Temper {
   readonly isOnFours?: boolean;
 }
 export const VAIN: Temper = { creeps: 'sly', aims: 'sly', threw: 'sly', looks: 'sly', turns: 5, rests: [4.5, 8], eyesLeft: 0.1 };
-export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 10 };
+export const GRAND: Temper = { creeps: 'sly', aims: 'sly', threw: 'delighted', looks: 'sly', turns: 3.5, rests: [4, 7], falls: 'delighted', leaps: 8, eyesLeft: 0.3 };
 export const NERVOUS: Temper = { creeps: 'alert', aims: 'straining', threw: 'delighted', looks: 'alert', turns: 14, rests: [2.6, 5], eyesLeft: 0.1 };
 export const WEARY: Temper = { creeps: 'alert', aims: 'alert', threw: 'sly', looks: 'alert', turns: 3, rests: [6, 11], isOnFours: true, swingsUp: 2.3, eyesLeft: 0.1 };
 
@@ -102,7 +102,7 @@ const toMetres = (units: number) => units * METRES_PER_UNIT;
 const STILL = 0.08;
 const [WALK, RUN] = [1.4, 3.5];
 /** Metres over the feet that one leans about as it flies. */
-const MIDDLE = 0.7;
+const MIDDLE = 1.0;
 /** How long a blink takes, and the shortest and longest waits between blinks. */
 const BLINK = 0.17;
 const BLINKS = [1.8, 5.2] as const;

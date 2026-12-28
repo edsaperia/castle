@@ -107,6 +107,17 @@ CLIPS, clip = FOX.CLIPS, FOX.clip
 WALL, CEILING, ROPE_END = FOX.WALL, FOX.CEILING, FOX.ROPE_END
 
 
+
+def on_the_wall(name):
+    """As the fox climbs, but with his fingers flat to the stone, for they are longer."""
+    was = CLIPS[name]['pose']
+    CLIPS[name]['pose'] = lambda t: was(t).curl(.02)
+
+
+for name in ('climb', 'climb along', 'cling'):
+    on_the_wall(name)
+
+
 # ---------------------------------------------------------------- on his feet
 
 def idle(t, weight=1., b=0.):
@@ -166,10 +177,10 @@ def crouch(t):
     a.foot('L', m(.205), m(-.030), 0, 0, 24, 34).foot('R', m(.205), m(-.010), 0, 0, 24, 34)
     a.level_head((4 + .8 * b, -5, y), .95)
     for s in 'LR':
-        a.hand(s, (m(.082), m(-.265), m(.088)), (.9, .55, .2), (.12, -.75, -.62), (0, .5, -1), of='world')
+        a.hand(s, (m(.082), m(-.255), m(.078)), (.9, .55, .2), (.12, -1, -.28), (0, .28, -1), of='world')
     a.curl(.10)
     a.swivel((12 - 12 * l, 4 + 28 * l), (2 + 12 * l, 26 * (1 - l) - 4))
-    return a.wings(lift=2 + b, open_=.16).sash(0)
+    return a.wings(lift=2 + b, open_=.16).sash(-32)
 
 
 # ---------------------------------------------------------------- on his wings
