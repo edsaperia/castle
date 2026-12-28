@@ -13,6 +13,9 @@ const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
 export const sprungWords = (who: CrewName): string => (who === 'fox' ? 'I am with you again.' : `${NAMES[who]} is with us.`);
 export const caughtWords = (who: CrewName): string => `They have ${who === 'fox' ? 'me' : NAMES[who]}.`;
 
+/** And then of whoever is to spring them (Ed, 2026-12-27: "Luckily, Fox has a backup plan"). */
+export const backupWords = (who: CrewName): string => `Luckily, ${who === 'fox' ? 'I have' : `${NAMES[who]} has`} a backup plan.`;
+
 /** Of a place got to with the scene on the way there gone round. It is what is said as a scene past the guards is left, too. */
 export const ANOTHER_WAY = 'Another way, then.';
 
@@ -40,7 +43,7 @@ const AWAY: Readonly<Record<CrewName, readonly [string, string]>> = {
 export const awayWords = (who: CrewName, isBlown: boolean): string => AWAY[who][isBlown ? 1 : 0];
 
 /** Every line of the escapes and of the way home, for whoever records them. */
-export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who)]), CROWNED, LATER, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
+export const everyLastLine = (): string[] => [...Object.values(AWAY).flat(), ...(Object.keys(AWAY) as CrewName[]).flatMap((who) => [sprungWords(who), caughtWords(who), backupWords(who)]), CROWNED, LATER, ...Object.values(SLEEPER_SAYS), OVER_THE_WALL, ...(['crown', 'left', 'blown'] as const).flatMap((end) => [homeWords(end, 1), homeWords(end, 0)])];
 /** Of the crown, by whoever passes it before its time. */
 export const LATER = 'The crown. That one is for last.';
 /** And when the wall is climbed, and the first beat is somebody else's. */

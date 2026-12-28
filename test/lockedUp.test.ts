@@ -1,0 +1,123 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { pathLength } from '../src/guards/navigation';
+import type { CrewName } from '../src/heist/ask';
+import { kindOf } from '../src/heist/beats';
+import { COUNTDOWN } from '../src/heist/countdown';
+import { leastFor, LOCKED, onwardSeconds, seekLockedUp, springSeconds, withBackup, type LockedAsk, type LockedUp } from '../src/heist/lockedUp';
+import { HEIST } from '../src/heist/measures';
+import type { NamedRoom } from '../src/heist/places';
+import { crewAfter, type Plan } from '../src/heist/plan';
+import { crewDeeds, endOf } from '../src/heist/rounds';
+import { routeTo } from '../src/heist/route';
+import { progressOf } from '../src/heist/scenes/progress';
+import { backupWords, caughtWords, doneWords } from '../src/heist/scenes/words';
+import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+
+const lockedIn = (asked: LockedAsk): LockedUp | undefined => {
+  const seeking = seekLockedUp(asked);
+  for (;;) {
+    const { done, value } = seeking.next();
+    if (done) return value ?? undefined;
+  }
+};
+
+describe.each([103, 104, 111])('somebody locked up in castle %i', (seed) => {
+  let [castle, asked, locked, plan] = [] as unknown as [HeistCastle, LockedAsk, LockedUp, Plan];
+  /** The beat they are caught in: not the first, so that there is something before it. */
+  const at = 2;
+  heistInHooks(seed, (own) => { castle = own; });
+  beforeAll(() => {
+    const { graph, dressed, level, names } = castle;
+    const broken = castle.plan.beats[at];
+    const from = broken.route.path[broken.route.path.length >> 1];
+    const others = new Map<CrewName, number>(castle.plan.starts!.map(({ who, node }) => [who, node]));
+    asked = { graph, dressed, level, names, caught: broken.who, from, others, round: 1, seed, full: new Set(), broken, times: 1 };
+    locked = lockedIn(asked)!;
+    plan = withBackup(castle.plan, at, locked.beat, routeTo(graph, locked.beat.friend!.node, [broken.route.path.at(-1)!])!);
+  }, 60_000);
+
+  it('is taken to a cell by a real way, and sprung by the nearest of the others, who begins a short way before the jail', () => {
+    const { graph, dressed } = castle;
+    const { caught, springer, route, beat, cell } = locked;
+    expect(caught).toBe(asked.caught);
+    expect(springer).not.toBe(caught);
+    for (const { path } of [route, beat.route]) path.slice(1).forEach((id, i) => expect(graph.next[path[i]]).toContain(id));
+    expect(route.path[0]).toBe(asked.from);
+    expect(beat.route.path.at(-1)).toBe(route.path.at(-1));
+    expect(beat).toMatchObject({ kind: 'spring', who: springer, round: asked.broken.round, isBackup: true, where: { room: dressed.dungeon!.places.room }, friend: { who: caught, cell, node: route.path.at(-1) } });
+    const jail = graph.room.flatMap((room, id) => (room === dressed.dungeon!.places.room && graph.next[id].length ? [id] : []));
+    const far = (who: CrewName) => routeTo(graph, asked.others.get(who)!, jail)!.length;
+    for (const who of asked.others.keys()) if (who !== caught) expect(far(springer)).toBeLessThanOrEqual(far(who));
+    const whole = routeTo(graph, asked.others.get(springer)!, [beat.friend!.node])!;
+    expect([...whole.path, ...route.path]).toContain(beat.route.path[0]);
+    expect(pathLength(graph, beat.route.path)).toBeGreaterThanOrEqual(LOCKED.from - 1e-6);
+    expect(graph.room[beat.route.path[0]]).not.toBe(dressed.dungeon!.places.room);
+  });
+
+  it('is come to from further off by one who is in the jail already, behind the guard', () => {
+    const { graph } = castle;
+    const inJail = lockedIn({ ...asked, others: new Map([[locked.springer, locked.beat.friend!.node]]) })!;
+    expect(inJail.route.path).toContain(inJail.beat.route.path[0]);
+    expect(pathLength(graph, inJail.beat.route.path)).toBeGreaterThanOrEqual(LOCKED.from - 1e-6);
+  });
+
+  it('cannot be where every cell is full, or nobody is there to come, and is in one that nobody else is in', () => {
+    const cells = castle.dressed.dungeon!.places.cells.map((_, i) => i);
+    expect(lockedIn({ ...asked, full: new Set(cells) })).toBeUndefined();
+    expect(lockedIn({ ...asked, others: new Map([[asked.caught, asked.from]]) })).toBeUndefined();
+    for (const one of cells) {
+      const other = lockedIn({ ...asked, full: new Set([one]) });
+      if (cells.length > 1) expect(other!.cell).not.toBe(one);
+    }
+    expect(lockedIn(asked)).toEqual(locked);
+  });
+
+  it('is one beat more in the plan, after which the beat that was broken off goes on from the jail', () => {
+    const before = castle.plan;
+    expect(plan.beats).toHaveLength(before.beats.length + 1);
+    expect(plan.beats[at]).toBe(locked.beat);
+    expect(plan.beats[at + 1].who).toBe(locked.caught);
+    expect(plan.beats[at + 1].item).toEqual(before.beats[at].item);
+    expect(plan.beats[at + 1].game).toBeUndefined();
+    expect(plan.beats[at + 1].route.path[0]).toBe(locked.beat.friend!.node);
+    expect(plan.beats.slice(at + 2).map(({ words }) => words)).toEqual(before.beats.slice(at + 1).map(({ words }) => words));
+    for (const { by } of plan.places ?? []) for (const { who, beat } of by) expect(plan.beats[beat].who).toBe(who);
+    expect(before.beats.some(({ isBackup }) => isBackup)).toBe(false);
+  });
+
+  it('leaves the crew as they were: all of them go home, and the plan’s own friend is still the one who joined', () => {
+    for (let done = 0; done <= plan.beats.length; done++) expect(crewAfter(plan, done)).toEqual(castle.plan.crew);
+    expect(new Set(endOf(plan, plan.beats.length, [], 'crown', 3).escapes.map(({ who }) => who))).toEqual(new Set(castle.plan.crew));
+    const deeds = crewDeeds(plan, plan.beats.length, []);
+    expect(deeds.join(' ')).toMatch(/ let \w+ out of the dungeon/);
+    expect(deeds.join(' ')).not.toContain('still in the dungeon');
+  });
+
+  it('costs time, but never so much that a quick player has not enough for it', () => {
+    const { beat } = locked;
+    expect(springSeconds(beat)).toBeLessThan(beat.target * COUNTDOWN.give);
+    expect(springSeconds(beat)).toBeGreaterThan(5);
+    expect(leastFor(beat)).toBeGreaterThanOrEqual(Math.floor(beat.target));
+    for (const further of [0, 10, 60]) expect(onwardSeconds(further)).toBeLessThanOrEqual(further / HEIST.pace);
+  });
+
+  it('is told on the plan: the pawn that is fetched to its cell, and then that they are back', () => {
+    const { graph, names } = castle;
+    const extent = { left: -9, right: 9, low: -9, top: 9 };
+    const spot = () => ({ x: 0, y: 0, z: 0 });
+    const told = progressOf(plan, at, graph, spot, extent, undefined, { isSeen: true, caught: { who: locked.caught, at: { x: 1, z: 1 }, to: { x: 2, z: 2 }, isNew: true } });
+    expect(told.caught).toMatchObject({ who: locked.caught, isNew: true });
+    expect(told.next?.who).toBe(locked.springer);
+    expect(progressOf(plan, at + 1, graph, spot, extent).sprung).toBe(locked.caught);
+    expect(doneWords(plan, at, names)).toMatch(/ (is|am) with (us|you again)\.$/);
+  });
+});
+
+it('the words of it speak of the crew, as a plan does, and Fox of himself', () => {
+  expect([caughtWords('bat'), backupWords('mouse'), backupWords('fox')]).toEqual(['They have Bat.', 'Luckily, Mouse has a backup plan.', 'Luckily, I have a backup plan.']);
+  const act = (who: CrewName, by: 'keys' | 'lock' | 'snatch', door?: string) => kindOf('spring').act({} as NamedRoom, undefined, { who, cell: 0, by, node: 0 }, door);
+  expect(act('bat', 'lock', 'on your left')).toBe('Mouse picks the lock on Bat’s door, on your left');
+  expect(act('fox', 'lock')).toBe('Mouse picks the lock on my door');
+  expect(act('dachshund', 'snatch')).toBe('Bat flies for the keys, and lets Dog out');
+  expect(act('fox', 'snatch')).toBe('Bat flies for the keys, and lets me out');
+});

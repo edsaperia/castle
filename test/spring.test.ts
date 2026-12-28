@@ -54,7 +54,7 @@ describe('the ask', () => {
         expect(first.map(({ purpose }) => purpose).indexOf('dungeon'), `${seed}`).toBe(first.length - 1);
         expect(first.at(-1)).toMatchObject({ purpose: 'dungeon', rank: 'must' });
         // Let out by one who has a way of their own with a cell, where there is one.
-        expect(first.at(-1)!.who === 'fox').toBe(recipe.pathsToTopRoom === 1);
+        expect(first.at(-1)!.who).toBe({ mouse: 'fox', bat: 'mouse', dachshund: 'bat', fox: undefined }[frees]);
         const second = beats.filter(({ round }) => round === 2);
         expect(second.map(({ playedBy }) => playedBy)).toEqual(second.map((_, i) => (i === 0 && second.length > 1 ? frees : undefined)));
       }
@@ -102,6 +102,10 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     expect(plan.beats.filter(({ round }) => round === 1).at(-1)).toBe(beat);
     expect(plan.beats.some(({ round }) => round === 2)).toBe(true);
     expect(beat.words).toContain(NAMES[frees!]);
+  });
+
+  it('is opened by whoever comes in their own way: Fox has the keys, Mouse the lock, and Bat both on the wing', () => {
+    expect([beat.who, beat.friend!.by]).toEqual([['fox', 'keys'], ['mouse', 'lock'], ['bat', 'snatch']][which]);
   });
 
   it('has nothing standing in the ways into its jail and across it', () => {
@@ -212,10 +216,12 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
 
   it('is seen, both of them at once, by a camera with stone behind it and not before it', () => {
     dungeon.cells[beat.friend!.cell].door.open(1);
-    const { to, stands, side } = comingOut(dungeon, beat.friend!, level);
-    const shot = shotOfTwo(level, { who: beat.who, at: stands, facing: stands.yaw }, { who: beat.friend!.who, at: to, facing: to.yaw }, side);
+    const { from, to, stands, side } = comingOut(dungeon, beat.friend!, level);
+    const shot = shotOfTwo(level, { who: beat.who, at: stands, facing: stands.yaw }, { who: beat.friend!.who, at: to, facing: to.yaw }, side, from);
     for (const share of [0, 0.5, 1]) {
       const { x, y, z } = shot(share);
+      // Not from in the cell, between its bars.
+      expect((x - from.x) * (stands.x - to.x) + (z - from.z) * (stands.z - to.z)).toBeGreaterThan(0);
       for (const one of [{ ...to, high: FACE[beat.friend!.who] }, { ...stands, high: FACE[beat.who] }]) {
         const [dx, dy, dz] = [one.x - x, one.y + one.high - y, one.z - z];
         const far = Math.hypot(dx, dy, dz);

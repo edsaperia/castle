@@ -39,7 +39,7 @@ export interface DungeonPlaces {
 export interface OpenWay extends Spot { readonly share: number; open(share: number): void }
 
 /** The ring of keys on its board. */
-export interface Keys extends Spot { readonly isTaken: boolean; take(): void }
+export interface Keys extends Spot { readonly isTaken: boolean; take(): void; /** On its hook again, as when somebody else has been locked up with it. */ hang(): void }
 
 export interface Dungeon extends Pick<DungeonPlaces, 'room' | 'isBelow' | 'gaoler' | 'table'> {
   keys: Keys;
@@ -148,7 +148,7 @@ export function openDungeon(places: DungeonPlaces | null | undefined): Dungeon |
   const ways = cells.map(({ room: own, captive, door, hasBreach }) => ({ room: own, captive, door: wayOf(door), breach: hasBreach ? loose : null }));
   return {
     room, isBelow, gaoler, table, breachFrom: breach?.room ?? null, cells: ways, things,
-    keys: { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; } },
+    keys: { ...keys, get isTaken() { return isTaken; }, take() { isTaken = true; }, hang() { isTaken = false; } },
     reset() {
       isTaken = false;
       things.isGone = false;

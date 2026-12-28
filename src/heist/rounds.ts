@@ -187,7 +187,7 @@ export function crewDeeds(plan: Plan, done: number, taken: readonly ThingKind[],
 }
 
 /** Who lets the plan's friend out. */
-export const springerOf = ({ beats }: Pick<Plan, 'beats'>): CrewName | undefined => beats.find(({ friend }) => friend)?.who;
+export const springerOf = ({ beats, friend: own }: Pick<Plan, 'beats' | 'friend'>): CrewName | undefined => beats.find(({ friend }) => friend && friend.who === own)?.who;
 
 /** Which end a heist came to: the crown taken, left early at an offer, or blown and scrambled out of. */
 export type EndKind = 'crown' | 'left early' | 'blown';
