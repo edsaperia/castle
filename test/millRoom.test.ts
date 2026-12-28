@@ -9,6 +9,7 @@ import { Storeys } from '../src/castle/storeys';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
 import type { HeistStop } from '../src/heist/ask';
+import { planInHooks } from './helpers/castleInHooks';
 import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 
@@ -48,23 +49,30 @@ describe('a heist that asks for a mill', () => {
 
 describe('Bearbridge’s plan', () => {
   const { recipe } = castleNamed('bearbridge')!;
-  it.each([1, 2, 4, 8, 9, 11, 12, 13, 15, 19, 20, 21, 22, 28, 34])('has the mill in castle %i, on the bank that the gate is on, with a wall for its wheel', (seed) => {
-    const { plan } = planFor(settle(recipe, seed), seed, true);
-    const place = plan.critical!.places!.find(({ asked: { is } }) => is === 'mill')!;
-    if (!place.given) throw new Error(place.why);
-    // Across the river is where the two numbers of a cell's name add up to more than nothing.
-    const across = (cell: string) => cell.split(':')[1].split(',').map(Number).reduce((sum, one) => sum + one, 0);
-    const room = plan.rooms.find(({ id }) => id === place.rooms[0])!;
-    expect(Math.max(...room.cells.map(across))).toBe(-6);
-    // And that is where the machine finds its wall, with floor for the hoist and the hand wheel.
-    const wall = millWallOf(new Storeys(plan))!;
-    expect([wall.room.id, wall.hasHoist, wall.handSides.length > 0]).toEqual([room.id, true, true]);
+  // Planned in hooks, a step in each: with a crossing asked for, a castle is dressed as well to see that it has its mill.
+  describe.each([1, 2, 4, 8, 9, 11, 12, 13, 15, 19, 20, 21, 22, 28, 34])('castle %i', (seed) => {
+    let plan: FloorPlan;
+    planInHooks(settle(recipe, seed), seed, true, (planned) => { plan = planned.plan; });
+    it('has the mill, on the bank that the gate is on, with a wall for its wheel', () => {
+      const place = plan.critical!.places!.find(({ asked: { is } }) => is === 'mill')!;
+      if (!place.given) throw new Error(place.why);
+      // Across the river is where the two numbers of a cell's name add up to more than nothing.
+      const across = (cell: string) => cell.split(':')[1].split(',').map(Number).reduce((sum, one) => sum + one, 0);
+      const room = plan.rooms.find(({ id }) => id === place.rooms[0])!;
+      expect(Math.max(...room.cells.map(across))).toBe(-6);
+      // And that is where the machine finds its wall, with floor for the hoist and the hand wheel.
+      const wall = millWallOf(new Storeys(plan))!;
+      expect([wall.room.id, wall.hasHoist, wall.handSides.length > 0]).toEqual([room.id, true, true]);
+    });
   });
 
-  it.each([1, 2, 4, 8])('has a doorway at each end of every spiral stair, in castle %i', (seed) => {
-    const { plan } = planFor(settle(recipe, seed), seed, true);
-    const spirals = plan.stairs.filter(({ kind }) => kind === 'spiral').flatMap(({ bottom, top }) => [bottom, top]);
-    expect(spirals.filter(({ floor, cell }) => !plan.openings.some((one) => one.floor === floor && one.between.includes(cell)))).toEqual([]);
+  describe.each([1, 2, 4, 8])('castle %i, its spiral stairs', (seed) => {
+    let plan: FloorPlan;
+    planInHooks(settle(recipe, seed), seed, true, (planned) => { plan = planned.plan; });
+    it('have a doorway at each end', () => {
+      const spirals = plan.stairs.filter(({ kind }) => kind === 'spiral').flatMap(({ bottom, top }) => [bottom, top]);
+      expect(spirals.filter(({ floor, cell }) => !plan.openings.some((one) => one.floor === floor && one.between.includes(cell)))).toEqual([]);
+    });
   });
 });
 
