@@ -132,6 +132,9 @@ const isAtWalkway = ({ plan: { walkways } }: Storeys, one: number, at: Point) =>
     return Math.hypot(from[0] + along[0] * s - at[0], from[1] + along[1] * s - at[1]) < WALKWAY;
   }));
 
+/** Whether a bridge goes over a cell higher up, whose piers come down past all that is under it. */
+const isUnderBridge = (storeys: Storeys, floor: number, cell: string | undefined) => cell !== undefined && storeys.plan.rooms.some((room) => room.kind === 'bridge' && room.floor > floor && room.cells.includes(cell));
+
 /** The plain wall under and beside a side of a high room, if it is one to climb. */
 function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor: number, { from, to, length }: Side): { clear: number; air: number; view: number; wall: OnWall } | undefined {
   const along = direction(from, to);
@@ -139,7 +142,7 @@ function wallBelow(storeys: Storeys, roofs: ReadonlyMap<string, RoofCell>, floor
   const place = (s: number, out: number): Point => [from[0] + along[0] * s - inwards[0] * out, from[1] + along[1] * s - inwards[1] * out];
   const isOpen = (one: number, at: Point) => {
     const cell = storeys.cellAt(...at);
-    return storeys.at(one, cell) === undefined && !roofs.has(`${one} ${cell}`) && !isAtWalkway(storeys, one, at);
+    return storeys.at(one, cell) === undefined && !roofs.has(`${one} ${cell}`) && !isAtWalkway(storeys, one, at) && !isUnderBridge(storeys, one, cell);
   };
   const hasAir = (one: number, s: number) => [0.35, 0.8, 1.2, 1.6, 2, AIR.least].every((out) => isOpen(one, place(s, out)));
   /** Whether there is wall on a floor so far along it, with air before it. */

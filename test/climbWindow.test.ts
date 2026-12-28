@@ -2,6 +2,7 @@
 // and the climb to it.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { castleNamed } from '../src/campaign/castles';
 import { isBeforeClimb } from '../src/castle/climbWindow';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -141,6 +142,21 @@ describe('the wall under the open window', () => {
     expect(windows.filter((one) => !one.isOpen && one.top > climbTo!.wall.low && one.foot < climbTo!.wall.high && Math.hypot(middleOf(one)[0] - middle[0], middleOf(one)[1] - middle[1]) < 0.3)).toEqual([]);
     expect(standingUp(buttresses).filter(({ from, to, low, high }) => isBeforeClimb(climbTo!, from, to, low, high))).toEqual([]);
     expect(cloths.hung.filter(({ room, at: [x, y, z], height }) => room === null && isBeforeClimb(climbTo!, [x, y], [x, y], z - height, z))).toEqual([]);
+  });
+});
+
+// Of Foxhall's seeds 1 to 20 these had their window under a bridge. In 16 its piers were right before the wall, so that Fox
+// had to go in over the outer wall, 286 m from his first stop.
+describe.each([10, 15, 16])('the open window of Foxhall, seed %i, which has bridges high up', (seed) => {
+  let [planned, dressed] = [] as unknown as [ReturnType<typeof planFor>, DressedCastle];
+  beforeAll(() => { planned = planFor(settle(castleNamed('foxhall')!.recipe, seed), seed, true); });
+  beforeAll(() => { dressed = dressCastle(planned.plan); });
+
+  it('is under none of them, whose piers come down to the ground, and can be climbed to', () => {
+    const bridges = dressed.storeys.plan.rooms.filter(({ kind, floor }) => kind === 'bridge' && floor > dressed.climbTo!.floor).flatMap(({ cells }) => cells);
+    for (const out of [0.4, 1.2, 2, 2.4]) expect(bridges).not.toContain(dressed.storeys.cellAt(...before(dressed, out)));
+    const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+    expect(climbToWindow({ dressed, level }, 1, planned.plan.seed)).toBeDefined();
   });
 });
 
