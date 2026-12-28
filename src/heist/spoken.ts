@@ -69,11 +69,11 @@ export const offered = (ways: readonly string[], still: number): ToSay => ({ wor
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "Leave now with nothing, or go
- * deeper for the book and the astrolabe, worth 90 more. 40 s in hand." is "Leave now, or go deeper, for the book, and the
+ * deeper for the book and the astrolabe, worth 90 more coins. 40 s in hand." is "Leave now, or go deeper, for the book, and the
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^Leave now .*?, or go deeper(?: for (.*?), worth \d+ more)?\. /);
+  const offer = line.match(/^Leave now .*?, or go deeper(?: for (.*?), worth \d+ more coins)?\. /);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
   const things = offer[1]?.split(/, | and /) ?? [];
   if (!things.length) return 'Leave now, or go deeper.';

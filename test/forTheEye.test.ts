@@ -24,6 +24,6 @@ describe('the line for the eye of one on the move', () => {
     expect(forTheEye('Turn round: the door behind you, into the guard room.')).toBe('Turn round: the door behind you, into the guard room.');
   });
   it('leaves what is to be done alone, once they are there', () => {
-    for (const words of ['The dungeon: you have the keys. Now Mouse’s door, on your right.', 'The kitchen: take the silver ewer from the work table.', 'The chapel: look for the altar.']) expect(forTheEye(words)).toBe(words);
+    for (const words of ['The dungeon: you have the keys. Now Mouse’s door, on your right.', 'The kitchen: take the silver jug from the work table.', 'The chapel: look for the altar.']) expect(forTheEye(words)).toBe(words);
   });
 });
