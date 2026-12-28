@@ -7,6 +7,8 @@ import { altitudeOf, sunDirection, wrapHour, type Direction } from './sun';
 export interface Sky {
   /** The time of year, for what grows. */
   season: Season;
+  /** Whether snow lies on the land: in winter, unless it rains. */
+  hasSnow: boolean;
   gradient: Gradient;
   sun: Disc & {
     /** The brighter sky round the sun: its colour, and how strong it is (0 to 1). */
@@ -96,6 +98,7 @@ export function createSky({ hour, season, weather }: SkySettings): Sky {
 
   return {
     season,
+    hasSnow: season === 'winter' && weather !== 'rain' && weather !== 'storm',
     gradient,
     sun: {
       direction: sunward,
