@@ -148,15 +148,16 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
 - **Where** (`src/heist/dogsWork.ts`): nothing stands at first on the way of anyone before Dog, nothing is left on the way
   of anyone after, and the one it is for has a longer way round, which they would take without it. The plate lifts a grille
   in a doorway of their way, next to the board.
-- **The castles it is in** (#227, #312): a heist that asks for crossings, as three of the campaign's large castles do
-  (Bearbridge, Owlscar and Foxhall, `crossings: 1` in `castles.ts`; any castle by `&crossings=1`). Where Dog
+- **The castles it is in** (#227, #312): a heist that asks for crossings, as Bearbridge and Owlscar do
+  (`crossings: 1` in `castles.ts`; any castle by `&crossings=1`). Where Dog
   comes to a crossing first and Mouse or Bat later, the board is laid on the crossing's floor, on its squares with nothing
   on them (`clear`), with the plate on one off every way (`aside`), and the whole board searched; where the crossing gives
   none, by the plain rules round where their ways first meet, still never on a crossing's furnished square. A castle's own
-  machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`). Goosemere asks for none:
-  its crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
-  fountain stopped*). None of its seeds 1 to 20 has the push.
-  In ten seeds of each of the four, Dog's push lies in 23 of 40, 15 of them on the crossing. (Before crossings, a table of
+  machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`). Goosemere asks for none: its
+  crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
+  fountain stopped*), and none of its seeds 1 to 20 has the push.
+  On the page's own plan, with its links (#350): in 24 seeds of Bearbridge Dog's push is in 5 castles, 2 of them on the
+  crossing; in 20 of Owlscar, in 13, 9 on the crossing. (Before crossings, a table of
   seeds found by script had doorways made arches for it; it went once crossings were on.)
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
@@ -220,7 +221,7 @@ both once, at the start.
   one off every way, in 5 to 12 moves.
 - `node test/browser/dogsWork.ts [folder] [push]` (`DOGS=owlscar:2` for another): Bearbridge at seed 5 on the heist's site, from the tavern's table to home, its other minigames left out, with the push played out on
   the cells and Mouse through after; with `push`, only as far as the push.
-- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=6&dogs&out=…`: the heist played by script
+- `node test/browser/playtest.ts serve`, then `new?heist&castle=bearbridge&seed=7&dogs&out=…`: the heist played by script
   up to the push, which is then the playtester's.
 - `node test/browser/minigames.ts`: by thumb, a step, *Begin again*, the words and buttons clear of each other, and a push
   played out to every plate held, with its card and its sounds.

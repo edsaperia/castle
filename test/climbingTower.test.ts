@@ -24,7 +24,7 @@ import { MOUSEHOLD_BEFORE } from './helpers/mouseholdBefore';
 const recipeOf = (id: string, seed: number) => settle(castleNamed(id)!.recipe, seed);
 const heistPlan = (id: string, seed: number) => planFor(recipeOf(id, seed), seed, true).plan;
 /** Goosemere as it was before it had a cloister: 80 m across, where some castles have few places for a tower. */
-const smallerRecipe = (seed: number) => ({ ...recipeOf('goosemere', seed), size: 20, crossings: 1, grandFeature: 'none', cloisters: 0 } as const);
+const smallerRecipe = (seed: number) => ({ ...recipeOf('goosemere', seed), size: 20, grandFeature: 'none', cloisters: 0 } as const);
 /** A cell's place in rows and columns, one apart from cell to cell, and its name again. */
 const placeOf = (cell: string) => { const [u, v] = cell.split(':')[1].split(',').map(Number); return [(u + v) / 2, (v - u) / 2]; };
 const cellAt = ([a, b]: readonly number[]) => `${(a - b) % 2 === 0 ? 'main' : 'gap'}:${a - b},${a + b}`;

@@ -41,6 +41,7 @@ export function shaftOf(storeys: Storeys) {
 
 export const lift: MachineMaker = {
   name: 'lift',
+  canBe: (storeys) => typeof shaftOf(storeys)?.room === 'object',
   make({ storeys }): Machine | undefined {
     const shaft = shaftOf(storeys);
     if (!shaft || typeof shaft.room !== 'object') return undefined;

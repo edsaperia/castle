@@ -25,7 +25,8 @@ import { generateTerrain, type Terrain } from '../terrain/terrain';
 import { barriers, trunks } from '../walk/practiceGround';
 import { chanceOf } from './chance';
 import { LEAST_FLOORS } from './climbWindow';
-import { climbOf, dressCastle, type DressedCastle } from './dressCastle';
+import { climbOf, dressCastle, storeysOf, type DressedCastle } from './dressCastle';
+import { askedMachines } from './drawnBridges';
 import { makersOf } from './machines/makers';
 import type { MadeOnLand } from './feature';
 import { FEATURES, madeBy } from './features';
@@ -216,14 +217,24 @@ export function* planSteps(recipe: RecipeRequest, seed: number, isHeist = false)
   const own = planOnly(recipe, seed, isHeist);
   if (!isHeist || !((recipe.crossings ?? 0) > 0) || (recipe.machine ?? 'none') === 'none') return own;
   yield own;
-  const asked = makersOf(recipe.machine!).length;
-  const dressed = dressCastle(own.plan);
-  if (dressed.machines.length >= asked) return { ...own, dressed };
+  const makers = makersOf(recipe.machine!);
+  // Told from the plan where each of them can be, which spares dressing it; else from the castle dressed.
+  const canTell = makers.every(({ canBe }) => canBe);
+  const machinesOf = (plan: FloorPlan): { count: number; dressed?: DressedCastle } => {
+    if (canTell) {
+      const storeys = storeysOf(plan);
+      return { count: makers.filter(({ canBe }) => canBe!(storeys)).length };
+    }
+    const dressed = dressCastle(plan);
+    return { count: askedMachines(dressed).length, dressed };
+  };
+  const mine = machinesOf(own.plan);
+  if (mine.count >= makers.length) return { ...own, dressed: mine.dressed };
   yield own;
   const without = planOnly({ ...recipe, crossings: 0 }, seed, isHeist);
   yield own;
-  const plain = dressCastle(without.plan);
-  return plain.machines.length > dressed.machines.length ? { ...without, dressed: plain } : { ...own, dressed };
+  const plain = machinesOf(without.plan);
+  return plain.count > mine.count ? { ...without, dressed: plain.dressed } : { ...own, dressed: mine.dressed };
 }
 
 function planOnly(recipe: RecipeRequest, seed: number, isHeist: boolean): Planned {
