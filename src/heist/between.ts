@@ -14,6 +14,9 @@ import type { Beat, Plan } from './plan';
 
 /** A way shorter than this needs none of those that are being tried: 20 m. */
 const SHORT = metres(20);
+/** One of this and more, 50 m, is not left without until its rooms have been looked over so many times more: a game has a place in a room by chance. */
+const LONG = metres(50);
+const LOOKS = 5;
 
 /** The rooms that a beat's way comes to, each with how far along it is, and how long the longer of the two walks is that it leaves. */
 export function middlesOf({ route, friend, where }: Pick<Beat, 'route' | 'friend' | 'where'>, graph: NavGraph): { room: string; at: number; leaves: number }[] {
@@ -70,8 +73,10 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
   const order = games.map((game) => ({ game, times: game.isRough ? 1 + (seen[game.name] ?? 0) : 0, by: rng() })).sort((a, b) => a.times - b.times || a.by - b.by).map(({ game }) => game);
   // The settled ones have their places before any other: each in the scene where it is most in the middle.
   const longest = beats.map((beat, i) => ({ beat, i })).filter(({ beat }) => beat.round !== undefined && beat.kind !== 'out' && !beat.game).sort((a, b) => b.beat.route.length - a.beat.route.length);
-  for (const own of [order.filter(({ isRough }) => !isRough), order]) for (const { beat, i } of longest) {
-    if (beats[i].game || (own === order && beat.route.length < SHORT)) continue;
+  // And at last a long way that is still without one is looked over again, from other places in its rooms.
+  const passes = [{ own: order.filter(({ isRough }) => !isRough), least: 0, looks: 0 }, { own: order, least: SHORT, looks: 0 }, ...Array.from({ length: LOOKS }, (_, k) => ({ own: order, least: LONG, looks: k + 1 }))];
+  for (const { own, least, looks } of passes) for (const { beat, i } of longest) {
+    if (beats[i].game || beat.route.length < least) continue;
     const taken = new Set(beats.flatMap(({ game }) => (game ? [game.room] : [])));
     const had = new Set(beats.flatMap(gamesIn));
     place: for (const { room } of middlesOf(beat, graph)) {
@@ -79,7 +84,7 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
       for (const game of own) {
         if (had.has(game.name) || (game.who && game.who !== beat.who) || (game.isInTheWay && isUsedBefore(plan.beats, i, room, graph))) continue;
         for (const round of roundsFor(game, beat.round!)) {
-          const seed = plan.seed * 31 + i;
+          const seed = plan.seed * 31 + i + looks * 1000;
           try {
             const found = yield* game.place({ dressed, level, graph }, { room, round, seed, beat, beats });
             if (!found) continue;
