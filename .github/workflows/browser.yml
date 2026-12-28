@@ -1,0 +1,60 @@
+name: browser checks
+
+# The browser checks that a landing needs (tools/browserChecks/list.ts), in parts side by side, two at a time in each.
+# One that fails is run once more by itself, and the summary names it. Pictures and logs of a failure are kept with the run.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT: 1.63.0
+
+jobs:
+  part:
+    name: browser ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The project does not list it: a global one, found through NODE_PATH.
+      - run: |
+          npm install --global playwright@$PLAYWRIGHT
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ env.PLAYWRIGHT }}
+      - run: playwright install --with-deps --only-shell chromium
+      - run: npm run browser -- --part=${{ matrix.part }}/10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-checks-${{ matrix.part }}
+          path: browser-checks
+          retention-days: 7
+
+  summary:
+    name: browser summary
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: browser-checks
+      - run: npm run browser -- --summary
