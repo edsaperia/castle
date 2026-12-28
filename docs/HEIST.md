@@ -151,12 +151,12 @@ The larger castles, 12 heists of each, before → now:
 
 | | The longest walk with nothing on it, in the middle one | In the worst | All the walks |
 |---|---|---|---|
-| Belfry Crag | 148 → 96 m | 248 → 176 m | 572 → 436 m |
+| Belfry Crag | 148 → 89 m | 248 → 176 m | 572 → 413 m |
 | Houndsmoor | 168 → 66 m | 286 → 109 m | 598 → 439 m |
-| Goosemere | 236 → 126 m | 319 → 205 m | 1072 → 760 m |
-| Bearbridge | 170 → 94 m | 349 → 136 m | 818 → 637 m |
-| Owlscar | 206 → 102 m | 269 → 162 m | 1005 → 728 m |
-| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 746 m |
+| Goosemere | 236 → 138 m | 319 → 182 m | 1072 → 750 m |
+| Bearbridge | 170 → 98 m | 349 → 160 m | 818 → 640 m |
+| Owlscar | 206 → 102 m | 269 → 149 m | 1005 → 724 m |
+| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 748 m |
 
 **What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 
