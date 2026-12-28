@@ -31,7 +31,7 @@ import { resetFloorLevers } from '../castle/floorLevers';
 import { setTakenWords, withSet } from './sets';
 import { wayInWindow } from './wayInWindow';
 import { withDarkLink, withLinks } from './links';
-import { LINK_KINDS, metIn, type LinksNow, type LinkScene } from './linksInPlay';
+import { LINK_KINDS, type LinksNow, type LinkScene } from './linksInPlay';
 import { createCaught } from './caughtInPlay';
 import { createLeaving } from './leavingInPlay';
 import { createSaid } from './saidInPlay';
@@ -311,6 +311,7 @@ export interface HeistNow {
   asleep: readonly GuardBody[];
   taken: { caught: CrewName; rescuer: CrewName; /** His way with them. */ route: PlanRoute; rescue?: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
   onward: number;
+  had: number;
   cut: Cut | undefined;
   changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** Somebody has been caught, and is being locked up: then who, from where, and where whoever springs them begins. */ locks?: { own: LockedUp; from: { x: number; z: number }; begins: Spot; /** Which slip of the heist it is. */ nth: number }; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean }; /** Something has been taken by one who goes straight on: only that is to be seen. */ isTake?: boolean; /** The middle of a scene: somebody was caught, and the plan has another line for that. */ bend?: { nth: number; rescue: Rescue } } | undefined;
   hasOffered: boolean;
@@ -460,6 +461,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.taken = undefined;
   /** How much further the beat that was broken off is from the jail than from where they were caught. */
   heist.onward = 0;
+  /** What was left on the countdown as they were caught. */
+  heist.had = Infinity;
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   heist.cut = undefined;
   /** The scene done, by its beat, and whether the next of the crew is played already. */
@@ -740,18 +743,6 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const place = standsBeside(heist.graph, next.route, at);
     heist.cameFrom = { who, at: own };
     heist.spots.set(who, { x: heist.graph.x[place], y: Number.isNaN(heist.graph.height[place]) ? at.y : heist.graph.height[place], z: -heist.graph.y[place], yaw: own.yaw });
-  }
-
-  /** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
-  function comeToBeMet() {
-    if (!heist.plan || !heist.graph || heist.metFor === heist.clock.beat) return;
-    heist.metFor = heist.clock.beat;
-    const met = metIn(heist.plan, heist.keys, heist.clock.beat);
-    const own = met && heist.spots.get(met.who);
-    if (!own || heist.prisoners.has(met.who)) return;
-    const [x, y, z] = [heist.graph.x[met.place], heist.graph.height[met.place], -heist.graph.y[met.place]];
-    if (Math.hypot(x - own.x, z - own.z) < HEIST.reach && (Number.isNaN(y) || Math.abs(y - own.y) < 1)) return;
-    heist.spots.set(met.who, { x, y: Number.isNaN(y) ? (heist.graph.floor[met.place] - 1) * 2 : y, z, yaw: own.yaw });
   }
 
   /**
@@ -1088,7 +1079,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** Being caught, led off, come for and sprung (`caughtInPlay.ts`). */
-  const { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, give, comeUpBehind } = createCaught(heist, { hardness, minigames, hud, slips, ridden, whispered, whereEach, wayFrom, spotAt, placeOf, linksNow });
+  const { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, goOnWith, comeUpBehind } = createCaught(heist, { hardness, minigames, hud, slips, ridden, whispered, whereEach, wayFrom, spotAt, placeOf, linksNow });
 
   /** Whoever came goes back to where they waited, once the player is gone from there: their own next scene begins where the plan has them. */
   function goHome(player?: Player) {
@@ -1743,7 +1734,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           beginGame(beat.game);
           if (!heist.game!.isOver) return;
         }
-        comeToBeMet();
+        for (const kind of LINK_KINDS) kind.toBegin?.(heist);
         // At the links: a scene begun at one is all of the picture; else what is done to them by coming up to them.
         for (const scene of LINK_KINDS.flatMap((kind) => kind.scenes?.(heist, player) ?? [])) if (playAt(scene)) return;
         for (const kind of LINK_KINDS) kind.play?.(linksNow(), player, seconds);
@@ -1765,7 +1756,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
             heist.freed = comingOut(dungeon, beat.friend, heist.castle.level);
             heist.prisoners.delete(beat.friend.who);
             if (beat.isBackup && heist.taken) {
-              give(onwardSeconds(heist.onward));
+              goOnWith(onwardSeconds(heist.onward), heist.plan.beats[heist.clock.beat + 1].route.length);
               setPhase(heist.taken, 'sprung');
             }
           }
@@ -1796,7 +1787,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A beat done: its place said for a moment, the bigger moment.
         const place = heist.names!.get(heist.plan.beats[beatBefore].where.room);
         // But the beat that the plan was blown on was not done.
-        if (heist.leaving?.blownOn === beatBefore) heist.arrived = undefined;
+        // Nor is halfway a place to have come to: the way goes on.
+        if (heist.leaving?.blownOn === beatBefore || heist.plan.beats[beatBefore].isHalfway) heist.arrived = undefined;
         else {
           heist.arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
           cue('arrived');

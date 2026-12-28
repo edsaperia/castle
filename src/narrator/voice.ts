@@ -24,7 +24,7 @@ export interface Voice {
   onSpeaking: ((isSpeaking: boolean) => void) | undefined;
   /** For the checks: the last line said, and those there was no recording for. */
   readonly last: string | undefined;
-  readonly unsaid: readonly string[];
+  readonly unsaid: string[];
 }
 
 export interface VoiceOptions {
