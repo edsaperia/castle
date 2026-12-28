@@ -198,7 +198,10 @@ describe('the furniture of the chambers', () => {
   });
 
   it('lights a room by the candles on its tables, and only such a room', () => {
-    for (const { castle: { furnishings: { candles } }, byRoom } of castles) {
+    for (const { castle: { furnishings: { candles: all }, niches }, byRoom } of castles) {
+      // The candles in a spiral stair's niches are not on tables (test/spiralStairs.test.ts).
+      const stairs = new Set(niches.map(({ room }) => room));
+      const candles = all.filter(({ room }) => !stairs.has(room!));
       const lit = [...byRoom].filter(([, own]) => own.some(({ kind, design }) => hasCandles(kind, design))).map(([id]) => id);
       expect([...new Set(candles.map(({ room }) => room))].sort()).toEqual(lit.sort());
       // Three to a room at most, for a room has six lights in all.

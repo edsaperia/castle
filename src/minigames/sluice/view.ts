@@ -8,15 +8,16 @@ import type { MinigameStage } from '../stage';
 import { inFrom } from '../doorway';
 import { chainOfLinks, SPOTS, strainSpots, type SpotRow, type Spot3 } from '../../props/strain';
 import type { TugRun } from '../tug/tug';
-import type { SluicePlace } from './place';
+import type { HaulPlace } from './place';
 
-export interface SluiceView { draw(run: TugRun, her: Spot3, paws: Spot3 | undefined): void; dispose(): void }
+export interface SluiceView { /** Without `paws` the chain hangs from the wheel, if it is still to be seen there. */
+  draw(run: TugRun, her: Spot3, paws: Spot3 | undefined, hangs?: boolean): void; dispose(): void }
 
 const [PUFFS, PUFF_LASTS] = [16, 0.5];
 /** Let go of, so much of the chain hangs from the rim. */
 const HANGS = metres(0.6);
 
-export function createSluiceView({ group, carried, litAt }: MinigameStage, place: SluicePlace): SluiceView {
+export function createSluiceView({ group, carried, litAt }: MinigameStage, place: HaulPlace): SluiceView {
   const meshes: THREE.Mesh[] = [];
   const add = <T extends THREE.Mesh>(mesh: T): T => { mesh.frustumCulled = false; meshes.push(mesh); group.add(mesh); return mesh; };
   const plain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -30,9 +31,9 @@ export function createSluiceView({ group, carried, litAt }: MinigameStage, place
   // From the side of the rim that is nearest her.
   const rim = { x: place.wheel.x - place.out.x * place.radius, y: place.wheel.y, z: place.wheel.z - place.out.z * place.radius };
   return {
-    draw(run, her, paws) {
+    draw(run, her, paws, hangs = true) {
       const { time, phase, through, charge, dug } = run;
-      chain.through([rim, paws ?? { ...rim, y: rim.y - HANGS }]);
+      chain.through(paws ? [rim, paws] : hangs ? [rim, { ...rim, y: rim.y - HANGS }] : []);
       const isLast = phase === 'rages' || phase === 'heaves all';
       const river = phase === 'tells' ? Math.ceil(through * (run.isFeint ? 2 : 3)) : phase === 'pulls' ? 3 : phase === 'rages' ? Math.ceil(through * 4) : phase === 'heaves all' ? 4 : 0;
       const rows: SpotRow[] = [];

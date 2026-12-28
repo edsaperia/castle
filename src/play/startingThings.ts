@@ -1,7 +1,7 @@
 // Where the things that can be carried are at first: a few on the ground before the player, to try at once, some on the
 // castle's long tables, and the great prize on its stand.
 import type { OpenCastle } from '../castle/createCastle';
-import { STAND } from '../castle/crown';
+import { prizeUp } from '../castle/crown';
 import { prizeOf } from '../heist/loot';
 import { propsOf } from '../castle/features';
 import type { Level } from '../player/level';
@@ -29,7 +29,7 @@ export function layThings(things: Things, castle: Pick<OpenCastle, 'dressed' | '
 
   // The great prize, on its stand in the top room.
   const [cx, cy, cz] = castle.dressed.crown;
-  placeThing(things, prizeOf(castle.dressed.storeys.plan), vec(cx, cz + STAND.height, -cy));
+  placeThing(things, prizeOf(castle.dressed.storeys.plan), vec(cx, cz + prizeUp(castle.dressed.crown), -cy));
 
   let k = 0;
   for (const { props: { models, pieces } } of propsOf(castle.dressed)) {

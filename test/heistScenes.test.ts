@@ -60,6 +60,7 @@ describe('when each part of a change is', () => {
   });
   it('stops over the castle for one who comes in by the air, whose own flight is next', () => {
     expect(timelineOf({ hasThing: false, isLate: false, isFlown: true }).pieces.at(-1)!.part).toBe('above');
+    expect(timelineOf({ hasThing: false, isLate: false, isStraightOn: true }).pieces).toEqual([{ part: 'opening', seconds: 3, which: 0 }]);
   });
   it('is only the taking, for one who goes straight on: all of it, and nothing of the plan', () => {
     const { pieces, total } = timelineOf({ hasThing: true, isLate: false, isTake: true, before: 5 });

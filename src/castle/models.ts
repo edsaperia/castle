@@ -1,6 +1,9 @@
 // The castle's furnishings as the props make them, taken apart into plain data: shapes, and the pictures on them. It does
 // the slow painting, so it runs on another thread.
 import * as THREE from 'three';
+import { stairRunner } from '../props/stairRunner';
+import { stoneBeast } from '../props/stoneBeast';
+import { nicheThing } from '../props/nicheThings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FurnitureKind } from '../furnitureFitting';
 import type { MaterialLibrary } from '../materials/library';
@@ -60,7 +63,7 @@ export interface PackedModel {
 export interface PackedModels { models: PackedModel[]; pictures: Map<string, PropPicture> }
 
 /** Each is as large as its model says, so whatever is asked for fits. */
-function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, breakfasts, isLeft, isPutUp, isEmpty }: Model): THREE.Group | undefined {
+function build(library: MaterialLibrary, { kind, width, length, version, design, door, railing, arms, furniture: made, painting: choice, house, livery, breakfasts, isLeft, isPutUp, isEmpty, stair }: Model): THREE.Group | undefined {
   // A hair more than its size, so that rounding never makes it fit one unit fewer.
   const [w, l] = [width + 1e-3, length + 1e-3];
   if (made) return furniture(library, kind as FurnitureKind, { width: w, depth: made.depth + 1e-3, height: l }, { ...made, isLamp: false });
@@ -84,6 +87,9 @@ function build(library: MaterialLibrary, { kind, width, length, version, design,
   }
   switch (kind) {
     // A square rug is in an octagon, whose piers leave no room for a fringe at its corners.
+    case 'Niche candle': case 'Oil lamp': case 'Carved head': case 'Jug': return nicheThing(library, kind);
+    case 'Stone beast': return livery ? stoneBeast(library, livery, width) : undefined;
+    case 'Stair runner': return stair ? stairRunner(library, { ...stair, ...(livery && { livery }) }) : undefined;
     case 'Large rug': case 'Runner': return carpet(library, { width: w, length: l }, { isFringed: length > width + 1e-6, kind, design: (['Medallion', 'Floral'] as const)[version], seed: version + 1, ...(livery && { livery }) });
     case 'Trestle table': return banquetTable(library, { width: 1.4, length: l + 0.8 }, { isLamp: false, seed: version + 1, breakfasts, isLeft, isPutUp });
     case 'Tapestry': return wallTapestry(library, { width: w, height: l }, { design, seed: version + 1, ...(house && { house }), ...(livery && { livery }) });

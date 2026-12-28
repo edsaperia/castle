@@ -118,6 +118,9 @@ export function* placeRough(plan: Plan, bare: Plan, dressed: DressedCastle, leve
     return kept !== undefined;
   }
 
+  // The crown at the end is lifted as a sleeper's keys are: so there are keys first, in one of Fox's earlier scenes, whatever else that might have had (allFour.ts).
+  const last = bare.beats.at(-1);
+  if (last?.game?.name === 'paw') for (const [i, { who, round = 1 }] of bare.beats.entries()) if (who === 'fox' && round < (last.round ?? 1) && (yield* put(heistGameNamed('paw', games)!, true, i))) break;
   if (wanted && !there.has(wanted.name)) yield* put(wanted, true);
   for (const game of order) if (game !== wanted) yield* put(game, false);
   if (had.size === 0) for (const game of order) if (yield* put(game, true)) break;

@@ -300,7 +300,7 @@ function withBreak(plan: Plan, guide: Guide, found: Break): Plan {
   const { names } = guide;
   const { need, from, to, route, laid } = found;
   const place = names.get(to);
-  const own = linkBeat(guide, 'break', 'dachshund', to, route, justBefore(plan, need), 'we break through', `On to ${laid.shut === 'stones' ? 'the walled-up doorway' : 'the jammed door'} into ${place ? called(place) : 'the next room'}: break through.`);
+  const own = linkBeat(guide, 'break', 'dachshund', to, route, justBefore(plan, need, route), 'we break through', `On to ${laid.shut === 'stones' ? 'the walled-up doorway' : 'the jammed door'} into ${place ? called(place) : 'the next room'}: break through.`);
   const linked = walkOn(insertBeats(plan, need, [{ ...own, target: own.target + parOf(found), game: gameOf(found) }]), guide, need, new Set());
   return withBroken(linked, guide, { by: need, need: need + 1, way: route.path.at(-2)!, from, to, laid });
 }
@@ -338,7 +338,7 @@ function withDoorLink(plan: Plan, guide: Guide, doors?: OwnDoors, castle?: RamCa
     const { sent } = opener;
     const place = names.get(sent.door.room);
     const into = place ? called(place) : 'the next room';
-    const unbar = linkBeat(guide, 'unbar', sent.who, sent.door.room, sent.route, justBefore(plan, sent.at), 'we unbar the door', sent.door.isMouses ? `On to the door into ${into}: in at the mouse door, and unbar it.` : `On to the door into ${into}: unbar it.`);
+    const unbar = linkBeat(guide, 'unbar', sent.who, sent.door.room, sent.route, justBefore(plan, sent.at, sent.route), 'we unbar the door', sent.door.isMouses ? `On to the door into ${into}: in at the mouse door, and unbar it.` : `On to the door into ${into}: unbar it.`);
     linked = walkOn(insertBeats(plan, sent.at, [unbar]), guide, sent.at, new Set());
     door = sent.door;
   }
@@ -443,7 +443,14 @@ export function walkOn(plan: Plan, guide: Guide, i: number, avoid: ReadonlySet<n
 }
 
 /** The round of the beat that a link's scene is put in before, and the hour of the one before that: it is set while that goes on. */
-const justBefore = ({ beats }: Plan, at: number): Pick<Beat, 'round' | 'hour'> => ({ ...(beats[at].round !== undefined && { round: beats[at].round }), hour: beats[at - 1].hour });
+const justBefore = ({ beats }: Plan, at: number, { path }: PlanRoute): Pick<Beat, 'round' | 'hour'> => {
+  const [last, own] = [beats[at - 1], beats[at]];
+  // A round's first scene goes on from where the crew gathered (goingOn.ts `isGathered`). Put before Bat's, which may be the
+  // first for his way in, the scene of one who goes from where they are is the last of the round before (#525).
+  const isElsewhere = (own.round ?? 1) > (last.round ?? 1) && path[0] !== last.route.path.at(-1);
+  const round = isElsewhere ? last.round : own.round;
+  return { ...(round !== undefined && { round }), hour: last.hour };
+};
 
 /** The target of a put-in beat: its walk, and its kind's allowance for its round. */
 const targetOf = (kind: string, route: PlanRoute, round: number | undefined) => Math.round(route.length / HEIST.pace + HEIST.allowance[kind] * (round ? ROUNDS[round - 1].allowance : 1));
@@ -483,7 +490,7 @@ export type IsClear = (x: number, y: number, height: number, isUnderWindow?: boo
  * stretch to either side that nothing stands in front of, or else on the nearest bare wall of the room that has such a
  * stretch, within `KEY_FROM_DOOR` of the door: clear of low windows too if it can be. Undefined if there is none. Without `isClear`, halfway to the corner beside the door.
  */
-function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
+export function keyBy(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['openings'][number], way: number, inside: number, isClear?: IsClear): Pick<LinkKey, 'at' | 'facing'> | undefined {
   // Clear of windows too where it can be, else under one, which hides less of it than anything else would.
   return keyIn(graph, storeys, opening, way, inside, isClear) ?? (isClear && keyIn(graph, storeys, opening, way, inside, (x, y, height) => isClear(x, y, height, true)));
 }
@@ -680,7 +687,7 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoo
 }
 
 /** The scenes that only a link puts in. */
-export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend']);
+export const LINK_KINDS: ReadonlySet<string> = new Set(['unbar', 'break', 'key', 'pass', 'unlatch', 'mend', 'lock', 'haul']);
 
 /** With its walks to be short (docs/HEIST.md, *Short walks*), no link may make a scene a longer walk than this, 150 m, that was not one before. */
 const SHORT = { longest: metres(150) } as const;
