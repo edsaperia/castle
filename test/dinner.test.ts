@@ -31,11 +31,16 @@ import { turnBetween, yawTowards } from '../src/guards/senses';
 import { BODY_RADIUS } from '../src/player/measures';
 import { playEvade } from './helpers/playEvade';
 
-/** Walks straight for the way out with no thought of him, as soon as the opening look is over. */
-function walkStraight(run: EvadeRun): EvadeRun {
+/** Walks straight for the way out with no thought of him, as soon as the opening look is over. As he looks round, they stand still, though not at once, or step from side to side. */
+function walkStraight(run: EvadeRun, asHeLooks: 'walks on' | 'stands' | 'dithers' = 'walks on'): EvadeRun {
   const { straight, exit, out } = run.watch;
   const way = [...straight, { ...exit, x: exit.x + out.x, z: exit.z + out.z }];
-  for (let at = 0; !run.result && run.timesCaught === 0 && run.time < 90;) {
+  for (let at = 0, looked = 0; !run.result && run.timesCaught === 0 && run.time < 90;) {
+    looked = run.isLookingRound ? looked + 1 / 60 : 0;
+    if (looked > 0.6 && asHeLooks !== 'walks on') {
+      run.tick(1 / 60, { right: asHeLooks === 'stands' ? 0 : Math.sin(looked * 7) > 0 ? 1 : -1, up: 0, press: false, isHeld: false });
+      continue;
+    }
     const { x, z, yaw } = run.player;
     while (at < way.length - 1 && Math.hypot(way[at].x - x, way[at].z - z) < 0.2) at++;
     const [dx, dz] = [way[at].x - x, way[at].z - z];
@@ -90,12 +95,23 @@ describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard
     expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(6);
   });
 
-  it('has his back to whoever walks straight through once he has it, and never turns round', () => {
+  it('has his back to whoever walks through once he has it, and half turns once, seeing only who moves', () => {
     const { fed } = plan.beats.find(isHis)!.game!;
     const said = [plan.beats.find(isHis)!.game!.watch!, fed!].map((one) => { const run = startEvade(one, level); while (run.isLooking) run.tick(1 / 60, { right: 0, up: 0, press: false, isHeld: false }); return saysNow(run); });
-    expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. We slip by behind him.']);
-    const run = walkStraight(startEvade(fed!, level));
+    expect(said).toEqual(['He’s waiting for his dinner. It’s late.', 'He has his dinner. We slip by behind him. If he looks round, we’re furniture.']);
+    const run = walkStraight(startEvade(fed!, level), 'stands');
+    const [he] = fed!.guards[0].posts;
+    const nearest = Math.min(...fed!.straight.map(({ x, z }) => Math.hypot(x - he.x, z - he.z)));
+    // Where their way comes nowhere near him he may never have cause to.
+    const looks = run.happenings.filter(({ kind }) => kind === 'looks round').length;
+    expect(looks).toBeLessThanOrEqual(1);
+    if (nearest < metres(5)) expect(looks).toBe(1);
     expect([run.result !== undefined, run.wentRound, run.happenings.filter(({ kind }) => kind === 'unsure' || kind === 'caught')]).toEqual([true, false, []]);
+    expect(run.took).toBeLessThan(run.par);
+    // Whoever walks on under his eyes is noticed, and whoever dithers there is caught.
+    if (nearest >= metres(5)) return;
+    expect(walkStraight(startEvade(fed!, level)).happenings.map(({ kind }) => kind)).toContain('unsure');
+    expect(walkStraight(startEvade(fed!, level), 'dithers').happenings.map(({ kind }) => kind)).toContain('caught');
   });
 
   it('has floor beside the hatch, where Mouse climbs out behind him, clear of where he stands', () => {
