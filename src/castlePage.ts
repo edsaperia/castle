@@ -76,7 +76,8 @@ import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
-import narratorsRecordings from './narrator/recordings.pack?url';
+import narratorsFirst from './narrator/recordings.pack?url';
+import narratorsRest from './narrator/seldom.pack?url';
 import { toHear } from './castle/toHear';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
@@ -165,11 +166,11 @@ const GAOLER_HEARD = 12;
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
 const narrator = createNarrator(deviceStore, createVoice({
   speaker,
-  fetchPack: async () => {
-    const answer = await fetch(narratorsRecordings);
+  fetchPacks: [narratorsFirst, narratorsRest].map((file) => async () => {
+    const answer = await fetch(file);
     if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
     return answer.arrayBuffer();
-  },
+  }),
 }), (isDown) => {
   heistMusic.duck(isDown);
   sounds.duck(isDown);

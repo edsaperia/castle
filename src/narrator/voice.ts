@@ -1,7 +1,7 @@
 // Fox's voice: his recordings, through the page's one way out for sound. No other voice stands in for his: a line he has no
 // recording for is not said, and one that comes late is dropped, for a late direction is worse than none.
 import type { Speaker } from '../sounds/speaker';
-import { readPack, recordingsFor, type Pack } from './pack';
+import { joinPacks, readPack, recordingsFor, type Pack } from './pack';
 
 export interface Voice {
   /**
@@ -17,7 +17,7 @@ export interface Voice {
   readonly canBeHeard: boolean;
   /** Whether a line has all its recordings. */
   has(line: string): boolean;
-  /** Fetches the recordings, once. */
+  /** Fetches the recordings, once: what has come can be said while the rest is on its way. */
   prepare(): void;
   /** Called as it begins to speak and as it ends. */
   onSpeaking: ((isSpeaking: boolean) => void) | undefined;
@@ -28,8 +28,8 @@ export interface Voice {
 
 export interface VoiceOptions {
   readonly speaker: Speaker;
-  /** Fetches the file of recordings. */
-  readonly fetchPack: () => Promise<ArrayBuffer>;
+  /** Each fetches a file of recordings: what every heist needs first, and then the rest. */
+  readonly fetchPacks: readonly (() => Promise<ArrayBuffer>)[];
 }
 
 /** So many recordings are kept open: the directions' commonest few score. */
@@ -41,8 +41,10 @@ const SOON = 0.5;
 /** A line that is not begun within so many seconds, while its recordings are opened, is dropped: a direction, and a line of a scene. */
 const LATE = { direction: 1, story: 4 } as const;
 
-export function createVoice({ speaker, fetchPack }: VoiceOptions): Voice {
+export function createVoice({ speaker, fetchPacks }: VoiceOptions): Voice {
   let pack: Pack | undefined;
+  /** How many of the files have come. */
+  let come = 0;
   let asked: Promise<void> | undefined;
   const open = new Map<string, Promise<AudioBuffer>>();
   /** What is being said: each phrase's own gain, and when it begins and ends on the mixer's clock. */
@@ -95,7 +97,13 @@ export function createVoice({ speaker, fetchPack }: VoiceOptions): Voice {
     has: (line) => pack !== undefined && recordingsFor(line, pack) !== undefined,
     prepare() {
       // Asked for again at the next line, if it did not come.
-      asked ??= fetchPack().then((file) => { pack = readPack(file); }).catch(() => { asked = undefined; });
+      asked ??= (async () => {
+        // One after the other, so that the second does not slow down the first.
+        for (; come < fetchPacks.length; come++) {
+          const next = readPack(await fetchPacks[come]());
+          pack = pack ? joinPacks(pack, next) : next;
+        }
+      })().catch(() => { asked = undefined; });
     },
     say(line, when, { begun, isStory = false } = {}) {
       const audio = speaker.context;
