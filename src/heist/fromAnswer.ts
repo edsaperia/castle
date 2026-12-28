@@ -24,7 +24,6 @@ import { marksOf, nameRooms, ONLY_WAYS, type NamedRoom } from './places';
 import { signsFor } from './signs';
 import { gatePlace, placesIn, routeBy, routeTo } from './route';
 import { KINDS_OF } from './ways';
-import { walledPlace, without } from './walledUp';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
 export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
@@ -106,11 +105,9 @@ export function planFromAnswer(dressed: DressedCastle, whole: NavGraph, level: L
   if (!critical) return undefined;
   const names = nameRooms(dressed);
   // What is walled up is no way until Dog has a way through it.
-  const walled = walledPlace(whole, dressed.storeys.plan);
-  const graph: NavGraph = walled === undefined ? whole : { ...whole, next: [...whole.next] };
-  const [open, shut] = [whole.next, without(whole, [walled]).next];
-  const setWalled = (isWalled: boolean) => { if (walled !== undefined) for (const id of [walled, ...open[walled]]) graph.next[id] = (isWalled ? shut : open)[id]; };
-  setWalled(true);
+  const { walled } = whole;
+  const graph: { -readonly [Of in keyof NavGraph]: NavGraph[Of] } = { ...whole };
+  const setWalled = (isWalled: boolean) => { graph.walled = isWalled ? walled : undefined; };
   const atGate = gatePlace(graph, gate);
   const inside = reachable(graph, atGate);
   const making = { graph, level, names, storeys: dressed.storeys, marks: marksOf(dressed), inside };

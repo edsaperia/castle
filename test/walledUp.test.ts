@@ -9,7 +9,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import { routeTo } from '../src/heist/route';
-import { roundShut, walledPlace } from '../src/heist/walledUp';
+import { roundShut } from '../src/heist/walledUp';
 import { withScenes } from '../src/heist/watches';
 import { minigameNamed } from '../src/minigames/minigames';
 import type { LaidRam } from '../src/minigames/ram/onPage';
@@ -26,7 +26,7 @@ beforeAll(() => {
     level = createMeshLevel(castleSolids(dressed));
     while (!clearJoins(graph, level)(1000));
     plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
-    at = walledPlace(graph, dressed.storeys.plan)!;
+    at = graph.walled!;
     hers = plan.beats.findIndex(({ game }) => (game?.laid as LaidRam | undefined)?.shut === 'stones' && game?.name === 'ram');
     return hers >= 0;
   });
@@ -66,13 +66,16 @@ describe('the wall that Dog breaks', () => {
     const { path } = plan.beats[hers].route;
     const i = path.indexOf(at);
     const [before, beyond] = [path[i - 1], path[i + 1]];
-    const direct = routeTo(graph, before, [beyond])!;
+    const open = roundShut(graph, []);
+    const direct = routeTo(open, before, [beyond])!;
     expect(direct.path).toEqual([before, at, beyond]);
     const round = routeTo(roundShut(graph, shut), before, [beyond]);
+    // The graph as it is made has it walled up too, for whoever asks the way of nobody.
+    expect(routeTo(graph, before, [beyond])?.path).toEqual(round?.path);
     // 30 m or more, where there is a way round at all.
     if (round) expect(round.length).toBeGreaterThan(15);
     wall.open!();
-    expect(roundShut(graph, wall.shut())).toBe(graph);
+    expect(routeTo(roundShut(graph, wall.shut()), before, [beyond])!.path).toEqual(direct.path);
   });
 });
 
