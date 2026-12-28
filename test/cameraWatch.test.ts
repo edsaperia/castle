@@ -11,6 +11,8 @@ import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const seeds = process.env.SEEDS ? process.env.SEEDS.split(',').map(Number) : [21];
 const all: Shown[][] = [];
+/** What each scene's first look has in it. */
+const looks: string[] = [];
 
 describe.each(seeds)('the camera past the guards in castle %i', (seed) => {
   let castle: HeistCastle;
@@ -20,6 +22,7 @@ describe.each(seeds)('the camera past the guards in castle %i', (seed) => {
     const watch = watchIn(castle.dressed.storeys, castle.level, round, seed);
     if (!watch) return;
     const scene = evading({ ...castle, snuffed: createSnuffed(), plan: castle.dressed.plan, onLand: {} } as unknown as Parameters<typeof evading>[0], watch);
+    looks.push(watch.glance.hasGuard ? (watch.glance.from === undefined ? 'both' : 'him first') : 'the way out');
     own.push(watchScene(scene, castle.level));
     scene.dispose();
     console.log(`camera watch, castle ${seed}, round ${round}, ${watch.room}: ${JSON.stringify(watchFigures(own.at(-1)!))}`);
@@ -41,6 +44,11 @@ describe.each(seeds)('the camera past the guards in castle %i', (seed) => {
 afterAll(() => console.log(`camera watch, castles ${seeds.join(', ')}: ${JSON.stringify(watchFigures(all.flat()))}`));
 
 describe('the camera past the guards, in all of them', () => {
+  it('begins with a look that has a guard in it, but for a scene in ten', () => {
+    console.log(`camera watch, first looks: ${JSON.stringify(looks)}`);
+    expect(looks.filter((one) => one === 'the way out').length).toBeLessThanOrEqual(Math.ceil(looks.length / 10));
+  });
+
   it('has the guard in the picture whom the player sees: hidden by the animal in under 2% of pictures, by stone in under 15%', () => {
     const figures = watchFigures(all.flat());
     expect(figures.withGuard).toBeGreaterThan(1000 * seeds.length);

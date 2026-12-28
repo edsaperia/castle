@@ -247,13 +247,18 @@ class Planner {
 
   /**
    * The door that a room has to lose for it to be reached from another room instead: the one way in to it and to all that
-   * hangs from it, which must be none of the topology's own. Nothing if there is no such door.
+   * hangs from it, which must be none of the topology's own, nor the one door that a spiral stair has there. Nothing if
+   * there is no such door.
    */
   private doorToClose(from: Room, to: Room): Opening | undefined {
     if (to.place !== null || to.connection !== null) return undefined;
     // An open stairwell's upper storeys are never listed as reached.
     const before = this.reached(this.links());
-    return this.openings.filter(({ floor, kind, between }) => kind !== 'open' && between.some((cell) => this.in(floor, cell) === to)).find((door) => {
+    const isStairsOnly = (door: Opening) => door.between.some((cell) => {
+      const room = this.in(door.floor, cell);
+      return typeof room === 'object' && room.kind === 'stairTower' && this.openings.every((one) => one === door || one.floor !== door.floor || !one.between.includes(cell));
+    });
+    return this.openings.filter((door) => door.kind !== 'open' && door.between.some((cell) => this.in(door.floor, cell) === to) && !isStairsOnly(door)).find((door) => {
       const reached = this.reached(this.links(door));
       if (!reached.has(from.id) || reached.has(to.id)) return false;
       return this.rooms.every(({ id, place, connection }) => reached.has(id) || !before.has(id) || (place === null && connection === null));

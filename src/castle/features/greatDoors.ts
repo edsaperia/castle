@@ -8,7 +8,8 @@ import { doorLeaf, wicketLeaf } from '../../props/doors';
 import { metres } from '../../scale';
 import { lightInRoom } from '../castleLight';
 import { feature } from '../feature';
-import { greatDoorsInPlay, type GreatDoors } from '../greatDoors';
+import { areBetween, greatDoorsInPlay, type GreatDoors } from '../greatDoors';
+import { lineOfSight } from '../seeThrough';
 import { hungAt, takeDown, type Pose } from '../ownLeaves';
 import { placeByHand } from './machines';
 
@@ -72,6 +73,8 @@ export const greatDoors = feature({
       move() {
         const doors = greatDoorsInPlay(dressed);
         const share = doors?.share ?? 1;
+        const { ends } = lineOfSight;
+        outside.visible = !(doors && share < 1 && ends && doors.all.some((door) => areBetween(door, ends.camera, ends.player)));
         if (share === shown && (made !== undefined) === share < 1) return;
         shown = share;
         if (!doors || share >= 1) return clear();

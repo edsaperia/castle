@@ -1,10 +1,20 @@
 // The castle's stairs, in a room's own cells: the sketches' spiral stair, and a straight flight from wall to wall.
 import { NEWEL_RADIUS, spiralSteps, STRAIGHT_STEPS } from '../architecture/stairs';
-import { along, direction, leftOf } from '../architecture/plan';
+import { along, direction, facesTowards, leftOf } from '../architecture/plan';
+import type { FloorPlan } from '../floorplan/floorPlan';
 import type { Point } from '../grid/grid';
 import { FLOOR, HALF_WALL, PARAPET } from './measures';
 import { pier, plainPier } from './halfWall';
 import type { MeshMaker, Place } from './meshData';
+import type { PlanCell } from './storeys';
+
+/** The side of a spiral stair's octagon that its doors are on, for the turn from this floor. */
+export function landingOf({ openings }: Pick<FloorPlan, 'openings'>, floor: number, { cell, centre }: PlanCell): number {
+  const { edge: [p, q] } = openings.find((opening) => opening.floor === floor && opening.between.includes(cell.id))!;
+  const out: Point = [(p[0] + q[0]) / 2 - centre[0], (p[1] + q[1]) / 2 - centre[1]];
+  const size = Math.hypot(...out);
+  return cell.outline.findIndex((_, i) => facesTowards(cell.outline, i, [out[0] / size, out[1] / size]));
+}
 
 /** Over the floor at `base`, once round to the floor above. `landing` is the side of the octagon its doors are on. */
 export function spiralFlight(maker: MeshMaker, octagon: readonly Point[], centre: Point, landing: number, base: number) {
