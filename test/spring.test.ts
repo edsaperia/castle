@@ -13,7 +13,7 @@ import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
 import { metres } from '../src/scale';
 import { NAMES } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
-import { atTheBars, comingOut, isAtDoor, letOut, REACH } from '../src/heist/friend';
+import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { kindOf } from '../src/heist/beats';
 import { bearing, sideWords } from '../src/heist/guide';
@@ -216,6 +216,18 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     const flat = ({ x, z }: { x: number; z: number }): Waypoint => ({ at: [x, -z], height: NaN, name: 'out' });
     const out = goes(placePlayer(from.x, from.y + 0.05, from.z, from.yaw), [flat(to), flat(stands)]);
     expect(() => goes(goes(out, wayOver(level, out, at(friend!.node).at)), [...path].reverse().map(at))).not.toThrow();
+    // They go on from a few steps on their way, out of the cell's sight and with their back to it: by the door, the camera would be behind its bars.
+    const back = [...beat.route.path].reverse().map((id) => { const [x, y] = at(id).at; return { x, z: -y }; });
+    const on = goesOnFrom(to, back, level)!;
+    expect(on).toBeDefined();
+    const far = (one: { x: number; z: number }) => Math.hypot(one.x - door.x, one.z - door.z);
+    expect(far(on)).toBeGreaterThan(metres(1.5));
+    expect(far({ x: on.x - Math.sin(on.yaw) * 0.3, z: on.z - Math.cos(on.yaw) * 0.3 })).toBeGreaterThan(far(on));
+    const free = placePlayer(to.x, to.y + 0.05, to.z, to.yaw);
+    expect(() => goes(free, wayOver(level, free, [on.x, -on.z]))).not.toThrow();
+    // Not through a wall that is before the first place, nor onto a thing that stands there.
+    expect(goesOnFrom(to, [{ x: to.x + 9, z: to.z }], { ...level, surfaceBelow: () => to.y, nearest: () => undefined, cast: () => ({}) as never })).toBeUndefined();
+    expect(goesOnFrom(to, back, { ...level, nearest: () => ({}) as never })).toBeUndefined();
   });
 
   it('is seen, both of them at once, by a camera with stone behind it and not before it', () => {
