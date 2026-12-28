@@ -1,10 +1,8 @@
 // Dog's push as a link (src/heist/dogsPlace.ts): the sacks that she shifts are for another of the crew, and the plan says so.
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { castleNamed } from '../src/campaign/castles';
-import { castleSolids, planFor } from '../src/castle/createCastle';
+import { describe, expect, it } from 'vitest';
+import { castleSolids, type Planned } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { withDogsWork } from '../src/heist/dogsPlace';
@@ -18,30 +16,43 @@ import { goalOf } from '../src/heist/scenes/goals';
 import type { LaidCells } from '../src/minigames/push/cellsOnPage';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
+import { firstCastleInHooks } from './helpers/firstCastle';
 import type { Player } from '../src/player/movement';
 
-describe.each([['bearbridge', 6], ['owlscar', 7]] as const)('the sacks that Dog shifts in %s %i', (id, seed) => {
-  let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
-  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
-  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
-  beforeAll(() => { bare = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
+/** A castle with its heist told, as the tests below want it. */
+function heistOf({ plan: made, dressed: own }: Planned) {
+  const dressed = own ?? dressCastle(made);
+  const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]);
+  const graph = buildNavGraph(dressed.storeys);
+  while (!clearJoins(graph, level)(1000));
+  return { dressed, level, graph, bare: planFromAnswer(dressed, graph, level)!.plan };
+}
+
+// In the first castles of Bearbridge and Owlscar whose heist has the push (#386: no castle named by its number).
+describe('the sacks that Dog shifts', () => {
+  let found: readonly { dressed: DressedCastle; graph: NavGraph; plan: Plan; by: number }[];
+  firstCastleInHooks({ what: 'Dog’s push for another of the crew', id: ['bearbridge', 'owlscar'], least: 2, among: 20, has: (planned) => {
+    const { dressed, graph, bare } = heistOf(planned);
+    const plan = withDogsWork(bare, dressed.storeys, graph, nameRooms(dressed));
+    const by = plan.beats.findIndex(({ game }) => game?.name === 'push');
+    return by < 0 ? undefined : { dressed, graph, plan, by };
+  } }, (_, __, all) => { found = all; });
 
   it('are a link to whoever comes through after her, in the plan, as her goal, and where they come to it', () => {
-    const names = nameRooms(dressed);
-    const plan = withDogsWork(bare, dressed.storeys, graph, names);
-    const by = plan.beats.findIndex(({ game }) => game?.name === 'push');
-    const link = plan.beats[by].links!.at(-1)!;
-    const after = plan.beats[link.beat];
-    expect(after.who).toBe(link.for);
-    expect(link.beat).toBeGreaterThan(by);
-    expect(link.words).toMatch(/^Dog shifts the sacks, so that (Mouse|Bat) can come through\.$/);
-    expect(goalOf(plan, by, names).words).toContain(link.words.slice(4, -1));
-    // It is on their way, on her board: and there they are told whose work it is, in that scene and in none before.
-    const room = after.route.through.find((one) => (plan.beats[by].game!.laid as LaidCells).rooms.includes(one)) ?? after.where.room;
-    const said = (beat: number) => beenHere({ plan, clock: { beat } as Clock } as LinksNow, { ...link.at } as Player, room);
-    expect(after.route.path.some((node) => Math.hypot(graph.x[node] - link.at.x, graph.y[node] + link.at.z) < 0.1)).toBe(true);
-    expect([said(link.beat), said(by)]).toEqual(['Dog has been here.', undefined]);
+    for (const { dressed, graph, plan, by } of found) {
+      const names = nameRooms(dressed);
+      const link = plan.beats[by].links!.at(-1)!;
+      const after = plan.beats[link.beat];
+      expect(after.who).toBe(link.for);
+      expect(link.beat).toBeGreaterThan(by);
+      expect(link.words).toMatch(/^Dog shifts the sacks, so that (Mouse|Bat) can come through\.$/);
+      expect(goalOf(plan, by, names).words).toContain(link.words.slice(4, -1));
+      // It is on their way, on her board: and there they are told whose work it is, in that scene and in none before.
+      const room = after.route.through.find((one) => (plan.beats[by].game!.laid as LaidCells).rooms.includes(one)) ?? after.where.room;
+      const said = (beat: number) => beenHere({ plan, clock: { beat } as Clock } as LinksNow, { ...link.at } as Player, room);
+      expect(after.route.path.some((node) => Math.hypot(graph.x[node] - link.at.x, graph.y[node] + link.at.z) < 0.1)).toBe(true);
+      expect([said(link.beat), said(by)]).toEqual(['Dog has been here.', undefined]);
+    }
   }, 30_000);
 });
 
@@ -55,12 +66,13 @@ describe('a scene of Dog’s that has its game already', () => {
   });
 });
 
-describe('a place that somebody only passes, in Owlscar 11', () => {
+// In the first castle of Owlscar or Bearbridge whose plan has a place that one of the two only passes.
+describe('a place that somebody only passes', () => {
   let [dressed, level, graph, bare] = [] as unknown as [DressedCastle, Level, NavGraph, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('owlscar')!.recipe, 11), 11, true).plan); }, 60_000);
-  beforeAll(() => { level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]); }, 60_000);
-  beforeAll(() => { graph = buildNavGraph(dressed.storeys); while (!clearJoins(graph, level)(1000)); }, 60_000);
-  beforeAll(() => { bare = planFromAnswer(dressed, graph, level)!.plan; }, 60_000);
+  firstCastleInHooks({ what: 'a place that one of the two only passes', id: ['owlscar', 'bearbridge'], least: 1, among: 20, has: (planned) => {
+    const own = heistOf(planned);
+    return own.bare.places?.some(({ by }) => by.some(({ endsThere }) => !endsThere)) ? own : undefined;
+  } }, (own) => { ({ dressed, level, graph, bare } = own); });
 
   it('is still passed by them once the links are in, in whichever scene they go by it', () => {
     // As a link does that has Dog go by the stairs a scene sooner: what it was asked of is not where she passes it.
