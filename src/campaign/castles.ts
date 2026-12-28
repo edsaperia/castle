@@ -59,7 +59,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual', isGaolerLight: true,
-    recipe: { house: 'scratch', machine: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
+    recipe: { house: 'scratch', machine: 'mill', grandFeature: 'hall over water', watches: 2, ...PLAIN, climbingTower: 'one', roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
     sky: { season: 'summer', weather: 'clear', time: 'dusk' },
   },
   {

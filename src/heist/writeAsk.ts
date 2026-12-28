@@ -74,6 +74,8 @@ const MENDER: CrewName = 'mouse';
 /** What a stop in each grand feature is for, how high it may be and what there may be to take there, the likeliest first, and the least that the feature is. */
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
   'great hall': { purpose: 'great hall', heights: ['low', 'ground'], things: ['Salt cellar'], least: { high: 2 } },
+  // On the lowest floor that there is over a river.
+  'hall over water': { purpose: 'great hall', heights: ['low'], things: ['Salt cellar'], least: { high: 2 } },
   'great tower': { purpose: 'bell tower', heights: ['low', 'ground'], things: ['Astrolabe', 'Jewelled book', 'Reliquary'], least: { high: 4 } },
   'great kitchen': { purpose: 'kitchen', heights: ['ground'], things: ['Silver ewer'] },
   cloister: { purpose: 'cloister', heights: ['ground'], things: ['Jewelled book', 'Reliquary', 'Golden king', 'Astrolabe', 'Silver ewer'] },
@@ -84,9 +86,10 @@ const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Heigh
  * already, or else the deepest at one of its heights, or a less deep one where so many are passed over for a crossing's sake. It has something to take that is nowhere else in the heist.
  * With a clock in it, that is Mouse's in the first round, a floor up from where she came in: she mends it, and it strikes for whoever goes past the guards later.
  */
-function placeFor(is: RoomFeature, stops: HeistStop[], passedOver = 0, isToMend = false): CriticalPlace {
+function placeFor(is: RoomFeature, stops: HeistStop[], passedOver = 0, isToMend = false, hasMill = false): CriticalPlace {
   const { purpose, heights, least, things } = GRAND[is];
-  const free = stops.filter((stop) => !stop.wayIn && !SET.has(stop.purpose));
+  // Dog has the mill, if there is one.
+  const free = stops.filter((stop) => !stop.wayIn && !SET.has(stop.purpose) && !(hasMill && stop.who === 'dachshund'));
   const fits = free.filter(({ where: { height } }) => heights.includes(height));
   const mender = isToMend ? free.find(({ who, round }) => who === MENDER && round === 1) : undefined;
   const stop = free.find((one) => one.purpose === purpose) ?? mender ?? [...free.filter((one) => !fits.includes(one)), ...fits].at(-1 - passedOver) ?? free.at(-1)!;
@@ -201,7 +204,7 @@ function isUpStairwell({ stops, places }: HeistAsk): boolean {
 
 /** Whether two of them stop in a grand feature, and whether it has a floor of whole squares besides: a tower has turrets, and a cloister's walk is narrow. */
 const isSharedFeature = ({ is, by }: CriticalPlace) => is !== 'crossing' && by.length > 1;
-const isCrossing = (place: CriticalPlace) => place.is === 'crossing' || (place.is === 'great hall' && isSharedFeature(place));
+const isCrossing = (place: CriticalPlace) => place.is === 'crossing' || ((place.is === 'great hall' || place.is === 'hall over water') && isSharedFeature(place));
 /** How good its crossings are: 2 for squares where Dog stops, and then another; 1 for a grand feature that two of them stop in. */
 const goodOf = ({ places = [] }: HeistAsk) => 2 * Number(places.some((place) => isCrossing(place) && place.by[0].who === WORKERS[0] && 'at' in place.by[1])) + Number(places.some(isSharedFeature));
 const BEST = 3;
@@ -271,7 +274,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
   // From the climbing tower one comes down to the wall-walk. The first stop is on that floor, and not up another stair.
   const first = stops.find(({ who, wayIn }) => who === 'fox' && !wayIn);
   if (hasClimbingTower && first?.where.height === 'high') first.where = { ...first.where, height: 'low' };
-  const grand = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops)] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0, isToMend)];
+  const grand = feature === 'none' ? [] : feature === 'stairwell' ? [stairwellFor(stops)] : [(passedOver === null ? sharedPlaceFor(feature, stops) : undefined) ?? placeFor(feature, stops, passedOver ?? 0, isToMend, hasMill)];
   const waysNow = () => crew.flatMap((who): CriticalWay[] => {
     const own = stops.filter((stop) => stop.who === who);
     return own.slice(1).map((to, i) => {

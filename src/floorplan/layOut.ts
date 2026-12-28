@@ -53,6 +53,8 @@ const STOP_SHAPES: Partial<Record<StopPurpose, readonly Shape[]>> = {
 /** The rooms that are a castle's grand feature, the largest first, and the most storeys that each rises. */
 const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: number }>> = {
   'great hall': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3)], high: 3 },
+  // The same, with so many of its cells over the river (`OVER_WATER`), which stands open to the sky under no more of it than the arches need.
+  'hall over water': { shapes: [rect(3, 7), rect(7, 3), rect(3, 6), rect(6, 3), rect(3, 5), rect(5, 3), rect(3, 4), rect(4, 3), rect(3, 3)], high: 2 },
   // One storey, with the hall over it (`OVER`).
   // On the bank, with a wall on the water (`openRiverBefore`).
   mill: { shapes: [rect(3, 3), rect(2, 3), rect(3, 2), rect(2, 2)], high: 1 },
@@ -60,6 +62,10 @@ const FEATURES: Partial<Record<PlaceKind, { shapes: readonly Shape[]; high: numb
   // Its corners are octagons, which rise as turrets.
   'great tower': { shapes: [{ ...rect(3, 3), octagons: [[0, 0], [0, 2], [2, 0], [2, 2]] }], high: Infinity },
 };
+/** The least cells of a hall over water that are over it. */
+const OVER_WATER = 6;
+/** How many cells of a longer way each cell more over the water is worth. */
+const WORTH_OF_WATER = 0.6;
 /** A crossing's room with space to put things aside, the largest first. */
 const ROOMY: readonly Shape[] = [rect(4, 4), rect(3, 5), rect(5, 3), rect(3, 4), rect(4, 3)];
 /** A great hall is laid over the great kitchen on the floor below, so that what is cooked goes straight up: over so many of its cells where it can be, or else over two. */
@@ -743,6 +749,8 @@ export class LayoutMaker {
     const kitchen = new Set(cookedIn !== undefined && this.placeRooms.has(cookedIn) ? building.rooms[this.placeRooms.get(cookedIn)!].cells : []);
     const over = (cells: readonly number[]) => cells.filter((cell) => kitchen.has(cell)).length;
     const isMill = this.featureOf.get(place) === 'mill';
+    const overWater = (cells: readonly number[]) => cells.filter((cell) => building.channel[cell]).length;
+    const isOverWater = this.featureOf.get(place) === 'hall over water';
     const most = Math.max(...(feature?.shapes ?? wanted).map(({ cells }) => cells.length));
     // One storey only if there is nowhere for two, and a small room only if there is nowhere for a larger.
     for (const [group, floorsHigh, least = 0] of [...(kitchen.size ? OVER_KITCHEN.flatMap((some) => [OVER, 2].map((cells) => [some, high, cells] as const)) : []), ...rises.map((storeys) => [feature!.shapes, storeys] as const), ...(squares ? (high > 1 || (this.seenFromAbove.has(place) && floor < this.floors) ? [2, 1] : [1]).flatMap((storeys) => blocks.map((block) => [block, storeys] as const)) : []), ...(high > 1 ? [[wanted, high] as const] : []), ...(isWish ? [] : [[wanted, 1] as const, [LEAST, 1] as const])]) {
@@ -752,7 +760,7 @@ export class LayoutMaker {
           if (!this.isAnchor(anchor, side)) continue;
           const [a, b] = [lattice.a(anchor), lattice.b(anchor)];
           const near = Math.hypot(a - target[0], b - target[1]);
-          if (best && near + bias - 2.5 - (hall ? TO_LOOK_DOWN : 0) >= best.score) continue;
+          if (best && near + bias - 2.5 - (hall ? TO_LOOK_DOWN : 0) - (isOverWater ? WORTH_OF_WATER * shape.cells.length : 0) >= best.score) continue;
           const cells = this.fit(shape, a, b, floor, floorsHigh);
           if (!cells || over(cells) < least || !this.mayStand(place, cells) || (blocks.includes(group) && !cells.every((cell) => building.canStaySquare(cell)))) continue;
           const raised = cells.filter((cell) => !building.isRoomy(floor, cell)).length;
@@ -760,9 +768,9 @@ export class LayoutMaker {
           if (walk === Infinity) continue;
           // What was to stand over the river there is given up for it.
           const river = isMill ? this.openRiverBefore(cells) : null;
-          if (isMill && !river) continue;
+          if (isMill && !river || isOverWater && overWater(cells) < OVER_WATER) continue;
           const isByCourt = BY_COURT.has(purpose) && cells.some((cell) => lattice.neighbours[cell].some((n) => n >= 0 && building.isFree(floor, n) && !building.curtain[n] && !building.isRoomy(floor, n)));
-          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) - (isBeside(cells) ? TO_LOOK_DOWN : 0) + (isFromAbove ? 12 * Math.max(0, 3 - this.openSides(floor, cells)) : 0) + (river ? river.river.filter((cell) => building.isRoomy(2, cell)).length : 0) + 1.5 * this.request.rng();
+          const score = near + bias + 0.7 * walk + 2 * this.crowding(cells, floor) + 1.2 * raised - (isByCourt ? 2.5 : 0) - (isBeside(cells) ? TO_LOOK_DOWN : 0) + (isFromAbove ? 12 * Math.max(0, 3 - this.openSides(floor, cells)) : 0) - (isOverWater ? WORTH_OF_WATER * overWater(cells) : 0) + (river ? river.river.filter((cell) => building.isRoomy(2, cell)).length : 0) + 1.5 * this.request.rng();
           if (best && score >= best.score) continue;
           if (cells.every(allowed) && this.leavesSpace(cells, floor, corridors)) best = { score, shape, cells, anchor, floorsHigh };
         }

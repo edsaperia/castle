@@ -354,6 +354,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const isWide = ([least, most]: readonly number[]) => least >= wide && most >= long;
     const fit = answers.find(({ room, offers: { squares, high, overlookedFrom } }) => (isWide(squares) || (place.is !== 'crossing' && isWide(offersOf(plan, room, new Set()).squares))) && high >= (place.least?.high ?? 1) && (!place.least?.isOverlooked || overlookedFrom.length > 0));
     if (!fit) return not('The room where they meet is smaller than was asked for.');
+    if (place.is === 'hall over water' && !fit.offers.isOverWater) return not('It is over no water.');
     const { room, offers } = fit;
     const doorTo = (other: string | undefined): WayOn | null => {
       const step = other === undefined ? undefined : graph.next.get(room.id)?.find((one) => one.room === other);

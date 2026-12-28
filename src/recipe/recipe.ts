@@ -55,7 +55,7 @@ export type ClimbingTowerChoice = 'none' | 'one' | 'low';
 export type GroundChoice = 'any' | 'green';
 
 /** The grand features that a heist can be made to go through, so far. */
-export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 'stairwell' | 'great kitchen';
+export type GrandFeature = 'none' | 'great hall' | 'great tower' | 'cloister' | 'stairwell' | 'great kitchen' | 'hall over water';
 
 export type LootChoice = 'chance' | 'everyRound';
 
@@ -237,7 +237,7 @@ const CHOICES = {
   roomSizes: { name: 'room sizes', values: ['usual', 'large', 'grand'] },
   chapel: { name: 'chapel', values: ['any', 'long'] },
   loot: { name: 'loot', values: ['chance', 'everyRound'] },
-  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen'] },
+  grandFeature: { name: 'grand feature', values: ['none', 'great hall', 'great tower', 'cloister', 'stairwell', 'great kitchen', 'hall over water'] },
   machine: { name: 'machine', values: [...MACHINE_NAMES, 'all', 'none'] },
   climbingTower: { name: 'climbing tower', values: ['none', 'one', 'low'] },
   walkways: { name: 'walkways', values: ['none', 'some', 'many'] },
@@ -337,8 +337,8 @@ function grandRefusals(recipe: CastleRecipe): string[] {
 
 /** Why a castle like this can't stand across a river or a gorge. */
 function channelRefusals(recipe: CastleRecipe): string[] {
-  const { siteKind, floors, curtainWall } = recipe;
-  if (siteKind !== 'river' && siteKind !== 'gorge') return [];
+  const { siteKind, floors, curtainWall, grandFeature } = recipe;
+  if (siteKind !== 'river' && siteKind !== 'gorge') return grandFeature === 'hall over water' ? [`A hall over water needs a river or a gorge to stand over. This recipe’s site is a ${siteKind}.`] : [];
   const refusals: string[] = [];
   const symmetry = routeSymmetry(recipe);
   if (symmetry === 'halfTurn' || symmetry === 'twoMirrors') {
