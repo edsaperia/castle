@@ -6,18 +6,19 @@ import math
 import numpy as np
 from crewkit import *
 import faces
+import painted
 import rogue as R
 from rogue import *
 
 OWN = ('#7a1218', '#d23a34', '#ff9a86')       # her red, as a cut stone
 RED, RED_D, RED_L = '#9a322d', '#702322', '#b94c40'
-HIDE, HIDE_L, EDGE = '#45343a', '#573f40', '#a06f3a'
+HIDE, HIDE_L, EDGE = '#46282a', '#5a3432', '#b07a38'
 BAND, BAND_D = '#cbbfa8', '#a89b84'
 STUFFS.update({RED, RED_D, RED_L, HIDE, HIDE_L, EDGE, BAND, BAND_D})
 FUR_ = dict(CHOC='#3b2b30', CHOC_D='#2c2025', CHOC_L='#4d383a', TAN='#c67f3c', TAN_L='#d8944a', GRIZ='#d59a58')
 HEAD = 1.05
-REST = dict(up=26, low=-52, tilt=25, browL=8, browR=2, browtilt=-26, browbend=0, look=(0, .08), smile=-.6)      # glaring
-SKIN = dict(fur='#3f2e33', deep='#2c2025', light='#523c3d', tan='#c67f3c', tan_l='#d99a52')
+REST = dict(up=20, low=-50, tilt=10, browL=2, browR=6, browtilt=-13, browbend=0, look=(.42, .04), smile=.32, skew=-.55)      # game for it, whatever it is
+SKIN = dict(fur='#43313a', deep='#2c2025', light='#523c3d', tan='#d0822f', tan_l='#d99a52', lid='#33242b')
 ROWS = [(.150, .146, .136, .146), (.220, .178, .164, .170), (.320, .176, .164, .160), (.420, .160, .150, .148), (.520, .154, .146, .142), (.620, .158, .146, .144), (.715, .160, .144, .146),
         (.790, .148, .130, .138), (.865, .118, .108, .116), (.925, .086, .080, .082)]
 WEIGHTS = [{'hips': 1}, {'hips': 1}, {'hips': .8, 'belly': .2}, {'hips': .2, 'belly': .8}, {'belly': .55, 'spine': .45}, {'spine': .8, 'chest': .2}, {'spine': .35, 'chest': .65}, {'chest': 1}, {'chest': 1}, {'chest': .5, 'neck': .5}]
@@ -25,7 +26,7 @@ WAIST = {'hips': .35, 'belly': .65}
 
 
 def make(F, step):
-    F.FACES = faces.feelings(F, REST, sly=dict(tilt=14, smile=.2))
+    F.FACES = faces.feelings(F, REST, sly=dict(skew=-.7))
     def made(face='neutral', curl=(.35, .35), face_extra=None, folds=None):
         M = Model(F.RIG0, folds)
         f = {**FACE, **(F.FACES[face] if isinstance(face, str) else face)}
@@ -41,7 +42,7 @@ def make(F, step):
             if step == 4:
                 G.hardened(lambda s: [(F.RIG0.at('shin' + s) + A(0, -.012, .024), {'thigh' + s: .5, 'shin' + s: .5}, .088)], None, [(.500, .080, .021), (.575, .080, .022)], .132)
             mid = A(0, -.010, .955 + .140 * HEAD)
-            faces.dog(M, mid, HEAD, f, SKIN)
+            painted.dog(M, mid, HEAD, f, SKIN)
             ears(F, M)
             tail(F, M)
         finally:
@@ -186,9 +187,10 @@ def vest(M, G, col, off):
 def ears(F, M):
     """Broad, soft and hung low, tan round the edge."""
     for sd, b, t in ((1, 'earL', 'tipL'), (-1, 'earR', 'tipR')):
-        o = F.RIG0.at(b) + A(-sd * .008, .035, .030)
-        rows = [(0, .070, 0), (.060, .100, .004), (.15, .128, .0), (.26, .146, -.004), (.345, .124, .0), (.395, .066, .004)]
-        ear(M, sd, o, (sd * .46, .03, -1), (-sd * 1, -.25, -.3), rows, [{b: .8, 'head': .2}, {b: 1}, {b: .7, t: .3}, {b: .2, t: .8}, {t: 1}, {t: 1}], FUR_['CHOC_D'], FUR_['CHOC_L'], rim=FUR_['TAN'], dish=.5, soft=.55, thick=.020)
+        o = F.RIG0.at(b) + A(-sd * .004, .010, .034)
+        rows = [(0, .040, .010), (.050, .066, .026), (.13, .086, .030), (.24, .098, .022), (.33, .086, .010), (.385, .046, .0)]
+        # Flat to the side of her face, their outsides to be seen from before her as well as from beside.
+        ear(M, sd, o, (sd * .20, .0, -1), (-sd * .62, .78, -.05), rows, [{b: .8, 'head': .2}, {b: 1}, {b: .7, t: .3}, {b: .2, t: .8}, {t: 1}, {t: 1}], FUR_['CHOC_D'], FUR_['CHOC_L'], rim=SKIN['fur'], dish=.6, soft=.9, thick=.026)
 
 
 def tail(F, M):
