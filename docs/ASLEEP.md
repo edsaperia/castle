@@ -11,6 +11,8 @@ Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense 
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
 - **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow. Where the castle's own walls stand in the sun's way outside, the line is there all the same, as every window's shaft is.
 - **By the bedside** (`isAsleep`, `writeAsk.ts`): the last round's first stop is the best bedchamber, for the moonstone earrings on its vanity, or in Owlscar for the hourglass of diamond dust (`loot.ts`). In Belfry Crag whoever has just been sprung goes there: Bat, past his own jailers. Of seeds 1 to 24, 22 have it, each with somebody asleep there; in the other 2 the castle has no space for that room. Of Owlscar's seeds 1 to 16, 14 have it with an owl in the bed.
+- **In the briefing** *They’re all asleep, until the bell at dusk* is told over one of the bats, upside down on his bar, by the shot that Bearbridge has of its bears (`shotOfSleeper`): two strangers crept by, and one of them never knew where to look.
+- **Bat's swoop is never in such a room** (`findHall`), for its candles would light it.
 - **What is said** (`BY_DAY`, `src/narrator/crew.ts`): by day nobody of the crew speaks of the night.
 - Without a heist, the plan, the furniture and the windows are the same as in a castle where nobody sleeps.
 

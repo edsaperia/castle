@@ -61,7 +61,10 @@ async function settle() {
     await page.waitForTimeout(500);
   }
   await page.waitForTimeout(3000);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
+  // On a busy machine that moment is past before the clock has heard of it: then one further off.
+  for (const ahead of [2000, 6000, 20_000]) {
+    try { return await page.clock.pauseAt(await page.evaluate((ms: number) => Date.now() + ms, ahead)); } catch (error) { if (ahead === 20_000) throw error; }
+  }
 }
 await settle();
 

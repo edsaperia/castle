@@ -8,9 +8,11 @@ import { settle } from '../../src/castle/wish';
 import { castleNamed } from '../../src/campaign/castles';
 import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navigation';
 import { checkPlan } from '../../src/heist/checkPlan';
+import { placeFirstOfFreed } from '../../src/heist/between';
 import { heistGameNamed } from '../../src/heist/games/list';
 import { wholePlan } from '../../src/heist/wholePlan';
-import type { Plan } from '../../src/heist/plan';
+import { nameRooms } from '../../src/heist/places';
+import type { Beat, Plan } from '../../src/heist/plan';
 import type { Level } from '../../src/player/level';
 import { createMeshLevel } from '../../src/player/meshLevel';
 import { planInHooks } from './castleInHooks';
@@ -35,12 +37,18 @@ export function checkPlannedHeists(heists: readonly (readonly [id: string, seed:
       expect(checkPlan(plan, dressed, graph, level).filter((problem) => /does not start/.test(problem))).toEqual([]);
     });
 
-    // A stranger freed Bat in Belfry Crag and only ever walked as him, for the guard to creep past had his place (#161).
-    it('has whoever is let out do something that only they can', () => {
-      for (const [freed, { friend }] of plan.beats.entries()) {
-        const theirs = plan.beats.filter(({ who, kind }, i) => i > freed && who === friend?.who && kind !== 'out');
-        if (theirs.length === 0 || dressed.storeys.plan.recipe.watches === 0) continue;
-        expect(theirs.map(({ game }) => heistGameNamed(game?.name)?.who), theirs.map(({ words }) => words).join(' | ')).toContain(friend!.who);
+    // A stranger freed Bat in Belfry Crag and only ever walked as him, for the guard to creep past had his place; another never played him at all (#161).
+    it('has whoever is let out play, and do something that only they can wherever there is a place for it', () => {
+      for (const [freed, { friend }] of plan.beats.entries()) if (friend) {
+        const isTheirs = ({ who, kind }: Beat, i: number) => i > freed && who === friend.who && kind !== 'out';
+        const doesOwn = ({ beats }: Plan) => beats.some((beat, i) => isTheirs(beat, i) && heistGameNamed(beat.game?.name)?.who === friend.who);
+        expect(plan.beats.some(isTheirs)).toBe(true);
+        if (doesOwn(plan)) continue;
+        // None: then there is no place for one, though nothing else were on their ways.
+        const search = placeFirstOfFreed({ ...plan, beats: plan.beats.map((beat, i) => (isTheirs(beat, i) ? { ...beat, game: undefined } : beat)) }, dressed, level, nameRooms(dressed), graph);
+        let step = search.next();
+        while (!step.done) step = search.next();
+        expect(doesOwn(step.value)).toBe(false);
       }
     });
 
