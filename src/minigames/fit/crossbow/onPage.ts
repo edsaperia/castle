@@ -43,8 +43,8 @@ const SAID_FOR = 1.8;
  * the roof, looking at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it
  * looks down past her hood at some 54 degrees, and her hood and ears are at the foot of the picture.
  */
-export const TIPPED = { behind: metres(0.3), aside: metres(0.55), high: metres(2.1), beyond: metres(0.15) } as const;
-export const MOUSE = { back: metres(0.85), left: metres(0.4), pace: metres(1.4), most: metres(0.9) } as const;
+export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.3), beyond: metres(0.15) } as const;
+export const MOUSE = { back: metres(1.35), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
 export const INTRO = 'And Mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
