@@ -122,8 +122,10 @@ export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', m
 /** Told once, some steps into Bat's first walk: a stranger never knew that he could do more than walk (#161). */
 export const WINGS = { says: 'Hold the leap, and our bat opens his wings.', after: 2 } as const;
 /** What they say when they first see who has come, and once they are out. */
+/** And by one who says where they are, to whoever is not over them but on their own floor (#553). */
+export const ON_A_LEVEL: Readonly<Partial<Record<CrewName, string>>> = { bat: '“Finally. In here,” whispers the bat.' };
 export const WHISPERS: Readonly<Record<CrewName, string>> = {
-  fox: '“Psst. Over here,” I whisper.', mouse: '“Psst! In here!” whispers the mouse.', bat: '“Finally. In here,” whispers the bat.', dachshund: '“Is it supper?” whispers the dog.',
+  fox: '“Psst. Over here,” I whisper.', mouse: '“Psst! In here!” whispers the mouse.', bat: '“Finally. Down here,” whispers the bat.', dachshund: '“Is it supper?” whispers the dog.',
 };
 export const THANKS: Readonly<Record<CrewName, string>> = {
   fox: '“I was about to leave,” I say.', mouse: '“You came! I knew you would,” says the mouse.', bat: '“You took your time,” says the bat.', dachshund: '“I had a hole nearly done,” says the dog.',
