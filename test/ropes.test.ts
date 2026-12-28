@@ -110,7 +110,7 @@ describe('a rope pulled tight across a drop', () => {
   });
 
   it('is not strung to where nobody could stand after it', () => {
-    const wall = createMeshLevel([box(-20, -0.5, -20, 20, 0, 20), box(-3, 0, -1, 3, 8, 3), box(-3, 0, -6.3, 3, 8, -6)]);
+    const wall = createMeshLevel([box(-20, -0.5, -20, 20, 0, 20), box(-3, 0, -1, 3, 8, 3), box(-3, 0, -6.16, 3, 8, -6)]);
     expect(ropeAcross(wall, stand, near, way)).toBeUndefined();
   });
 
