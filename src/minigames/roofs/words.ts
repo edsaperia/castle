@@ -12,7 +12,7 @@ export const INTRO = 'All of the roof is Bat’s.';
 const BUTTONS: Readonly<Record<Next, string>> = { leap: 'Leap', 'run along': 'Along', climb: 'Up', hook: 'Hook', glide: 'Wings', 'let go': 'Let go', slide: 'Down', throw: 'Throw', pull: 'Pull' };
 
 /** Whirling the hook he lets go of it, as Dog does who is wound up. */
-export const buttonOf = ({ next, doing, across }: Kit): string => (doing === 'draws in' ? 'Whirl' : doing !== 'aims across' ? BUTTONS[next] : across?.reach === undefined ? 'Whirl' : 'Let go');
+export const buttonOf = ({ next, doing, across, points }: Kit): string => (doing === 'draws in' ? 'Whirl' : doing !== 'aims across' ? BUTTONS[next] : (across?.reach ?? points?.reach) === undefined ? 'Whirl' : 'Let go');
 /** Whether the hook would catch if he let go of it now. */
 export const isReaching = ({ doing, across }: Kit): boolean => doing === 'aims across' && (across?.reach ?? 0) >= KIT.whirl.catches;
 const TOO_SHORT = 'Too short. He draws it in.';
@@ -51,7 +51,7 @@ function stringing(kit: Kit, base: Says, isBridge: boolean): Says {
   if (doing === 'pulls tight') return base;
   if (doing === 'throws across') return { task: 'Over it goes.', left: '' };
   if (doing === 'draws in') return { task: TOO_SHORT, left: '' };
-  const task = !across ? `Turn, to aim ${isBridge ? 'over the gap' : 'at the other window'}.` : across.reach === undefined ? 'Hold, to whirl the hook.' : 'Let go as it reaches across.';
+  const task = !across ? happenings.at(-1)?.kind === 'falls short' && time - happenings.at(-1)!.at < LEVER_SAID ? 'Past it. Point the line at the ring.' : 'Point the line at the ring.' : across.reach === undefined ? 'Hold, to whirl the hook.' : 'Let go as it reaches across.';
   const now = isReaching(kit) ? REACHES : isBridge && time - since < LEVER_SAID && happenings.at(-1)?.kind === 'aims across' ? LEVER : undefined;
   return { task, left: '', ...(now && { now }) };
 }
@@ -65,6 +65,6 @@ const HOW = 'Hold: he leaps, and his wings carry him.';
 export function overSays(kit: Kit, stage: 'over' | 'strings' | 'done', base: Says, isBridge: boolean, isOverIt: boolean): Says {
   if (stage === 'done') return { ...base, task: 'The rope is tight.', now: 'And Bat leaves the rope. We’ll need it later.' };
   if (stage === 'strings') return stringing(kit, base, isBridge);
-  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), left: kit.happenings.some(({ kind }) => kind === 'opens his wings') ? '' : HOW, task: isBridge ? 'To the bridge with its lamps lit.' : 'To the open window.' };
+  return { ...base, ...(isOverIt && { now: 'It’s right under him. Let go, and drop.' }), left: kit.happenings.some(({ kind }) => kind === 'opens his wings') ? '' : HOW, task: isBridge ? 'To the lamps, at the gap in the bridge.' : 'To the open window.' };
 }
-export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'Over, and the way left behind him.' : 'The long way over, and the rope is there.');
+export const overVerdict = ({ grade }: Pick<MinigameResult, 'grade'>): string => (grade === 'well' ? 'And that’s our way across, for later.' : 'It took a while. But the rope is there.');
