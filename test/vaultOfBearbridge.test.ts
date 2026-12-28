@@ -2,8 +2,7 @@
 // mill first, somebody else goes down for the great prize, and if the sluice was left the mill has been stopped all the same.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
+import { type DressedCastle } from '../src/castle/dressCastle';
 import type { ShutWay } from '../src/castle/shutWays';
 import { openStrongroom, standIn, type Strongroom } from '../src/castle/strongroom';
 import { isDry, STANDING_WATER } from '../src/castle/wetCellar';
@@ -22,6 +21,7 @@ import { HAND_WHEEL } from '../src/minigames/sluice/place';
 import { onFoot } from '../src/floorplan/onFoot';
 import { whoDoesWhat } from '../src/tavern/briefing';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const LINES = VAULT_LINES.mill;
 const wishOf = (seed: number) => settle(castleNamed('bearbridge')!.recipe, seed);
@@ -37,7 +37,7 @@ it('is what Bearbridge’s heist asks for last, for anybody but Dog, who is at t
 
 describe.each([1, 13, 14])('Bearbridge %i', (seed) => {
   let [dressed, graph, level, ways, plan] = [] as unknown as [DressedCastle, NavGraph, ReturnType<typeof standOn>['level'], WaysIn, Plan];
-  beforeAll(() => { dressed = dressCastle(planFor(wishOf(seed), seed, true).plan); }, 60_000);
+  dressedInHooks(wishOf(seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { ({ level, graph } = standOn(dressed)); }, 60_000);
   beforeAll(() => { ways = waysIn(dressed, level, graph); }, 60_000);
   beforeAll(() => { plan = pagePlan(dressed, level, graph, ways); }, 60_000);

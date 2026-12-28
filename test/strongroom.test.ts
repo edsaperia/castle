@@ -17,6 +17,7 @@ import { placePlayer, STAND_STILL, tick, type Player } from '../src/player/movem
 import { STRONGROOM_OPENERS } from '../src/recipe/recipe';
 import { firstCastleInHooks } from './helpers/firstCastle';
 import { pagePlan, standOn, waysIn, type WaysIn } from './helpers/pagePlan';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const planOf = (id: string, seed: number, strongroom: 'clock'): FloorPlan => planFor(settle({ ...castleNamed(id)!.recipe, strongroom }, seed), seed, true).plan;
 
@@ -77,7 +78,7 @@ function isWalkedTo(dressed: DressedCastle, own: ReturnType<typeof standOn>) {
 // With all that stands in its rooms (`clearJoins`), and the doorway by itself, whose door is shut when the way is looked for.
 describe.each([['foxhall', 3], ['foxhall', 4], ['foxhall', 18], ['foxhall', 23], ['owlscar', 1], ['owlscar', 2]] as const)('the way to the strongroom of %s %i', (id, seed) => {
   let [dressed, own] = [] as unknown as [DressedCastle, ReturnType<typeof standOn>];
-  beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan); }, 60_000);
+  dressedInHooks(settle(castleNamed(id)!.recipe, seed), seed, true, (own) => { dressed = own; });
   beforeAll(() => { own = standOn(dressed); }, 60_000);
 
   it('can be walked from the gate, through its door and right up to its stand', () => isWalkedTo(dressed, own));

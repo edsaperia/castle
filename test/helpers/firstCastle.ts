@@ -1,6 +1,6 @@
 import { beforeAll } from 'vitest';
 import { castleNamed } from '../../src/campaign/castles';
-import { planFor, type Planned } from '../../src/castle/createCastle';
+import { planFor, planSteps, type Planned } from '../../src/castle/createCastle';
 import { settle } from '../../src/castle/wish';
 import { NoFloorPlan } from '../../src/floorplan/createFloorPlan';
 import type { FloorPlan } from '../../src/floorplan/floorPlan';
@@ -59,6 +59,41 @@ export function firstInHooks<T>({ what, has, least = 1, among = SEEDS }: Sought<
   }, 60_000);
 }
 
+/**
+ * The same, where what is done to look at a seed is long: `has` gives its steps one after another, by yielding between them,
+ * and each step has a hook of its own. A seed has `steps` hooks, and its last does what is left.
+ */
+export function firstInStepHooks<T>({ what, has, least = 1, among = SEEDS, steps }: Omit<Sought<T>, 'has'> & { has: (seed: number) => Generator<unknown, T | undefined>; steps: number }, done: (found: T, seed: number, all: readonly T[]) => void) {
+  const found: { seed: number; made: T }[] = [];
+  let looked = 0;
+  for (let seed = 1; seed <= among; seed++) {
+    let looking: Generator<unknown, T | undefined> | undefined;
+    for (let step = 1; step <= steps; step++) beforeAll(() => {
+      if (found.length >= least) return;
+      if (step === 1) {
+        looked++;
+        looking = has(seed);
+      }
+      if (!looking) return;
+      const made = orNone(() => {
+        for (;;) {
+          const next = looking!.next();
+          if (next.done) return next.value;
+          if (step < steps) return undefined;
+        }
+      });
+      // Done with this seed once its look has ended, or failed for want of a floor plan.
+      if (made !== undefined) found.push({ seed, made });
+    }, 60_000);
+  }
+  beforeAll(() => {
+    const count = `${found.length} of ${looked} have ${what}`;
+    if (found.length < least) throw new Error(`Only ${count}: ${least} were wanted. Either it has become rare, or it is not there any more.`);
+    console.info(`${count}: ${found.map(({ seed }) => seed).join(', ')}`);
+    done(found[0].made, found[0].seed, found.map(({ made }) => made));
+  }, 60_000);
+}
+
 /** A castle of the campaign's, several of them by turns, or the page's own, and what is asked of it besides. */
 export interface Asked { id?: string | readonly string[]; wish?: RecipeRequest }
 
@@ -77,6 +112,37 @@ function castlesOf({ id, wish }: Asked) {
     next[own] = Math.max(asked, planned.plan.seed) + 1;
     return { ...planned, asked };
   };
+}
+
+/** `castlesOf` a step at a time: each castle planned by `planSteps`, yielding between its steps. */
+function castleStepsOf({ id, wish }: Asked) {
+  const ids = typeof id === 'object' ? id : [id];
+  const next = ids.map(() => 1);
+  let turn = 0;
+  return function* (): Generator<unknown, Planned & { asked: number }> {
+    const own = turn++ % ids.length;
+    const asked = next[own];
+    const steps = planSteps(recipeOf(ids[own], wish, asked), asked, true);
+    let step = steps.next();
+    for (; !step.done; step = steps.next()) yield;
+    next[own] = Math.max(asked, step.value.plan.seed) + 1;
+    return { ...step.value, asked };
+  };
+}
+
+/** How many steps `planSteps` takes at most: a hook for each. */
+const PLAN_STEPS = 6;
+
+/**
+ * `firstCastleInHooks` a step in each hook: each castle planned a step at a time, and then looked at by the steps that `has`
+ * gives, by yielding between them, `steps` of them at most.
+ */
+export function firstCastleInStepHooks<T>({ id, wish, has, steps, ...sought }: Omit<Sought<T>, 'has'> & Asked & { has: (planned: Planned, seed: number) => Generator<unknown, T | undefined>; steps: number }, done: (found: T, seed: number, all: readonly T[]) => void) {
+  const nextOf = castleStepsOf({ id, wish });
+  firstInStepHooks({
+    ...sought, steps: PLAN_STEPS + steps, what: `${sought.what}, of the castles of ${[id ?? 'the page'].flat().join(', ')}`,
+    has: function* () { const planned = yield* nextOf(); return yield* has(planned, planned.asked); },
+  }, done);
 }
 
 /** The same among the castles built for their heist, no two of them one castle. */
