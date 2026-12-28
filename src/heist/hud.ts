@@ -11,7 +11,7 @@ import { called, whereIs, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** They are in the beat's own room: where it is going is not told any more. */ isThere?: boolean; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Beside that, for a piece of a set: a small mark for each there is, filled for each that is ours. */ pieces?: { readonly had: number; readonly all: number }; /** They are in the beat's own room: where it is going is not told any more. */ isThere?: boolean; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
 export interface OfferView { /** What going on is called. */ title: string; held: string; next: string; time: string; way: readonly string[] }
@@ -78,6 +78,17 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
     if (className) p.className = className;
     return p;
   };
+  const arrivedLine = (words: string, pieces: Told['pieces']) => {
+    const p = line(`✓ ${words}`, 'heist-arrived');
+    if (!pieces) return p;
+    // The words say it all; these are for a glance.
+    const row = document.createElement('span');
+    row.className = 'heist-pieces';
+    row.setAttribute('aria-hidden', 'true');
+    row.append(...Array.from({ length: pieces.all }, (_, i) => { const mark = document.createElement('i'); mark.classList.toggle('is-ours', i < pieces.had); return mark; }));
+    p.append(row);
+    return p;
+  };
   const button = () => {
     const own = document.createElement('button');
     own.type = 'button';
@@ -123,8 +134,8 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : told?.isThere ? (toLetOut && `To ${toLetOut}`) : place ? `To ${whereIs(place, where.floor)}${toLetOut && `, to ${toLetOut}`}` : '';
         const under = [...(plan.crew.length > 1 ? [labelOf(beat.who)] : []), ...(goal ? [goal] : [])].join(' · ');
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
-        const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
-        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
+        const above = told?.arrived ? arrivedLine(told.arrived, told.pieces) : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
+        return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.pieces?.had ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
           ...(under ? [line(under, 'heist-clock')] : []),

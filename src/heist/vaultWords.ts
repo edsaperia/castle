@@ -12,6 +12,13 @@ export const VAULT_LINES: Readonly<Record<VaultInHeists, VaultLines>> = {
     open: 'That’s twelve. In, before it stops.',
     missed: 'It’s shut again. It opens at the next quarter.',
   },
+  // All four of the crew, one after another at the one door: Bat's key, Mouse's lock, Dog's haul, and Fox goes in.
+  family: {
+    table: 'The vault is last, and it takes all four of us: a key, a lock, somebody strong, and me. It’s my family’s.',
+    told: 'Down to the vault with the key. The rest of us will be at the door.',
+    waits: 'One door, and all four of us.',
+    open: 'My turn. There’s a cousin asleep in there. There’s always a cousin.',
+  },
   mill: {
     table: 'The vault is last. The river stands before it, until the mill is stopped.',
     told: 'The mill is stopped, and the river has run off. Down to the vault.',

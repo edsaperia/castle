@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstPlan } from '../src/castle/createCastle';
 import { OUTDOORS } from '../src/castle/doors';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
-import { Sightlines, type Sight } from '../src/castle/sight';
+import { Sightlines, sightlinesOf, type Sight } from '../src/castle/sight';
 import type { Grille } from '../src/castle/storeys';
 import type { FloorPlan, Room } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
@@ -23,7 +23,7 @@ for (const [recipe, seed] of [[DEMO_RECIPE, 1], [DEMO_RECIPE, 12], [{ ...USUAL_R
   beforeAll(() => {
     const dressed = dressings.at(-1)!;
     // The courts' ground is the land's, which is level there.
-    castles.push({ plan: dressed.plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), ...facesOf(dressed, true), sightlines: new Sightlines(dressed.storeys) });
+    castles.push({ plan: dressed.plan, dressed, level: createMeshLevel([flatGround(dressed.storeys), ...castleSolids(dressed)]), ...facesOf(dressed, true), sightlines: sightlinesOf(dressed) });
   });
 }
 
