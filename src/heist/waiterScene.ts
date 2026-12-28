@@ -236,10 +236,9 @@ export function goingUp({ part: hall }: Hatch, run: MachineRun, level: Pick<Leve
       return heard;
     },
     draw(stage) { (view ??= createWaiterView(stage, room!, at)).show(lid(), cheese()); },
-    // However it ends, dinner is up, with its own cover on.
+    // However it ends, dinner is up, with its own cover on; and there is no cheese on the spit until another go (levers.ts).
     dispose() {
       for (const id of ['dumb waiter', hall.id]) { run.put(id, 1); run.bare(id, false); }
-      run.bare('great spit', false);
       view?.dispose();
       view = undefined;
     },

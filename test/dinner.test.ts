@@ -18,6 +18,7 @@ import { nameRooms } from '../src/heist/places';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goalOf } from '../src/heist/scenes/goals';
 import { withScenes } from '../src/heist/watches';
+import { createLevers } from '../src/machines/levers';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import { evading } from '../src/minigames/evade/onPage';
@@ -184,7 +185,10 @@ describe('Mouse, up with the dinner', () => {
     expect(own.run.isBare('waiter in the hall')).toBe(true);
     own.scene.dispose();
     own.run.tick(20);
-    expect([own.run.movedOf('waiter in the hall'), own.run.isBare('waiter in the hall'), own.run.isBare('great spit')]).toEqual([1, false, false]);
+    expect([own.run.movedOf('waiter in the hall'), own.run.isBare('waiter in the hall'), own.run.isBare('great spit')]).toEqual([1, false, true]);
+    // And for another go the cheese is on the spit again.
+    createLevers().come([own.run], { x: 99, y: 0, z: 99 }, false);
+    expect(own.run.isBare('great spit')).toBe(false);
   });
 });
 

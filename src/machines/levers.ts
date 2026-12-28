@@ -43,6 +43,7 @@ export function createLevers(): Levers {
       for (const run of runs) {
         if (shut.has(run) || !levers(run).length) continue;
         shut.add(run);
+        for (const { id } of run.machine.parts) run.bare(id, false);
         // What is wrong with it besides is left as it is.
         thrown(run, (id) => { if (!run.faultOf(id)) run.fail(id, 'shut'); });
         // It has come to rest long since, and what goes to and fro is found where it sets out from, wherever it had got to.
