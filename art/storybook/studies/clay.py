@@ -102,12 +102,12 @@ def eye(c, r, look, lid=.0, tilt=0., low=0., iris=None, lidk=1.10, pupil=.62):
         sheet(P, 'lid', CLAY(), r * .10, 1)
     if lid: shell(150, 90 - 150 * lid, 1)
     if low: shell(130, 90 - 110 * low, -1)
-def cloak(prof, z0, z1, sd, front=8, ribs=(.10, .33, .56, .78, .97), wrist=(.90, .10), cy=0., hem=.055, dip=.10, over=0., thumb=.05, elbow=True, name='wing', finger=.0085, fold=0.):
+def cloak(prof, z0, z1, sd, front=8, ribs=(.10, .33, .56, .78, .97), wrist=(.90, .10), cy=0., hem=.055, dip=.10, over=0., thumb=.05, elbow=True, name='wing', finger=.0085, fold=0., open_=0., tail=0., lean=0., big=1.):
     """One wing folded round him: from the middle of his back to his front, on fingers that come from the wrist, its hem hollowed between them. prof: (z, across, deep)."""
     Z = [p[0] for p in prof][::-1]; X = [p[1] for p in prof][::-1]; Y = [p[2] for p in prof][::-1]
     def at(u, v, out=0.):
-        g = math.radians(180 - (180 - front) * u); z = z0 + (z1 - z0) * v; x, y = np.interp(z, Z, X) + out + over * u, np.interp(z, Z, Y) + out + over * u
-        return A(sd * math.sin(g) * x, -math.cos(g) * y + cy, z)
+        g = math.radians(180 - (180 - front - open_ * max(0, v - .25) ** 1.4) * u); z = z0 + (z1 - z0) * v - tail * (1 - u) ** 1.5 * max(0, v) ** 2; x, y = np.interp(z, Z, X) + out + over * u, np.interp(z, Z, Y) + out + over * u
+        return A(sd * math.sin(g) * x, -math.cos(g) * y + cy + lean * (z0 - z), z)
     wu, wv = wrist; n = 34; ends = list(ribs)
     def rib_u(e, v): return wu + (e - wu) * min(1, max(0, (v - wv) / (1 - wv))) ** .8 if v > wv else wu + (e - wu) * 0
     P = []
@@ -127,15 +127,15 @@ def cloak(prof, z0, z1, sd, front=8, ribs=(.10, .33, .56, .78, .97), wrist=(.90,
     sheet(P, name, WINGC(), .006, 1)
     bones = [tube([at(wu + (rib_u(e, v) - wu), v, .004) for v in np.linspace(wv, .995, 7)], [finger * 1.25] + [finger * (1 - .09 * i) for i in range(1, 7)], 8) for e in ends]
     # His arm along the top of it: from the shoulder over to the wrist.
-    bones.append(tube([at(.42, .03, -.004), at(.58, .045, .006), at(.76, .06, .010), at(wu, wv, .008)], [.020, .024, .021, .022], 10)); bones.append(ball(at(wu, wv, .010), .025))
+    bones.append(tube([at(.42, .03, -.004), at(.58, .045, .006), at(.76, .06, .010), at(wu, wv, .008)], [.020 * big, .024 * big, .021 * big, .022 * big], 10)); bones.append(ball(at(wu, wv, .010), .025 * big))
     melt(bones, 'fingers', WINGC(), .004, 4)
-    w = at(wu, wv, .024); u = A(-sd * .25, -.45, .9); link(tube([w - u * .02, w + u * thumb * .45, w + u * thumb * .85 + A(0, -.012, 0), w + u * thumb + A(0, -.034, -.006)], [.012, .010, .007, .0012], 9), 'thumb', HORN())
+    w = at(wu, wv, .024); u = A(-sd * .25, -.45, .9); link(tube([w - u * .02, w + u * thumb * .45, w + u * thumb * .85 + A(0, -.012, 0), w + u * thumb + A(0, -.034, -.006)], [.012 * big, .010 * big, .007 * big, .0012], 9), 'thumb', HORN())
     return at
-def foot(c, sd, d=(0, -1, 0), long=.055, m=None):
-    c, d = V(c), V(d).normalized(); s = d.cross(V((0, 0, 1))) if abs(d.z) < .9 else V((1, 0, 0)); parts = [ball(c, (.026, .030, .020))]
+def foot(c, sd, d=(0, -1, 0), long=.055, m=None, k=1.):
+    c, d = V(c), V(d).normalized(); s = d.cross(V((0, 0, 1))) if abs(d.z) < .9 else V((1, 0, 0)); parts = [ball(c, (.026 * k, .030 * k, .020 * k))]
     for i in (-1.1, -.37, .37, 1.1):
-        k = (d + s * i * .42).normalized(); e = c + k * long; parts.append(tube([c + k * .01, c + k * long * .6 + V((0, 0, .008)), e], [.011, .0095, .008], 8))
-        link(tube([e - k * .006, e + k * .012 + V((0, 0, .002)), e + k * .024 + V((0, 0, -.012))], [.0062, .005, .0008], 7), 'claw', HORN())
+        w = (d + s * i * .42).normalized(); e = c + w * long; parts.append(tube([c + w * .01, c + w * long * .6 + V((0, 0, .008)), e], [.011 * k, .0095 * k, .008 * k], 8))
+        link(tube([e - w * .006, e + w * .012 * k + V((0, 0, .002)), e + w * .024 * k + V((0, 0, -.012 * k))], [.0062 * k, .005 * k, .0008], 7), 'claw', HORN())
     melt(parts, 'foot', m or WINGC(), .004, 3)
 def shot(path, at=(0, 0, .5), turn=0., size=(480, 600), wide=1.35, black=False, samples=40, high=.06):
     """A picture straight on, from `turn` degrees round, `wide` metres high, or its outline."""
