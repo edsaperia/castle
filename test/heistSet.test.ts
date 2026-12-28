@@ -110,7 +110,8 @@ describe('the words of a set', () => {
     expect(setWords({ kind: 'Gold candlestick', pieces: [3, 4, 4].map(piece) }, floorName)).toBe('Three gold candlesticks, all over the third floor and the second floor.');
   });
   it('say how many of how many are had as each is taken', () => {
-    expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, 6))).toEqual(['One of six.', 'Two of six.', 'Five of six.', 'That’s all six.']);
+    const set = { kind: 'Gold candlestick' as const, pieces: [7, 7, 7, 7, 7, 7].map(piece) };
+    expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, set))).toEqual(['One of six gold candlesticks', 'Two of six gold candlesticks', 'Five of six gold candlesticks', 'All six gold candlesticks']);
   });
   it('count several of a kind in a list, and take what is held off what is left a piece for a piece', () => {
     expect(listed(['Jewelled book', 'Gold candlestick', 'Gold candlestick', 'Gold candlestick'])).toBe('the jewelled book and three gold candlesticks');
