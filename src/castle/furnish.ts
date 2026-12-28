@@ -14,7 +14,7 @@ import { isAtLiftHead } from './machines/liftPlace';
 import type { StopPurpose } from '../recipe/criticalRoute';
 import { HOUSES } from '../materials/flags';
 import { GEESE } from './geese';
-import { houseOf, type HouseName } from '../houses';
+import { houseOf, isInStone, type HouseName } from '../houses';
 import { ancestorsOf, choiceKey, collectionOf, COLLECTION, sizeOf, UPRIGHT, type PaintingChoice } from '../paintingFitting';
 import type { Timber } from '../props/furnitureWork';
 import { keptClear, onlyPurposes, squaresToClear, walksOf } from './askedRooms';
@@ -985,12 +985,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const over = base - Math.floor(base / FLOOR + 1e-6) * FLOOR;
     const turnBefore = inTurns.get(turn) ?? [];
     const mustLight = turnBefore.length === ofTurn(turn) - 1 && !turnBefore.some(isLight);
-    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP, mustLight);
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, isInStone(ownHouse), fit !== undefined && over + fit.height <= SHIELD_TOP, mustLight);
     inNiches.set(id, [...before, kind]);
     inTurns.set(turn, [...turnBefore, kind]);
     if (kind === 'Stone beast') {
-      const size = width - 0.12;
-      add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);
+      add({ kind, width: NICHE_HEAD.wide, length: NICHE_HEAD.high, version: 0 }, room, [...middle, foot + NICHE_HEAD_FOOT], facing);
     } else if (kind === 'Shield') {
       add({ kind, width: fit!.width, length: fit!.height, version: 0, arms: { seed, house: 0, display } }, room, [...middle, base], facing);
     } else {
@@ -1011,6 +1010,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
 
 /** What is in a spiral stair's niche stands so high over its sill; and how strong and far its light, if it burns. */
 const NICHE_FOOT = 0.12;
+/** How high and how wide the head of the house's animal is in a niche at most, and how far over its sill it stands. */
+const NICHE_HEAD = { high: 0.26, wide: 0.4 } as const;
+const NICHE_HEAD_FOOT = 0.02;
 const round = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
 /** The highest that arms hang over their floor (test/castleArms.test.ts). */
 const SHIELD_TOP = 1.52;
