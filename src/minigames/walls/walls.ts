@@ -44,6 +44,8 @@ export interface WallsRun {
   readonly glimpse: Glimpse | undefined;
   readonly isLooking: boolean;
   readonly hasLooked: boolean;
+  /** Seconds since somebody outside last banged on the wall, if anybody has. */
+  readonly sinceBang: number;
   /** At a fork with the stick still held from the way there: it has to be let go. */
   readonly isHeldOn: boolean;
   /** How near a stick held on is to meaning straight on, from 0 to 1. */
@@ -202,6 +204,7 @@ export function startWalls(maze: Maze, isKept: boolean, boots: readonly Boots[] 
     get glimpse() { return fromGlimpse() < GLIMPSE.told ? maze.glimpse : undefined; },
     get isLooking() { return isLooking(); },
     get hasLooked() { return hasLooked; },
+    get sinceBang() { const at = happenings.filter(({ kind }) => kind === 'heard').at(-1)?.at; return at === undefined ? Infinity : time - at; },
     get heldOn() { return doing === 'chooses' && !isRested && optionsHere().some(({ name }) => name === 'straight on') ? Math.min(1, since / STICK.held) : 0; },
     get isHeldOn() { return doing === 'chooses' && !isRested && !optionsHere().some(({ name }) => name === 'straight on'); },
     // Back from rubble she faces another way, and it is told anew.

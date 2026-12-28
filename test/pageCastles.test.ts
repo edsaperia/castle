@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isGreatPrize } from '../src/play/carry';
 import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
@@ -36,13 +37,13 @@ describe.each(CASTLES)('the page’s castle with the symmetry %s, from seed %i',
 
   it('can be walked along every route to its top room', () => walkEveryRoute(castle));
 
-  it('gives a heist six beats, the crown last', () => {
+  it('gives a heist six beats, the great prize last', () => {
     const { dressed, level } = castle;
     const graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     const plan = makePlan(dressed, graph, level);
     expect(plan.beats).toHaveLength(6);
-    expect(plan.beats.at(-1)!.item?.kind).toBe('Crown');
+    expect(plan.beats.at(-1)!.item!.kind).toSatisfy(isGreatPrize);
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);
   });
 });

@@ -57,6 +57,8 @@ export interface FloorPlanOptions {
   again?: number;
   /** Routes, by number, that are to stay just as they are laid: nothing dug below the ground moves or cuts them (`underground.ts`). */
   keptRoutes?: readonly number[];
+  /** For a castle round a critical route, what is dug under it last of all, once all the rest of it stands: Bearbridge's vault (`src/castle/wetCellar.ts`). Whatever way goes there is found then. */
+  digLast?: (plan: FloorPlan) => FloorPlan;
 }
 
 /**
@@ -65,14 +67,14 @@ export interface FloorPlanOptions {
  * It lays the castle out with random choices, and starts again with other choices if it reaches a dead end, or if no
  * route passes over another where one can. If it finds nothing in good time it refuses the castle (`NoFloorPlan`).
  */
-export function createFloorPlan(request: RecipeRequest, seed: number, { radius: asked, searches = SEARCHES, edge, keptRoutes, again = 0 }: FloorPlanOptions = {}): FloorPlan {
+export function createFloorPlan(request: RecipeRequest, seed: number, { radius: asked, searches = SEARCHES, edge, keptRoutes, digLast, again = 0 }: FloorPlanOptions = {}): FloorPlan {
   const reading = readRecipe(request);
   if (!reading.ok) throw new Error(reading.refusals.join(' '));
   const radius = asked ?? reading.recipe.size;
   if (!(radius >= SMALLEST_FOOTPRINT && radius <= LARGEST_FOOTPRINT)) {
     throw new Error(`The footprint’s radius must be from ${SMALLEST_FOOTPRINT} to ${LARGEST_FOOTPRINT} units. This one is ${radius}.`);
   }
-  if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge, again });
+  if (reading.recipe.criticalRoute) return roundCriticalRoute(reading.recipe, reading.recipe.criticalRoute, seed, { radius, searches, edge, digLast, again });
   const topology = createTopology(reading.recipe, seed);
   // Between four mirrors there is no space for one, and looking for it takes long.
   const withChapel = reading.recipe.chapel !== 'long' || reading.recipe.roomSizes === 'usual' || routeSymmetry(reading.recipe) === 'fourMirrors' ? null : chapelIn(topology, seed);
@@ -129,7 +131,7 @@ const MOST_ON_GROUND = 4;
  * Lays out a castle round a critical route. What the castle has no place for is given up a stop at a time, the last that
  * the plan *would like* first and the *musts* last, so that there is a castle wherever there would be one without.
  */
-function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed: number, { radius, searches, edge, again = 0 }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
+function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed: number, { radius, searches, edge, digLast, again = 0 }: Required<Pick<FloorPlanOptions, 'radius' | 'searches'>> & FloorPlanOptions): FloorPlan {
   const asked = withWaysIn(original);
   const dropped = new Map<string, string>();
   const floors = new Map<string, number>();
@@ -210,9 +212,20 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const whole = recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
     // The passages are found with the tower there, which cuts some of the cells anew, and then the ways are answered with them.
     const { passages } = withPassages(whole);
-    if (!passages) return whole;
+    if (!passages) return dig(whole, whole);
     const answerBy = (own: Passage[]) => answerFor({ ...plan, passages: own });
-    return withWalledUp({ ...whole, passages, critical: answerBy(passages) }, answerBy);
+    const passed: FloorPlan = { ...whole, passages, critical: answerBy(passages) };
+    return dig(passed, withWalledUp(passed, answerBy));
+
+    /** What is dug last. It moves nothing, so all is as it was answered, but where the heist goes down there itself. */
+    function dig(before: FloorPlan, finished: FloorPlan): FloorPlan {
+      if (!digLast) return finished;
+      if (!asked.stops.some(({ purpose }) => purpose === 'strongroom')) return digLast(finished);
+      const dug = digLast(before);
+      if (dug === before) return finished;
+      const answerDug = (own: Passage[]) => answerFor({ ...dug, passages: own });
+      return withWalledUp({ ...dug, critical: answerDug(dug.passages ?? []) }, answerDug);
+    }
   }
 }
 
@@ -266,7 +279,7 @@ export function tryFloorPlan(recipe: CastleRecipe, topology: Topology, seed: num
     const onWall = topology.crew?.find(({ isOverWall }) => isOverWall);
     const fromWall = onWall && new Set(topology.paths[onWall.path].slice(1, -1));
     const fillWhole = () => {
-      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
+      const filling = { topRoom: topRoom(), sizes: recipe.roomSizes, besides: recipe.criticalRoute && recipe.roomSizes === 'grand' ? 'large' as const : recipe.roomSizes, isHalf: building === layout.building && isHalf, keepsCorridors: hasFreeWings, closed, fromWall };
       const undo = building.remember();
       for (let left = isGrand(recipe) ? FILLINGS : 1; left > 0; left--) {
         try {

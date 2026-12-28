@@ -171,13 +171,14 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       }
       page.classList.toggle('minigame-walks', playing.button === '' || playing.walksToo === true);
       page.classList.toggle('minigame-bare', playing.button === '');
+      page.classList.toggle('minigame-done', playing.isDone === true);
       page.classList.toggle('minigame-ready', playing.isReady === true);
       page.classList.toggle('minigame-idle', playing.isIdle === true);
       page.classList.toggle('minigame-low', playing.saysLow === true);
       if (jump) put(jump, playing.button);
       const own = buttons ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
-      actions.hidden = own.length === 0;
+      actions.hidden = own.length === 0 || playing.isDone === true;
       if (are !== actionsAre) {
         actionsAre = are;
         actions.replaceChildren(...own.map(({ name, label, isOff }) => {
@@ -228,7 +229,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready', 'minigame-idle', 'minigame-low');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready', 'minigame-done', 'minigame-idle', 'minigame-low');
       if (jump) put(jump, jumpWords);
     },
   };

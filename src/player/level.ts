@@ -21,8 +21,8 @@ export interface Hit {
 /** Something one may hop up onto from the floor it stands on: a level rectangle, `half` its two half lengths along `along` and across it. */
 export interface HopBox { readonly at: readonly [x: number, z: number]; readonly along: readonly [x: number, z: number]; readonly half: readonly [number, number]; readonly base: number; readonly top: number }
 
-/** A door's leaf standing open: its hinge, the way it runs from there, how long it is, the side the wall is on, and its foot. */
-export interface OpenLeaf { readonly hinge: readonly [x: number, z: number]; readonly run: readonly [x: number, z: number]; readonly length: number; readonly wall: readonly [x: number, z: number]; readonly base: number }
+/** A door's leaf standing open: its hinge, the way it runs from there, how long it is, the side the wall is on, the way it runs when it is shut, which is over its doorway, and its foot. */
+export interface OpenLeaf { readonly hinge: readonly [x: number, z: number]; readonly run: readonly [x: number, z: number]; readonly length: number; readonly wall: readonly [x: number, z: number]; readonly shuts: readonly [x: number, z: number]; readonly base: number }
 
 /** A spiral stair: its middle, the height of its foot and of its head, and how far apart its landings are. Its steps wind up to the left of one who goes up them. */
 export interface Spiral { readonly at: readonly [x: number, z: number]; readonly foot: number; readonly head: number; readonly floor: number }

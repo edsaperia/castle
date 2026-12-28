@@ -28,9 +28,9 @@ export function whyOf({ marks }: Pick<Range, 'marks'>): string {
     has('rope') ? 'what we need is in that sack' : '',
     has('bell') ? 'one ring of that bell tells the others the way is clear' : '',
   ].filter(Boolean);
-  if (!reasons.length) return 'Fox has brought the crossbow.';
+  if (!reasons.length) return 'Old fox has brought the crossbow.';
   const all = reasons.length > 1 ? `${reasons.slice(0, -1).join(', ')}, and ${reasons.at(-1)}` : reasons[0];
-  return `${all[0].toUpperCase()}${all.slice(1)}. Fox has brought the crossbow.`;
+  return `${all[0].toUpperCase()}${all.slice(1)}. Old fox has brought the crossbow.`;
 }
 
 const SAID_FOR = 1.6;

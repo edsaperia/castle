@@ -13,7 +13,7 @@ import type { Answer } from '../offering';
 import { createOfferButtons, type Asks } from './offerButtons';
 import { drawBars, drawDark, drawDoor, drawRing, drawRope, isHidden, ropeFrom, ropeTight } from './links';
 import { placeLabels, type Box, type Placed, type ToPlace } from './offerLabels';
-import { partOf, type OnSheet, type Progress } from './progress';
+import { marksShown, partOf, type OnSheet, type Progress } from './progress';
 import { sketched, wandering, type Piece } from './sketch';
 import { laid, PICTURES, PITCH, project, type OnPicture, type TableCamera } from './table';
 import { INKS } from './words';
@@ -64,6 +64,8 @@ const MAKES_WAY = 0.06;
 const LIES: OnSheet = [0.012, -0.05];
 /** How far in from the sheet's left side the column of scenes is, in metres of the table. */
 const COLUMN = 0.075;
+/** The sheet where a line has been rubbed out. */
+const RUBBED = '#374c50';
 /** What its ticks take up beside it, how far words keep from the sheet's edge, and from where down the picture the narrator's words are. */
 const [TICKS, EDGE, SAID] = [0.045, 0.02, 0.78];
 /** How far apart its scenes are at the most. */
@@ -119,8 +121,14 @@ function head(pen: CanvasRenderingContext2D, who: CrewName) {
   pen.closePath();
 }
 
-function crown(pen: CanvasRenderingContext2D) {
+/** What it is all for: a crown where that is what it is, and else a great cut stone. */
+function prize(pen: CanvasRenderingContext2D, isCrown: boolean) {
   pen.beginPath();
+  if (!isCrown) {
+    pen.moveTo(-0.26, -0.36); pen.lineTo(0.26, -0.36); pen.lineTo(0.5, -0.06); pen.lineTo(0, 0.46); pen.lineTo(-0.5, -0.06);
+    pen.closePath();
+    return;
+  }
   pen.moveTo(-0.45, 0.32); pen.lineTo(-0.5, -0.3); pen.lineTo(-0.22, 0); pen.lineTo(0, -0.42); pen.lineTo(0.22, 0); pen.lineTo(0.5, -0.3); pen.lineTo(0.45, 0.32);
   pen.closePath();
 }
@@ -227,7 +235,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pencil(at, floors.get(floor)!, thick * 0.75);
     pencil(at, outer, thick * 1.35);
     drawBend(at, thick, rubs, draws);
-    progress!.ways.forEach(({ who, thing, isCrown }, i) => {
+    progress!.ways.forEach(({ who, thing, isPrize }, i) => {
       const isLast = i === ways.length - 1;
       const part = [partOf(ways[i], isLast ? way : 1)];
       // Coloured pencil: dark under it, so that ways that cross are told apart, and gone over twice.
@@ -242,8 +250,8 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       pen.translate(...end.at);
       pen.scale(size, size);
       pen.globalAlpha = 1;
-      if (isCrown) {
-        crown(pen);
+      if (isPrize) {
+        prize(pen, thing === 'Crown');
         pen.fillStyle = GOLD;
         pen.globalAlpha = done;
         pen.fill();
@@ -329,7 +337,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const { offer } = progress!;
     if (!offer) return;
     const ink = INKS[offer.who];
-    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], ['Go deeper', partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
+    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], [offer.title, partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
     const size = Math.max(19, at(middle)!.unit * 2);
     pen.font = `italic 600 ${size}px Georgia, serif`;
     if (!labels || labels.wide !== wide || labels.high !== high) labels = { wide, high, all: whereLabels(at, both.map(([words, line]) => ({ wide: pen.measureText(words).width, high: size, end: at(line.at(-1)!)!.at })), pawns) };
@@ -553,21 +561,29 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     pen.restore();
   }
 
-  /** Every scene there is, up the sheet's left side to the crown: done, or to come, with a line between the rounds. */
-  function column(at: At, marks: Progress['marks'], tick: number, on: number, time: number) {
+  /** The scenes of the round that is played, up the sheet's left side, and over a line the great prize: done, or to come. */
+  function column(at: At, all: Progress['marks'], tick: number, on: number, time: number) {
+    const marks = marksShown(all);
     const [foot, top] = [-sheet.high / 2 + 0.075, sheet.high / 2 - 0.085];
     // A heist of two scenes is a short column, and not one that is stretched up the whole sheet.
     const step = Math.min(FURTHEST, (top - foot) / Math.max(1, marks.length - 1));
     /** A place in the column, `i` marks up it. */
     const place = (i: number) => {
       const { at: own, unit } = at([middle[0] - (sheet.wide / 2 - COLUMN) / scale, middle[1] + (foot + step * i) / scale])!;
-      return { own, size: (Math.min(step * 0.36, 0.03) * unit) / scale };
+      return { own, size: (Math.min(step * 0.44, 0.04) * unit) / scale };
     };
-    marks.forEach(({ who, round, state, isCrown }, i) => {
+    // The castle's own lines are rubbed out behind it: a large castle fills the sheet.
+    pen.beginPath();
+    pen.moveTo(...place(0).own); pen.lineTo(...place(marks.length - 1).own);
+    for (const wide of [3.2, 2.8, 2.4, 2]) {
+      [pen.strokeStyle, pen.globalAlpha, pen.lineWidth, pen.lineCap] = [RUBBED, 0.36, place(0).size * wide, 'round'];
+      pen.stroke();
+    }
+    marks.forEach(({ who, round, state, isPrize, isCrown }, i) => {
       const { own: [x, y], size } = place(i);
       if (i > 0) {
         const isWalked = state === 'done' || state === 'now' || (state === 'next' && on > 0.9);
-        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.68), place(i - 0.32), place(i - 0.5)];
+        const [{ own: from }, { own: to }, { own: [u, v] }] = [place(i - 0.62), place(i - 0.38), place(i - 0.5)];
         pen.beginPath();
         pen.moveTo(...from); pen.lineTo(...to);
         [pen.strokeStyle, pen.globalAlpha, pen.lineWidth] = [isWalked ? GOLD : LINE, isWalked ? 0.95 : 0.4, Math.max(1, size * 0.14)];
@@ -587,9 +603,9 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
       const grown = size * (isNext ? 1.35 + 0.1 * Math.sin(time * 4) : state === 'now' ? 1 + 0.5 * Math.sin(Math.PI * Math.min(1, fresh)) : 1);
       pen.scale(grown, grown);
       pen.globalAlpha = isDone || isNext ? 1 : 0.5;
-      if (isCrown) crown(pen);
+      if (isPrize) prize(pen, isCrown);
       else head(pen, who);
-      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isCrown ? GOLD : INKS[who], isCrown ? GOLD : LINE, 0.1];
+      [pen.fillStyle, pen.strokeStyle, pen.lineWidth] = [isPrize ? GOLD : INKS[who], isPrize ? GOLD : LINE, 0.1];
       if (isDone || isNext) pen.fill('nonzero');
       else pen.stroke();
       if (isDone) {

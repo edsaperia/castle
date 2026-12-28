@@ -9,29 +9,39 @@ import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import type { Guide } from '../src/heist/guide';
 import { withoutEmpty } from '../src/heist/leftOut';
+import { isEmptyScene } from '../src/heist/sets';
 import { marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import { withScenes } from '../src/heist/watches';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
 
-let [dressed, guide, level, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan];
-// The first of Foxhall's castles whose plan has one: a hook to each.
-for (let seed = 1; seed <= 20; seed++) beforeAll(() => {
-  if (left) return;
-  const own = dressCastle(planFor(settle(castleNamed('foxhall')!.recipe, seed), seed, true).plan);
-  const graph = buildNavGraph(own.storeys);
-  const stone = createMeshLevel(castleSolids(own));
-  while (!clearJoins(graph, stone)(1000));
-  const names = nameRooms(own);
-  const plan = withScenes(planFromAnswer(own, graph, stone)!.plan, own, stone, names, graph);
-  const by = { graph, storeys: own.storeys, names, marks: marksOf(own, plan.signs) };
-  const without = withoutEmpty(plan, by);
-  if (without !== plan) [dressed, guide, level, whole, left] = [own, by, stone, plan, without];
+let [dressed, guide, level, told, whole, left] = [] as unknown as [DressedCastle, Guide & { graph: NonNullable<Guide['graph']> }, Level, Plan, Plan, Plan];
+// Bearbridge 4, where a walk came to nothing, and Mouse, who is next, would go on without it by a
+// shorter way than past the guards. A step in each hook.
+beforeAll(() => { dressed = dressCastle(planFor(settle(castleNamed('bearbridge')!.recipe, 4), 4, true).plan); }, 60_000);
+beforeAll(() => {
+  const graph = buildNavGraph(dressed.storeys);
+  level = createMeshLevel(castleSolids(dressed));
+  while (!clearJoins(graph, level)(1000));
+  const names = nameRooms(dressed);
+  told = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, names, graph);
+  guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
+  // Without the minigame of whoever is next, nothing is missed.
+  const next = told.beats.findIndex((beat) => isEmptyScene(beat) && !beat.game) + 1;
+  whole = { ...told, beats: told.beats.map(({ game, ...beat }, k) => (k === next || !game ? beat : { ...beat, game })) };
+  left = withoutEmpty(whole, guide);
 }, 60_000);
+
+it('a scene that came to nothing stays, where whoever is next would miss their minigame without it', () => {
+  const at = told.beats.findIndex((beat) => isEmptyScene(beat) && !beat.game);
+  expect(told.beats[at + 1].game).toBeDefined();
+  expect(withoutEmpty(told, guide)).toBe(told);
+});
 
 describe('a plan with a scene that came to nothing', () => {
   const gone = () => whole.beats.filter(({ where, who, kind }) => !left.beats.some((beat) => beat.where.room === where.room && beat.who === who && beat.kind === kind));
+  it('has one', () => expect(left.beats.length).toBeLessThan(whole.beats.length));
   it('has it no more, and every other that it had, in the same order', () => {
     expect(gone()).toHaveLength(whole.beats.length - left.beats.length);
     for (const { kind, game, item } of gone()) expect([kind, game, item]).toEqual(['walk', undefined, undefined]);

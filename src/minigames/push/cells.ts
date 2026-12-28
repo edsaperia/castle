@@ -82,6 +82,24 @@ export function canWalk(board: CellBoard, state: CellState, to: number): boolean
   return false;
 }
 
+/**
+ * While the dog cannot walk to its way on, the cells of the shortest way there as though nothing stood in it, from the cell
+ * after its own: what stands on them is what is in the way. Undefined where it can walk there, or there is none.
+ */
+export function blockedWay(board: CellBoard, state: CellState): number[] | undefined {
+  const { exit } = board;
+  if (exit === undefined || canWalk(board, state, exit)) return undefined;
+  const from = new Map<number, number>([[state.dog, -1]]);
+  for (const cell of from.keys()) {
+    if (cell === exit) break;
+    for (const next of board.walks[cell]) if (!from.has(next)) from.set(next, cell);
+  }
+  if (!from.has(exit)) return undefined;
+  const way: number[] = [];
+  for (let cell = exit; cell !== state.dog; cell = from.get(cell)!) way.unshift(cell);
+  return way;
+}
+
 /** Every state one move from a state: walks, pushes and pulls. */
 function forward(board: CellBoard, state: CellState): CellState[] {
   const out: CellState[] = [];

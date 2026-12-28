@@ -18,13 +18,6 @@ const PAWS = /^(arm|fore|hand|fing|rib|web)|^bow$/;
 const UPPER: Readonly<Record<string, number>> = { spine: 0.6, chest: 1, neck: 1, head: 1, tipL: 1, tipR: 1, hoodtip: 1, scarf1: 0.5, scarf2: 0.5 };
 /** Metres over the feet that the paws hold the rope, about which the body leans with it. */
 const ROPE_HOLD = 1.78;
-/** What it does where there is little room over its head, or none: a tall hat is off for as long as it does it. */
-const HATLESS = /^(crouch|creep|hang|climb|cling|rope|over the edge|out of the hole)/;
-/** How much of what it does is that, from 0 to 1, heaped as its clips are. */
-function lowness(layers: readonly Layer[]): number {
-  const heaped = (parts: readonly { much: number; weight: number }[]) => parts.reduce((so, { much, weight }) => so * (1 - weight) + much * weight, 0);
-  return heaped(layers.filter(({ on }) => on === 'all').map(({ clips, weight }) => ({ weight, much: heaped(clips.map(({ clip, weight: share }, i) => ({ much: HATLESS.test(clip) ? 1 : 0, weight: i === 0 ? 1 : share }))) })));
-}
 /** What hangs from the shoulders. */
 const HANGS_FROM_CHEST = /^(cape[LMR]|scarf)1$/;
 const COLOUR = new THREE.Color();
@@ -326,9 +319,15 @@ export function createModelFigure(animal: Animal, model: Model, material: THREE.
       leaning.position.x += right;
       leaning.position.y += up;
       leaning.position.z += back;
-      // Off for a crown, too, which goes where it was.
-      bones.hat?.scale.setScalar(Math.max(1e-4, attachments.head.children.length ? 0 : 1 - lowness(performance?.layers ?? [])));
       bones.bow?.scale.setScalar(Math.max(1e-4, performance?.bow ?? 0));
+      // The bat's hood is on his head; what it is on his shoulders is folded away (the tavern lets it down).
+      bones.cowl?.scale.setScalar(1e-4);
+      // His shoes are off to hang by his feet, and are round his neck.
+      if (bones.pair) {
+        const off = Math.min(1, Math.max(0, pose.grip.ceiling * 2 - 0.5));
+        for (const name of ['shoeL', 'shoeR', 'cuffL', 'cuffR']) bones[name].scale.setScalar(Math.max(1e-4, 1 - off));
+        bones.pair.scale.setScalar(Math.max(1e-4, off));
+      }
       const shown = mesh.morphTargetInfluences!;
       shown.fill(0);
       for (const [name, much] of Object.entries(performance?.face ?? {})) {

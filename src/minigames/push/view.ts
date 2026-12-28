@@ -10,8 +10,9 @@ import type { MinigameStage } from '../stage';
 import { SQUARE } from './measures';
 import { squareAt, type PushFloor } from './place';
 import { AHEAD, next, type Way } from './puzzle';
-import { GRILLE_RISES, grilleUp, type PushRun } from './run';
+import { GRILLE_RISES, GRILLE_WAITS, grilleRise, grilleUp, type PushRun } from './run';
 import type { CellRun } from './cellRun';
+import { blockedWay } from './cells';
 import type { CellFloor } from './cellsOnPage';
 import type { DogsThings } from '../../heist/dogsThings';
 
@@ -114,7 +115,7 @@ export function createPushView({ group, carried, library }: MinigameStage, floor
   return {
     draw(own, lift) {
       const { state, moving } = own;
-      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleUp(own);
+      if (floor.grille) grille.position.y = floor.grille.at.y + grilleRise(floor.grille.way) * grilleUp(own);
       const half = SQUARE / 2;
       setLid(lift <= 0 ? undefined : {
         origin: floor.origin, right: floor.right, away: floor.away, room: floor.extent,
@@ -206,6 +207,12 @@ const EDGES = {
   narrow: { inner: 0.94, tint: 0xe0873a, alpha: 0.8 },
   wall: { inner: 0.8, tint: 0x1a0f07, alpha: 0.92 },
 } as const;
+/** A wall inside the board: between these shares of the way from a cell's middle to its rim, so high in grid units, and its tints. */
+const RIDGE = { outer: 0.98, inner: 0.86, high: 0.28, side: 0x24160b, top: 0x6b5338 } as const;
+/** How far the grille stirs while the plate is held, before all is done: a share of its way up. */
+const GRILLE_STIRS = 0.12;
+/** The dog's own way on: a dashed pale band inside the cell's others, three dashes a side. */
+const EXIT = { outer: 0.62, inner: 0.46, tint: 0xfff4d6, alpha: 0.95, dashes: [[0.08, 0.28], [0.4, 0.6], [0.72, 0.92]] as const };
 /** The cells beside the board are darkened so much, from a little over the floor: over what is left of their walls too. */
 const BESIDE_DARK = 0.82;
 const BESIDE_UP = metres(0.05);
@@ -257,11 +264,16 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const band: number[] = [];
   const tints: number[] = [];
   const colour = new THREE.Color();
-  const strip = (i: number, k: number, outer: number, inner: number, tint: number, alpha: number) => {
+  const strip = (i: number, k: number, outer: number, inner: number, tint: number, alpha: number, [from, to] = [0, 1]) => {
     const { x, z, rim = [] } = board.cells[i];
     const y = floor.floors[i] + LIFT * 1.5;
-    const at = (corner: number, share: number) => { const [rx, rz] = rim[corner % rim.length]; return [x + (rx - x) * share, y, z + (rz - z) * share]; };
-    band.push(...at(k, outer), ...at(k + 1, outer), ...at(k + 1, inner), ...at(k, outer), ...at(k + 1, inner), ...at(k, inner));
+    // A share of the way along the side, from its corner k to the next, and a share of the way out from the middle.
+    const at = (along: number, share: number) => {
+      const [[ax, az], [bx, bz]] = [rim[k % rim.length], rim[(k + 1) % rim.length]];
+      const [rx, rz] = [ax + (bx - ax) * along, az + (bz - az) * along];
+      return [x + (rx - x) * share, y, z + (rz - z) * share];
+    };
+    band.push(...at(from, outer), ...at(to, outer), ...at(to, inner), ...at(from, outer), ...at(to, inner), ...at(from, inner));
     colour.set(tint);
     for (let n = 0; n < 6; n++) tints.push(colour.r, colour.g, colour.b, alpha);
   };
@@ -271,12 +283,53 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
       strip(i, k, 1, EDGES[edge].inner, EDGES[edge].tint, EDGES[edge].alpha);
       if (board.plates.includes(i)) strip(i, k, 0.86, 0.64, 0xffc640, 0.95);
       else if (board.clear.includes(i)) strip(i, k, 0.86, 0.7, 0x8fd0ff, 0.7);
+      // The dog's own way on, which must be left open: dashed, and pale, to be told from Mouse's blue by anyone (#466).
+      if (i === board.exit) for (const [from, to] of EXIT.dashes) strip(i, k, EXIT.outer, EXIT.inner, EXIT.tint, EXIT.alpha, [from, to]);
     });
   });
   const outlines = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(band, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tints, 4)),
     new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
   outlines.frustumCulled = false;
-  // The cells round the board that are not in its rooms, darkened, so that the rooms the board is in stand out, whole.
+  // While something stands in the dog's way on, the cells of its way there dashed as the way on is, so that what stands in
+  // it is seen: a stranger was told of it, and saw only the far cell dashed (#466).
+  const wayMaterial = new THREE.MeshBasicMaterial({ color: EXIT.tint, transparent: true, opacity: EXIT.alpha * 0.8, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const wayMarks = board.cells.map(({ x, z, rim = [] }, i) => {
+    const places: number[] = [];
+    const y = floor.floors[i] + LIFT * 1.5;
+    rim.forEach((_, k) => {
+      const [[ax, az], [bx, bz]] = [rim[k], rim[(k + 1) % rim.length]];
+      const at = (along: number, share: number) => [x + (ax + (bx - ax) * along - x) * share, y, z + (az + (bz - az) * along - z) * share];
+      for (const [from, to] of EXIT.dashes) places.push(...at(from, EXIT.outer), ...at(to, EXIT.outer), ...at(to, EXIT.inner), ...at(from, EXIT.outer), ...at(to, EXIT.inner), ...at(from, EXIT.inner));
+    });
+    const mark = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(places, 3)), wayMaterial);
+    mark.frustumCulled = false;
+    mark.visible = false;
+    return mark;
+  });
+  const wayOn = new THREE.Group();
+  wayOn.add(...wayMarks);
+  group.add(wayOn);
+  // A wall inside the board stands up as a low ridge, for drawn flat it was taken for a line on the floor, and walked into (#466).
+  const ridgePlaces: number[] = [];
+  const ridgeTints: number[] = [];
+  board.cells.forEach(({ x, z, rim = [], edges = [] }, i) => rim.forEach((_, k) => {
+    if (edges[k] !== 'wall') return;
+    const y = floor.floors[i];
+    const at = (corner: number, share: number, up: number) => { const [rx, rz] = rim[corner % rim.length]; return [x + (rx - x) * share, y + up, z + (rz - z) * share]; };
+    const face = (a: number[], b: number[], c: number[], d: number[], tint: number) => {
+      ridgePlaces.push(...a, ...b, ...c, ...a, ...c, ...d);
+      colour.set(tint);
+      for (let n = 0; n < 6; n++) ridgeTints.push(colour.r, colour.g, colour.b);
+    };
+    const [outer, inner] = [RIDGE.outer, RIDGE.inner];
+    face(at(k, outer, 0), at(k + 1, outer, 0), at(k + 1, outer, RIDGE.high), at(k, outer, RIDGE.high), RIDGE.side);
+    face(at(k, inner, 0), at(k + 1, inner, 0), at(k + 1, inner, RIDGE.high), at(k, inner, RIDGE.high), RIDGE.side);
+    face(at(k, outer, RIDGE.high), at(k + 1, outer, RIDGE.high), at(k + 1, inner, RIDGE.high), at(k, inner, RIDGE.high), RIDGE.top);
+  }));
+  const ridges = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(ridgePlaces, 3)).setAttribute('color', new THREE.Float32BufferAttribute(ridgeTints, 3)),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  ridges.frustumCulled = false;
+  // The cells round the board that are not on it, darkened, so that what can be stood on stands out.
   const shade: number[] = [];
   for (const rim of floor.beside) {
     for (let k = 1; k + 1 < rim.length; k++) for (const [x, z] of [rim[0], rim[k], rim[k + 1]]) shade.push(x, floor.middle.y + BESIDE_UP, z);
@@ -284,7 +337,7 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   const besideMaterial = new THREE.MeshBasicMaterial({ color: UNDER.colour, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
   const beside = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(shade, 3)), besideMaterial);
   beside.frustumCulled = false;
-  group.add(beside);
+  group.add(beside, ridges);
   group.add(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
   const matrix = new THREE.Matrix4();
   const [place, turned, size] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)];
@@ -312,14 +365,21 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
   return {
     draw(own, lift) {
       const { state, moving } = own;
-      // Up while the plate is held, and down again if the crate leaves it: as soon as it is held, whatever is left to do.
+      // While the plate is held it stirs, and settles again if the crate leaves it; it goes up only once all is done and the
+      // picture has cut to it, for nobody saw it go up when it rose at once (#350, #466).
       const isHeld = board.plates.length > 0 && board.plates.every((plate) => state.crates.includes(plate));
-      grilleShare = Math.min(1, Math.max(0, grilleShare + ((isHeld ? 1 : -1) * Math.max(0, own.time - drawnAt)) / GRILLE_RISES));
+      const isShown = own.took < own.time && own.time - own.took >= GRILLE_WAITS;
+      const wanted = isShown ? 1 : isHeld ? GRILLE_STIRS : 0;
+      const towards = Math.max(0, own.time - drawnAt) / GRILLE_RISES;
+      grilleShare = grilleShare < wanted ? Math.min(wanted, grilleShare + towards) : Math.max(wanted, grilleShare - towards);
       drawnAt = own.time;
-      if (floor.grille) grille.position.y = floor.grille.at.y + floor.grille.way.top * grilleShare * grilleShare * (3 - 2 * grilleShare);
+      if (floor.grille) grille.position.y = floor.grille.at.y + grilleRise(floor.grille.way) * grilleShare * grilleShare * (3 - 2 * grilleShare);
       // Once it is over, the castle draws the things where Dog left them, and this draws nothing.
       const isOver = own.result !== undefined;
-      for (const one of [grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws, beside]) one.visible = !isOver;
+      for (const one of [grille, lamp, outlines, ridges, ...plates, crates, sacks, here, held, aim, paws, beside, wayOn]) one.visible = !isOver;
+      const isClear = board.clear.every((cell) => !state.crates.includes(cell) && !state.sacks.includes(cell));
+      const way = new Set(isHeld && isClear && own.took >= own.time && !moving ? blockedWay(board, state) ?? [] : []);
+      wayMarks.forEach((mark, i) => { mark.visible = way.has(i) && i !== board.exit; });
       if (isOver) {
         setLid(undefined);
         onGrille.intensity = 0;
@@ -363,13 +423,15 @@ export function createCellView({ group, carried, library }: MinigameStage, floor
     dispose() {
       setLid(undefined);
       grille.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
-      group.remove(beside, onGrille);
+      group.remove(beside, ridges, onGrille, wayOn);
+      for (const mark of wayMarks) mark.geometry.dispose();
+      wayMaterial.dispose();
       onGrille.dispose();
       beside.geometry.dispose();
       besideMaterial.dispose();
       group.remove(grille, lamp, outlines, ...plates, crates, sacks, here, held, aim, paws);
       lamp.dispose();
-      for (const mesh of [here, held, aim, paws, outlines]) {
+      for (const mesh of [here, held, aim, paws, outlines, ridges]) {
         mesh.geometry.dispose();
         (mesh.material as THREE.Material).dispose();
       }
@@ -416,7 +478,7 @@ export function createCellStandingView({ group, carried, library }: MinigameStag
       for (const at of things.sacks) put(meshes[1], at);
       for (const { at, held } of things.plates) put(meshes[held ? 3 : 2], at);
       for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
-      if (things.grille) grille.position.y = things.grille.at.y + (things.grille.isUp ? things.grille.way.top : 0);
+      if (things.grille) grille.position.y = things.grille.at.y + (things.grille.isUp ? grilleRise(things.grille.way) : 0);
       own.updateMatrixWorld(true);
     },
     shown(isShown) { own.visible = isShown; },

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SIZE, type CellBoard, type CellState } from '../src/minigames/push/cells';
+import { blockedWay, SIZE, type CellBoard, type CellState } from '../src/minigames/push/cells';
 import { startCellRun, type CellRun } from '../src/minigames/push/cellRun';
 import { PROUD } from '../src/minigames/push/run';
 import type { Asked } from '../src/minigames/frame';
+import { squareYaws, wordsOf } from '../src/minigames/push/cellsOnPage';
 
 // Boards drawn by hand, a cell a unit apart. Seen from above with right along x and away along -z.
 // A row of cells 0..n-1 along x, all wide enough and straight on along the row; `round` adds a cell n, at the middle of the
@@ -59,6 +60,8 @@ describe('Dog’s push on cells, played', () => {
     // Walking at it does nothing.
     hold(run, stick(-1, 0), 0.05);
     expect(run.state).toEqual(at(2, [], [1]));
+    // And says so, as a sack and not as something beyond it, which a stranger took it for (#350).
+    expect(run.happenings.at(-1)?.kind).toBe('sack');
     expect(run.wouldTake).toBe(1);
     hold(run, stick(-1, 0, true), 0.02);
     expect(run.holding).toBe(1);
@@ -138,5 +141,68 @@ describe('Dog’s push on cells, the stick', () => {
     hold(pushed, stick(1, 0), 0.05);
     expect(pushed.state).toEqual(at(1, [2]));
     expect(pushed.happenings.at(-1)?.kind).toBe('narrow');
+  });
+});
+
+// A stranger had the crate on the plate, saw 'On the plate: the grille stirs.', and then nothing for eight seconds: the sack
+// stood on the dog's own way on, which nothing marks (#466). Now what is left is said.
+describe('what the push says is left, with every plate held', () => {
+  // Cells 0 to 3 in a row, the plate at 3 with the crate on it, the dog at 2 and a sack at 1; cell 4, away from 1 and 2,
+  // is where the dog can walk with the sack coming after into 2.
+  it('names the dog’s own way on, when a sack stands in it', () => {
+    const board = { ...row(4, { plates: [3], round: [1, 2] }), exit: 0 };
+    const run = startCellRun(board, at(2, [3], [1]), WAYS, 1);
+    expect(run.isStuck).toBe(false);
+    expect(wordsOf(run, {}, 'our mouse').now).toBe('Something still stands in the dog’s way on, dashed white.');
+  });
+
+  it('names the other’s way, when a sack is still on it', () => {
+    const board = row(4, { plates: [3], clear: [1], round: [1, 2] });
+    const run = startCellRun(board, at(2, [3], [1]), WAYS, 1);
+    expect(run.isStuck).toBe(false);
+    expect(wordsOf(run, {}, 'our mouse').now).toBe('Something is still on our mouse’s way.');
+  });
+});
+
+describe('what the push asks', () => {
+  it('names the dog’s own way on, where it has one, as well as the other’s and the plate', () => {
+    const board = { ...row(4, { plates: [3], clear: [1], round: [1, 2] }), exit: 0 };
+    const run = startCellRun(board, at(2, [], [1]), WAYS, 1);
+    expect(wordsOf(run, {}, 'our mouse').task).toBe('Drag the sacks off our mouse’s way, in blue, push the crate on to the plate, in gold, and leave the dog’s way on, dashed white, open.');
+  });
+});
+
+// On the board's diagonal, a stranger's stick went down-left for left, and up-right for up (#466): the camera faces so that
+// most of the board's links go straight on the picture.
+describe('the ways the board’s camera may face', () => {
+  /** A board of cells at these places, each joined to the next. */
+  const linked = (places: readonly (readonly [number, number])[]) => ({
+    cells: places.map(([x, z], i) => ({ id: `c${i}`, x, y: 0, z })),
+    walks: places.map((_, i) => [i - 1, i + 1].filter((j) => j >= 0 && j < places.length)),
+  });
+  it('is square to the grid where the links lie along it', () => {
+    // An L: two links along x, one along z.
+    expect(squareYaws(linked([[0, 0], [1, 0], [2, 0], [2, 1]]))).toEqual([0, 2, 4, 6]);
+  });
+  it('is between where they lie on its diagonals', () => {
+    // Two links on the diagonal, and one along x.
+    expect(squareYaws(linked([[0, 0], [1, 1], [2, 2], [3, 2]]))).toEqual([1, 3, 5, 7]);
+  });
+  it('is any way where as many lie each way', () => {
+    expect(squareYaws(linked([[0, 0], [1, 0], [2, 1]]))).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+});
+
+// Told that something stood in the dog's way on, a stranger saw only its far cell dashed, and had to guess which sack (#466).
+describe('the dog’s way on, while something stands in it', () => {
+  // Cells 0 to 3 in a row, the way on at 0, the dog at 2; cell 4 is beside 1 and 2.
+  const board = { ...row(4, { plates: [3], round: [1, 2] }), exit: 0 };
+  it('is the shortest way there as though nothing stood in it, from the cell after the dog’s', () => {
+    // From 2: through 1 to 0, two steps, rather than through 4 and 1, three.
+    expect(blockedWay(board, at(2, [3], [1]))).toEqual([1, 0]);
+  });
+  it('is nothing where the dog can walk there', () => {
+    expect(blockedWay(board, at(2, [3], []))).toBeUndefined();
+    expect(blockedWay(row(4, { plates: [3] }), at(2, [3], [1]))).toBeUndefined();
   });
 });

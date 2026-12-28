@@ -56,6 +56,8 @@ export interface Playing {
   readonly told?: string;
   /** What the button does now. Empty for one that has no use for it. */
   readonly button: string;
+  /** All is done, and it is only shown: the button and its own buttons are put away, for they would do nothing (#466). */
+  readonly isDone?: boolean;
   /** The stick points something in it, so the push of one who was walking as it began is not heard until it is let go. */
   readonly isPointed?: true;
   /** It is walked, crouched too, and has a button besides. */
@@ -65,7 +67,7 @@ export interface Playing {
    * that a swipe to look is never taken for a shot, and of two thumbs, one still on the button and the other swiping, the
    * still one is the one that holds.
    */
-  readonly swipeLooks?: true;
+  readonly swipeLooks?: boolean;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */

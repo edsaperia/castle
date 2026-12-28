@@ -12,11 +12,11 @@ export const CLOSET = 2;
 const SIZES: Record<Exclude<RoomSizes, 'usual'>, readonly [number, number]> = { large: [4, 8], grand: [5, 12] };
 /** It has at least so many cells, and so many that were not corridor. */
 const FEWEST = { cells: 4, new: 2 };
-/** The longest stretch of corridor that one room takes, and the most cells of each way that a junction's room does. */
-const LONGEST = 4;
+/** The longest stretch of corridor that one room takes, and the most cells of each way that a junction's room does. Grand rooms take as much of a stretch as they can, so that a way goes through few of them. */
+const LONGEST = { large: 4, grand: 8 } as const;
 const ARM = 1;
-/** How often a cell or two of corridor is left between two rooms, where there could be another. */
-const REST = 0.2;
+/** How often a cell or two of corridor is left between two rooms, where there could be another: never between grand ones. */
+const REST = { large: 0.2, grand: 0 } as const;
 /** So far from any stair a room is as large as one can be, if there is no destination room to grow towards. */
 const FAR = 6;
 
@@ -162,11 +162,11 @@ export function layRouteRooms({ building, floor, sizes, isHalf, isFree, isOurs }
       }
     }
     for (let at = 0; at < line.length;) {
-      if (rng() < REST) {
+      if (rng() < REST[sizes]) {
         at++;
         continue;
       }
-      let part = line.slice(at, at + 2 + Math.floor(rng() * (LONGEST - 1)));
+      let part = line.slice(at, at + (sizes === 'grand' ? LONGEST.grand : 2 + Math.floor(rng() * (LONGEST.large - 1))));
       const own = part.findIndex((cell, i) => !left.has(cell) || (i > 0 && !ways.get(part[i - 1])!.includes(cell)));
       if (own >= 0) part = part.slice(0, own);
       // One place at most.

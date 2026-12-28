@@ -4,7 +4,7 @@ import { CASTLES, castleNamed, crewOf, isCalled } from '../src/campaign/castles'
 import { drawMap, pawnSpots, roadPoints, roadTo, SHEET, spotOf, tavernSpot } from '../src/campaign/drawMap';
 import { freePlay, mapFrom, onlyWalk, tavernOf } from '../src/campaign/links';
 import { createRecord } from '../src/campaign/record';
-import { setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
+import { NEXT_STAR, setOutOf, verdictOn, type SetOut } from '../src/campaign/verdict';
 import { settle } from '../src/castle/wish';
 import type { CrewName, HeistAsk } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
@@ -92,23 +92,28 @@ describe('what a heist came to', () => {
 
   it('is not won with the plan blown, or somebody left behind, whatever was brought out', () => {
     expect(verdictOn(setOut, end('blown', ['Crown', 'Reliquary']))).toMatchObject({ isWon: false, stars: 0 });
-    const alone: HeistEnd = { kind: 'crown', escapes: end('crown', ['Crown']).escapes.slice(0, 1) };
+    const alone: HeistEnd = { kind: 'prize', escapes: end('prize', ['Crown']).escapes.slice(0, 1) };
     expect(verdictOn(setOut, alone)).toMatchObject({ isWon: false, stars: 0 });
   });
 
-  it('has two stars for going deeper and bringing a quarter, or the crown; three for the crown and most of the rest', () => {
-    // The rest is worth 150 in all.
-    expect(stars(end('left early', ['Reliquary']))).toBe(1);
-    expect(stars(end('left early', ['Reliquary'], ['Silver ewer']))).toBe(2);
+  it('has two stars with anything from deeper than the first round, and three with everything there was', () => {
+    expect(stars(end('left early', ['Silver ewer'], ['Salt cellar']))).toBe(1);
+    expect(stars(end('left early', ['Reliquary']))).toBe(2);
+    expect(stars(end('prize', ['Crown']))).toBe(2);
+    expect(stars(end('prize', ['Crown', 'Reliquary', 'Jewelled book'], ['Astrolabe', 'Salt cellar']))).toBe(2);
+    expect(stars(end('prize', ['Crown', 'Reliquary', 'Jewelled book'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
+    // Everything but the great prize is not everything.
     expect(stars(end('left early', ['Reliquary', 'Silver ewer'], ['Jewelled book', 'Salt cellar', 'Astrolabe']))).toBe(2);
-    expect(stars(end('crown', ['Crown']))).toBe(2);
-    expect(stars(end('crown', ['Crown', 'Reliquary'], ['Astrolabe']))).toBe(2);
-    expect(stars(end('crown', ['Crown', 'Reliquary'], ['Astrolabe', 'Salt cellar', 'Silver ewer']))).toBe(3);
-    expect(verdictOn({ crew: ['fox', 'mouse'], loot: [LOOT[5]] }, end('crown', ['Crown'])).stars).toBe(3);
+  });
+
+  it('says why a castle is not won, and of one that is says nothing: its stars are the map’s to tell', () => {
+    expect(verdictOn(setOut, end('left early', ['Reliquary']))).toEqual({ isWon: true, stars: 2 });
+    expect(verdictOn(setOut, end('blown')).why).toBe('Leave while there is time, and the castle is won.');
+    expect(Object.values(NEXT_STAR).every((words) => words.length < 50)).toBe(true);
   });
 
   it('is not won with the friend still behind bars, where the heist can tell', () => {
-    const crown = end('crown', ['Crown']);
+    const crown = end('prize', ['Crown']);
     expect(verdictOn(setOut, crown, false)).toMatchObject({ isWon: false, stars: 0 });
     expect([true, undefined].map((freed) => verdictOn(setOut, crown, freed).isWon)).toEqual([true, true]);
   });
@@ -116,6 +121,14 @@ describe('what a heist came to', () => {
   it('is judged by what the plan set out for', () => {
     const beat = (kind: ThingKind | undefined, round: number) => ({ round, item: kind && { kind } });
     expect(setOutOf({ crew: ['fox'], beats: [beat('Silver ewer', 1), beat(undefined, 1), beat('Crown', 2)] } as never)).toEqual({ crew: ['fox'], loot: [{ kind: 'Silver ewer', round: 1 }, { kind: 'Crown', round: 2 }] });
+  });
+
+  it('wants every piece of a set for three stars', () => {
+    const plan = { crew: setOut.crew, beats: [{ round: 1, item: { kind: 'Silver ewer' } }], set: { kind: 'Silver frog', round: 2, pieces: [{}, {}, {}] } };
+    const wanted = setOutOf(plan as never);
+    expect(wanted.loot.map(({ kind }) => kind)).toEqual(['Silver ewer', 'Silver frog', 'Silver frog', 'Silver frog']);
+    expect(verdictOn(wanted, end('left early', ['Silver ewer', 'Silver frog'], ['Silver frog'])).stars).toBe(2);
+    expect(verdictOn(wanted, end('left early', ['Silver ewer', 'Silver frog'], ['Silver frog', 'Silver frog'])).stars).toBe(3);
   });
 });
 
@@ -209,7 +222,7 @@ describe('the map', () => {
     expect(links(draw({}))).toEqual(['./?castle=mousehold']);
     const map = draw({ mousehold: 3, 'belfry-crag': 1 });
     expect(links(map)).toEqual(['./?castle=mousehold', './?castle=belfry-crag', './?castle=houndsmoor']);
-    expect(map).toContain('aria-label="Mousehold, in a meadow in a wood. The house of the mice. Won, with 3 of 3 stars."');
+    expect(map).toContain('aria-label="Mousehold, in a meadow in a wood. The house of the mice. Won, with 3 of 3 stars. Everybody is home, and everything is out."');
     expect(map.match(/star is-won/g)).toHaveLength(4);
     for (const { name } of CASTLES.slice(3)) expect(map).not.toContain(name);
   });
@@ -222,7 +235,7 @@ describe('the map', () => {
   it('has whoever is locked up behind bars until their castle is won', () => {
     const locked = (map: string) => [...map.matchAll(/data-locked="(\w+)"/g)].map((match) => match[1]);
     expect(locked(draw({}))).toEqual(['mouse', 'bat', 'dachshund']);
-    expect(draw({})).toContain('Mouse is locked up here.');
+    expect(draw({})).toContain('Our mouse is locked up here.');
     expect(locked(draw({ mousehold: 1 }))).toEqual(['bat', 'dachshund']);
   });
 
@@ -244,7 +257,7 @@ describe('the campaign’s addresses', () => {
     expect([tavernOf(mousehold, SITES.heist), tavernOf(mousehold, SITES.castle)]).toEqual(['./?castle=mousehold', './?castle=mousehold&heist=']);
     expect([freePlay(SITES.heist), freePlay(SITES.castle)]).toEqual(['./?free', './?heist']);
     expect([onlyWalk(SITES.heist), onlyWalk(SITES.castle)]).toEqual([undefined, './?free']);
-    expect([mapFrom(), mapFrom(mousehold)]).toEqual(['map.html', 'map.html?from=mousehold']);
+    expect([mapFrom(), mapFrom(mousehold), mapFrom(mousehold, 2)]).toEqual(['map.html', 'map.html?from=mousehold&had=0', 'map.html?from=mousehold&had=2']);
     expect([castleNamed('mousehold'), castleNamed('nowhere'), castleNamed(null)]).toEqual([mousehold, undefined, undefined]);
   });
 });

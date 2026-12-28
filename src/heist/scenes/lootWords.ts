@@ -4,6 +4,7 @@
 // worth is never said in a number (Ed, the same day). The film cuts to each as he says it (src/tavern/opening.ts, lootShots.ts). What sort of job it
 // is, which he says before that, is in src/tavern/briefing.ts.
 import { CREW_NAMES, type CrewName } from '../ask';
+import { our } from '../crewNames';
 import { LOOT } from '../loot';
 import { called, floorName, type NamedRoom } from '../places';
 import type { Friend } from '../friend';
@@ -54,6 +55,12 @@ export const WANTED: Readonly<Record<string, readonly string[]>> = {
   'Ruby goblet': ['a goblet set with rubies, belonging to my uncle'],
   'Golden hen': ['a hen made from solid gold'],
   'Jewel casket': ['a jewel casket belonging to the lady of the house'],
+  'Jewelled bracelet': ['a jewelled bracelet belonging to the lady of the house'],
+};
+/** Several of what a castle's set is of. */
+const SEVERAL: Readonly<Record<string, string>> = {
+  'Scent bottle': 'scent bottles belonging to the countess', 'Amber necklace': 'amber necklaces belonging to the tollkeeper’s wife',
+  'Star globe': 'globes of the stars, made from pure silver', 'Gold candlestick': 'candlesticks made from solid gold',
 };
 /** And for what a heist is about, which comes last: the crown, or a castle's own great prize. */
 export const PRIZES: Readonly<Record<string, string>> = {
@@ -89,26 +96,23 @@ function told(beat: Beat, names: ReadonlyMap<string, NamedRoom>, seed: number): 
   return placed(own[Math.abs(seed) % own.length], beat, names);
 }
 
-/** What Fox calls them, for the animals' names are not theirs (Ed, 2026-12-28, #226): "our mouse will pick the lock". */
-const OURS: Readonly<Record<CrewName, string>> = { fox: 'me', mouse: 'our mouse', bat: 'our bat', dachshund: 'our dog' };
 /** Whoever is locked up here, among the things, as they come to them. Two strangers had walked for three minutes and more before they learnt from a whisper through the bars that anybody was. */
 function friendIn(who: CrewName, i: number): string {
   if (who === 'fox') return `${i ? COUNTED[i] : 'First,'} there’s me. They have me in the dungeon.`;
-  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${OURS[who]} in the dungeon.`;
+  return `${i ? `${COUNTED[i]} an old friend.` : 'First, we check in on an old friend.'} They have ${our(who)} in the dungeon.`;
 }
 
 /** A set, counted and placed: "six candlesticks made from solid gold, spread throughout the sixth floor". */
 function setTold({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>): string {
   const floors = [...new Set(pieces.map(({ floor }) => floor))].sort((a, b) => a - b).map((floor) => `the ${floorName(floor)}`);
-  const [one] = WANTED[kind] ?? [`a ${LOOT[kind]?.name ?? kind.toLowerCase()}`];
-  return `${NUMBERS[pieces.length] ?? pieces.length} ${one.replace(/^an? (\S+)/, '$1s')}, spread throughout ${floors.join(' and ')}.`;
+  return `${NUMBERS[pieces.length] ?? pieces.length} ${SEVERAL[kind] ?? `${LOOT[kind]?.name ?? kind.toLowerCase()}s`}, spread throughout ${floors.join(' and ')}.`;
 }
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 
 const shownIn = ({ item, friend, where: { room } }: Beat): Shown => ({ ...(item && { at: item.at }), room, ...(friend && { friend }) });
 
-/** What is shown and counted off: all of it if there is time, or else what is deepest in of each round, and whoever is locked up; the shallowest first, then a set, and the great prize last. */
-export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>, names: ReadonlyMap<string, NamedRoom>): ToSee[] {
+/** What is shown and counted off: all of it if there is time, or else what is deepest in of each round, and whoever is locked up; the shallowest first, then a set, and the great prize last. Where a castle opens with its set, it is told of first of all: six gold candlesticks are the way to say "this is the big one" (Ed, 2026-12-28). */
+export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>, names: ReadonlyMap<string, NamedRoom>, opensWithSet = false): ToSee[] {
   const all = beats.filter((beat) => (beat.item && !isPrize(beat)) || (beat.friend && !beat.isBackup));
   const prize = beats.find(isPrize);
   const most = MOST - (prize ? 1 : 0) - (set ? 1 : 0);
@@ -117,9 +121,12 @@ export function toSee({ beats, seed, set }: Pick<Plan, 'beats' | 'seed' | 'set'>
   const deepest = all.filter((one) => one.friend || isDeepest(one));
   const spare = deepest.length - most;
   const shown = all.length <= most ? all : deepest.filter((one, i) => one.friend || i === 0 || deepest.slice(1, i + 1).filter(({ friend }) => !friend).length > spare);
+  const pieces = (i: number): ToSee[] => (set ? [{ words: `${COUNTED[i]} ${setTold(set)}`, shown: set.pieces.filter((_, i, { length }) => i % Math.ceil(length / PIECES_SHOWN) === 0).map(({ at, room }) => ({ at, room })), kind: set.kind }] : []);
+  const first = opensWithSet ? pieces(0) : [];
   return [
-    ...shown.map((beat, i): ToSee => ({ words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) })),
-    ...(set ? [{ words: `${COUNTED[shown.length]} ${setTold(set)}`, shown: set.pieces.filter((_, i, { length }) => i % Math.ceil(length / PIECES_SHOWN) === 0).map(({ at, room }) => ({ at, room })), kind: set.kind }] : []),
+    ...first,
+    ...shown.map((beat, nth): ToSee => { const i = nth + first.length; return { words: beat.friend ? friendIn(beat.friend.who, i) : `${COUNTED[i]} ${told(beat, names, seed)}`, shown: [shownIn(beat)], ...(beat.item && { kind: beat.item.kind }) }; }),
+    ...(first.length ? [] : pieces(shown.length)),
     ...(prize ? [{ words: placed(PRIZES[prize.item!.kind], prize, names), shown: [{ ...shownIn(prize), isPrize: true as const }], kind: prize.item!.kind }] : []),
   ];
 }
@@ -143,6 +150,6 @@ export function everyLootLine(places: readonly string[]): string[] {
     ...Object.entries(WANTED).flatMap(([kind, ways]) => places.flatMap((_, i) => ways.flatMap((_, seed) => [...COUNTED.map((counted) => `${counted} ${told(beatOf(kind, i), names, seed)}`), atStake({ beats: [beatOf(kind, i)], seed }, 0, names)!.words]))),
     ...Object.keys(PRIZES).flatMap((kind) => { const plan = { beats: [beatOf(kind, 0)], seed: 0 }; return [toSee(plan, top)[0].words, atStake(plan, 0, top)!.words]; }),
     ...CREW_NAMES.flatMap((who) => COUNTED.map((_, i) => friendIn(who, i))),
-    ...[3, 4, 5, 6].flatMap((many) => Array.from({ length: 7 }, (_, floor) => [[floor + 1], [floor + 1, floor + 2]]).flat().flatMap((floors) => COUNTED.map((counted) => `${counted} ${setTold({ kind: 'Gold candlestick', pieces: Array.from({ length: many }, (_, i) => ({ floor: floors[i % floors.length] }) as PlanSet['pieces'][number]) })}`))),
+    ...(Object.keys(SEVERAL) as PlanSet['kind'][]).flatMap((kind) => [3, 4, 5, 6].flatMap((many) => Array.from({ length: 7 }, (_, floor) => [[floor + 1], [floor + 1, floor + 2]]).flat().flatMap((floors) => COUNTED.map((counted) => `${counted} ${setTold({ kind, pieces: Array.from({ length: many }, (_, i) => ({ floor: floors[i % floors.length] }) as PlanSet['pieces'][number]) })}`)))),
   ];
 }

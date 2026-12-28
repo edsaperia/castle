@@ -181,16 +181,16 @@ describe('what has fallen', () => {
 describe('what is told of them', () => {
   it('says at home who knocked over what', () => {
     expect(breakagesTold([])).toEqual(['Nobody knocked anything over.']);
-    expect(breakagesTold([{ who: 'fox', kind: 'vase' }])).toEqual(['The fox knocked over a vase.']);
+    expect(breakagesTold([{ who: 'fox', kind: 'vase' }])).toEqual(['Old fox knocked over a vase.']);
     expect(breakagesTold([{ who: 'bat', kind: 'armour' }, { who: 'fox', kind: 'vase' }, { who: 'bat', kind: 'vase' }, { who: 'bat', kind: 'armour' }, { who: 'bat', kind: 'pans' }]))
-      .toEqual(['The bat knocked over two suits of armour, a vase and a stack of pans.', 'The fox knocked over a vase.']);
+      .toEqual(['Our bat knocked over two suits of armour, a vase and a stack of pans.', 'Old fox knocked over a vase.']);
   });
 
   it.each(KINDS)('is heard: a clink for a brush, and more, and louder, for the whole fall of %s', (kind) => {
     const heard = (walked: Walked) => walked.events.flatMap((event) => heardOf(event, kind));
     const [brushed, fallen] = [heard(walkAt(kind, AHEAD, (FALLS[kind].radius + BODY_RADIUS) * 0.8, 4, 6)), heard(walkAt(kind, RUN, 0, 1.2, 8))];
     expect(brushed).toHaveLength(1);
-    expect(brushed[0].name).toBe(kind === 'vase' ? 'vase chinks' : 'armour clinks');
+    expect(brushed[0].name).toBe(['vase', 'flowers', 'statue'].includes(kind) ? 'vase chinks' : 'armour clinks');
     expect(fallen.length).toBeGreaterThan(3);
     // Never so many that they are one long noise, nor any louder than its sound is.
     expect(fallen.length).toBeLessThan(40);

@@ -4,11 +4,11 @@ import type { Fork } from './inside';
 import type { Glimpse } from './glimpse';
 import type { WallsRun } from './walls';
 
-export const INTRO = 'In at the hole goes Mouse. She remembers the way.';
+export const INTRO = 'In at the hole goes our mouse. She remembers the way.';
 export const TASK = 'Through the walls to the other hole.';
 const SAID_FOR = 2.6;
 
-const toldAt = ({ turn, thing }: Fork): string => (thing === 'nose' ? 'where Dog’s nose is' : thing ? `${turn} at the ${thing}` : turn);
+const toldAt = ({ turn, thing }: Fork): string => (thing === 'nose' ? 'where the dog’s nose is' : thing ? `${turn} at the ${thing}` : turn);
 
 /** The way, as one tells it, by what lies at each fork: "Left at the spoon, straight on at the web, then right at the key." */
 export function wayIn(forks: readonly Fork[], isBehind = false): string {
@@ -20,11 +20,11 @@ export function wayIn(forks: readonly Fork[], isBehind = false): string {
 }
 
 /** The great prize is for last; what she is here for is hers in a moment; and all the rest is somebody else's. */
-const seenOf = ({ thing: { name, isGreat, isNext } }: Glimpse): string => `The ${name}. ${isNext ? 'There it is, Mouse. Nearly.' : isGreat ? 'Look at it. That is for last.' : 'Lovely. Not yet, Mouse.'}`;
+const seenOf = ({ thing: { name, isGreat, isNext } }: Glimpse): string => `The ${name}. ${isNext ? 'There it is. Nearly.' : isGreat ? 'Look at it. That is for last.' : 'Lovely. Not yet.'}`;
 
 export function saysNow(run: WallsRun): string | undefined {
   const { doing, happenings, time, options, isTold, shown, forks, isBehind, beside, isHeldOn, glimpse, isLooking, hasLooked, lost, from, to, maze: { way } } = run;
-  const latest = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  const latest = (kind: string, long = SAID_FOR) => happenings.some((one) => one.kind === kind && time - one.at < long);
   if (doing === 'comes out') return happenings.some(({ kind }) => kind === 'heard') ? 'Out. It was only the wind.' : 'Out. And nobody the wiser.';
   if (doing === 'blocked') return 'Blocked. Pull back to turn round.';
   if (beside?.isBanging) return 'Bang! He heard her.';
@@ -36,7 +36,7 @@ export function saysNow(run: WallsRun): string | undefined {
   if (shown !== undefined) return 'The one with the light in it.';
   if (isTold) return wayIn(forks, isBehind);
   if (doing === 'goes' && lost.get(from) === 'nose' && to === way[way.indexOf(from) + 1] && happenings.some((one) => one.kind === 'chosen' && one.node === from && time - one.at < SAID_FOR)) return 'Good girl.';
-  if (latest('turns')) return 'Round we go.';
+  if (latest('turns', 1)) return 'Round we go.';
   if (doing === 'chooses') return `${options.map(({ name }) => name).join(' or ').replace(/^./, (first) => first.toUpperCase())}?`;
   return undefined;
 }

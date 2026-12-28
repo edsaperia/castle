@@ -1,5 +1,6 @@
 // Short walks between the things that happen (docs/HEIST.md, *Short walks*), in the first castle of the campaign as its map
 // opens it: three seeds that nobody chose.
+import { LOOT } from '../src/heist/loot';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
 import { castleSolids, planFor } from '../src/castle/createCastle';
@@ -38,9 +39,10 @@ describe.each([1037, 1481, 2369])('a heist at Mousehold, seed %i', (seed) => {
 
   const purposeOf = (id: string) => dressed.storeys.plan.rooms.find((room) => room.id === id)!.purpose;
 
-  it('goes to the hall, the jail, the kitchen and the crown, and can be carried out', () => {
+  it('goes to the hall, the jail, the kitchen and the cheese, and can be carried out', () => {
     const things = plan.beats.filter(({ kind }) => kind !== 'walk');
-    expect(things.map(({ kind, item }) => item?.kind ?? kind)).toEqual(['Salt cellar', 'spring', 'Silver ewer', 'Crown']);
+    expect(things.map(({ kind, item }) => (item ? LOOT[item.kind]!.of : kind))).toEqual(['mousehold', 'spring', 'mousehold', 'mousehold']);
+    expect(things.at(-1)!.item!.kind).toBe('Golden cheese');
     expect(purposeOf(things[1].where.room)).toBe('dungeon');
     expect(purposeOf(things[2].where.room)).toBe('kitchen');
     expect(checkPlan(plan, dressed, graph, level)).toEqual([]);

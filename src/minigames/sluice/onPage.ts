@@ -11,7 +11,7 @@ import { createTugEars } from '../tug/sounds';
 import { startTug, type TugRun } from '../tug/tug';
 import { findSluicePlace, HAND_WHEEL, HAULS, millIn, type SluicePlace } from './place';
 import { createSluiceView, type SluiceView } from './view';
-import { resultWords, RUNS_OFF, saysNow, taskOf } from './words';
+import { resultWords, RUNS_OFF, RUNS_OFF_VAULT, saysNow, taskOf } from './words';
 
 /** In her teeth the chain is so high, and so far before her. */
 const HELD = { high: metres(0.6), before: metres(0.42) } as const;
@@ -24,7 +24,7 @@ const LOOKS_DOWN = { from: 2.7, until: 9 } as const;
 const SHAKES: Readonly<Record<string, number>> = { pulls: metres(0.03), dragged: metres(0.06), jerked: metres(0.05), heaves: metres(0.02), 'over the line': metres(0.04), crash: metres(0.09) };
 const SHAKE_LASTS = 0.45;
 
-export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Playing & { run: TugRun; place: SluicePlace } {
+export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun, isBeforeVault = false): Playing & { run: TugRun; place: SluicePlace } {
   let view: SluiceView | undefined;
   const ears = createTugEars(run, 'river');
   const yaw = Math.atan2(-place.out.x, -place.out.z);
@@ -68,13 +68,17 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
       return { ...camera, x: camera.x + shake * Math.sin(run.time * 83), y: camera.y + shake * Math.sin(run.time * 97 + 1), z: camera.z + shake * Math.cos(run.time * 89) };
     },
     get says() {
-      const now = isLookingDown() ? RUNS_OFF : saysNow(run);
-      return { task: taskOf(run), ...(now && { now }) };
+      const now = isLookingDown() ? (isBeforeVault ? RUNS_OFF_VAULT : RUNS_OFF) : saysNow(run);
+      return { task: taskOf(run, isBeforeVault), ...(now && { now }) };
     },
-    intro: 'And Dog stops the mill.',
+    intro: 'And the dog stops the mill.',
     get button() { return run.phase === 'heaves all' ? 'LET GO' : run.dug === undefined ? 'Dig in' : run.phase === 'rests' ? 'Heave' : 'Hold'; },
-    meter: undefined,
-    meterName: '',
+    // The red spots are where the words would be.
+    saysLow: true,
+    /** How far up the sluice is, with its catch at the end. */
+    get meter() { return isLetGo() ? undefined : Math.min(1, Math.max(0, (run.at + 1) / 2)); },
+    meterIs: 'done',
+    meterName: 'Sluice',
     get seconds() { return run.took; },
     par: run.par,
     another: 'Again',
@@ -97,10 +101,10 @@ export function stopping(place: SluicePlace, run: TugRun, mill: MachineRun): Pla
 }
 
 /** A place found beforehand, on Dog's way. */
-export interface LaidSluice { readonly place: SluicePlace; readonly round: Round; readonly seed: number }
-const begun = ({ dressed }: OpenCastle, { place, round, seed }: LaidSluice) => {
+export interface LaidSluice { readonly place: SluicePlace; readonly round: Round; readonly seed: number; /** In a heist that goes to the vault behind the mill's water, which is what it is for. */ readonly isBeforeVault?: boolean }
+const begun = ({ dressed }: OpenCastle, { place, round, seed, isBeforeVault }: LaidSluice) => {
   const mill = millIn(dressed);
-  return mill && stopping(place, startTug(round, seed), mill);
+  return mill && stopping(place, startTug(round, seed), mill, isBeforeVault);
 };
 
 export const sluice: Minigame = {

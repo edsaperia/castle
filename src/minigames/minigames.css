@@ -247,6 +247,7 @@ body.minigame-walks #minigame-now {
 /* One button, and a large one. What else is on the page keeps out of the way. */
 body.minigame:not(.minigame-walks) #crouch,
 body.minigame-bare #jump,
+body.minigame-done #jump,
 body.minigame:not(.minigame-walks) #look-hint,
 body.minigame #play-buttons,
 body.minigame #crosshair,
@@ -267,9 +268,10 @@ body.minigame-ready #jump {
   border-color: #fff6dc;
 }
 
-/* Played with fingers on the picture: no stick and no button. */
+/* Played with fingers on the picture: no stick and no button; nor once it is done, when there is nothing left to do (#466). */
 body.minigame-by-touch #jump,
-body.minigame-by-touch #move-stick {
+body.minigame-by-touch #move-stick,
+body.minigame-done #move-stick {
   display: none;
 }
 

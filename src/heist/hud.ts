@@ -1,20 +1,20 @@
 // What the player sees of the heist: one line at a time in the top left, the countdown at the top in the middle, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
 import { WHY_NOT } from './scenes/wentWrong';
-import { NAMES } from './crewNames';
+import { labelOf, our } from './crewNames';
 import type { Clock } from './clock';
 import { breakGoal } from './dogBreaks';
 import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
 import { endsWith, stopsOf, type Plan } from './plan';
-import { called, type NamedRoom } from './places';
+import { called, whereIs, type NamedRoom } from './places';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
-export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
+export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** They are in the beat's own room: where it is going is not told any more. */ isThere?: boolean; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
-export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
+export interface OfferView { /** What going on is called. */ title: string; held: string; next: string; time: string; way: readonly string[] }
 
 /** The countdown as shown: seconds left, and the last addition with how long ago it was made. */
 export interface CountdownView { left: number; added?: { seconds: number; ago: number }; lost?: { seconds: number; ago: number }; /** The heist's first addition: said in words. */ isFirst?: boolean }
@@ -105,9 +105,9 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       }
       if (clock.state === 'running' && told?.offer) {
         // Answered by walking: the choice was told on the plan, so here is only the way to each, no larger than any other line.
-        const { way, time: inHand } = told.offer;
-        return fill(`offer ${way.join('|')} ${inHand}`, () => [
-          line('Leave now, or go deeper?', 'heist-line'),
+        const { way, title, time: inHand } = told.offer;
+        return fill(`offer ${title} ${way.join('|')} ${inHand}`, () => [
+          line(`Leave now, or ${title[0].toLowerCase()}${title.slice(1)}?`, 'heist-line'),
           ...way.map((words) => line(words, 'heist-offer-way')),
           line(inHand, 'heist-clock'),
         ]);
@@ -116,16 +116,18 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       if (clock.state === 'running') {
         const words = told?.words ?? plan.beats[clock.beat].stages[0].words;
         // Where the beat is going, so that every line is a step towards something named.
-        const place = names()?.get(plan.beats[endsWith(plan, clock.beat)].where.room);
-        const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
+        const { where } = plan.beats[endsWith(plan, clock.beat)];
+        const place = names()?.get(where.room);
         const beat = plan.beats[clock.beat];
-        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : place ? `To ${called(place)}${climb}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : NAMES[beat.friend.who]} out` : ''}` : '';
+        const toLetOut = beat.friend ? `let ${beat.friend.who === 'fox' ? 'me' : our(beat.friend.who)} out` : '';
+        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : told?.isThere ? (toLetOut && `To ${toLetOut}`) : place ? `To ${whereIs(place, where.floor)}${toLetOut && `, to ${toLetOut}`}` : '';
+        const under = [...(plan.crew.length > 1 ? [labelOf(beat.who)] : []), ...(goal ? [goal] : [])].join(' · ');
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line([...(plan.crew.length > 1 ? [NAMES[beat.who]] : []), ...(goal ? [goal] : [])].join(' · '), 'heist-clock'),
+          ...(under ? [line(under, 'heist-clock')] : []),
         ]);
       }
       const results = () => {

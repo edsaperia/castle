@@ -10,14 +10,16 @@ import { BODY_RADIUS, EYE_HEIGHT } from '../player/measures';
 import { createRng } from '../rng';
 import type { Placed, Vec } from './clatter';
 import { FALLS, type FallKind } from './kinds';
-import { APART, MOST, PLACING, SEEN } from './measures';
+import { APART, BY_A_DROP, MOST, MOST_OPEN, PLACING, SEEN } from './measures';
 
 /** A way that is walked, as places of the graph, and the round that it is walked in, from 1. */
 export interface Way { readonly path: readonly number[]; readonly round: number }
 export interface PlacingAsked {
   readonly ways: readonly Way[];
-  /** What must stay easy to get to and to see: things to be taken, and signs. */
+  /** What must stay easy to get to and to see: things to be taken. */
   readonly keepOff: readonly Vec[];
+  /** The signs on the walls, which nothing is to stand before. */
+  readonly signs?: readonly Vec[];
   /** Cells where nothing stands, by the height of their floor: those of a place the heist asked for, and Dog's board. */
   readonly keepOffCells?: readonly { readonly cell: string; readonly height: number }[];
   readonly starts: readonly Vec[];
@@ -32,12 +34,20 @@ export interface Suit { readonly at: readonly [number, number, number]; readonly
 /** Those of a castle that can be knocked over. */
 export const suitsOf = ({ furnishings: { models, pieces } }: Pick<DressedCastle, 'furnishings'>): Suit[] => pieces.filter(({ model, isLoose }) => isLoose && models[model].kind === 'Suit of armour');
 
-/** What stands in which rooms, the likeliest twice. Nothing in a stair, on a wall-walk or under the sky. */
+/** What stands in which rooms, the likeliest twice. Nothing on a stair. */
 const IN: Partial<Record<string, readonly FallKind[]>> = {
   gateHall: ['armour', 'armour', 'vase'], corridor: ['vase', 'vase', 'armour', 'candlestick'], bridge: ['vase', 'candlestick'],
   chamber: ['vase', 'candlestick', 'candlestick', 'armour'], destinationRoom: ['armour', 'vase', 'candlestick'], topRoom: ['armour', 'candlestick'], crypt: ['candlestick'], storeRoom: ['vase'],
+  // Under the sky, or open to it.
+  wallWalk: ['flowers', 'flowers', 'statue'], courtyard: ['flowers', 'flowers', 'statue'], cloister: ['flowers', 'statue'],
 };
 const kindsIn = ({ kind, purpose }: { kind: string; purpose?: string }): readonly FallKind[] | undefined => (purpose === 'kitchen' ? ['pans', 'pans', 'candlestick'] : purpose === 'store room' ? ['vase', 'pans'] : IN[kind]);
+
+/** Where the kinds of the open stand. */
+const OUTSIDE_ROOMS: ReadonlySet<string> = new Set(['wallWalk', 'courtyard']);
+const OPEN_ROOMS: ReadonlySet<string> = new Set([...OUTSIDE_ROOMS, 'cloister']);
+/** So much further from the way than they need be: up to 1.2 m. */
+const BACK = [0, 0.2, 0.4, 0.6] as const;
 
 /** Tried so many ways round each place on the way, and so far on along it at a time. */
 const ROUND = 16;
@@ -62,8 +72,7 @@ function offLine(px: number, py: number, ax: number, ay: number, bx: number, by:
 }
 
 /** It stops every few places tried, for a page that has pictures to draw. */
-export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, keepOffCells = [], starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
-  const rng = createRng(seed ^ 0x7c1a);
+export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, { ways, keepOff, signs = [], keepOffCells = [], starts, seed, harder = 0, suits = [] }: PlacingAsked): Generator<void, Placed[]> {
   const rooms = new Map(storeys.plan.rooms.map((room) => [room.id, room]));
   const placed: Placed[] = [];
   // A beat begins where whoever's it is left off, which may be nobody's first place.
@@ -94,6 +103,13 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
     if (level.nearest(x, -y, floor + 0.02, floor + height, radius + 0.03)) return false;
     return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([i, j]) => Math.abs((level.surfaceBelow(x + i * radius, -y + j * radius, floor + 0.05, floor - 0.1) ?? 9) - floor) < FLAT);
   };
+
+  /** Whether there is a drop close by it that somebody could be squeezed over: all round it there is floor, or a wall first. */
+  const isByDrop = (x: number, y: number, floor: number, radius: number) => Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).some((angle) => {
+    const [dx, dy, far] = [Math.cos(angle), Math.sin(angle), radius + BY_A_DROP];
+    if (level.cast?.(x, floor + 0.2, -y, dx, 0, -dy, far)) return false;
+    return level.surfaceBelow(x + dx * far, -y - dy * far, floor + 0.2, floor - 0.2) === undefined;
+  });
 
   /** Each way with how far along it things are, and the doorways that it comes in by. */
   const walked = [...ways].sort((a, b) => a.round - b.round).map(({ path, round }) => {
@@ -159,49 +175,55 @@ export function* placeFallible(graph: NavGraph, storeys: Storeys, level: Level, 
     if (nearestWay(px, py, z) >= FALLS.armour.radius + BODY_RADIUS + PLACING.at(-1)!.room) placed.push({ kind: 'armour', at: { x: px, y: z, z: -py }, turn: facing - Math.PI / 2, room });
   }
 
-  for (const { round, at, length } of walked) {
-    const { room: free, every, pairs, wayIn, things } = PLACING[Math.min(PLACING.length, Math.max(1, round + harder)) - 1];
-    let tried = 0;
-    for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && placed.length < suits.length + MOST; s += STEP) {
-      if (++tried % 2 === 0) yield;
-      const on = at(s);
-      const room = rooms.get(on.room);
-      const kinds = room && kindsIn(room);
-      if (!kinds || on.height === undefined || room.openToSky) continue;
-      const floor = on.height;
-      // Where one who cuts the corner goes by: half way from a little before to a little after.
-      const [from, to] = [at(Math.max(0, s - CUTS)), at(s + CUTS)];
+  // Indoors first, and then under the sky with rolls of its own: so that what stands indoors is the same with it or without.
+  for (const [isOpen, rng, most] of [[false, createRng(seed ^ 0x7c1a), MOST], [true, createRng(seed ^ 0x51e7), MOST_OPEN]] as const) {
+    const before = placed.length;
+    for (const { round, at, length } of walked) {
+      const { room: free, every, pairs, wayIn, things } = PLACING[Math.min(PLACING.length, Math.max(1, round + harder)) - 1];
+      let tried = 0;
+      for (let s = every * (0.35 + 0.4 * rng()); s < length - 1 && placed.length < before + most; s += STEP) {
+        if (++tried % 2 === 0) yield;
+        const on = at(s);
+        const room = rooms.get(on.room);
+        const kinds = room && kindsIn(room);
+        if (!kinds || on.height === undefined || OPEN_ROOMS.has(room.kind) !== isOpen || (room.openToSky && !isOpen)) continue;
+        const floor = on.height;
+        // Where one who cuts the corner goes by: half way from a little before to a little after.
+        const [from, to] = [at(Math.max(0, s - CUTS)), at(s + CUTS)];
 
-      /** Whether any of a thing standing there, with so much round it, would be on a cell kept clear. */
-      const isOnKeptCell = (x: number, y: number, height: number, radius: number) => keepOffCells.length > 0 && [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]
-        .some(([dx, dy]) => { const cell = storeys.cellAt(x + dx, y + dy); return keepOffCells.some((one) => one.cell === cell && Math.abs(one.height - height) < 1); });
-      /** Puts one there, on the side that is asked for if one is: the nearest to where corners are cut of the places that will do. */
-      const put = (beside?: Vec): Vec | undefined => {
-        const kind = kinds[Math.floor(rng() * kinds.length)];
-        const { radius, height } = FALLS[kind];
-        const off = free + BODY_RADIUS + radius;
-        const spin = rng() * 2 * Math.PI;
-        const isApart = (x: number, y: number, all: readonly Vec[], far: number) => all.every((one) => Math.abs(one.y - floor) > 1.5 || Math.hypot(one.x - x, one.z + y) > far + radius);
-        const others = placed.map((one) => one.at).filter((one) => one !== beside);
-        const spots = Array.from({ length: ROUND }, (_, k) => spin + (k / ROUND) * 2 * Math.PI)
-          .map((angle) => ({ x: on.x + Math.cos(angle) * (off + 0.02), y: on.y + Math.sin(angle) * (off + 0.02) }))
-          // The other of a pair is over the way from the first.
-          .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
-          .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
-        const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6 && !isOnKeptCell(x, y, floor, radius)
-          && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, begins, APART.starts)
-          && isClearOfDoors(x, y, on.room, radius, wayIn) && isClearOfCrooks(x, y, floor, radius) && stands(x, y, floor, radius, height) && isPlain(x, y, floor, height, radius));
-        if (!best) return undefined;
-        const spot = { x: best.x, y: floor, z: -best.y };
-        // Armour looks at whoever comes by.
-        placed.push({ kind, at: spot, turn: kind === 'armour' ? -Math.atan2(on.x - best.x, on.y - best.y) : rng() * 6, room: on.room });
-        return spot;
-      };
+        /** Whether any of a thing standing there, with so much round it, would be on a cell kept clear. */
+        const isOnKeptCell = (x: number, y: number, height: number, radius: number) => keepOffCells.length > 0 && [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]
+          .some(([dx, dy]) => { const cell = storeys.cellAt(x + dx, y + dy); return keepOffCells.some((one) => one.cell === cell && Math.abs(one.height - height) < 1); });
+        /** Puts one there, on the side that is asked for if one is: the nearest to where corners are cut of the places that will do. */
+        const put = (beside?: Vec): Vec | undefined => {
+          const kind = kinds[Math.floor(rng() * kinds.length)];
+          const { radius, height } = FALLS[kind];
+          const off = free + BODY_RADIUS + radius;
+          const spin = rng() * 2 * Math.PI;
+          const isApart = (x: number, y: number, all: readonly Vec[], far: number) => all.every((one) => Math.abs(one.y - floor) > 1.5 || Math.hypot(one.x - x, one.z + y) > far + radius);
+          const others = placed.map((one) => one.at).filter((one) => one !== beside);
+          // Under the sky it may stand back from the way, by the parapet.
+          const spots = (OUTSIDE_ROOMS.has(room.kind) ? BACK : [0]).flatMap((back) => Array.from({ length: ROUND }, (_, k) => spin + (k / ROUND) * 2 * Math.PI)
+            .map((angle) => ({ x: on.x + Math.cos(angle) * (off + 0.02 + back), y: on.y + Math.sin(angle) * (off + 0.02 + back) })))
+            // The other of a pair is over the way from the first.
+            .filter(({ x, y }) => !beside || (x - on.x) * (beside.x - on.x) + (y - on.y) * (-beside.z - on.y) < -0.8 * off * Math.hypot(beside.x - on.x, -beside.z - on.y))
+            .map((spot) => ({ ...spot, cut: offLine(spot.x, spot.y, from.x, from.y, to.x, to.y) })).sort((a, b) => a.cut - b.cut);
+          const best = spots.find(({ x, y }) => nearestWay(x, y, floor) >= off - 1e-6 && !isOnKeptCell(x, y, floor, radius)
+            && isApart(x, y, others, APART.others) && isApart(x, y, keepOff, things) && isApart(x, y, signs, APART.signs) && isApart(x, y, begins, APART.starts)
+            && isClearOfDoors(x, y, on.room, radius, wayIn) && isClearOfCrooks(x, y, floor, radius) && stands(x, y, floor, radius, height) && !(OUTSIDE_ROOMS.has(room.kind) && isByDrop(x, y, floor, radius)) && isPlain(x, y, floor, height, radius));
+          if (!best) return undefined;
+          // On the paving of a court, which is a finger's breadth over the ground.
+          const spot = { x: best.x, y: OUTSIDE_ROOMS.has(room.kind) ? level.surfaceBelow(best.x, -best.y, floor + 0.05, floor - 0.1) ?? floor : floor, z: -best.y };
+          // Armour and statues look at whoever comes by.
+          placed.push({ kind, at: spot, turn: kind === 'armour' || kind === 'statue' ? -Math.atan2(on.x - best.x, on.y - best.y) : rng() * 6, room: on.room, ...(OUTSIDE_ROOMS.has(room.kind) && { isOutside: true }) });
+          return spot;
+        };
 
-      const first = put();
-      if (!first) continue;
-      if (rng() < pairs && placed.length < suits.length + MOST) put(first);
-      s += every * (0.75 + 0.5 * rng());
+        const first = put();
+        if (!first) continue;
+        if (rng() < pairs && placed.length < before + most) put(first);
+        s += every * (0.75 + 0.5 * rng());
+      }
     }
   }
   return placed;

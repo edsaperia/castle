@@ -12,7 +12,7 @@ import { ease, evenly, underFinger } from '../../crane';
 import type { Asked, MinigameResult, Round } from '../../frame';
 import type { Playing, Seen, Spot } from '../../minigame';
 import { crossbowPuzzle } from './puzzle';
-import { findLongShotRoof } from './roof';
+import { clearBeside, findLongShotRoof, type Clear } from './roof';
 import { BOWL, createCrossbowView, GLASS_EYE, luteInPicture, metresPerHand, type CrossbowView } from './view';
 import { startFit, type FitRun } from '../fit';
 import { LOOKS, PICTURE, TELLS_WRONG } from '../measures';
@@ -39,30 +39,35 @@ const FRIENDS = { dogAt: { x: -0.75, behind: 0.55 }, dogAside: { x: -0.3, behind
 /** What has just happened is said for so long, in seconds. */
 const SAID_FOR = 1.8;
 /**
- * The eye over Mouse's right shoulder as she crouches at the foot of the cloth: so far behind her, to her right and over
- * the roof, looking at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it
- * looks down past her hood at some 54 degrees, and her hood and ears are at the foot of the picture.
+ * The eye over Mouse's right shoulder as she crouches at the foot of the cloth: straight over her, to her right, looking
+ * at a place so far beyond the picture's middle. The crew are as tall as people in the castle, so it looks down past her
+ * hood at some 54 degrees, and only the top of her hood and an ear are at the foot of the picture (#382: from 0.3 m
+ * behind her, her head covered the foot of the cloth).
  */
-export const TIPPED = { behind: metres(0.3), aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
-export const MOUSE = { back: metres(1.6), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
+export const TIPPED = { behind: 0, aside: metres(0.3), high: metres(2.6), beyond: metres(0.15) } as const;
+export const MOUSE = { back: metres(1.9), left: 0, pace: metres(1.4), most: metres(0.9) } as const;
 
-export const INTRO = 'And Mouse puts it together.';
+export const INTRO = 'And our mouse puts it together.';
 export const TASK = 'The skis, the line and the bottle, each to its place on the lute.';
+/** Once it is whole, what is left: no longer the pieces (#382: the second fresh player found that still said as it was wound). */
+export const TASK_WHOLE = 'Wound at the pegs, and the bolt put in.';
 
 export type After = 'pieces' | 'settles' | 'glass' | 'winds' | 'bolt' | 'back' | 'done';
 
 export function crossbowSaysNow(run: FitRun, after: After): string | undefined {
   const { happenings, time, homes, puzzle: { pieces } } = run;
   if (after === 'settles' || after === 'glass') return 'Bow, string, and a spyglass.';
-  if (after === 'winds') return 'And Dog winds it. Hold a finger down anywhere.';
-  if (after === 'bolt' || after === 'back' || after === 'done') return 'And Fox puts in the bolt.';
+  if (after === 'winds') return 'And the dog winds it. Hold a finger down anywhere.';
+  if (after === 'bolt' || after === 'back' || after === 'done') return 'And old fox puts in the bolt.';
   const has = (kind: string) => happenings.some((one) => one.kind === kind);
   const outcome = happenings.filter(({ kind }) => kind !== 'over its place' && kind !== 'taken').at(-1);
-  // What became of the last piece let go is said until another is taken, and no longer.
-  const isTaking = happenings.at(-1)?.kind === 'taken';
+  // What became of the last piece let go is said until another is taken, and no longer: not while it is carried over its
+  // place either (#382: "Nearly" was still said as the piece went in).
+  const isTaking = happenings.filter(({ kind }) => kind !== 'over its place').at(-1)?.kind === 'taken';
   const latest = (kind: string) => !isTaking && outcome?.kind === kind && time - outcome.at < SAID_FOR;
-  if (latest('helped')) return 'Mouse sees where that one goes.';
+  if (latest('helped')) return 'The mouse sees where that one goes.';
   if (latest('nearly')) return `Nearly. A little ${run.nearly}.`;
+  if (latest('turned wrong')) return 'Turn it first.';
   if (latest('slips')) return 'It doesn’t go there.';
   if (!has('turned')) return run.paws.isByKeys ? 'R turns a piece. Space takes it, and lets it go.' : 'Hold a piece: its place shows faintly. Tap to turn it, and drag it there.';
   if (time - (happenings.at(-1)?.at ?? 0) > TELLS_WRONG && run.isSpoilt) return 'Something’s in the wrong place. Take it out again.';
@@ -76,8 +81,9 @@ export function crossbowResultWords({ mistakes, clean }: MinigameResult, pieces:
   return 'Together, and nobody the wiser.';
 }
 
-export function puttingTogether(place: BenchPlace, round: Round, seed: number): Playing & { run: FitRun; place: BenchPlace; readonly after: After; readonly wound: number } {
-  const run = startFit(crossbowPuzzle(seed));
+/** `clear`: how far the floor beside the place is clear, in metres, so that no piece lies where it cannot be seen (`clearBeside`). */
+export function puttingTogether(place: BenchPlace, round: Round, seed: number, clear?: Clear): Playing & { run: FitRun; place: BenchPlace; readonly after: After; readonly wound: number } {
+  const run = startFit(crossbowPuzzle(seed, clear));
   const { at, stand, behind, away, right } = place;
   const ears = createFitEars(run, at);
   let view: CrossbowView | undefined;
@@ -162,6 +168,9 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
     round,
     who: 'mouse',
     isByTouch: true,
+    // The lute is where the words would be: they are at the foot, over the top of her hood (#382: in a heist, beside its
+    // clock, they ran to three lines over the lute's straps).
+    saysLow: true as const,
     tick(seconds: number, asked: Asked) {
       if (waited < comesIn) {
         waited += seconds;
@@ -189,17 +198,20 @@ export function puttingTogether(place: BenchPlace, round: Round, seed: number): 
     get says() {
       const now = waited < comesIn ? undefined : crossbowSaysNow(run, phase());
       const left = run.puzzle.pieces.length - run.homes;
-      return { task: TASK, left: left === 0 ? 'whole' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
+      return { task: phase() === 'pieces' ? TASK : TASK_WHOLE, left: left === 0 ? 'whole' : left === 1 ? 'one piece left' : `${left} pieces left`, ...(now && { now }) };
     },
     intro: INTRO,
     get button() { return phase() === 'winds' ? 'Wind' : 'Take'; },
     get isReady() { return phase() === 'winds'; },
-    meter: undefined,
-    meterName: '',
+    // How far it is wound, while it is wound and as the bolt goes in: a thing done, never red (#382: nothing showed how
+    // long to hold).
+    get meter() { const now = phase(); return now === 'winds' || now === 'bolt' ? wound : undefined; },
+    meterIs: 'done' as const,
+    meterName: 'Wound',
     get seconds() { return run.took; },
     par: run.par,
     another: 'Another place',
-    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one Mouse saw at last', 'Mouse saw at last'] } as Playing['counts'],
+    counts: { clean: ['one piece right first time', 'pieces right first time'], mistakes: ['one the mouse saw at last', 'the mouse saw at last'] } as Playing['counts'],
     get result() { return phase() === 'done' ? run.result : undefined; },
     get verdict() { return phase() === 'done' && run.result ? crossbowResultWords(run.result, run.puzzle.pieces.length) : undefined; },
     ends: stand,
@@ -242,5 +254,5 @@ export function crossbowIn(castle: Pick<OpenCastle, 'dressed' | 'level'>, round:
   let roof = search.next();
   while (!roof.done) roof = search.next();
   const place = roof.value?.place ?? [BENCH.clear, LESS_CLEAR, LEAST_CLEAR].reduce<BenchPlace | undefined>((found, clear) => found ?? benchPlaceIn(castle, { ...BENCH, clear }, seed, room), undefined);
-  return place && puttingTogether(place, round, seed);
+  return place && puttingTogether(place, round, seed, roof.value?.clear ?? clearBeside(castle.level, place));
 }

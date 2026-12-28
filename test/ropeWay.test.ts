@@ -228,6 +228,22 @@ describe('castle 22, with a high bridge let down', () => {
     }
   });
 
+  it('is aimed by a swipe on the page, too', () => {
+    const { either } = way.over;
+    const playing = overRoofs(castle.level, { ...way.over, begins: { ...either!.sill, yaw: 0 } });
+    const idle = { right: 0, up: 0, press: false, isHeld: false };
+    // On his way a finger that holds may move as it likes; as he aims, one that swipes turns him and throws nothing.
+    expect(playing.swipeLooks).toBe(false);
+    playing.tick(1 / 60, idle);
+    expect([playing.stage, playing.swipeLooks]).toEqual(['strings', true]);
+    for (let i = 0; i < 30; i++) playing.tick(1 / 60, idle);
+    for (let i = 0; i < 6; i++) playing.tick(1 / 60, { ...idle, press: i === 0, isHeld: true });
+    playing.tick(1 / 60, { ...idle, isLook: true });
+    for (let i = 0; i < 90 && !playing.kit.across; i++) playing.tick(1 / 60, { ...idle, turnLeft: -0.01 });
+    expect(playing.kit.happenings.at(-1)!.kind).toBe('aims across');
+    expect(playing.kit.across).toBeDefined();
+  });
+
   it('can be strung from either half of the bridge, for its lamps burn on both', () => {
     const { either, sill, inside } = way.over;
     expect(Math.hypot(either!.sill.x - sill.x, either!.sill.z - sill.z)).toBeGreaterThan(metres(5));
@@ -272,7 +288,7 @@ describe('castle 22, with a high bridge let down', () => {
       if (playing.stage === 'strings') atLever ??= playing.says.now;
       if (playing.kit.doing === 'throws across') thrown ??= playing.says.task;
     } }));
-    expect(atLever).toBe('Bat’s too light for the lever. So he brought a rope.');
+    expect(atLever).toBe('Our bat’s too light for the lever. So he brought a rope.');
     expect(thrown).toBe('Over it goes.');
     const { laid } = plan.beats[plan.rope!.for].game!;
     expect(taskFor((laid as Course).stretches[0])).toBe('By the rope, to the far lever. This one’s jammed.');

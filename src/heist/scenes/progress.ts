@@ -2,7 +2,7 @@
 // where, who is next and where they are, and every scene there is, done or to come. Plain data, on the blueprint's sheet.
 import type { Blueprint } from '../../castle/blueprint';
 import type { NavGraph } from '../../guards/navigation';
-import type { ThingKind } from '../../play/carry';
+import { isGreatPrize, type ThingKind } from '../../play/carry';
 import type { CrewName } from '../ask';
 import { crewAfter, type Beat, type Plan, type PlanLink } from '../plan';
 
@@ -11,9 +11,9 @@ export type OnSheet = readonly [u: number, v: number];
 export const onSheet = (x: number, y: number): OnSheet => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2];
 
 /** The way of one scene, with what was taken at its end. */
-export interface Way { readonly who: CrewName; readonly line: readonly OnSheet[]; readonly thing?: ThingKind; readonly isCrown: boolean }
+export interface Way { readonly who: CrewName; readonly line: readonly OnSheet[]; readonly thing?: ThingKind; readonly isPrize: boolean }
 /** One scene in the row of them all. */
-export interface Mark { readonly who: CrewName; readonly round: number; readonly state: 'done' | 'now' | 'next' | 'to come'; readonly isCrown: boolean }
+export interface Mark { readonly who: CrewName; readonly round: number; readonly state: 'done' | 'now' | 'next' | 'to come'; readonly isPrize: boolean; /** And whether that is the crown. */ readonly isCrown: boolean }
 
 /** What one of them has made so for another: `isNew` where it is told now, at the first change since. */
 export interface Link { readonly kind: PlanLink['kind']; readonly from: CrewName; readonly to: CrewName; readonly at: OnSheet; /** The other end of a rope that is pulled tight. */ readonly till?: OnSheet; readonly floor: number; readonly words: string; readonly isNew: boolean }
@@ -37,7 +37,7 @@ export interface Progress {
   readonly caught?: Caught;
   readonly bend?: Bend;
   /** Between two rounds: the way out from where they are, and the way further in. */
-  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[] };
+  readonly offer?: { readonly who: CrewName; readonly out: readonly OnSheet[]; readonly deeper: readonly OnSheet[]; /** What going on is called: *Go deeper*, or *Try the vault*. */ readonly title: string };
   /** How far across the castle is, to draw things by. */
   readonly extent: Blueprint['extent'];
 }
@@ -55,13 +55,19 @@ export function justDone(beats: readonly Beat[], done: number): Beat[] {
 
 const floorOf = (y: number) => Math.floor(y / 2 + 0.2) + 1;
 
+/** Those of them that the plan has up its side: a large heist has too many to be read on a phone (#425), so the round that is played, and what it is all for. */
+export function marksShown(marks: readonly Mark[]): readonly Mark[] {
+  const round = (marks.find(({ state }) => state === 'now') ?? marks.find(({ state }) => state === 'next') ?? marks.filter(({ state }) => state === 'done').at(-1) ?? marks[0])?.round;
+  return marks.filter((one) => one.round === round || one.isPrize);
+}
+
 /** `done` is the number of beats done; `ended`, that nobody is next, and which beat the plan was blown on, if it was. `spots` is where each of the crew stands, in the drawing's coordinates. */
 export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' | 'y'>, spotOf: (who: CrewName) => { x: number; y: number; z: number } | undefined, extent: Blueprint['extent'], ended?: { readonly blownOn?: number }, { isSeen = false, caught, walked }: Besides = {}): Progress {
   const ways = plan.beats.slice(0, done).filter((_, i) => i !== ended?.blownOn).map(({ who, route, item }): Way => ({
     who,
     line: [...route.path.map((id) => onSheet(graph.x[id], graph.y[id])), ...(item ? [onSheet(item.at.x, -item.at.z)] : [])],
     ...(item ? { thing: item.kind } : {}),
-    isCrown: item?.kind === 'Crown',
+    isPrize: item !== undefined && isGreatPrize(item.kind),
   }));
   const last = ways.at(-1);
   const bend: Bend | undefined = walked && last && !isSeen && !ended ? { was: { who: last.who, line: last.line } } : undefined;
@@ -91,7 +97,7 @@ export function progressOf(plan: Plan, done: number, graph: Pick<NavGraph, 'x' |
     ...(sprung && { sprung }), ...(led && { caught: led }), ...(bend && { bend }),
     // Getting out is no scene of the plan's, though its way is inked in.
     marks: plan.beats.flatMap(({ kind, who, round = 1, item }, i): Mark[] => (kind === 'out' ? [] : [{
-      who, round, isCrown: item?.kind === 'Crown',
+      who, round, isPrize: item !== undefined && isGreatPrize(item.kind), isCrown: item?.kind === 'Crown',
       state: i === ended?.blownOn ? 'to come' : i < done - 1 ? 'done' : i === done - 1 ? 'now' : i === done && !ended ? 'next' : 'to come',
     }])),
     ...(at ? { next: { who: next.who, at: onSheet(at.x, -at.z), floor: floorOf(at.y) } } : {}),

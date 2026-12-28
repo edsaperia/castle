@@ -1,7 +1,7 @@
 // What is said in the scene past the guards: where to, what one of them always does, what matters just now, and how it went.
 // Never when to go, nor which way he will look next: that is for the player to see.
 import type { CrewName } from '../../heist/ask';
-import { NAMES } from '../../heist/crewNames';
+import { ourFirst } from '../../heist/crewNames';
 import type { MinigameResult } from '../frame';
 import type { EvadeRun } from './evade';
 import { EVADE } from './measures';
@@ -59,7 +59,7 @@ export const IN_THE_DARK = 'It’s dark in there. He’ll hardly see past his no
 
 /** Led off, it is said who has gone: the player is about to be somebody else. */
 const NABBED = 1.5;
-export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? NAMES[who] : 'One of us'} has`} been nabbed.`;
+export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? ourFirst(who) : 'One of us'} has`} been nabbed.`;
 
 /** Of one who has something to do there: his dinner, or the lack of it. */
 export const DINNER = { hungry: 'He’s waiting for his dinner. It’s late.', fed: 'He has his dinner. We slip by behind him. If he looks round, we’re furniture.' } as const;

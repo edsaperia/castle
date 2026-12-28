@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { throughs } from '../src/heist/watches';
 import { findBringing, type Bringing } from '../src/heist/drops';
 import { dropsIn, type Drop } from '../src/minigames/drop/lay';
@@ -10,7 +10,7 @@ import { dropping } from '../src/minigames/drop/onPage';
 import type { Round } from '../src/minigames/frame';
 import { metres } from '../src/scale';
 import { dropper, DROPPERS, idle, knowing, playOut, TICK } from './helpers/droppers';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { firstHeistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const found = (castle: HeistCastle, round: Round, most: number): Drop[] => {
   const all: Drop[] = [];
@@ -21,20 +21,26 @@ const found = (castle: HeistCastle, round: Round, most: number): Drop[] => {
   return all;
 };
 
-// Castle 4: a court and a great hall, and somebody's way through one of them.
+interface Dropped { castle: HeistCastle; easy: Drop[]; hard: Drop[] }
+
 describe('the drop in a castle built round its heist', () => {
-  let castle: HeistCastle;
-  let [easy, hard, bringing] = [[], [], undefined] as [Drop[], Drop[], Bringing | undefined];
-  heistInHooks(4, (made) => { castle = made; });
-  beforeAll(() => { easy = found(castle, 1, 2); });
-  beforeAll(() => { hard = found(castle, 5, 2); });
-  beforeAll(() => {
-    const search = findBringing(castle.plan, castle, 1, 'key');
-    for (;;) {
-      const { done, value } = search.next();
-      if (done) return void (bringing = value);
-    }
-  });
+  let { castle, easy, hard } = {} as Dropped;
+  let three: readonly Dropped[];
+  firstHeistInHooks({
+    what: 'two rooms for a drop, in the easiest round and in the hardest', least: 3,
+    has: (own): Dropped | undefined => {
+      const one = found(own, 1, 2);
+      const other = one.length === 2 ? found(own, 5, 2) : [];
+      return other.length === 2 ? { castle: own, easy: one, hard: other } : undefined;
+    },
+  }, (first, _, all) => { ({ castle, easy, hard } = first); three = all; });
+  let brings: { own: HeistCastle; bringing: Bringing };
+  firstHeistInHooks({ what: 'a drop for a friend, in a room of their way', has: (own) => {
+    const search = findBringing(own.plan, own, 1, 'key');
+    let step = search.next();
+    while (!step.done) step = search.next();
+    return step.value && { own, bringing: step.value };
+  } }, (one) => { brings = one; });
 
   /** How far it is to the nearest stone from a place in the air, along 26 straight lines: another way than the way round was found by. */
   function nearest({ x, y, z }: { x: number; y: number; z: number }, far: number): number {
@@ -46,11 +52,9 @@ describe('the drop in a castle built round its heist', () => {
     return least;
   }
 
-  it('has a court and a hall for it, in the easiest round and the hardest', () => {
-    for (const all of [easy, hard]) {
-      const kinds = all.map(({ oval }) => castle.dressed.storeys.plan.rooms.find(({ id }) => id === oval.room)!.kind);
-      expect(kinds.sort()).toEqual(['courtyard', 'greatHall']);
-    }
+  it('has courts for it in some castles, and great halls', () => {
+    const kinds = new Set(three.flatMap(({ castle: { dressed }, easy: one, hard: other }) => [...one, ...other].map(({ oval }) => dressed.storeys.plan.rooms.find(({ id }) => id === oval.room)!.kind)));
+    expect([...kinds]).toEqual(expect.arrayContaining(['courtyard', 'greatHall']));
   });
 
   it('has air all round Bat’s way, and wherever the stick can take them from it', () => {
@@ -118,11 +122,11 @@ describe('the drop in a castle built round its heist', () => {
   });
 
   it('brings the keys to one of the others, where their own way goes before the plan needs it, with the rest for guards', () => {
-    const { for: of, drop } = bringing!;
-    const beat = castle.plan.beats[of];
+    const { own, bringing: { for: of, drop } } = brings;
+    const beat = own.plan.beats[of];
     expect(of).toBeGreaterThan(0);
     expect(beat.who).not.toBe('bat');
-    expect([...throughs(beat, castle.graph).map(({ room }) => room), beat.where.room]).toContain(drop.oval.room);
+    expect([...throughs(beat, own.graph).map(({ room }) => room), beat.where.room]).toContain(drop.oval.room);
     expect(drop.things.map(({ name }) => name).filter((name) => name === 'key')).toHaveLength(1);
     expect(drop.things[0].name).toBe('key');
     expect(drop.things.slice(1).every((thing) => thing.for === 'guard')).toBe(true);

@@ -4,7 +4,7 @@
 //
 // The page tells it what is being made, asks it each picture whether the table has the page's time, and lets it have the
 // camera and the paws until the fox is over the wall.
-import { NAMES } from '../heist/crewNames';
+import { our } from '../heist/crewNames';
 import type * as THREE from 'three';
 import { blueprintOf, type Blueprint } from '../castle/blueprint';
 import type { OpenCastle } from '../castle/createCastle';
@@ -16,7 +16,10 @@ import type { HeistPlay } from '../heist/play';
 import { atTheBars } from '../heist/friend';
 import { FACE } from '../heist/scenes/shots';
 import { metres } from '../scale';
-import { seenIn, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
+import { shotOfLake } from '../castle/geese';
+import { goesBehindWater } from '../heist/behindWater';
+import { faceOf } from '../castle/sleepers';
+import { seenIn, shotOfSleeper, shotOfThing, type LootShot } from '../heist/scenes/lootShots';
 import { toSee } from '../heist/scenes/lootWords';
 import type { Climb } from '../minigames/climb/holds';
 import { climbStart } from '../minigames/climb/onPage';
@@ -66,12 +69,14 @@ export interface OpeningPage {
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
   /** The narrator, who says each line of the briefing, and how it went. */
+  /** Why the castle is empty, and until when, where there is a reason. */
+  readonly why?: string;
   tell(line: string | undefined): void;
   readonly isSpeaking: boolean;
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
   table?(): Table;
-  /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own, and home adds its stars. */
-  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[] }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
+  /** In the campaign: the castle chosen on the map. Its hour, weather and hardness are its own. */
+  readonly campaign?: { readonly name: string; readonly castle: { readonly jobs: readonly string[]; readonly opensWithSet?: true }; toMap(): void; isWon(): boolean; home(told: Outcome, another: () => void): { told: Outcome; choices: Parameters<typeof showOutcome>[2] } };
   /** The heist being played, or to be. */
   readonly heist: Pick<HeistPlay, 'openingClimb' | 'plan' | 'names' | 'clock' | 'taken' | 'reset' | 'cut' | 'isChanging' | 'isLastLooking' | 'story'>;
 }
@@ -124,12 +129,24 @@ const HOME_AFTER = { end: 5, look: 0.2, most: 60 } as const;
 const UNTRIED = { cough: 1.1, sheet: 2.6 } as const;
 
 /** What is said on the wall, by whose beat is first: the fox's, but in a castle that had no room for it. */
-export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is ${NAMES[first]}’s turn`}.`;
+export const overTheWall = (first: CrewName = 'fox') => `Over the wall. ${first === 'fox' ? 'The clock starts at the top' : `Then it is ${our(first)}’s turn`}.`;
 
 const named = (word: string) => word[0].toUpperCase() + word.slice(1);
 const mix = (a: number, b: number, share: number) => a + (b - a) * share;
 const around = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
+/** Not one of the lines of what there is to take: the last of the briefing. */
+const WHERE_THEY_ARE = -1;
+/** The shot of those whose castle it is: out on their lake, or one of them asleep in bed. None where neither is to be seen. */
+function whereTheyAre({ onLand: { geese }, dressed: { sleepers, storeys }, level }: OpenCastle): LootShot | undefined {
+  if (geese) return (share) => shotOfLake(geese, share);
+  for (const one of sleepers.asleep) {
+    const face = faceOf(one);
+    const shot = one.how === 'inBed' && shotOfSleeper(level, seenIn(storeys, face, one.room), face.yaw);
+    if (shot) return shot;
+  }
+  return undefined;
+}
 /** A shot of the film: over which of its lines, and where a little light is, before the face of one who is locked up. */
 interface FilmShot { readonly line: number; readonly at: LootShot; readonly face?: { readonly x: number; readonly y: number; readonly z: number } }
 
@@ -388,7 +405,9 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      left ??= { loot: toSee(plan, names).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
+      // The time there is, which is the last, is told over a shot of those whose castle it is, where they are out and to be seen, or of one of them asleep till spring.
+      const inSight = (lines: Line[]) => (whereTheyAre(castle!) ? lines.map((one, i) => (i === lines.length - 1 ? { ...one, film: WHERE_THEY_ARE } : one)) : lines);
+      left ??= { loot: toSee(plan, names, campaign?.castle.opensWithSet).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines, goesBehindWater(plan.beats, castle.dressed.plan)), ...inSight(whoDoesWhat(plan, page.why).filter(isHere))] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();
@@ -423,13 +442,15 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
     if (!castle || !plan || !names || !page.isFurnished()) return false;
     if (!film) {
       const { level, dressed, dungeon } = castle;
-      const things = toSee(plan, names).flatMap(({ shown }, line) => shown.map((one) => ({ ...one, line })));
+      const things = toSee(plan, names, campaign?.castle.opensWithSet).flatMap(({ shown }, line) => shown.map((one) => ({ ...one, line })));
       film = { drawn: 0, shots: things.map(({ at, room, friend, isPrize, line }, i): FilmShot => {
         const bars = friend && dungeon && atTheBars(dungeon, friend.cell, level);
         if (!friend || !bars) return { line, at: shotOfThing(level, seenIn(dressed.storeys, at!, room), i, isPrize) };
         const face = { x: bars.x - Math.sin(bars.yaw) * metres(0.75), y: bars.y + FACE[friend.who], z: bars.z - Math.cos(bars.yaw) * metres(0.75) };
         return { line, face, at: shotOfThing(level, { ...seenIn(dressed.storeys, bars, room), friend: { who: friend.who, facing: bars.yaw } }, i) };
       }) };
+      const theirs = whereTheyAre(castle);
+      if (theirs) film = { drawn: 0, shots: [...film.shots, { line: WHERE_THEY_ARE, at: theirs }] };
       return true;
     }
     if (isFilmReady()) return false;

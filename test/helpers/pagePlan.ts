@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 import { castleSolids } from '../../src/castle/createCastle';
+import { roomsWithHoles } from '../../src/castle/mouseholes';
 import type { DressedCastle } from '../../src/castle/dressCastle';
 import { buildNavGraph, clearJoins, type NavGraph } from '../../src/guards/navigation';
-import { findBatsWayIn, isByRope, startsIn, withWayIn, type BatRope } from '../../src/heist/batRope';
+import { findBatsWayIn, isByRope, startsIn, withRopeKept, withWayIn, type BatRope } from '../../src/heist/batRope';
 import type { BatFlight } from '../../src/heist/batFlight';
 import { planFromAnswer, startsOf } from '../../src/heist/fromAnswer';
-import { withLift } from '../../src/heist/liftLink';
+import { withSomething } from '../../src/heist/fuller';
+import { withoutEmpty } from '../../src/heist/leftOut';
+import { withLiftKept } from '../../src/heist/liftLink';
 import { withDarkLink, withLinks } from '../../src/heist/links';
 import { findOpeningClimb, OPENING_ROUND, startsOver } from '../../src/heist/openingClimb';
 import { clearOf, marksOf, nameRooms } from '../../src/heist/places';
 import type { Plan, Start } from '../../src/heist/plan';
+import { withSet } from '../../src/heist/sets';
 import { withScenes } from '../../src/heist/watches';
 import { wayInWindow } from '../../src/heist/wayInWindow';
 import type { Level } from '../../src/player/level';
@@ -34,11 +38,15 @@ export function waysIn(dressed: DressedCastle, level: Level, graph: NavGraph): W
   return { starts: startsIn(starts, flight, graph), flight };
 }
 
-/** The plan that a player has of a castle, by the same steps as the page (`play.ts`, `heistPage.ts`): told, linked, and with every scene in it. */
+/** The plan that a player has of a castle, by the same steps as the page (`play.ts`): told, linked, and with every scene in it. */
 export function pagePlan(dressed: DressedCastle, level: Level, graph: NavGraph, { starts, flight }: WaysIn): Plan {
   const names = nameRooms(dressed);
-  const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight))!.plan, flight);
+  const told = withWayIn(planFromAnswer(dressed, graph, level, starts, flight ? 'bat' : undefined, isByRope(flight) && flight.passage !== undefined)!.plan, flight);
   const guide = { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) };
-  const linked = withLinks(told, guide, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed));
-  return withDarkLink(withScenes(withLift(linked, guide, dressed, level), dressed, level, names, graph), graph, dressed.lamps);
+  /** What is put in takes nobody over the bridge that Bat comes to before Fox walks his rope. */
+  const kept = (plan: Plan, change: (plan: Plan) => Plan) => withRopeKept(plan, change(plan), flight, dressed, graph);
+  const linked = kept(told, (plan) => withLinks(plan, { ...guide, holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight, dressed), { dressed, level }));
+  const lifted = withLiftKept(linked, guide, { dressed, level }, flight);
+  const filled = withSet(kept(lifted, (plan) => withSomething(plan, guide, level)), dressed, graph);
+  return withoutEmpty(withDarkLink(withScenes(filled, dressed, level, names, graph), graph, dressed.lamps), { ...guide, marks: marksOf(dressed, filled.signs) });
 }

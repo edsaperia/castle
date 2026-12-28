@@ -6,7 +6,7 @@ import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import { STRUNG } from '../../castle/features/ropes';
 import type { Kit } from './kit';
-import { isReaching } from './words';
+import { drawnReach, isReaching } from './words';
 
 type Place = { readonly x: number; readonly y: number; readonly z: number };
 /** The rope across is drawn in so many. */
@@ -38,7 +38,7 @@ export function createKitView({ group, carried }: MinigameStage): KitView {
     const [from, to] = isFirst ? [a, b] : [b, a];
     const long = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     // As far as the hook has reach for, and no further than the far end.
-    const reach = Math.min(1, has) * (isAimed ? 1 : thrown);
+    const reach = drawnReach(has) * (isAimed ? 1 : thrown);
     // Thrown, it goes over in an arc; held, it hangs until it is pulled tight.
     // Too short, it hangs into the gap from his paws as he draws it in.
     const drop = isDrawnIn ? metres(3) * thrown * Math.min(1, (1 - thrown) * 5) : 0;
@@ -56,7 +56,7 @@ export function createKitView({ group, carried }: MinigameStage): KitView {
     far.scale.setScalar(1.6);
   }
   function pointing({ to, reach: has = 1 }: NonNullable<Kit['points']>, from: Place) {
-    const reach = Math.min(1, has);
+    const reach = drawnReach(has);
     const at = (k: number): Place => ({ x: from.x + (to.x - from.x) * k * reach, y: to.y, z: from.z + (to.z - from.z) * k * reach });
     pieces.forEach((one, i) => { one.visible = i % 2 === 0; lay(one, at((i + 1) / PIECES), at(i / PIECES), POINTED); });
   }

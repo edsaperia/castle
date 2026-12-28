@@ -9,7 +9,7 @@ import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { planFromAnswer } from '../src/heist/fromAnswer';
 import { bearing, bendTo, canSee, comingIn, exitsOf, guideOn, lineFor, linesAlong, segmentsOf, sideOfEdgeOn, wayOut, yawAlong, type Exit, type Guide, type Guiding, type Segment } from '../src/heist/guide';
-import { marksOf, nameRooms } from '../src/heist/places';
+import { floorName, marksOf, nameRooms, whereIs } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -238,6 +238,24 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const after = [1.3, 1.5, 1.6].map((height) => at(foot + up * height, 0));
       expect(new Set([...said, ...after]).size, `${segment.room}: ${after.join(' / ')}`).toBeLessThanOrEqual(3);
     }
+  });
+
+  it('name the floor of the place a beat goes to, once, and not how far it is from here', () => {
+    for (const { where } of plan.beats) {
+      const words = whereIs(guide.names.get(where.room)!, where.floor);
+      expect(words.match(/\bfloor\b/g), words).toHaveLength(1);
+      expect(words).toContain(floorName(where.floor));
+    }
+  });
+
+  it('say no less once more has been said, though they walk on: a line that comes and goes was taken for a sign of facing right', () => {
+    const { route } = plan.beats.find(({ route: own }) => segmentsOf(graph, own).length > 3)!;
+    const [{ room, floor }] = segmentsOf(graph, route);
+    let state: Guiding | undefined;
+    const at = (x: number, seconds: number) => { state = guideOn(guide, state, 0, route, 'look', { room, floor, x: graph.x[route.path[0]] + x, y: graph.y[route.path[0]], yaw: x, height: (floor - 1) * 2 }, seconds).state; return state.words; };
+    at(0, 0.1);
+    const stood = at(0, 12);
+    for (const x of [0.1, 0.2, 0.3]) expect(at(x, 0.1)).toBe(stood);
   });
 
   it('stay as they are however one turns, and wherever in the room one goes', () => {

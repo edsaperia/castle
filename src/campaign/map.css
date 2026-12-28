@@ -346,6 +346,97 @@ nav a:focus-visible {
   display: none;
 }
 
+/* A star just won lands on its place. */
+.star.is-new {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: star-lands 0.9s 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+@keyframes star-lands {
+  from {
+    opacity: 0;
+    transform: scale(4) rotate(-70deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star.is-new {
+    animation: none;
+  }
+}
+
+/* What a castle has, and what its next star would take: a slip of paper over the foot of the map. */
+#card {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: 80%;
+  padding: 10px 52px 12px;
+  transform: translateX(-50%);
+  background: linear-gradient(100deg, #f3e3ba, #e9d3a0 70%, #dcc089);
+  box-shadow: 0 3px 14px rgb(18 10 5 / 55%);
+  color: #3f2614;
+  font-family: Fell, Georgia, serif;
+  font-style: italic;
+}
+
+#card[hidden] {
+  display: none;
+}
+
+#card h2,
+#card p {
+  margin: 0;
+  font-weight: normal;
+}
+
+#card h2 {
+  font-size: 22px;
+}
+
+#card-stars {
+  color: #a8730c;
+  font-size: 22px;
+  font-style: normal;
+  letter-spacing: 4px;
+}
+
+#card a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 22px;
+  background: #8c3a1c;
+  color: #fbeecb;
+  font-size: 18px;
+  text-decoration: none;
+}
+
+#card button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+#card a:focus-visible,
+#card button:focus-visible {
+  outline: 2px solid #3f2614;
+  outline-offset: 2px;
+}
+
 /* A phone whose own page is upright is held sideways, as in the castle (src/walkPage.css): the page is turned a quarter. */
 @media (pointer: coarse) and (orientation: portrait) {
   :root {

@@ -1,4 +1,5 @@
 // Owlscar's lift found stuck, and set going by Mouse for whoever waits at its foot (src/heist/liftLink.ts).
+import { anyTurn } from './helpers/anyTurn';
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleNamed } from '../src/campaign/castles';
@@ -17,6 +18,7 @@ import { isLiftStuck, LIFT_GOES, lineAtClock, lineAtLift, riderIn, standForHeist
 import { everyLiftLine, LIFT_LINES, liftWords } from '../src/heist/liftWords';
 import { withLinks } from '../src/heist/links';
 import { marksOf, nameRooms } from '../src/heist/places';
+import { isVault } from '../src/heist/vault';
 import type { Beat, Plan } from '../src/heist/plan';
 import { goalOf } from '../src/heist/scenes/goals';
 import { beginsAt, withScenes } from '../src/heist/watches';
@@ -44,12 +46,12 @@ it('is asked for so that Dog or Fox goes up the lift’s stairwell, after anothe
 });
 
 it('says who rides, and has every such line to be recorded', () => {
-  expect(liftWords('mouse', 'dachshund')).toBe('Mouse sets the lift going, so that Dog can ride up.');
-  expect(liftWords('mouse', 'fox')).toBe('Mouse sets the lift going, so that I can ride up.');
+  expect(liftWords('mouse', 'dachshund')).toBe('The mouse sets the lift going, so that our dog can ride up.');
+  expect(liftWords('mouse', 'fox')).toBe('The mouse sets the lift going, so that I can ride up.');
   expect(everyLiftLine()).toEqual(expect.arrayContaining([liftWords('mouse', 'dachshund'), ...Object.values(LIFT_LINES)]));
 });
 
-describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20, 'dachshund']] as const)('the lift found stuck, Owlscar %i', (seed, rides) => {
+describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [22, 'dachshund']] as const)('the lift found stuck, Owlscar %i', (seed, rides) => {
   let [dressed, stone, level, graph, before, plan] = [] as unknown as [DressedCastle, Level, Level, NavGraph, Plan, Plan];
   let runs: MachineRun[];
   let tends: ((seconds: number) => void)[];
@@ -112,8 +114,8 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
     expect([own.who, next.who, own.round]).toEqual(['mouse', rides, plan.beats[at() + 1].round]);
     expect(next.route).toEqual(before.beats[rides0()].route);
     expect([own.leaves, next.needs]).toEqual([[LIFT_GOES], expect.arrayContaining([LIFT_GOES])]);
-    expect(own.links).toEqual([expect.objectContaining({ words: liftWords('mouse', rides), kind: 'lift', for: rides, beat: rides0() + 1 })]);
-    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that Dog can ride up');
+    expect(own.links).toEqual([expect.objectContaining({ words: anyTurn((turn) => liftWords('mouse', rides, turn)), kind: 'lift', for: rides, beat: rides0() + 1 })]);
+    expect(goalOf(plan, at(), nameRooms(dressed)).does).toBe(rides === 'fox' ? 'sets the lift going, so that I can ride up' : 'sets the lift going, so that {dachshund} can ride up');
     // On from where she was, or where that is far, from 40 m short of its end: never a long walk after a cut. Up to the topmost landing.
     const { well } = liftPlaceOf(dressed.storeys.plan)!;
     const last = plan.beats.slice(0, at()).filter(({ who }) => who === 'mouse').at(-1);
@@ -131,7 +133,8 @@ describe.each([[1, 'fox'], [2, 'dachshund'], [3, 'dachshund'], [13, 'fox'], [20,
       expect([own.kind, own.who, own.where, own.item]).toEqual([beat.kind, beat.who, beat.where, beat.item]);
       beat.links?.forEach((link, k) => expect(own.links![k].beat).toBe(moved(link.beat)));
     });
-    before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([moved(door.by), moved(door.for)]));
+    // But the vault's door, which the clock that she sets going opens (vault.ts).
+    before.doors?.forEach((door, k) => expect([plan.doors![k].by, plan.doors![k].for]).toEqual([isVault(door) && moved(door.for) > at() ? at() : moved(door.by), moved(door.for)]));
     before.places?.forEach((place, k) => place.by.forEach((use, j) => expect(plan.places![k].by[j].beat).toBe(moved(use.beat))));
     // Her next beat goes on from the clock, by no longer a way than it had, or 40 m.
     const next = plan.beats.findIndex(({ who }, i) => i > at() && who === 'mouse');

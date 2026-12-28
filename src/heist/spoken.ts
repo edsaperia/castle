@@ -2,7 +2,7 @@
 // so that a line is said once though its words follow the player ("ahead on the left", then "just here").
 import type { ToSay } from '../narrator/turns';
 import type { CrewName } from './ask';
-import { NAMES } from './crewNames';
+import { the } from './crewNames';
 import type { Guiding } from './guide';
 
 /** The step a guide's line is about: the room, how often it has been come into, and on a stair the floor passed. */
@@ -37,7 +37,7 @@ function joined(line: string, { beat, at, mood }: Guiding): string {
 }
 
 /** Stood still for so long, in seconds, whoever plays is given the whole line; and one line stays for at least so long, unless they have gone wrong. */
-export const READS = { after: 0.9, stays: 1.1 } as const;
+export const READS = { stays: 1.1 } as const;
 /**
  * A guide's line for the eye of someone on the move: which way, and no more. Two strangers were given a thousand words in
  * their first three minutes, most of them these lines written anew at each step, and read the first two of each. The whole of
@@ -67,24 +67,24 @@ export const guided = (guiding: Guiding, words: string, height: number): ToSay =
 /** What Fox says at the countdown's warnings (countdown.ts). */
 export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. We’re quick about it.' } as const;
 
-/** What Fox says as a minigame begins, its own first words if it has some; then he leaves the hands their quiet. The opening's climb was told of in the air: "First, I scale the wall." */
+/** What Fox says as a minigame begins, its own first words if it has some; then he leaves the hands their quiet. The opening's climb was told of in the air: "First, I’ll scale the wall." */
 export const beginning = (intro: string | undefined): string => intro ?? 'And past them, without a sound.';
 
 /** Over a cut to another of the crew. */
-export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${NAMES[who]}…`, step: `cut to ${who}` });
+export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${the(who)}…`, step: `cut to ${who}` });
 
 /** Once the offer has been made on the plan: each way. */
 export const offered = (ways: readonly string[], still: number): ToSay => ({ words: ways.join(' '), step: 'offer', still });
 
 /**
  * A line of the plan or the table as Fox says it: without the sums, which are for the eye. "We leave now with nothing, or we go
- * deeper for the book and the astrolabe, worth 90 more coins. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
+ * deeper for the book and the astrolabe. 40 s in hand." is "We leave now, or we go deeper, for the book, and the
  * astrolabe."; and at home, "We have the crown. 1:05 to spare." is its first sentence.
  */
 export function aloud(line: string): string {
-  const offer = line.match(/^We leave now .*?, or we go deeper(?: for (.*?), worth \d+ more coins)?\. /);
+  const offer = line.match(/^We leave now .*?, or we (go deeper|try the vault)(?: for (.*?))?\. (?=\d)/);
   if (!offer) return line.replace(/ \d+:\d\d to spare\.$/, '');
-  const things = offer[1]?.split(/, | and /) ?? [];
-  if (!things.length) return 'We leave now, or we go deeper.';
-  return `We leave now, or we go deeper, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
+  const things = offer[2]?.split(/, | and /) ?? [];
+  if (!things.length) return `We leave now, or we ${offer[1]}.`;
+  return `We leave now, or we ${offer[1]}, for ${things.map((thing, i) => (i && i === things.length - 1 ? `and ${thing}` : i ? `for ${thing}` : thing)).join(', ')}.`;
 }

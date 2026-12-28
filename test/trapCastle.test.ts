@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { trap as inHeist } from '../src/heist/games/trap';
-import { placeRough } from '../src/heist/games';
 import type { Beat, Plan } from '../src/heist/plan';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { crossByThought, isAcross } from '../src/minigames/trap/floor';
@@ -12,19 +11,16 @@ import { chanceOf } from '../src/castle/chance';
 import { floorOf } from '../src/castle/floorOf';
 import { slabAt, slabMiddle } from '../src/castle/slabs';
 import { metres } from '../src/scale';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([4, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
+const having = heistsWithInHooks(3, inHeist);
+
+describe.each([0, 1, 2])('a trap floor in a heist, the one %i after the first that has one', (nth) => {
   let castle: HeistCastle;
-  let plan: Plan | undefined;
+  let plan: Plan;
   let found: { beat: Beat; laid: { place: TrapPlace; floor: TrapFloor } }[];
-  heistInHooks(seed, (own) => { castle = own; });
   beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [inHeist] });
-    while (!plan) {
-      const { done, value } = search.next();
-      if (done) plan = value;
-    }
+    ({ castle, plan } = having()[nth]);
     found = plan.beats.flatMap((beat) => (beat.game?.name === 'trap' ? [{ beat, laid: beat.game.laid as { place: TrapPlace; floor: TrapFloor } }] : []));
   });
 
@@ -32,7 +28,7 @@ describe.each([4, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
     expect(found).toHaveLength(1);
     const [{ beat, laid }] = found;
     expect([beat.who, beat.game!.isRough, laid.place.ground.room]).toEqual(['mouse', true, beat.game!.room]);
-    expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + TRAP[beat.game!.round].par);
+    expect(beat.target).toBe(castle.plan.beats[plan.beats.indexOf(beat)].target + TRAP[beat.game!.round].par);
   });
 
   it('is played on the room’s own flagstones, each on one that the castle was laid with', () => {

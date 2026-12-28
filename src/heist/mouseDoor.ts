@@ -10,7 +10,7 @@ import type { Body, Friend, Playing, Seen, Spot } from '../minigames/minigame';
 import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
 import type { CrewName } from './ask';
-import { NAMES } from './crewNames';
+import { our } from './crewNames';
 import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
 import type { DoorInPlay } from './live';
 
@@ -31,7 +31,7 @@ export const mouseDoorWords = (friend: string) => ({ task: `In by the mouse door
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
 /** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
-export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} in.` } : BAR_ALONE);
+export const barWords = (friend: string | undefined) => (friend ? { ...mouseDoorWords(friend), task: `Lift the bar off the door, to let ${friend} through.`, off: `That’s the bar. A way through for ${friend}.` } : BAR_ALONE);
 /** For one who opens it for nobody but themselves, such as Fox past a door his ledge went round. */
 const BAR_ALONE = { task: 'Lift the bar off the door.', heave: 'Hold to lift the bar.', off: 'That’s the bar.' } as const;
 
@@ -42,7 +42,7 @@ export const liftingBar = (one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pi
 /** Mouse through her own door; or, given someone else who lifts it, only the bar, from its own side. */
 export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, friend: CrewName, who?: CrewName): Playing {
   const isThrough = who === undefined;
-  const words = isThrough ? mouseDoorWords(NAMES[friend]) : barWords(friend === who ? undefined : NAMES[friend]);
+  const words = isThrough ? mouseDoorWords(our(friend)) : barWords(friend === who ? undefined : our(friend));
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
   /** So far through her own door from the middle of the wall, in the drawing's coordinates; for the bar alone, the middle. */

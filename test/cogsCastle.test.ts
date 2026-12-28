@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { placeRough } from '../src/heist/games';
 import { cogs as inHeist } from '../src/heist/games/cogs';
 import type { Beat, Plan } from '../src/heist/plan';
 import type { Gate } from '../src/minigames/gate';
@@ -11,40 +10,39 @@ import { starting } from '../src/minigames/cogs/onPage';
 import type { Works } from '../src/minigames/cogs/works';
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { metres } from '../src/scale';
-import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
+import { heistsWithInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([1, 2, 6])('the clockwork in the heist of castle %i', (seed) => {
+const having = heistsWithInHooks(3, inHeist);
+
+describe.each([0, 1, 2])('the clockwork in a heist, the one %i after the first that has it', (nth) => {
   let castle: HeistCastle;
-  let plan: Plan | undefined;
+  let plan: Plan;
   let [beat, place, works, gate] = [] as unknown as [Beat, BenchPlace, Works, Gate];
-  heistInHooks(seed, (own) => { castle = own; });
   beforeAll(() => {
-    const search = placeRough(castle.plan, castle.plan, castle.dressed, castle.level, castle.names, { games: [inHeist] });
-    while (!plan) {
-      const { done, value } = search.next();
-      if (done) plan = value;
-    }
+    ({ castle, plan } = having()[nth]);
     beat = plan.beats.find(({ game }) => game?.name === 'cogs')!;
     ({ place, works, gate } = beat.game!.laid as { place: BenchPlace; works: Works; gate: Gate });
   });
 
   it('is Mouse’s, on clear floor in the very room, with the plan’s time added to the beat', () => {
     expect([beat.who, beat.game!.isRough, place.room]).toEqual(['mouse', true, beat.game!.room]);
-    expect(beat.target).toBe(castle.plan.beats[plan!.beats.indexOf(beat)].target + COGS[works.round].par);
+    expect(beat.target).toBe(castle.plan.beats[plan.beats.indexOf(beat)].target + COGS[works.round].par);
     const { at, right, stand } = place;
     // Under both ends of the bench as well.
     for (const k of [-1, 0, 1]) expect(castle.level.nearest(at.x + right.x * k * metres(0.38), at.z + right.z * k * metres(0.38), at.y + metres(0.1), at.y + HIGH, metres(0.15))).toBeUndefined();
     expect(stands(castle.level, stand)).toBe(true);
   });
 
-  it('lifts a grille in the way into the very next room, which is seen from the room it is in', () => {
+  it('lifts a grille in the way into the very next room, which is seen from straight before it', () => {
     const rooms = [...beat.route.through, beat.where.room];
     expect(gate.into).toBe(rooms[rooms.indexOf(place.room) + 1]);
     const { at, seen, yaw, shuts } = gate;
     const { storeys } = castle.dressed;
     const roomAt = (x: number, z: number) => { const filling = storeys.at(Math.round(at.y / 2) + 1, storeys.cellAt(x, -z)); return typeof filling === 'object' ? filling.id : undefined; };
     const [ox, oz] = [shuts.out[0], -shuts.out[1]];
-    expect([roomAt(at.x + ox * 0.5, at.z + oz * 0.5), roomAt(at.x - ox * 0.5, at.z - oz * 0.5), roomAt(seen.x, seen.z)]).toEqual([place.room, gate.into, place.room]);
+    expect([roomAt(at.x + ox * 0.5, at.z + oz * 0.5), roomAt(at.x - ox * 0.5, at.z - oz * 0.5)]).toEqual([place.room, gate.into]);
+    // From the room it is in, or where that is too narrow through its open side.
+    expect(roomAt(seen.x, seen.z)).toBeDefined();
     // Straight before it and looking at it, with nothing between; and it stands across the way out of it.
     const far = Math.hypot(at.x - seen.x, at.z - seen.z);
     expect([(at.x - seen.x) / far, (at.z - seen.z) / far]).toEqual([expect.closeTo(-Math.sin(seen.yaw), 6), expect.closeTo(-Math.cos(seen.yaw), 6)]);

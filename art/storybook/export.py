@@ -17,10 +17,9 @@ from crewkit import CLOTH, FUR, hexrgb, unit, A
 Q = np.array([[-1, 0, 0], [0, 0, 1], [0, 1, 0]], float)      # to the game's axes: it faces -z, its right is +x, up is +y
 F, MOVES = load(sys.argv[1])
 # An outfit's file has no clips: the game takes them from the animal's own.
-OUTFIT = int(sys.argv[sys.argv.index('--outfit') + 1]) if '--outfit' in sys.argv else 2
-if OUTFIT != 2:
-    from outfits import dressed
-    dressed(F, OUTFIT)
+OUTFIT = int(sys.argv[sys.argv.index('--outfit') + 1]) if '--outfit' in sys.argv else 3
+from outfits import OWN, dressed
+dressed(F, OUTFIT)
 CLIPS = MOVES.CLIPS
 place = lambda p: (np.asarray(p, float) @ Q.T) * F.SCALE
 SIZE = 512
@@ -30,9 +29,13 @@ lin = lambda c: np.where(c <= .04045, c / 12.92, ((np.clip(c, 0, None) + .055) /
 N = F.FACES['neutral']
 SHAPES = {k: F.FACES[k] for k in getattr(F, 'FEELINGS', ('alert', 'sly', 'afraid', 'delighted', 'straining'))}
 SHAPES['blink'] = {**N, 'up': -14, 'low': -16, 'tilt': 0, 'ltilt': 0, 'browL': 10, 'browR': -2}
+GLANCE = 0
 if not hasattr(F, 'FEELINGS'):      # one whose file names its own has those alone, and a blink
-  SHAPES['look left'] = {**N, 'look': (.5, 0)}
-  SHAPES['look up'] = {**N, 'look': (0, .42), 'up': 40}
+  # One that looks to its left as it stands has no way further to go there: its shape is how it looks to its right, turned about, and the
+  # game takes no more than a little of it to the left (`eyesLeft` in performer.ts).
+  GLANCE = N.get('look', (0, 0))[0]
+  SHAPES['look left'] = {**N, 'look': (-GLANCE if GLANCE > .2 else GLANCE + .5, 0)}
+  SHAPES['look up'] = {**N, 'look': (GLANCE, .42), 'up': 40}
   SHAPES['speak'] = {**N, 'jaw': 17, 'smile': .3, 'skew': .2}
 
 
@@ -56,7 +59,7 @@ def landings(pose, pictures=96):
 
 def picture(M):
     """The painted cloth, as large as it goes in the picture."""
-    for size in (1, .9, .8, .7):
+    for size in (1, .9, .8, .7, .6, .5, .45, .4):
         try:
             return painted(M, size)
         except Full:
@@ -88,13 +91,13 @@ def painted(M, size):
         else:
             r0, r1 = 0, R - 1
         n = C if s.closed else C - 1
-        cw, ch = (40, 50) if s is M.cape else (27, 34)
+        cw, ch = getattr(M, 'cape_cell', (40, 50)) if s is M.cape else (27, 34)
         cw, ch = cw * size, ch * size
         # Beside the last one if there is room, and under it if not.
         if x + n * cw + 6 > SIZE:
             x, y, tall = 6, y + tall + 14, 0
         tall = max(tall, (r1 - r0) * ch)
-        if y + tall + 14 >= SIZE:
+        if y + tall + 14 >= SIZE or x + n * cw + 6 > SIZE:
             raise Full
         where[id(s)] = (x, y, cw, ch, r0, r1, n)
         sid = M.S.index(s)
@@ -250,7 +253,8 @@ def main(out):
     for name, face in SHAPES.items():
         v = F.make(face, folds=M.folded)
         assert [t[:3] for t in v.T] == [t[:3] for t in M.T], name
-        targets.append({'POSITION': g.sparse((place(v.V) - base)[old])})
+        about = -1 if name == 'look left' and GLANCE > .2 else 1
+        targets.append({'POSITION': g.sparse(about * (place(v.V) - base)[old])})
 
     nodes = []
     for b in bones:
@@ -267,7 +271,7 @@ def main(out):
     # one bone's turns or its moves in one clip: the bone (and 32768 if it is its moves), how many keys it has, and where they
     # begin. Its keys are evenly spread over the clip, and one alone stands for all of it.
     about, told, tracks, turns, moves = {}, {}, [], [], []
-    for name, c in (CLIPS if OUTFIT == 2 else {}).items():
+    for name, c in (CLIPS if OUTFIT == OWN else {}).items():
         n = c['frames'] + 1
         R, move = {b: [] for b in bones}, []
         for i in range(n):

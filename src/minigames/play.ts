@@ -74,8 +74,8 @@ export const LEAVE_AFTER = 30;
 const LEAVE = { name: 'leave it', label: 'Leave it', key: 'KeyL' } as const;
 /** How long over the top before the card comes. */
 const CARD_AFTER = 1.2;
-/** A finger that has pressed and moves so far, in pixels of the page, is swiping, where swipes look round. */
-const LOOKS_AFTER = 14;
+/** A finger that has pressed and moves so far, in pixels of the page, is swiping, where swipes look round: a still thumb moves less (two fresh players fired by drags of some 10 px, when it was 14). */
+const LOOKS_AFTER = 6;
 
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -326,7 +326,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
         if (isJoining) own.joins?.(player);
         isJoining = false;
         const push = { right: wish.right, up: wish.forward };
-        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
+        if (!isHeld) own.tick(1 / 60, { ...(own.isPointed || own.isByTouch ? stick(push) : push), press: isPressed, isHeld: held.size > 0 || isPressed, isLook, turnLeft: left, turnUp: up, fast: wish.fast, crouch: wish.crouch, touches, turn: isTurned, wide: surface.clientWidth / surface.clientHeight });
         [isPressed, isTurned, left, up, touches, isLook] = [false, false, 0, 0, [], false];
         const { x, y, z, yaw, standing, vy, walks } = own.body;
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };

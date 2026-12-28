@@ -2,7 +2,7 @@
 import type { MinigameResult } from '../frame';
 import type { PipesRun } from './pipes';
 
-export const INTRO = 'And Mouse stops the fountain.';
+export const INTRO = 'And our mouse stops the fountain.';
 export const TASK = 'Turn the pipes: the water is to run to the copper goose, not to the fountain.';
 const SAID_FOR = 2.4;
 

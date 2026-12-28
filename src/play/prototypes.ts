@@ -87,7 +87,7 @@ export function setUpPrototypes(surface: HTMLElement, mode: PrototypeMode, panel
 
   playStage.paintWith((stage, seconds) => {
     stage.group.visible = isOn;
-    if (!isOn && playStage.crownOnStand) playStage.crownOnStand.visible = true;
+    if (!isOn && playStage.prizeOnStand) playStage.prizeOnStand.visible = true;
     if (!isOn || !walk || !abilities) return;
     if (view?.stage !== stage) {
       view?.drawing.dispose();

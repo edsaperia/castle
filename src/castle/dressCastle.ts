@@ -272,7 +272,7 @@ class Dresser {
     const props = propsOf(this.made).map(({ name, props: own }) => ({ name, ...litProps(own) }));
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
-    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made));
+    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made), new Map(this.made.sleepers.asleep.map(({ room }) => [room, ASLEEP.dark])));
     const { windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace } = this.castle;
     return {
       ...this.made, windows, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace,
@@ -329,7 +329,7 @@ class Dresser {
   }
 
   private floorOf(room: Room): FloorMaterial {
-    return floorOf(room, this.castle.workRooms, this.chance);
+    return floorOf(room, this.castle.workRooms, this.chance, this.plan);
   }
 
   // Windows.
@@ -386,10 +386,12 @@ class Dresser {
     // Who comes in from above has a window to come in by.
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
     const hearth = hearthWall(plan);
+    // A grand castle's corridors on a heist's ways have windows all down whatever side of them is outside (#213).
+    const lit = new Set(plan.recipe.roomSizes === 'grand' ? (plan.critical?.ways ?? []).flatMap((way) => (way.given ? way.rooms : [])) : []);
     for (const room of plan.rooms) {
       // Nor has a strongroom any: its door is the one way in.
       if (room.openToSky || room.kind === 'cloister' || room.purpose === 'strongroom') continue;
-      const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
+      const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? (lit.has(room.id) ? 1 : 0.55) : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
       const kept = new Set(this.wallsToKeep(room));
       // All of it: the wall between two cells can be in three pieces.

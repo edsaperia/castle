@@ -8,7 +8,9 @@ import { propsOf } from '../castle/features';
 import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { LampKind } from '../castle/lamps';
 import type { Room } from '../floorplan/floorPlan';
-import type { ThingKind } from '../play/carry';
+import { prizeRoomOf } from '../floorplan/strongroom';
+import { GREAT_PRIZES, isGreatPrize, type ThingKind } from '../play/carry';
+import { LOOT, prizeOf } from './loot';
 import { placeOn } from './placeOn';
 import type { PaintingSubject } from '../paintingFitting';
 import type { Sign } from './signs';
@@ -41,6 +43,11 @@ export interface NamedRoom {
 /** What a room's furniture says it is: its name, how to know it, and what can be taken from it, from what. */
 interface Reading { name: string; landmark: string; take?: { kind: ThingKind; /** What else a heist may ask for there. */ or?: ThingKind; from: readonly FurnishingKind[]; on: string } }
 
+/** Where the great prize's own name goes. */
+const PRIZE = 'the great prize on its stand';
+/** The top room: only where the crown is, is it the crown room. Or the strongroom, which is a vault to everybody. */
+const topRoomOf = (prize: ThingKind, isVault = false) => ({ name: isVault ? 'vault' : prize === 'Crown' ? 'crown room' : 'treasure room', landmark: `the ${LOOT[prize]!.name} on its stand` });
+
 type Counts = ReadonlyMap<FurnishingKind, number>;
 const has = (counts: Counts, kind: FurnishingKind, least = 1) => (counts.get(kind) ?? 0) >= least;
 
@@ -54,7 +61,8 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c, room) => isCorridor(room) && has(c, 'Runner'), reading: { name: 'corridor with the long rug', landmark: 'the long rug' } },
   { fits: (c, room) => isCorridor(room) && (has(c, 'Landscape painting') || has(c, 'Portrait painting')), reading: { name: 'corridor with paintings', landmark: 'the paintings' } },
   { fits: (_, room) => isCorridor(room), reading: { name: 'corridor', landmark: '' } },
-  { fits: (_, { kind }) => kind === 'topRoom', reading: { name: 'crown room', landmark: 'the crown on its stand' } },
+  { fits: (_, { kind }) => kind === 'topRoom', reading: { name: 'crown room', landmark: PRIZE } }, // By its great prize: `topRoomOf`.
+  { fits: (_, { purpose }) => purpose === 'strongroom', reading: { name: 'vault', landmark: PRIZE } }, // The same.
   // A jail is one by its cells, whether or not its table found a place.
   { fits: (c, { purpose }) => purpose === 'dungeon' || has(c, 'Gaoler table') || has(c, 'Key board'), reading: { name: 'dungeon', landmark: 'the barred cells' } },
   { fits: (c, { purpose }) => purpose === 'dungeon cell' || has(c, 'Cell bench') || has(c, 'Wall chain'), reading: { name: 'dungeon cell', landmark: 'the plank bed on chains' } },
@@ -66,7 +74,7 @@ const READINGS: readonly { fits(counts: Counts, room: Room): boolean; reading: R
   { fits: (c) => has(c, 'Bath'), reading: { name: 'bath room', landmark: 'the bath', take: { kind: 'Scent bottle', from: ['Console table', 'Vanity', 'Chest'], on: 'the console table' } } },
   { fits: (c, { kind }) => kind === 'greatHall' || has(c, 'Trestle table'), reading: { name: 'great hall', landmark: 'the long tables', take: { kind: 'Salt cellar', from: ['Trestle table'], on: 'the long table' } } },
   { fits: (c) => has(c, 'Tall bookcase', 3), reading: { name: 'library', landmark: 'the tall bookcases', take: { kind: 'Jewelled book', from: ['Reading table', 'Desk'], on: 'the reading table' } } },
-  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel casket', or: 'Jewelled bracelet', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
+  { fits: (c) => has(c, 'Four-poster bed'), reading: { name: 'best bedchamber', landmark: 'the four-poster bed', take: { kind: 'Jewel casket', or: 'Bracelet', from: ['Vanity', 'Chest', 'Desk'], on: 'the vanity' } } },
   { fits: (c) => has(c, 'Canopy bed'), reading: { name: 'canopied bedchamber', landmark: 'the canopy bed' } },
   { fits: (c) => has(c, 'Weapon rack', 2), reading: { name: 'guard room', landmark: 'the weapon racks' } },
   { fits: (c) => has(c, 'Chess table', 2), reading: { name: 'games room', landmark: 'the chess tables', take: { kind: 'Golden king', from: ['Chess table'], on: 'the chess table' } } },
@@ -88,6 +96,8 @@ const BY_KIND: Partial<Record<Room['kind'], Reading>> = {
   straightStair: { name: 'stair', landmark: 'the steps' },
   stairwell: { name: 'open stairwell', landmark: 'the flights round the open middle' },
 };
+/** What a thing to take stands on in each sort of room that has one, by the room's name. */
+export const TABLES_IN: Readonly<Record<string, readonly FurnishingKind[]>> = Object.fromEntries([...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ name, take }) => (take ? [[name, take.from]] : [])));
 /** What to look for in a room with no name of its own, what is seen best from its door first. */
 const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Single bed', 'a bed'], ['Truckle bed', 'a low bed'], ['Day bed', 'a couch'], ['Tall bookcase', 'a tall bookcase'], ['Bookcase and ladder', 'a bookcase and its ladder'],
@@ -97,17 +107,29 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Bottle rack', 'a bottle rack'], ['Sacks', 'sacks'], ['Firewood', 'firewood'], ['Ropes', 'coils of rope'], ['Large rug', 'a large rug'], ['Runner', 'a long rug'], ['Chest', 'a chest'],
   ['Console table', 'a side table'],
 ];
+/**
+ * In a grand castle (#213), a room or a corridor of a way is known first by its look (`waysLooks` in `src/castle/waysLooks.ts`): what
+ * there are two of or more on its walls, all of a sort.
+ */
+const LOOK_SIGHTS: readonly [readonly FurnishingKind[], string][] = [
+  [['Portrait painting'], "the family's portraits"], [['Trophy', 'Shield', 'Crossed weapons', 'Suit of armour'], 'arms on the walls'],
+  [['Banner'], "the house's banners"], [['Tapestry'], 'tapestries'],
+];
 /** And by its lamps, after its furniture. */
 const LIT: readonly [LampKind, string][] = [['Fireplace', 'a fire'], ['Chandelier', 'a chandelier'], ['Floor candelabrum', 'an iron candelabrum'], ['Wall torch', 'a torch']];
 
 /** Every name and landmark a room can have, every thing it can be known by, and every mark by a way out: what Fox has to have recorded (tools/narrator/). */
 export const EVERY_WORD = {
-  rooms: [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].map(({ name, landmark }) => ({ name, landmark })),
-  get sights() { return [...[...SIGHTS, ...LIT].map(([, words]) => words), ...Object.values(PAINTED), 'a window']; },
+  get rooms(): { name: string; landmark: string }[] {
+    return [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ name, landmark }) => (landmark === PRIZE ? GREAT_PRIZES.map((prize) => topRoomOf(prize, name === 'vault')) : [{ name, landmark }]));
+  },
+  get sights() { return [...[...LOOK_SIGHTS, ...SIGHTS, ...LIT].map(([, words]) => words), ...Object.values(PAINTED), 'a window']; },
   get marks() { return [...Object.values(MARKS), ...Object.values(PAINTED)]; },
   /** Each thing that may be taken, and from what. */
   get takes(): { kind: ThingKind; on: string }[] {
-    return [{ kind: 'Crown', on: 'its stand' }, ...[...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ take }) => (take ? [take.kind, ...(take.or ? [take.or] : [])].flatMap((kind) => take.from.map((piece, i) => ({ kind, on: i ? `the ${piece.toLowerCase()}` : take.on }))) : []))];
+    const on = [...READINGS.map(({ reading }) => reading), ...Object.values(BY_KIND)].flatMap(({ take }) => (take ? take.from.map((piece, i) => (i ? `the ${piece.toLowerCase()}` : take.on)) : []));
+    const kinds = Object.keys(LOOT) as ThingKind[];
+    return kinds.flatMap((kind) => (isGreatPrize(kind) ? ['its stand'] : [...new Set(on)]).map((one) => ({ kind, on: one })));
   },
 };
 
@@ -130,6 +152,8 @@ export interface Mark {
   isSmall?: true;
   /** What stands open in a way out: nothing to tell it by from the rest, but what it is called. A way with none is an arch. */
   hangs?: 'door' | 'iron gate';
+  /** The doorway that is walled up with loose stones (walledUp.ts). */
+  isWalledUp?: true;
   /** A door that leads nowhere, or out by a gate: nothing to tell a way by, but one that players see, and count. */
   isNoWay?: true;
   /** And the floor it is on. */
@@ -165,6 +189,11 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
     const { from, to } = storeys.cells.get(cell)!.sides[side];
     noWay(floor, cell, [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]);
   }
+  if (storeys.plan.walledUp) {
+    const { floor, between, edge: [p, q] } = storeys.plan.walledUp;
+    const [a, b] = between.map((cell) => storeys.at(floor, cell));
+    if (isRoom(a) && isRoom(b)) for (const [room, to] of [[a.id, b.id], [b.id, a.id]]) marks.set(room, [...marks.get(room) ?? [], { words: '', x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, isWalledUp: true, to, floor }]);
+  }
   for (const { floor, at: [x, y], kind } of dressed.doors.hung) {
     const opening = storeys.plan.openings.find(({ floor: own, edge: [p, q] }) => own === floor && Math.hypot((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y) < 0.01);
     const [a, b] = (opening?.between ?? []).map((cell) => storeys.at(floor, cell));
@@ -196,15 +225,19 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
-    for (const piece of own) if (!piece.isLoose) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    // The house's arms over every doorway of a grand castle's ways tell no room from another.
+    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
+  const isGrand = plan.recipe.roomSizes === 'grand';
   /** A room with no name of its own, by what there is to see in it. One with nothing at all, and no light, is dark. */
   const sightsOf = (room: Room, bare: string): NamedRoom['sights'] => {
     const own = pieces.get(room.id) ?? [];
     const lamps = dressed.lamps.filter((lamp) => lamp.room === room.id);
     const windows = dressed.windows.filter((window) => window.room === room.id);
+    const looks = isGrand ? LOOK_SIGHTS.map(([kinds, words]) => ({ words, at: own.filter(({ model }) => kinds.includes(model.kind)).map(({ piece: { at: [x, y] } }) => ({ x, y })) })).filter(({ at }) => at.length >= 2) : [];
     const seen = [
+      ...looks.slice(0, 1),
       ...SIGHTS.map(([kind, words]) => ({ words, at: own.filter(({ model }) => model.kind === kind).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
       ...Object.entries(PAINTED).map(([subject, words]) => ({ words, at: own.filter(({ model }) => model.painting?.subject === subject).map(({ piece: { at: [x, y] } }) => ({ x, y })) })),
       ...LIT.map(([kind, words]) => ({ words, at: lamps.filter((lamp) => lamp.kind === kind).map(({ at: [x, y] }) => ({ x, y })) })),
@@ -213,11 +246,13 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     return seen.length ? seen.map(({ words, at }) => ({ words: `a ${bare} with ${words}`, at, ...((words === 'a torch' || words === 'a window') && { isCommon: true as const }) })) : [{ words: `a dark ${bare}`, at: [] }];
   };
 
-  // On the desk of a bell tower or a cloister, on a mill's chest and in the best bedchamber is what the heist asked for there.
-  const askedOfDesk = new Map((plan.critical?.stops ?? []).flatMap((stop) => {
-    const { purpose, thing } = stop.asked as HeistStop;
-    return stop.given && thing && (purpose === 'bell tower' || purpose === 'cloister' || purpose === 'mill' || purpose === 'best bedchamber') ? [[stop.room, thing] as const] : [];
+  // What the heist asked for in each room: any sort of thing on the desk of a bell tower or a cloister, on a mill's chest and in the best bedchamber, and elsewhere the room's own sort.
+  const asked = new Map((plan.critical?.stops ?? []).flatMap((stop) => {
+    const { purpose, thing, sort = thing } = stop.asked as HeistStop;
+    return stop.given && thing ? [[stop.room, { thing, sort, isAny: purpose === 'bell tower' || purpose === 'cloister' || purpose === 'mill' || purpose === 'best bedchamber' }] as const] : [];
   }));
+  const prize = prizeOf(plan);
+  const prizeRoom = prizeRoomOf(plan);
 
   const kitchens = new Set((plan.critical?.places ?? []).flatMap((one) => (one.given && one.asked.is === 'great kitchen' ? one.rooms : [])));
   const read = plan.rooms.map((room) => {
@@ -226,15 +261,16 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
     for (const { model: { kind } } of own) counts.set(kind, (counts.get(kind) ?? 0) + 1);
     const found = (!room.openToSky || room.kind === 'topRoom' ? READINGS.find(({ fits }) => fits(counts, room))?.reading : undefined) ?? BY_KIND[room.kind];
     // A bare corridor has nothing to tell it by.
-    const reading = found?.landmark ? found : undefined;
+    const reading = found?.landmark === PRIZE ? (room.id === prizeRoom ? topRoomOf(prize, room.purpose === 'strongroom') as Reading : undefined) : found?.landmark ? found : undefined;
     let source: Source | undefined;
     let spare: NamedRoom['spare'];
-    if (room.kind === 'topRoom') {
+    if (room.id === prizeRoom) {
       const [x, y, z] = dressed.crown;
-      source = { kind: 'Crown', on: 'its stand', at: { x, y: z + STAND.height, z: -y } };
+      source = { kind: prize, on: 'its stand', at: { x, y: z + STAND.height, z: -y } };
     } else if (reading?.take) {
       const { from, on } = reading.take;
-      const kind = askedOfDesk.get(room.id) ?? reading.take.kind;
+      const wanted = asked.get(room.id);
+      const kind = wanted && (wanted.isAny || wanted.sort === reading.take.kind) ? wanted.thing : reading.take.kind;
       // The likeliest kind of piece first, and one of it with somewhere to stand.
       const pieces = (one: FurnishingKind) => own.filter(({ model }) => model.kind === one);
       // Of several tables the first, unless something stands right before it: then the one with the most floor there.
@@ -293,4 +329,13 @@ export function clearOf(dressed: DressedCastle): (x: number, y: number, height: 
 /** "the kitchen", or "a guard room". Passed on the way, without its floor: "a court". */
 export const called = ({ name, isOnly, short, isOnlyShort }: NamedRoom, isPassed = false): string =>
   (isPassed ? `${isOnlyShort ? 'the' : oneOf(short)} ${short}` : `${isOnly ? 'the' : oneOf(name)} ${name}`);
+
+/**
+ * A room and the floor it is on, for the line under the way: the same all the way there. Told by how many floors from here, it was
+ * *one floor up* and then *one floor down* wherever a way goes past a floor and comes back to it (#414).
+ */
+export function whereIs(named: NamedRoom, floor: number): string {
+  const words = called(named);
+  return / floor\b/.test(words) ? words : `${words}, on the ${floorName(floor)}`;
+}
 const oneOf = (name: string) => (/^[aeiou]/.test(name) ? 'an' : 'a');
