@@ -232,8 +232,10 @@ describe('castle 22, with a high bridge let down', () => {
     const { either } = way.over;
     const playing = overRoofs(castle.level, { ...way.over, begins: { ...either!.sill, yaw: 0 } });
     const idle = { right: 0, up: 0, press: false, isHeld: false };
+    // On his way a finger anywhere on the right is a press; as he aims it only turns him.
+    expect(playing.isSwiped).toBe(false);
     playing.tick(1 / 60, idle);
-    expect(playing.stage).toBe('strings');
+    expect([playing.stage, playing.isSwiped]).toEqual(['strings', true]);
     for (let i = 0; i < 90 && !playing.kit.across; i++) playing.tick(1 / 60, { ...idle, turnLeft: -0.01 });
     expect(playing.kit.across).toBeDefined();
   });

@@ -60,6 +60,8 @@ export interface Playing {
   readonly isPointed?: true;
   /** It is walked, crouched too, and has a button besides. */
   readonly walksToo?: true;
+  /** Just now a finger on the picture turns whoever is played, and only the round button is a press. */
+  readonly isSwiped?: boolean;
   /** Small buttons of its own besides, under the task, each with a key on a computer: "Begin again". */
   readonly actions?: readonly { readonly name: string; readonly label: string; readonly key: string; readonly isOff?: boolean }[];
   /** One of those pressed. */
