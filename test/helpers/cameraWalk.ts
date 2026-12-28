@@ -202,6 +202,8 @@ export interface Figures {
   /** And those in which it moves more than half a metre. */
   farJumps: number;
   swaps: number;
+  /** The share of all pictures in which less than half of the animal is drawn. */
+  faint: number;
 }
 
 const most = (values: number[]) => values.reduce((top, value) => Math.max(top, value), 0);
@@ -238,5 +240,6 @@ export function figuresOf(walks: readonly Picture[][]): Figures {
     jumps: all.filter(({ slide }) => slide > 10).length,
     farJumps: all.filter(({ slide }) => slide > 30).length,
     swaps,
+    faint: all.filter(({ body = 1 }) => body < 0.5).length / Math.max(1, all.length),
   };
 }

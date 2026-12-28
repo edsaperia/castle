@@ -21,11 +21,11 @@ export const taskOf = (run: RamRun, shut: Shut): string => (run.throughAt !== un
 export function saysNow({ happenings, time, need, needs, given, wound, throughAt, isDown, seesStars, force }: RamRun): string | undefined {
   if (throughAt !== undefined) return 'Good dog.';
   const just = (kind: RamKind) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
-  if (seesStars) return 'Too hard: it’s loud, and she sees stars. Only as many as it has.';
-  if (isDown) return 'Her paws slipped: she can’t hold it for ever.';
+  if (seesStars) return 'Too hard: it’s loud, and she sees stars. Only as many spots as it has.';
+  if (isDown || (wound === undefined && just('slips'))) return 'Her paws slipped: she can’t hold it for ever.';
   if (wound === undefined) {
     if (just('holds')) return 'Not hard enough. Fill as many spots as it has.';
-    if (just('gives')) return `It gives! ${['', 'One', 'Two', 'Three', 'Four'][needs.length - given]} more.`;
+    if (just('gives')) return `It gives! ${['', 'One more blow', 'Two more blows', 'Three more blows', 'Four more blows'][needs.length - given]}.`;
   }
   if (wound !== undefined && need !== undefined && force > need) return 'Too much!';
   if (need === undefined) return given === 0 || !happenings.some(({ kind }) => kind === 'knocks') ? 'Knock first: tap, and it tells how hard.' : 'Knock again: what’s left is different.';

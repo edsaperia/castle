@@ -112,11 +112,11 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
   /**
    * Keeps the line about this moment clear of everything else at the top: the game's own box, its meter, the cog and the
    * heist's countdown at its largest. Where it would be over one, it goes down under it. Asked each picture, for each of
-   * those can change its size.
+   * those can change its size. Fading out, it stays where it was read.
    */
   const keepClear = () => {
-    now.style.top = '';
     if (!now.classList.contains('shown')) return;
+    now.style.top = '';
     const face = document.querySelector<HTMLElement>('#heist-countdown');
     const size = `${page.offsetWidth} ${page.offsetHeight}`;
     if (face && !face.hidden && largest?.size !== size) largest = { size, place: largestCountdown(face) };
@@ -160,7 +160,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       left.style.width = `${Math.round((playing.meter ?? 1) * 100)}%`;
       aim.classList.toggle('shown', playing.aim !== undefined);
       page.classList.toggle('minigame-aims', playing.aim !== undefined);
-      page.classList.toggle('minigame-flies', playing.who !== undefined);
+      page.classList.toggle('minigame-flies', playing.who !== undefined && !playing.saysLow);
       page.classList.toggle('minigame-by-touch', playing.isByTouch === true);
       if (playing.aim) {
         const { steady, isOn, ready } = playing.aim;
@@ -172,6 +172,8 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       page.classList.toggle('minigame-walks', playing.button === '' || playing.walksToo === true);
       page.classList.toggle('minigame-bare', playing.button === '');
       page.classList.toggle('minigame-ready', playing.isReady === true);
+      page.classList.toggle('minigame-idle', playing.isIdle === true);
+      page.classList.toggle('minigame-low', playing.saysLow === true);
       if (jump) put(jump, playing.button);
       const own = buttons ?? [];
       const are = own.map(({ name, label, isOff }) => `${name} ${label} ${isOff ? 1 : 0}`).join('|');
@@ -226,7 +228,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready', 'minigame-idle', 'minigame-low');
       if (jump) put(jump, jumpWords);
     },
   };

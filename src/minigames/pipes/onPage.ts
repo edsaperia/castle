@@ -8,7 +8,7 @@ import { ease, evenly } from '../crane';
 import type { Minigame, Playing, Seen } from '../minigame';
 import { ENDS } from './measures';
 import { startPipes, type PipesRun } from './pipes';
-import { findPipesPlace, onPanel, squareUnder, type PipesPlace } from './place';
+import { findPipesPlace, onPanel, onSquares, type PipesPlace } from './place';
 import { createPipesEars } from './sounds';
 import { createPipesView, type PipesView } from './view';
 import { INTRO, resultWords, saysNow, TASK } from './words';
@@ -18,7 +18,7 @@ const [WAITS, COMES_IN] = [0.5, 0.8];
 /** The pipes there as they are laid, running to the fountain as she comes to them. */
 export function turning(place: PipesPlace, wall: PipeWall = turnBack(place.part)): Playing & { run: PipesRun; place: PipesPlace } {
   const { part, stand, close, behind, fountain } = place;
-  const run = startPipes(wall.course, (on) => squareUnder(place, on));
+  const run = startPipes(wall.course, (on) => onSquares(place, on));
   const ears = createPipesEars(run, (square) => onPanel(part, square, metres(0.2)));
   let view: PipesView | undefined;
   let waited = 0;
@@ -36,7 +36,8 @@ export function turning(place: PipesPlace, wall: PipeWall = turnBack(place.part)
     tick(seconds, asked) {
       if (waited < comesIn) waited += seconds;
       else run.tick(seconds, asked);
-      Object.assign(wall, { turns: [...run.turns], shown: [...run.shown], filled: run.filled });
+      // Those that are played, whatever has been put on the wall since: a heist that begins anew puts back the castle's own.
+      Object.assign(wall, { course: run.course, turns: [...run.turns], shown: [...run.shown], filled: run.filled });
     },
     get body() { return { ...stand, standing: true, vy: 0, doing: run.since !== undefined ? { play: 'it gives', feels: 'delighted' as const } : { play: 'at a lock', feels: 'sly' as const } }; },
     camera,

@@ -30,13 +30,31 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 
 ## Dog has been here (`src/heist/dogBreaks.ts`)
 
-**In a heist she can be sent to open a way for another of the crew:** to a doorway that they go through in their next scene and that nobody has gone through before, on the side they come from, through it, and on. It is a scene of her own, just before theirs. *"Dog breaks through a wall, so that Mouse can come through."* And as they come to it: *"Dog has been here."*
+**In a heist she can be sent to open a way for another of the crew:** to a doorway that they go through in their next scene and that nobody has gone through before, on the side they come from, through it, and on. It is a scene of her own, just before theirs. *"Dog breaks through a wall, so that Mouse can come through."* And as they come to it: *"Dog has been here."*, with the way they are to go after it. All along her own way there, under its line: *"To break a way open for Mouse"*.
 
 - **How far:** up to 90 m from where she is. In a round after the first, up to 180 m, with her scene beginning on the way, somewhere that has been walked before, no further than 40 m from its end.
-- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Of heists 1 to 20 Dog can in 11 and does in 8, and Mouse does in 8.
+- **They come to it soon,** within 40 m of where their own scene begins.
+- **Nobody stands in anybody.** Whoever stood where she is to run waits a step aside meanwhile, and watches (so for every game in a heist). And whoever stops in the next one's way steps beside it.
+- **Who opens a door** is chosen in one place (`openerOf` in `src/heist/links.ts`), of all who could: Dog so, Mouse by her own door in it, or somebody who goes through one from its barred side anyway. Whoever has had least to do in that heist does it. Where the heist has a crossing that Dog comes to first, she has sacks to shift there for another ([PUSH.md](PUSH.md)), and breaks a way open only where nobody else can open one. Of heists 1 to 20 Dog does in 7 and Mouse in 8.
 - It is in the plan's `doors`, as anything else that is kept shut, with the lock `ram`; but it stands there, and is solid, by itself.
+
+## Two fresh players of the two scenes
+
+One on a phone held upright, two castles each, given only pictures (`test/browser/heistPlaytest.ts`). Both got through every time, and both knew at the table, from *"Dog breaks through a wall, so that Mouse can come through"*, that the one scene was for the other. The best of it for both was to stand as Mouse before the hole that they had made as Dog. What went wrong, and what was done:
+
+| What they found | Now |
+|---|---|
+| The words lay over the spots that they were about | They are at the foot of the picture |
+| *Wind up* did nothing while she saw stars: "pressing a dead button" | It says *Dizzy* (*Ouch* when her paws have slipped), and is faint |
+| "It gives! Two more": two spots, both thought | *Two more blows* |
+| "Only as many as it has" | *Only as many spots as it has* |
+| Mouse, who waited there, stood inside Dog | She waits beside her and watches |
+| "Dog has been here" stood where a direction should be | The direction follows it |
+| A hole for Bat three floors on, never come to: "a broken promise" | They come to it within 40 m |
+| Nothing said on the way whom she does it for | It does |
 
 ## Not yet
 
+- **Nobody before her** may have gone through that doorway, or they would find it shut (`isUsedBefore` in `src/heist/games.ts`): the room that each sets out from counts as well. It did not until a stranger’s Mouse was stopped by a wall in Owlscar 8 that Dog was to break a round later.
 - Guards walk their rounds as if it were open, as they do for all that stands for a game; only a wall that was none of the castle’s doorways they never go through.
 - In *Only walk* no doorway is shut for it: it would shut a way.

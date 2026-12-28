@@ -156,9 +156,14 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   machine comes before its crossing: one that would lose it is planned without crossings (`planFor`, `createCastle.ts`). Goosemere asks for none: its
   crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
   fountain stopped*), and none of its seeds 1 to 20 has the push.
-  On the page's own plan, with its links (#350): in 24 seeds of Bearbridge Dog's push is in 5 castles, 2 of them on the
-  crossing; in 20 of Owlscar, in 13, 9 on the crossing. (Before crossings, a table of
+  Where they meet is near Dog's way, and anywhere in their crossing, which may be wider: Dog may end at one end of it and
+  the other go through the far one. On the page's own plan, with its links (#350), before Goosemere's pipes: in 24 seeds of
+  Bearbridge Dog's push is in 8, 5 of them on the crossing; in 20 of Owlscar, in 12, 8 on the crossing. (Before crossings, a table of
   seeds found by script had doorways made arches for it; it went once crossings were on.)
+- **It is a link** (`src/heist/dogsPlace.ts`, #273): *"Dog shifts the sacks, so that Mouse can come through."* It is said at the
+  table after her scene, is the goal of it (but where she has come for the crown, or for a friend), and is drawn on the plan. And
+  Mouse, come to the board: *"Dog has been here."*, with the way after it, as where the ram has been ([RAM.md](RAM.md)). It is put
+  on where the board is laid. Never on a scene of hers that has a game already, such as the ram.
 - **In the heist** (`src/heist/dogsPlace.ts`): Dog's beat gets the push as its minigame (`game.work`), and the beat it is
   for needs `way clear` (and `grille up`), slower by the way round. The things stand in the castle from the heist's start,
   solid and drawn, with the grille down, as Dog's other games stand (`src/minigames/standing.ts`): Dog's beat lays the

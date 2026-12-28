@@ -2,13 +2,14 @@
 //   node test/browser/narrator.ts [folder for pictures]
 // His recordings are fetched only once the castle can be walked in; nothing is said before a tap; the first line is said
 // after one, over music that goes down; a wrong turn cuts in; a press on the words has them said again; and the cog's two
-// switches turn off the voice and the words, and are kept. CI does not run it; it needs a global Playwright, as `iphone.ts`.
+// switches turn off the voice and the words, and are kept. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`.
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { endBeat } from '../helpers/endBeat.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const pictures = process.argv[2];
@@ -91,7 +92,9 @@ try {
   const briefing: string[] = [];
   while (await page.isVisible('.tavern-line')) {
     const line = (await page.textContent('.tavern-line'))!;
-    await until(`checks.narrator.voice.last === ${JSON.stringify(line)}`, 20_000);
+    // A new line comes before its recording (`npm run test:recorded`): it is shown, and not said.
+    if (await checks(`checks.narrator.voice.has(${JSON.stringify(line)})`)) await until(`checks.narrator.voice.last === ${JSON.stringify(line)}`, 20_000);
+    else console.log(`    still to be recorded: ${line}`);
     briefing.push(line);
     await page.waitForTimeout(400);
     await page.touchscreen.tap(500, 120);
@@ -120,8 +123,7 @@ try {
   await page.touchscreen.tap(422, 200);
   await until('checks.narrator.voice.last');
   for (const beat of [0, 1]) {
-    const { x, y, z } = await checks<{ x: number; y: number; z: number }>(`checks.heist.endOf(${beat})`);
-    await page.evaluate(([x, y, z]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, 0), [x, y, z]);
+    await endBeat(page, beat);
     await until(`checks.heist.clock.beat > ${beat}`, 90_000);
     // The plan is told; an offer is held there until it is answered; and then the way of whoever is next.
     await until('checks.scenes.isAsking || (!checks.heist.isChanging && checks.heist.toSay)', 180_000);

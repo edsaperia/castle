@@ -24,7 +24,11 @@ export const LOOT: Partial<Record<ThingKind, Loot>> = {
   Astrolabe: { name: 'astrolabe', worth: 60, weight: 1.5 },
   'Scent bottle': { name: 'scent bottle', worth: 45, weight: 0.3 },
   'Jewel casket': { name: 'jewel casket', worth: 80, weight: 4 },
+  // Instead of the casket in some heists: nearly its worth, and it goes on a wrist.
+  'Jewelled bracelet': { name: 'jewelled bracelet', worth: 70, weight: 0.2 },
   Crown: { name: 'crown', worth: 200, weight: 2 },
+  // A set's pieces, each worth a little, all of them more (sets.ts).
+  'Gold candlestick': { name: 'gold candlestick', worth: 15, weight: 2 },
 };
 
 /** A bare place on top of a piece: how far to its left as it faces out, how far out from its back, or along it from its middle, and how high. */

@@ -97,9 +97,9 @@ It was made by an agent that cannot hear. Nothing here says that it *sounds* goo
 - `test/musicGame.test.ts`: the fox's and the mouse's tunes never sound a semitone apart from each other or from the bass, at any level; each level is busier than the one before; changes come at the bar and the collapse comes once; every level is about as loud as the rest.
 - `test/heistMusic.test.ts`: every scene for each of the crew is in the mode, in reach and as loud as it should be; what follows what; the cues are never a semitone from the bass; and what the heist's clock makes the band do.
 - `test/opening.test.ts`: the flight's last hit is on time for any length and nothing comes after it; the corner is small and dull; the fire crackles, the voices murmur, and both go round without a seam.
-- `node test/browser/opening.ts` plays the opening through on the built `tavern.html`. CI does not run it.
+- `node test/browser/opening.ts` plays the opening through on the built `tavern.html`.
 - `node test/music/castle.ts <folder>` makes files of the opening, a whole heist, the crew's tunes and the cues.
-- `node test/browser/heistMusic.ts [folder for pictures, or -] [short]` plays a heist through in the real castle and measures what is heard. CI does not run it.
+- `node test/browser/heistMusic.ts [folder for pictures, or -] [short]` plays a heist through in the real castle and measures what is heard.
 - `node test/music/heist.ts <folder> <theme> [seed]` makes files of the characters and of the way through the levels.
 - `node test/music/render.ts <folder> [seed] [theme or all] [parts]` makes the WAV files and prints the loudness of each section and part.
 - `node test/music/instruments.ts` prints each instrument's loudness, overtones and decay.

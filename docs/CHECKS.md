@@ -1,0 +1,39 @@
+# The checks on GitHub
+
+`.github/workflows/checks.yml` runs on every pull request into `main`: the tests in parts, the build, and the browser checks.
+Its last job, `checks`, needs all of them.
+
+## The browser checks
+
+Each is a script of `test/browser/` that plays the built page as somebody would, in a real Chromium with no graphics card.
+They run side by side on sixteen machines, one after another on each, within twenty minutes of a push (#386).
+
+**A new one is a line** in `tools/browserChecks/list.ts`: how it is run, and how many minutes it takes on GitHub. They are
+shared out over the machines by those minutes, the longest first, so a line with the wrong minutes only makes a machine late.
+
+**One that fails is run once more** by itself, after the others on its machine. If it passes then, the run passes and its
+summary names it, as does a warning on the run: that is a thing to mend and not to forget. If it fails again, so does the run.
+
+**What is kept of a failure:** its words, and of every page that was open a picture, its console, and where its heist was, in
+the run's `browser-checks-<part>` for seven days. The words are in the machine's log too.
+
+    npm run browser                                     all of them, one after another: about two and a half hours
+    npm run browser -- --only=tried                     those whose line has that in it
+    npm run browser -- --part=2/16                      as GitHub's second machine does
+    BROWSER=<file> npm run browser -- --only=clatter    in another browser
+    SHARP=1 npm run browser -- --only=heist             drawn as sharply as on a phone
+
+- `tools/browserChecks/before.ts` goes before each check: it has the castle drawn at 0.4 of its sharpness, which is three times
+  as fast with no graphics card and changes only how coarse the pictures are, and it keeps what a failure leaves. The checks
+  know nothing of it, and run without it as `node test/browser/<name>.ts`.
+- A check is stopped after four times its minutes, and after six at least.
+- The browser is the whole Chrome, of the version in `.github/workflows/browser.yml`, which is the one that the builders'
+  machines have. With the smaller headless ones, `clatter` and `minigames` failed on GitHub and nowhere else. When the
+  builders' version changes, so should this.
+
+**What makes one hold on another machine:**
+
+- It waits for what it looks at, and not for a time: a picture can come four times as slowly there, or faster.
+- It asks the page or the plan for what it needs, a door, a guard, a scene, and not for the third door of a castle by name,
+  for a castle changes whenever a piece rule does. `?heist&try=<name>` looks on through the next seeds for a castle that has it.
+- Said by a scene that may be cut short, a line is kept as it is said (`heist-says`), and looked for afterwards.

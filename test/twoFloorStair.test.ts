@@ -9,6 +9,8 @@ import type { FloorPlan } from '../src/floorplan/floorPlan';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { placePlayer, STAND_STILL } from '../src/player/movement';
+import { createFollowCamera } from '../src/player/followCamera';
+import { exitsOf } from '../src/heist/guide';
 import { createWalk } from '../src/player/walk';
 import { windingOf } from '../src/player/winding';
 
@@ -21,6 +23,30 @@ describe.each([['houndsmoor', 5], ['goosemere', 7], ['bearbridge', 2]] as const)
   beforeAll(() => { ({ plan } = planFor(settle(castleNamed(id)!.recipe, seed), seed, true)); });
   beforeAll(() => { dressed = dressCastle(plan); });
   beforeAll(() => { level = withPieces(createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(dressed)]), piecesOf(dressed)); });
+
+  // Strangers saw a bare wall there, with neither the animal nor the steps: for a third of these three seconds.
+  it('has the animal in the picture for nearly all of the way in at its doors', () => {
+    let [all, faint] = [0, 0];
+    for (const { at: [cx, cz], foot, head } of spiralsOf(dressed).filter((one) => one.head - one.foot > one.floor)) for (const [y, to] of [[foot, head], [head, foot]]) {
+      const room = dressed.storeys.plan.rooms.find(({ kind, cells }) => kind === 'stairTower' && cells.some((id) => { const [x, z] = dressed.storeys.cells.get(id)!.centre; return Math.hypot(x - cx, z + cz) < 1e-6; }))!;
+      const door = exitsOf(dressed.storeys, room.id, y / 2 + 1)[0];
+      const far = Math.hypot(door.x - cx, -door.y - cz);
+      const [ux, uz] = [(door.x - cx) / far, (-door.y - cz) / far];
+      for (const slant of [-0.25, 0, 0.25]) {
+        const walk = createWalk(level, placePlayer(cx + ux * 2, y + 0.02, cz + uz * 2, Math.atan2(ux, uz) + slant));
+        const camera = createFollowCamera(level);
+        for (let k = 0; k < 3 / TICK; k++) {
+          walk.look(windingOf(level, walk.player, FORWARD, TICK, { y: to, door: [cx + 40, cz] }), 0);
+          walk.advance(TICK, FORWARD);
+          const seen = camera.follow(walk.view(), TICK);
+          all++;
+          if (seen.isFirstPerson || (seen.body ?? 1) < 0.5) faint++;
+        }
+      }
+    }
+    expect(all).toBeGreaterThan(1000);
+    expect(faint / all).toBeLessThan(0.25);
+  });
 
   it.each([['up', 1], ['down', -1]] as const)('is gone %s from end to end by pushing forward', (_, way) => {
     const long = spiralsOf(dressed).filter(({ foot, head, floor }) => head - foot > floor);

@@ -1,7 +1,7 @@
 // A house's guards in a real castle, on `vite preview` of the build, for judging by eye and for errors on the page:
 //   node test/browser/houseGuards.ts <house> <folder for pictures> [time of day] [seed]
 // Pictures of one walking his round, seen from before him, from beside him and from 15 m, and of the castle's front with
-// its house's flags. CI does not run it; it needs a global Playwright, as `iphone.ts`. BUILT names a build to use again.
+// its house's flags. GitHub runs it (docs/CHECKS.md); it needs a global Playwright, as `iphone.ts`. BUILT names a build to use again.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';

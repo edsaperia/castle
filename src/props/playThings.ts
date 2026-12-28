@@ -177,6 +177,24 @@ export function thingShape(kind: Exclude<ThingKind, 'Crown'>): THREE.BufferGeome
         tinted(box(metres(0.206), metres(0.01), metres(0.136), 0, metres(0.076), 0), GILT),
         jewel(0, 0.07, 0.069, RUBY, 0.016), jewel(-0.04, 0.05, 0.066, EMERALD), jewel(0.04, 0.05, 0.066, SAPPHIRE),
       ]);
+    case 'Jewelled bracelet': {
+      // Standing on its edge, leaning a little, its great stone up in front.
+      const [ring, lean] = [0.046, 0.6];
+      const about = (one: THREE.BufferGeometry) => one.rotateX(-lean).translate(0, metres(0.03), 0);
+      const stones = Array.from({ length: 10 }, (_, k) => { const turn = (k / 10) * Math.PI * 2 + 0.31; return jewel(Math.sin(turn) * (ring + 0.005), Math.cos(turn) * (ring + 0.005) * 0.62, 0.003, [RUBY, SAPPHIRE, EMERALD][k % 3], 0.0085); });
+      return joined([
+        about(tinted(new THREE.TorusGeometry(metres(ring), metres(0.009), 6, 22).scale(1, 0.62, 1.7), GILT)),
+        ...stones.map(about),
+        about(jewel(0, ring * 0.62 + 0.006, 0.007, RUBY, 0.018)),
+      ]);
+    }
+    case 'Gold candlestick':
+      // Taller than an iron one, on a broad foot, with a knop half way up and rubies round it; a white candle.
+      return joined([
+        lathe([[0, 0], [0.07, 0], [0.066, 0.012], [0.03, 0.03], [0.016, 0.06], [0.014, 0.14], [0.03, 0.155], [0.032, 0.17], [0.016, 0.185], [0.013, 0.29], [0.04, 0.3], [0.036, 0.315], [0, 0.315]], GOLD),
+        ...jewels(0.031, 0.162, 4, RUBY),
+        tinted(post(metres(0.017), metres(0.05), 0, metres(0.31), 0), IVORY),
+      ]);
     case 'Chess pawn':
       return joined([
         lathe([[0, 0], [0.018, 0], [0.016, 0.008], [0.007, 0.018], [0.006, 0.032], [0, 0.032]], IVORY),

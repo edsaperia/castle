@@ -1,6 +1,6 @@
 // The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): in the plan, in the heist, and in play.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { castleSolids } from '../src/castle/createCastle';
+import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import type { FloorPlan, Opening } from '../src/floorplan/floorPlan';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
@@ -15,22 +15,41 @@ import { minigameNamed } from '../src/minigames/minigames';
 import type { LaidRam } from '../src/minigames/ram/onPage';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
+import { castleNamed } from '../src/campaign/castles';
+import type { RecipeRequest } from '../src/recipe/recipe';
+import { settle } from '../src/castle/wish';
+import { BEEN_HERE, breakWords } from '../src/heist/dogBreaks';
+import { beenHere } from '../src/heist/linksInPlay';
+import type { Player } from '../src/player/movement';
 import { firstCastle } from './helpers/firstCastle';
 
-let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, level: Level, plan: Plan, at: number, hers: number;
-beforeAll(() => {
-  made = firstCastle('goosemere', { ownWays: 1 }, (one) => {
-    if (!one.walledUp) return false;
-    dressed = dressCastle(one);
-    graph = buildNavGraph(dressed.storeys);
-    level = createMeshLevel(castleSolids(dressed));
-    while (!clearJoins(graph, level)(1000));
-    plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
-    at = graph.walled!;
-    hers = plan.beats.findIndex(({ game }) => (game?.laid as LaidRam | undefined)?.shut === 'stones' && game?.name === 'ram');
-    return hers >= 0;
+interface Heist { made: FloorPlan; dressed: DressedCastle; graph: NavGraph; level: Level; plan: Plan; hers: number }
+/** The heist of a castle of Goosemere, with where in it Dog breaks her wall, if she does. */
+function heistIn(seed: number, wish: RecipeRequest): Heist | undefined {
+  const made = planFor(settle({ ...castleNamed('goosemere')!.recipe, ownWays: 1, ...wish }, seed), seed, true).plan;
+  if (!made.walledUp) return undefined;
+  const dressed = dressCastle(made);
+  const graph = buildNavGraph(dressed.storeys);
+  const level = createMeshLevel(castleSolids(dressed));
+  while (!clearJoins(graph, level)(1000));
+  const plan = withScenes(planFromAnswer(dressed, graph, level)!.plan, dressed, level, nameRooms(dressed), graph);
+  const at = graph.walled!;
+  // Her ram at that very doorway: there may be another, where she is sent to open a way (dogBreaks.ts).
+  const hers = plan.beats.findIndex(({ game }) => { const place = game?.name === 'ram' ? (game.laid as LaidRam).place : undefined; return place !== undefined && Math.hypot(place.at.x - graph.x[at], place.at.z + graph.y[at]) < 0.01; });
+  return hers < 0 ? undefined : { made, dressed, graph, level, plan, hers };
+}
+/** The first heist that is so, of seeds 1 to 40: a hook to each castle, which has a hook's own time. */
+function firstHeist(is: (heist: Heist) => boolean, done: (heist: Heist) => void, wish: RecipeRequest = {}) {
+  let found: Heist | undefined;
+  for (let seed = 1; seed <= 40; seed++) beforeAll(() => {
+    if (found) return;
+    const heist = heistIn(seed, wish);
+    if (heist && is(heist)) done(found = heist);
   });
-}, 60_000);
+}
+
+let [made, dressed, graph, level, plan, at, hers] = [] as unknown as [FloorPlan, DressedCastle, NavGraph, Level, Plan, number, number];
+firstHeist(() => true, (heist) => { ({ made, dressed, graph, level, plan, hers } = heist); at = graph.walled!; });
 
 describe('the wall that Dog breaks', () => {
   it('is one doorway of the plan, between two rooms with no other from one to the other, and no passage any more', () => {
@@ -80,6 +99,27 @@ describe('a doorway that is walled up', () => {
   beforeAll(() => { own = firstCastle('goosemere', { ownWays: 1 }, (one) => one.walledUp !== undefined && leavesAt(one.walledUp, { ...one, walledUp: undefined }).length > 0); }, 60_000);
   it('has no door in it, where any other doorway there would', () => {
     expect(leavesAt(own.walledUp!, own)).toEqual([]);
+  });
+});
+
+describe('whoever comes through after her', () => {
+  const next = ({ plan: { beats }, graph: { walled }, hers: by }: Heist) => beats.findIndex(({ who, kind, route }, i) => i > by && who !== 'dachshund' && kind !== 'out' && route.path.includes(walled!));
+  let heist: Heist;
+  // Where walks are short each keeps by the last, and hardly anybody has to come by there.
+  firstHeist((one) => next(one) >= 0, (one) => { heist = one; }, { shortWalks: 0 });
+  it('is told on the plan that it is her doing, and there that she has been', () => {
+    const need = next(heist);
+    const { beats, doors = [] } = heist.plan;
+    const { who, route: { path } } = beats[need];
+    expect(beats[heist.hers].links).toContainEqual(expect.objectContaining({ kind: 'door', for: who, beat: need, words: breakWords(who, 'stones') }));
+    const door = doors.find(({ lock, by }) => lock === 'ram' && by === heist.hers)!;
+    expect(door.for).toBe(need);
+    // Before it, in the room that they come from.
+    const before = path[path.indexOf(heist.graph.walled!) - 1];
+    expect(door.other).toBe(heist.graph.room[before]);
+    const [x, y, z] = door.at;
+    expect(beenHere({ plan: heist.plan, clock: { beat: need } } as unknown as Parameters<typeof beenHere>[0], { x: x + 0.1, y: z, z: -y } as Player, door.other)).toBe(BEEN_HERE);
+    expect(checkPlan(heist.plan, heist.dressed, heist.graph, heist.level)).toEqual([]);
   });
 });
 
