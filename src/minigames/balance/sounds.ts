@@ -28,7 +28,7 @@ export function createBalanceEars(run: BalanceRun): (animal: string) => HeardAt[
         add('leaves', 1.4, 0.5);
         add('leaves', 1.2, 0.42, { after: 0.25 });
       } else if (kind === 'down') add('paws catch', 0.7 * loud, pitch);
-      else if (kind === 'whisker') add('clean spring', 1, 1.2);
+      else if (kind === 'whisker' || kind === 'stood it') add('clean spring', 1, 1.2);
       else if (kind === 'slipped') {
         add('paws scrabble', 1.1 * loud, pitch);
         add('gasps', 1, pitch);

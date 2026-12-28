@@ -2,7 +2,7 @@
 // from one window to another. Each is a line in the drawing's coordinates, as a passage of the kind `balanced` is to be
 // (docs/WAYS.md). The stone is asked for all of it.
 import { isRoom, type Storeys } from '../../castle/storeys';
-import type { CastleWindow } from '../../castle/dressCastle';
+import type { CastleWindow, DressedCastle } from '../../castle/dressCastle';
 import type { Lamp } from '../../castle/lamps';
 import { fits } from '../../play/body';
 import { castIn } from '../../play/bolts';
@@ -11,6 +11,7 @@ import type { Level } from '../../player/level';
 import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
+import { hungIn, type Hung } from '../drop/seat';
 import { LEDGE } from './measures';
 
 export interface Stretch {
@@ -34,6 +35,10 @@ const HEAD = metres(1.75);
 const HALF = metres(0.42);
 
 const CHANDELIER = metres(1.5);
+/** Banners that hang so near to a way, at its height, are before the picture or in Fox's face. */
+const BANNER = metres(0.8);
+const isByBanner = (hung: readonly Hung[], from: Vec, to: Vec): boolean => hung.some(({ x, y, z, half: [hx, hz], high }) => y > from.y && y - high < from.y + metres(2)
+  && [-1, 0, 1].some((k) => offLine(x + hx * k, z + hz * k, from, to) < BANNER));
 function offLine(x: number, z: number, from: Vec, to: Vec): number {
   const [dx, dz] = [to.x - from.x, to.z - from.z];
   const k = Math.min(1, Math.max(0, ((x - from.x) * dx + (z - from.z) * dz) / (dx * dx + dz * dz)));
@@ -51,7 +56,7 @@ function isBare(level: Level, from: Vec, to: Vec, half: number): boolean {
   return true;
 }
 
-export function* beamsIn(storeys: Storeys, level: Level, lamps: readonly Lamp[], inRoom?: string): Generator<void, Stretch[]> {
+export function* beamsIn(storeys: Storeys, level: Level, lamps: readonly Lamp[], hung: readonly Hung[], inRoom?: string): Generator<void, Stretch[]> {
   const cast = castIn(level);
   const beams: Stretch[] = [];
   for (const room of storeys.plan.rooms) {
@@ -74,7 +79,7 @@ export function* beamsIn(storeys: Storeys, level: Level, lamps: readonly Lamp[],
         const to = { x: at.x + way.x * there.distance, y: at.y, z: at.z + way.z * there.distance };
         if (!isBare(level, from, to, HALF)) continue;
         // Clear of the chandeliers, that hang before the picture otherwise.
-        if (lamps.some(({ kind, at: [lx, ly] }) => kind === 'Chandelier' && offLine(lx, -ly, from, to) < CHANDELIER)) continue;
+        if (lamps.some(({ kind, at: [lx, ly] }) => kind === 'Chandelier' && offLine(lx, -ly, from, to) < CHANDELIER) || isByBanner(hung, from, to)) continue;
         const [ex, ez] = [to.x - way.x * metres(1), to.z - way.z * metres(1)];
         const under = level.surfaceBelow(ex, ez, at.y, floor - metres(1.2));
         if (under === undefined || !fits(level, { x: ex, y: under, z: ez })) continue;
@@ -88,7 +93,7 @@ export function* beamsIn(storeys: Storeys, level: Level, lamps: readonly Lamp[],
 }
 
 /** Along a wall outside, from the foot of one window to the foot of another on the same floor. */
-export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly CastleWindow[], inRoom?: string): Generator<void, Stretch[]> {
+export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly CastleWindow[], hung: readonly Hung[], inRoom?: string): Generator<void, Stretch[]> {
   const cast = castIn(level);
   const placed = windows.filter(({ floor, storeys: tall }) => floor >= 2 && tall === 1).map((window) => {
     const cell = storeys.cells.get(window.cell)!;
@@ -116,7 +121,7 @@ export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly Cast
       if (!face || face.nx * one.out.x + face.nz * one.out.z < 0.98) continue;
       const off = 1.5 - face.distance + LEDGE.off;
       const [from, to] = [one, other].map(({ middle }): Vec => ({ x: middle.x + one.out.x * off, y: one.foot, z: middle.z + one.out.z * off }));
-      if (!isBare(level, from, to, LEDGE.clear)) continue;
+      if (!isBare(level, from, to, LEDGE.clear) || isByBanner(hung, from, to)) continue;
       // Open air before it, for the picture and the drop.
       const half = { x: (from.x + to.x) / 2, y: over, z: (from.z + to.z) / 2 };
       if ([from, half, to].some((at) => cast({ ...at, y: over }, { x: one.out.x, y: 0, z: one.out.z }, metres(3.2)))) continue;
@@ -134,12 +139,16 @@ export function* ledgesOn(storeys: Storeys, level: Level, windows: readonly Cast
   return ledges;
 }
 
+/** Every banner in the castle and outside it, as the drop has those of one room. */
+export const hungCloths = ({ hung }: DressedCastle['cloths']): Hung[] => [...new Set(hung.map(({ room }) => room))].flatMap((room) => hungIn({ cloths: { hung } } as Pick<DressedCastle, 'cloths'>, room));
+
 /** A ledge and then a beam, as near to each other as may be; or whichever of the two there is. */
-export function* findCourse({ storeys, windows, lamps }: { storeys: Storeys; windows: readonly CastleWindow[]; lamps: readonly Lamp[] }, level: Level, round: Round, seed: number, inRoom?: string): Generator<void, Course | undefined> {
+export function* findCourse({ storeys, windows, lamps, cloths }: Pick<DressedCastle, 'storeys' | 'windows' | 'lamps' | 'cloths'>, level: Level, round: Round, seed: number, inRoom?: string): Generator<void, Course | undefined> {
   if (!level.cast) return undefined;
   const rng = createRng((seed * 5009 + round * 271) ^ 0x33e1);
-  const beams = yield* beamsIn(storeys, level, lamps, inRoom);
-  const ledges = yield* ledgesOn(storeys, level, windows, inRoom);
+  const hung = hungCloths(cloths);
+  const beams = yield* beamsIn(storeys, level, lamps, hung, inRoom);
+  const ledges = yield* ledgesOn(storeys, level, windows, hung, inRoom);
   const pairs = beams.flatMap((beam) => ledges.map((ledge) => ({ beam, ledge, worth: rng() * 3 - length(sub(beam.from, ledge.to)) * 0.35 + Math.min(8, ledge.drop) * 0.3 }))).sort((a, b) => b.worth - a.worth);
   const [best] = pairs;
   const only = best ? [best.ledge, best.beam] : [...beams, ...ledges].slice(0, 1);

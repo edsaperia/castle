@@ -18,14 +18,17 @@ interface Skill {
   sure: number;
   up: number;
   hurries: number;
+  /** Whether it stays up, and leans into the wind. */
+  stands?: boolean;
 }
 const SKILLS = {
-  master: { late: 0, against: 4, eases: 1.6, shakes: 0, down: 0.15, sure: 0, up: 0.02, hurries: 1 },
+  master: { late: 0, against: 4, eases: 1.6, shakes: 0, down: 0.15, sure: 0, up: 0.02, hurries: 0.5 },
+  bold: { late: 0.05, against: 4, eases: 1.6, shakes: 0, down: 0, sure: 0, up: 0.02, hurries: 0.3, stands: true },
   practised: { late: 0.12, against: 3, eases: 0.9, shakes: 0.15, down: 0.45, sure: 0.12, up: 0.15, hurries: 0.4 },
   careful: { late: 0.2, against: 2.2, eases: 0.5, shakes: 0.3, down: 0.75, sure: 0.2, up: 0.4, hurries: 0 },
   poor: { late: 0.3, against: 1.8, eases: 0.2, shakes: 0.5, down: 0.45, sure: 0.4, up: 0.5, hurries: 0 },
 } satisfies Record<string, Skill>;
-export const BALANCERS = ['master', 'practised', 'careful', 'poor'] as const;
+export const BALANCERS = ['master', 'bold', 'practised', 'careful', 'poor'] as const;
 
 export function balancer(name: keyof typeof SKILLS, seed: number): Balancer {
   const skill: Skill = SKILLS[name];
@@ -41,12 +44,12 @@ export function balancer(name: keyof typeof SKILLS, seed: number): Balancer {
     const grows = (lean - last) / TICK;
     last = lean;
     shake = skill.shakes * (0.6 * Math.sin(t * 3.1) + 0.4 * Math.sin(t * 7.3 + 1));
-    const isDown = until < down || blows > 0;
+    const isDown = !skill.stands && (until < down || blows > 0);
     if (isDown || run.hangs !== undefined) {
       if (blows > 0) down = Math.max(0.02, skill.down + (rng() * 2 - 1) * skill.sure);
       wait = skill.up;
     } else wait -= TICK;
-    const right = Math.max(-1, Math.min(1, -(lean * skill.against + grows * skill.eases * 0.3) + shake));
+    const right = Math.max(-1, Math.min(1, -((lean + (skill.stands ? run.gust.way * (blows > 0 ? 0.25 : until < 0.35 ? 0.35 : 0) : 0)) * skill.against + grows * skill.eases * 0.3) + shake));
     return { right, up: skill.hurries, press: false, isHeld: !isDown && wait <= 0 && run.hangs === undefined };
   };
 }

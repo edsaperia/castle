@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { lightByCarried } from '../../castle/carriedLight';
 import { createRng } from '../../rng';
+import { lanternFrame, lanternGlass } from '../../props/shotTargets';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
 import type { BalanceRun } from './balance';
@@ -27,7 +28,7 @@ export function createBalanceView({ group, carried }: MinigameStage, course: Cou
   const lit = (color: number, emissive: number) => keep(lightByCarried(new THREE.MeshLambertMaterial({ color, emissive, flatShading: true }), carried));
   const [oak, stone, iron] = [lit(0x8a5a30, 0x24160a), lit(0xd9d2c4, 0x2c2a26), lit(0x3a3a40, 0x101013)];
   const dark = keep(new THREE.MeshBasicMaterial({ color: 0x0b0a0c }));
-  const glow = keep(new THREE.MeshBasicMaterial({ color: 0xffc94d, transparent: true, opacity: 0.75, depthWrite: false, fog: false }));
+  const glow = keep(new THREE.MeshBasicMaterial({ color: 0xffd98a, fog: false }));
   for (const { kind, from, to, out } of course.stretches) {
     const long = Math.hypot(to.x - from.x, to.z - from.z);
     const piece = add(new THREE.Group());
@@ -51,8 +52,11 @@ export function createBalanceView({ group, carried }: MinigameStage, course: Cou
       const corbel = keep(new THREE.BoxGeometry(LEDGE.deep * 0.7, metres(0.2), metres(0.16)).translate(side * (LEDGE.deep * 0.35 - LEDGE.off), -LEDGE.thick - metres(0.1), 0));
       for (let z = -long / 2; z <= long / 2 + 0.01; z += long / Math.round(long / metres(1.2))) add(new THREE.Mesh(corbel, stone), piece).position.z = z;
     }
-    const end = add(new THREE.Mesh(keep(new THREE.PlaneGeometry(metres(0.3), metres(0.12)).rotateX(-Math.PI / 2)), glow), piece);
-    end.position.set(0, metres(0.012), long / 2 - metres(0.35));
+    // Where it goes to, to be seen from its beginning: a small lantern standing at its end.
+    const end = add(new THREE.Group(), piece);
+    end.position.set(0, metres(0.17), long / 2 - metres(0.12));
+    add(new THREE.Mesh(keep(lanternFrame(metres(0.1))), iron), end);
+    add(new THREE.Mesh(keep(lanternGlass(metres(0.1))), glow), end);
   }
 
   const [calm, red] = [new THREE.Color(0x6a4a1c), new THREE.Color(0xe0401a)];

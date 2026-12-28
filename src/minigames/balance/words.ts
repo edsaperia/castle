@@ -9,14 +9,16 @@ const SAID_FOR = 1.5;
 export function saysNow(run: BalanceRun): string | undefined {
   const { happenings, time, gust } = run;
   if (run.isAcross) return 'Across.';
-  if (run.hangs !== undefined) return 'By the paws. Up again.';
+  if (run.hangs !== undefined) return 'Slipped, and caught it by the paws.';
   const lately = (kind: string) => happenings.some((one) => one.kind === kind && time - one.at < SAID_FOR);
+  if (lately('stood it')) return 'On your feet, all through it! A second back.';
   if (lately('whisker')) return 'By a whisker! A second back.';
   const gusts = happenings.filter(({ kind }) => kind === 'gust').length;
-  if (gust.nears > 0 && gusts < 3) return run.isUp ? 'A gust is coming. Let go, to hold on!' : 'Hold on until it is by.';
+  if (gust.nears > 0 && gusts < 3) return run.isUp ? 'A gust! Let go, to crouch.' : 'Stay down until it is by.';
   if (!happenings.some(({ kind }) => kind === 'up')) return 'Hold, to go.';
   if (run.isUp && Math.abs(run.lean) > 0.3 && (run.slips > 0 || gusts < 2)) return run.lean > 0 ? 'Lean left.' : 'Lean right.';
   if (gusts === 0) return 'Left and right, to keep upright.';
+  if (gusts === 3 && gust.nears > 0 && run.isUp) return 'Or lean into it, and stay up.';
   return undefined;
 }
 

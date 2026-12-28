@@ -4,7 +4,7 @@ import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
 import { parOf, startBalance, type BalanceRun } from '../src/minigames/balance/balance';
 import { BALANCE, GUST, SLIP } from '../src/minigames/balance/measures';
-import { beamsIn, findCourse, ledgesOn, type Course, type Stretch } from '../src/minigames/balance/place';
+import { beamsIn, findCourse, hungCloths, ledgesOn, type Course, type Stretch } from '../src/minigames/balance/place';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -39,7 +39,8 @@ describe('balancing', () => {
     const up = startBalance(plainCourse(1, 1));
     until(up, () => up.until < 0.05);
     until(up, () => up.gust.blows > 0);
-    until(up, () => up.gust.blows === 0 || up.slips > 0, GO);
+    const from = up.time;
+    until(up, () => up.time > from + GUST.blows + 0.5 || up.slips > 0, GO);
     expect(up.slips).toBe(1);
   });
 
@@ -62,6 +63,35 @@ describe('balancing', () => {
     // The wall is on the left of this one: `out` is to the right of its way.
     expect(least).toBeGreaterThanOrEqual(-0.45);
     expect(run.slips).toBe(0);
+  });
+
+  it('gives as much for staying up all through a gust, leaning into it', () => {
+    const run = balanceOut(plainCourse(2, 2), balancer('bold', 2));
+    expect(run.slips).toBe(0);
+    expect(kinds(run)).toContain('stood it');
+    expect(run.whiskers).toBe(kinds(run).filter((kind) => kind === 'stood it').length);
+  });
+
+  it('keeps most of its lean when it gets down, so that letting go is no cure for one', () => {
+    const run = startBalance(plainCourse(1, 1));
+    until(run, () => Math.abs(run.lean) > 0.5, { ...GO, right: 1 });
+    const before = Math.abs(run.lean);
+    const from = run.time;
+    until(run, () => run.time > from + 0.3);
+    expect(Math.abs(run.lean)).toBeGreaterThan(before * 0.7);
+  });
+
+  it('heeds nothing, and has no gust, as it goes over from one stretch to the next', () => {
+    const course = plainCourse(3, 2);
+    const run = startBalance(course);
+    const player = balancer('master', 2);
+    for (let i = 0; i < 6000 && run.on === 0; i++) run.tick(TICK, player(run));
+    expect(run.on).toBe(1);
+    const [from, begun] = [run.time, run.far];
+    until(run, () => run.time > from + 0.8, { ...GO, right: 1 });
+    expect([run.far, run.lean]).toEqual([begun, 0]);
+    until(run, () => run.gust.blows > 0 || run.time > from + 9);
+    expect(run.time - from).toBeGreaterThan(2.5);
   });
 
   it('is seen coming in good time, and ends by itself when nothing is done', () => {
@@ -96,8 +126,9 @@ describe('ways to balance on in a castle', () => {
   };
   it('are beams from wall to wall over tall halls, and ledges outside under windows, high up and clear all along', () => {
     const { storeys, windows, lamps } = dressed;
-    const beams = all(beamsIn(storeys, level, lamps));
-    const ledges = all(ledgesOn(storeys, level, windows));
+    const hung = hungCloths(dressed.cloths);
+    const beams = all(beamsIn(storeys, level, lamps, hung));
+    const ledges = all(ledgesOn(storeys, level, windows, hung));
     expect(beams.length + ledges.length).toBeGreaterThan(0);
     for (const beam of beams) {
       expect(beam.drop).toBeGreaterThan(metres(3.3));
