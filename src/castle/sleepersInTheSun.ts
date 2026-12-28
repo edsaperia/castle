@@ -13,7 +13,9 @@ import { betweenCurtains, paneOf, slantIn } from './shafts';
 export const SUN_LINE = metres(0.12);
 
 /** How bright the line of sun is drawn: the air in it, and what it falls on. */
-const LIT = { air: 0.075, stripe: 0.8 } as const;
+const LIT = { air: 0.085, stripe: 0.8 } as const;
+/** How much of the lit air's height each of its edges fades over. */
+const SOFT = 0.3;
 
 /** `direction`: towards the sun. It slants through the wall to the line at the inner face, so the line out here is as far aside. */
 export function curtainsInTheSun({ windows, storeys }: Pick<DressedCastle, 'windows' | 'storeys'>, direction: DirectLight['direction']): THREE.BufferGeometry[] {
@@ -64,16 +66,24 @@ export function lineOfSun({ x, z, dx, dz, falls, low, high, reach }: SunLine, fl
     return one;
   };
   type Spot = readonly [along: number, y: number, aside: number];
-  const face = (corners: readonly Spot[], share: number) => {
+  const face = (corners: readonly Spot[], share: number, isSoft = false) => {
     for (let k = 2; k < corners.length; k++) for (const [along, y, aside] of [corners[0], corners[k - 1], corners[k]]) {
       places.push(x + dx * along - dz * aside, y, z + dz * along + dx * aside);
-      const shade = share * (1 - 0.45 * (along / reach));
+      // Fading to nothing at its upper and its lower edge, not to be a pane of glass.
+      const up = (y + falls * along - low) / (high - low);
+      const shade = share * (1 - 0.45 * (along / reach)) * (isSoft ? Math.min(1, Math.max(0, up) / SOFT, Math.max(0, 1 - up) / SOFT) : 1);
       shades.push(shade, shade * 0.93, shade * 0.77);
     }
   };
   const [first, last] = [low, high].map((from) => Math.min(reach, (from - floor) / falls));
   const [half, over] = [SUN_LINE / 2, floor + 0.025];
-  face([[0, low, 0], [first, low - falls * first, 0], ...(first < reach && last >= reach ? [[reach, floor, 0] as const] : []), [last, high - falls * last, 0], [0, high, 0]], LIT.air);
+  // In layers, each down as far as the floor or the wall.
+  const layers = [0, SOFT, 1 - SOFT, 1].map((share) => low + (high - low) * share);
+  for (let k = 1; k < layers.length; k++) {
+    const [under, top] = [layers[k - 1], layers[k]];
+    const [from, to] = [under, top].map((height) => Math.min(reach, (height - floor) / falls));
+    face([[0, under, 0], [from, under - falls * from, 0], ...(from < reach && to >= reach ? [[reach, floor, 0] as const] : []), [to, top - falls * to, 0], [0, top, 0]], LIT.air, true);
+  }
   const air = made();
   if (last > first) face([[first, over, -half], [last, over, -half], [last, over, half], [first, over, half]], LIT.stripe);
   const [foot, head] = [Math.max(floor, low - falls * reach), high - falls * reach];

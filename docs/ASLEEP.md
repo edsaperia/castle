@@ -64,5 +64,6 @@ Four strangers in Belfry Crag by day (2026-12-28), each as Bat on the way to the
 - **"I did not know what I had done wrong":** he stirred for the light on him, and was said only to stir. Now the light is named.
 - **"Waking him doesn't matter":** the furniture hid them from him from three quarters of the floor in most of these rooms. Now he sees whoever stands there.
 - **"He's awake!" with nobody in sight:** a sleeper heard them through a wall. Now none does.
+- **The light looked like "a pane of glass or a sail"** to one. Its edges are soft now.
 - **"The night has arrived"** was said in broad day.
-- **Not done:** a lever by the vanity that does nothing for them there; the curtains cannot be drawn by hand; the light is seen as "a pane of glass" by one.
+- **Not done:** a lever by the vanity that does nothing for them there; the curtains cannot be drawn by hand.
