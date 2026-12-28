@@ -35,8 +35,8 @@ describe('a rope left in the castle', () => {
 
   it('is got on where one stands at an end of it, the nearest first, and only where it hangs', () => {
     const ropes = createRopes();
-    ropes.leave(hung);
     const near = ropes.leave({ ...hung, stands: { ...hung.stands, foot: at(0.4, 0, -1.3) } });
+    ropes.leave(hung);
     ropes.leave({ ends: [end(0, 1, 0), end(0.5, 1, -1.3)], stands: { ...hung.stands, foot: at(0.5, 0, -1.3) } });
     expect(ropeAt(ropes, at(0.5, 0, -1.3), 'foot', 0.55, 0.2)).toBe(near);
     expect(ropeAt(ropes, at(0.5, 3, -1.3), 'foot', 0.55, 0.2)).toBeUndefined();
