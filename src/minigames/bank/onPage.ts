@@ -4,6 +4,7 @@ import type { OpenCastle } from '../../castle/createCastle';
 import type { Minigame, Playing } from '../minigame';
 import { startBank, type BankRun } from './bank';
 import { bankIn, type Bank } from './place';
+import { createBankEars } from './sounds';
 import { createBankView, type BankView } from './view';
 import { resultWords, saysNow, taskOf } from './words';
 
@@ -36,6 +37,7 @@ function play({ level }: OpenCastle, bank: Bank): Playing & { run: BankRun } {
     get verdict() { return run.result && resultWords(run.result, run.cutAt.filter((at) => at === undefined).length); },
     ends: { ...feet, yaw: bank.yaw },
     others: [],
+    heard: createBankEars(run),
     draw(stage, seconds) { (view ??= createBankView(stage, run)).draw(run, seconds); },
     dispose() {
       view?.dispose();

@@ -88,7 +88,7 @@ A moat is cut by how far each place is from the castle's stone (`moatDepth`). On
 ## Known limits
 
 - The gatehouse's rooms are solid: its slits lead nowhere, and nobody can go up its towers.
-- The drawbridge does not move, and the barbican's battlements can't be reached.
+- The drawbridge moves only in a castle with the treadwheel ([MACHINES.md](MACHINES.md)). The barbican's battlements can't be reached.
 - The land has a point every 1.25, so the edge of the water is not quite straight.
 - On a river's site the moat has nothing to do with the river: the castle does not know rivers yet ([FLOORPLAN.md](FLOORPLAN.md)).
 - The blueprint doesn't show entrances.

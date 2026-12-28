@@ -180,16 +180,17 @@ try {
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);
   assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
-  assert.match((await page.textContent('.tavern-outcome h2'))!, /^Belfry Crag is not won\. /);
+  assert.equal(await page.textContent('.tavern-outcome h2'), 'So. Instead…');
+  assert.equal(await page.locator('.tavern-stars').count(), 0, 'no stars are shown for a plan that was never tried');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
   assert.equal(await seated(), 'A fox and a mouse', 'and does not when the castle was not won');
-  await page.tap('.tavern-outcome button:has-text("Try again: another castle")');
+  await page.tap('.tavern-outcome button:has-text("What did we do instead?")');
   await until('table');
   await page.waitForFunction((seed: number) => { const seedNow = (window as any).castleChecks.castle()?.plan.seed; return seedNow !== undefined && seedNow !== seed; }, secondSeed, limit);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.castle().plan.footprint.radius), 16);
-  step('blown, Belfry Crag is not won, and *Try again* is another castle of the same kind');
+  step('blown, that was only a plan nobody tried, no star is kept for it, and what they did instead is another castle of the same kind');
 
   await page.tap('.tavern-words.by-plan');
   await page.waitForSelector('#map svg', limit);

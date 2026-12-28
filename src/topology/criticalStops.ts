@@ -35,7 +35,7 @@ export function floorsFor(stops: readonly CriticalStop[], ways: readonly Critica
         : (stop.wayIn === 'from above' || stop.wayIn === 'by a window') && floors > 1 ? floorsOf(stop.where.height === 'ground' ? 'high' : stop.where.height, floors) : floorsOf(stop.where.height, floors);
     const next: typeof best = new Map();
     for (const floor of choices) {
-      const own = stop.where.near === 'gate' ? floor * 0.1 : stop.where.near === 'crown' ? -floor * 0.1 : 0;
+      const own = stop.where.near === 'gate' ? floor * 0.1 : stop.where.near === 'crown' ? -floor * 0.1 : stop.where.near === 'the top of its height' ? -floor * 2 : stop.where.near === 'the foot of its height' ? floor * 2 : 0;
       if (i === 0) next.set(floor, { cost: own, route: [floor] });
       for (const [from, { cost, route }] of best) {
         const total = cost + own + Math.abs(floor - from) + (way && !climbs(way.climb, from, floor) ? 20 : 0);

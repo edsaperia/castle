@@ -14,6 +14,7 @@ export const NAMED = [
   { name: 'evade', label: 'Past the guards', words: 'Through a room with guards on their rounds, from shadow to shadow, unseen.' },
   { name: 'bonk', label: 'The bonk', words: 'A guard leads a friend off. Up behind him, out of his light, and knock him out by hand.' },
   { name: 'drop', label: 'The drop', words: 'Bat, round and round a hall, with a ham for a guard’s head and the keys for a friend’s paws.' },
+  { name: 'snatch', label: 'The snatch', words: 'Bat, round and round under a dungeon’s vault: the keys off their hook in passing, and then the lock.' },
   { name: 'trap', label: 'The trap floor', words: 'Mouse, over a floor where some of the stones are false, with an ear to each.' },
   { name: 'swoop', label: 'One swoop', words: 'Bat, a hall of candles, and one line through them all: draw it, let go, and he flies it.' },
   { name: 'swing', label: 'The swing', words: 'Bat, from chandelier to beam to bell rope, down halls and through arches: hold, let go, spin.' },
@@ -39,5 +40,8 @@ export function askedFor(search: string): AskedFor | undefined {
   return { name, round, turn };
 }
 
-/** Whether the lock is asked for on a cell's door (`?minigame=fit&cell`), for which the castle has to have a dungeon, as one built round a heist does. */
-export const asksForCell = (search: string): boolean => askedFor(search)?.name === 'fit' && new URLSearchParams(search).has('cell');
+/** Whether a dungeon is asked for, which a castle built round a heist has: for the snatch, or for the lock on a cell's door (`?minigame=fit&cell`). */
+export function asksForCell(search: string): boolean {
+  const name = askedFor(search)?.name;
+  return name === 'snatch' || name === 'fit' && new URLSearchParams(search).has('cell');
+}

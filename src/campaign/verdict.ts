@@ -37,7 +37,7 @@ const worthOf = (loot: SetOut['loot']) => loot.reduce((sum, { kind }) => sum + (
  * whether the friend who is locked up there was sprung, where the heist can tell: without them it is not won.
  */
 export function verdictOn({ crew, loot }: SetOut, { kind, escapes }: HeistEnd, freed?: boolean): Verdict {
-  if (kind === 'blown') return { isWon: false, stars: 0, next: 'The plan was blown. Leave while there is time, and it is won.' };
+  if (kind === 'blown') return { isWon: false, stars: 0, next: 'A plan where everybody leaves while there is time is a plan that works.' };
   if (crew.some((who) => !escapes.some((one) => one.who === who))) return { isWon: false, stars: 0, next: 'Somebody was left behind. Everybody home, and it is won.' };
   if (freed === false) return { isWon: false, stars: 0, next: 'Your friend is still behind bars. Bring them home, and it is won.' };
   const out = new Set(escapes.flatMap(({ carrying }) => carrying));

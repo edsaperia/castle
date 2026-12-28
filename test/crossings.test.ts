@@ -75,7 +75,7 @@ describe.each([['goosemere', 3], ['bearbridge', 3], ['owlscar', 22], ['foxhall',
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
-    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
+    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
   }, 60_000);
 
   it('is tilted squares, three by three, open to each other', () => {

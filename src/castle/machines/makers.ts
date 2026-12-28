@@ -2,15 +2,22 @@
 // (docs/MACHINES.md).
 import type { Machine } from '../../machines/machine';
 import type { MachineChoice, MachineName } from '../../machines/names';
+import type { MachineRun } from '../../machines/run';
 import type { Building } from '../feature';
+import { clock } from './clock';
+import { mill } from './mill';
+import { treadwheel } from './treadwheel';
+import { waterworks } from './waterworks';
 
 export interface MachineMaker {
   /** What a recipe asks for it by. */
   readonly name: MachineName;
   /** The machine laid in this castle, or nothing where it has no space. It may add stone. */
   make(castle: Building): Machine | undefined;
+  /** What it does by itself besides going round, such as striking the hour: asked once for each castle, and then told of the time that passes. */
+  tends?(run: MachineRun): (seconds: number) => void;
 }
 
-export const MAKERS: readonly MachineMaker[] = [];
+export const MAKERS: readonly MachineMaker[] = [clock, treadwheel, waterworks, mill];
 
 export const makersOf = (asked: MachineChoice): readonly MachineMaker[] => MAKERS.filter(({ name }) => asked === 'all' || asked === name);

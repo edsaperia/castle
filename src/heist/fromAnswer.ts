@@ -1,10 +1,15 @@
 // The plan told from what a castle gave of its heist's ask (`plan.critical`, docs/CRITICAL_ROUTE.md), by making and not by
 // searching: each beat in the room that was given, by the way that was given. What was not given is dropped, and the plan
 // says so.
+import { openDungeon } from '../castle/dungeon';
 import type { DressedCastle } from '../castle/dressCastle';
+import { FIT } from '../minigames/fit/measures';
+import { lockedCells } from '../minigames/fit/place';
+import { snatchIn } from '../minigames/snatch/lay';
+import { parOf as snatchPar } from '../minigames/snatch/snatch';
 import type { Level } from '../player/level';
 import type { CriticalAnswer } from '../floorplan/floorPlan';
-import { findPathToAny, reachable, type NavGraph, type Solid } from '../guards/navigation';
+import { findPathToAny, reachable, type NavGraph } from '../guards/navigation';
 import type { CrewName, HeistStop } from './ask';
 import { beatIn, type Walker } from './beatMaker';
 import { kindOf } from './beats';
@@ -15,13 +20,15 @@ import { HEIST } from './measures';
 import type { Beat, Plan, PlanPlaceShared, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
 import { signsFor } from './signs';
-import { gatePlace, placesIn, routeTo } from './route';
+import { gatePlace, placesIn, routeBy, routeTo } from './route';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
 export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
 
 /** The heist hands its own stops to the castle, which hands them back as they were. */
 const askedOf = (one: CriticalAnswer['stops'][number]) => one.asked as HeistStop;
+/** Whoever begins a way elsewhere than the castle thought, as at the window they climbed to or where another ended, goes by a passage of theirs if it makes the way no longer than this many times. */
+const WORTH_GOING_ROUND = 1.5;
 const yawTo = (dx: number, dy: number) => Math.atan2(-dx, dy);
 /** The height of a place's floor; the start of a flight for one on a stair. */
 const heightAt = (graph: NavGraph, id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
@@ -86,7 +93,7 @@ export function startsOf(dressed: DressedCastle, graph: NavGraph): Start[] {
  * the plan says so. Undefined if the castle was built round none. `starts` is
  * where each of them starts, if not where `startsOf` has them; `flies`, who comes in from the sky, wherever the others are. The graph must be cleared of furniture (`clearJoins`).
  */
-export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Solid & Pick<Level, 'cast'>, starts: Start[] = startsOf(dressed, graph), flies?: CrewName): ToldPlan | undefined {
+export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: Level, starts: Start[] = startsOf(dressed, graph), flies?: CrewName): ToldPlan | undefined {
   const { critical, gate, seed } = dressed.storeys.plan;
   if (!critical) return undefined;
   const names = nameRooms(dressed);
@@ -129,10 +136,10 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
       }
       const hasThing = stop.thing !== undefined && place.source?.kind === stop.thing;
       if (stop.thing && !hasThing) unkept.push(`the ${stop.thing.toLowerCase()} in the ${stop.purpose}: it has none`);
-      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, place, walker) : undefined;
+      const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
       const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
-      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
+      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
       const beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
@@ -149,26 +156,39 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
   }
 
   /** Whoever is locked up, in the cell whose door is seen best from where one comes in, and how much further it is by way of the keys. */
-  function friendIn(who: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number } | undefined {
+  function friendIn(who: CrewName, by: CrewName, place: NamedRoom, walker: Walker): Friend & { past: number; par?: number } | undefined {
     const { cells, keys } = dressed.dungeon!.places;
     const inRoom = placesIn(graph, place.room, inside);
     const come = routeTo(graph, walker.at, inRoom, crownPlaces)?.path.at(-1);
     if (come === undefined) return undefined;
     const [x, y, height] = [graph.x[come], graph.y[come], graph.height[come] + 0.7];
-    const seen = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }, cell) => {
-      const front = { x: ax + ox * 0.4, y: ay + oy * 0.4 };
+    const fronts = cells.map(({ door: { at: [ax, ay], out: [ox, oy] } }) => ({ x: ax + ox * 0.4, y: ay + oy * 0.4 }));
+    const inSight = fronts.map((front, cell) => {
       const [dx, dy] = [front.x - x, front.y - y];
       const far = Math.hypot(dx, dy);
       const isHidden = far > 0.01 && level.cast?.(x, height, -y, dx / far, 0, -dy / far, far) !== undefined;
-      return { cell, front, by: far + (isHidden ? 100 : 0) };
-    }).sort((a, b) => a.by - b.by)[0];
+      return { cell, by: far + (isHidden ? 100 : 0) };
+    }).sort((a, b) => a.by - b.by);
+    const [seen] = inSight;
     const to = (spot: { x: number; y: number }) => (id: number) => Math.hypot(graph.x[id] - spot.x, graph.y[id] - spot.y);
     const nearest = (away: (id: number) => number) => [...inRoom].sort((a, b) => away(a) - away(b))[0];
-    const [node, byKeys] = [nearest(to(seen.front)), nearest(to({ x: keys.x, y: -keys.z }))];
+    const before = (cell: number) => nearest(to(fronts[cell]));
+    const game = { round: starts.length > 2 ? 2 : 1, seed: seed * 31 + 11 } as const;
+    const dungeon = openDungeon(dressed.dungeon!.places)!;
+    // Mouse goes straight to the door, if there is room before it to be at its lock.
+    if (by === 'mouse' && lockedCells(dungeon, level).some(({ into }) => into === cells[seen.cell].room)) {
+      return { who, cell: seen.cell, by: 'lock', node: before(seen.cell), game, past: 0, par: FIT[game.round].par };
+    }
+    // And Bat flies, in a jail with the air for it, to whichever cell it can be done at.
+    if (by === 'bat') for (const { cell } of inSight) {
+      const ring = snatchIn({ dressed, dungeon, level }, cell, game.round, game.seed);
+      if (ring) return { who, cell, by: 'snatch', node: before(cell), game, ring, past: 0, par: snatchPar(ring) };
+    }
+    const [node, byKeys] = [before(seen.cell), nearest(to({ x: keys.x, y: -keys.z }))];
     return { who, cell: seen.cell, by: 'keys', node, past: 2 * (routeTo(graph, node, [byKeys])?.length ?? 0) };
   }
 
-  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number }, isGathered = false): ReturnType<typeof beatIn> {
+  function tryBeat(stop: HeistStop, who: CrewName, place: NamedRoom, walker: Walker, hasThing: boolean, friend?: Friend & { past: number; par?: number }, isGathered = false): ReturnType<typeof beatIn> {
     const by = (find: Parameters<typeof beatIn>[5]) => (friend ? beatIn(making, walker, place, 'spring', who, find, stop.round, friend) : hasThing ? beatIn(making, walker, place, 'pick up', who, find, stop.round) : undefined)
       ?? beatIn(making, walker, place, 'walk', who, find, stop.round);
     const shortest = (ends: number[]) => routeTo(graph, walker.at, ends, place.kind === 'topRoom' ? undefined : crownPlaces);
@@ -177,10 +197,23 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: S
     // Nor to one who goes on from where another has just been.
     const way = isGathered ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id && !isElsewhere(asked.from));
     let made: ReturnType<typeof by>;
+    // They still go by the passages of it, unless that is much longer than to walk.
+    const theirs = way ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id);
+    if (theirs?.given && theirs.stretches) {
+      const { stretches } = theirs;
+      made = by((ends) => routeBy(graph, walker.at, stretches, ends, crownPlaces));
+      const walked = by(shortest);
+      if (made && walked && made.beat.route.length > walked.beat.route.length * WORTH_GOING_ROUND) made = undefined;
+      if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch is too far from where they begin`);
+    }
     if (way?.given) {
       const allowed = new Set(way.rooms);
       const outside = new Set(graph.room.flatMap((room, id) => (room && !allowed.has(room) ? [id] : [])));
-      made = by((ends) => routeTo(graph, walker.at, ends, outside, true));
+      const { stretches } = way;
+      if (stretches) made = by((ends) => routeBy(graph, walker.at, stretches, ends, outside, true));
+      if (stretches && !made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch cannot be got to`);
+      for (const { kind, why } of way.without ?? []) unkept.push(`a ${kind} stretch on ${stop.who}'s way to the ${stop.purpose}: ${why}`);
+      made ??= by((ends) => routeTo(graph, walker.at, ends, outside, true));
       if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: the one given cannot be walked`);
     } else if (way && !way.given) unkept.push(`${stop.who}'s way to the ${stop.purpose}: ${way.why}`);
     made ??= by(shortest);
