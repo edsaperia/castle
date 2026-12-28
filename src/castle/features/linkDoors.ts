@@ -1,9 +1,11 @@
 // The doors that a heist's links keep shut (src/heist/links.ts): a planked door in the doorway, with a bar across it on
-// the side it is opened from, until one of the crew comes up to it there. Then the bar is lifted off and the door swings
-// open, out of the way, and stays open. Its solid part is the castle's level (linkWays.ts); this only draws it.
+// the side it is opened from, until one of the crew comes up to it there; or locked, with an iron lock plate on both
+// faces, until whoever has its key comes to it. Then the bar is lifted off, or the lock turned, and the door swings open,
+// out of the way, and stays open. And the keys, each on its board by a door until it is taken. Its solid part is the
+// castle's shut ways (shutWays.ts); this only draws it.
 import * as THREE from 'three';
 import { fitLeaves, fitMouseDoor } from '../../doorFitting';
-import { heistInPlay, type DoorInPlay } from '../../heist/live';
+import { heistInPlay, type DoorInPlay, type KeyInPlay } from '../../heist/live';
 import { doorLeaf, mouseFlap } from '../../props/doors';
 import { metres } from '../../scale';
 import { glowRound } from '../../props/doorGlow';
@@ -19,6 +21,25 @@ const BAR = { high: metres(0.16), deep: metres(0.12), lift: metres(0.5), at: 0.4
 
 interface SwingingLeaf { readonly hinge: THREE.Group; readonly shut: Pose; readonly open: Pose }
 
+/** A lock plate, how high it is on the door and how far in from its edge; a key, big as castle keys are, in bright brass to be seen. */
+const LOCK = { wide: metres(0.13), high: metres(0.2), thick: metres(0.015), at: metres(1.0), in: metres(0.13) };
+const KEY = { long: metres(0.3), ring: metres(0.05), colour: 0xd9a83a, board: { wide: metres(0.26), high: metres(0.5), thick: metres(0.025) } };
+
+/** A key hanging from its nail: the ring at the top, at the foot of the group, the shaft and its bit below, flat in x and y. */
+function keyMesh(brass: THREE.Material, iron: THREE.Material): THREE.Group {
+  const key = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(KEY.ring, KEY.ring * 0.3, 6, 14), brass);
+  ring.position.y = -KEY.ring;
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(KEY.ring * 0.4, KEY.long, KEY.ring * 0.4), brass);
+  shaft.position.y = -KEY.ring * 2 - KEY.long / 2;
+  const bit = new THREE.Mesh(new THREE.BoxGeometry(KEY.ring * 1.1, KEY.ring * 0.9, KEY.ring * 0.4), brass);
+  bit.position.set(KEY.ring * 0.55, -KEY.ring * 2 - KEY.long + KEY.ring * 0.5, 0);
+  const nail = new THREE.Mesh(new THREE.CylinderGeometry(metres(0.008), metres(0.008), metres(0.06), 5).rotateX(Math.PI / 2), iron);
+  nail.position.set(0, -KEY.ring * 0.3, -metres(0.02));
+  key.add(ring, shaft, bit, nail);
+  return key;
+}
+
 export const linkDoors = feature({
   name: 'linkDoors',
 
@@ -31,6 +52,10 @@ export const linkDoors = feature({
     const pale = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: 0xffe0b0, roughness: 0.8, emissive: 0x3a2410 });
     const warm = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     let made: { doors: readonly DoorInPlay[]; parts: { one: DoorInPlay; leaves: SwingingLeaf[]; bar: THREE.Mesh; brackets: THREE.Group; flap?: THREE.Group; glow?: THREE.Mesh; rooms: readonly string[]; share: number }[] } | undefined;
+    const brass = new THREE.MeshStandardMaterial({ color: KEY.colour, roughness: 0.35, metalness: 0.8, emissive: KEY.colour, emissiveIntensity: 0.15 });
+    const keyhole = new THREE.MeshBasicMaterial({ color: 0x050403 });
+    const board = new THREE.MeshStandardMaterial({ map: library.get('Rough timber').map, color: 0x4a3322, roughness: 0.9 });
+    let hung: { keys: readonly KeyInPlay[]; parts: { one: KeyInPlay; mesh: THREE.Group; board: THREE.Mesh }[] } | undefined;
     let inSight: ReadonlySet<string> = new Set();
 
     /** Builds the doors anew whenever the heist in play has other doors: a new plan, or none. */
@@ -51,6 +76,18 @@ export const linkDoors = feature({
           hinge.rotation.y = shut.turn;
           hinge.add(leaf);
           leaves.push({ hinge, shut, open });
+          // A locked one has a lock plate on each face, near its free edge, with its keyhole.
+          if (one.door.lock === 'key') {
+            const box = new THREE.Box3().setFromObject(leaf);
+            const edge = hand === 'left' ? box.max.x - LOCK.in : box.min.x + LOCK.in;
+            for (const face of [box.max.z + LOCK.thick / 2, box.min.z - LOCK.thick / 2]) {
+              const plate = new THREE.Mesh(new THREE.BoxGeometry(LOCK.wide, LOCK.high, LOCK.thick), iron);
+              plate.position.set(edge, LOCK.at, face);
+              const slot = new THREE.Mesh(new THREE.BoxGeometry(LOCK.wide * 0.18, LOCK.high * 0.35, LOCK.thick * 1.2), keyhole);
+              slot.position.copy(plate.position);
+              leaf.add(plate, slot);
+            }
+          }
           // Mouse's own, in the hole at its foot, of paler wood; and the light of the room beyond, round it and on the floor.
           const hole = isHers ? fitMouseDoor(fitLeaves(way, count)!) : undefined;
           if (!hole) continue;
@@ -93,12 +130,48 @@ export const linkDoors = feature({
       show();
     }
 
+    /** Hangs the keys anew whenever the heist in play has other keys. */
+    function hang(keys: readonly KeyInPlay[]) {
+      unhang();
+      hung = { keys, parts: [] };
+      for (const one of keys) {
+        const { at, facing, room } = one.key;
+        const mesh = keyMesh(brass, iron);
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(KEY.board.wide, KEY.board.high, KEY.board.thick), board);
+        // Flat on the wall, which faces into its room: +z along that, in the drawing's coordinates; the board just behind.
+        const wall = new THREE.Vector3(facing[0], 0, -facing[1]);
+        mesh.rotation.y = plank.rotation.y = Math.atan2(facing[0], -facing[1]);
+        mesh.position.set(at.x, at.y, at.z);
+        plank.position.set(at.x, at.y - KEY.board.high / 2 + KEY.ring * 0.6, at.z).addScaledVector(wall, -KEY.board.thick / 2 - metres(0.01));
+        const number = dressed.roomNumbers.get(room);
+        if (number !== undefined) for (const own of [mesh, plank]) lightInRoom(own, light, number, 0.1);
+        object.add(mesh, plank);
+        hung.parts.push({ one, mesh, board: plank });
+      }
+      show();
+    }
+
+    function unhang() {
+      for (const part of hung?.parts ?? []) {
+        object.remove(part.mesh, part.board);
+        part.mesh.traverse((one) => { if (one instanceof THREE.Mesh) one.geometry.dispose(); });
+        part.board.geometry.dispose();
+      }
+      hung = undefined;
+    }
+
     function show() {
       for (const part of made?.parts ?? []) {
         const isSeen = part.rooms.some((room) => inSight.has(room));
+        const isBarred = part.one.door.lock !== 'key';
         for (const { hinge } of part.leaves) hinge.visible = isSeen;
-        part.brackets.visible = isSeen;
-        part.bar.visible = isSeen && part.one.share < 1 / 3;
+        part.brackets.visible = isSeen && isBarred;
+        part.bar.visible = isSeen && isBarred && part.one.share < 1 / 3;
+      }
+      // A key is seen on its nail until it is taken; its board stays.
+      for (const part of hung?.parts ?? []) {
+        part.mesh.visible = part.one.handed === 0 && inSight.has(part.one.key.room);
+        part.board.visible = inSight.has(part.one.key.room);
       }
     }
 
@@ -121,6 +194,9 @@ export const linkDoors = feature({
       move() {
         const doors = heistInPlay(dressed)?.doors ?? [];
         if (doors !== made?.doors) build(doors);
+        const keys = heistInPlay(dressed)?.keys ?? [];
+        if (keys !== hung?.keys) hang(keys);
+        for (const part of hung?.parts ?? []) if (part.mesh.visible && part.one.handed > 0) part.mesh.visible = false;
         for (const part of made?.parts ?? []) {
           if (part.flap) {
             // Pushed away from the side she comes from.
@@ -133,7 +209,7 @@ export const linkDoors = feature({
           const lift = Math.min(1, part.share * 3);
           const swing = Math.max(0, (part.share - 1 / 3) * 1.5);
           part.bar.position.y = part.one.door.at[2] + part.one.door.high * BAR.at + lift * BAR.lift;
-          part.bar.visible = lift < 1 && part.rooms.some((room) => inSight.has(room));
+          part.bar.visible = lift < 1 && part.one.door.lock !== 'key' && part.rooms.some((room) => inSight.has(room));
           const k = Math.min(1, swing);
           for (const { hinge, shut, open } of part.leaves) {
             hinge.position.set(shut.x + (open.x - shut.x) * k, hinge.position.y, -(shut.y + (open.y - shut.y) * k));
@@ -146,6 +222,8 @@ export const linkDoors = feature({
       },
       dispose() {
         clear();
+        unhang();
+        for (const own of [brass, keyhole, board]) own.dispose();
         timber.dispose();
         iron.dispose();
         pale.dispose();

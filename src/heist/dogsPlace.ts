@@ -1,11 +1,10 @@
-// Dog's work laid in a heist's plan (#94): in a castle and seed found for it (dogArches.ts), Dog's beat gets the push on the
+// Dog's work laid in a heist's plan (#94): in a castle whose own cells have room for it, Dog's beat gets the push on the
 // castle's own cells as its minigame, and the later beat it is for needs what it makes so, with the longer way round as
 // what that costs without it. Any other castle goes without, at no cost.
 import { isRoom, type Storeys } from '../castle/storeys';
 import type { LaidCells } from '../minigames/push/cellsOnPage';
 import type { NavGraph } from '../guards/navigation';
 import type { Round } from '../minigames/frame';
-import { dogArchesFor } from './dogArches';
 import { dogsWorkIn } from './dogsWork';
 import { HEIST } from './measures';
 import type { Plan } from './plan';
@@ -17,8 +16,8 @@ export const WAY_CLEAR = 'way clear';
 export const GRILLE_UP = 'grille up';
 
 export function withDogsWork(plan: Plan, storeys: Storeys, graph: NavGraph, names: ReadonlyMap<string, NamedRoom>): Plan {
-  // Only where the castle was laid out for it: a heist that asked for crossings, or a castle and seed found for it.
-  if (!(storeys.plan.recipe.crossings > 0) && !dogArchesFor(storeys.plan.recipe, plan.seed).length) return plan;
+  // Only where the castle was laid out for it: a heist that asked for crossings, as the campaign's four large castles do.
+  if (!(storeys.plan.recipe.crossings > 0)) return plan;
   const work = dogsWorkIn(plan, storeys, graph);
   if (!work) return plan;
   const beats = [...plan.beats];

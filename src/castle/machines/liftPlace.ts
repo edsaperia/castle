@@ -47,3 +47,9 @@ export function liftPlaceOf(plan: Pick<FloorPlan, 'recipe' | 'stairwells' | 'sta
   known.set(plan.stairwells, place);
   return place ?? undefined;
 }
+
+/** Whether a cell is the deck at a lift's head, whose wall is kept for the star clock that drives it: no window, torch or painting is there. */
+export function isAtLiftHead(plan: Parameters<typeof liftPlaceOf>[0], floor: number, cell: string): boolean {
+  const place = liftPlaceOf(plan);
+  return place !== undefined && place.deck === cell && place.well.to === floor;
+}
