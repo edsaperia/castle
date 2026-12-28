@@ -7,13 +7,16 @@ import { gaolerTable } from '../../props/dungeon';
 import { furnitureMaterial } from '../../props/furnitureWork';
 import { metres } from '../../scale';
 import type { MinigameStage } from '../stage';
-import { HOOK_UP, OUT, WIRE } from './measures';
-import type { PawRun } from './paw';
+import { HOOK_UP, OUT, STIRS, WIRE } from './measures';
+import { sinceFree, type PawRun } from './paw';
 import { facing, placeAt, TABLE, type Table } from './place';
 import { onWire, type Flat } from './wire';
 
 /** The crown as it hangs there. */
-const CROWN_HUNG = { diameter: metres(0.26), height: metres(0.24) } as const;
+const CROWN_HUNG = { diameter: metres(0.26), height: metres(0.24), behind: metres(0.15) } as const;
+
+/** How brightly its gold gives light of its own, as it hangs, and held up at the end. */
+const GOLD = { hangs: 0.55, held: 1.15 } as const;
 
 export interface PawView { draw(run: PawRun, seconds: number): void; dispose(): void }
 
@@ -70,16 +73,19 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const shank = keep(new THREE.CylinderGeometry(metres(0.0045), metres(0.0045), metres(0.075), 6).translate(0, metres(-0.068), 0));
   const bit = keep(new THREE.BoxGeometry(metres(0.022), metres(0.02), metres(0.005)).translate(metres(0.013), metres(-0.092), 0));
   // The crown hangs from the ring by its cross, on a short link.
+  const gold: THREE.MeshStandardMaterial[] = [];
   if (isCrown && library) {
     const head = crown(library, CROWN_HUNG);
     head.position.y = -CROWN_HUNG.height - metres(0.012);
     head.rotation.y = 0.3;
+    // Behind the wire, so that it hides none of it.
+    head.position.z = -CROWN_HUNG.behind;
     head.traverse((one) => {
       if (!(one instanceof THREE.Mesh)) return;
       keep(one.geometry as THREE.BufferGeometry);
       const own = keep(lightByCarried((one.material as THREE.MeshStandardMaterial).clone(), carried));
       // Its gold gives light of its own, as the ring does, or it is black in a room by one torch.
-      if (own.metalness > 0.3) Object.assign(own, { emissive: new THREE.Color(BRASS[1]), emissiveIntensity: 0.55 });
+      if (own.metalness > 0.3) gold.push(Object.assign(own, { emissive: new THREE.Color(BRASS[1]) }));
       one.material = own;
       one.frustumCulled = false;
     });
@@ -99,7 +105,7 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   const black = lit(0x3a2620, 0x1a100c);
   add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.04), 12, 9).scale(1.1, 0.9, 0.8)), black), paw);
   for (const k of [-1, 0, 1]) add(new THREE.Mesh(keep(new THREE.SphereGeometry(metres(0.016), 8, 6).scale(1, 1.4, 1).translate(k * metres(0.024), metres(0.036), metres(0.004))), black), paw);
-  const arm = metres(isCrown ? 1.1 : 0.6);
+  const arm = metres(isCrown ? 1.6 : 0.6);
   add(new THREE.Mesh(keep(new THREE.CylinderGeometry(metres(0.034), metres(isCrown ? 0.075 : 0.06), arm, 10).translate(0, -arm / 2 - metres(0.01), 0).rotateX(isCrown ? 0.25 : 0.75)), fur), paw);
 
   const halo = add(new THREE.Mesh(keep(new THREE.RingGeometry(0.98, 1.06, 40)), keep(new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false }))), flat);
@@ -134,10 +140,12 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
       hook.emissive.copy(calm).lerp(red, now.isTouching ? 1 : now.nears);
 
       // Free, it comes away to Fox, with all its keys.
-      const freed = now.isFree ? now.happenings.filter(({ kind }) => kind === 'free').at(-1)! : undefined;
-      const comes = freed ? Math.min(1, (now.time - freed.at) / 0.9) : 0;
+      const since = sinceFree(now);
+      // The crown is only drawn clear, and kept still while he stirs; then it comes up into the light.
+      const comes = since === undefined ? 0 : isCrown ? 0.18 * Math.min(1, since / 0.3) + 0.82 * Math.max(0, Math.min(1, (since - STIRS) / 0.9)) : Math.min(1, since / 0.9);
+      for (const own of gold) own.emissiveIntensity = GOLD.hangs + (GOLD.held - GOLD.hangs) * comes;
       const eased = comes * comes * (3 - 2 * comes);
-      const middle = { x: now.ring.x * (1 - eased) + eased * metres(0.05) + Math.sin(comes * Math.PI) * metres(0.06), y: now.ring.y * (1 - eased) + eased * metres(0.12) };
+      const middle = { x: now.ring.x * (1 - eased) + eased * metres(0.05) + Math.sin(comes * Math.PI) * metres(0.06), y: now.ring.y * (1 - eased) + eased * metres(isCrown ? 0.21 : 0.12) };
       const nearer = eased * metres(0.3);
       const { way } = onWire(now.wire, now.far);
       const wants = Math.atan2(way.y, way.x);
@@ -158,10 +166,10 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
       paw.position.lerp(new THREE.Vector3(middle.x + by.x, middle.y + by.y, nearer + metres(0.05) + away * metres(0.05)), Math.min(1, seconds * 18 + (time < 0.1 ? 1 : 0)));
 
       const glad = now.happenings.filter(({ kind }) => kind === 'whisker' || kind === 'new dip').at(-1);
-      const since = glad ? now.time - glad.at : 9;
+      const ago = glad ? now.time - glad.at : 9;
       halo.position.set(middle.x, middle.y, metres(0.01));
-      halo.scale.setScalar(now.gap * (1.4 + since * (glad?.kind === 'whisker' ? 6 : 3)));
-      (halo.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - since * (glad?.kind === 'whisker' ? 1.4 : 2.4));
+      halo.scale.setScalar(now.gap * (1.4 + ago * (glad?.kind === 'whisker' ? 6 : 3)));
+      (halo.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - ago * (glad?.kind === 'whisker' ? 1.4 : 2.4));
     },
     dispose() {
       own.removeFromParent();

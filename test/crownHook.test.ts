@@ -10,13 +10,16 @@ import { openStrongroom, type Strongroom } from '../src/castle/strongroom';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { asksForCrown } from '../src/minigames/names';
-import { OUT } from '../src/minigames/paw/measures';
+import { NOTHING_ASKED } from '../src/minigames/frame';
+import { CROWN_LINGERS, OUT, STIRS } from '../src/minigames/paw/measures';
 import { paw } from '../src/minigames/paw/onPage';
 import { canLeave, crownTable, feetAt, placeAt, type Table } from '../src/minigames/paw/place';
-import { CROWN_TASK, TASK } from '../src/minigames/paw/words';
+import { startPaw } from '../src/minigames/paw/paw';
+import { CROWN_TASK, saysNow, TASK } from '../src/minigames/paw/words';
 import { fits } from '../src/play/body';
 import type { Level } from '../src/player/level';
 import { metres } from '../src/scale';
+import { paws, TICK } from './helpers/paws';
 import { standOn } from './helpers/pagePlan';
 
 const planOf = (id: string, seed: number): FloorPlan => planFor(settle(castleNamed(id)!.recipe, seed), seed, true).plan;
@@ -59,6 +62,19 @@ describe.each([3, 7, 16])('the vault of Foxhall %i', (seed) => {
     const other = paw.begin({ dressed, level, strongroom: strong } as unknown as OpenCastle, 1, seed, plan.strongroom!.before);
     expect(other?.says.task ?? TASK).toBe(TASK);
   });
+});
+
+it('has him stir as the crown comes off, off the clock, and never wake', () => {
+  const who = paws('practised', 1);
+  const run = startPaw(3, 5, CROWN_LINGERS);
+  while (!run.isFree) run.tick(TICK, who(run));
+  const { took } = run;
+  expect(saysNow(run, true)).toMatch(/^He stirs/);
+  for (let t = 0; t < STIRS + 0.1; t += TICK) run.tick(TICK, NOTHING_ASKED);
+  expect([saysNow(run, true), run.result]).toEqual(['The crown.', undefined]);
+  for (let t = 0; t < CROWN_LINGERS - STIRS; t += TICK) run.tick(TICK, NOTHING_ASKED);
+  expect(run.result).toBeDefined();
+  expect(run.took).toBe(took);
 });
 
 it('is in no castle whose vault is not the family’s', () => {

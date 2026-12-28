@@ -4,15 +4,15 @@ import { GUARD_MODELS } from '../../guards/storybook/houses';
 import type { GuardBody } from '../../guards/guards';
 import { houseOf } from '../../houses';
 import type { Minigame, Playing } from '../minigame';
-import { CAMERA_UP, HOOK_UP, OUT, STANDS, STIRS } from './measures';
-import { startPaw, type PawRun } from './paw';
+import { CAMERA_UP, CROWN_LINGERS, HOOK_UP, OUT, STANDS, STIRS } from './measures';
+import { sinceFree, startPaw, type PawRun } from './paw';
 import { crownTable, facing, feetAt, findTable, placeAt, type Table } from './place';
 import { createPawEars } from './sounds';
 import { createPawView, type PawView } from './view';
 import { CROWN_INTRO, CROWN_TASK, INTRO, resultWords, saysNow, TASK } from './words';
 
 function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing & { run: PawRun } {
-  const run = startPaw(table.round, table.seed);
+  const run = startPaw(table.round, table.seed, table.takes && CROWN_LINGERS);
   const yaw = facing(table);
   const house = houseOf(dressed.plan.seed);
   const canSit = house !== undefined && GUARD_MODELS[house] !== undefined;
@@ -22,10 +22,15 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
   const feet = isCrown ? feetAt(table, level) : placeAt(table, OUT.feet);
   const eye = placeAt(table, OUT.camera, 0, CAMERA_UP);
   let view: PawView | undefined;
+  /** How long he has been stirring: roused by clinks; or, the crown just off its hook, as anybody would who had lost one. */
+  const stirs = (): number | undefined => {
+    const since = isCrown ? sinceFree(run) : undefined;
+    return since !== undefined && since < STIRS ? since : run.stirring;
+  };
   const sleeper = (): GuardBody => ({
     ...placeAt(table, canSit ? OUT.guard : STANDS), yaw, state: 'patrolling', awareness: 0, stride: 0, speed: 0, down: 0,
     hasLantern: false, isByCandle: true, isBareheaded: true, hasKeys: false,
-    ...(canSit && { act: run.stirring === undefined ? { clip: 'seated asleep' } : { clip: 'stirs', at: run.stirring / STIRS } }),
+    ...(canSit && { act: stirs() === undefined ? { clip: 'seated asleep' } : { clip: 'stirs', at: stirs()! / STIRS } }),
   });
   return {
     round: table.round,
@@ -38,7 +43,7 @@ function play({ dressed, level, strongroom }: OpenCastle, table: Table): Playing
     },
     intro: isCrown ? CROWN_INTRO : INTRO,
     isPointed: true,
-    get button() { return run.isFree ? isCrown ? 'Got it' : 'Got them' : run.isHeld ? 'Let go' : 'Hold'; },
+    get button() { return run.isFree ? isCrown ? 'Softly' : 'Got them' : run.isHeld ? 'Let go' : 'Hold'; },
     get meter() { return 1 - run.roused; },
     meterName: 'Asleep',
     get seconds() { return run.took; },
