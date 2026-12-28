@@ -157,8 +157,11 @@ and paw prints once it can no longer be done; 5 to 12 moves of things.
   crossing is the cloister, where Mouse stops the fountain and another comes after her ([HEIST.md](HEIST.md), *The
   fountain stopped*), and none of its seeds 1 to 20 has the push.
   Where they meet is near Dog's way, and anywhere in their crossing, which may be wider: Dog may end at one end of it and
-  the other go through the far one. On the page's own plan, with its links (#350), before Goosemere's pipes: in 24 seeds of
-  Bearbridge Dog's push is in 8, 5 of them on the crossing; in 20 of Owlscar, in 12, 8 on the crossing. (Before crossings, a table of
+  the other go through the far one. Of all such places, the one that the other comes to soonest in their scene is taken;
+  then a crossing's, then Mouse's, then the one that takes most thought. On the page's own plan, with its links (#350): in
+  24 seeds of Bearbridge Dog's push is in 9, 5 of them on the crossing, a mean of 88 m into the other's scene; in 20 of
+  Owlscar, in 12, 8 on the crossing, 9 m in. Bearbridge 12 has it 219 m in: there the crossing is the only place their ways
+  meet, for Dog's earlier beat is the mill's. (Before crossings, a table of
   seeds found by script had doorways made arches for it; it went once crossings were on.)
 - **It is a link** (`src/heist/dogsPlace.ts`, #273): *"Dog shifts the sacks, so that Mouse can come through."* It is said at the
   table after her scene, is the goal of it (but where she has come for the crown, or for a friend), and is drawn on the plan. And
