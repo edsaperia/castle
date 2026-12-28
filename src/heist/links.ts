@@ -129,6 +129,9 @@ const WINDOW_TELLINGS: readonly ((forWho: Beat['who']) => string)[] = [
 ];
 export const windowDoes = (forWho: Beat['who'], told = 0): string => WINDOW_TELLINGS[told % WINDOW_TELLINGS.length](forWho);
 
+/** Every telling of it: only Bat flies in at one. */
+export const everyWindowDoes = (): string[] => WINDOW_TELLINGS.map((_, told) => windowDoes('bat', told));
+
 /** What one of the crew does, as a sentence, spoken of as at this turn: "The mouse unbars a door, so that I can come through."; for Fox, "I unbar ...". */
 const sentence = (by: Beat['who'], does: string, turn: number): string => spokenOf(`${doing(by, does)}.`, turn);
 
@@ -162,7 +165,7 @@ export const KEY_LINES = { near: 'We take the key.', give: (to: Beat['who']) => 
 export function everyLinkLine(): string[] {
   const crew = CREW_NAMES;
   const each = (does: (other: Beat['who']) => string) => crew.flatMap((by) => crew.filter((other) => other !== by).flatMap((other) => everyForm(`${doing(by, does(other))}.`)));
-  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...WINDOW_TELLINGS.flatMap((_, told) => each((other) => windowDoes(other, told))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
+  return [...each(doorDoes), ...each(keyDoes), ...each(passDoes), ...each(darkDoes), ...everyWindowDoes().flatMap((does) => crew.filter((by) => by !== 'bat').flatMap((by) => everyForm(`${doing(by, does)}.`))), DOOR_LINES.near, DOOR_LINES.mouses, KEY_LINES.near, ...crew.map(KEY_LINES.give), KEY_LINES.open, WINDOW_LINES.near, ...everyShiftLine(), ...everyBreakLine()];
 }
 
 /** The fact a door leaves once open, for the beat that needs it. */
@@ -775,7 +778,11 @@ function withWindowLink(plan: Plan, guide: Guide, window: WayInWindow | undefine
   if (!best) return plan;
   const place = names.get(window.room);
   const there = place ? called(place) : 'the next room';
-  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, flier, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
+  // Bat's scene may be a round's first, which he alone may begin from his way in. Put before it in his round, the opener's
+  // would be that round's first, which goes on from where the crew gathered (goingOn.ts `isGathered`), not from where they
+  // are (#498: Dog went from where she began); so it is the last of the round before.
+  const round = (flier.round ?? 1) > (plan.beats[need - 1].round ?? 1) ? plan.beats[need - 1].round : flier.round;
+  const opener = linkBeat(guide, 'unlatch', best.who, window.room, best.route, { round, hour: flier.hour }, 'open the window', `On to ${there}: open the window for ${our(flier.who)}.`);
   let linked = insertBeats(plan, need, [opener]);
   linked = walkOn(linked, guide, need, avoid);
   const own: LinkWindow = { at: { ...window.at }, out: window.out, width: window.width, foot: window.foot, top: window.top, room: window.room, inside: { x: window.inside.x, y: window.inside.y, z: window.inside.z }, by: need, for: need + 1, told: (plan.seed + need + plan.beats.length) % WINDOW_TELLINGS.length };

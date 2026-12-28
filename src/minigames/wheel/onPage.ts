@@ -55,7 +55,8 @@ const CUTS_AT = { behind: 0.03, lands: 0.94, face: 0.4 } as const;
 
 /** Off her feet, she is carried up the side behind her, and slides down again: so far round, in radians, and how long each time. */
 const TUMBLES = { round: 1.25, seconds: 0.75 } as const;
-const SEAT = metres(0.28);
+/** Sitting, she is so much lower to be seen by whoever looks. */
+const SITS_LOWER = metres(0.28);
 /** The picture shakes for so long, as it lands with a bang. */
 const SHAKES = { seconds: 0.6, by: metres(0.1) } as const;
 
@@ -79,14 +80,14 @@ export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1, loo
     visited = way && { way, bridge: laid.gate, wheel: inside };
     return visited && startVisit(visited, (from, at) => (company?.canCome() ? ledOff : byTheScarf)(from, at));
   };
-  const walk = startWheelWalk(run, laid.wheel, round, comes, () => ({ ...spotAt(inside), y: inside.y - SEAT, yaw: outYaw, pitch: 0, vx: 0, vz: 0, vy: 0, standing: true }) as Player);
+  const walk = startWheelWalk(run, laid.wheel, round, comes, () => ({ ...spotAt(inside), y: inside.y - SITS_LOWER, yaw: outYaw, pitch: 0, vx: 0, vz: 0, vy: 0, standing: true }) as Player);
   let isHeardLanding = false;
   /** His steps, once there is somebody to be heard. */
   let guardEars: ReturnType<typeof createGuardEars> | undefined;
   let [listened, creaked] = [0, 0];
   const inYaw = Math.atan2(side.x - inside.x, side.z - inside.z);
-  /** On her tail, on the boards: the movement is made for a seat so high. */
-  const sits = (at: Spot): Body => ({ ...at, y: at.y - SEAT, standing: true, vy: 0, doing: { feels: 'afraid', play: 'sit' } });
+  /** On her tail, on the boards. */
+  const sits = (at: Spot): Body => ({ ...at, standing: true, vy: 0, doing: { feels: 'afraid', play: 'sit', seat: 0 } });
   const outYaw = inYaw + Math.PI;
   const spotAt = ({ x, y, z }: Vec) => ({ x, y, z });
   const pace = metres(TREADWHEEL_FLOOR) * Math.abs(wheel.rate);

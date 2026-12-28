@@ -10,7 +10,7 @@ import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { waterDoes } from '../fountainWords';
 import { liftDoes, ridesLift } from '../liftWords';
-import { darkDoes, doorDoes, keyDoes, passDoes, windowDoes } from '../links';
+import { darkDoes, doorDoes, everyWindowDoes, keyDoes, passDoes, windowDoes } from '../links';
 import { GREAT_PRIZES, isGreatPrize } from '../../play/carry';
 import { CREW_NAMES, type CrewName } from '../ask';
 import { doneTo, everyForm, spokenOf, willDo } from '../crewNames';
@@ -60,7 +60,7 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...GOES[who].flatMap((one) => places.map((place) => one.replace('*', place))),
       ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...CREW_NAMES.filter((other) => other !== who).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS, ...WITH_A_ROPE] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
-      ...CREW_NAMES.filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other), windowDoes(other)]),
+      ...CREW_NAMES.filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other)]), ...(who === 'bat' ? [] : everyWindowDoes()),
       // A way broken open for another, which is Dog's to do (dogBreaks.ts).
       ...(who === 'dachshund' ? CREW_NAMES.filter((other) => other !== who).flatMap((other) => (['stones', 'door'] as const).map((shut) => breakDoes(other, shut))) : []),
       // What is in another's way shifted out of it (dogsPlace.ts).

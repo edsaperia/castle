@@ -32,10 +32,12 @@ export function createKitView({ group, carried }: MinigameStage): KitView {
   const far = new THREE.Mesh(hook, material);
   for (const one of [...pieces, far]) one.frustumCulled = false;
   root.add(...pieces, far);
-  function across({ rope, thrown, tight, reach: has = 1 }: NonNullable<Kit['across']>, near: Place, isAimed: boolean, isDrawnIn: boolean) {
+  function across({ rope, thrown, tight, reach: has = 1 }: NonNullable<Kit['across']>, near: Place, paws: Place, isAimed: boolean, isDrawnIn: boolean) {
     const [{ at: a }, { at: b }] = rope.ends;
     const isFirst = Math.hypot(a.x - near.x, a.z - near.z) < Math.hypot(b.x - near.x, b.z - near.z);
-    const [from, to] = isFirst ? [a, b] : [b, a];
+    const [end0, to] = isFirst ? [a, b] : [b, a];
+    // Aimed, the line is where it will lie; thrown, it is in his paws until it is tight.
+    const from = isAimed ? end0 : paws;
     const long = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     // As far as the hook has reach for, and no further than the far end.
     const reach = drawnReach(has) * (isAimed ? 1 : thrown);
@@ -89,7 +91,7 @@ export function createKitView({ group, carried }: MinigameStage): KitView {
       for (const one of [...pieces, far]) one.visible = false;
       // Sent to throw to one place, the line is there whichever way he points.
       if (kit.points && !kit.across) pointing(kit.points, kit.at);
-      if (kit.across) across(kit.across, kit.at, doing === 'aims across', doing === 'draws in');
+      if (kit.across) across(kit.across, kit.at, paws, doing === 'aims across', doing === 'draws in');
       // Whirled, it goes round at his side.
       if (doing === 'aims across' && (kit.across?.reach ?? kit.points?.reach) !== undefined) {
         const round = time * WHIRL.turns * 2 * Math.PI;
