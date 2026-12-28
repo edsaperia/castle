@@ -45,6 +45,7 @@ import { brokenWall, fallenStone, growTuft, hangIvy } from './ruins';
 import { alongWalkways, hasBalustrade } from './walkways';
 import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
+import { ASLEEP } from './sleepers';
 import { hasPier, wallsAt, type WallsAt } from './wallEnds';
 import { buildUnderside } from './undersides';
 import { isWideHall, shapeOfHall } from './vaultBays';
@@ -69,6 +70,8 @@ export interface CastleWindow {
   tile: number;
   /** Its casements stand open: one of a heist's crew climbs in by it, or Fox goes out by it, or in, along a ledge. */
   isOpen?: 'climb' | 'ledge';
+  /** Its curtains are drawn, for somebody is asleep in the room (sleepers.ts). */
+  isCurtained?: true;
 }
 
 /** What the castle's own walls and roofs tell of themselves, once they stand. */
@@ -384,7 +387,8 @@ class Dresser {
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
     const hearth = hearthWall(plan);
     for (const room of plan.rooms) {
-      if (room.openToSky || room.kind === 'cloister') continue;
+      // Nor has a strongroom any: its door is the one way in.
+      if (room.openToSky || room.kind === 'cloister' || room.purpose === 'strongroom') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
       const kept = new Set(this.wallsToKeep(room));
@@ -975,7 +979,7 @@ class Dresser {
       if (!sources.has(room)) sources.set(room, []);
       sources.get(room)!.push({ at: middle, inward: [inside[0] - middle[0], inside[1] - middle[1]], area: width * (top - foot) * open });
     };
-    for (const { room, cell, side, foot, top, width } of this.windows) add(room, this.storeys.cells.get(cell)!.sides[side], foot, top, width);
+    for (const { room, cell, side, foot, top, width, isCurtained } of this.windows) add(room, this.storeys.cells.get(cell)!.sides[side], foot, top, width, isCurtained ? ASLEEP.letsIn : undefined);
     for (const { floor, between: [one, other] } of this.plan.openings) {
       for (const [inside, outside] of [[one, other], [other, one]]) {
         const [room, open] = [this.storeys.at(floor, inside), this.storeys.at(floor, outside)];

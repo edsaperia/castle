@@ -5,6 +5,7 @@ import { MATERIAL_NAMES, tilingSurface, type MaterialName } from '../src/materia
 import { landscapePicture, portraitPicture } from '../src/materials/pictures';
 import { normalMap, type Surface } from '../src/materials/surface';
 import { seam, stepsAcross, turned } from './helpers/seams';
+import { expectWithin } from './helpers/pace';
 
 /** Everything that repeats, written out by hand so that a missing or stray material is caught. */
 const TILING: readonly MaterialName[] = [
@@ -78,11 +79,7 @@ describe('materials', () => {
   });
 
   it('are all made in under 5 seconds [timed]', () => {
-    const start = performance.now();
-    for (const make of Object.values(ALL)) normalMap(make(3));
-    const taken = performance.now() - start;
-    console.info(`All ${Object.keys(ALL).length} surfaces made in ${Math.round(taken)} ms`);
-    expect(taken).toBeLessThan(5000);
+    expectWithin(`all ${Object.keys(ALL).length} surfaces`, 5000, () => { for (const make of Object.values(ALL)) normalMap(make(3)); });
   });
 });
 

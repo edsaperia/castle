@@ -332,7 +332,7 @@ describe('a rope across, for somebody else', () => {
     const ropes = createRopes();
     const kit = aiming(ropes);
     // Its reach swells to the far tower and sinks back, again and again.
-    for (const held of [0.3, KIT.whirl.takes * 0.8, KIT.whirl.takes * 1.1]) {
+    for (const held of [0.3, KIT.whirl.takes * 0.85, KIT.whirl.takes * 1.1]) {
       go(kit, held, { up: 0, isHeld: true });
       expect(isReaching(kit)).toBe(false);
       go(kit, 3, { up: 0 }, ({ doing }) => doing === 'draws in');
@@ -343,6 +343,23 @@ describe('a rope across, for somebody else', () => {
     throwsIt(kit);
     go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
     expect(kinds(kit).at(-1)).toBe('holds across');
+  });
+
+  it('catches still where it is let go of a little after it reached, and is whirled at once by one who holds as it comes in', () => {
+    const kit = aiming();
+    go(kit, 3, { up: 0, isHeld: true }, isReaching);
+    go(kit, 3, { up: 0, isHeld: true }, (one) => !isReaching(one));
+    go(kit, KIT.whirl.late - 0.08, { up: 0, isHeld: true });
+    expect(isReaching(kit)).toBe(false);
+    go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    expect(kinds(kit).at(-1)).toBe('holds across');
+
+    const other = aiming();
+    go(other, 0.3, { up: 0, isHeld: true });
+    go(other, 1, { up: 0 }, ({ doing }) => doing === 'draws in');
+    go(other, 3, { up: 0, isHeld: true }, isReaching);
+    go(other, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    expect(kinds(other).at(-1)).toBe('holds across');
   });
 
   it('reaches for long enough to be let go of by hand, and not at once', () => {

@@ -18,10 +18,41 @@ export const COUNT_NAMES = [
   ['arches', 'greatArches'], ['towers', 'greatTowers'], ['rise', 'towerRise'], ['wells', 'stairwells'], ['descents', 'descents'],
   ['scales', 'scales'], ['magic', 'magic'], ['cloisters', 'cloisters'], ['below', 'floorsBelow'],
 ] as const;
-/** What only an address names, and the form does not. */
-const UNFORMED_NAMES = [['size', 'size'], ['rounds', 'rounds'], ['watches', 'watches'], ['crossings', 'crossings'], ['overlooks', 'overlooks'], ['shortwalks', 'shortWalks'], ['ownways', 'ownWays'], ['highbridges', 'highBridges'], ['wet', 'wetCellar']] as const;
-const UNFORMED_CHOICES = [['loot', 'loot'], ['frees', 'frees'], ['ground', 'ground'], ['house', 'house'], ['climb', 'climbingTower'], ['feature', 'grandFeature'], ['machine', 'machine'], ['household', 'household']] as const;
-export const CHOICE_NAMES = [['symmetry', 'symmetry'], ['degree', 'symmetryDegree'], ['wall', 'curtainWall'], ['sizes', 'roomSizes'], ['chapel', 'chapel'], ['walkways', 'walkways'], ['buttresses', 'buttresses'], ['site', 'siteKind'], ['entrance', 'entrance']] as const;
+/** What only an address names, and the form does not. One to a line, so that each change edits its own. */
+const UNFORMED_NAMES = [
+  ['size', 'size'],
+  ['rounds', 'rounds'],
+  ['watches', 'watches'],
+  ['crossings', 'crossings'],
+  ['overlooks', 'overlooks'],
+  ['shortwalks', 'shortWalks'],
+  ['ownways', 'ownWays'],
+  ['highbridges', 'highBridges'],
+  ['wet', 'wetCellar'],
+] as const;
+const UNFORMED_CHOICES = [
+  ['loot', 'loot'],
+  ['frees', 'frees'],
+  ['asleep', 'asleep'],
+  ['ground', 'ground'],
+  ['house', 'house'],
+  ['climb', 'climbingTower'],
+  ['feature', 'grandFeature'],
+  ['machine', 'machine'],
+  ['strongroom', 'strongroom'],
+  ['household', 'household'],
+] as const;
+export const CHOICE_NAMES = [
+  ['symmetry', 'symmetry'],
+  ['degree', 'symmetryDegree'],
+  ['wall', 'curtainWall'],
+  ['sizes', 'roomSizes'],
+  ['chapel', 'chapel'],
+  ['walkways', 'walkways'],
+  ['buttresses', 'buttresses'],
+  ['site', 'siteKind'],
+  ['entrance', 'entrance'],
+] as const;
 
 export function readAddress(search: string): Address {
   const address = new URLSearchParams(search);

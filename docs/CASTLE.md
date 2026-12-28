@@ -66,6 +66,7 @@ A quarter turn could keep its stairwells, four of them, but then half the seeds 
 | `planting.ts`, `maze.ts`, `plantingView.ts` | What is planted in those plots ([PLANTING.md](PLANTING.md)) |
 | `weathering.ts`, `outerWalls.ts`, `rainStreaks.ts`, `wallPlants.ts`, `onWallsView.ts` | Weathered stone, and ivy, wisteria and roses on the walls ([WEATHERING.md](WEATHERING.md)) |
 | `grilles.ts` | Closed gates and portcullises between two spaces, seen through from both sides ([DOORS.md](DOORS.md)) |
+| `sleepers.ts` | Whoever of the house is asleep by day, and their drawn curtains ([ASLEEP.md](ASLEEP.md)) |
 | `railings.ts` | Iron railings and tall gates outside: forecourts, round courts and across them ([RAILINGS.md](RAILINGS.md)) |
 | `models.ts`, `furnishingsView.ts` | Those furnishings made from `src/props/` and taken apart into plain data, and their drawing |
 | `meshData.ts` | Collects the faces as plain arrays, by material |

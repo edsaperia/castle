@@ -13,6 +13,7 @@ import { bothLevels } from './bothLevels';
 import { piecesOf, withLeaves, withPieces } from './pieceLevel';
 import { castleSolids, geometryOf } from './solids';
 import { createGreatDoors, greatDoorsOf, type GreatDoors } from './greatDoors';
+import { openStrongroom, type Strongroom } from './strongroom';
 import { withShutWays, type ShutWay } from './shutWays';
 import { withWetCellar } from './wetCellar';
 import { withCarriers } from './carriers';
@@ -351,16 +352,18 @@ export interface OpenCastle extends CastleShape {
   shut: Set<ShutWay>;
   /** Its gates' great doors, open until somebody shuts them for the night. */
   greatDoors: GreatDoors;
+  /** Its strongroom, with how far open its door is. */
+  strongroom?: Strongroom;
 }
 
 /** The fires on its hearths, which burn on when their room is put out. */
 export const firesOf = ({ lamps, furnishings }: Pick<DressedCastle, 'lamps' | 'furnishings'>) => [...lamps.filter(({ kind }) => kind === 'Fireplace'), ...furnishings.fires];
 
 export function openShape({ plan, dressed, storeys: { raised, towers, grilles } }: PackedShape, { land, turn, toPlan, onLand, stone, start, grounds, waters, pits }: PackedLand): CastleShape {
-  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed(firesOf(dressed)), ropes: createRopes() };
+  return { plan, dressed: { ...dressed, plan, storeys: new Storeys(plan, raised, towers, grilles) }, land, turn, toPlan: new THREE.Matrix4().fromArray(toPlan), onLand, stoneOnLand: stone, start, grounds, waters, pits, dungeon: openDungeon(dressed.dungeon?.places), snuffed: createSnuffed(firesOf(dressed), new Set(dressed.sleepers.asleep.map(({ room }) => room))), ropes: createRopes() };
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
+  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), strongroom: openStrongroom(shape, shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

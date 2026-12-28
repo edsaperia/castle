@@ -16,6 +16,7 @@ import { createRng } from '../src/rng';
 import { heightAt } from '../src/terrain/heightfield';
 import { castleInHooks } from './helpers/castleInHooks';
 import { walkTo } from './helpers/walkRoutes';
+import { expectWithin } from './helpers/pace';
 
 /** The cells one can go between, found from the hedges alone: a step is free if no hedge lies across it. */
 function wayThrough({ size, hedges, entry }: Maze, to: Point): Point[] | null {
@@ -224,10 +225,6 @@ describe('the picture of the flowers', () => {
   });
 
   it('is painted in under a second [timed]', () => {
-    const start = performance.now();
-    paintFlowers(2);
-    const taken = performance.now() - start;
-    console.info(`Flowers painted in ${Math.round(taken)} ms`);
-    expect(taken).toBeLessThan(1000);
+    expectWithin('the flowers’ pictures', 1000, () => paintFlowers(2));
   });
 });

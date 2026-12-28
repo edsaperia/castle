@@ -310,7 +310,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       const toFree: { dispose(): void }[] = [];
       const sheet = glassSheetTexture(new Uint8Array(0));
       const glass = glassMaterials(sheet);
-      glass.setSky(seen, skyward(seen.direct.direction));
+      glass.setSky(seen, skyward(seen.direct.direction), plan.recipe.asleep === 'by day');
       toFree.push(sheet, glass.inside, glass.outside);
       const own = { 'Stained glass': glass.inside, 'Stained glass from outside': glass.outside };
       const sightlines = new Sightlines(dressed.storeys, dressed.windows.filter(({ isOpen }) => isOpen));
@@ -387,7 +387,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
       (materials.get('Ledge plants') as THREE.MeshLambertMaterial).color.setRGB(...PLANT_TINTS[seen.season]);
       materials.setSeason(seen.season);
       grassWind.set(seen.wind, dressed.cloths.windWay);
-      materials.light.setSky(seen);
+      materials.light.setSky(seen, plan.recipe.asleep === 'by day');
       // A room seen from too far off to look into: a little of the sky, and a little candlelight.
       darkMaterial.color.setHex(seen.ambient.sky).multiplyScalar(seen.ambient.strength * 0.03).add(CANDLELIT);
       materials.light.setLamps(lightsOf(dressed), dressed.roomNumbers, castle.snuffed, new Set(dressed.candlelit.map(({ room }) => room)));
