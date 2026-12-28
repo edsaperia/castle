@@ -29,6 +29,8 @@ export const WHISKER = { gives: 1, pace: 0.15, lasts: 0.6 } as const;
 /** How far off the post is, and how far down at the least. */
 export const FAR = { least: metres(42), most: metres(78), drop: metres(6) } as const;
 export const LOOKS = 2.2;
+/** How far off its mark the bow points at first, aside and up. */
+export const AT_FIRST = { yaw: 0.06, pitch: 0.03 } as const;
 
 export interface LongRound {
   /** From its middle to its edge. */

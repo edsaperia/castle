@@ -23,14 +23,15 @@ export function rangeOn(roof: LongShotRoof, round: Round, seed: number): Range {
 /** The rope the umbrella leaves: the very one that was found, from our edge to where it is tied on the post. */
 export const ropeLeft = (roof: LongShotRoof): Strung => roof.rope;
 
-/** Both parts' results as one: their seconds, par, slips and clean moves added, and how well, as the mean of the two. */
+/** Both parts' results as one: their seconds and par added, the pieces that went in first time and that needed help, and how well, as the mean of the two. */
 export function bothOf(first: MinigameResult, second: MinigameResult): MinigameResult {
   const quality = (first.quality + second.quality) / 2;
   return {
     ...second, quality,
     grade: first.grade === 'badly' || second.grade === 'badly' ? 'badly' : first.grade === 'well' && second.grade === 'well' ? 'well' : 'slowly',
     seconds: first.seconds + second.seconds, par: first.par + second.par,
-    noises: first.noises + second.noises, mistakes: first.mistakes + second.mistakes, clean: first.clean + second.clean,
+    // A miss is said in the verdict, and not counted with the pieces that needed help.
+    noises: first.noises + second.noises, mistakes: first.mistakes, clean: first.clean,
   };
 }
 
@@ -80,7 +81,7 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
     get seconds() { return together.seconds + (shot?.seconds ?? 0); },
     get par() { return together.par + (shot?.par ?? 0); },
     another: 'Another roof',
-    counts: { clean: ['clean', 'clean'], mistakes: ['slip', 'slips'] },
+    counts: { clean: ['piece in first time', 'pieces in first time'], mistakes: ['piece that needed help', 'pieces that needed help'] },
     get result() {
       const first = together.result;
       const second = shot?.result;
