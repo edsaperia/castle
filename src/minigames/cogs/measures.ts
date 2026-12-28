@@ -46,7 +46,12 @@ export const PACE = { drives: 1.1, home: 30 } as const;
 export const RUNS = { faster: 0.5, strikes: 1.3, each: 0.55, times: 3, over: 3.8 } as const;
 /** The same where it lifts a grille: the picture goes to it, it goes up for so long, and it is over. And before it all, how long the grille is looked at. */
 export const LIFTS = { goes: 1, comes: 0.9, from: 2, takes: 1.7, over: 4.6, first: 1.1 } as const;
+/** And where it is the castle's clock: it goes, the picture goes up along its shaft, it strikes so long after its hands move, and it is over. */
+export const GOES = { from: 0.5, looks: 1, comes: 1.1, strikes: 0.4, over: 6 } as const;
 
+/** How thick a cog is, and how high things are over the bench: the plate, a cog on its peg, and one in the fingers. */
+export const THICK = 0.16;
+export const LIES = { plate: 0.1, cog: 0.2, held: 0.62 } as const;
 export const UNIT = metres(0.07);
 /** The bench it lies on: how high, and the middle of the board and the leather beside it, in its own units. */
 export const HIGH = metres(0.7);

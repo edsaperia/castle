@@ -14,6 +14,7 @@ import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
 import { withLedges, withRopeWalk } from './games/balance';
 import { placeGames, placeRough, type RoughAsked } from './games';
+import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
 import { placeDinner } from './dinner';
 import { kindOf } from './beats';
@@ -49,8 +50,8 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
-  // A way of their own is played wherever the castle has it, and the rest are placed round that.
-  const bare = withRopeWalk(withLedges(plan, dressed, level, graph), dressed, graph);
+  // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
+  const bare = withClockwork(withRopeWalk(withLedges(plan, dressed, level, graph), dressed, graph), dressed, level, names);
   // The castle's own story first: the guard who waits for his dinner.
   const waiting = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
   const watched = yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);

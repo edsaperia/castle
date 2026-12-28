@@ -10,7 +10,7 @@ type Add = <T extends THREE.Mesh>(mesh: T) => T;
 
 /** So many spots over her as she is wound up. */
 export const SPOTS = 4;
-export interface SpotRow { readonly at: Spot3; readonly up: number; readonly lit: number; /** Hers are gold; red ones throb, and mean hold on. */ readonly colour: 'gold' | 'red'; readonly count: number }
+export interface SpotRow { readonly at: Spot3; readonly up: number; readonly lit: number; /** Hers are gold; red ones throb, and mean hold on. */ readonly colour: 'gold' | 'red'; readonly count: number; /** Larger than usual, for one seen from further off. */ readonly size?: number }
 
 const COLOURS = { gold: new THREE.Color(0xffc648), red: new THREE.Color(0xe8503a) } as const;
 const [DULL, NIGHT] = [new THREE.Color(0x6a4a30), new THREE.Color(0x1a120c)];
@@ -26,10 +26,11 @@ export function strainSpots(add: Add) {
       const [rx, rz] = [Math.cos(yaw), -Math.sin(yaw)];
       let used = 0;
       for (const row of rows) for (const isBack of [true, false]) for (let i = 0; i < row.count; i++) {
-        const c = metres((i - (row.count - 1) / 2) * 0.2);
+        const { size = 1 } = row;
+        const c = metres((i - (row.count - 1) / 2) * 0.2 * size);
         const isLit = i < row.lit;
         const throb = isLit && row.colour === 'red' ? 1 + 0.25 * Math.abs(Math.sin(time * 14)) : 1;
-        mesh.setMatrixAt(used, matrix.compose(at.set(row.at.x + rx * c, row.at.y + row.up, row.at.z + rz * c), turn, scale.setScalar((isLit ? 1 : 0.7) * throb + (isBack ? 0.35 : 0))));
+        mesh.setMatrixAt(used, matrix.compose(at.set(row.at.x + rx * c, row.at.y + row.up, row.at.z + rz * c), turn, scale.setScalar(size * ((isLit ? 1 : 0.7) * throb + (isBack ? 0.35 : 0)))));
         mesh.setColorAt(used++, isBack ? NIGHT : isLit ? COLOURS[row.colour] : DULL);
       }
       mesh.count = used;
