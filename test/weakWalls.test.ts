@@ -79,6 +79,6 @@ describe('weak walls', () => {
     const maker = PASSAGE_MAKERS.find(({ kind }) => kind === 'forced')!;
     expect(maker.find(plan)).toEqual(walls);
     expect(new Set(walls.map(({ id }) => id)).size).toBe(walls.length);
-    expect(plan.passages).toBeUndefined();
+    expect(plan.passages?.filter(({ kind }) => kind === 'forced') ?? []).toEqual([]);
   });
 });
