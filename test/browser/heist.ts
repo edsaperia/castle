@@ -311,8 +311,10 @@ for (let i = 0; i < count; i++) {
       await page.waitForTimeout(800);
       await picture('heist-link-door-barred');
     }
-    await placeAt(end);
+    // Up to it on its barred side, within reach, as the way there comes: whether sent to it or going through it.
+    await placeAt({ x: x + link.door.out[0] * 0.36, y: z, z: -(y + link.door.out[1] * 0.36) }, Math.atan2(link.door.out[0], -link.door.out[1]));
     await page.waitForFunction((i: number) => (window as any).castleChecks.heist.doors.find(({ door }: { door: { by: number } }) => door.by === i).share === 1, i, { timeout: 10_000 });
+    await placeAt(end);
     assert.equal(await solid(), false, 'the door is open, and not in the way');
     links.push(goal);
     linkDoor = link.door;
