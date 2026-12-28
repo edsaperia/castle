@@ -21,6 +21,8 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { DOOR_LINES, withLinks } from './links';
 import { createLevers } from '../machines/levers';
+import { isDinnerUp } from './dinner';
+import { LEVER_LINE } from './dinnerWords';
 import { machinesInPlay } from '../machines/live';
 import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
@@ -893,8 +895,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     game = own;
     asleep = [];
     const who = playing;
+    // With his dinner before him, he has his back to them.
+    const watch = asked.fed && castle && isDinnerUp(machinesInPlay(castle.dressed)) ? asked.fed : asked.watch;
     if (asked.watch && who) lookForRescue(who, asked.round, asked.seed);
-    const isBegun = minigames.begin(asked.watch ? (own) => evading(own, asked.watch!, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
+    const isBegun = minigames.begin(watch ? (own) => evading(own, watch, who && { who, canCome: () => rescue !== undefined }) : asked.name, asked.round, asked.seed, ({ seconds, noises: heard, mistakes, lost: slipped = 0, isTaken, isMissed = false }) => {
       own.isOver = true;
       // However it went, the way on is open.
       standing.get(own.beat)?.open();
@@ -1648,9 +1652,13 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // In the room of a door to unbar, the line is that and no more: the door is there to be seen.
       // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
       const isAtDoor = clock.state === 'running' && !leaving?.isBlown && doors.some(({ door, share }) => door.by === clock.beat && share === 0 && room === door.room);
-      const words = guiding && (isAtDoor ? DOOR_LINES.near : guiding.words);
+      // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
+      const own = plan.beats[clock.beat];
+      const isToPull = clock.state === 'running' && !leaving && own?.dinner !== undefined && room === own.where.room && !isDinnerUp(machinesInPlay(castle.dressed));
+      const near = isAtDoor ? DOOR_LINES.near : isToPull ? LEVER_LINE : undefined;
+      const words = guiding && (near ?? guiding.words);
       const shown = setting ?? (clock.state === 'running' ? guiding : undefined);
-      if (shown) toSay = guided(shown, isAtDoor ? DOOR_LINES.near : shown.words, player.y);
+      if (shown) toSay = guided(shown, near ?? shown.words, player.y);
       hud.show(plan, clock, held(), (setting && { words: setting.words, mood: setting.mood }) ?? (guiding && { words: words!, mood: guiding.mood, ticked: guiding.ticked?.words, arrived: arrived?.words, floors: clock.state === 'running' ? plan.beats[clock.beat].where.floor - (Math.floor(player.y / 2 + 0.2) + 1) : 0 }), before, ending());
     },
     reset: () => reset(),

@@ -46,6 +46,8 @@ export interface Watch {
   /** Seconds a way past takes, whenever it is begun, on the whole; and seconds for the same walk with nobody there. */
   readonly takes: number;
   readonly walk: number;
+  /** They hear nobody walk or run: they make more noise themselves. */
+  readonly isDeaf?: true;
 }
 
 /** How far apart the places looked at are, and the furthest two that are next to each other. */
@@ -206,8 +208,12 @@ function together(rounds: readonly GuardRound[]): GuardRound[] | undefined {
   return evened.every(({ posts }) => posts.every(({ stands }) => stands < 9)) ? evened : undefined;
 }
 
-/** Looks for a scene in the room that a way goes through, by the light there is while everything burns, stopping every few milliseconds for a page that has pictures to draw meanwhile. */
-export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to }: Through, howLit: HowLit = ALL_LIT): Generator<void, Watch | undefined> {
+/**
+ * Looks for a scene in the room that a way goes through, by the light there is while everything burns, stopping every few
+ * milliseconds for a page that has pictures to draw meanwhile. With `asked`, for one guard whose round is one of those, who
+ * has something to do there; else his round is any that crosses the way.
+ */
+export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: number, { room: id, from, to }: Through, howLit: HowLit = ALL_LIT, asked?: readonly GuardRound[]): Generator<void, Watch | undefined> {
   const room = storeys.plan.rooms.find((one) => one.id === id);
   if (!level.cast || !room || !KINDS.has(room.kind)) return undefined;
   const rng = createRng((seed * 6113 + round * 7919) ^ 0x6a4d);
@@ -228,7 +234,15 @@ export function* findWatch(storeys: Storeys, level: Level, round: Round, seed: n
   /** What stands between a place where a guard may be and any other, asked once. */
   const isClear = isClearIn(level);
   const found: { watch: Watch; worth: number }[] = [];
-  for (let tried = 0; tried < TRIES && found.length < ENOUGH; tried++) {
+  for (const one of asked ?? []) {
+    if (found.length >= ENOUGH) break;
+    yield;
+    const [p, q] = one.posts;
+    if (![p, q].every((post) => fits(level, post)) || !isWalkable(level, p, q)) continue;
+    const watch = yield* wayPast({ round, seed, room: id, guards: [one] });
+    if (watch) found.push(watch);
+  }
+  for (let tried = 0; !asked && tried < TRIES && found.length < ENOUGH; tried++) {
     yield;
     const some: GuardRound[] = [];
     for (let i = 0; i < 24 && some.length < own.guards; i++) {
