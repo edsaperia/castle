@@ -1,16 +1,21 @@
 // The great spit of Mousehold's kitchen (docs/MACHINES.md, #263): as plain data, and in the castles that have it.
+import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { distance } from '../src/architecture/plan';
 import { castleNamed } from '../src/campaign/castles';
-import { planFor } from '../src/castle/createCastle';
+import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { greatSpit, ringsForDinner, type SpitPlace } from '../src/castle/machines/spit';
 import { spitWallsOf } from '../src/castle/machines/spitPlace';
 import { settle } from '../src/castle/wish';
+import { buildNavGraph, clearJoins } from '../src/guards/navigation';
 import { carriesUnder, COVER } from '../src/machines/cover';
 import { createMachineEars } from '../src/machines/ears';
+import { createLevers, LEVER_REACH } from '../src/machines/levers';
 import { machineRefusals, type Part } from '../src/machines/machine';
 import { outOfOrder, startMachine } from '../src/machines/run';
+import { createMeshLevel } from '../src/player/meshLevel';
+import { placePlayer, tick as step } from '../src/player/movement';
 import { teethOf } from '../src/props/machineParts';
 import { metres } from '../src/scale';
 import { SPIT } from '../src/spitMeasures';
@@ -147,11 +152,66 @@ describe('the great spit, heard', () => {
   });
 });
 
+describe('the lever of the great spit, in a heist', () => {
+  const lever = named(machine.parts, 'lever').at;
+  const [away, by] = [{ x: lever.x + 4, y: 0, z: lever.z }, { x: lever.x, y: 0, z: lever.z + metres(1) }];
+
+  it('is found with the flue shut and the waiter below, and sets it going for whoever comes up to it, once', () => {
+    const [run, levers] = [startMachine(machine), createLevers()];
+    // It had been going a while, with the waiter on its way down.
+    run.tick(15);
+    expect(levers.come([run], away)).toBeUndefined();
+    run.tick(8);
+    expect([run.faultOf('flue'), going(run), run.movedOf('dumb waiter'), run.movedOf('waiter in the hall')]).toEqual(['shut', ['kitchen fire'], 0, 0]);
+    expect(levers.come([run], by)).toBe(run);
+    expect(levers.come([run], by)).toBeUndefined();
+    run.tick(14);
+    expect([run.faultOf('flue'), run.movedOf('waiter in the hall')]).toEqual([undefined, 1]);
+  });
+
+  it('is not thrown from the floor above, is shut again for another go, and open where there is no heist', () => {
+    const [run, levers] = [startMachine(machine), createLevers()];
+    levers.come([run], away);
+    expect(levers.come([run], { ...by, y: 2 })).toBeUndefined();
+    levers.come([run], by);
+    levers.reset();
+    levers.come([run], away);
+    expect(run.faultOf('flue')).toBe('shut');
+    levers.open();
+    expect(run.faultOf('flue')).toBeUndefined();
+  });
+
+  it('leaves a fault of another kind as it is, and a machine without a lever alone', () => {
+    const broken = startMachine({ ...machine, parts: machine.parts.map((one) => (one.id === 'flue' ? { ...one, fault: 'broken' as const } : one)) });
+    const bare = startMachine({ ...machine, parts: machine.parts.filter(({ kind }) => kind !== 'lever') });
+    const levers = createLevers();
+    expect([levers.come([broken, bare], by), broken.faultOf('flue'), bare.faultOf('flue')]).toEqual([undefined, 'broken', undefined]);
+  });
+});
+
 it('a part that goes to and fro is refused without ends', () => {
   expect(machineRefusals({ name: 'spit', parts: [{ ...named(machine.parts, 'kitchen fire'), rests: 2 }] })).toEqual(['The kitchen fire goes to and fro, and has no ends, or goes back by itself.']);
 });
 
 describe.each([1, 4, 7, 11, 16, 17])('the kitchen of Mousehold, seed %i', (seed) => {
+  it('has floor before its lever that is walked to from the nearest place on the kitchen’s ways', () => {
+    const graph = buildNavGraph(castle.storeys);
+    const { kitchen } = spitWallsOf(castle.storeys)!;
+    const { at, yaw: faces } = named(castle.machines[0].parts, 'lever');
+    const level = createMeshLevel([new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -0.02, 0), ...castleSolids(castle)]);
+    while (!clearJoins(graph, level)(1000));
+    // A step out from the hearth, on the lever's side of it.
+    const goal = { x: at.x + Math.sin(faces) * metres(0.85), z: at.z + Math.cos(faces) * metres(0.85) };
+    const [start] = graph.kind.flatMap((kind, id) => (kind === 'cell' && graph.room[id] === kitchen.id ? [id] : [])).sort((a, b) => Math.hypot(graph.x[a] - goal.x, -graph.y[a] - goal.z) - Math.hypot(graph.x[b] - goal.x, -graph.y[b] - goal.z));
+    let player = placePlayer(graph.x[start], 0.02, -graph.y[start], 0);
+    let nearest = Infinity;
+    for (let k = 0; k < 600; k++) {
+      player = step(level, { ...player, yaw: Math.atan2(player.x - goal.x, player.z - goal.z) }, { right: 0, forward: 1, fast: false });
+      nearest = Math.min(nearest, Math.hypot(player.x - at.x, player.z - at.z));
+    }
+    expect(nearest).toBeLessThan(LEVER_REACH);
+  });
+
   let castle: DressedCastle;
   beforeAll(() => { castle = dressCastle(planFor(settle(castleNamed('mousehold')!.recipe, seed), seed, true).plan); }, 60_000);
 

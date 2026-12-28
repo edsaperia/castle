@@ -1,12 +1,14 @@
 // Dog's topple played, tick by tick, as plain numbers, so that a script can play it (docs/TOPPLE.md). The stick walks her a
 // square at a time. A tap turns the thing beside her a quarter; the button held winds her up, as in the barge, and let go
 // she rams what is ahead. From there it runs by itself.
+import { createUndos, HELP_AFTER } from '../again';
 import { judge, type Asked, type Happening, type MinigameResult, type Round } from '../frame';
-import { FORCES, SPEED, WINDS, type Force } from '../barge/measures';
+import { SPEED, type Force } from '../barge/measures';
+import { createWind } from '../windUp';
 import { backOf, next, WAYS, type Way } from '../push/puzzle';
 import { wayOf } from '../push/run';
 import type { LaidTopple } from './lay';
-import { FALLS, HELP_AFTER, PROUD, RECOVERS, REPEAT, STEP, TAKES, TAP, TURN } from './measures';
+import { FALLS, PROUD, RECOVERS, REPEAT, STEP, TAKES, TAP, TURN } from './measures';
 import { cascade, solve, standsAt, type Cascade, type Piece, type Plan } from './rules';
 
 export type ToppleKind = 'walk' | 'turn' | 'nothing to turn' | 'winds' | 'wound up' | 'goes' | 'rocks' | 'strikes' | 'lands' | 'face' | 'short' | 'held' | 'barricade' | 'thud' | 'burst' | 'again' | 'undo' | 'help' | 'done';
@@ -60,12 +62,12 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
   const { hall } = laid;
   let [pieces, dog, facing] = [laid.pieces, laid.entry, startWay()] as [readonly Piece[], number, Way];
   let moving: { from: number; way: Way; along: number; of: number; isRam: boolean; force: Force } | undefined;
-  let wound: number | undefined;
+  const wind = createWind();
   let turning: { piece: number; from: Way; done: number } | undefined;
   let falling: { cascade: Cascade; starts: number[]; lasts: number[]; next: number; isOver: boolean } | undefined;
   let [time, count, most, rams, again, undone, ready] = [0, 0, 0, 0, 0, 0, 0];
   let rocked: { piece: number; at: number } | undefined;
-  let before: { pieces: readonly Piece[]; dog: number; facing: Way }[] = [];
+  const before = createUndos<{ pieces: readonly Piece[]; dog: number; facing: Way }>();
   let burstAt: number | undefined;
   let help: Help | undefined;
   let isHelped = false;
@@ -99,11 +101,7 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     }
     return besideNow();
   };
-  const forceNow = (): Force => {
-    let force: Force = 1;
-    if (wound !== undefined) for (const one of FORCES) if (wound >= WINDS[one - 1]) force = one;
-    return force;
-  };
+  const forceNow = (): Force => wind.force;
   const helpNow = () => {
     const plan = solve(hall, pieces, dog);
     const off = plan?.run.find(({ piece, way }) => pieces[piece].way !== way);
@@ -128,7 +126,7 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
       if (ahead < 0 || !hall.open[ahead] || standsAt(pieces, ahead) >= 0 || (at === hall.door.square && facing === hall.door.way)) break;
       [at, of] = [ahead, of + 1];
     }
-    before.push({ pieces, dog, facing });
+    before.keep({ pieces, dog, facing });
     moving = { from: dog, way: facing, along: 0, of, isRam: true, force };
     count = 0;
     tell('goes');
@@ -198,10 +196,10 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     get dog() { return dog; },
     get facing() { return facing; },
     get moving() { return moving; },
-    get wound() { return wound; },
+    get wound() { return wind.wound; },
     get force() { return forceNow(); },
-    get beside() { return moving || falling?.isOver === false || burstAt !== undefined ? undefined : (wound !== undefined && wound >= TAP ? aimedAt() : besideNow())?.piece; },
-    get isRamming() { return wound !== undefined && wound >= TAP; },
+    get beside() { return moving || falling?.isOver === false || burstAt !== undefined ? undefined : (wind.wound !== undefined && wind.wound >= TAP ? aimedAt() : besideNow())?.piece; },
+    get isRamming() { return wind.wound !== undefined && wind.wound >= TAP; },
     get isFaced() { const own = aimedAt(); return own !== undefined && pieces[own.piece].way === backOf(own.way); },
     get turning() { return turning; },
     get falling() { return falling; },
@@ -217,7 +215,7 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
     get help() { return help; },
     get happenings() { return happenings; },
     get result() { return result; },
-    get canUndo() { return before.length > 0 && burstAt === undefined && !moving && falling?.isOver !== false; },
+    get canUndo() { return before.count > 0 && burstAt === undefined && !moving && falling?.isOver !== false; },
 
     tick(seconds, asked) {
       time += seconds;
@@ -251,27 +249,25 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
         if (isHelped) helpNow();
       }
       const way = wayOf(asked.right, asked.up);
-      if (wound !== undefined) {
+      if (wind.wound !== undefined) {
         // Wound up, the stick only points her.
         if (way !== undefined) facing = way;
         if (!asked.isHeld) {
-          const [force, isTap] = [forceNow(), wound < TAP];
-          wound = undefined;
+          const [force, isTap] = [forceNow(), wind.wound < TAP];
+          wind.stop();
           if (isTap) tap();
           else ram(force);
           if (isHelped && !moving) helpNow();
           return;
         }
-        const was = forceNow();
-        wound += seconds;
-        if (forceNow() > was) tell('wound up');
+        if (wind.hold(seconds)) tell('wound up');
         return;
       }
       if (tapped && time >= ready && !turning) {
         tapped = false;
         if (way !== undefined) facing = way;
         if (asked.isHeld) {
-          wound = 0;
+          wind.begin();
           tell('winds');
         } else tap();
         return;
@@ -289,7 +285,9 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
 
     beginAgain() {
       if (burstAt !== undefined) return;
-      [pieces, dog, facing, moving, wound, turning, falling, before, rocked, ready] = [laid.pieces, laid.entry, startWay(), undefined, undefined, undefined, undefined, [], undefined, 0];
+      [pieces, dog, facing, moving, turning, falling, rocked, ready] = [laid.pieces, laid.entry, startWay(), undefined, undefined, undefined, undefined, 0];
+      wind.stop();
+      before.clear();
       count = 0;
       again++;
       if (isHelped) helpNow();
@@ -298,9 +296,10 @@ export function startTopple(laid: LaidTopple, round: Round, par: number): Topple
 
     /** What came down stands again, turned as it was. */
     undo() {
-      if (before.length === 0 || burstAt !== undefined || moving || falling?.isOver === false) return;
-      ({ pieces, dog, facing } = before.pop()!);
-      [wound, turning, falling, rocked, count] = [undefined, undefined, undefined, undefined, 0];
+      if (before.count === 0 || burstAt !== undefined || moving || falling?.isOver === false) return;
+      ({ pieces, dog, facing } = before.back()!);
+      [turning, falling, rocked, count] = [undefined, undefined, undefined, 0];
+      wind.stop();
       undone++;
       if (isHelped) helpNow();
       tell('undo');

@@ -10,6 +10,8 @@ export interface Standing {
   readonly around: { readonly x: number; readonly y: number; readonly z: number; readonly radius: number };
   /** What of it nobody walks through, as it stands now. */
   shut(): readonly ShutWay[];
+  /** The round of the heist that it is played in has begun: for what is otherwise until then. */
+  comes?(): void;
   /** Its way out is open to everybody from now on, whether or not it was played. */
   open(): void;
   /** Takes away for good whatever of it stands where this says somebody is to go. */
