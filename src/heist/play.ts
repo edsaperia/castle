@@ -195,7 +195,7 @@ export interface HeistPlay {
   readonly isLeaving: boolean;
   /** Seconds left of the scramble out of a plan that is blown, while there is one; and whether the castle's bell is struck now. */
   readonly scramble: number | undefined;
-  readonly tolls: boolean;
+  readonly tolls: number;
   /** Once it is over, for home: what it came to, what was carried out, and what each of the crew did. */
   readonly story: { ending: string; headline: string; carried: readonly ThingKind[]; deeds: readonly string[]; left: number; /** Whether whoever was locked up here is out. Undefined where nobody was. */ freed?: boolean; /** Nobody got home: it was only thought of, and not tried. */ isBlown?: boolean } | undefined;
   /** Once it is over, for the escapes: which end it was, and how each of the crew got out, from where, with what. */
@@ -304,7 +304,7 @@ export interface HeistNow {
   hasSeenCrown: boolean;
   cameFrom: { who: CrewName; at: Spot } | undefined;
   isWarned: boolean;
-  tolls: boolean;
+  tolls: number;
   seekingRescue: Generator<void, void> | undefined;
   rescue: Rescue | undefined;
   isNobodyNear: boolean;
@@ -449,7 +449,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   const sleeper = createLightSleeper();
   heist.isWarned = false;
   const scramble = createScramble();
-  heist.tolls = false;
+  heist.tolls = 0;
   /** While a scene past the guards is played: who would come if they were caught there, once that is known. */
   heist.seekingRescue = undefined;
   heist.rescue = undefined;
@@ -513,7 +513,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     [heist.hasSeenCrown, heist.cameFrom, heist.isWarned] = [false, undefined, false];
     sleeper.reset();
     scramble.stop();
-    heist.tolls = false;
+    heist.tolls = 0;
     forgetCapture();
     [heist.seekingRide, heist.filmingRide] = [undefined, undefined];
     heist.clock = startClock();
@@ -1587,7 +1587,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     },
     advance(seconds, player, before) {
       heist.seen = player;
-      heist.tolls = false;
+      heist.tolls = 0;
       heist.lineLeft = Math.max(0, heist.lineLeft - seconds);
       heist.toSay = before ? { words: before, step: before } : undefined;
       const now = performance.now();

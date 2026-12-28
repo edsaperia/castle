@@ -66,6 +66,8 @@ export interface OpeningPage {
   /** The band in the corner and what it plays for the flight. */
   readonly music: OpeningMusic;
   /** The narrator, who says each line of the briefing, and how it went. */
+  /** Why the castle is empty, and until when, where there is a reason. */
+  readonly why?: string;
   tell(line: string | undefined): void;
   readonly isSpeaking: boolean;
   /** Whose table it is, asked each time they sit down. Without it, it is the smoky corner, with all four. */
@@ -388,7 +390,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
       if (!castle || !plan || !names) return 'wait';
       // Only whoever is at the table is spoken to.
       const isHere = ({ who }: Line) => !who || (page.table?.() ?? ANY_TABLE).crew.includes(who);
-      left ??= { loot: toSee(plan, names).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan).filter(isHere)] };
+      left ??= { loot: toSee(plan, names).map(({ words, shown }, film) => ({ words, film, goesOn: Math.max(goesOn(words), shown.length * FILM.aPiece) })), rest: [...itsMachines(castle.dressed.machines), ...whoDoesWhat(plan, page.why).filter(isHere)] };
       if (!left.loot.length) return left.rest.shift();
       // The film is first. Until its rooms are drawn they talk on, and it comes as soon as they are; but the time there is, is last.
       if (isFilmReady()) return left.loot.shift();

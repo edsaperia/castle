@@ -4,7 +4,7 @@
 import { createRng } from '../rng';
 import type { SkySettings } from '../sky/settings';
 import type { HouseName } from '../houses';
-import { effectsIn, LOOPS, rateOf, type EffectGroup, type EffectName, type LoopName } from './effects';
+import { effectsIn, groupWith, LOOPS, rateOf, type EffectGroup, type EffectName, type LoopName } from './effects';
 import { createEars, type Heard, type HeardAt, type Moment } from './ears';
 import { createBirds, createThunder, RAIN, windLoudness } from './nature';
 import { assign, closest, isThroughWall, nearest, placed, type Listener, type Source, type Spot } from './places';
@@ -27,6 +27,8 @@ export interface World {
   readonly torches: readonly Source[];
   /** Places on the water near by, of each kind, and its fountains. */
   readonly waters: Readonly<Record<WaterName, readonly Running[]>>;
+  /** Sounds that this castle is sure to need, whatever is met in it. */
+  readonly needs?: readonly EffectName[];
   /** Millstones, which rumble while they turn. */
   readonly stones?: readonly (Running & Source)[];
 }
@@ -298,6 +300,7 @@ export function createWorldSounds(store: Store, speaker: Speaker): WorldSounds {
       birds = createBirds(next.sky, next.seed);
       thunder = createThunder(next.sky.weather, next.seed);
       if (next.sky.weather === 'storm') groups.add('storm');
+      for (const name of next.needs ?? []) groups.add(groupWith(name));
       make();
     },
     close() {

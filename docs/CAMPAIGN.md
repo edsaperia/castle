@@ -37,6 +37,22 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 - **All but Foxhall ask for `climbingTower`**, a tower outside their wall for the fox to climb, to an open window ([FLOORPLAN.md](FLOORPLAN.md#the-climbing-tower-climbingtowerts)). Foxhall has such a window by itself; with two rings of walls no tower has a place.
 - **Every recipe asks for `loot: 'everyRound'`**, so that no round is without something to take ([HEIST.md](HEIST.md)).
 
+### Why each is empty
+
+Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home (`atHome.ts`; [#429](https://github.com/edsaperia/castle/issues/429)). Fox says it last in the briefing, with the time that it gives: *"They're all out hunting, until the horns come home. That gives us about ten minutes."* What ends it is heard far off at half a minute left and nearer at ten seconds; and as the time runs out it is the word over the picture, in place of *Blown!*, and what is heard for as long as they run. A castle of free play has no such reason, and has *Blown!* and the bell.
+
+| Castle | Where they are, and until when | The word | Heard |
+|---|---|---|---|
+| Mousehold | in bed, until the kitchen gets up to bake | *They're up!* | pans |
+| Belfry Crag | asleep, until the bell at dusk | *The bell!* | its own great bell |
+| Houndsmoor | out hunting, until the horns come home | *The horns!* | a hunting horn |
+| Goosemere | out on the lake, until breakfast | *They're back!* | geese |
+| Bearbridge | asleep until spring, or until one of them turns over | *They're awake!* | a bear |
+| Owlscar | asleep, until the sun goes down | *Sundown!* | owls |
+| Foxhall | at the ball, until midnight | *Midnight!* | the bell |
+
+The lines are of the hours and seasons that #429 gives the castles, which come with the sleepers.
+
 ## Winning, and stars
 
 All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how the heist ended.

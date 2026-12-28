@@ -6,7 +6,7 @@ describe('the scramble', () => {
   it('ends by itself, once, after its time', () => {
     const scramble = createScramble();
     expect(scramble.left).toBeUndefined();
-    expect(scramble.tick(5)).toEqual({ tolls: false, isOver: false });
+    expect(scramble.tick(5)).toEqual({ tolls: 0, isOver: false });
     scramble.begin();
     let [ends, seconds] = [0, 0];
     for (let i = 0; i < 60 * 40; i++) if (scramble.tick(1 / 60).isOver) [ends, seconds] = [ends + 1, (i + 1) / 60];
@@ -18,7 +18,12 @@ describe('the scramble', () => {
     const scramble = createScramble();
     scramble.begin();
     const at: number[] = [];
-    for (let i = 0; i < 60 * 5; i++) if (scramble.tick(1 / 60).tolls) at.push(i / 60);
+    const strokes: number[] = [];
+    for (let i = 0; i < 60 * 5; i++) {
+      const { tolls } = scramble.tick(1 / 60);
+      if (tolls) { at.push(i / 60); strokes.push(tolls); }
+    }
+    expect(strokes).toEqual([1, 2, 3, 4]);
     expect(at).toHaveLength(4);
     [0, 1.6, 3.2, 4.8].forEach((second, i) => expect(at[i]).toBeCloseTo(second, 1));
   });
