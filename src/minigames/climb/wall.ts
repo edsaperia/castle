@@ -289,11 +289,27 @@ function survey(level: Level, run: readonly Stretch[], covers: readonly Cover[],
 
 /** How far out the camera may be from a wall high up, the furthest first, and how far turned along it. */
 const FROM_HIGH = { outs: [8.4, 7.4, 6.6, 5.8, 5, 4.2].map(metres), slants: [0.62, 0.46, 0.3, 0.15, 0] } as const;
+/** The camera goes no nearer to the wall's ends than this, and so far over its top; and its line is tried so far apart along the wall, and up it. */
+const GOES = { beside: metres(1), over: metres(1.4), along: metres(0.3), up: metres(0.9) } as const;
 /** What a view along the wall is worth against being further out, in grid units for each radian and for each unit that is seen past the wall. */
 const SEEN = { slant: 2.4, open: 0.12, furthest: metres(60) } as const;
 
 /** The best place for the camera before a wall high up: well out, and looking along it, so that the ground far below is seen past it. */
 function viewOfHeight(level: Level, pieces: readonly Piece[], width: number, foot: number, walk: number): NonNullable<ClimbWall['seenFrom']> {
+  /** Whether nothing is between the wall and the camera, wherever along the wall and however high it goes: a tower beside it may be narrow. */
+  const isClear = (seenFrom: NonNullable<ClimbWall['seenFrom']>) => {
+    const { beside, along, up, over } = GOES;
+    const [rows, columns] = [Math.ceil((walk + over - foot) / up), Math.ceil((width - beside * 2) / along)];
+    for (let i = 0; i <= columns; i++) for (let k = 0; k <= rows; k++) {
+      const [u, v] = [beside + ((width - beside * 2) * i) / columns, foot + ((walk + over - foot) * k) / rows];
+      const from = placeOn({ pieces }, u, v, FURTHEST_OUT);
+      const to = cameraAt({ pieces, seenFrom }, u, v);
+      const [dx, dz] = [to.x - from.x, to.z - from.z];
+      const far = Math.hypot(dx, dz);
+      if (level.cast!(from.x, v, from.z, dx / far, 0, dz / far, far + metres(0.4))) return false;
+    }
+    return true;
+  };
   let best: { out: number; slant: number; worth: number } | undefined;
   for (const size of FROM_HIGH.slants) for (const slant of size ? [size, -size] : [0]) for (const out of FROM_HIGH.outs) {
     let open = Infinity;
@@ -311,7 +327,10 @@ function viewOfHeight(level: Level, pieces: readonly Piece[], width: number, foo
     }
     if (open === -Infinity) continue;
     const worth = out + SEEN.slant * size + SEEN.open * open;
-    if (!best || worth > best.worth) best = { out, slant, worth };
+    // At three places first, which is quick, and then everywhere, where it would be the best.
+    if (best && worth <= best.worth) break;
+    if (!isClear({ out, slant })) continue;
+    best = { out, slant, worth };
     break;
   }
   return best ? { out: best.out, slant: best.slant } : { out: LEAST_AIR - metres(0.4), slant: 0 };

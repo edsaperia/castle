@@ -13,6 +13,7 @@ import { checkPlan } from './heist/checkPlan';
 import { planFromAnswer, startsOf } from './heist/fromAnswer';
 import { withLift } from './heist/liftLink';
 import { withSet } from './heist/sets';
+import { wayInWindow } from './heist/wayInWindow';
 import { withDarkLink, withLinks } from './heist/links';
 import { withScenes } from './heist/watches';
 import { findBatsWayIn, isByRope, startsIn, withWayIn } from './heist/batRope';
@@ -58,7 +59,7 @@ function show(seed: number) {
     const told = withWayIn(walked, flight.value);
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), flight.value && !isByRope(flight.value) ? flight.value.glide.course.window : undefined, { dressed, level });
+    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs), holes: roomsWithHoles(dressed) }, dressed.doors, clearOf(dressed), wayInWindow(flight.value, dressed), { dressed, level });
     const lifted = withSet(withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level), dressed, graph);
     const plan = withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps);
     const marks = marksOf(dressed, plan.signs);
