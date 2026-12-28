@@ -229,7 +229,7 @@ export function createMinigameHud(page: HTMLElement, jump: HTMLElement | null, h
       now.classList.remove('shown');
       meter.classList.remove('shown');
       aim.classList.remove('shown');
-      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready', 'minigame-idle', 'minigame-low');
+      page.classList.remove('minigame', 'minigame-aims', 'minigame-flies', 'minigame-by-touch', 'minigame-walks', 'minigame-bare', 'minigame-ready', 'minigame-done', 'minigame-idle', 'minigame-low');
       if (jump) put(jump, jumpWords);
     },
   };
