@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { castleWith } from '../helpers/castleWith.ts';
 import { letBatIn } from '../helpers/playGlide.ts';
 import { playOut } from '../helpers/playOut.ts';
 import { playBeat, skipChange } from '../helpers/skipChange.ts';
@@ -35,7 +36,7 @@ const heist = <T>(read: string) => page.evaluate((read: string) => new Function(
 const placeAt = (spot: { x: number; y: number; z: number }, yaw = 0) => page.evaluate(([x, y, z, yaw]: number[]) => (window as any).castleChecks.placePlayer(x, y + 0.02, z, yaw), [spot.x, spot.y, spot.z, yaw]);
 const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
 
-await page.goto('http://localhost:4398/castle/?heist&tavern=no&seed=9&time=night&season=summer&weather=clear');
+await castleWith(page, (seed) => `http://localhost:4398/castle/?heist&tavern=no&seed=${seed}&time=night&season=summer&weather=clear`, [9, 6, 12, 3, 17, 8], 'heist.plan.darks?.length');
 await page.waitForFunction(() => document.querySelector<HTMLElement>('#view')?.dataset.player && !document.body.classList.contains('making'), null, limit);
 // Its shots are placed while it waits, and the link with them.
 await page.waitForFunction(() => (window as any).castleChecks.heist.plan?.darks, null, { timeout: 300_000 });

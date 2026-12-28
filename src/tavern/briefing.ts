@@ -5,6 +5,7 @@ import { CREW_NAMES, type CrewName } from '../heist/ask';
 import { NAMES } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
 import { everyBreakLine } from '../heist/dogBreaks';
+import { everyShiftLine } from '../heist/dogsPlace';
 import { clockFace } from '../heist/countdown';
 import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
 import { LOOT, prizeOf } from '../heist/loot';
@@ -14,7 +15,7 @@ import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
-import { totalTarget, type Beat, type Plan } from '../heist/plan';
+import { stopsOf, totalTarget, type Beat, type Plan } from '../heist/plan';
 import type { Machine } from '../machines/machine';
 import type { WayIn } from '../recipe/criticalRoute';
 import type { Outcome } from './narration';
@@ -73,7 +74,7 @@ function forAnother(beats: readonly Beat[]): string | undefined {
   if (!beat) return undefined;
   const [{ kind, for: forWho, words }] = beat.links!;
   // A way broken open is said as what it is, and not as a door unbarred.
-  const does = kind === 'door' && !everyBreakLine().includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
+  const does = kind === 'door' && ![...everyBreakLine(), ...everyShiftLine()].includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
   return does ? `${NAMES[beat.who]} ${does(forWho)}.` : words;
 }
 
@@ -115,8 +116,8 @@ export function outcomeOf(plan: Plan, clock: Clock, names: ReadonlyMap<string, N
   return {
     ...told,
     words: told?.words ?? (clock.state === 'done' ? `${won(plan.beats.flatMap(({ item }) => item?.kind ?? []))} ${capital(late)}.` : `The plan is blown: ${late}.`),
-    beats: plan.beats.map(({ where, target }, i) => {
-      const [place, took] = [names.get(where.room), clock.took[i] as number | undefined];
+    beats: stopsOf(plan, clock.took).map(({ beat: { where }, target, took }) => {
+      const place = names.get(where.room);
       return { where: capital(place ? called(place) : 'a room'), took: took === undefined ? undefined : time(took), target: time(target), isLate: took !== undefined && took > target };
     }),
   };

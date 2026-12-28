@@ -8,7 +8,8 @@ import { bonking } from '../minigames/bonk/onPage';
 import type { MinigamePlay } from '../minigames/play';
 import type { CrewName } from './ask';
 import { placesToTake, RESCUE, rescuedSeconds, rescueSeconds, seekRescue, shareOf, type CaptureView, type Rescue } from './capture';
-import { loseTime, sceneStart } from './countdown';
+import { HEIST } from './measures';
+import { goesOnWith, loseTime, sceneStart } from './countdown';
 import { HARDNESS, type HardnessChoice } from './hardness';
 import type { HeistHud } from './hud';
 import { barredNow, LINK_KINDS, type LinksNow } from './linksInPlay';
@@ -88,6 +89,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     const { caught, springer, route, cell, beat } = own;
     const [i, from] = [heist.clock.beat, route.path[0]];
     const isLedOff = heist.taken !== undefined;
+    if (!isLedOff) heist.had = heist.countdown.left;
     const home = heist.taken ? heist.taken.home : heist.spots.get(springer);
     const broken = heist.plan.beats[i];
     const barred = barredNow(linksNow());
@@ -134,6 +136,7 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
   /** One of the crew is caught, and led off: the plan has another line for that, whose it is that comes for them, some way behind. */
   function ledAway(own: Rescue) {
     if (!heist.castle || !heist.graph || !heist.plan) return;
+    heist.had = heist.countdown.left;
     const [first, second] = own.lead.way;
     const start = { ...first, yaw: Math.atan2(first.x - second.x, first.z - second.z) };
     heist.taken = { caught: own.caught, rescuer: own.rescuer, route: own.route, rescue: own, phase: 'led off', home: heist.spots.get(own.rescuer), at: () => first, isComing: true };
@@ -147,6 +150,14 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     if (seconds <= 0) return;
     heist.countdown = { ...heist.countdown, left: heist.countdown.left + seconds, added: { seconds, ago: 0 } };
     globalThis.dispatchEvent?.(new CustomEvent('heist-countdown', { detail: { added: seconds, left: heist.countdown.left } }));
+  }
+
+  /** Free again: `more` for it, within what `goesOnWith` allows, with so long a way still to go. */
+  function goOnWith(more: number, way: number) {
+    const { left } = heist.countdown;
+    const next = goesOnWith(left + more, heist.had, way / HEIST.pace);
+    if (next > left) give(Math.floor(next - left));
+    else heist.countdown = { ...heist.countdown, left: next };
   }
 
   /** Whoever comes is played now. Until the cut to them is over all of it is held still, as it will begin. */
@@ -175,8 +186,8 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
       heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + took };
       const { isFreed, friend, guard } = laid!.run;
       if (!isFreed && heist.locked) return lockUp(heist.locked);
-      if (isFreed) give(rescuedSeconds(coming, took, further(friend)));
-      else heist.countdown = loseTime(heist.countdown, RESCUE.missed);
+      if (!isFreed) heist.countdown = loseTime(heist.countdown, RESCUE.missed);
+      goOnWith(isFreed ? rescuedSeconds(coming, took, further(friend)) : 0, wayOn(beat, friend)?.length ?? 0);
       backTo(own, { x: friend.x, y: heist.castle!.level.surfaceBelow(friend.x, friend.z, friend.y + 0.2, friend.y - 0.6) ?? guard.y, z: friend.z });
       // He sleeps where he fell. Whoever got loose has left theirs behind.
       const { dressed } = heist.castle!;
@@ -209,5 +220,5 @@ export function createCaught(heist: HeistNow, { hardness, minigames, hud, slips,
     heist.guiding = undefined;
   }
 
-  return { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, give, comeUpBehind };
+  return { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, goOnWith, comeUpBehind };
 }

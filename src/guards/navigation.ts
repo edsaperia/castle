@@ -235,11 +235,11 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
   return { ...b.graph, ...jail, ...wall, passages };
 }
 
-/** The places joined to `from`, it among them: those a guard can get to. */
-export function reachable(graph: NavGraph, from: number): Set<number> {
+/** The places joined to `from`, it among them: those a guard can get to. Not through `shut`, if that is given. */
+export function reachable(graph: NavGraph, from: number, shut?: number): Set<number> {
   const seen = new Set([from]);
   const queue = [from];
-  while (queue.length) for (const next of graph.next[queue.pop()!]) if (!seen.has(next)) {
+  while (queue.length) for (const next of graph.next[queue.pop()!]) if (!seen.has(next) && next !== shut) {
     seen.add(next);
     queue.push(next);
   }
@@ -382,7 +382,8 @@ export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boole
       }
     }
     if (graph.jail && cut.length) {
-      const seen = reachable(graph, graph.jail.gate);
+      // What is walled up is no way to it, till it is broken through.
+      const seen = reachable(graph, graph.jail.gate, graph.walled);
       if (!graph.jail.places.some((id) => seen.has(id) && graph.kind[id] === 'cell')) joinRound(graph, level, cut.splice(0), graph.jail.gate, graph.jail.places);
     }
     return true;

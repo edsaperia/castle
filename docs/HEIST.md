@@ -125,12 +125,16 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 
 ## Short walks
 
-With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
+With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
 
-- **The story** (`writeAsk.ts`): no more stops than a round has to have. With a great kitchen it is always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
-- **The castle** (`shortWalks.ts`): the best of up to twelve seeds, by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
+- **The story** (`writeAsk.ts`), with a great kitchen: no more stops than a round has to have, and always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
+- **The castle** (`shortWalks.ts`): the best of so many seeds as `shortWalks` says (12 in Mousehold, and 1, its own, in the larger ones, where one takes up to 1.5 s to plan), by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
 - **Something in the middle** (`between.ts`): each scene has a minigame, as near the middle of its way as there is a place for one, and not one in each round wherever it falls. A walk of 36 m or more is two beats where a room about in its middle can be told by something in it.
-- **They keep together** (`fromAnswer.ts`): whoever is next goes on from where the last one is, where that is nearer than where they were themselves.
+- **What the castle is for comes first** (`isItsOwn`, `games/game.ts`): Goosemere's fountain, Houndsmoor's wheel and Bearbridge's long shot, and then the scenes past the guards, before anything is put in the middle of a walk.
+- **A round has as many of the minigames on trial as it has scenes,** and not one, as elsewhere; but none twice in a heist, unless a link has Dog break a way as well as her own.
+- **Halfway is no stop** (`Beat.isHalfway`): the first part of a walk in two is told as what the whole of it is for, nothing is said on coming there, and the two are one line of how it went (`stopsOf`, `plan.ts`).
+- **No link makes a scene a longer walk than 150 m** (`links.ts`).
+- **They keep together** (`fromAnswer.ts`): whoever is next goes on from where the last one is, where that is nearer than where they were themselves; but not if their own way goes by a ledge, inside the walls, or to or through a place that the castle was asked for, such as the lift, a crossing or the fountain: whoever began there would have no way in to it.
 - **The way out** after a round, once somebody has been sprung, can be the secret passage, for everybody: *under the wall*.
 
 | | Before | With it |
@@ -141,7 +145,18 @@ With the recipe's `shortWalks` (`&shortwalks=1`; Mousehold has it), a heist is t
 | The way out after the first round, in the middle one and the longest | 72 m, 162 m | 14 m, 34 m |
 | Making the plan | 0.1 s | 1 s |
 
-21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
+That is Mousehold: 21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
+
+The larger castles, 12 heists of each, before → now:
+
+| | The longest walk with nothing on it, in the middle one | In the worst | All the walks |
+|---|---|---|---|
+| Belfry Crag | 148 → 89 m | 248 → 176 m | 572 → 413 m |
+| Houndsmoor | 168 → 66 m | 286 → 109 m | 598 → 439 m |
+| Goosemere | 236 → 138 m | 319 → 182 m | 1072 → 750 m |
+| Bearbridge | 170 → 98 m | 349 → 160 m | 818 → 640 m |
+| Owlscar | 206 → 102 m | 269 → 149 m | 1005 → 724 m |
+| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 748 m |
 
 **What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 
@@ -310,7 +325,7 @@ Whoever a guard catches in a scene past the guards is led off, and another of th
 2. One beat more is put in the plan (`withBackup`; `isBackup`), before the one that was broken off: whoever would have come up behind him, or else the nearest to the jail, begins about 18 m from the cell. If they were there already, they come down behind the guard. The keys are on their hook again, and Fox and Dog use those, Mouse the lock, and Bat the snatch.
 3. Then the beat that was broken off goes on from the jail, without the scene they were caught in. Whoever was let out is up to 3 m on their way already (`goesOnFrom` in `friend.ts`): by the door, the camera would be behind its bars, as if they were locked up still.
 
-It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
+It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. **Once they are free, by either way, nobody goes on with more than was left when they were caught**, unless their way on, at walking pace, needs more: then with that (`goesOnWith` in `countdown.ts`, the one place for it). Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
 
 Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 
@@ -356,14 +371,14 @@ Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 - `test/heistCastle.test.ts`: the ask over 300 seeds (its rounds, turns, depths, and no room twice); castles of every symmetry; the seed's own castle unchanged; and in four castles, one with a way through an open stairwell and one whose furniture used to stand in the fox's way, a beat for each stop given, everybody's start, every beat walked within its target by one who never runs, every way out walked, and leaving after any round, or blown before anyone has moved, by each of the crew once, from where they stand, within its target.
 - `test/heistWords.test.ts`: in three castles as the page rolls them, the words held to the castle itself: where a spiral stair's steps begin and wind, by their heights; left-hand and right-hand only of two in the picture, and never swapped by turning; what a room is told by is in it.
 - `test/signs.test.ts`: in four castles as the page rolls them, that signs are only at forks that need them and always by the right way out there, unlike each other in a room, nearer their own way out than any other and never round a corner from it, flat on bare wall, in colours that differ in lightness, named in the words, and change no other line.
-- `node test/browser/gaoler.ts`: in Belfry Crag a run by his table wakes him and costs 12 s, and in Mousehold nothing does. CI does not run it.
+- `node test/browser/gaoler.ts`: in Belfry Crag a run by his table wakes him and costs 12 s, and in Mousehold nothing does.
 - `test/bellTower.test.ts`: when the bell tower is shown, and that the picture comes down it clear of its stone and its bells, in three of Belfry Crag's castles.
 - `test/wentWrong.test.ts`: the slips and what is said of each, the line rubbed out and the other drawn, and the stop.
 - `test/blown.test.ts`: how long the scramble lasts, and when the bell is struck.
-- `node test/browser/blownOnTheTray.ts [folder]`: the plan blown as Dog rides, and before she has set off. CI does not run it.
+- `node test/browser/blownOnTheTray.ts [folder]`: the plan blown as Dog rides, and before she has set off.
 - `test/lightSleeper.test.ts`: what the gaoler hears of a run, a walk and a creep; that he stirs before he wakes, in time to stop; and whom he has up.
 - `test/heistOnward.test.ts`: going on from where they stand, by hand on a small graph and in two castles; the switch of the offer, and what a missed scene is called.
-- `test/capture.test.ts`: in three castles, that whoever is caught is led along a real way, that the nearest of the others comes and can do it, that it costs time, and that where nobody can come it is as before. `test/lockedUp.test.ts`: the same of whoever is locked up: the cell, who comes and from where, the plan with one beat more, what it costs, and the words. `node test/browser/capture.ts [folder]` plays all of it in the built page: in time, too late, and with nobody near. CI does not run that.
+- `test/capture.test.ts`: in three castles, that whoever is caught is led along a real way, that the nearest of the others comes and can do it, that it costs time, and that where nobody can come it is as before. `test/lockedUp.test.ts`: the same of whoever is locked up: the cell, who comes and from where, the plan with one beat more, what it costs, and the words. `node test/browser/capture.ts [folder]` plays all of it in the built page: in time, too late, and with nobody near.
 - `node test/browser/heist.ts [folder]`: in the built page at the size of a phone held sideways, the plan, the fox on the wall-walk, the clock as they set out, each line in turn and a step ticked, a wrong turn said at once, a beat's place reached, the cues for sounds, each next one of the crew where they are, the offer after each round taken by walking further in (`?offer=walk`; `campaign.ts` answers it by a press), the result, *Start again*, leaving at the first offer by walking out, a blown plan scrambled out of, and the timeline page. `node test/browser/iphone.ts [folder] heist`: the switch, and the words, at their tallest too, clear of the cog, the stick and the buttons. CI runs neither.
 
 ## Playtests
@@ -397,7 +412,7 @@ What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many 
 - **That somebody comes for them** both had to guess: until Bat was at the jail, about 20 to 30 s later, the words said only *"to the dungeon"*. Both asked for that before anything else, neither knowing of the other. It is said now, on the plan and on the way.
 - **In the plan all along?** "Mostly, with a wink", said one; the other, "mostly a mishap turned into part of the plan". Both named the beat's number and the hand that calmly draws the new way.
 - **Time lost, or another scene?** Another scene: both 4 of 5. Clear 4, fun 4, hard 2, both. What kept it from 5 was the way back up for one, and a gaoler who never stirs for the other.
-- **What it cost:** by the clock, nothing. Caught with 1:34 and 1:36 left, they had 1:42 and 2:03 as they went on. The cost is the longer way that is left.
+- **What it cost:** by the clock, nothing. Caught with 1:34 and 1:36 left, they had 1:42 and 2:03 as they went on. Both noticed, and one thought it might be a reward. Now nobody goes on with more than they had (*Caught*).
 
 What they found wrong, and is put right: the last word of *"Swoop when the light turns green"* was under the countdown; whoever was let out went on from before the door, seen through the bars; and Mouse, let out, said *"In I go. Hush, now."*
 

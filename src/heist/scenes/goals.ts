@@ -1,6 +1,8 @@
 // What the next scene is for, in one short sentence over the plan (Ed, 2026-12-27: "we should get the high level goal of the
 // next scene": "First, Fox scales the wall", "Next, Bat glides onto the roof"). A joining word that is true to the plan, who,
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
+import { shiftDoes } from '../dogsPlace';
+import { WORKS_FOR } from '../dogsWork';
 import type { LaidRam } from '../../minigames/ram/onPage';
 import { breakDoes } from '../dogBreaks';
 import { createRng } from '../../rng';
@@ -13,7 +15,7 @@ import type { CrewName } from '../ask';
 import { NAMES } from '../crewNames';
 import { thingName } from '../beats/pickUp';
 import { called, type NamedRoom } from '../places';
-import type { Beat, Plan } from '../plan';
+import { endsWith, type Beat, type Plan } from '../plan';
 
 export interface Goal { readonly joins: string; readonly who: CrewName; readonly does: string; readonly words: string }
 
@@ -65,6 +67,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other), windowDoes(other)]),
       // A way broken open for another, which is Dog's to do (dogBreaks.ts).
       ...(who === 'dachshund' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => (['stones', 'door'] as const).map((shut) => breakDoes(other, shut))) : []),
+      // What is in another's way shifted out of it (dogsPlace.ts).
+      ...(who === 'dachshund' ? WORKS_FOR.map(shiftDoes) : []),
       // A lift set going for another, which is Mouse's to do (liftLink.ts).
       ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter(ridesLift).map(liftDoes) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
@@ -88,14 +92,15 @@ export const isMeanwhile = (plan: Pick<Plan, 'beats'>, i: number): boolean => i 
 function joining(plan: Pick<Plan, 'beats' | 'seed'>, i: number): string {
   const { beats, seed } = plan;
   // *First* was the climb over the wall: the first beat's goal is told only when that is not Fox's, after it.
-  if (isPrize(beats[i])) return 'Last of all,';
+  if (isPrize(beats[endsWith({ beats }, i)])) return 'Last of all,';
   if (isMeanwhile(plan, i)) return 'Meanwhile,';
   // In turn, from one that the seed chooses, so that no two on end are the same.
   return ['Next,', 'Then', 'Here'][(seed + i) % 3];
 }
 
 export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: ReadonlyMap<string, NamedRoom>): Goal {
-  const beat: Beat = plan.beats[i];
+  // Of a walk in two parts, what the whole of it is for.
+  const beat: Beat = plan.beats[endsWith(plan, i)];
   const { who, item, where } = beat;
   const rng = createRng(plan.seed * 31 + i * 7 + 5);
   rng();
@@ -112,11 +117,14 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const lift = beat.kind === 'mend' ? beat.links?.find(({ kind }) => kind === 'lift') : undefined;
   // And Dog's, where she breaks a way open for them.
   const broken = beat.kind === 'break' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
+  // And where she shifts what is in their way, but for what she has come for above all.
+  const shifted = beat.game?.name === 'push' && !isPrize(beat) && !beat.friend ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
   const does = broken && beat.game ? breakDoes(broken.for, (beat.game.laid as LaidRam).shut)
     : link ? doorDoes(link.for)
     : key ? (beat.kind === 'pass' ? passDoes : keyDoes)(key.for)
     : window ? windowDoes(window.for)
     : dark ? darkDoes(dark.for)
+    : shifted ? shiftDoes(shifted.for)
     : lift ? liftDoes(lift.for)
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
     : beat.dinner ? dinnerDoes(who, beat.dinner.for)
