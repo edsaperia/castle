@@ -303,11 +303,10 @@ function askIn(order: readonly CrewName[] | null, seed: number, crewSize: number
       return { from: from.id, to: to.id, climb, mostRooms: [from, to].some(({ purpose }) => purpose === 'dungeon') ? MOST_TO_JAIL : climb === 'level' ? MOST_LEVEL : MOST_PER_FLOOR * Math.max(1, Math.abs(floors)), ...(OWN_WAYS[who] && { kinds: OWN_WAYS[who] }), rank: to.rank };
     });
   });
-  const places = crossingsIn(stops, waysNow(), crossings, grand);
-  // It is at a stop that no crossing is at.
-  const mill = hasMill ? millFor(stops, places) : undefined;
+  // The castle's own machine has its stop before a crossing has any.
+  const mill = hasMill ? millFor(stops, grand) : undefined;
+  const places = crossingsIn(stops, waysNow(), crossings, [...grand, ...(mill ? [mill] : [])]);
   if (mill) {
-    places.push(mill);
     // With a mill the ground floor is full: another stop there may be given up, and a small mill has no space for its chest. No round has all that it has to take down there.
     for (const round of new Set(stops.flatMap((stop) => stop.round ?? []))) {
       const own = stops.filter((stop) => stop.round === round);
