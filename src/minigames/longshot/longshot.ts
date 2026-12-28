@@ -1,6 +1,7 @@
 // The long shot itself (docs/LONG_SHOT.md), tick by tick, as plain numbers, so that a script can play it. One bolt, far off:
 // the stick points it; holding the button puts the eye to the spyglass and holds the breath; letting go looses it. The wind
 // takes it aside, and comes and goes, as the ribbons show. The picture rides with it.
+import { overShoulder } from '../cameras';
 import { add, dot, length, lookWay, scale, sub, unit, vec, type Vec } from '../../play/vec';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
 import { BREATH, CAMERA, FLIES, LONG, LOOKS, POST, RIDES, SHOULDER, SPYGLASS, SWIPE, TURNS, WHISKER, WIDEST, WIND_PULLS } from './measures';
@@ -177,7 +178,7 @@ export function startLongShot(range: Range): LongRun {
     }
     const now = pointing();
     const way = lookWay(now.yaw, now.pitch);
-    const shoulder = { x: eye.x - way.x * CAMERA.behind + Math.cos(now.yaw) * CAMERA.right, y: eye.y - way.y * CAMERA.behind + CAMERA.above, z: eye.z - way.z * CAMERA.behind - Math.sin(now.yaw) * CAMERA.right };
+    const shoulder = overShoulder(eye, now.yaw, now.pitch, CAMERA);
     const through = add(eye, way, far * SPYGLASS.share);
     const k = glass * glass * (3 - 2 * glass);
     // Quickly by what is near, as an eye goes to a glass.

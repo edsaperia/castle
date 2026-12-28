@@ -15,6 +15,7 @@ import { OUTDOORS } from './doors';
 import type { Extent } from './extents';
 import type { FeatureView } from './feature';
 import { FEATURES, lightsOf, propsOf } from './features';
+import { takenDown } from './ownLeaves';
 import { createFurnishingsView, type FurnishingsView, type ModelStore } from './furnishingsView';
 import type { HeldLight } from './carriedLight';
 import type { CastleMaterials } from './castleMaterials';
@@ -405,7 +406,7 @@ export function createCastleView(canvas: HTMLCanvasElement, materials: CastleMat
     async furnish({ dressed, snuffed }, store) {
       const into = shown;
       if (!into) return;
-      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store, snuffed));
+      const props = propsOf(dressed).map(({ name, props: own }) => createFurnishingsView(own, dressed.propLight[name], dressed.roomNumbers, store, snuffed, name === 'doors' ? () => takenDown(dressed) : undefined));
       const all = groupOf(props.map(({ object }) => object));
       all.traverse((one) => { one.matrixAutoUpdate = one.matrixWorldAutoUpdate = false; });
       coverWithLid(all);

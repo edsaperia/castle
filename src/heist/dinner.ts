@@ -17,6 +17,7 @@ import type { MachineRun } from '../machines/run';
 import type { Level } from '../player/level';
 import { SPIT } from '../spitMeasures';
 import { NAMES } from './crewNames';
+import type { Clock } from './clock';
 import { dinnerDoes } from './dinnerWords';
 import { called, type NamedRoom } from './places';
 import type { Beat, Plan } from './plan';
@@ -66,6 +67,15 @@ export function fedWatch(watch: Watch, hatch: Hatch): Watch {
 /** Whether what brings the dinner up is going: then whoever waits for it has it. */
 export const isDinnerUp = (runs: readonly MachineRun[]): boolean =>
   runs.some((run) => run.machine.parts.some(({ id, what }) => what === 'hall waiter' && run.stateOf(id) === 'going'));
+
+/** Seconds into the beat after the kitchen's for which its lever is still told of: what was to be had there may be taken before they have looked round. */
+const STILL_TOLD = 8;
+/** The beat in the kitchen that whoever is played is at, or has only just done. */
+export function cooksNow({ beats }: Pick<Plan, 'beats'>, { state, beat, elapsed }: Pick<Clock, 'state' | 'beat' | 'elapsed'>): Beat | undefined {
+  if (state !== 'running') return undefined;
+  const [last, now] = [beats[beat - 1], beats[beat]];
+  return now?.dinner ? now : last?.dinner && last.who === now?.who && elapsed < STILL_TOLD ? last : undefined;
+}
 
 /** The easiest of the scenes past a guard: he is the first that anybody meets. */
 const ROUND: Round = 1;

@@ -27,6 +27,7 @@ import type { Place } from './meshData';
 import type { Side, Storeys } from './storeys';
 import { metres } from '../scale';
 import type { WorkRooms } from './workRooms';
+import { isBeforeSpit } from './machines/spitPlace';
 
 export type FurnishingKind =
   | 'Large rug' | 'Runner' | 'Trestle table' | 'Tapestry' | 'Bookshelf' | 'Landscape painting' | 'Portrait painting' | 'Banner' | 'Lectern' | 'Oak chair' | 'High-backed chair'
@@ -224,10 +225,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     add({ kind, width: fit.width, length: fit.length, version: version(`rug ${room.id}`, 2) }, room, [...middleOf(own), baseOf(room.floor)], way);
   }
 
-  /** Tables along rows of cells that nobody has to walk through, never two rows side by side with no way between. */
+  /** Tables along rows of cells that nobody has to walk through, nor to come to a dumb waiter by, never two rows side by side with no way between. */
   function layTables(room: Room, most: number, longest: number): Set<string> {
     const taken = new Set<string>();
-    for (const { cells, way } of rowsOf(room, (id) => !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`))) {
+    for (const { cells, way } of rowsOf(room, (id) => !onRoute.has(`${room.floor} ${id}`) && !waysAt.has(`${room.floor} ${id}`) && !isBeforeSpit(storeys, room.id, id))) {
       if (most <= 0) break;
       if (cells.some((id) => taken.has(id) || nearFire(room, id))) continue;
       const own = cells.slice(0, longest);
