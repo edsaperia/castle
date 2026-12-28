@@ -2,7 +2,7 @@
 // a route, or in a cell with a way through one of its sides, so that every room can still be walked through.
 import { airyDoors, isSprungByBat } from './dungeon';
 import type { Point } from '../grid/grid';
-import { NICHE_BACK, NICHE_SIZES, NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
+import { isLight, NICHE_BACK, NICHE_SIZES, NICHE_THING, nicheKind, type NicheKind, type NicheThing } from '../nicheFitting';
 import { landingOf } from './stairs';
 import { direction, leftOf } from '../architecture/plan';
 import { ARMOUR, fitDisplay, fitWeaponRack, SHIELD_BEFORE, SHIELD_FORMS, WEAPON_RACK, type Display, type Weapon } from '../armsFitting';
@@ -24,7 +24,7 @@ import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint, standsOn } from './footprint';
-import { crownHookIn, keptFor } from './crownHook';
+import { crownHookIn, keptFor, wayToHook } from './crownHook';
 import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
@@ -653,6 +653,10 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       }
       if (placed.length) break;
     }
+    // In the family's vault, all but what would stand in the way to the crown.
+    const hook = purpose === 'strongroom' ? crownHookIn(storeys) : undefined;
+    const lanes = hook ? wayToHook(storeys, hook) : [];
+    placed = placed.filter(({ width, depth, at: [x, y], facing }) => !lanes.some((lane) => overlaps({ at: [x + (Math.cos(facing) * depth) / 2, y + (Math.sin(facing) * depth) / 2], run: [-Math.sin(facing), Math.cos(facing)], long: width / 2, wide: depth / 2 }, lane)));
     // One chain is enough for anybody.
     if (purpose === 'dungeon cell') placed = placed.filter(({ kind }, i) => placed.findIndex((one) => one.kind === kind) === i);
     for (const { kind, design, width, depth, height, at, facing, wall } of placed) {
@@ -993,7 +997,9 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   // else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike,
   // and the shield is in at most one of any four.
   const inNiches = new Map<string, NicheKind[]>();
-  for (const { room: id, cell: own, side: i, floor, foot, width } of niches) {
+  const inTurns = new Map<string, NicheKind[]>();
+  const ofTurn = (turn: string) => niches.filter((one) => one.turn === turn).length;
+  for (const { room: id, turn, cell: own, side: i, floor, foot, width } of niches) {
     const room = plan.rooms.find((one) => one.id === id);
     if (!room) continue;
     const side = storeys.cells.get(own)!.sides[i];
@@ -1008,8 +1014,11 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     const display: Display = { kind: 'Shield', shield: forms[0] };
     const fit = fitDisplay({ width: width - 0.08, height: 1 }, display);
     const over = base - Math.floor(base / FLOOR + 1e-6) * FLOOR;
-    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP);
+    const turnBefore = inTurns.get(turn) ?? [];
+    const mustLight = turnBefore.length === ofTurn(turn) - 1 && !turnBefore.some(isLight);
+    const kind = nicheKind(chance(`niche ${id} ${floor} ${i}`), before, ownHouse !== undefined, fit !== undefined && over + fit.height <= SHIELD_TOP, mustLight);
     inNiches.set(id, [...before, kind]);
+    inTurns.set(turn, [...turnBefore, kind]);
     if (kind === 'Stone beast') {
       const size = width - 0.12;
       add({ kind, width: size, length: size, version: 0 }, room, [...middle, base], facing);

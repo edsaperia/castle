@@ -186,14 +186,15 @@ Each room has a use, by its kind and by chance: a feast, a library, a solar, a g
 
 ## Spiral stairs
 
-A spiral stair is the castle's tightest room, and was the darkest (#213). Now there is something in sight from every step going up, on the wall before it or the next wall up the turn, and no two turns of a castle are alike, so that one knows which stair one is on (`test/spiralStairs.test.ts`).
+A spiral stair is the castle's tightest room, and was the darkest (#213). Now there is something in sight from every step going up, on the wall before it or the next wall up the turn, a light in every turn, and no two turns of a castle are alike, so that one knows which stair one is on (`test/spiralStairs.test.ts`).
 
-- **Windows** climb with the steps: on an outside wall, by chance on half of the turn's floors, each with its sill a little over the step before it. They have no glass, to see out of, and the light through them falls on the steps (`shafts.ts`).
-- **Openings** (`Peep` in `dressCastle.ts`) are slits into the room beside, too narrow for anybody, which the sightlines see through as the game does (`sightlinesOf` in `sight.ts`). A room seen through one always has a lamp: a torch on the wall across from it, or one hung over its middle where it has no wall to spare (`lamps.ts`).
-- **Niches** (`Niche`) are on the other inside walls, and what stands in each differs (`src/nicheFitting.ts`, made in `src/props/nicheThings.ts`): mostly a candle or an oil lamp, which light the steps before them, else the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike, and the shield is in at most one of four.
+- **Windows** climb with the steps: on an outside wall, by chance on half of the turn's floors, each with its sill a little over the step before it. They have no glass, to see out of; they let in more of the sky than glass would, which brightens the steps before them, and the sun's shafts do not come through them (`shafts.ts`).
+- **About two walls in three** have something, and no more: every window, and of the other walls as few as leave something in sight from every step (`choosePeeps` in `dressCastle.ts`). Of those an **opening** where there can be one and the last was not one, else a **niche**, and every turn has a niche.
+- **Openings** (`Peep`) are slits into the room beside, too narrow for anybody, which the sightlines see through as the game does (`sightlinesOf` in `sight.ts`). A room seen through one always has a lamp: a torch on the wall across from it, or one hung over its middle where it has no wall to spare (`lamps.ts`).
+- **What stands in a niche** differs (`src/nicheFitting.ts`, made in `src/props/nicheThings.ts`): a candle or an oil lamp, which light the steps before them, the house's beast in stone, a small carved head, a jug or the house's shield. No two in a row up a stair are alike; the shield is in at most one of four, and only where it hangs no higher than arms do; every turn has a light, and of any three niches one at least. Past three lights in a stair only a turn that has none gets one, for a room is lit by its first six lamps.
+- A niche's back is a little short of the wall's middle, so that what the room behind has in its own half of the wall, such as the foot of a vault, never shows in it.
 - Where a wall's feature would not fit under the floor above, it goes on the same wall a storey up, where the turn has climbed to it.
-- **The runner** up every turn is in the house's livery: a plain field in its first colour, a gold border down both edges, and its beast small and whole on every seventh tread, upright to whoever comes up (`src/props/stairRunner.ts`, `src/materials/stairRunner.ts`). It is laid by length and never stretched.
-- A room is lit by its first six lamps, so in a stair with many candles the last of them have flames but give no light.
+- **The runner** up every turn is in the house's livery: a plain field in its first colour, a gold border down both edges, and its beast small and whole on every seventh tread, upright to whoever comes up (`src/props/stairRunner.ts`, `src/materials/stairRunner.ts`). It is laid by length and never stretched, and stairs of one shape share one.
 
 ## The kitchen's chimney
 

@@ -11,9 +11,12 @@ declare module '../feature' {
 export const doors = feature({
   name: 'doors',
 
-  make({ plan, storeys, chance, hasVault, hasWindow, blind, workRooms, ledges, ropeway, drawnBridges, made: { lamps }, takeWall }) {
+  make({ plan, storeys, chance, hasVault, hasWindow: hasHole, peeps, blind, workRooms, ledges, ropeway, drawnBridges, made: { lamps }, takeWall }) {
     // Gates that swing need all the space there is.
     const { isByStair } = alongWalkways(plan);
+    // A leaf may stand open before a spiral stair's opening, a slit too narrow to keep clear (#213): not before a window.
+    const isPeep = (floor: number, cell: string, side: number) => peeps.some((one) => one.floor === floor && ((one.cell === cell && one.side === side) || (one.beyond.cell === cell && one.beyond.side === side)));
+    const hasWindow = (floor: number, cell: string, side: number) => hasHole(floor, cell, side) && !isPeep(floor, cell, side);
     const narrows = narrowsOf(storeys, chance).filter(({ cell, side }) => !isByStair(storeys, cell) && !isByStair(storeys, side.beyond!));
     const hung = hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges: [...ledges, ...(ropeway ? [ropeway] : [])], drawnBridges });
     // Nothing is to hang where the tall gates across a court stand open, against its walls to either side.
