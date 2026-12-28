@@ -8,6 +8,8 @@ export async function playOut(page: Page & Parameters<typeof playShotOut>[0] & P
   // One of those that are being tried: it waits for the player, so it is left as anybody can who has had enough, by *Leave it*.
   const isRough = await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.isRough === true; });
   if (isRough) return leave(page);
+  // Mouse at the lock of somebody's cell: left alone, it fills itself in the end.
+  if (await page.evaluate(() => { const { heist, minigames } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.friend?.by === 'lock' && minigames.playing.run.hitAt === undefined && minigames.playing.run.watch === undefined; })) return;
   // Dog in the great wheel has only to walk.
   if (await page.evaluate(() => { const { heist } = (window as any).castleChecks; return heist.plan?.beats[heist.clock.beat]?.game?.name === 'wheel'; })) return walkTheWheel(page);
   const isWatched = await page.evaluate(() => (window as any).castleChecks.minigames.playing.run.watch !== undefined);

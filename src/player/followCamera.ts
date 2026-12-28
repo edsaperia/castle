@@ -10,6 +10,7 @@ import { metres } from '../scale';
 import type { Level } from './level';
 import { EYE_HEIGHT, STEEPEST_LOOK } from './measures';
 import type { View } from './walk';
+import { riseOn, spiralUnder } from './winding';
 
 export const FOLLOW = {
   /** The point turned about, over the feet: about the shoulders. */
@@ -43,6 +44,14 @@ export const FOLLOW = {
   ],
   /** However it stands, it never looks more than 25° further down than level unless the player looks down (#201). */
   steepest: (25 * Math.PI) / 180,
+  /**
+   * But down a stair, it looks down along the steps, or the next of them are never in the picture: by the slope walked down
+   * just now, as rise over run, from the first of these on and wholly from the second, but not where it is steeper than any stair (`fall`), which is a fall; so far down at the most; and
+   * learnt and forgotten by a factor of e for each so much walked. `eases`: the share of the way there still to go after a second. `body`: how much of the animal is drawn at least.
+   */
+  downhill: { from: 0.2, whole: 0.4, fall: 1.7, most: (32 * Math.PI) / 180, over: metres(0.8), eases: Math.exp(-3), body: 0.85 },
+  /** The next steps are looked for so far on. */
+  nextSteps: [metres(0.9), metres(1.3), metres(1.7)],
   /** Crossing to the other side of the player must be so much better again, for a doorway must not swing it to and fro. */
   crossing: 0.3,
   /** More again, fading by e every `forget` seconds, just after it has crossed; and for that long it does not come back across
@@ -56,11 +65,17 @@ export const FOLLOW = {
   clearAside: metres(0.4),
   /** It looks so far ahead, in seconds, at where the player is going, and starts to come in before the line is cut there. */
   foresee: 0.3,
+  /** And at so many moments on the way there, for a pillar or a jamb may sweep through the line and be past it by then. */
+  moments: 4,
   /** As the player walks, a turn of so much either way is foreseen too, at the walking pace (1.4 m/s) and above. */
   mayTurn: 0.35,
   walking: metres(1.4),
   turning: 1,
   comeIn: Math.exp(-10),
+  /** But no faster than so much a second, for as long as there is time. */
+  comeInFastest: metres(6),
+  /** With less time than that takes, so fast; what is left then is a jump, if the line is cut after all: a turn may well stop short of it. */
+  comeInHurried: metres(9),
   /** The animal is drawn whole from this far, and thinned out to nothing by this near, so that it never hides what is ahead. */
   whole: metres(2.2),
   gone: metres(0.9),
@@ -91,6 +106,29 @@ export const FOLLOW = {
   tryEvery: 0.04,
   /** Under a roof: something within this overhead. */
   roof: metres(14),
+  /**
+   * With something to keep in view (`Kept`), such as a guard to get past: a place from which it cannot be seen, though the
+   * player's own eyes have it, counts for so much less; one from which the animal stands before it, for that share of it;
+   * and it goes over to one that can sooner than it would for want of room.
+   */
+  hides: 0.9,
+  behindFigure: 0.6,
+  /** The animal's head hides what is far off for so much to each side of its middle, ears and all. */
+  earToEar: metres(0.38),
+  /** To see something it goes over no faster than this a second, for the player to follow where it went; and there, so much of the animal is drawn at least. */
+  keepFastest: metres(3),
+  keepBody: 0.35,
+  keepAfter: 0.35,
+  /** And stays there until the usual place has had it in view for so long. */
+  keepFor: 1.5,
+  /** Then these may be stood in too. */
+  keeping: [
+    { behind: metres(2.2), right: metres(0.95), above: metres(0.5), tilt: 0.12, costs: 0.05 },
+    { behind: metres(2.2), right: metres(-0.95), above: metres(0.5), tilt: 0.12, costs: 0.05 },
+    { behind: metres(1.7), right: metres(0.25), above: metres(1.2), tilt: 0.3, costs: 0.1 },
+  ],
+  /** What of him is looked at, aside of his middle and over his feet: his head, his chest and both his sides. */
+  keptAt: [[0, metres(1.6)], [0, metres(1.1)], [metres(0.2), metres(1.1)], [metres(-0.2), metres(1.1)]],
   /** Aiming down the crossbow's sights: close over the right shoulder, looking exactly where the player does. */
   aim: { behind: metres(1.2), right: metres(0.5), above: metres(0.2) },
   /** How quickly it closes in to aim and goes back: the share still to go after a second. */
@@ -113,9 +151,12 @@ export interface FollowView extends View {
   readonly place?: number;
 }
 
+/** Something to keep in view while the player's own eyes have it: its foot, and how much it counts, 1 for a guard. */
+export interface Kept { readonly x: number; readonly y: number; readonly z: number; readonly counts: number }
+
 export interface FollowCamera {
-  /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not; or peeking past the player at what is close before them. */
-  follow(eye: View, seconds: number, isAiming?: boolean, isPeeking?: boolean): FollowView;
+  /** Where to draw from, for an eye where `walk.view()` has it, `seconds` after the last picture, aiming or not; or peeking past the player at what is close before them; and with what is to be kept in view, if anything is. */
+  follow(eye: View, seconds: number, isAiming?: boolean, isPeeking?: boolean, kept?: readonly Kept[]): FollowView;
 }
 
 /** Steps along the line, as a share of the clearance; the edge is then found more closely by halves. */
@@ -151,7 +192,8 @@ export function freeShare(level: Level, from: readonly [number, number, number],
 /** Where the camera stands about the pivot, and how much further down than the player it looks. */
 interface Place { readonly behind: number; readonly right: number; readonly above: number; readonly tilt: number; readonly costs: number }
 const HOME: Place = { behind: FOLLOW.behind, right: FOLLOW.right, above: FOLLOW.above, tilt: FOLLOW.tilt, costs: 0 };
-const PLACES: readonly Place[] = [HOME, ...FOLLOW.others];
+const USUAL = 1 + FOLLOW.others.length;
+const PLACES: readonly Place[] = [HOME, ...FOLLOW.others, ...FOLLOW.keeping];
 /** Where it looks from a place to see how far it sees: so many radians to the left, all a little down. */
 const GLANCES = [0, 0.4, -0.4, 0.8, -0.8];
 const GLANCE_DOWN = 0.3;
@@ -165,6 +207,20 @@ function lineTo({ behind, right, above }: Place, yaw: number, pitch: number): re
   return [sin * Math.cos(pitch) * behind + cos * right, -Math.sin(pitch) * behind + above, cos * Math.cos(pitch) * behind - sin * right];
 }
 
+/** Whether the animal, with its feet at that height, stands between the camera and a place. */
+function isBehindFigure(camera: readonly number[], place: readonly number[], eye: View, feet: number, radius: number = FOLLOW.figure.radius): boolean {
+  // Where the line is within the animal's side, and whether it is between its feet and its top there.
+  const [dx, dy, dz] = [place[0] - camera[0], place[1] - camera[1], place[2] - camera[2]];
+  const [ox, oz] = [camera[0] - eye.x, camera[2] - eye.z];
+  const [a, b, c] = [dx * dx + dz * dz, 2 * (ox * dx + oz * dz), ox * ox + oz * oz - radius ** 2];
+  const disc = b * b - 4 * a * c;
+  if (a < 1e-12 || disc < 0) return false;
+  const [t0, t1] = [Math.max(0, (-b - Math.sqrt(disc)) / (2 * a)), Math.min(1, (-b + Math.sqrt(disc)) / (2 * a))];
+  if (t0 > t1) return false;
+  const [y0, y1] = [camera[1] + dy * t0, camera[1] + dy * t1];
+  return Math.max(y0, y1) >= feet && Math.min(y0, y1) <= feet + FOLLOW.figure.height;
+}
+
 /** How much of what is straight ahead of the eye (a patch 0.8 m square, 4 m on) the animal would hide from the camera, 0 to 1,
  * counted at 3 by 3 points of it. */
 export function hiddenByFigure(camera: readonly [number, number, number], eye: View): number {
@@ -174,22 +230,15 @@ export function hiddenByFigure(camera: readonly [number, number, number], eye: V
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
       const ahead = [eye.x + fx * 2 - fz * 0.2 * i, eye.y + Math.sin(eye.pitch) * 2 + 0.2 * j, eye.z + fz * 2 + fx * 0.2 * i];
-      // Where the line is within the animal's side, and whether it is between its feet and its top there.
-      const [dx, dy, dz] = [ahead[0] - camera[0], ahead[1] - camera[1], ahead[2] - camera[2]];
-      const [ox, oz] = [camera[0] - eye.x, camera[2] - eye.z];
-      const [a, b, c] = [dx * dx + dz * dz, 2 * (ox * dx + oz * dz), ox * ox + oz * oz - FOLLOW.figure.radius ** 2];
-      const disc = b * b - 4 * a * c;
-      if (a < 1e-12 || disc < 0) continue;
-      const [t0, t1] = [Math.max(0, (-b - Math.sqrt(disc)) / (2 * a)), Math.min(1, (-b + Math.sqrt(disc)) / (2 * a))];
-      if (t0 > t1) continue;
-      const [y0, y1] = [camera[1] + dy * t0, camera[1] + dy * t1];
-      if (Math.max(y0, y1) >= feet && Math.min(y0, y1) <= feet + FOLLOW.figure.height) hidden++;
+      if (isBehindFigure(camera, ahead, eye, feet)) hidden++;
     }
   }
   return hidden / 9;
 }
 
-export function createFollowCamera(level: Level): FollowCamera {
+export function createFollowCamera(whole: Level): FollowCamera {
+  // Through the door leaves that stand open, which are drawn thin before it: nothing hides behind one but the view.
+  const level = whole.pastLeaves ?? whole;
   /** How far out the camera is, as a share of the whole line, and whether it is at the eye. */
   let shown: number | undefined;
   let isFirstPerson = false;
@@ -199,6 +248,12 @@ export function createFollowCamera(level: Level): FollowCamera {
   /** The last eye seen, to tell where the player is going; and how far in the line will soon be cut. */
   let lastEye: View | undefined;
   let soon = 1;
+  /** How the ground has risen under the player's last steps, to the east and to the south, as rise over run. */
+  let rises = { x: 0, z: 0 };
+  /** And how far down it looks for that. */
+  let downhill = 0;
+  /** How the player turns as they go, in radians to the left for each unit of the way. */
+  let bends = 0;
   /** How far in to the aim it has come, 0 to 1. */
   let aim = 0;
   /** And how far out to peek past the player. */
@@ -209,9 +264,27 @@ export function createFollowCamera(level: Level): FollowCamera {
   let at: Place = HOME;
   let [sinceTried, sinceChosen, next] = [0, 0, 1];
   let [sinceCrossed, shortFor] = [Infinity, 0];
+  /** What there is to keep in view that the player's own eyes have now, and for how long the place it goes to has not. */
+  let [wanted, hiddenFor, lostAgo]: [{ point: readonly [number, number, number]; counts: number }[], number, number] = [[], 0, Infinity];
+
+  const isSeen = (x: number, y: number, z: number, [px, py, pz]: readonly [number, number, number]) => {
+    const [dx, dy, dz] = [px - x, py - y, pz - z];
+    const far = Math.hypot(dx, dy, dz);
+    return far < 1e-6 || level.cast!(x, y, z, dx / far, dy / far, dz / far, far - 0.02) === undefined;
+  };
+
+  /** How much of what is to be kept in view is not, from a place so far out. */
+  function lostFrom(place: Place, pivot: readonly [number, number, number], eye: View, share: number): number {
+    if (!wanted.length) return 0;
+    const way = lineTo(place, eye.yaw, eye.pitch);
+    const [x, y, z] = [pivot[0] + way[0] * share, pivot[1] + way[1] * share, pivot[2] + way[2] * share];
+    const isDrawn = share * Math.hypot(...way) > FOLLOW.gone;
+    return wanted.reduce((sum, { point, counts }) => sum + (!isSeen(x, y, z, point) ? counts : isDrawn && isBehindFigure([x, y, z], point, eye, eye.y - EYE_HEIGHT, FOLLOW.earToEar) ? counts * FOLLOW.behindFigure : 0), 0);
+  }
 
   /** How good a place is: its room, and how far it sees from there. */
-  function scoreOf(place: Place, pivot: readonly [number, number, number], yaw: number, pitch: number, free?: number): number {
+  function scoreOf(place: Place, pivot: readonly [number, number, number], eye: View, free?: number): number {
+    const { yaw, pitch } = eye;
     const way = lineTo(place, yaw, pitch);
     const share = free ?? freeShare(level, pivot, way);
     const room = share * Math.hypot(...way);
@@ -226,28 +299,52 @@ export function createFollowCamera(level: Level): FollowCamera {
     const length = Math.hypot(...way) * share;
     const aside = Math.abs(place.right) * share;
     const inTheWay = length < FOLLOW.gone ? 0 : Math.max(0, 1 - aside / FOLLOW.clearAside) * Math.min(1, (length - FOLLOW.gone) / (FOLLOW.whole - FOLLOW.gone));
-    return Math.min(room, FOLLOW.best) / FOLLOW.best + FOLLOW.sightCounts * sight - place.costs - FOLLOW.inTheWay * inTheWay;
+    return Math.min(room, FOLLOW.best) / FOLLOW.best + FOLLOW.sightCounts * sight - place.costs - FOLLOW.inTheWay * inTheWay - FOLLOW.hides * lostFrom(place, pivot, eye, share);
   }
 
   /** Chooses the place to go to: the usual one but where it is short of room, under a roof. */
-  function choose(pivot: readonly [number, number, number], yaw: number, pitch: number, seconds: number) {
+  function choose(pivot: readonly [number, number, number], eye: View, seconds: number, kept: readonly Kept[]) {
+    const { yaw, pitch } = eye;
     const isFirst = shown === undefined;
     sinceTried += seconds;
     sinceChosen += seconds;
     sinceCrossed += seconds;
     shortFor += seconds;
+    hiddenFor += seconds;
     if (!isFirst && sinceTried < FOLLOW.tryEvery) return;
     sinceTried = 0;
     const way = lineTo(HOME, yaw, pitch);
     const share = freeShare(level, pivot, way);
     const room = share * Math.hypot(...way);
     const isRoofed = () => level.cast!(pivot[0], pivot[1], pivot[2], 0, 1, 0, FOLLOW.roof) !== undefined;
-    const isShort = room < (chosen ? FOLLOW.enough : FOLLOW.short) && isRoofed();
+    // Only what is ahead of the player, and what their own eyes have.
+    wanted = kept.flatMap(({ x, y, z, counts }) => {
+      const far = Math.hypot(x - eye.x, z - eye.z);
+      if (far < 1e-6 || -Math.sin(yaw) * (x - eye.x) - Math.cos(yaw) * (z - eye.z) < 0.5 * far) return [];
+      const [ax, az] = [(z - eye.z) / far, (eye.x - x) / far];
+      const seen = FOLLOW.keptAt.map(([aside, over]) => [x + ax * aside, y + over, z + az * aside] as const).filter((point) => isSeen(eye.x, eye.y, eye.z, point));
+      return seen.map((point) => ({ point, counts: counts / seen.length }));
+    });
+    // Down a stair, the next steps too, round the way that the player has been turning.
+    if (downhill > 0.25) {
+      const steps = FOLLOW.nextSteps.flatMap((on) => {
+        const round = yaw + (bends * on) / 2;
+        const [x, z] = [eye.x - Math.sin(round) * on, eye.z - Math.cos(round) * on];
+        const feet = eye.y - EYE_HEIGHT;
+        const y = level.surfaceBelow(x, z, feet + metres(0.2), feet - on * 1.2);
+        return y === undefined ? [] : [[x, y + metres(0.05), z] as const];
+      }).filter((point) => isSeen(eye.x, eye.y, eye.z, point));
+      wanted.push(...steps.map((point) => ({ point, counts: 1 / steps.length })));
+    }
+    const isLost = lostFrom(HOME, pivot, eye, share) > 0.25;
+    lostAgo = isLost ? 0 : lostAgo + FOLLOW.tryEvery;
+    if (!wanted.length || lostFrom(PLACES[chosen], pivot, eye, chosen ? freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch)) : share) <= 0.25) hiddenFor = 0;
+    const isShort = isLost || (room < (chosen ? FOLLOW.enough : FOLLOW.short) && isRoofed());
     const isSettled = isFirst || sinceChosen > FOLLOW.settled;
     if (!isShort) {
       shortFor = 0;
       // Out in the open at once.
-      const isHeld = PLACES[chosen].right < 0 && sinceCrossed < FOLLOW.forget;
+      const isHeld = (PLACES[chosen].right < 0 && sinceCrossed < FOLLOW.forget) || (lostAgo < FOLLOW.keepFor && lostFrom(PLACES[chosen], pivot, eye, freeShare(level, pivot, lineTo(PLACES[chosen], yaw, pitch))) <= 0.25);
       if (chosen && ((isSettled && !isHeld) || !isRoofed())) {
         if (PLACES[chosen].right < 0) sinceCrossed = 0;
         [chosen, sinceChosen] = [0, 0];
@@ -255,14 +352,15 @@ export function createFollowCamera(level: Level): FollowCamera {
       scores.fill(0);
       return;
     }
-    scores[0] = scoreOf(HOME, pivot, yaw, pitch, share);
+    scores[0] = scoreOf(HOME, pivot, eye, share);
     // One more at a time, or all at once in the first picture.
-    for (let k = 1; k < PLACES.length; k++) if (isFirst || k === next) scores[k] = scoreOf(PLACES[k], pivot, yaw, pitch);
-    next = (next % (PLACES.length - 1)) + 1;
+    const count = kept.length ? PLACES.length : USUAL;
+    for (let k = 1; k < PLACES.length; k++) if (k >= count) scores[k] = 0; else if (isFirst || k === next) scores[k] = scoreOf(PLACES[k], pivot, eye);
+    next = (next % (count - 1)) + 1;
     // A place on the other side of the player counts for less, so that a doorway does not swing it to and fro, and for less
     // again just after it has crossed, so that it does not swing straight back.
     const crosses = (k: number) => Math.sign(PLACES[k].right) * Math.sign(PLACES[chosen].right) < 0;
-    const worth = (k: number) => (crosses(k) && !isFirst && shortFor < FOLLOW.crossAfter ? -Infinity : scores[k] - (crosses(k) ? FOLLOW.crossing + FOLLOW.recross * Math.exp(-sinceCrossed / FOLLOW.forget) : 0));
+    const worth = (k: number) => (crosses(k) && !isFirst && shortFor < FOLLOW.crossAfter && hiddenFor < FOLLOW.keepAfter ? -Infinity : scores[k] - (crosses(k) ? FOLLOW.crossing + FOLLOW.recross * Math.exp(-sinceCrossed / FOLLOW.forget) : 0));
     let best = 0;
     for (let k = 1; k < PLACES.length; k++) if (worth(k) > worth(best)) best = k;
     if (best !== chosen && isSettled && (isFirst || worth(best) > scores[chosen] + FOLLOW.better)) {
@@ -272,48 +370,79 @@ export function createFollowCamera(level: Level): FollowCamera {
   }
 
   return {
-    follow(eye, seconds, isAiming = false, isPeeking = false) {
+    follow(eye, seconds, isAiming = false, isPeeking = false, kept = []) {
       peek = (isPeeking ? 1 : 0) - ((isPeeking ? 1 : 0) - peek) * FOLLOW.peeking ** seconds;
       aim = (isAiming ? 1 : 0) - ((isAiming ? 1 : 0) - aim) * FOLLOW.aiming ** seconds;
       const { yaw, pitch } = eye;
       const pivot = [eye.x, eye.y - EYE_HEIGHT + FOLLOW.pivot, eye.z] as const;
       if (isAiming || !level.cast) chosen = 0;
-      else choose(pivot, yaw, pitch, seconds);
+      else choose(pivot, eye, seconds, kept);
       const to = PLACES[chosen];
-      if (at !== to) {
-        const left = shown === undefined ? 0 : FOLLOW.goOver ** seconds;
+      /** Where it stands, on its way over, so long from now. */
+      const placeIn = (time: number): Place => {
+        if (at === to) return at;
         // By a share of what is left, but all of it no faster than so much a second.
         const most = Math.max(Math.abs(to.behind - at.behind), Math.abs(to.right - at.right), Math.abs(to.above - at.above));
-        const share = shown === undefined ? 1 : Math.min(1 - left, (FOLLOW.goFastest * seconds) / Math.max(1e-9, most));
+        const share = Math.min(1 - FOLLOW.goOver ** time, ((wanted.length ? FOLLOW.keepFastest : FOLLOW.goFastest) * time) / Math.max(1e-9, most));
         const near = (key: keyof Place) => at[key] + (to[key] - at[key]) * share;
-        const on = { behind: near('behind'), right: near('right'), above: near('above'), tilt: near('tilt'), costs: 0 };
+        return { behind: near('behind'), right: near('right'), above: near('above'), tilt: near('tilt'), costs: 0 };
+      };
+      if (at !== to) {
+        const on = shown === undefined ? to : placeIn(seconds);
         const before = at;
         at = Math.abs(on.behind - to.behind) + Math.abs(on.right - to.right) + Math.abs(on.above - to.above) + Math.abs(on.tilt - to.tilt) < 1e-3 ? to : on;
         // As far out as it was, on a line that is longer or shorter now.
         if (shown !== undefined) shown = Math.min(1, (shown * lengthOf(before)) / lengthOf(at));
       }
       const between = (out: number, closer: number) => out + (closer - out) * aim;
-      const way = lineTo({ behind: between(at.behind, FOLLOW.aim.behind), right: between(at.right + (at.right < 0 ? -1 : 1) * FOLLOW.peek.aside * peek, FOLLOW.aim.right), above: between(at.above + FOLLOW.peek.above * peek, FOLLOW.aim.above), tilt: 0, costs: 0 }, yaw, pitch);
+      const lineFrom = (place: Place) => lineTo({ behind: between(place.behind, FOLLOW.aim.behind), right: between(place.right + (place.right < 0 ? -1 : 1) * FOLLOW.peek.aside * peek, FOLLOW.aim.right), above: between(place.above + FOLLOW.peek.above * peek, FOLLOW.aim.above), tilt: 0, costs: 0 }, yaw, pitch);
+      const way = lineFrom(at);
       const length = Math.hypot(...way);
       const free = freeShare(level, pivot, way);
       // Where the player will be in a moment, at this pace and turning: if the line will be cut there, it starts in now.
+      let inTime = Infinity;
       if (lastEye && seconds > 0) {
-        const ahead = FOLLOW.foresee / seconds;
         const turn = Math.atan2(Math.sin(yaw - lastEye.yaw), Math.cos(yaw - lastEye.yaw));
-        const then = [pivot[0] + (eye.x - lastEye.x) * ahead, pivot[1] + (eye.y - lastEye.y) * ahead, pivot[2] + (eye.z - lastEye.z) * ahead] as const;
-        const [sin, cos] = [Math.sin(turn * ahead), Math.cos(turn * ahead)];
-        const turned = [way[0] * cos + way[2] * sin, way[1], -way[0] * sin + way[2] * cos] as const;
+        const goes = Math.hypot(eye.x - lastEye.x, eye.z - lastEye.z);
+        const rise = (eye.y - lastEye.y) / Math.max(goes, 1e-9);
+        // Neither in a fall nor on the spot. A step is all of its height in one picture.
+        if (goes > 1e-6 && goes < metres(1) && Math.abs(eye.y - lastEye.y) < metres(0.5)) {
+          const learnt = 1 - Math.exp(-goes / FOLLOW.downhill.over);
+          bends += (Math.max(-3, Math.min(3, turn / goes)) - bends) * learnt;
+          rises = { x: rises.x + ((rise * (eye.x - lastEye.x)) / goes - rises.x) * learnt, z: rises.z + ((rise * (eye.z - lastEye.z)) / goes - rises.z) * learnt };
+        }
+        // Carried there from one place to another, it foresees nothing.
+        const isCarried = (goes * FOLLOW.foresee) / seconds >= metres(3);
+        /** How far out it can be so long from now. */
+        const freeIn = (time: number) => {
+          const ahead = time / seconds;
+          const then = [pivot[0] + (eye.x - lastEye!.x) * ahead, pivot[1] + (eye.y - lastEye!.y) * ahead, pivot[2] + (eye.z - lastEye!.z) * ahead] as const;
+          const [sin, cos] = [Math.sin(turn * ahead), Math.cos(turn * ahead)];
+          const own = at === to ? way : lineFrom(placeIn(time));
+          return (freeShare(level, then, [own[0] * cos + own[2] * sin, own[1], -own[0] * sin + own[2] * cos]) * Math.hypot(...own)) / Math.max(length, 1e-9);
+        };
         // And a turn the player may begin at a corner, as far as they are walking straight on.
         // While they are turning already, as round a spiral stair, that turn is what is foreseen.
-        const moving = FOLLOW.mayTurn * Math.min(1, Math.hypot(eye.x - lastEye.x, eye.z - lastEye.z) / seconds / FOLLOW.walking) * Math.max(0, 1 - Math.abs(turn) / seconds / FOLLOW.turning);
+        const moving = FOLLOW.mayTurn * Math.min(1, goes / seconds / FOLLOW.walking) * Math.max(0, 1 - Math.abs(turn) / seconds / FOLLOW.turning);
         const swung = (by: number) => [way[0] * Math.cos(by) + way[2] * Math.sin(by), way[1], -way[0] * Math.sin(by) + way[2] * Math.cos(by)] as const;
-        const later = Math.hypot(then[0] - pivot[0], then[2] - pivot[2]) < metres(3) ? Math.min(freeShare(level, then, turned), ...(moving > 0 ? [freeShare(level, pivot, swung(moving)), freeShare(level, pivot, swung(-moving))] : [])) : 1;
+        const isStill = goes < 1e-6 && Math.abs(turn) < 1e-6 && at === to;
+        let later = isStill ? free : 1;
+        if (!isCarried && !isStill) for (let k = 1; k <= FOLLOW.moments; k++) {
+          const time = (FOLLOW.foresee * k) / FOLLOW.moments;
+          const own = freeIn(time);
+          later = Math.min(later, own);
+          // Evenly in, so as to be there when it has to be.
+          if (shown !== undefined && own < shown) inTime = Math.min(inTime, shown - (shown - own) * Math.min(1, seconds / time));
+        }
+        if (!isCarried && moving > 0) later = Math.min(later, freeShare(level, pivot, swung(moving)), freeShare(level, pivot, swung(-moving)));
         soon = later - (later - soon) * FOLLOW.comeIn ** seconds;
       }
       lastEye = eye;
       // In at once, so that nothing ever comes between, and a little early where it will soon be cut; out gently, so that it does not jump about by doorways.
       const target = Math.min(free, Math.max(soon, FOLLOW.tight / Math.max(length, 1e-9)));
-      shown = shown === undefined || free < shown ? free : shown > target ? target + (shown - target) * FOLLOW.comeIn ** seconds : target - (target - shown) * FOLLOW.easeOut ** seconds;
+      const before = shown ?? free;
+      shown = shown === undefined || free < shown ? free : shown > target ? Math.max(target + (shown - target) * FOLLOW.comeIn ** seconds, shown - (FOLLOW.comeInFastest * seconds) / Math.max(length, 1e-9)) : target - (target - shown) * FOLLOW.easeOut ** seconds;
+      shown = Math.min(shown, Math.max(inTime, before - (FOLLOW.comeInHurried * seconds) / Math.max(length, 1e-9), Math.min(free, FOLLOW.tight / Math.max(length, 1e-9))));
       const room = free * length;
       const isFirst = !hasStarted;
       hasStarted = true;
@@ -323,7 +452,18 @@ export function createFollowCamera(level: Level): FollowCamera {
       eyeShare = isFirst ? want : want - (want - eyeShare) * FOLLOW.toEye ** seconds;
       if (Math.abs(eyeShare - want) < 1e-4) eyeShare = want;
       // Never steeply down unless the player looks down.
-      const looking = Math.max(-STEEPEST_LOOK, pitch - at.tilt * (1 - aim), Math.min(pitch, 0) - FOLLOW.steepest);
+      // A spiral stair's are known, from before the first of them, but for its foot, whence they only go up.
+      const spiral = spiralUnder(whole, { x: eye.x, y: eye.y - EYE_HEIGHT, z: eye.z });
+      if (spiral && level.cast) rises = eye.y - EYE_HEIGHT > spiral.foot + metres(0.3) ? riseOn(spiral, eye) : { x: 0, z: 0 };
+      // Turned aside on the steps, to the wall or to the newel, they go down as steeply; only looking back up them do they not.
+      const steepness = Math.hypot(rises.x, rises.z);
+      const along = steepness > 0 ? (Math.sin(yaw) * rises.x + Math.cos(yaw) * rises.z) / steepness : 0;
+      const falls = steepness * Math.min(1, Math.max(0, (along + 0.3) / 0.6));
+      const share = Math.min(1, Math.max(0, (falls - FOLLOW.downhill.from) / (FOLLOW.downhill.whole - FOLLOW.downhill.from)));
+      const steep = Math.min(FOLLOW.downhill.most, Math.atan(Math.max(0, falls))) * share * share * (3 - 2 * share) * Math.min(1, Math.max(0, (FOLLOW.downhill.fall - falls) / 0.5));
+      downhill = steep - (steep - downhill) * FOLLOW.downhill.eases ** seconds;
+      if (downhill < 1e-4) downhill = 0;
+      const looking = Math.max(-STEEPEST_LOOK, pitch - (at.tilt + downhill) * (1 - aim), Math.min(pitch, 0) - (downhill > 0 ? Math.min(FOLLOW.downhill.most, FOLLOW.steepest + downhill) : FOLLOW.steepest));
       if (eyeShare === 1) return { ...eye, distance: 0, isFirstPerson: true, body: 0, place: chosen };
       const out = shown * (1 - eyeShare);
       const distance = out * length;
@@ -333,10 +473,12 @@ export function createFollowCamera(level: Level): FollowCamera {
       const z = pivot[2] + way[2] * out + (eye.z - pivot[2]) * eyeShare;
       const inside = Math.min(1, hiddenByFigure([x, y, z], eye) / FOLLOW.thinBy);
       const closer = Math.min(1, Math.max(0, (FOLLOW.thinFrom - distance) / (FOLLOW.thinFrom - FOLLOW.whole)));
+      // Going down a stair, or looking past a corner, something of the animal is always there, or there is nobody in the picture.
+      const leastBody = Math.max(FOLLOW.downhill.body * Math.min(1, downhill / 0.2), chosen && wanted.length ? FOLLOW.keepBody : 0) * Math.min(1, Math.max(0, (distance - FOLLOW.tight) / (FOLLOW.roomy - FOLLOW.tight)));
       const clear = 1 - (1 - FOLLOW.thinnest) * inside * inside * (3 - 2 * inside) * closer * closer * (3 - 2 * closer);
       return {
         x, y, z, yaw, pitch: looking + (pitch - looking) * eyeShare, distance, isFirstPerson: eyeShare > 0.5,
-        body: (1 - eyeShare) * near * near * (3 - 2 * near) * clear, place: chosen,
+        body: (1 - eyeShare) * Math.max(near * near * (3 - 2 * near) * clear, leastBody), place: chosen,
       };
     },
   };
