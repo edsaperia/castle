@@ -48,28 +48,39 @@ const WELL = metres(2.05);
 /** Facing straight out it stays on the side of the newel that it was on, until they have turned so far past that. */
 const STAYS = 0.25;
 
-/** Where the way on is known: it looks to that side for anyone who faces less than this back from straight out, and at least so far round to it on the steps, where the next of them are in the picture. */
-const KNOWN = { back: 1.2, up: 0.85, down: 1.05 };
+/**
+ * Where the way on is known, it looks to that side for anyone who faces less than `back` away from it, from straight out, and at least so far
+ * round to it, in radians from straight out: up the steps, down them, and on a landing whose steps go down, where a parapet
+ * and the landing itself hide them from anywhere else. It `sways` by so much of what they turn, for a swipe to be seen to do something.
+ */
+const KNOWN = { back: 1.2, backOnLanding: 2, up: 0.85, down: 1.05, landing: 0.7, sways: 0.15 };
 
-/** How far to turn the camera from the way they face, to the left, on a spiral stair; `before` is how far it is turned now, and `on` which way they are to go, 1 up and -1 down, where that is known. */
-export function swingOn(spiral: Spiral, at: { x: number; z: number; yaw: number }, before: number, on?: 1 | -1): number {
+/** How far to turn the camera from the way they face, to the left, on a spiral stair; `before` is how far it is turned now, and `on` which way they are to go, 1 up and -1 down, where that is known; on a landing or not. */
+export function swingOn(spiral: Spiral, at: { x: number; z: number; yaw: number }, before: number, on?: 1 | -1, isOnLanding = false): number {
   const [dx, dz] = [at.x - spiral.at[0], at.z - spiral.at[1]];
   const out = Math.hypot(dx, dz);
   if (out < 1e-6) return 0;
   // To the left of straight out.
   const faces = turnBetween(Math.atan2(-dx, -dz), at.yaw);
   // Up is to the left of one who faces out.
-  const isOn = on !== undefined && faces * on > -KNOWN.back;
+  const isOn = on !== undefined && faces * on > -(isOnLanding ? KNOWN.backOnLanding : KNOWN.back);
   const isLeft = isOn ? on > 0 : Math.abs(faces) < STAYS && before !== 0 ? faces + before > 0 : faces > 0;
   const size = isLeft === faces > 0 ? Math.abs(faces) : 0;
   const next = LOOKS.findIndex(([from]) => from >= size);
   const [[a, from], [b, to]] = next > 0 ? [LOOKS[next - 1], LOOKS[next]] : [LOOKS[0], LOOKS[1]];
-  const looks = Math.max(isOn ? (on > 0 ? KNOWN.up : KNOWN.down) : 0, from + ((to - from) * (size - a)) / (b - a)) * (isLeft ? 1 : -1);
+  const least = isOn ? (on > 0 ? KNOWN.up : isOnLanding ? KNOWN.landing : KNOWN.down) + KNOWN.sways * (faces * on - 0.6) : 0;
+  const looks = Math.max(least, from + ((to - from) * (size - a)) / (b - a)) * (isLeft ? 1 : -1);
   return (looks - faces) * Math.min(1, Math.max(0, (WINDING.reach - out) / (WINDING.reach - WELL)));
 }
 
 /** Where somebody means to get off a spiral stair, where that is known: the height of the landing, and its door. */
 export interface OffAt { readonly y: number; readonly door: readonly [x: number, z: number] }
+
+/** Whether somebody at that height is on one of its landings. */
+export function isOnLandingOf({ foot, floor }: Spiral, y: number): boolean {
+  const over = (((y - foot) % floor) + floor) % floor;
+  return over < WINDING.landing || over > floor - WINDING.landing;
+}
 
 /** The angle somebody is at on it, seen from above and against the clock, which is the way up. */
 const angleOn = ({ at: [cx, cz] }: Spiral, { x, z }: { x: number; z: number }) => Math.atan2(cz - z, x - cx);
@@ -122,8 +133,7 @@ function round(level: Level, player: Player, forward: number, seconds: number, o
   if (!spiral) return { turn: 0 };
   const [cx, cz] = spiral.at;
   const angle = angleOn(spiral, player);
-  const over = ((player.y - spiral.foot) % spiral.floor + spiral.floor) % spiral.floor;
-  const isOnLanding = over < WINDING.landing || over > spiral.floor - WINDING.landing;
+  const isOnLanding = isOnLandingOf(spiral, player.y);
   const turnTo = (x: number, z: number) => {
     const left = turnBetween(player.yaw, Math.atan2(player.x - x, player.z - z));
     const by = left * (1 - WINDING.eases ** seconds) * Math.min(1, forward * 1.5);
