@@ -46,7 +46,7 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
       if (run.result) return { ...course.stretches[run.on].lands, yaw, standing: true, vy: 0, doing: {} };
       if (hangs !== undefined) {
         // By the front paws from its side, and up again at the end.
-        const k = Math.min(1, hangs * 6, (SLIP.takes - hangs) * 3.5);
+        const k = Math.min(1, hangs * 6, 1 - run.climbs);
         const out = { x: Math.cos(yaw) * fellTo, z: -Math.sin(yaw) * fellTo };
         const off = ((run.course.stretches[run.on].out ? LEDGE.deep - LEDGE.off : run.course.stretches[run.on].rope !== undefined ? 0 : BEAM.wide / 2) + SLIP.off) * k;
         const facing = Math.atan2(out.x, out.z);
@@ -70,7 +70,7 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
       return { task: taskOf(run), ...(now && { now }) };
     },
     intro: course.stretches[0].kind === 'rope' ? 'And there’s our rope. So Fox takes a walk.' : course.stretches[0].isBuilt ? 'A barred door. An open window.' : 'Not by the stairs. Not tonight.',
-    get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : 'Hold'; },
+    get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : run.hangs !== undefined ? 'Climb up' : 'Hold'; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

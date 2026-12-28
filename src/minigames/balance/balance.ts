@@ -24,6 +24,10 @@ export interface BalanceRun {
   readonly hangs: number | undefined;
   /** The rope that it is on is swinging: to be waited for. */
   readonly isSwinging: boolean;
+  /** Hanging, how far up again: from 0 to 1. */
+  readonly climbs: number;
+  /** It can climb up now, for the asking. */
+  readonly canClimb: boolean;
   /** The side it slipped to last: -1 left, 1 right. */
   readonly fellTo: number;
   /** Which way the next gust or this one blows, how near it is, 0 to 1, and how hard it blows now, 0 to 1. */
@@ -67,6 +71,9 @@ export function startBalance(course: Course): BalanceRun {
   let isUp = false;
   let downAt = -9;
   let hangs: number | undefined;
+  /** Hanging, the button has been let go since the slip; and since when Fox climbs up. */
+  let isLoose = false;
+  let climbs: number | undefined;
   let fellTo = 1;
   let crosses = 0;
   /** How far a rope has swung aside, in shares of the most, and how fast it goes. */
@@ -75,9 +82,11 @@ export function startBalance(course: Course): BalanceRun {
   const calms = calmsOf(course);
   const calm = () => (own.calm[0] + (own.calm[1] - own.calm[0]) * rng()) * calms;
   /** The gust to come, or that blows: its way, and when it begins to blow. */
-  let gust = { way: rng() < 0.5 ? -1 : 1, at: SOON.first[0] + (SOON.first[1] - SOON.first[0]) * rng() + GUST.warns, isTold: false, isBlowing: false };
+  let gust = { way: rng() < 0.5 ? -1 : 1, at: (course.round === 1 ? SOON.learns : 0) + SOON.first[0] + (SOON.first[1] - SOON.first[0]) * rng() + GUST.warns, isTold: false, isBlowing: false };
   /** Up all through this gust so far. */
   let isStood = false;
+  /** And did something about it. */
+  let isMet = false;
   let overAt: number | undefined;
   let isAcross = false;
   let result: MinigameResult | undefined;
@@ -116,6 +125,7 @@ export function startBalance(course: Course): BalanceRun {
     if (!gust.isBlowing && clock >= gust.at) {
       gust.isBlowing = true;
       isStood = isUp;
+      isMet = false;
       tell('gust');
       if (!isUp && hangs === undefined && clock - downAt < WHISKER.within) {
         whiskers++;
@@ -125,9 +135,10 @@ export function startBalance(course: Course): BalanceRun {
       }
     }
     isStood &&= isUp;
+    if (gust.isBlowing && asked.right * gust.way < -0.2) isMet = true;
     if (clock > gust.at + GUST.blows) {
       // Bolder than getting down, and worth as much.
-      if (isStood) {
+      if (isStood && isMet) {
         whiskers++;
         given += WHISKER.gives;
         tell('stood it');
@@ -149,8 +160,10 @@ export function startBalance(course: Course): BalanceRun {
     if (hangs !== undefined) {
       hangs += seconds;
       [lean, moves, pace, isUp] = [0, 0, 0, false];
-      if (hangs < SLIP.takes) return;
-      hangs = undefined;
+      if (!asked.isHeld) isLoose = true;
+      if (climbs === undefined && ((hangs >= SLIP.takes && isLoose && asked.isHeld) || hangs >= SLIP.most)) climbs = 0;
+      if (climbs === undefined || (climbs += seconds) < SLIP.climbs) return;
+      [hangs, climbs] = [undefined, undefined];
       downAt = clock;
     }
     if (asked.isHeld && !isUp) {
@@ -185,6 +198,8 @@ export function startBalance(course: Course): BalanceRun {
       slips++;
       steady *= SLIP.steadier;
       hangs = 0;
+      isLoose = false;
+      far = Math.max(beginsOn(stretch()), far - SLIP.back);
       fellTo = Math.sign(lean);
       isUp = false;
       tell('slipped');
@@ -226,6 +241,8 @@ export function startBalance(course: Course): BalanceRun {
     get pace() { return pace; },
     get isUp() { return isUp; },
     get hangs() { return hangs; },
+    get climbs() { return (climbs ?? 0) / SLIP.climbs; },
+    get canClimb() { return hangs !== undefined && hangs >= SLIP.takes && climbs === undefined; },
     get fellTo() { return fellTo; },
     get gust() { return { way: gust.way, nears: clock >= gust.at ? 1 : clamp(1 - (gust.at - clock) / GUST.warns, 0, 1), blows: blows() }; },
     get until() { return Math.max(0, gust.at - clock); },
