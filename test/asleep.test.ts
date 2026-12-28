@@ -164,6 +164,46 @@ describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
   });
 });
 
+describe.each([1, 8])('Owlscar %i by day', (seed) => {
+  const asked = CASTLES.find(({ id }) => id === 'owlscar')!;
+  let day: Stone;
+  beforeAll(() => { const recipe = settle(asked.recipe, seed); day = buildStone(recipe, seed, planFor(recipe, seed, true)); }, 60_000);
+
+  it('has its owls sitting up in their own beds, on the covers, between the bed’s sides and facing its foot', () => {
+    const { sleepers: { asleep }, furnishings: { models, pieces } } = day.dressed;
+    expect(asleep.length).toBeGreaterThanOrEqual(ASLEEP.least);
+    for (const { room, at: [x, y, z], facing, how } of asleep) {
+      expect(how).toBe('lying');
+      const bed = pieces.find((one) => one.room === room && /^(Four-poster|Canopy|Single) bed$/.test(models[one.model].kind))!;
+      const out = [x - bed.at[0], y - bed.at[1]];
+      const [along, aside] = [out[0] * Math.cos(bed.facing) + out[1] * Math.sin(bed.facing), out[1] * Math.cos(bed.facing) - out[0] * Math.sin(bed.facing)];
+      expect(along).toBeGreaterThan(metres(0.6));
+      expect(along).toBeLessThan(metres(1.1));
+      expect(Math.abs(aside)).toBeLessThan(1e-6);
+      expect(facing).toBe(bed.facing);
+      const floor = (day.dressed.storeys.plan.rooms.find(({ id }) => id === room)!.floor - 1) * 2;
+      expect(z - floor).toBeGreaterThan(metres(0.45));
+      expect(z - floor).toBeLessThan(metres(0.7));
+    }
+  });
+  it('sends somebody to one of them in the last round, for the hourglass by the bed', () => {
+    const { plan, sleepers, windows } = day.dressed;
+    const bedside = plan.critical!.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one] : []))[0];
+    expect(bedside.asked).toMatchObject({ round: 3, thing: 'Diamond hourglass' });
+    expect(sleepers.asleep.map(({ room }) => room)).toContain(bedside.room);
+    for (const { room, isCurtained = false } of windows) expect(isCurtained).toBe(sleepers.asleep.some((one) => one.room === room));
+  });
+  it('has the day in by its curtains, but no line of sun, for it is snowing', () => {
+    const { direct } = createSky({ hour: 14.3, season: 'winter', weather: 'snow' });
+    expect(direct.source).toBe('sun');
+    for (const turn of [0, 1, 2, 3]) {
+      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+      const { x, y, z } = direct.direction;
+      for (const window of day.dressed.windows) if (window.isCurtained) expect(sunBetween(window, day.dressed.storeys, { ...direct, direction: { x: x * cos - y * sin, y: x * sin + y * cos, z } })).toBeUndefined();
+    }
+  });
+});
+
 describe('without a heist, a castle asleep by day', () => {
   const asked = CASTLES.find(({ id }) => id === 'belfry-crag')!.recipe;
   let [awake, day] = [] as unknown as [Stone, Stone];

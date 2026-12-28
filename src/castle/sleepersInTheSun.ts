@@ -12,6 +12,8 @@ import { betweenCurtains, paneOf, slantIn } from './shafts';
 /** Wider than the cloths hang apart, for the sun's map of the whole castle has no finer lines. */
 export const SUN_LINE = metres(0.12);
 
+/** Sunlight weaker than this comes through cloud, and makes no line. */
+const LEAST = 0.5;
 /** How bright the line of sun is drawn: the air in it, and what it falls on. */
 const LIT = { air: 0.075, stripe: 0.8 } as const;
 
@@ -38,9 +40,9 @@ export function curtainsInTheSun({ windows, storeys }: Pick<DressedCastle, 'wind
   });
 }
 
-/** The line of sun that a drawn window lets into its room, where its shaft is drawn (`shafts.ts`): none by the moon's light, or if the sun is not on that side. */
+/** The line of sun that a drawn window lets into its room, where its shaft is drawn (`shafts.ts`): none by the moon's light or under cloud, or if the sun is not on that side. */
 export function sunBetween(window: CastleWindow, storeys: DressedCastle['storeys'], light: DirectLight & { source: string }): SunLine | undefined {
-  const pane = light.source === 'sun' ? betweenCurtains(window, storeys, light) : undefined;
+  const pane = light.source === 'sun' && light.strength > LEAST ? betweenCurtains(window, storeys, light) : undefined;
   const shaft = pane && shaftThrough(pane, light);
   if (!pane || !shaft) return undefined;
   const { travel: { x, y, z } } = shaft;

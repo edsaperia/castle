@@ -1,7 +1,8 @@
 // Who is asleep in a castle whose house sleeps by day (docs/ASLEEP.md): in a few of its bedchambers, with the curtains
-// drawn, one of the house each. The bats hang from a bar under the ceiling. Plain data: features/sleepers.ts draws them.
+// drawn, one of the house each. The bats hang from a bar under the ceiling, and the owls sit in their beds. Plain data: features/sleepers.ts draws them.
 import type { Point } from '../grid/grid';
 import type { HOW_ASLEEP } from '../guards/gaoler';
+import type { HouseName } from '../houses';
 import { metres } from '../scale';
 import type { Room } from '../floorplan/floorPlan';
 import type { CastleWindow } from './dressCastle';
@@ -35,10 +36,15 @@ export interface Sleeper { readonly room: string; readonly at: readonly [x: numb
 
 export interface Sleepers extends Furnishings { readonly asleep: readonly Sleeper[] }
 
-/** Proper beds: a day bed is in any parlour. */
-const BEDS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>(['Four-poster bed', 'Canopy bed', 'Single bed']);
+/** Proper beds, for a day bed is in any parlour: how high one lies on each, and how far from its head an owl sits, in metres (src/props/beds.ts). */
+const BEDS: Partial<Record<FurnishingKind, { readonly high: number; readonly out: number }>> = {
+  'Four-poster bed': { high: 0.67, out: 0.85 }, 'Canopy bed': { high: 0.59, out: 0.85 }, 'Single bed': { high: 0.51, out: 0.8 },
+};
+/** The houses that sleep by day, and how: the bats from a bar, the owls sitting up in bed. */
+export const SLEEPS: Partial<Record<HouseName, 'hanging' | 'lying'>> = { dangle: 'hanging', hoot: 'lying' };
 
 interface Within {
+  readonly how: 'hanging' | 'lying';
   readonly storeys: Storeys;
   readonly windows: readonly CastleWindow[];
   readonly furnishings: Pick<RoomFurnishings, 'models' | 'pieces'>;
@@ -53,12 +59,17 @@ interface Within {
   readonly bedside?: string;
 }
 
-/** Where in a room somebody could hang: from its ceiling, with nothing tall about them, and as near to a bed as can be. */
-function placeIn({ storeys, furnishings, leavesIn, lamps, chance }: Within, room: Room): Sleeper | undefined {
+/** Where in a room somebody could sleep: in its bed, or from its ceiling, with nothing tall about them, and as near to a bed as can be. */
+function placeIn({ how, storeys, furnishings, leavesIn, lamps, chance }: Within, room: Room): Sleeper | undefined {
   const pieces = furnishings.pieces.filter((piece) => piece.room === room.id);
   const z = (room.floor - 1) * FLOOR;
   const tall = pieces.filter(({ block }) => block && block.height > ASLEEP.under);
-  const [bed] = pieces.filter((piece) => BEDS.has(furnishings.models[piece.model].kind));
+  const [bed] = pieces.filter((piece) => furnishings.models[piece.model].kind in BEDS);
+  if (how === 'lying') {
+    const { high, out } = BEDS[furnishings.models[bed.model].kind]!;
+    const { at: [x, y], facing } = bed;
+    return { room: room.id, at: [x + Math.cos(facing) * metres(out), y + Math.sin(facing) * metres(out), z + metres(high)], facing, how };
+  }
   const all = room.cells.flatMap((id) => {
     const { centre: [cx, cy], sides } = storeys.cells.get(id)!;
     return [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].flatMap(([dx, dy], k) => {
@@ -85,7 +96,7 @@ export function farFrom([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number
 /** The rooms with somebody asleep in them, and where: bedchambers with windows that can be drawn over, and all of a room's or none. */
 export function sleepersIn(own: Within): Sleeper[] {
   const { storeys, windows, furnishings, chance, visited, bedside } = own;
-  const beds = new Set(furnishings.pieces.flatMap((piece) => (BEDS.has(furnishings.models[piece.model].kind) ? [piece.room] : [])));
+  const beds = new Set(furnishings.pieces.flatMap((piece) => (furnishings.models[piece.model].kind in BEDS ? [piece.room] : [])));
   return storeys.plan.rooms
     // A room without a window is dark as it is.
     .filter(({ id }) => beds.has(id) && windows.every(({ room, isOpen, storeys: high }) => room !== id || (!isOpen && high === 1)))

@@ -72,8 +72,8 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'owlscar', name: 'Owlscar', setting: 'across a gorge, in falling snow', hardness: 'hard', isGaolerLight: true,
     jobs: ['Owlscar. Nobody’s ever done it. An owl can hear snow land.', 'This is Owlscar. Snow, a gorge, and they see in the dark.', 'Owlscar. It’s colder than it looks, and it looks cold.'],
-    recipe: { hoard: 'owlscar', highBridges: 1, crossings: 1, house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, shortWalks: 1, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', machine: 'lift', strongroom: 'clock', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
-    sky: { season: 'winter', weather: 'snow', time: 'night' },
+    recipe: { hoard: 'owlscar', household: 'asleep by day', highBridges: 1, crossings: 1, house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, shortWalks: 1, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', machine: 'lift', strongroom: 'clock', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
+    sky: { season: 'winter', weather: 'snow', time: 'afternoon' },
   },
   {
     // With all the grand things of the page's own recipe that two rings of walls leave space for.

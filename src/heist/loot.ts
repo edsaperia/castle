@@ -78,8 +78,9 @@ const HOARD: Readonly<Record<Exclude<Hoard, 'mixed'>, { things: readonly (readon
     things: [
       ['Emerald spectacles', { name: 'emerald spectacles', weight: 0.1, rooms: ['library', 'study'] }],
       ['Jet owl', { name: 'jet owl', weight: 1.1, rooms: ['great hall', 'chapel', 'games room'] }],
-      ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
       ['Astrolabe', { name: 'astrolabe', weight: 1.5, rooms: ['study', 'library'] }],
+      // By the bed of whoever is asleep there, for the last round (docs/ASLEEP.md).
+      ['Diamond hourglass', { name: 'hourglass of diamond dust', weight: 0.9, rooms: ['bath room', 'best bedchamber'] }],
     ],
     prize: ['Orrery', { name: 'orrery', weight: 30 }],
     set: ['Star globe', { name: 'silver star globe', weight: 3 }],

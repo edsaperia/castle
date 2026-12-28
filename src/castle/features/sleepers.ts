@@ -4,7 +4,7 @@ import { createGaoler, HOW_ASLEEP, loudnessOf, type Noise } from '../../guards/g
 import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
-import { houseOf } from '../../houses';
+import { houseOf, type HouseName } from '../../houses';
 import { CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { hangingBar } from '../../props/hangingBar';
@@ -16,7 +16,7 @@ import { metres, METRES_PER_UNIT } from '../../scale';
 import { createSittingGoose } from '../sittingGoose';
 import { lineOfSun, sunBetween } from '../sleepersInTheSun';
 import { stayedBehind } from '../stayedBehind';
-import { curtainsOver, sleepersIn, type Sleepers } from '../sleepers';
+import { curtainsOver, sleepersIn, SLEEPS, type Sleepers } from '../sleepers';
 
 declare module '../feature' {
   interface Made { sleepers: Sleepers }
@@ -44,11 +44,11 @@ export const sleepers = feature({
   make({ storeys, plan, windows, chance, made: { furnishings, lamps, doors } }) {
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
-    // The bats, so far: the others have no pose for a bed's curtains yet.
-    if (plan.recipe.household !== 'asleep by day' || plan.recipe.house !== 'dangle') return { models: [], pieces: [], asleep: [] };
+    const how = SLEEPS[plan.recipe.house as HouseName];
+    if (plan.recipe.household !== 'asleep by day' || !how) return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
     const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
-    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside });
+    const asleep = sleepersIn({ how, storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside });
     const rooms = new Set(asleep.map(({ room }) => room));
     const drawn = windows.filter(({ room }) => rooms.has(room));
     for (const window of drawn) window.isCurtained = true;
