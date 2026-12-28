@@ -382,9 +382,7 @@ let store: ModelStore | undefined;
 // push its room (#94, #234) until the campaign turns them on itself.
 const crossingsAsked = Number(new URLSearchParams(location.search).get('crossings')) || 0;
 const wetAsked = Number(new URLSearchParams(location.search).get('wet')) || 0;
-/** The same for a house that is asleep by day (`&asleep=by+day`, docs/ASLEEP.md), to look at before a castle is so. */
-const isAsleepAsked = new URLSearchParams(location.search).get('asleep') === 'by day';
-let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }), ...(isAsleepAsked && { asleep: 'by day' as const }) } : asked.recipe;
+let wanted = campaign ? { ...campaign.castle.recipe, ...(crossingsAsked > 0 && { crossings: crossingsAsked }), ...(wetAsked > 0 && { wetCellar: wetAsked }) } : asked.recipe;
 /** Counts the castles asked for, so that one asked for earlier never takes the place of a later one. */
 let latest = 0;
 /** What the player was last told of a picture that failed, which is told once for each castle. */

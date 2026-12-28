@@ -17,7 +17,6 @@ const NOTHING_GRAND = {
   loot: 'chance',
   hoard: 'mixed',
   frees: null,
-  asleep: null,
   climbingTower: 'none',
   grandFeature: 'none',
   machine: 'none',

@@ -2,7 +2,7 @@
 
 Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense to heist during the day if the inhabitants are nocturnal! I assume the bedrooms will have curtains drawn in these cases."). Where the house sleeps by day, a few of them are asleep in their bedchambers, behind drawn curtains, and the rest of the castle is full of daylight. Whoever creeps by is never heard. Nobody asleep is ever hurt, carried off or searched.
 
-**Which castles:** a recipe with `asleep: 'by day'`: Belfry Crag, in the afternoon, for the day ends with its bell at dusk. So far only the bats (`house: 'dangle'`) have sleepers.
+**Which castles:** a recipe with `household: 'asleep by day'`: Belfry Crag, in the afternoon, for the day ends with its bell at dusk. So far only the bats (`house: 'dangle'`) have sleepers.
 
 ## What there is
 - **Who** (`sleepersIn`, `src/castle/sleepers.ts`): two or three in a castle (`ASLEEP`), each in a room with a proper bed. The best bedchamber that the heist is sent to comes first, then other rooms on its way. A room with a way straight into the open has one only if there would be fewer than two without it, and one with an open window never. The bats hang from a bar on two chains under the ceiling, as near to their bed as there is room for, clear of the walls, the open doors, the lamps, and anything over 1 m tall.

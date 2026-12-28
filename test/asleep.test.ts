@@ -12,7 +12,6 @@ import { readModel } from '../src/crew/storybook/readModel';
 import { createGaoler, GAOLER_TAKES, HOW_ASLEEP } from '../src/guards/gaoler';
 import { HOUSE_NAMES } from '../src/houses';
 import { brushes, CURTAIN, SLEEPER, stirCurtains } from '../src/heist/lightSleeper';
-import { readRecipe } from '../src/recipe/recipe';
 import { metres } from '../src/scale';
 
 const AT = { x: 1, y: 0, z: 2, yaw: 0.5 };
@@ -92,15 +91,10 @@ describe('a drawn curtain', () => {
   });
 });
 
-it('a recipe asks for a house asleep by day, or not at all', () => {
-  expect(readRecipe({ asleep: 'by day' })).toMatchObject({ ok: true, recipe: { asleep: 'by day' } });
-  expect(readRecipe({ asleep: 'at noon' as 'by day' })).toMatchObject({ ok: false, refusals: ['A house is asleep "by day", or not at all. This recipe asks for "at noon".'] });
-});
-
 describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
   const asked = CASTLES.find(({ id }) => id === 'belfry-crag')!.recipe;
   let day: Stone;
-  beforeAll(() => { const recipe = { ...settle(asked, seed), asleep: 'by day' as const }; day = buildStone(recipe, seed, planFor(recipe, seed, true)); }, 60_000);
+  beforeAll(() => { const recipe = { ...settle(asked, seed), household: 'asleep by day' as const }; day = buildStone(recipe, seed, planFor(recipe, seed, true)); }, 60_000);
 
   it('has as many asleep as it should, each in a bedchamber of their own, under its ceiling and clear of its walls and what is tall', () => {
     const { sleepers, furnishings, storeys } = day.dressed;
@@ -130,9 +124,9 @@ describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
 describe('without a heist, a castle asleep by day', () => {
   const asked = CASTLES.find(({ id }) => id === 'belfry-crag')!.recipe;
   let [awake, day] = [] as unknown as [Stone, Stone];
-  const built = (asleep: 'by day' | null) => { const recipe = { ...settle(asked, 5), asleep }; return buildStone(recipe, 5, planFor(recipe, 5, false)); };
-  beforeAll(() => { awake = built(null); }, 60_000);
-  beforeAll(() => { day = built('by day'); }, 60_000);
+  const built = (household: 'asleep by day' | 'any') => { const recipe = { ...settle(asked, 5), household }; return buildStone(recipe, 5, planFor(recipe, 5, false)); };
+  beforeAll(() => { awake = built('any'); }, 60_000);
+  beforeAll(() => { day = built('asleep by day'); }, 60_000);
   it('is the same castle otherwise: its plan, its furniture and its windows', () => {
     expect(day.dressed.furnishings).toEqual(awake.dressed.furnishings);
     expect(day.dressed.storeys.plan.rooms).toEqual(awake.dressed.storeys.plan.rooms);
