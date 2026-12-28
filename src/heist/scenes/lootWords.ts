@@ -55,6 +55,11 @@ export const WANTED: Readonly<Record<string, readonly string[]>> = {
   'Golden hen': ['a hen made from solid gold'],
   'Jewel casket': ['a jewel casket belonging to the lady of the house'],
 };
+/** Several of what a castle's set is of. */
+const SEVERAL: Readonly<Record<string, string>> = {
+  'Scent bottle': 'scent bottles belonging to the countess', 'Amber necklace': 'amber necklaces belonging to the tollkeeper’s wife',
+  'Star globe': 'globes of the stars, made from pure silver', 'Gold candlestick': 'candlesticks made from solid gold',
+};
 /** And for what a heist is about, which comes last: the crown, or a castle's own great prize. */
 export const PRIZES: Readonly<Record<string, string>> = {
   Crown: 'And the crown', 'Golden cheese': 'And the big one, a cheese made from solid gold', 'Jewelled bell': 'And the big one, a golden bell set with jewels', 'Hunting cup': 'And the big one, the duke’s hunting cup, made from solid gold',
@@ -100,8 +105,7 @@ function friendIn(who: CrewName, i: number): string {
 /** A set, counted and placed: "six candlesticks made from solid gold, spread throughout the sixth floor". */
 function setTold({ kind, pieces }: Pick<PlanSet, 'kind' | 'pieces'>): string {
   const floors = [...new Set(pieces.map(({ floor }) => floor))].sort((a, b) => a - b).map((floor) => `the ${floorName(floor)}`);
-  const [one] = WANTED[kind] ?? [`a ${LOOT[kind]?.name ?? kind.toLowerCase()}`];
-  return `${NUMBERS[pieces.length] ?? pieces.length} ${one.replace(/^an? (\S+)/, '$1s')}, spread throughout ${floors.join(' and ')}.`;
+  return `${NUMBERS[pieces.length] ?? pieces.length} ${SEVERAL[kind] ?? `${LOOT[kind]?.name ?? kind.toLowerCase()}s`}, spread throughout ${floors.join(' and ')}.`;
 }
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 
@@ -143,6 +147,6 @@ export function everyLootLine(places: readonly string[]): string[] {
     ...Object.entries(WANTED).flatMap(([kind, ways]) => places.flatMap((_, i) => ways.flatMap((_, seed) => [...COUNTED.map((counted) => `${counted} ${told(beatOf(kind, i), names, seed)}`), atStake({ beats: [beatOf(kind, i)], seed }, 0, names)!.words]))),
     ...Object.keys(PRIZES).flatMap((kind) => { const plan = { beats: [beatOf(kind, 0)], seed: 0 }; return [toSee(plan, top)[0].words, atStake(plan, 0, top)!.words]; }),
     ...CREW_NAMES.flatMap((who) => COUNTED.map((_, i) => friendIn(who, i))),
-    ...[3, 4, 5, 6].flatMap((many) => Array.from({ length: 7 }, (_, floor) => [[floor + 1], [floor + 1, floor + 2]]).flat().flatMap((floors) => COUNTED.map((counted) => `${counted} ${setTold({ kind: 'Gold candlestick', pieces: Array.from({ length: many }, (_, i) => ({ floor: floors[i % floors.length] }) as PlanSet['pieces'][number]) })}`))),
+    ...(Object.keys(SEVERAL) as PlanSet['kind'][]).flatMap((kind) => [3, 4, 5, 6].flatMap((many) => Array.from({ length: 7 }, (_, floor) => [[floor + 1], [floor + 1, floor + 2]]).flat().flatMap((floors) => COUNTED.map((counted) => `${counted} ${setTold({ kind, pieces: Array.from({ length: many }, (_, i) => ({ floor: floors[i % floors.length] }) as PlanSet['pieces'][number]) })}`)))),
   ];
 }

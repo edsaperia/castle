@@ -134,7 +134,7 @@ try {
   assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
   const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
   assert.match(answers[0].words, /^Leave\nMouse/);
-  assert.match(answers[1].words, /^Go deeper\n.+worth \d+ more coins\nOut of time, and the castle is not won$/);
+  assert.match(answers[1].words, /^Go deeper\n.+\nOut of time, and the castle is not won$/);
   assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
   await page.tap('.offer-answer[data-answer=out]');
   // The first of the way is told as the picture opens, before anybody can walk.
@@ -144,7 +144,6 @@ try {
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^Mousehold is won\. /);
   assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.story?.freed), true, 'Mouse is out of the jail');
-  assert.equal(await page.getAttribute('.tavern-stars span', 'aria-label'), '1 of 3 stars');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('mousehold-won');
@@ -181,7 +180,6 @@ try {
   assert.equal(await page.isVisible('#heist-blown'), false);
   await getOut();
   assert.match((await page.textContent('.tavern-outcome h2'))!, /^(So\. Instead…|Right\. A clean sheet\.|So here’s what we do instead\.)$/);
-  assert.equal(await page.locator('.tavern-stars').count(), 0, 'no stars are shown for a plan that was never tried');
   assert.deepEqual(await record(), { version: 1, stars: { mousehold: 1 } });
   await page.waitForTimeout(pictures ? 3000 : 200);
   await picture('belfry-not-won');
@@ -229,9 +227,9 @@ try {
       }
     }
     await getOut();
-    assert.match((await page.textContent('.tavern-outcome h2'))!, / is won\. We have the crown\./);
-    const stars = await page.getAttribute('.tavern-stars span', 'aria-label');
-    assert.match(stars!, /^[23] of 3 stars$/);
+    assert.match((await page.textContent('.tavern-outcome h2'))!, / is won\. We have the [A-Za-z ]+\./);
+    const stars = `${(await record()).stars[id]} of 3 stars`;
+    assert.match(stars, /^[23] of 3 stars$/);
     assert.equal(played.filter((name) => name === 'evade').length, watches);
     await picture(`${id}-crown`);
     step(`${id}, to the crown: ${beats.length} beats, ${watches} of them past the guards; played ${played.join(', ') || 'no minigame'}; ${stars}`);

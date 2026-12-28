@@ -35,8 +35,8 @@ describe('the heist of a castle with a feasting hall', () => {
       expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
       const halls = ask.stops.filter(({ purpose }) => purpose === 'great hall') as HeistStop[];
       expect(halls, `seed ${seed}`).toHaveLength(1);
-      const [{ id, who, where: { height }, thing, rank }] = halls;
-      expect({ thing, rank }).toEqual({ thing: 'Salt cellar', rank: 'must' });
+      const [{ id, who, where: { height }, sort, rank }] = halls;
+      expect({ sort, rank }).toEqual({ sort: 'Salt cellar', rank: 'must' });
       expect(['ground', 'low']).toContain(height);
       expect(ask.places).toEqual([{ id: 'feature', is: 'great hall', by: [{ who, at: id }], where: { height }, least: { high: 2 }, rank: 'must' }]);
     }
@@ -257,7 +257,7 @@ describe('the heist of a castle with a great kitchen', () => {
       const ask = heistRecipe(settle(castleNamed('mousehold')!.recipe, seed), seed).criticalRoute!;
       expect(criticalRefusals(ask), `seed ${seed}`).toEqual([]);
       const stops = ask.stops as readonly HeistStop[];
-      expect(stops.filter(({ purpose }) => purpose === 'kitchen').map(({ where: { height }, thing }) => [height, thing]), `seed ${seed}`).toEqual([['ground', 'Silver ewer']]);
+      expect(stops.filter(({ purpose }) => purpose === 'kitchen').map(({ where: { height }, sort }) => [height, sort]), `seed ${seed}`).toEqual([['ground', 'Silver ewer']]);
       expect(stops.filter(({ purpose }) => purpose === 'great hall'), `seed ${seed}`).toHaveLength(1);
       expect(stops.filter(({ purpose }) => purpose === 'dungeon'), `seed ${seed}`).toHaveLength(1);
     }
@@ -304,8 +304,10 @@ describe('the heist of a castle with a great kitchen', () => {
 
     it('has it on another table of the kitchen, and the scene there, so that each round has something to take', () => {
       const kitchen = dressed.storeys.plan.rooms.find(({ purpose }) => purpose === 'kitchen')!;
+      // What Mousehold has in their place.
+      const stops = dressed.storeys.plan.critical!.stops.map(({ asked }) => asked as HeistStop);
       const things = told.plan.beats.flatMap(({ round, where, item }) => (item ? [{ round, room: where.room, kind: item.kind, at: item.at }] : []));
-      const [salt, ewer] = ['Salt cellar', 'Silver ewer'].map((kind) => things.find((one) => one.kind === kind)!);
+      const [salt, ewer] = ['Salt cellar', 'Silver ewer'].map((sort) => things.find((one) => one.kind === stops.find((stop) => stop.sort === sort)!.thing)!);
       expect([salt.round, salt.room]).toEqual([1, kitchen.id]);
       expect(ewer.room).toBe(kitchen.id);
       expect(Math.hypot(salt.at.x - ewer.at.x, salt.at.z - ewer.at.z)).toBeGreaterThan(0.3);
