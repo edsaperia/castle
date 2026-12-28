@@ -6,6 +6,13 @@ import { planCellsOf } from '../architecture/planCells';
 import { wallKey } from '../castle/insideWalls';
 
 type Ways = CriticalAnswer['ways'];
+/** Whether somebody walks a way as it was answered: not to the first scene of a later round, which goes on from where the last round ended. */
+const isWalkedSo = ({ stops }: CriticalAnswer) => {
+  const played = stops.flatMap(({ given, asked }) => (given && !asked.wayIn && asked.round !== undefined ? [asked] : []));
+  const first = Math.min(...played.map(({ round }) => round!));
+  const gathered = new Set(played.filter(({ round }, i) => round !== first && played.findIndex((one) => one.round === round) === i).map(({ id }) => id));
+  return ({ asked: { to } }: Ways[number]) => !gathered.has(to);
+};
 const takenIn = (ways: Ways) => ways.flatMap((way) => (way.given ? way.stretches ?? [] : [])).map(({ passage }) => passage);
 
 /** The wall between the two cells of a weak wall, as the doorway in it. */
@@ -26,7 +33,7 @@ export function withWalledUp(plan: FloorPlan, answer: (passages: Passage[]) => C
   const taken = new Set(takenIn(plan.critical.ways));
   // Not one that Mouse is to crawl inside.
   const crawled = new Set(others.flatMap(({ id, from: { floor }, walls = [] }) => (taken.has(id) ? walls.map((wall) => `${floor} ${wall}`) : [])));
-  const weak = takenIn(plan.critical.ways).flatMap((id) => passages.filter((one) => one.id === id && isWeak(one))).map((passage) => ({ passage, opening: openingIn(plan, passage) }))
+  const weak = takenIn(plan.critical.ways.filter(isWalkedSo(plan.critical))).flatMap((id) => passages.filter((one) => one.id === id && isWeak(one))).map((passage) => ({ passage, opening: openingIn(plan, passage) }))
     .find(({ opening: { floor, edge } }) => !crawled.has(`${floor} ${wallKey(...edge)}`));
   if (!weak) return { ...plan, passages: others, critical: answer(others) };
   const { id } = weak.passage;

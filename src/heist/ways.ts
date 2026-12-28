@@ -15,11 +15,12 @@ export const GONE_ALONG: Readonly<Record<PassageKind, string>> = {
 /** The kind that each is asked to go by where a castle has one for them: of those that have both a maker (`src/floorplan/passages.ts`) and a minigame that is played along them (`goesBy`, `games/game.ts`). */
 const ASKED_OF: Partial<Record<CrewName, PassageKind>> = { mouse: 'crawled', dachshund: 'forced' };
 
-/** The same ask, with each to go by a way of their own on any of their ways that has one. */
+/** The same ask, with each to go by a way of their own on any of their ways that has one; but not on one that is to lead through a place where they cross another's. */
 export const withOwnWays = (ask: HeistAsk): HeistAsk => ({ ...ask, ways: ask.ways.map((way) => {
   const { who } = ask.stops.find(({ id }) => id === way.from)!;
   const kind = ASKED_OF[who];
-  return kind ? { ...way, kinds: [kind] } : way;
+  const isToCross = ask.places?.some(({ by }) => by.some((use) => 'from' in use && use.from === way.from && use.to === way.to));
+  return kind && !isToCross ? { ...way, kinds: [kind] } : way;
 }) });
 
 /** What an ask wants of somebody that they do not do. */
