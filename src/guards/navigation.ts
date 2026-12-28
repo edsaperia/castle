@@ -34,6 +34,8 @@ export interface NavGraph {
   readonly jail?: { gate: number; places: readonly number[] };
   /** The doorway that is walled up until Dog breaks it (docs/WAYS.md, *The weak wall*): joined like any other, and no way goes through it while it is here. */
   readonly walled?: number;
+  /** The doorway of the castle's strongroom, which is shut for as long as anybody looks, and is a way all the same: its door is opened (`src/castle/strongroom.ts`). */
+  readonly strong?: number;
   /** The castle's passages (docs/WAYS.md): the places along each, and the cells' places at its ends. Nobody's `next` has them: `withPassages` in `src/heist/route.ts` gives them to whoever goes by one. */
   readonly passages?: readonly { id: string; kind: PassageKind; places: readonly number[]; ends: readonly [number, number] }[];
 }
@@ -223,7 +225,8 @@ export function buildNavGraph(storeys: Storeys): NavGraph {
   const [atGate, inJail] = [b.cells.get(`${gate.floor} ${gate.cell}`), dungeon ? b.graph.room.flatMap((room, id) => (room === dungeon.room ? [id] : [])) : []];
   const jail = atGate !== undefined && inJail.length ? { jail: { gate: atGate, places: inJail } } : {};
   const walled = plan.walledUp && placeAt(b.graph, plan.walledUp.floor, ...middleOf(plan.walledUp.edge));
-  const wall = walled === undefined || walled < 0 ? {} : { walled };
+  const strong = plan.strongroom && placeAt(b.graph, plan.strongroom.floor, ...middleOf(plan.strongroom.edge));
+  const wall = { ...(walled === undefined || walled < 0 ? {} : { walled }), ...(strong === undefined || strong < 0 ? {} : { strong }) };
   if (!plan.passages?.length) return { ...b.graph, ...jail, ...wall };
   // The places along each passage are joined to nothing here: nobody walks there who is not told to.
   const passages = plan.passages.flatMap(({ id, kind, from, to, line }) => {
@@ -375,7 +378,7 @@ export function clearJoins(graph: NavGraph, level: Solid): (ms: number) => boole
     for (; a < graph.next.length; a++) {
       if (performance.now() > until) return false;
       for (const b of [...graph.next[a]]) {
-        if (b < a || !isBlocked(graph, level, a, b)) continue;
+        if (b < a || a === graph.strong || b === graph.strong || !isBlocked(graph, level, a, b)) continue;
         cut.push([a, b]);
         graph.next[a].splice(graph.next[a].indexOf(b), 1);
         graph.next[b].splice(graph.next[b].indexOf(a), 1);

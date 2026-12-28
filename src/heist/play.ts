@@ -49,6 +49,7 @@ import { goingUp, WAITER_TRY } from './waiterScene';
 import { cooksNow, hatchOf, isDinnerUp, keepDown } from './dinner';
 import { machinesInPlay } from '../machines/live';
 import { MOUSE_DOOR_TRY } from './mouseDoor';
+import { VAULT_TRY, vaultOf } from './vault';
 import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
 import { setGuardsInPlay } from '../guards/live';
@@ -1135,9 +1136,10 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   function goToTried(name: string) {
     if (name === RIDE_NAME) return goToRide();
     if (name === WAITER_TRY) return goToWaiter();
-    // Mouse's own door is no game of a beat's: it is on the way of hers that opens it.
-    const mouses = name === MOUSE_DOOR_TRY ? heist.plan!.doors?.find(({ isMouses }) => isMouses) : undefined;
-    const i = mouses ? mouses.by : heist.plan!.beats.findIndex(({ game: own, comesIn: first }) => own?.name === name || first?.name === name);
+    // Mouse's own door is no game of a beat's: it is on the way of hers that opens it. Nor is the vault's, which the last scene goes in by.
+    const vault = name === VAULT_TRY ? vaultOf(heist.plan) : undefined;
+    const mouses = vault ?? (name === MOUSE_DOOR_TRY ? heist.plan!.doors?.find(({ isMouses }) => isMouses) : undefined);
+    const i = vault ? vault.for : mouses ? mouses.by : heist.plan!.beats.findIndex(({ game: own, comesIn: first }) => own?.name === name || first?.name === name);
     const { game, who, route, comesIn } = heist.plan!.beats[i] ?? {};
     // One that its beat begins with, from before the way.
     const isFirst = !mouses && comesIn?.name === name;
@@ -1158,7 +1160,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const [beat, own] of heist.standing) if (beat < i) own.open();
     // A few steps before the room, or where the beat begins if that is nearer, facing along the way.
     const into = route.path.findIndex((id) => heist.graph!.room[id] === own.room);
-    const at = shortOf(heist.graph, route.path, into);
+    const at = vault ? 0 : shortOf(heist.graph, route.path, into);
     heist.clock = { state: 'running', beat: i, elapsed: 0, took: heist.plan!.beats.slice(0, i).map(({ target }) => target) };
     if (comesIn && !isFirst) heist.flown = 'done';
     heist.playing = who;
@@ -1788,7 +1790,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           beginGame(beat.game);
           if (!heist.game!.isOver) return;
         }
-        for (const kind of LINK_KINDS) kind.toBegin?.(heist);
+        for (const kind of LINK_KINDS) kind.toBegin?.(heist, seconds);
         // At the links: a scene begun at one is all of the picture; else what is done to them by coming up to them.
         for (const scene of LINK_KINDS.flatMap((kind) => kind.scenes?.(heist, player) ?? [])) if (playAt(scene)) return;
         for (const kind of LINK_KINDS) kind.play?.(linksNow(), player, seconds);

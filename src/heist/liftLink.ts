@@ -20,6 +20,7 @@ import { LIFT_LINES, liftWords } from './liftWords';
 import { HEIST, ROUNDS } from './measures';
 import type { Beat, Plan, PlanRoute } from './plan';
 import { relinked, renumbered } from './renumber';
+import { isVault } from './vault';
 import { routeTo } from './route';
 
 /** What the lift's going leaves for whoever rides it, and how much longer the stairs take, in seconds. */
@@ -145,6 +146,8 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   });
   return {
     ...plan, beats, ...(waysOut && { waysOut }), ...renumbered(plan, later),
+    // The clock that she sets going opens the strongroom, too, for whoever goes in there after.
+    ...(plan.doors && { doors: renumbered(plan, later).doors!.map((door) => (isVault(door) && storeys.plan.recipe.strongroom === 'clock' && door.for > at ? { ...door, by: at } : door)) }),
   };
 }
 

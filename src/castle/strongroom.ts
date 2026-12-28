@@ -89,6 +89,11 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
   if (!place || opener === 'none') return undefined;
   const { door } = place;
   let [share, isEntered] = [0, false];
+  const { storeys } = castle.dressed;
+  const cells = new Set(storeys.plan.rooms.find(({ id }) => id === place.room)!.cells);
+  /** Well inside, and not on its threshold. */
+  const isIn = ({ x, y, z }: { readonly x: number; readonly y: number; readonly z: number }) =>
+    Math.abs(y - door.at[2]) < 1 && cells.has(storeys.cellAt(x, -z) ?? '') && -((x - door.at[0]) * door.out[0] + (-z - door.at[1]) * door.out[1]) > 0.2;
   shut.add(door);
   const set = (to: number) => {
     share = to;
@@ -104,8 +109,7 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
       const [dx, dy] = [x - door.at[0], -z - door.at[1]];
       const isHere = Math.abs(y - door.at[2]) < 1;
       const isNear = isHere && Math.hypot(dx, dy) < IN_THE_WAY;
-      const inside = -(dx * door.out[0] + dy * door.out[1]);
-      if (share === 1 && isNear && inside > 0.2) isEntered = true;
+      if (isIn({ x, y, z })) isEntered = true;
       const isWanted = isEntered || OPENS[opener](castle);
       if (isWanted && share < 1) set(Math.min(1, share + seconds / SWINGS.opens));
       // Once it has begun to shut it is shut to everybody, but it does not begin on somebody in it.

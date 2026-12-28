@@ -10,6 +10,7 @@ import { DINNER, IN_THE_DARK } from '../../src/minigames/evade/words';
 import { LEVER_LINE } from '../../src/heist/dinnerWords';
 import { FOR_US } from '../../src/minigames/wheel/words';
 import { everyLiftLine } from '../../src/heist/liftWords';
+import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
 import { everyIntro } from './intros';
@@ -27,7 +28,7 @@ export const SELDOM: readonly string[] = everyGoal(THINGS, EVERY_WORD.rooms.flat
 export const ALWAYS: readonly string[] = [
   ...VERBS, 'Then, here, last of all.',
   // The links between their scenes (#194).
-  ...everyLinkLine(), ...everyLiftLine(), FOR_US, HER_OWN_DOOR,
+  ...everyLinkLine(), ...everyLiftLine(), ...everyVaultLine(), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
