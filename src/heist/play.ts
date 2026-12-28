@@ -952,11 +952,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** The one who is played goes on, under the plan, turned to the way they are to go. */
-  function faceTheWay(): true {
+  /** Turned to the way on, or to something they are to go up to first. */
+  function faceTheWay(to?: { x: number; z: number }): true {
     if (!heist.playing || !heist.seen) return true;
     const { x, y, z, yaw } = heist.seen;
     heist.spots.set(heist.playing, { x, y, z, yaw });
-    playAs(heist.playing, { x, y, z, yaw: wayFrom(heist.playing, heist.clock.beat) });
+    playAs(heist.playing, { x, y, z, yaw: to ? Math.atan2(x - to.x, z - to.z) : wayFrom(heist.playing, heist.clock.beat) });
     return true;
   }
 
@@ -1400,8 +1401,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (!heist.changing || heist.changing.isOn || !heist.plan || !heist.seen) return;
       heist.changing.isOn = true;
       if (heist.changing.isTake) {
-        // Turned from the table to the way on.
-        faceTheWay();
+        // Turned from the table to the way on, or to the waiter.
+        faceTheWay(isToGoUp() ? hatchOf(heist.castle!.dressed)?.part.at : undefined);
         heist.guiding = undefined;
         return;
       }
