@@ -19,7 +19,7 @@ const isPhone = process.argv[3] === 'phone';
 const step = (text: string) => console.log(`ok  ${text}`);
 const limit = { timeout: 180_000 };
 /** Each castle with a seed whose jail is come to on foot, without the bat's flight, and who is in it. */
-const CASTLES = [['mousehold', 1, 'mouse', 'Mouse'], ['belfry-crag', 12, 'bat', 'Bat'], ['houndsmoor', 2, 'dachshund', 'Dog']] as const;
+const CASTLES = [['mousehold', 1, 'mouse', 'our mouse'], ['belfry-crag', 12, 'bat', 'our bat'], ['houndsmoor', 2, 'dachshund', 'our dog']] as const;
 
 const outDir = mkdtempSync(join(tmpdir(), 'castle-spring-'));
 await build({ logLevel: 'silent', build: { outDir, emptyOutDir: true } });
@@ -96,7 +96,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   assert(places.seen, 'there is a place that their door is seen from');
   await put(places.seen);
   await page.waitForFunction((one: string) => (window as any).castleChecks.heist.others().find(({ who: own }: any) => own === one)?.doing?.play === 'waves through', who, limit);
-  assert.match(await says(), new RegExp(`whispers ${name}`));
+  assert.match(await says(), new RegExp(`whispers ${name.replace('our', 'the')}`));
   await page.waitForTimeout(700);
   await picture('1-wave');
   step(`${castle}: ${name} waves through the bars, and whispers`);
@@ -104,7 +104,7 @@ for (const [castle, seed, who, name] of CASTLES) {
   const by: string = await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.find((beat: any) => beat.friend).friend.by);
   if (by === 'lock') {
     // Mouse needs no keys: at the door the lock begins. Left alone it fills itself in the end, which goes faster here.
-    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`Mouse picks the lock on ${one}’s door, `), name, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`our mouse picks the lock on ${one.replace('our', 'the')}’s door, `), name, limit);
     await put(places.door);
     await page.waitForFunction(() => (window as any).castleChecks.minigames.isPlaying, null, limit);
     // The eye is where Mouse's head is, so nothing of Mouse is before the lock.
@@ -134,12 +134,12 @@ for (const [castle, seed, who, name] of CASTLES) {
     assert.equal(await page.evaluate(() => (window as any).castleChecks.scenes.isPlaying), false, 'the door opens to nobody without the keys');
     await put(places.keys);
     await page.waitForFunction(() => (window as any).castleChecks.castle().dungeon.keys.isTaken, null, limit);
-    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`we have the keys. Now ${one}’s door`), name, limit);
+    await page.waitForFunction((one: string) => (window as any).castleChecks.heist.stage?.includes(`we have the keys. Now ${one.replace('our', 'the')}’s door`), name, limit);
     await put(places.door);
   }
   await page.waitForFunction(() => (window as any).castleChecks.scenes.isPlaying, null, limit);
   await page.waitForFunction(() => (window as any).castleChecks.scenes.time > 2.4, null, limit);
-  await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one}`), name, limit);
+  await page.waitForFunction((one: string) => document.querySelector('#heist-says')?.textContent?.includes(`says ${one.replace('our', 'the')}`), name, limit);
   await picture('2-out');
   step(`${castle}: ${({ lock: 'the lock', snatch: 'the snatch', keys: 'the keys' })[by]}, the door, and ${name} is out`);
 

@@ -2,11 +2,11 @@
 
 Why a castle is mostly empty (Ed, 2026-12-28, issue #429: "makes a lot of sense to heist during the day if the inhabitants are nocturnal! I assume the bedrooms will have curtains drawn in these cases."). Where the house sleeps by day, a few of them are asleep in their bedchambers, behind drawn curtains, and the rest of the castle is full of daylight. Whoever creeps by is never heard. Nobody asleep is ever hurt, carried off or searched.
 
-**Which castles:** a recipe with `household: 'asleep by day'`: Belfry Crag, in a hazy autumn afternoon, for the day ends with its bell at dusk, and Owlscar, in falling snow, until the sun goes down. `SLEEPS` in `src/castle/sleepers.ts` says how each house sleeps: the bats hang, the owls sit up in bed. The other houses have none so far.
+**Which castles:** a recipe with `household: 'asleep by day'`: Belfry Crag, in a hazy autumn afternoon, for the day ends with its bell at dusk, and Owlscar, in falling snow, until the sun goes down. `SLEEPS` in `src/castle/sleepers.ts` says how each house sleeps: the bats hang, the owls sit up in bed. Bearbridge's bears are asleep [until spring](#until-spring).
 
 ## What there is
 - **Who** (`sleepersIn`, `src/castle/sleepers.ts`): two or three in a castle (`ASLEEP`), each in a room with a proper bed. The best bedchamber that the heist is sent to comes first, then other rooms on its way. A room with a way straight into the open has one only if there would be fewer than two without it, and one with an open window never. The bats hang from a bar on two chains under the ceiling, as near to their bed as there is room for, clear of the walls, the open doors, the lamps, and anything over 1 m tall. The owls sit on the covers of their beds, their heads on one side.
-- **Curtains** (`src/props/curtains.ts`): red velvet over every window of those rooms, 5 cm apart in the middle, for a line of daylight. They are props, so they are lit where they hang; nobody bumps into them. `isCurtained` on a window lets 5% of its light into the room (`ASLEEP.letsIn`), and a shaft of sun only as wide as the line.
+- **Curtains** (`src/props/curtains.ts`): red velvet over every window of those rooms, 5 cm apart in the middle, for a line of daylight. They are props, so they are lit where they hang; nobody bumps into them. `isCurtained` on a window lets 5% of its light into the room (`ASLEEP.letsIn`), and the line of sun in place of a shaft.
 - **Nothing burns there** (`createSnuffed`): no candle and no torch, not even once the castle's lights are all lit again, and a fire is banked to 30%.
 - **Light by day** (`DAY_INDOORS`, `castleLight.ts`): in these castles, while the sun is up, 2.6 times as much of the sky's light is let in by the windows. It is the one number for it.
 - **Dark** (`ASLEEP.dark`): of all the light that gets into such a room, by its doors too, 22% is left. The sun falls in as a line: `curtainsInTheSun` hangs the cloths in the sun's own map of the glass, for furniture casts no shadow. Where the castle's own walls stand in the sun's way outside, the line is there all the same, as every window's shaft is.
@@ -22,14 +22,25 @@ They are the gaoler of [HEIST.md](HEIST.md) (*A gaoler who can be woken*) in ano
 | `seated` | on a stool, head on the table | his own movement | sits up |
 | `lying` (the owls, in bed) | as their house drops off when it is knocked down: an owl sits, a mouse is on their back | turns to and fro | gets up beside themselves, and drops off again |
 | `curled` (the goose of Goosemere, `src/castle/sittingGoose.ts`) | on a cushion, her head under her wing | lifts her head a little way | looks about her |
+| `inBed` (bears) | on their front on the covers, chin over the foot of the bed | turns to and fro | sits up in it, legs under the covers |
 | `hanging` (bats) | from the bar, by one foot | swings to and fro | hangs awake |
 
-A run is heard from 9 m and a walk from 3.5 m; creeping never, and nobody through a wall: whoever is told *He stirs* is to be able to see who. A crash near by counts too (`heist-noise`), through walls as well. They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. 
+A run is heard from 9 m and a walk from 3.5 m; creeping never, and nobody through a wall: whoever is told *He stirs* is to be able to see who. A crash near by counts too (`heist-noise`), through walls as well. Fox says so of each of them as one comes into their room: *This one sleeps lightly. So nobody runs.*, or where the sun comes in, *Asleep. So nobody runs, and nobody steps in that line of sun.* They stir first, and if it goes on they wake for 9 s; if they see anybody then, it takes 12 s off the countdown. In their own room, to 7 m, they see whoever stands, whatever furniture is between, and whoever crouches behind it they don't. 
 **Daylight wakes them too** (`stirCurtains`, `lightSleeper.ts`): whoever moves within 75 cm of a drawn curtain, creeping or not, brushes it; it swings for 1.6 s, the day blazes in, and that rouses them. One touch has them stir, and more of them wake. It is told once: *Mind the curtains. It is the day that wakes this one.*
 
-**The line of sun wakes them** (`SUNBEAM`, `isInSun`, `sunBetween`): whoever goes through the line that falls in between the curtains, creeping or not, makes it flicker. Through it once is nothing, and is told once: *Not through the line of sun. This one feels it flicker.* Twice has them stir, and standing in it wakes them. It is drawn as it counts (`lineOfSun`): lit air down from the curtains and a stripe on the floor, as far as the room's wall, flickering while somebody is in it. It is over one's head by the window, in one's way further in, and in the floor beyond. The sun is on one side of the castle only, so in Belfry Crag's afternoon 15 of 20 castles have a sleeper's room with one, and in 4 of those it is the room that the heist is sent to. Under cloud, as in Owlscar's snow, there is none.
+**The line of sun wakes them** (`SUNBEAM`, `isInSun`, `sunBetween`): whoever goes through the line that falls in between the curtains, creeping or not, makes it flicker. Through it once is nothing, and is told once: *Not through the line of sun. This one feels it flicker.* Twice has them stir (*He stirs. That was the light on him. We keep out of it.*, as for a curtain), and standing in it wakes them. It is drawn as it counts (`lineOfSun`): lit air down from the curtains and a stripe on the floor, as far as the room's wall, flickering while somebody is in it. The lit air fades for an eye close beside it, for it is not to cut a picture in two. It is over one's head by the window, in one's way further in, and in the floor beyond. The sun is on one side of the castle only, so in Belfry Crag's afternoon 15 of 20 castles have a sleeper's room with one, and in 4 of those it is the room that the heist is sent to. Under cloud, as in Owlscar's snow, there is none.
 
 Their snoring is heard from as far as the gaoler's. `asleepIn(dressed)` in `src/guards/live.ts` is who they are, for whoever wants to listen to them or wake them.
+
+## Until spring
+Bearbridge, in winter at dusk: `household: 'asleep until spring'` in a recipe. The same rooms, curtains, dark and waking as above, but for these:
+
+- **On their own beds** (`onBed`, `sleepers.ts`), the widest in the room: a bear lies the wrong way round on his front, so that his face is what is seen from the door. Three in 37 of seeds 1 to 40, two in the others.
+- **It is not the day that wakes them.** Their curtains can be brushed past.
+- **Put up for the winter** (`putUpForWinter`, `src/castle/furnish.ts`): a dust sheet over every trestle table, with whatever was left standing making lumps in it (`src/props/tables.ts`), and no candles on them; honey pots in rows of seven, five or three (`src/props/honeyPots.ts`, sized in `src/potsFitting.ts`), in the larder and along walls that most of the crew's ways go by (all of seeds 1 to 40 have a row on somebody's way, though now and then a castle has none); and by each bed an empty pot with the spoon in it (`potBy`).
+- **In the briefing** the last line, how long there is, is told over a shot of one of them asleep (`shotOfSleeper`, `src/heist/scenes/lootShots.ts`), as Goosemere's is over its geese.
+- **As the plan is blown all of them wake** (`wakeAll`, `src/guards/live.ts`), in any castle that has sleepers, and Fox says nothing then of each. Whoever has the crew by the collar in such a castle has just got up: no helmet, no halberd, only his lantern.
+- **What Fox says** of one: `BEAR_SAYS` (`lightSleeper.ts`).
 
 ## Putting one somewhere else
 Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`:
@@ -42,4 +53,17 @@ Give it to what `make` returns in `src/castle/features/sleepers.ts`, in `asleep`
 
 ## Checks
 - `test/asleep.test.ts`: how each stirs, wakes and drops off, and that each house has the movements; three castles by day, and the same castles otherwise.
-- `node test/browser/asleep.ts [folder]`: in the page, whoever creeps is not heard, whoever runs costs 12 s, and a curtain brushed past has one stir.
+- `test/untilSpring.test.ts`: the bears on their beds, all up as the plan is blown, the shot of one, and three castles put up for the winter.
+- `node test/browser/asleep.ts [folder]`: in the page, whoever creeps is not heard, whoever runs costs 12 s, a curtain brushed past or the line of sun has one stir, and he sees whoever stands in his room but nobody who crouches behind his bed.
+
+## Playtests
+Four strangers in Belfry Crag by day (2026-12-28), each as Bat on the way to the earrings. Two set out from the jail and ran out of time on the way, without seeing a sleeper; two began a room away and took them.
+
+- **Dark and day read at once.** From the corridor the bedchamber was "a black hole with one white slash of light across it": "someone has shut the day out". Both knew the bat for asleep, and that it is the household that sleeps by day.
+- **Nobody had been told that they could wake one:** it was said once in a heist, and the gaoler had used it up. Now it is said of each.
+- **"I did not know what I had done wrong":** he stirred for the light on him, and was said only to stir. Now the light is named.
+- **"Waking him doesn't matter":** the furniture hid them from him from three quarters of the floor in most of these rooms. Now he sees whoever stands there.
+- **"He's awake!" with nobody in sight:** a sleeper heard them through a wall. Now none does.
+- **The light looked like "a pane of glass or a sail"** to one. Its edges are soft now.
+- **"The night has arrived"** was said in broad day.
+- **Not done:** a lever by the vanity that does nothing for them there; the curtains cannot be drawn by hand.

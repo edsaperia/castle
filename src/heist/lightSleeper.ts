@@ -87,8 +87,8 @@ export function footsteps({ vx, vz, standing, crouching }: Pick<Player, 'vx' | '
 }
 
 export interface LightSleeper {
-  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them. */
-  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean): SleeperTells | undefined;
+  /** What comes of a moment, with the player where they are; `isClear` is whether nothing stands between his eyes and them, and `isInHisRoom` that they are in the room where he sleeps, however long it is. */
+  tick(seconds: number, gaoler: Gaoler, player: Player, isClear: () => boolean, isInHisRoom?: boolean): SleeperTells | undefined;
   reset(): void;
 }
 
@@ -96,7 +96,7 @@ export function createLightSleeper(): LightSleeper {
   let [was, seenFor, hasSeen] = ['asleep', 0, false];
   return {
     reset() { [was, seenFor, hasSeen] = ['asleep', 0, false]; },
-    tick(seconds, gaoler, player, isClear) {
+    tick(seconds, gaoler, player, isClear, isInHisRoom = false) {
       const { x, y, z } = gaoler.body;
       const isOnHisFloor = Math.abs(player.y - y) < metres(1.5);
       const far = Math.hypot(player.x - x, player.z - z);
@@ -106,11 +106,13 @@ export function createLightSleeper(): LightSleeper {
       const { state } = gaoler;
       const [before] = [was];
       was = state;
-      if (state === 'stirring' && before !== 'stirring') return 'stirs';
+      // Far from him nothing is said of it: nobody is there to have done it, or to see it.
+      const isNear = isInHisRoom || (isOnHisFloor && far < SLEEPER.run.heard);
+      if (state === 'stirring' && before !== 'stirring') return isNear ? 'stirs' : undefined;
       if (state !== 'awake') return void (hasSeen = false);
       if (before !== 'awake') {
         seenFor = 0;
-        return 'wakes';
+        return isNear ? 'wakes' : undefined;
       }
       if (hasSeen || !isOnHisFloor || far > SLEEPER.sees || !isClear()) return void (seenFor = Math.max(0, seenFor - seconds));
       seenFor += seconds;
@@ -125,9 +127,11 @@ export function createLightSleeper(): LightSleeper {
 export type SleeperSays = Readonly<Record<SleeperTells | 'near', string>>;
 export const SLEEPER_SAYS = {
   near: 'This one sleeps lightly. So nobody runs.',
+  nearSun: 'Asleep. So nobody runs, and nobody steps in that line of sun.',
   curtain: 'Mind the curtains. It is the day that wakes this one.',
   sun: 'Not through the line of sun. This one feels it flicker.',
   stirs: 'He stirs. We go softly.',
+  stirsByDay: 'He stirs. That was the light on him. We keep out of it.',
   wakes: 'He’s awake! That wasn’t in the plan.',
   sees: 'He has seen us. A dream, he decides. It took a while.',
 } as const;
@@ -137,4 +141,11 @@ export const GOOSE_SAYS = {
   stirs: 'She stirs. We go softly.',
   wakes: 'She’s awake! And she’s a goose.',
   sees: 'She has seen us. A dream, she decides. It took a while.',
+} as const satisfies SleeperSays;
+/** And of a bear, asleep until spring. */
+export const BEAR_SAYS = {
+  near: 'Asleep until spring, this one. Unless somebody runs.',
+  stirs: 'He grumbles, and dreams on. We go softly.',
+  wakes: 'He’s awake! It isn’t spring.',
+  sees: 'He has seen us. A dream, he decides. He has had longer ones.',
 } as const satisfies SleeperSays;

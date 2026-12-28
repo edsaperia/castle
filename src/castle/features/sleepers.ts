@@ -5,7 +5,7 @@ import { setAsleep } from '../../guards/live';
 import { GUARD_MODELS } from '../../guards/storybook/houses';
 import { createHouseGuard, type HouseGuard } from '../../guards/storybook/view';
 import { houseOf, type HouseName } from '../../houses';
-import { CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
+import { BEAR_SAYS, CURTAIN, GOOSE_SAYS, SLEEPER } from '../../heist/lightSleeper';
 import { underMachines } from '../../machines/cover';
 import { hangingBar } from '../../props/hangingBar';
 import { leavesOf } from '../doors';
@@ -14,9 +14,10 @@ import { frameOf } from '../halfWall';
 import { FLOOR, HALF_WALL } from '../measures';
 import { metres, METRES_PER_UNIT } from '../../scale';
 import { createSittingGoose } from '../sittingGoose';
-import { lineOfSun, sunBetween } from '../sleepersInTheSun';
+import { airSeenFrom, lineOfSun, sunBetween } from '../sleepersInTheSun';
 import { stayedBehind } from '../stayedBehind';
-import { curtainsOver, sleepersIn, SLEEPS, type Sleepers } from '../sleepers';
+import { POT } from '../../potsFitting';
+import { curtainsOver, potBy, sleepersIn, SLEEPS, type Sleepers } from '../sleepers';
 
 declare module '../feature' {
   interface Made { sleepers: Sleepers }
@@ -44,15 +45,23 @@ export const sleepers = feature({
   make({ storeys, plan, windows, chance, made: { furnishings, lamps, doors } }) {
     // The one who didn't go out on the lake with the rest.
     if (plan.recipe.household === 'on the lake') return stayedBehind({ storeys, furnishings, lamps, leavesIn: leavesOf(doors) });
-    const how = SLEEPS[plan.recipe.house as HouseName];
-    if (plan.recipe.household !== 'asleep by day' || !how) return { models: [], pieces: [], asleep: [] };
+    const how = plan.recipe.household === 'asleep until spring' ? 'inBed' : plan.recipe.household === 'asleep by day' ? SLEEPS[plan.recipe.house as HouseName] : undefined;
+    if (!how) return { models: [], pieces: [], asleep: [] };
     const visited = new Set(plan.critical?.stops.flatMap((one) => (one.given ? [one.room] : [])) ?? []);
     const bedside = plan.critical?.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one.room] : []))[0];
-    const asleep = sleepersIn({ how, storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside });
+    const asleep = sleepersIn({ storeys, windows, furnishings, lamps, leavesIn: leavesOf(doors), chance, visited, bedside, how });
     const rooms = new Set(asleep.map(({ room }) => room));
     const drawn = windows.filter(({ room }) => rooms.has(room));
     for (const window of drawn) window.isCurtained = true;
-    return { ...curtainsOver(drawn, storeys), asleep };
+    const curtains = curtainsOver(drawn, storeys);
+    if (how !== 'inBed') return { ...curtains, asleep };
+    // And what each of them had last, by the bed.
+    const pot = curtains.models.length;
+    return {
+      models: [...curtains.models, { kind: 'Honey pots', width: metres(POT.wide), length: metres(POT.high), version: 1, isEmpty: true }],
+      pieces: [...curtains.pieces, ...asleep.map((one) => ({ model: pot, room: one.room, at: potBy(one, furnishings), facing: one.facing, block: null }))],
+      asleep,
+    };
   },
   props: (own) => own,
 
@@ -76,7 +85,8 @@ export const sleepers = feature({
         object.add(bar);
       }
       // Each of the room's curtains, and the day behind it, which is seen as it swings.
-      const curtains = dressed.windows.filter((window) => window.isCurtained && window.room === room).map((window) => {
+      const isWokenByDay = dressed.plan.recipe.household === 'asleep by day';
+      const curtains = !isWokenByDay ? [] : dressed.windows.filter((window) => window.isCurtained && window.room === room).map((window) => {
         const { cell, side: i, width, foot, top } = window;
         const side = dressed.storeys.cells.get(cell)!.sides[i];
         const { at: on, length } = frameOf(side.from, side.to, 0);
@@ -89,14 +99,21 @@ export const sleepers = feature({
         glare.visible = false;
         object.add(glare);
         const sun = sunBetween(window, dressed.storeys, sky.direct);
-        let line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
-        if (sun) {
-          object.add((line = new THREE.Mesh(lineOfSun(sun, z), dayMaterial.clone())));
-          line.renderOrder = 1;
+        const line = sun && new THREE.Group();
+        const flickers = { now: 1 };
+        if (line) {
+          const { air, stripe } = lineOfSun(sun, z);
+          for (const [shape, isAir] of [[air, true], [stripe, false]] as const) {
+            const one = new THREE.Mesh(shape, dayMaterial.clone());
+            one.renderOrder = 1;
+            one.onBeforeRender = (_, __, camera) => { one.material.opacity = flickers.now * (isAir ? airSeenFrom(sun, camera.position) : 1); };
+            line.add(one);
+          }
+          object.add(line);
         }
-        return { from, to, floor: z, swings: 0, sun, isIn: false, line, glare, width };
+        return { from, to, floor: z, swings: 0, sun, isIn: false, line, flickers, glare, width };
       });
-      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }) };
+      return { room, at, bar, own, how, curtains, guard: undefined as HouseGuard | undefined, ...(how === 'curled' && { says: GOOSE_SAYS }), ...(dressed.plan.recipe.household === 'asleep until spring' && { says: BEAR_SAYS }) };
     });
     setAsleep(dressed, all);
     // A crash near by disturbs them, as it does the gaoler.
@@ -129,9 +146,9 @@ export const sleepers = feature({
           if (!one.guard && source.model) object.add((one.guard = createHouseGuard(source.model, i)).object);
           one.own.tick(seconds);
           let day = 0;
-          for (const { glare, swings, width, line, isIn } of one.curtains) {
+          for (const { glare, swings, width, flickers, isIn } of one.curtains) {
             // It flickers as somebody goes through it.
-            if (line) line.material.opacity = isIn ? 0.5 + 0.3 * Math.sin(time * 23) : 1;
+            flickers.now = isIn ? 0.5 + 0.3 * Math.sin(time * 23) : 1;
             // Open in a moment, and slowly to again, with a swing in it.
             const share = Math.min(1, (CURTAIN.swings - swings) * 6 + 0.3) * Math.min(1, swings / 0.9) * (0.8 + 0.2 * Math.cos(swings * 9));
             glare.visible = swings > 0 && seen.has(one.room);
@@ -152,7 +169,7 @@ export const sleepers = feature({
         setAsleep(dressed, undefined);
         for (const { guard, curtains } of all) {
           guard?.dispose();
-          for (const { line } of curtains) for (const own of [line?.geometry, line?.material]) own?.dispose();
+          for (const { line } of curtains) line?.traverse((one) => { if (one instanceof THREE.Mesh) for (const own of [one.geometry, one.material]) own.dispose(); });
         }
         goose?.dispose();
         for (const one of [blaze, dayMaterial]) one.dispose();

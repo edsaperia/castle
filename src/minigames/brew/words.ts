@@ -3,7 +3,7 @@ import type { MinigameResult, Round } from '../frame';
 import { BREW } from './measures';
 import type { BrewRun, Smoke } from './brew';
 
-export const INTRO = 'A sleeping draught, for a guard. Mouse follows her nose.';
+export const INTRO = 'A sleeping draught, for a guard. Our mouse follows her nose.';
 export const taskOf = (round: Round): string => `Brew a guard’s sleeping draught: the right ${BREW[round].takes === 3 ? 'three' : 'four'} bottles, in order.`;
 const SAID_FOR = 2.5;
 

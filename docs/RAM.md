@@ -30,7 +30,7 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 
 ## Dog has been here (`src/heist/dogBreaks.ts`)
 
-**In a heist she can be sent to open a way for another of the crew:** to a doorway that they go through in their next scene and that nobody has gone through before, on the side they come from, through it, and on. It is a scene of her own, just before theirs. *"Dog breaks through a wall, so that Mouse can come through."* And as they come to it: *"Dog has been here."*, with the way they are to go after it. All along her own way there, under its line: *"To break a way open for Mouse"*.
+**In a heist she can be sent to open a way for another of the crew:** to a doorway that they go through in their next scene and that nobody has gone through before, on the side they come from, through it, and on. It is a scene of her own, just before theirs. *"The dog breaks through a wall, so that our mouse can come through."* And as they come to it: *"The dog has been here."*, with the way they are to go after it. All along her own way there, under its line: *"To break a way open for Mouse"*.
 
 - **How far:** up to 90 m from where she is. In a round after the first, up to 180 m, with her scene beginning on the way, somewhere that has been walked before, no further than 40 m from its end.
 - **They come to it soon,** within 40 m of where their own scene begins, once every link is in the plan: where a later link sends them elsewhere first, somebody else opens a door in place of her.
@@ -40,7 +40,7 @@ Before a doorway or an arch of 0.95 to 2.8 m, with 3 m of clear floor in from it
 
 ## Two fresh players of the two scenes
 
-One on a phone held upright, two castles each, given only pictures (`test/browser/heistPlaytest.ts`). Both got through every time, and both knew at the table, from *"Dog breaks through a wall, so that Mouse can come through"*, that the one scene was for the other. The best of it for both was to stand as Mouse before the hole that they had made as Dog. What went wrong, and what was done:
+One on a phone held upright, two castles each, given only pictures (`test/browser/heistPlaytest.ts`). Both got through every time, and both knew at the table, from *"The dog breaks through a wall, so that our mouse can come through"*, that the one scene was for the other. The best of it for both was to stand as Mouse before the hole that they had made as Dog. What went wrong, and what was done:
 
 | What they found | Now |
 |---|---|
@@ -49,7 +49,7 @@ One on a phone held upright, two castles each, given only pictures (`test/browse
 | "It gives! Two more": two spots, both thought | *Two more blows* |
 | "Only as many as it has" | *Only as many spots as it has* |
 | Mouse, who waited there, stood inside Dog | She waits beside her and watches |
-| "Dog has been here" stood where a direction should be | The direction follows it |
+| "The dog has been here" stood where a direction should be | The direction follows it |
 | A hole for Bat three floors on, never come to: "a broken promise" | They come to it within 40 m |
 | Nothing said on the way whom she does it for | It does |
 

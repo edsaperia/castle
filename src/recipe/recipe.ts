@@ -156,8 +156,8 @@ export interface CastleRecipe {
   strongroom: StrongroomChoice;
 }
 
-/** `any`: nothing is said of them. `on the lake`: out on the water, all but one, until breakfast. `asleep by day`: in a few of its bedchambers, with the curtains drawn, till dusk (docs/ASLEEP.md). */
-export const HOUSEHOLDS = ['any', 'on the lake', 'asleep by day'] as const;
+/** `any`: nothing is said of them. `on the lake`: out on the water, all but one, until breakfast. `asleep by day`: in a few of its bedchambers, with the curtains drawn, till dusk; a heist then has the best bedchamber in its last round. `asleep until spring`: in their beds, with the castle put up for the winter (docs/ASLEEP.md). */
+export const HOUSEHOLDS = ['any', 'on the lake', 'asleep by day', 'asleep until spring'] as const;
 export type HouseholdChoice = (typeof HOUSEHOLDS)[number];
 
 /** Those who can be locked up: the fox comes for them. */

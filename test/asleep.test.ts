@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
 import { ASLEEP } from '../src/castle/sleepers';
-import { curtainsInTheSun, lineOfSun, SUN_LINE, sunBetween } from '../src/castle/sleepersInTheSun';
+import { airSeenFrom, curtainsInTheSun, lineOfSun, SUN_LINE, sunBetween } from '../src/castle/sleepersInTheSun';
 import { createSnuffed } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
 import { readModel } from '../src/crew/storybook/readModel';
@@ -13,6 +13,7 @@ import { createGaoler, GAOLER_TAKES, HOW_ASLEEP } from '../src/guards/gaoler';
 import type { HeistStop } from '../src/heist/ask';
 import { heistRecipe } from '../src/heist/writeAsk';
 import { HOUSE_NAMES } from '../src/houses';
+import { readRecipe } from '../src/recipe/recipe';
 import { brushes, CURTAIN, isInSun, SLEEPER, stirCurtains, SUNBEAM } from '../src/heist/lightSleeper';
 import { WALK_SPEED } from '../src/player/measures';
 import { metres } from '../src/scale';
@@ -21,7 +22,7 @@ import { createSky } from '../src/sky/sky';
 const AT = { x: 1, y: 0, z: 2, yaw: 0.5 };
 const wait = (one: ReturnType<typeof createGaoler>, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) one.tick(1 / 30); };
 
-describe.each(['hanging', 'lying'] as const)('one who sleeps %s', (how) => {
+describe.each(['hanging', 'lying', 'inBed'] as const)('one who sleeps %s', (how) => {
   it('sways as they stir, wakes if it goes on, and is asleep again after', () => {
     const [own, clips] = [createGaoler({ at: AT, soundness: SLEEPER.soundness, how: HOW_ASLEEP[how] }), HOW_ASLEEP[how]];
     expect(own.body).toMatchObject({ x: 1, z: 2, yaw: 0.5, isUnarmed: true, isByCandle: false, act: { clip: clips.asleep } });
@@ -39,7 +40,7 @@ describe.each(['hanging', 'lying'] as const)('one who sleeps %s', (how) => {
     expect([own.state, own.body.act]).toEqual(['asleep', { clip: clips.nods }]);
   });
   it('has movements for all of it, in every house that sleeps so', () => {
-    const houses = how === 'hanging' ? ['dangle'] : HOUSE_NAMES.filter((name) => !['nod', 'fleece'].includes(name));
+    const houses = how === 'hanging' ? ['dangle'] : how === 'inBed' ? ['scratch'] : HOUSE_NAMES.filter((name) => !['nod', 'fleece'].includes(name));
     for (const house of houses) {
       const file = readFileSync(`src/guards/storybook/${house}.glb`);
       const { clips } = readModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer);
@@ -132,6 +133,11 @@ describe('the line of sun between two curtains', () => {
     expect(after(across * 2, (t) => Math.abs(t - across) * creep - 0.5)).toEqual(['asleep', 'stirring']);
     expect(after(8, () => 0)).toContain('awake');
   });
+});
+
+it('a recipe asks for a house asleep by day or until spring, and for no other time', () => {
+  for (const household of ['asleep until spring', 'asleep by day'] as const) expect(readRecipe({ household })).toMatchObject({ ok: true, recipe: { household } });
+  expect(readRecipe({ household: 'asleep at noon' as 'asleep by day' })).toMatchObject({ ok: false });
 });
 
 describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
@@ -268,11 +274,15 @@ it('the sun is between the curtains only on its own side of the castle, by day, 
     // As far as it goes it is in their room; and it is drawn where it counts, and nowhere else.
     const [room, floor] = [dressed.storeys.plan.rooms.find(({ id }) => id === one.room)!, (one.floor - 1) * 2];
     expect(room.cells).toContain(dressed.storeys.cellAt(line!.x + line!.dx * (line!.reach - 0.05), -(line!.z + line!.dz * (line!.reach - 0.05))));
-    const drawn = lineOfSun(line!, floor);
-    drawn.computeBoundingBox();
-    expect(drawn.boundingBox!.min.y).toBeGreaterThanOrEqual(floor - 1e-4);
-    expect(drawn.boundingBox!.max.y).toBeCloseTo(line!.high, 5);
-    const places = drawn.getAttribute('position');
+    const { air, stripe } = lineOfSun(line!, floor);
+    for (const one of [air, stripe]) one.computeBoundingBox();
+    expect(Math.min(air.boundingBox!.min.y, stripe.boundingBox!.min.y)).toBeGreaterThanOrEqual(floor - 1e-4);
+    expect(air.boundingBox!.max.y).toBeCloseTo(line!.high, 5);
+    // The lit air is not to cut a picture in two that is taken from close by it.
+    const beside = (aside: number) => airSeenFrom(line!, { x: line!.x + line!.dx - line!.dz * aside, z: line!.z + line!.dz + line!.dx * aside });
+    expect([beside(0), beside(-3), beside(3)]).toEqual([expect.closeTo(0, 6), 1, 1]);
+    expect(beside(0.2)).toBeLessThan(0.3);
+    const places = air.getAttribute('position');
     const furthest = Math.max(...Array.from({ length: places.count }, (_, k) => (places.getX(k) - line!.x) * line!.dx + (places.getZ(k) - line!.z) * line!.dz));
     expect(furthest).toBeGreaterThan(line!.reach * 0.98);
     expect(furthest).toBeLessThanOrEqual(line!.reach + 1e-4);

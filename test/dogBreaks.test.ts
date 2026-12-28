@@ -68,7 +68,7 @@ describe.each([['sent', 0, true, true], ['sent', 1, true, true], ['left', 0, tru
     const { path } = after.route;
     const k = path.findIndex((id) => graph.kind[id] === 'way' && Math.hypot(graph.x[id] - door.at[0], graph.y[id] - door.at[1]) < 0.01);
     expect(pathLength(graph, path.slice(0, k + 1))).toBeLessThanOrEqual(BREAK.soon);
-    expect(own.links![0].words).toMatch(/^Dog .* so that (I|Mouse|Bat) can come through\.$/);
+    expect(own.links![0].words).toMatch(/^(?:The|Our) dog(?: friend)? .* so that (I|(?:the|our) (?:mouse|bat|dog)(?: friend)?) can come through\.$/);
     // Nobody with fewer scenes than hers could have been left out, of Mouse at least.
     const does = (who: string) => plan.beats.filter((beat) => beat.who === who && beat.kind !== 'out').length;
     expect(does('dachshund')).toBeLessThanOrEqual(does('mouse'));
@@ -82,7 +82,8 @@ describe.each([['sent', 0, true, true], ['sent', 1, true, true], ['left', 0, tru
 });
 
 it('is told by Fox, who is I', () => {
-  expect(breakWords('fox', 'stones')).toBe('Dog breaks through a wall, so that I can come through.');
-  expect(breakWords('mouse', 'door')).toBe('Dog shoulders a door open, so that Mouse can come through.');
-  expect(new Set(everyBreakLine()).size).toBe(7);
+  expect(breakWords('fox', 'stones')).toBe('The dog breaks through a wall, so that I can come through.');
+  expect(breakWords('mouse', 'door')).toBe('The dog shoulders a door open, so that our mouse can come through.');
+  // Each of the six in three ways, and that she has been there.
+  expect(new Set(everyBreakLine()).size).toBe(19);
 });

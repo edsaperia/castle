@@ -91,7 +91,7 @@ await shoot('beyond');
 step(`she walks on through it, into ${await checks<string>('checks.heist.room')}; told as she stood there: "${line}", and beyond: "${await checks<string>('checks.heist.stage')}"`);
 
 /** What is said at a way that Dog broke open (`BEEN_HERE` in src/heist/dogBreaks.ts, which node cannot import). */
-const BEEN_HERE = 'Dog has been here.';
+const BEEN_HERE = 'The dog has been here.';
 // Whoever she broke it for, in their own scene, is told whose work the way is, on their side of it and near it (the rammed way's link).
 const own = await checks<{ for: number; other: string; at: [number, number, number] } | undefined>(`checks.heist.plan.doors.find(({ lock, by }) => lock === 'ram' && by === ${hers})`);
 // In some castles the wall is on her own way alone, and nobody comes through it after her: then there is nobody to tell.

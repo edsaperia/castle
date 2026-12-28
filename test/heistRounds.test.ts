@@ -88,14 +88,14 @@ describe('the heist in rounds', () => {
     } as unknown as Plan;
     // Done: all but the bat's reliquary, which was passed by (it is not among what was taken).
     expect(crewDeeds(plan, 5, ['Silver ewer'])).toEqual([
-      'Fox took the swan-necked jug, and got out by the gate.',
-      'Mouse never had to stir.',
-      'Bat went on ahead, and got out by the way they came.',
+      'Old fox took the swan-necked jug, and got out by the gate.',
+      'Our mouse never had to stir.',
+      'Our bat went on ahead, and got out by the way they came.',
     ]);
     // Only the first two beats done.
-    expect(crewDeeds(plan, 2, ['Silver ewer'])[2]).toBe('Bat never had to stir.');
+    expect(crewDeeds(plan, 2, ['Silver ewer'])[2]).toBe('Our bat never had to stir.');
     // Blown on the bat's beat, which counts among those over but was not done.
-    expect(crewDeeds(plan, 3, ['Silver ewer'], 2)[2]).toBe('Bat never had to stir.');
+    expect(crewDeeds(plan, 3, ['Silver ewer'], 2)[2]).toBe('Our bat never had to stir.');
   });
 
   it('shows the offer plain at a glance: what leaving keeps, and what going deeper is for', () => {
@@ -146,6 +146,11 @@ describe('the heist in rounds', () => {
 describe('making the plan', () => {
   // At 60, 30, 15, 5 and 2 pictures a second.
   it('is given more of each picture where pictures come slowly, and never more than 60 ms', () => {
-    expect([16, 32, 64, 200, 480, 5000].map(planningShare)).toEqual([4, 4, 8, 25, 60, 60]);
+    expect([16, 32, 64, 200, 480, 5000].map((since) => planningShare(since))).toEqual([4, 4, 8, 25, 60, 60]);
+  });
+
+  it('is given half of each picture, at least 16 ms, while nothing can be played', () => {
+    // Half of 16 and 32 is less than 16; half of 64 is 32; half of 200 and 480 is more than 60.
+    expect([16, 32, 64, 200, 480].map((since) => planningShare(since, true))).toEqual([16, 16, 32, 60, 60]);
   });
 });

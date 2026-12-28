@@ -1,6 +1,7 @@
 // The fourth link, the window (src/heist/links.ts): one of the crew opens from inside the window that Bat glides in at,
 // in a scene of their own just before his. In castles of the page's own wishes, made as heist.html makes them, each step
 // in a hook of its own; and the key never goes to Bat before he has come in.
+import { anyTurn } from './helpers/anyTurn';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, planFor } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
@@ -90,7 +91,7 @@ describe.each([['of the page’s own wishes', 49], ['of the page’s own wishes'
     expect(opener.leaves).toContain(fact);
     expect(flier.needs).toContain(fact);
     expect(flier.slower[fact]).toBe(LINK_WINDOW.slower);
-    expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: windowWords(opener.who, 'bat', window.told), at: window.at });
+    expect(opener.links).toContainEqual({ kind: 'window', for: 'bat', beat: window.for, words: anyTurn((turn) => windowWords(opener.who, 'bat', window.told, turn)), at: window.at });
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
   });
 

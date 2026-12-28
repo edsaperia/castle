@@ -392,3 +392,40 @@ it('has hollows that hold together, with rows as long as each other', () => {
     expect(outlineOf(shapeOf(rows))).toBeDefined();
   }
 });
+
+describe('what Mouse’s lock says of a piece let go turned wrong, and once another is taken (#382)', () => {
+  /** Turns a piece by taps until it lies `turn`, and lets it go where the finger would put it at `at`. */
+  function letGo(run: FitRun, piece: number, at: Placed['at']) {
+    while (run.pieces[piece].turn !== at.turn) {
+      run.tick(TICK, touch('down', metalOf(run, piece)));
+      run.tick(TICK, touch('up', metalOf(run, piece)));
+      wait(run, 0.5);
+    }
+    const to = fingerFor(run, { piece, at });
+    for (const [kind, where] of [['down', metalOf(run, piece)], ['move', to], ['up', to]] as const) run.tick(TICK, touch(kind, where));
+    run.tick(TICK, NOTHING_ASKED);
+  }
+  /** The first lock and piece, from seed 1, where so letting it go over its own place the next way round is told so. */
+  function first(kind: string) {
+    for (let seed = 1; seed <= 20; seed++) for (const { piece, at } of waysToFill(layPuzzle(2, seed))[0]) {
+      const run = startFit(layPuzzle(2, seed));
+      wait(run, 0.1);
+      letGo(run, piece, { ...at, turn: (at.turn + 1) % 4 });
+      if (run.happenings.at(-1)?.kind === kind) return { run, piece, at };
+    }
+    throw new Error(`no lock of 20 has a piece that is told "${kind}"`);
+  }
+
+  it('tells a piece let go over a place where it would fit turned to turn it first', () => {
+    const { run } = first('turned wrong');
+    expect(saysNow(run)).toBe('Turn it first.');
+  });
+
+  it('stops saying "Nearly" as soon as the piece is taken again', () => {
+    const { run, piece } = first('nearly');
+    expect(saysNow(run)).toMatch(/^Nearly\. A little /);
+    run.tick(TICK, touch('down', metalOf(run, piece)));
+    run.tick(TICK, touch('move', { x: metalOf(run, piece).x + 0.2, y: metalOf(run, piece).y }));
+    expect(saysNow(run) ?? '').not.toMatch(/^Nearly/);
+  });
+});

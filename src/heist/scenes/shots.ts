@@ -113,17 +113,22 @@ export function closingShot(level: Level, from: View, subject: Subject, thing?: 
   }
   // Where there is no room to go round, or it was at the eye already, the picture is there at once, and moves in on them.
   const isTight = way.room < NEAREST - 0.15 || start.far < metres(1);
+  /** In on what is held up, once it is in the paws: across the room it is a few dots on a phone (#414: "I never saw it"). */
+  const closer = (share: number) => (thing ? 1 - 0.42 * ease((share - 0.38) / 0.26) : 1);
   const near = { round: best.round - Math.sign(way.turn || 1) * 0.35, high: best.high + 0.12 };
   return (share) => {
     if (isTight) {
       const k = 1 - (1 - Math.min(1, share)) ** 2;
       const [round, high] = [mix(near.round, best.round, k) + share * 0.08, mix(near.high, best.high, k)];
-      return viewOf({ about, round, high, far: clearTo(level, about, round, high, want * (1.12 - 0.16 * k)) });
+      return viewOf({ about, round, high, far: clearTo(level, about, round, high, want * (1.12 - 0.16 * k) * closer(share)) });
     }
     const k = ease(share / 0.5);
     const drift = Math.max(0, share - 0.4) * 0.16 * Math.sign(way.turn || 1);
     const [round, high] = [start.round + way.turn * k + drift, mix(start.high, best.high, k) + way.over * Math.sin(Math.PI * k)];
-    const far = Math.min(clearTo(level, about, round, high, want), mix(start.far, want, k));
+    const nearer = closer(share);
+    const out = Math.min(clearTo(level, about, round, high, want), mix(start.far, want, k));
+    // Nearer in there may be a chair, which what is further out is clear of.
+    const far = nearer < 1 ? clearTo(level, about, round, high, out * nearer) : out;
     const view = viewOf({ about, round, high, far });
     return { ...view, yaw: view.yaw + start.aside * (1 - k), pitch: view.pitch + start.under * (1 - k) };
   };
