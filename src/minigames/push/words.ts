@@ -52,3 +52,9 @@ export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: b
   if (grade === 'well') return 'The way is clear, and quick about it.';
   return grade === 'slowly' ? 'The way is clear, in the end.' : 'The way is clear. That took some shifting.';
 }
+
+/** And in a heist, once the way is clear, for whoever it was cleared for. Never a sneer at whoever took a while, or undid a move (#466). */
+export function clearedWords(grade: MinigameResult['grade'], forWho: string): string {
+  const they = `${forWho[0].toUpperCase()}${forWho.slice(1)}`;
+  return grade === 'well' ? `Cleared, and quick. ${they} won’t even slow down.` : grade === 'slowly' ? `Cleared. ${they} can come through.` : 'Cleared, though it took some shifting.';
+}
