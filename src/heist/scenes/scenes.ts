@@ -128,6 +128,8 @@ export interface Scenes {
   readonly isStopped: boolean;
   /** What part of the change is shown, for the page and the checks. */
   readonly part: Part | undefined;
+  /** The body is posed as this picture has it: a crown goes on that head, and not where the head was in the picture before. */
+  posed(): void;
   begin(change: Change, from: View, player: Player, facing: number): void;
   /** Somebody else in the picture, who moves in it: in place of where the heist has them. */
   readonly cast: Cast | undefined;
@@ -448,6 +450,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     });
   }
 
+  /** Puts the crown on the head of whoever gets away with it. */
+  let wear: (() => void) | undefined;
   /** One of them getting away, at so many seconds of it. */
   function getAway(walk: Walk, t: number, seconds: number) {
     if (!escape || !timeline) return;
@@ -459,7 +463,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     page.prop(escape.prop, prop);
     const own = shots[timeline.pieces[index].which].load;
     if (!own) return;
-    if (isWorn(own.kind)) own.carried = { ...page.head(), size: WORN };
+    if (isWorn(own.kind)) wear = () => { own.carried = { ...page.head(), size: WORN }; };
     else if (load === 'paws') {
       const paws = page.paws();
       const far = AHEAD[escape.who];
@@ -560,6 +564,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
     get isPlaying() { return change !== undefined; },
     get isStopped() { return change !== undefined && part === 'stopped'; },
     get part() { return part; },
+    posed() { wear?.(); wear = undefined; },
     get time() { return time; },
     get over() { return left; },
     get doing() { return doing; },

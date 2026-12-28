@@ -1095,6 +1095,7 @@ function walkAndDraw(now: number) {
       fox.place(own.x, feet, own.z, motion!.facing, ground ?? feet - 20);
       const pose = motion!.pose();
       fox.apply(scenes.isPlaying ? motion!.pose(scenes.pose(pose)) : pose);
+      scenes.posed();
       // The bell between the paws, or the crown on the head, all the way out (src/heist/carryOut.ts).
       if (heistPlay.isCarryingOut && !isInMinigame && (!scenes.isPlaying || scenes.part === 'closing')) {
         const [paws, far, way] = [fox.pawsAt(), AHEAD[fox.animal.name as CrewName], motion!.facing];
