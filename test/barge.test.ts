@@ -7,7 +7,7 @@ import { startBarge, type BargeRun } from '../src/minigames/barge/run';
 import { WAYS, type Way } from '../src/minigames/push/puzzle';
 import { createRng } from '../src/rng';
 
-/** A floor of one row: `D` the dog, `o` a jar, `c` a crate, `#` barrels; the way out is at its right end. */
+/** A floor of one row: `D` the dog, `o` a jar, `c` a crate, `#` a bust; the way out is at its right end. */
 const row = (words: string, bars: Force = 2): { rink: Rink; state: BargeState } => {
   const all = [...words];
   const where = (one: string) => all.flatMap((own, i) => (own === one ? [i] : []));

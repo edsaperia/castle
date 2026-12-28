@@ -17,8 +17,8 @@ const guard = (more: Partial<GuardBody> = {}) => ({ x: 0, y: 0, z: 0, yaw: 0, he
 /** Draws one guard's light with a reach of 3 and a half-angle of 0.6, and gives what lies on his middle ray: how far out, and how bright. */
 function middleRay(geometries: THREE.BufferGeometry[], body: GuardBody) {
   const group = new THREE.Group();
-  const light = createLanternLight({ group } as unknown as MinigameStage, createMeshLevel(geometries), 1, { reach: 3, halfAngle: 0.6, heard: 0.5 });
-  light.draw({ guards: [body], time: 0, sees: 3 }, 1 / 60);
+  const light = createLanternLight({ group } as unknown as MinigameStage, createMeshLevel(geometries), 1, 0.5);
+  light.draw({ guards: [body], time: 0, cones: [{ reach: 3, halfAngle: 0.6 }] }, 1 / 60);
   const geometry = (group.children[0] as THREE.Mesh).geometry;
   const [position, colour] = [geometry.getAttribute('position'), geometry.getAttribute('color')];
   const ray: { out: number; bright: number }[] = [];
@@ -39,7 +39,7 @@ describe('how far a guard has noticed whoever plays', () => {
     // 0.5 + 0.5 × 1.4 × 0.5
     expect(noticedBy({ state: 'searching', awareness: 1 })).toBeCloseTo(0.85, 9);
     expect(noticedBy({ state: 'chasing', awareness: 0.2 })).toBe(1);
-    expect(sightShapeOf(guard({ yaw: 1, head: 0.25 }), 3, 0.6)).toMatchObject({ yaw: 1.25, reach: 3, halfAngle: 0.6, noticed: 0 });
+    expect(sightShapeOf(guard({ yaw: 1, head: 0.25 }), { reach: 3, halfAngle: 0.6 })).toMatchObject({ yaw: 1.25, reach: 3, halfAngle: 0.6, noticed: 0 });
   });
 });
 
@@ -63,5 +63,34 @@ describe("a guard's lantern light on the floor", () => {
     const [calm, chasing] = [guard(), guard({ state: 'chasing', awareness: 1 })].map((body) => middleRay([floor], body).find(({ out }) => Math.abs(out - 1.5) < 1e-4)!.bright);
     // 1.6 times as bright, in red (1.3 + 0.2 + 0.08) where calm is warm (1 + 0.6 + 0.22).
     expect(chasing / calm).toBeCloseTo((1.6 * 1.58) / 1.82, 6);
+  });
+
+  it('draws in as he comes into the dark, in length and in width, and grows again, close behind what he sees', () => {
+    const group = new THREE.Group();
+    const light = createLanternLight({ group } as unknown as MinigameStage, createMeshLevel([floor]), 1, 0.5);
+    const drawn = () => {
+      const position = (group.children[0] as THREE.Mesh).geometry.getAttribute('position');
+      let [reach, halfAngle] = [0, 0];
+      for (let k = 0; k < position.count; k++) {
+        const [x, z] = [position.getX(k), -position.getZ(k)];
+        reach = Math.max(reach, Math.hypot(x, z) / 1.015);
+        if (Math.hypot(x, z) > 0.1) halfAngle = Math.max(halfAngle, Math.abs(Math.atan2(x, z)));
+      }
+      return { reach, halfAngle };
+    };
+    const show = (cone: { reach: number; halfAngle: number }, seconds: number) => {
+      for (let t = 0; t < seconds; t += 1 / 60) light.draw({ guards: [guard()], time: 0, cones: [cone] }, 1 / 60);
+      return drawn();
+    };
+    const [lit, dark] = [{ reach: 3, halfAngle: 0.6 }, { reach: 1.2, halfAngle: 0.4 }];
+    expect(show(lit, 0.01).reach).toBeCloseTo(3, 3);
+    const soon = show(dark, 0.1);
+    expect(soon.reach).toBeLessThan(2.4);
+    expect(soon.reach).toBeGreaterThan(1.3);
+    const now = show(dark, 1);
+    expect(now.reach).toBeCloseTo(1.2, 2);
+    expect(now.halfAngle).toBeCloseTo(0.4, 2);
+    expect(show(lit, 1).halfAngle).toBeCloseTo(0.6, 2);
+    light.dispose();
   });
 });

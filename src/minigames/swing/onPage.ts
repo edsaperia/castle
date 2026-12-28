@@ -14,12 +14,12 @@ import { createSwingEars } from './sounds';
 import { startSwing, type SwingRun } from './swing';
 import { createSwingView, type SwingView } from './view';
 import { INTRO, resultWords, saysNow, taskOf } from './words';
+import { ease } from '../../sums';
 
 /** The eye, in metres: looking so far ahead of him, and how quickly it follows. */
 const EYE = { ahead: 1.6, follows: 4.5 } as const;
 /** The paws hold a rope so far over the feet, as the crew are drawn on one. */
 const HOLD = metres(1.78);
-const ease = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function swinging(course: Course, level: Pick<Level, 'cast'>): Playing & { run: SwingRun } {

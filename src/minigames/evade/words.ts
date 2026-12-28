@@ -41,6 +41,9 @@ export function habitOf({ guards }: Watch, sights: readonly Sight[]): string | u
 const SAID_FOR = 2.2;
 export const HELD = '“Got you!” By the scarf, too.';
 
+/** Said once, where the dark hides whoever plays (Ed's rule on #94). */
+export const IN_THE_DARK = 'It’s dark in there. He’ll hardly see past his nose.';
+
 /** Led off, it is said who has gone: the player is about to be somebody else. */
 const NABBED = 1.5;
 export const nabbed = (who: CrewName | undefined): string => `Oh dear. ${who === 'fox' ? 'I have' : `${who ? NAMES[who] : 'One of us'} has`} been nabbed.`;
