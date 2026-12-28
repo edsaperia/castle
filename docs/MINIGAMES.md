@@ -199,7 +199,8 @@ The first rough stretch of **Fox's own way through a castle** ([issue #273](http
 
 - **By a whisker:** down in the last 0.4 s before a gust, time slows for a blink, and a second comes off the clock.
 - **Slipped,** Fox hangs by the front paws from its side, and is up again after 2.6 s where it was, a little steadier than before. Nobody falls.
-- **On a ledge** there is a wall to lean on, and the wind is always off it.
+- **On a ledge** the wind is always off the wall, and whoever leans on the wall comes off it with a push that has to be caught: holding on and doing nothing slips.
+- **On a short way** the calms are shorter, down to half, so that a ledge of 7 m has two gusts or three.
 - **From the ledge to the beam** Fox is down for 1.1 s, when no stick is heeded, and no gust comes for 3 s.
 - A small lantern stands at the end of each.
 - It is over at four times its par.
