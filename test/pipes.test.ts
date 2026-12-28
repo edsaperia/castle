@@ -82,6 +82,18 @@ describe('turning them', () => {
     expect([run.filled, run.flow.out]).toEqual([whole, 'fountain']);
   });
 
+  it('has the water run anew down another way that is as long, from the piece that was turned', () => {
+    // Down the second column to a bend, that has a way to its left and one like it to its right.
+    const kinds: Record<number, ['straight' | 'bend', number]> = { 16: ['straight', 0], 11: ['bend', 3], 10: ['bend', 1], 5: ['straight', 0], 0: ['straight', 0], 12: ['bend', 2], 7: ['straight', 0], 2: ['straight', 0] };
+    const found = Array.from({ length: across * up }, (_, k) => kinds[k]?.[1] ?? 0);
+    const run = startPipes({ round: 1, seed: 1, pieces: found.map((_, k) => kinds[k]?.[0]), source: 1, outlets: { fountain: 0, goose: 4 }, found, answer: found }, under);
+    expect([run.flow.squares, run.filled]).toEqual([[16, 11, 10, 5, 0], 5]);
+    run.tick(TICK, tap(11));
+    expect([run.flow.squares, run.filled]).toEqual([[16, 11, 12, 7, 2], 1]);
+    wait(run, 1);
+    expect(run.filled).toBe(5);
+  });
+
   it('is played with the keys too, and a tap on bare stone does nothing', () => {
     const course = layCourse(2, 3);
     const run = startPipes(course, under);

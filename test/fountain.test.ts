@@ -5,6 +5,7 @@ import { castleNamed } from '../src/campaign/castles';
 import type { OpenCastle } from '../src/castle/createCastle';
 import { isFountainOff, outletOf, pipesIn, tendPipes, turnBack } from '../src/castle/machines/pipeWall';
 import { howLitIn } from '../src/guards/howLit';
+import { turnBetween, yawTowards } from '../src/guards/senses';
 import { isTurned } from '../src/minigames/evade/place';
 import { saysNow, taskOf } from '../src/minigames/evade/words';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
@@ -83,6 +84,9 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
   it('has his back to whoever walks straight up once it is dry', () => {
     const { watch, fed } = his().game!;
     expect([watch!, fed!].map(isTurned)).toEqual([false, true]);
+    // He looks at the basin, there where he stands and where each of his rounds begins.
+    const { at: basin } = castle.dressed.machines.flatMap(({ parts }) => parts).find(({ what }) => what === 'fountain')!;
+    for (const { guards: [{ posts: [at] }] } of [watch!, fed!]) expect(Math.abs(turnBetween(at.yaw, yawTowards(at, basin)))).toBeLessThan(0.05);
     const said = [watch!, fed!].map((one) => { const own = startEvade(one, castle.level); const first = saysNow(own); while (own.isLooking) own.tick(1 / 60, STILL); return [first, saysNow(own)]; });
     expect(said.map(([, now]) => now)).toEqual(['He looks after the fountain. He’s fond of it.', 'His fountain has stopped. Slip by behind him.']);
     expect(said[0][0]).toBe(`There’s the ${watch!.prize!.words}.`);
@@ -113,9 +117,10 @@ describe.each([3, 7, 9, 12, 15, 19])('the fountain of Goosemere, seed %i', (seed
       if (!kind) return;
       const at = seen(square);
       expect(squareUnder(place, at), `${square}`).toBe(square);
-      // On an upright phone turned sideways, and clear of the picture's edges.
+      // On an upright phone turned sideways, clear of the picture's foot, and under the words over its top.
       expect(Math.abs(at.x)).toBeLessThan(1.6);
-      expect(Math.abs(at.y)).toBeLessThan(0.95);
+      expect(at.y).toBeGreaterThan(-0.95);
+      expect(at.y).toBeLessThan(0.64);
       while ((own.course.answer[square] - own.turns[square]) % (kind === 'bend' ? 4 : 2) !== 0 && !own.since) playing.tick(1 / 60, { ...NOTHING_ASKED, touches: [{ kind: 'down', id: 1, ...at, isFinger: true }] });
     });
     for (let t = 0; t < 8; t += 1 / 60) playing.tick(1 / 60, NOTHING_ASKED);
