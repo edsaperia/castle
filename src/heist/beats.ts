@@ -7,6 +7,7 @@ import { key } from './beats/key';
 import { pass } from './beats/pass';
 import { spring } from './beats/spring';
 import { unbar } from './beats/unbar';
+import { unlatch } from './beats/unlatch';
 import { walk } from './beats/walk';
 
 export const BEAT_KINDS: readonly BeatKind[] = [
@@ -15,6 +16,7 @@ export const BEAT_KINDS: readonly BeatKind[] = [
   spring,
   out,
   unbar,
+  unlatch,
   mend,
   key,
   pass,

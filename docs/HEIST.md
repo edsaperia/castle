@@ -163,6 +163,16 @@ In the eight castles of the tests (four, each with Mouse to send and without her
 - **Words:** "Bat shoots out the lamps, so that Mouse can cross unseen." ("I shoot out the lamps, so that Bat can cross unseen.")
 - It belongs with the guards' scene (#158): once guards are put there, the dark is what lets the next one past them unseen.
 
+**Link 4, the window** (`withWindowLink` in `links.ts`, the `unlatch` beat, the `linkDoors` feature; Ed: "one character opens/unlocks a window so another character can get into it later"):
+- **The window** is the one Bat glides in at (`batFlight.ts`), where his flight is a glide and he comes down inside it. Shut, it has two planked shutters across it on the room's side.
+- **Who opens it:** whoever of the others is in the castle by then and nearest the place inside it, sent from where their last beat left them, in a beat of the new kind `unlatch` put in just before Bat's. They go there by a way through no door still shut, and the walk is no more than `LINK_WINDOW.farthest`, 90 grid units (180 m), for the window is the whole of that scene. Whoever this beat leaves somewhere new walks on from there, as after an unbar beat. Nothing is put in before the first beat of a round, unless that beat begins with Bat's flight, which starts from his window and not from where the others gathered.
+- **In play:** the shutters swing back into the room once the one sent comes within 0.9 of the place inside, in their own scene, and the scene is done. Until Bat has flown in, he is not seen standing inside his window. Leaving, every window is open.
+- **As data:** `windows` on the plan, each with its middle, its way out, width, sill and head, the place inside it, and the beats `by` and `for`. The opener's beat `leaves` the fact `window open <room>`, which Bat's beat `needs`, 20 s slower without it, for prising it. `HeistPlay.windows` gives how far each is open.
+- **Words:** "Dog opens a window, so that Bat can come in." ("I open a window, so that Bat can come in."). In its room, before it is open: "We open the window.", shown and said, as the door's line is.
+- **The key and Bat's flight:** the key is never brought to the one a scene is for when they come in at its start (Bat's flight). There is nobody there yet to give it to.
+
+In fourteen castles of the page's own wishes whose Bat glides in (seeds 1 to 16; 3 and 5 come by rope), the window is opened for him in eleven. In the other three, every one of the crew is further from it, or a shut door is in the way.
+
 In the four castles of the tests (batch 27), all four have the lamps out: the gate hall in two, a room with lamps in the other two.
 
 ## Rounds: leave or go deeper
