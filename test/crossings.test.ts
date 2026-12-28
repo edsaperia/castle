@@ -74,7 +74,7 @@ const crossingOf = ({ critical }: FloorPlan) => critical!.places?.find(({ asked:
 
 describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where the crew cross, in the first castle of %s that has one', (id) => {
   let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
+  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', machine: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
   beforeAll(() => { dressed = dressCastle(made); }, 60_000);
   beforeAll(() => {
     graph = buildNavGraph(dressed.storeys);
