@@ -129,7 +129,8 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
     const turned = k * k * (3 - 2 * k);
     return { x: from.x + (door.x - from.x) * near, y: from.y, z: from.z + (door.z - from.z) * near, yaw: from.from === undefined ? from.yaw : from.yaw + turnBetween(from.yaw, from.from) * (1 - turned), pitch: Math.atan2(door.y - from.y, far) - (from.hasGuard ? 0.1 : 0) };
   }
-  const habit = habitOf(watch, sightsIn(castle, watch.room));
+  // One who has his dinner has no round to be told by.
+  const habit = watch.dinner === 'fed' ? undefined : habitOf(watch, sightsIn(castle, watch.room));
   const by = besideOf(watch, sightsIn(castle, watch.room));
   const isEater = houseOf(castle.plan.seed) === 'crumb';
   const underfoot = underfootIn(castle);
@@ -210,7 +211,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { x, y, z, yaw };
     },
     // Whoever has his dinner is at it, until something is the matter.
-    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS } : guard)) : run.guards; },
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS, hasCheese: true } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;

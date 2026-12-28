@@ -30,6 +30,8 @@ export interface GuardBody {
   readonly isByCandle?: boolean;
   /** One who is at his dinner, or waits for it: a napkin round his neck. */
   readonly hasNapkin?: boolean;
+  /** One with a wedge of cheese: in his right paw, or, once he eats, what he eats. */
+  readonly hasCheese?: boolean;
   /** Where his bar is, for one who hangs from it: on the floor under its middle, facing away from the wall it is on. */
   readonly bar?: Place & { readonly yaw: number };
   /** A movement by name, for a scene that tells it what to do (docs/GUARDS.md): how far through it, 0 to 1, or by its own clock. */

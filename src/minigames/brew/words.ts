@@ -19,7 +19,7 @@ export function saysNow({ round, happenings, time, tries, rack, pouring, since, 
     if (isFull) return cursor ? 'Now the pot: Space pours them in.' : 'Now tap the pot to pour them in.';
     return cursor ? 'Arrows choose, Space puts a bottle in the rack.' : held === undefined ? 'Put bottles in the rack: tap one, or drag it.' : undefined;
   }
-  return BREW[round].isEachSeen ? (tries.length <= 3 ? 'Gold: right. Blue: in another place. None: not in it.' : undefined) : smokeSays(tries.at(-1)!.smoke);
+  return BREW[round].isEachSeen ? (tries.length <= 3 ? 'Gold: right. Blue: in it, but elsewhere. A cross: not in it.' : undefined) : smokeSays(tries.at(-1)!.smoke);
 }
 
 const MANY = ['No', 'One', 'Two', 'Three', 'Four'];

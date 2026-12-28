@@ -3,7 +3,7 @@ import { trap as inHeist } from '../src/heist/games/trap';
 import { placeRough } from '../src/heist/games';
 import type { Beat, Plan } from '../src/heist/plan';
 import { NOTHING_ASKED } from '../src/minigames/frame';
-import { crossByThought } from '../src/minigames/trap/floor';
+import { crossByThought, isAcross } from '../src/minigames/trap/floor';
 import { TRAP } from '../src/minigames/trap/measures';
 import { crossing } from '../src/minigames/trap/onPage';
 import { stoneAt, stoneOn, type TrapPlace } from '../src/minigames/trap/place';
@@ -14,7 +14,7 @@ import { slabAt, slabMiddle } from '../src/castle/slabs';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-describe.each([2, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
+describe.each([4, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
   let castle: HeistCastle;
   let plan: Plan | undefined;
   let found: { beat: Beat; laid: { place: TrapPlace; floor: TrapFloor } }[];
@@ -63,6 +63,16 @@ describe.each([2, 6, 9])('a trap floor in the heist of castle %i', (seed) => {
       expect(castle.level.surfaceBelow(at.x, at.z, at.y + metres(0.3), at.y - metres(0.3))).toBeCloseTo(at.y, 1);
     }
     expect(crossByThought(floor)).toBeDefined();
+  });
+
+  it('ends at the lever that is on the room’s own wall, and puts that over', () => {
+    const { place, floor } = found[0].laid;
+    const levers = castle.dressed.floorLevers.filter(({ room }) => room === place.ground.room);
+    expect(levers).toEqual([place.lever]);
+    // From a stone at the end of its row, or of one beside it, it is within reach.
+    const ends = [...floor.open.keys()].filter((stone) => floor.open[stone] && isAcross(floor, stone)).map((stone) => stoneAt(place.ground, stone % floor.wide, Math.floor(stone / floor.wide)));
+    expect(ends.length).toBeGreaterThan(0);
+    for (const { x, z } of ends) expect(Math.hypot(x - levers[0].at.x, z - levers[0].at.z)).toBeLessThan(metres(2.4));
   });
 
   it('begins on its first stone, seen from over the floor, and hands Mouse back in the room by the lever', () => {

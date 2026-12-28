@@ -53,7 +53,7 @@ describe('the eyes in a mousehole', () => {
   });
 
   it('are on the face of the wall that the hole is in', () => {
-    expect(holeSpots([{ room: 'study', floor: 2, wall: 'w', at: [3, 5], out: [0, 1] }])).toEqual([{ room: 'study', x: 3, y: 2, z: -(5 + HALF_WALL), out: [0, -1] }]);
+    expect(holeSpots([{ room: 'study', floor: 2, wall: 'w', at: [3, 5], out: [0, 1], isHome: true }, { room: 'attic', floor: 2, wall: 'v', at: [0, 0], out: [0, 1], isHome: false }])).toEqual([{ room: 'study', x: 3, y: 2, z: -(5 + HALF_WALL), out: [0, -1] }]);
   });
 
   it('are seen from low beside the hole, on whichever side is clear, and what is drawn from the height of an eye', () => {
