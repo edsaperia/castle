@@ -227,6 +227,76 @@ describe('his hook', () => {
   });
 });
 
+describe('a rope across, for somebody else', () => {
+  // Two towers 8 high, 5 apart, with a low battlement on the one he is on.
+  const towers = (...more: THREE.BufferGeometry[]) => yard(box(-3, 0, -1, 3, 8, 3), box(-3, 8, -1, 3, 8.4, -0.8), box(-3, 0, -9, 3, 8.4, -6), ...more);
+  const aiming = (ropes = createRopes()) => {
+    const kit = startKit(towers(), at(0, 8, -0.3), ropes);
+    go(kit, 1.5, { up: 0 }, ({ canGoAcross }) => canGoAcross);
+    expect(kit.canGoAcross).toBe(true);
+    kit.goAcross();
+    go(kit, 0.3, { up: 0 });
+    expect([kit.next, kit.canGoDown]).toEqual(['throw', false]);
+    return kit;
+  };
+  const thrown = (ropes = createRopes()) => {
+    const kit = aiming(ropes);
+    press(kit, { up: 0 });
+    expect(kit.doing).toBe('aims across');
+    go(kit, 1, { up: 0 }, ({ doing }) => doing === 'pulls tight');
+    expect(kit.next).toBe('pull');
+    return kit;
+  };
+
+  it('is offered only where there is something level to hold it beyond a drop', () => {
+    const kit = startKit(yard(box(-3, 0, -1, 3, 8, 3)), at(0, 8, -0.3));
+    go(kit, 2, { up: 0 });
+    expect(kit.canGoAcross).toBe(false);
+    kit.goAcross();
+    expect(kit.doing).toBe('runs');
+  });
+
+  it('is thrown as the button is let go, holds once it is pulled tight, and stays in the castle with a place to stand at each end', () => {
+    const ropes = createRopes();
+    const kit = thrown(ropes);
+    go(kit, 6, { up: 0, isHeld: true }, ({ across }) => across!.tight >= KIT.across.tight);
+    expect(ropes.all.length).toBe(0);
+    go(kit, 0.05, { up: 0 });
+    expect(kinds(kit).at(-1)).toBe('is tight, level');
+    expect([kit.doing, kit.across]).toEqual(['runs', undefined]);
+    const [rope] = ropes.all;
+    expect(lieOf(rope)).toBe('level');
+    expect(rope.ends.map(({ by }) => by)).toEqual(['hook', 'hook']);
+    expect([rope.stands!.top.z, rope.stands!.foot.z].sort((a, b) => a - b)[0]).toBeLessThan(-6);
+    // It is no way up: at its end he can only leap, and one from there is enough.
+    expect(kit.next).toBe('leap');
+    go(kit, 2, { up: 0 });
+    expect(kit.canGoAcross).toBe(false);
+  });
+
+  it('goes slack again if it is let go of too soon, and comes off if it is pulled too hard', () => {
+    const ropes = createRopes();
+    const kit = thrown(ropes);
+    go(kit, 0.6, { up: 0, isHeld: true });
+    const { tight } = kit.across!;
+    go(kit, 0.5, { up: 0 });
+    expect(kit.across!.tight).toBeLessThan(tight);
+    go(kit, 5, { up: 0, isHeld: true }, ({ doing }) => doing !== 'pulls tight');
+    expect([kit.doing, kinds(kit).at(-1), ropes.all.length]).toEqual(['aims across', 'slips', 0]);
+  });
+
+  it('is not thrown where he has turned from it, and can be left', () => {
+    const kit = aiming();
+    go(kit, 1.2, { up: 0, right: 1 });
+    expect(kit.across).toBeUndefined();
+    press(kit, { up: 0 });
+    kit.tick(TICK, asks({ up: 0 }));
+    expect([kit.doing, kinds(kit).at(-1)]).toEqual(['aims across', 'falls short']);
+    kit.goAcross();
+    expect(kit.doing).toBe('runs');
+  });
+});
+
 describe('his wings', () => {
   const tower = () => yard(box(-2, 0, -2, 2, 15, 2));
   const gliding = () => {
