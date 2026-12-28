@@ -106,7 +106,8 @@ const countdownClear = await page.evaluate(() => {
 assert.deepEqual(countdownClear, [], 'the countdown clear of the cog, the stick, the buttons and the words');
 step(`the countdown shows as the first scene starts, with what it adds: "${face}"`);
 // A phone locked in the middle of a scene: the one long picture when it is opened again does not spend the countdown.
-// Where a scene begins in those seconds its time is added, which would hide what the picture spent: then it is locked again.
+// Where a scene begins in those seconds its time is added, and so is that of a minigame just placed in this one (the plan is
+// then another): either would hide what the picture spent, and it is locked again.
 const locked = await page.evaluate(async () => {
   const { heist } = (window as any).castleChecks;
   let isAdded = false;
@@ -114,10 +115,10 @@ const locked = await page.evaluate(async () => {
   addEventListener('heist-countdown', note);
   for (let tries = 0; tries < 4; tries++) {
     isAdded = false;
-    const [left, until] = [heist.left, performance.now() + 6000];
+    const [left, plan, until] = [heist.left, heist.plan, performance.now() + 6000];
     while (performance.now() < until);
     await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
-    if (!isAdded) {
+    if (!isAdded && heist.plan === plan) {
       removeEventListener('heist-countdown', note);
       return left - heist.left;
     }

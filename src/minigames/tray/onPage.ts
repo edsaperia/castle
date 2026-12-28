@@ -74,7 +74,7 @@ export function riding(course: Course, film: Film, run: TrayRun, called?: readon
       const [hx, hy, hz] = [her.x * 0.6 + on.x * 0.4 - eye.x, her.y * 0.6 + on.y * 0.4 + LOOKS.over - eye.y, her.z * 0.6 + on.z * 0.4 - eye.z];
       return {
         x: eye.x + shake * Math.sin(time * 83), y: eye.y + shake * Math.sin(time * 97 + 1), z: eye.z + shake * Math.cos(time * 89),
-        yaw, pitch: Math.max(LOOKS.down, Math.atan2(hy, Math.max(metres(0.8), Math.hypot(hx, hz)))), zoom: eye.zoom,
+        yaw, pitch: Math.max(LOOKS.down, Math.atan2(hy, Math.max(metres(0.8), Math.hypot(hx, hz)))), zoom: eye.zoom, isWide: true,
       };
     },
     get says() {
