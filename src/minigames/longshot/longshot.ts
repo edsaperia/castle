@@ -3,7 +3,7 @@
 // takes it aside, and comes and goes, as the ribbons show. The picture rides with it.
 import { add, dot, length, lookWay, scale, sub, unit, vec, type Vec } from '../../play/vec';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { BREATH, CAMERA, FLIES, LONG, LOOKS, POST, RIDES, SHOULDER, SPYGLASS, SWIPE, TURNS, WHISKER, WIDEST, WIND_PULLS } from './measures';
+import { AT_FIRST, BREATH, CAMERA, FLIES, LONG, LOOKS, POST, RIDES, SHOULDER, SPYGLASS, SWIPE, TURNS, WHISKER, WIDEST, WIND_PULLS } from './measures';
 import type { Range } from './place';
 
 export type LongKind = 'at the glass' | 'loosed' | 'hit' | 'whisker' | 'missed' | 'gasps';
@@ -56,8 +56,9 @@ export function startLongShot(range: Range): LongRun {
   const far = length(to);
   const happenings: Happening<LongKind>[] = [];
   let [time, clock, given, slow] = [0, 0, 0, 0];
-  // It begins a little to one side of its mark.
-  let [yaw, pitch] = [straight.yaw + (seed % 2 ? 0.16 : -0.16), straight.pitch + 0.07];
+  // It begins a little to one side of its mark, near enough that the lantern is in the glass for one who holds at once
+  // (#342: two fresh players held at once, and found nothing in it at 0.16 rad off).
+  let [yaw, pitch] = [straight.yaw + (seed % 2 ? AT_FIRST.yaw : -AT_FIRST.yaw), straight.pitch + AT_FIRST.pitch];
   let [swayYaw, swayPitch] = [0, 0];
   let [glass, steady, breath] = [0, 0, 1];
   let isGasping = false;
