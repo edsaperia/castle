@@ -4,7 +4,7 @@
 import { createRng } from '../../rng';
 import { length, sub, type Vec } from '../../play/vec';
 import { judge, type Asked, type Happening, type MinigameResult } from '../frame';
-import { BALANCE, BEGINS, CALM_FIRST, CROSSES, GRIPS, GUST, LEANS, LINGERS, ON_ROPE, PACE, ROPE, SLIP, WHISKER } from './measures';
+import { BALANCE, BEGINS, CALM_FIRST, CROSSES, GRIPS, GUST, LEANS, LINGERS, ON_ROPE, PACE, ROPE, SLIP, SOON, WALL, WHISKER } from './measures';
 import type { Course, Stretch } from './place';
 
 export type BalanceKind = 'up' | 'down' | 'gust comes' | 'gust' | 'whisker' | 'stood it' | 'slipped' | 'over' | 'across';
@@ -42,16 +42,20 @@ export interface BalanceRun {
   tick(seconds: number, asked: Asked): void;
 }
 
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const beginsOn = ({ kind }: Stretch): number => (kind === 'beam' ? BEGINS : kind === 'rope' ? ON_ROPE : 0);
 const longOf = ({ from, to }: Stretch) => length(sub(to, from));
+/** The seconds that it takes to go all along it. */
+const goesFor = ({ stretches }: Pick<Course, 'stretches'>): number => stretches.reduce((sum, one) => sum + (longOf(one) - beginsOn(one)) / PACE.goes, 0);
+/** What share of the calms a short way has: a rope the whole, for it has to hang still again between two gusts. */
+const calmsOf = (course: Course): number => (course.stretches.some(({ kind }) => kind === 'rope') ? 1 : clamp(goesFor(course) / SOON.long, SOON.least, 1));
 /** At an easy pace, with a gust let by now and then. */
-export const parOf = ({ stretches, round }: Course): number => {
-  const { calm } = BALANCE[round];
-  const goes = stretches.reduce((sum, one) => sum + (longOf(one) - beginsOn(one)) / PACE.goes, 0);
-  return Math.round(3 + goes + (goes / ((calm[0] + calm[1]) / 2 + GUST.warns)) * (GUST.blows + 0.5));
+export const parOf = (course: Course): number => {
+  const { calm } = BALANCE[course.round];
+  const goes = goesFor(course);
+  return Math.round(3 + goes + (goes / (((calm[0] + calm[1]) / 2) * calmsOf(course) + GUST.warns)) * (GUST.blows + (course.stretches.some(({ kind }) => kind === 'rope') ? ROPE.beats : 0.5)));
 };
 const LONGEST = 4;
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 export function startBalance(course: Course): BalanceRun {
   const own = BALANCE[course.round];
@@ -68,9 +72,10 @@ export function startBalance(course: Course): BalanceRun {
   /** How far a rope has swung aside, in shares of the most, and how fast it goes. */
   let [swung, swings] = [0, 0];
   let [whiskers, slips, steady] = [0, 0, 1];
-  const calm = () => own.calm[0] + (own.calm[1] - own.calm[0]) * rng();
+  const calms = calmsOf(course);
+  const calm = () => (own.calm[0] + (own.calm[1] - own.calm[0]) * rng()) * calms;
   /** The gust to come, or that blows: its way, and when it begins to blow. */
-  let gust = { way: rng() < 0.5 ? -1 : 1, at: 1.5 + calm() + GUST.warns, isTold: false, isBlowing: false };
+  let gust = { way: rng() < 0.5 ? -1 : 1, at: SOON.first[0] + (SOON.first[1] - SOON.first[0]) * rng() + GUST.warns, isTold: false, isBlowing: false };
   /** Up all through this gust so far. */
   let isStood = false;
   let overAt: number | undefined;
@@ -172,9 +177,9 @@ export function startBalance(course: Course): BalanceRun {
       moves = gust.way * blows() * own.gust * GRIPS.share;
       lean = lean * Math.exp(-seconds / GRIPS.rights) + moves * seconds;
     }
-    // Along a ledge the wall is there to lean on.
+    // Along a ledge the wall is there, but not to lean on.
     const side = outward();
-    if (side && lean * side < -0.45) [lean, moves] = [-0.45 * side, 0];
+    if (side && lean * side < -WALL.at) [lean, moves] = [-WALL.at * side, isUp ? WALL.off * side : 0];
 
     if (Math.abs(lean) >= 1) {
       slips++;

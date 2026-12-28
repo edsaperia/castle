@@ -42,6 +42,8 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
     get body() {
       const { at, isUp, pace, lean, hangs, fellTo } = run;
       const yaw = yawOn(run.on);
+      // Over, the player goes on from inside: the page takes them from here.
+      if (run.result) return { ...course.stretches[run.on].lands, yaw, standing: true, vy: 0, doing: {} };
       if (hangs !== undefined) {
         // By the front paws from its side, and up again at the end.
         const k = Math.min(1, hangs * 6, (SLIP.takes - hangs) * 3.5);
@@ -68,7 +70,7 @@ function play({ level, ropes }: OpenCastle, course: Course): Playing & { run: Ba
       return { task: taskOf(run), ...(now && { now }) };
     },
     intro: course.stretches[0].kind === 'rope' ? 'And there’s our rope. So Fox takes a walk.' : course.stretches[0].isBuilt ? 'A barred door. An open window.' : 'Not by the stairs. Not tonight.',
-    get button() { return run.isUp ? 'Let go' : 'Hold'; },
+    get button() { return run.isUp && run.gust.nears > 0 ? 'Let go' : 'Hold'; },
     meter: undefined,
     meterName: '',
     get seconds() { return run.took; },

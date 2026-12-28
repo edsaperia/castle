@@ -12,9 +12,13 @@ export const GRIPS = { rights: 1.6, share: 0.03 } as const;
 /** A gust is seen coming for so long, and blows for so long. */
 export const GUST = { warns: 1.1, blows: 0.8 } as const;
 /** Slipped, Fox hangs from it by the paws and is up again after so long, and is a little steadier after each. */
-export const SLIP = { takes: 1.7, steadier: 0.88, down: metres(0.95), off: metres(0.2) } as const;
+export const SLIP = { takes: 2.6, steadier: 0.88, down: metres(1.08), off: metres(0.14) } as const;
 /** Down only this long before the gust is by a whisker. */
 export const WHISKER = { within: 0.4, gives: 1, pace: 0.3, lasts: 0.5 } as const;
+/** Against the wall along a ledge, at such a lean, one comes off it again with such a push, and has to catch that. */
+export const WALL = { at: 0.45, off: 1.7 } as const;
+/** The first gust is seen coming after so long; and on a short way, one that takes less than `long` to go, the calms are shorter, down to such a share. */
+export const SOON = { first: [1, 1.9], long: 14, least: 0.5 } as const;
 /** From one stretch to the next: Fox is down for so long, and what the stick was pushed for before is not heeded; and there is no gust for so long. */
 export const CROSSES = 1.1;
 export const CALM_FIRST = 3;

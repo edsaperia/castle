@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, firstPlan } from '../src/castle/createCastle';
+import type { OpenCastle } from '../src/castle/createCastle';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { NOTHING_ASKED, ROUNDS } from '../src/minigames/frame';
+import { balance } from '../src/minigames/balance/onPage';
 import { parOf, startBalance, type BalanceRun } from '../src/minigames/balance/balance';
 import { BALANCE, GUST, SLIP } from '../src/minigames/balance/measures';
 import { alongStrung, beamsIn, findCourse, hungCloths, ledgesOn, ropesIn, type Course, type Stretch } from '../src/minigames/balance/place';
@@ -57,6 +59,21 @@ describe('balancing', () => {
       return run.whiskers;
     };
     expect([letGo(0.2), letGo(0.8)]).toEqual([1, 0]);
+  });
+
+  it('is over the edge of a ledge by itself if one only holds the button, wall or no wall', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = startBalance({ ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] });
+      until(run, () => run.isAcross || run.slips > 0, GO);
+      expect([seed, run.slips]).toEqual([seed, 1]);
+    }
+  });
+
+  it('has two gusts or more on a short ledge', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const run = balanceOut({ ...plainCourse(1, seed), stretches: [plainCourse(1, seed).stretches[0]] }, balancer('practised', seed));
+      expect(run.happenings.filter(({ kind }) => kind === 'gust').length).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('leans on the wall along a ledge, and falls only away from it', () => {
@@ -159,6 +176,19 @@ describe('along a rope that is pulled tight', () => {
       expect([seed, run.isAcross, run.slips, run.result?.grade]).toEqual([seed, true, 0, 'well']);
       for (const name of BALANCERS) expect([name, seed, balanceOut(plainRope(round, seed), balancer(name, seed)).isAcross]).toEqual([name, seed, true]);
     }
+  });
+});
+
+describe('on the page', () => {
+  it('leaves the player inside, where it ends, once it is over', () => {
+    const course = plainCourse(1, 1);
+    const level = { cast: () => undefined, nearest: () => undefined, surfaceBelow: () => undefined } as unknown as Level;
+    const playing = balance.beginLaid!({ level, ropes: { bend() {} } } as unknown as OpenCastle, course)! as ReturnType<NonNullable<typeof balance.beginLaid>> & { run: BalanceRun };
+    const player = balancer('master', 1);
+    for (let i = 0; i < 6000 && !playing.result; i++) playing.tick(TICK, player(playing.run));
+    expect(playing.result).toBeDefined();
+    expect(playing.body).toMatchObject({ ...course.stretches[1].lands, standing: true });
+    expect(playing.ends).toMatchObject(course.stretches[1].lands);
   });
 });
 
