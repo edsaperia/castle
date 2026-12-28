@@ -106,7 +106,7 @@ const SIGHTS: readonly [FurnishingKind, string][] = [
   ['Console table', 'a side table'],
 ];
 /**
- * In a grand castle (#213), a room or a corridor of a way is known first by its look (`waysLooks` in `furnish.ts`): what
+ * In a grand castle (#213), a room or a corridor of a way is known first by its look (`waysLooks` in `src/castle/waysLooks.ts`): what
  * there are two of or more on its walls, all of a sort.
  */
 const LOOK_SIGHTS: readonly [readonly FurnishingKind[], string][] = [
@@ -223,7 +223,8 @@ export function nameRooms(dressed: DressedCastle): Map<string, NamedRoom> {
   const { plan } = dressed.storeys;
   const pieces = new Map<string, { piece: Furnishing; model: Model }[]>();
   for (const { props: { models, pieces: own } } of propsOf(dressed)) {
-    for (const piece of own) if (!piece.isLoose) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
+    // The house's arms over every doorway of a grand castle's ways tell no room from another.
+    for (const piece of own) if (!piece.isLoose && !models[piece.model].isOverDoorway) pieces.set(piece.room, [...pieces.get(piece.room) ?? [], { piece, model: models[piece.model] }]);
   }
 
   const isGrand = plan.recipe.roomSizes === 'grand';
