@@ -15,6 +15,7 @@ import { phonePage } from '../../player/drawnPage';
 import { STAND_STILL, type Player } from '../../player/movement';
 import type { View, Walk } from '../../player/walk';
 import { metres } from '../../scale';
+import type { ThingKind } from '../../play/carry';
 import type { CrewName } from '../ask';
 import type { CutKind } from '../cuts';
 import type { Carried, ThingToTake } from '../live';
@@ -62,7 +63,7 @@ export interface Change {
   /** The next scene is for the bell tower: it is seen first, from under the bells as they are struck, down to what is to be had there. */
   readonly tower?: Tower;
   /** Before an offer: the best that the next round has, where it stands, and what is said of it. */
-  readonly stake?: { readonly seen: Seen; readonly words: string; readonly isPrize: boolean };
+  readonly stake?: { readonly seen: Seen; readonly kind?: ThingKind; readonly turn?: number; readonly words: string; readonly isPrize: boolean };
   /** Something is taken by one who goes straight on: that is seen, and nothing else. */
   readonly isTake?: boolean;
   /** In the middle of a scene: nobody has got anywhere, but the plan has another line now, and goes on with whoever it is. */
@@ -82,6 +83,8 @@ export interface ScenesPage {
   readonly table?: { readonly slant: string; readonly above: string };
   level(): Level | undefined;
   blueprint(): Blueprint | undefined;
+  /** How large a thing is, and what stands about it, for a shot of it. */
+  aboutThing?(kind: ThingKind, at: Seen['at'], turn?: number): Pick<Seen, 'size' | 'around'>;
   /** Where the paws are, as drawn. */
   paws(): { x: number; y: number; z: number };
   /** How the arms must be for the paws to be on a thing, for somebody who stands and faces so. */
@@ -276,6 +279,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
   let shots: ReturnType<typeof shotsOf> = [];
   /** Asked of the device each time, for it can be changed. */
   const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stakeSeen = ({ seen, kind, turn }: NonNullable<Change['stake']>): Seen => ({ ...seen, ...(kind && page.aboutThing?.(kind, seen.at, turn)) });
   const timed = (own: Change, plan?: number) => timelineOf({ hasThing: own.thing !== undefined, hasFriend: own.friend !== undefined, isLate: own.isLate, before: own.before ?? 0, isSeen: own.isSeen ?? false, isOffer: own.isOffer ?? false, hasStake: own.stake !== undefined, isAnswered: followsAnswer, isStill: isStill(), told: toldIn(own.progress), rubs: rubsFor(own.progress), isBend: own.isBend ?? false, isStopped: own.isStopped ?? false, isTake: own.isTake ?? false, hasBells: own.tower !== undefined, isFlown: own.isFlown ?? false, ...(plan && { plan }), escapes: shots.map(({ shot }) => shot.seconds), isEnd: own.to === undefined });
 
   /** Nothing of an escape is left in the picture. */
@@ -660,7 +664,7 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
       if (part === 'plan' || part === 'down') return from(over(0));
       if (part === 'above') return from(over(share * NEARER));
       const level = page.level()!;
-      if (part === 'stake') return from((stake ??= shotOfThing(level, change.stake!.seen, 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
+      if (part === 'stake') return from((stake ??= shotOfThing(level, stakeSeen(change.stake!), 1, change.stake!.isPrize))(isStill() ? 0.5 : share));
       if (part === 'bells') return from((tower ??= downTheTower(level, change.tower!))(isStill() ? 1 : share));
       if (!here) return own;
       opening ??= openingShot(level, { who: change.to ?? change.from, at: here, facing: here.yaw }, own);

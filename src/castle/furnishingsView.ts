@@ -99,6 +99,8 @@ export interface FurnishingsView {
   /** Shows what is in some rooms, and of that only what `sees` says, by the ball round each piece. */
   showFor(rooms: ReadonlySet<string>, eye: { x: number; y: number; z: number }, sees?: (room: string, ball: THREE.Sphere) => boolean): void;
   burn(seconds: number): void;
+  /** The triangles, nine numbers each, of what stands near a place, all that is on a table among it: for a camera to be put where nothing hides a thing there. */
+  near(at: { x: number; y: number; z: number }, reach: number): number[];
   dispose(): void;
 }
 
@@ -197,6 +199,28 @@ export function createFurnishingsView({ models, pieces }: Furnishings, light: Ui
         if (!far && !isSame(was, own)) always.show(own);
       });
       showFlames();
+    },
+    near(at, reach) {
+      const away = takenDown();
+      const middle = new THREE.Vector3(at.x, at.y, at.z);
+      const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      const found: number[] = [];
+      for (const piece of placed) {
+        if (away.has(piece.i) || balls.get(piece)!.distanceToPoint(middle) > reach) continue;
+        const { always, small } = kinds[piece.model].open;
+        for (const { geometry } of [...always, ...small]) {
+          const { index } = geometry;
+          const positions = geometry.getAttribute('position');
+          const count = index ? index.count : positions.count;
+          for (let i = 0; i < count; i += 3) {
+            corners.forEach((corner, k) => corner.fromBufferAttribute(positions, index ? index.getX(i + k) : i + k).applyMatrix4(piece.matrix));
+            // What is no higher than its foot hides nothing of it.
+            if (corners.every((corner) => corner.y < at.y + 0.004) || corners.every((corner) => corner.distanceTo(middle) > reach)) continue;
+            for (const { x, y, z } of corners) found.push(x, y, z);
+          }
+        }
+      }
+      return found;
     },
     burn(seconds) {
       store.flames.uniforms.seconds.value = seconds % 1000;
