@@ -107,14 +107,15 @@ In the four castles of the tests, there is a door to link in all four: one where
 - **The key** hangs on a nail on a small dark board, at hand height (1.2 m), on the wall beside the door of a guard room or a kitchen, inside: on the first stretch to either side that nothing stands in front of (no furniture, nothing hung, no door's leaf laid back against the wall, and if it can be no low window: `clearOf` in `places.ts`), or else on the nearest bare wall of the room, no further than 4 grid units from the door. Whoever is sent for it walks to the place of the room nearest it. A doorway with nowhere clear is not used. It is bright brass, to be seen.
 - **Who has it, in turn** (`LinkKey.hands`): the first takes it from its nail; each after gets it from the one before, as the two meet; the last opens the door with it. A thing can so pass through any number of the crew.
   - **The first:** a beat of another that already goes into a guard room or a kitchen takes it there, by the door it goes in by. Otherwise the nearest of the others is sent, no further than 45 grid units, by that door, in a beat of the new kind `key`.
-  - **Through Bat,** wherever Bat is one of the crew and neither the first nor the last (Ed, 2026-12-27: "Bat drops things ... to deliver items between characters e.g. keys"). Bat's beat, of the new kind `pass`, walks to where the first was left, takes it from them, and walks on to where the last stands. The walk stands in for Bat's flight and drop until Bat's courier minigame.
+  - **Through Bat,** wherever Bat is one of the crew, is in the castle by then, is neither the first nor the last, and his walk with it is no longer than an ordinary scene's (Ed, 2026-12-27: "Bat drops things ... to deliver items between characters e.g. keys"). Bat's beat, of the new kind `pass`, walks to where the first was left, takes it from them, and walks on to where the last stands. The walk stands in for his drop and glide (#199, #249). In today's castles Bat is mostly far off, and his walk too long, so the key is mostly brought by whoever took it.
+  - **No scene of it is a long walk:** neither a scene that takes it nor one that brings it on is longer than `LINK_KEY.longest`, 135 grid units (270 m), about an ordinary scene's. Nobody is sent who has not come in yet, and nothing is put in just before the first scene of a round, which begins where the crew gathered.
   - **Without Bat,** whoever took it brings it, in the same beat if they were sent for it.
   - Whoever these beats leave somewhere new walks on from there, as after an unbar beat.
 - **In play:** the key is taken within 1 grid unit of its nail, and handed on within 1 of the other's figure, in the scene it comes to them. Each beat it comes to somebody in is done only once it has (`Beat.hand`). The door opens for the last of them, from either side, within 0.6 of it, in their own scene: the lock turned, then the door swings open.
 - **As data:** on the plan, `keys` with each key's nail, room, hands and door (in `doors`, with `lock: 'key'`); the beat that brings it to the last `leaves` a fact that the beat needing the door `needs`, 30 s slower without it, for forcing the lock. `HeistPlay.keys` gives how many hands each key has reached.
 - **Words:** "Mouse takes a key, so that Dog can open a door." on the beat that takes it, and "Bat brings Dog the key." on Bat's ("I bring Dog the key.", "Bat brings me the key."). The goals of the new beats say the same in the change's form. In the key's room, "Take the key."; within 4 of whoever it goes to, with it, "Give Dog the key." ("Give me the key." to Fox); within 4 of the door, with it, "Unlock the door." Each is said in place of the way's line.
 
-In the four castles of the tests, there is a key in all four: in two it goes through Bat, from Fox and from Mouse; in the other two Bat needs it.
+In the four castles of the tests, there is a key in all four; in none of them is Bat near enough to carry it.
 
 **Link 3, the lamps out** (`withDarkLink` in `links.ts`, `games.ts`, and the castle's `snuffed.ts`):
 - **The room.** A shot in a room with lamps that a bolt can put out, that a later beat of another of the crew goes through or into. `games.ts` puts each round's shot, where it can, in such a room first, at any of its rounds of difficulty, before any other room.
@@ -123,7 +124,7 @@ In the four castles of the tests, there is a key in all four: in two it goes thr
 - **Words:** "Bat shoots out the lamps, so that Mouse can cross unseen." ("I shoot out the lamps, so that Bat can cross unseen.")
 - It belongs with the guards' scene (#158): once guards are put there, the dark is what lets the next one past them unseen.
 
-In the four castles of the tests, two have the lamps out: the gate hall in one, a room with a torch and a candelabrum in another. The other two have no shot in a lit room that another crosses later.
+In the four castles of the tests (batch 27), all four have the lamps out: the gate hall in two, a room with lamps in the other two.
 
 ## Rounds: leave or go deeper
 

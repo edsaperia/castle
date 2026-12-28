@@ -145,7 +145,7 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
   // The castle, its plan and the key are those of the link's own castle above, made in its hooks.
   const of = () => built.get(name)!;
 
-  it('is taken from its nail in a guard room or a kitchen, and comes in turn to each of its hands, through Bat where Bat is neither the first nor the last', () => {
+  it('is taken from its nail in a guard room or a kitchen, and comes in turn to each of its hands, through Bat where he is neither the first nor the last and it is no long walk', () => {
     const { linked, graph, key, locked } = of();
     if (!key || !locked) return;
     expect(locked.lock).toBe('key');
@@ -154,7 +154,8 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
     for (let k = 1; k < hands.length; k++) expect(hands[k].who).not.toBe(hands[k - 1].who);
     const [first, last] = [hands[0].who, hands.at(-1)!.who];
     expect(last).toBe(linked.beats[locked.for].who);
-    if (linked.crew.includes('bat') && first !== 'bat' && last !== 'bat') expect(hands.map(({ who }) => who)).toEqual([first, 'bat', last]);
+    // Bat carries it between, where Bat is in the crew and neither of them, and his walk with it is not a long one.
+    if (hands.length === 3) expect(hands.map(({ who }) => who)).toEqual([first, 'bat', last]);
     else expect(hands).toHaveLength(2);
     // In turn, and all before the beat that needs it; the last comes to them just before it.
     for (let k = 1; k < hands.length; k++) expect(hands[k].beat).toBeGreaterThanOrEqual(hands[k - 1].beat);
@@ -210,6 +211,8 @@ describe.each(CASTLES)('a key in a castle %s', (name) => {
     expect(said[0]).toMatchObject({ words: keyWords(hands[0].who, need.who), for: need.who, beat: locked.for });
     const bringer = linked.beats[locked.for - 1];
     if (bringer.kind === 'pass') expect(said.at(-1)).toMatchObject({ words: passWords(bringer.who, need.who), for: need.who, beat: locked.for });
+    // No scene of it is a longer walk than an ordinary scene: 135 grid units, 270 m.
+    for (const { beat } of hands) if (['key', 'pass'].includes(linked.beats[beat].kind)) expect(linked.beats[beat].route.length).toBeLessThanOrEqual(135);
     // Each beat it comes to somebody in is done only once it has.
     expect(linked.beats[hands[0].beat].hand).toBe(hands[0].beat === hands.at(-1)!.beat ? 2 : 1);
     expect(linked.beats[locked.for - 1].hand).toBe(hands.length);

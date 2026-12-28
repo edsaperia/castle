@@ -280,8 +280,8 @@ function withDoorLink(plan: Plan, guide: Guide): Plan {
 
 /** The rooms a key can hang in, by their names without floors. */
 const KEY_ROOMS: ReadonlySet<string> = new Set(['guard room', 'kitchen']);
-/** How far a key hangs up its wall, how much longer the way is reckoned without it (forcing the lock), how far one of the crew is sent for it, and how near it is taken from. */
-export const LINK_KEY = { high: metres(1.2), slower: 30, farthest: 45, reach: 1.0 } as const;
+/** How far a key hangs up its wall, how much longer the way is reckoned without it (forcing the lock), how far one of the crew is sent for it, how near it is taken from, and how long a walk a scene that takes it or brings it on may be: about an ordinary scene's (grid units). */
+export const LINK_KEY = { high: metres(1.2), slower: 30, farthest: 45, reach: 1.0, longest: 135 } as const;
 
 /** The places of the graph where a link's door stands. */
 function doorWays(graph: NavGraph, doors: readonly LinkDoor[]): Set<number> {
@@ -419,37 +419,51 @@ function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear): Plan {
       if (!taken && !sent) continue;
       const taker = (taken ?? sent)!.who;
       const where = (taken ?? sent)!.where;
-      const courier = plan.crew.includes('bat') && taker !== 'bat' && other.who !== 'bat' && isIn(plan, 'bat', need) ? 'bat' as const : undefined;
       const meets = other.route.path[0];
       // Where the one it is for stands, to be met there.
       const meetsIn = graph.room[meets] || other.where.room;
-      const added: Beat[] = [];
       const keyPlace = names.get(where.room);
       const keyRoom = keyPlace ? called(keyPlace) : 'the next room';
-      // Taken by a beat of its own, and brought on in the same one where there is nobody to carry it between.
-      if (sent) {
-        const on = courier ? undefined : routeTo(graph, where.near, [meets], avoid);
-        if (!courier && !on) continue;
-        const route = on ? joined(graph, sent.route.path, on.path) : sent.route;
-        added.push(linkBeat(guide, 'key', taker, on ? meetsIn : where.room, route, other, on ? `take the key to ${NAMES[other.who]}` : 'take the key',
-          on ? `On to ${keyRoom} for the key, and with it to ${NAMES[other.who]}.` : `On to ${keyRoom}: take the key by its door.`));
-        added[0].hand = on ? 2 : 1;
-      }
-      // Brought on by a beat of its own: Bat's, or the taker's after a beat that took it on the way.
+      /**
+       * The scenes that take it and bring it on, with Bat to carry it between or without, or undefined if one of them would
+       * be a longer walk than `LINK_KEY.longest`. Bat's is a walk until his drop carries it through the air (#199, #249).
+       */
+      const make = (courier: 'bat' | undefined): Beat[] | undefined => {
+        const added: Beat[] = [];
+        // Taken by a beat of its own, and brought on in the same one where there is nobody to carry it between.
+        if (sent) {
+          const on = courier ? undefined : routeTo(graph, where.near, [meets], avoid);
+          if (!courier && !on) return undefined;
+          const route = on ? joined(graph, sent.route.path, on.path) : sent.route;
+          if (route.length > LINK_KEY.longest) return undefined;
+          added.push(linkBeat(guide, 'key', taker, on ? meetsIn : where.room, route, other, on ? `take the key to ${NAMES[other.who]}` : 'take the key',
+            on ? `On to ${keyRoom} for the key, and with it to ${NAMES[other.who]}.` : `On to ${keyRoom}: take the key by its door.`));
+          added[0].hand = on ? 2 : 1;
+        }
+        // Brought on by a beat of its own: Bat's, or the taker's after a beat that took it on the way.
+        const bringer = courier ?? (taken ? taker : undefined);
+        if (bringer) {
+          const from = placeOf(plan, bringer, need)!;
+          const holder = sent ? where.near : placeOf(plan, taker, need)!;
+          const first = bringer === taker ? undefined : routeTo(graph, from, [holder], avoid);
+          const then = routeTo(graph, bringer === taker ? from : holder, [meets], avoid);
+          if ((bringer !== taker && !first) || !then) return undefined;
+          const route = first ? joined(graph, first.path, then.path) : then;
+          if (route.path.length < 2 || route.length > LINK_KEY.longest) return undefined;
+          const pass = linkBeat(guide, 'pass', bringer, meetsIn, route, other, `bring ${NAMES[other.who]} the key`,
+            bringer === taker ? `On to ${NAMES[other.who]} with the key.` : `On to ${NAMES[taker]} for the key, and with it to ${NAMES[other.who]}.`);
+          pass.hand = courier ? 3 : 2;
+          added.push(pass);
+        }
+        return added;
+      };
+      // Through Bat where Bat can carry it without a long walk; else brought by whoever took it.
+      const isBat = plan.crew.includes('bat') && taker !== 'bat' && other.who !== 'bat' && isIn(plan, 'bat', need);
+      const viaBat = isBat ? make('bat') : undefined;
+      const courier = viaBat ? 'bat' as const : undefined;
+      const added = viaBat ?? make(undefined);
+      if (!added) continue;
       const bringer = courier ?? (taken ? taker : undefined);
-      if (bringer) {
-        const from = placeOf(plan, bringer, need)!;
-        const holder = sent ? where.near : placeOf(plan, taker, need)!;
-        const first = bringer === taker ? undefined : routeTo(graph, from, [holder], avoid);
-        const then = routeTo(graph, bringer === taker ? from : holder, [meets], avoid);
-        if ((bringer !== taker && !first) || !then) continue;
-        const route = first ? joined(graph, first.path, then.path) : then;
-        if (route.path.length < 2) continue;
-        const pass = linkBeat(guide, 'pass', bringer, meetsIn, route, other, `bring ${NAMES[other.who]} the key`,
-          bringer === taker ? `On to ${NAMES[other.who]} with the key.` : `On to ${NAMES[taker]} for the key, and with it to ${NAMES[other.who]}.`);
-        pass.hand = courier ? 3 : 2;
-        added.push(pass);
-      }
       // Put in just before the beat that needs it; the key's hands, in turn.
       let linked = insertBeats(plan, need, added);
       const needAt = need + added.length;
