@@ -30,4 +30,4 @@ export function overAbacus({ abacus, springer, stilt }: Head, wide: number, narr
 }
 
 /** A head that has been drawn, for tests: where, how far its abacus reaches, and how high it and its springer are. */
-export interface DrawnHead { room: string; /** The storey whose vault it is under. */ floor: number; at: readonly [number, number]; reach: number; abacus: number; springer: number; stilt?: number }
+export interface DrawnHead { room: string; /** The storey whose vault it is under. */ floor: number; at: readonly [number, number]; reach: number; abacus: number; springer: number; stilt?: number; /** How far out its vault starts, on the rim of its abacus; 0 where the vault still starts in its middle, as beside an octagon. */ vaultReach?: number }

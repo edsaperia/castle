@@ -640,7 +640,7 @@ class Dresser {
             const head = isTopStorey ? this.headAt(room, floor, at, floorsHigh) : undefined;
             if (grand) this.compoundPillar(maker, corner, { cell, sides, centre }, floor, grand, { isFree: ways.length === 0, isTopStorey, floorsHigh, i, before, last, next, drop, head });
             else pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh, drop, head));
-            if (head) this.heads.push({ room: room.id, floor, at, reach, abacus: base + head.abacus, springer: base + head.springer, ...(head.stilt !== undefined && { stilt: base + head.stilt }) });
+            if (head) this.heads.push({ room: room.id, floor, at, reach, abacus: base + head.abacus, springer: base + head.springer, ...(head.stilt !== undefined && { stilt: base + head.stilt }), vaultReach: this.reachAt(room, floor, at) });
             // In the middle of an octagon's side the vault is at its highest, and no web covers the end of a wall that stops there.
             const { springing, crown } = vaultHeights(floorsHigh);
             // On a free column there, a stub as thick as the column fills the space between the ribs, from its springer up: no thin neck (#303).
@@ -727,6 +727,43 @@ class Dresser {
     return [...(floorsHigh === 1 ? foot.map(([r, z]) => [r, z - drop] as const) : [[radius, 0] as const]), ...(isTopStorey ? [...capital, ...springer] : [[radius, FLOOR] as const])];
   }
 
+  private readonly reaches = new Map<string, number>();
+
+  /**
+   * How far a column's abacus reaches at a corner of a room's cells, for its vault to start at the rim (#303): as far
+   * as the column drawn there reaches (`piers`), or 0 where none is, or where the corner is beside an octagon, whose
+   * vaults meet as #82 has them, or on a light well, whose shaft is cut through its vault where that vault always was,
+   * or against a wall under a vault only a storey high.
+   */
+  private reachAt(room: Room, floor: number, at: Point): number {
+    const key = `${room.id} ${floor} ${pointKey(at)}`;
+    let reach = this.reaches.get(key);
+    if (reach === undefined) {
+      reach = 0;
+      const round = room.cells.map((id) => this.storeys.cells.get(id)!).filter(({ sides }) => sides.some(({ from }) => pointKey(from) === pointKey(at)));
+      const isPlain = round.every(({ cell, centre }) => {
+        if (cell.shape === 'octagon') return false;
+        const i = cell.outline.findIndex((p) => pointKey(p) === pointKey(at));
+        if (i < 0) return false;
+        const n = cell.outline.length;
+        // Not pushed in beside an octagon, nor at the outer end of such a side.
+        return [cell.outline[(i + n - 1) % n], cell.outline[(i + 1) % n]].every((other) => Math.abs((other[0] - at[0]) * (centre[1] - at[1]) - (other[1] - at[1]) * (centre[0] - at[0])) > 1e-6);
+      });
+      const isOnWell = floor === 0 && round.some(({ id }) => this.wells.has(id));
+      if (isPlain && !isOnWell && round.length > 0 && !this.isWideHall(round[0].id, floor) && room.kind !== 'stairTower' && room.kind !== 'straightStair') {
+        if (this.reachWalls?.floor !== floor) this.reachWalls = { floor, walls: wallsAt(this.storeys, floor) };
+        const isFree = (this.reachWalls.walls.get(pointKey(at)) ?? new Set()).size === 0;
+        // Against a wall under a storey's own vault, what stands by the wall needs the room under the vault that it had,
+        // and the vault there still starts in the column's middle.
+        const isLow = floor - room.floor + 1 === 1;
+        if (isFree || !isLow) reach = hasCompoundPillars(room) ? abacusReach(isFree ? FREE_PILLAR : WALL_PILLAR) : (isFree ? COLUMN : PIER) + CAPITAL_FLARE;
+      }
+      this.reaches.set(key, reach);
+    }
+    return reach;
+  }
+  private reachWalls?: { floor: number; walls: WallsAt };
+
   /** The heads of the columns drawn so far, for tests. */
   readonly heads: DrawnHead[] = [];
   private readonly headsAt = new Map<string, Head>();
@@ -775,7 +812,8 @@ class Dresser {
       const isOpen = openEdges(cell.outline, sides, (beyond) => this.storeys.at(floor, beyond) === room);
       const well = floor === 0 ? this.wells.get(id) : undefined;
       const into = well ? new MeshMaker() : maker;
-      vault(into, cell.outline, centre, base, room.kind === 'stairTower' || room.kind === 'straightStair' ? 1 : floorsHigh, isOpen);
+      const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
+      vault(into, cell.outline, centre, base, isStair ? 1 : floorsHigh, isOpen, isStair ? undefined : (at) => this.reachAt(room, floor, at));
       if (well) maker.addOutside(into.finish(), [well.cut]);
     } else {
       const way: Point = this.chance(`beams ${room.id}`) < 0.5 ? [Math.SQRT1_2, Math.SQRT1_2] : [-Math.SQRT1_2, Math.SQRT1_2];
