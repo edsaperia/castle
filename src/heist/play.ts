@@ -54,7 +54,7 @@ import { chooseCut, CUT_CHOICES, CUT_KINDS, CUT_NAMES, cutFromAddress, HURRIED, 
 import type { CutPhase } from './cutView';
 import type { Doing } from '../crew/acts';
 import type { CrewName } from './ask';
-import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
+import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, WHISPERS, type Freed, type Friend } from './friend';
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, outByWords, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
@@ -1597,7 +1597,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return {
           from: playing, to: springer, side: 'right', isLate: countdown.left < HURRIED, before: changes, kind: choice !== 'moment' ? choice : 'wipe', isSeen: true, tellsTheWay: true,
           progress: progressOf(plan, beat + 1, graph, (who) => (who === springer ? begins : standsAt(who)), extent, undefined, { isSeen: true, caught: { who: caught, at: from, to: door, isNew: true } }),
-          words: [caughtWords(caught), backupWords(plan.seed, nth) ?? goalOf(plan, beat + 1, names).words],
+          // That there is a plan for it, and what it is: who comes, and for whom.
+          words: [caughtWords(caught), [backupWords(plan.seed, nth), goalOf(plan, beat + 1, names).words].filter(Boolean).join(' ')],
         };
       }
       if (!changing.isOffer && !changing.isFlown && beat >= 0) gather(beat + 1, player);
@@ -1668,8 +1669,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (at) spots.set(who, { ...at, yaw: wayFrom(who, changing.beat + 1) });
       if (leaving && playing) away.add(playing);
       const [before, isBeside] = [playing, at !== undefined && Math.hypot(at.x - seen.x, at.z - seen.z) < CLOSE_BY && Math.abs(at.y - seen.y) < 0.3];
+      const beside = spots.get(who);
+      // Just let out, they are a few steps on their way already.
+      const on = at && freed?.who === who && graph && castle ? goesOnFrom(at, plan.beats[changing.beat + 1].route.path.map((id) => ({ x: graph!.x[id], z: -graph!.y[id] })), castle.level) : undefined;
+      if (on) spots.set(who, on);
       goOnAs(who, seen);
-      if (before && before !== who && isBeside) spots.set(before, stepAside(spots.get(before)!, spots.get(who)!));
+      if (before && before !== who && isBeside) spots.set(before, stepAside(spots.get(before)!, beside!));
       met.add(who);
       guiding = undefined;
     },

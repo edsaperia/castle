@@ -64,7 +64,7 @@ body.minigame-aims #minigame-now {
   max-width: calc(var(--drawn-wide) - 300px);
 }
 
-/* Flying, the way ahead is looked for in the middle: this is beside the task, between it and the cog. */
+/* Flying, the way ahead is looked for in the middle: this is beside the task, between it and the countdown beside the cog, in as many lines as it needs. */
 body.minigame-flies #minigame {
   max-width: 276px;
 }
@@ -72,7 +72,7 @@ body.minigame-flies #minigame {
 body.minigame-flies #minigame-now {
   top: calc(10px + var(--safe-top));
   left: calc(296px + var(--safe-left));
-  max-width: calc(var(--drawn-wide) - 372px - var(--safe-left) - var(--safe-right));
+  max-width: calc(var(--drawn-wide) - 486px - var(--safe-left) - var(--safe-right));
   transform: none;
 }
 

@@ -277,9 +277,9 @@ Whoever a guard catches in a scene past the guards is led off, and another of th
 
 **Where whoever comes is too late, or nobody can come, there is a second way** (`lockedUp.ts`): the guard takes them down to a cell, and one of the others springs them, as a friend is sprung (*Springing a friend*).
 
-1. The plan on the table: a guard's pawn fetches theirs to a cell, and bars come down. *They have Mouse.* *Luckily, Fox has a backup plan.* Or whatever is said of that slip of the heist (*When it goes wrong*): somebody too late to be freed is the second, so *Luckily, there is a backup to the backup.*
+1. The plan on the table: a guard's pawn fetches theirs to a cell, and bars come down. *They have Mouse.* *Luckily, Fox has a backup plan.* Or whatever is said of that slip of the heist (*When it goes wrong*): somebody too late to be freed is the second, so *Luckily, there is a backup to the backup.* After it, in the same breath, what the backup is: *Next, Bat springs Mouse from the dungeon*, and *springs me* of Fox. The beat's own line says it all the way there: *to the dungeon, to let Mouse out*.
 2. One beat more is put in the plan (`withBackup`; `isBackup`), before the one that was broken off: whoever would have come up behind him, or else the nearest to the jail, begins about 18 m from the cell. If they were there already, they come down behind the guard. The keys are on their hook again, and Fox and Dog use those, Mouse the lock, and Bat the snatch.
-3. Then the beat that was broken off goes on from the jail, without the scene they were caught in.
+3. Then the beat that was broken off goes on from the jail, without the scene they were caught in. Whoever was let out is up to 3 m on their way already (`goesOnFrom` in `friend.ts`): by the door, the camera would be behind its bars, as if they were locked up still.
 
 It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
 
@@ -361,6 +361,18 @@ The results, round by round, are on PR #110.
 - *"A room with a couch"* whose couch could not be seen from the door.
 
 What is left: *"a dark corridor"* and *"a corridor with a window"* fit too many places to tell one by, and the camera shows mostly wall on a spiral stair.
+
+**Being caught** was tried by two fresh players, with the clock running and nobody there to knock the guard out: each let a guard catch them once, just before the crown room, in Houndsmoor 1 (Fox caught, and Bat comes, who swoops) and Belfry Crag 5 (Mouse caught, and Bat comes, who has the keys by walking up to them). Each command cost 1.5 s on the clock.
+
+- **That somebody sits in a cell** both had from the bars that come down on the plan, within 5 to 8 s and without a word.
+- **That somebody comes for them** both had to guess: until Bat was at the jail, about 20 to 30 s later, the words said only *"to the dungeon"*. Both asked for that before anything else, neither knowing of the other. It is said now, on the plan and on the way.
+- **In the plan all along?** "Mostly, with a wink", said one; the other, "mostly a mishap turned into part of the plan". Both named the beat's number and the hand that calmly draws the new way.
+- **Time lost, or another scene?** Another scene: both 4 of 5. Clear 4, fun 4, hard 2, both. What kept it from 5 was the way back up for one, and a gaoler who never stirs for the other.
+- **What it cost:** by the clock, nothing. Caught with 1:34 and 1:36 left, they had 1:42 and 2:03 as they went on. The cost is the longer way that is left.
+
+What they found wrong, and is put right: the last word of *"Swoop when the light turns green"* was under the countdown; whoever was let out went on from before the door, seen through the bars; and Mouse, let out, said *"In I go. Hush, now."*
+
+What is left: the picture of being caught shows the back of whoever is caught, or a wall; the task and the stick stay on over it; the dungeon's pillars hide the keys and the door; and *"the door"* is said of an open arch with shut doors beside it.
 
 ## Springing a friend
 
