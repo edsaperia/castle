@@ -54,7 +54,7 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     const ropes: Ropes = createRopes();
     const scene = longShotScene({ ...castle, ropes }, roof, 3, 5);
     expect([scene.part, scene.who]).toEqual(['together', 'mouse']);
-    // Nothing done: the lock's help puts the pieces in and Dog winds by himself.
+    // Nothing done: the lock's help puts the pieces in and Dog winds by herself.
     let ticks = 0;
     while (scene.part === 'together' && ticks++ < 200 / TICK) scene.tick(TICK, { ...NOTHING_ASKED, wide: 2 });
     expect([scene.part, scene.who, scene.isByTouch]).toEqual(['shot', 'fox', false]);
@@ -92,5 +92,18 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     expect(scene.run!.flown?.isHit).toBe(false);
     expect(ropes.all.length).toBe(0);
     expect(scene.result).toBeDefined();
+  });
+
+  it('has the lantern in the glass for one who holds at once, before any aiming', () => {
+    const range = rangeOn(roof, 3, 5);
+    const run = startLongShot(range);
+    for (let i = 0; i < Math.round(1 / TICK); i++) run.tick(TICK, { ...NOTHING_ASKED, isHeld: true });
+    expect(run.glass).toBe(1);
+    const { camera } = run;
+    const ahead = { x: -Math.sin(camera.yaw) * Math.cos(camera.pitch), y: Math.sin(camera.pitch), z: -Math.cos(camera.yaw) * Math.cos(camera.pitch) };
+    const to = { x: range.mark.x - camera.x, y: range.mark.y - camera.y, z: range.mark.z - camera.z };
+    const angle = Math.acos((ahead.x * to.x + ahead.y * to.y + ahead.z * to.z) / Math.hypot(to.x, to.y, to.z));
+    // The glass's clear middle is atan(0.052 / 0.11) = 25° across from its middle; the lantern well inside it.
+    expect(angle).toBeLessThan(Math.atan(0.052 / 0.11) * 0.8);
   });
 });

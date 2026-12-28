@@ -83,9 +83,11 @@ body.minigame-flies:has(#heist-countdown:not([hidden])) #minigame-now {
 }
 
 /* Said over the heist's own box, once it goes on: under that, which can be four lines high. */
-/* One of the crew is named, and the words are at the top: the breath that is left is under them. */
+/* One of the crew is named, and the words are at the top, one line or two: the breath that is left is at the foot of
+   the picture, between the stick and the button, where no words are. */
 body.minigame-flies #minigame-meter {
-  top: calc(50px + var(--safe-top));
+  top: auto;
+  bottom: calc(22px + var(--safe-bottom));
 }
 #minigame-now.verdict {
   top: calc(136px + var(--safe-top));
@@ -300,6 +302,19 @@ body.minigame-by-touch #move-stick {
     border-radius: 50%;
     font-size: 12px;
     line-height: 1.1;
+  }
+
+  /* The way out of a rough one is nothing to press by mistake: under the cog, far from the thumb on the big button. */
+  body.minigame:not(.making) #minigame-actions button[data-action='leave it'] {
+    position: fixed;
+    top: calc(8px + 48px + 8px + var(--safe-top));
+    right: calc(8px + var(--safe-right));
+    width: auto;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 22px;
+    font-size: 14px;
+    white-space: nowrap;
   }
 }
 
