@@ -1,3 +1,4 @@
+import { shutByLinks } from '../src/heist/linksInPlay';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pathLength } from '../src/guards/navigation';
 import type { CrewName } from '../src/heist/ask';
@@ -179,4 +180,12 @@ it('whatever tells of a later beat by its number means the same one once the bac
   expect(places![0].overlooked!.beat).toBe(3);
   expect(beats[2].game).toBeUndefined();
   expect(beats[2].route.path).toEqual([7]);
+});
+
+it('the doors that links keep shut are the same ones in the same order once the backup is put in, with one that Dog is to ram between them', () => {
+  const beat = (more: object = {}) => ({ words: '', who: 'fox', kind: 'walk', route: { path: [], length: 0, through: [] }, ...more });
+  const before = { beats: [beat(), beat(), beat(), beat()], doors: [{ room: 'a', by: 0, for: 1 }, { room: 'b', by: 1, for: 2, lock: 'ram' }, { room: 'c', by: 2, for: 3, lock: 'key' }] } as unknown as Plan;
+  const after = withBackup(before, 1, beat() as unknown as LockedUp['beat'], { path: [7], length: 1, through: [] });
+  expect(shutByLinks(before).map(({ room }) => room)).toEqual(['a', 'c']);
+  expect(shutByLinks(after).map(({ room, by, for: need }) => [room, by, need])).toEqual([['a', 0, 2], ['c', 3, 4]]);
 });

@@ -24,6 +24,7 @@ import { DECK as PLANKS, POST } from '../drawnBridges';
 import { archOf, bridgeOf } from './gateWorks';
 import { LIFT, weightAt } from './lift';
 import { entersAt, liftPlaceOf } from './liftPlace';
+import { smoke } from './smoke';
 
 export interface DrawnPart {
   /** About the part's own middle, its axle along z where its `yaw` is 0. */
@@ -127,6 +128,7 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     return { object, show(moved) { hour.rotation.z = (-moved * Math.PI) / 6; if (stars) stars.rotation.z = hour.rotation.z; minute.rotation.z = -moved * 2 * Math.PI; } };
   },
 
+  flue: (part) => smoke(part),
   lever(part, materials) {
     const own = SPIT_PARTS.lever!(part, materials);
     // In the open it has a post of its own, from the floor to a little over it.
