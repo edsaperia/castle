@@ -1046,6 +1046,11 @@ function walkAndDraw(now: number) {
     // that began and ended with no word of how it went), which its page shows the while.
     if (isInMinigame && minigames.playing !== lastGame && heistPlay.isOn && !opening.hasPlayer) narrator.begin(beginning(minigames.playing?.told ?? minigames.playing?.intro));
     if (!isInMinigame && lastGame?.verdict && heistPlay.isOn && !opening.hasPlayer) narrator.begin(lastGame.verdict);
+    // Back from one that another of them was needed for, to whoever's scene it is: a cut, as that one was.
+    if (!isInMinigame && lastGame?.who && heistPlay.isOn && !opening.hasPlayer && heistPlay.playing && heistPlay.playing !== fox.animal.name) {
+      fox.become(animalNamed(heistPlay.playing));
+      minigames.cutAway();
+    }
     lastGame = isInMinigame ? minigames.playing : undefined;
     walkRecord.add(now / 1000, wish.right !== 0 || wish.forward !== 0, Math.hypot(walk.player.x - fromX, walk.player.z - fromZ));
     const own = walk.view();

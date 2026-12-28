@@ -6,13 +6,24 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialLibrary } from '../materials/library';
 import { CROWN_HUNG } from '../minigames/paw/measures';
 import { metres } from '../scale';
+import { BELL_HUNG } from '../castle/crownHook';
+import { lootMaterial } from '../castle/lootGlow';
 import { crown } from './crown';
+import { HANGING_BAR } from './hangingBar';
+import { thingShape } from './playThings';
 import { bar, box, Parts } from './parts';
 
 /** The chair's back: its posts to either side of the sitter, how high, and how far out from the wall. */
 export const CHAIR = { aside: metres(0.27), high: metres(1.06), out: metres(0.96) } as const;
 /** Where the arm leaves its left post, over the floor. */
 export const ARM_UP = metres(0.9);
+
+/** How far out from the wall one hangs who sleeps over the bell, his face over the wire. */
+export const BAR_OUT = metres(0.5);
+/** And so much lower than anywhere else, for his face to be in the picture. */
+export const BAR_LOWER = metres(0.28);
+/** What each hook's arm comes from: the left post of the chair, or that end of the bar. */
+export const ARMS = { hung: [-CHAIR.aside, ARM_UP, CHAIR.out], 'from a bar': [metres(-HANGING_BAR.half + 0.08), metres(HANGING_BAR.high) - BAR_LOWER, BAR_OUT] } as const;
 
 export function chairBack(library: MaterialLibrary): THREE.Group {
   const parts = new Parts(library);
@@ -55,4 +66,14 @@ export function hangingCrown(library: MaterialLibrary, gap: number): THREE.Group
   head.position.set(0, -gap - CROWN_HUNG.height - CROWN_HUNG.link, -CROWN_HUNG.behind);
   head.rotation.y = 0.3;
   return head;
+}
+
+/** The bell on its ring, as the crown is. */
+export function hangingBell(gap: number): THREE.Group {
+  const group = new THREE.Group();
+  const material = lootMaterial();
+  group.add(new THREE.Mesh(thingShape('Jewelled bell'), material));
+  group.position.set(0, -gap - BELL_HUNG.height - BELL_HUNG.link, -BELL_HUNG.behind);
+  group.rotation.y = 0.3;
+  return group;
 }

@@ -14,7 +14,7 @@ import { planFromAnswer } from '../src/heist/fromAnswer';
 import { linesAlong, type Guide } from '../src/heist/guide';
 import { EVERY_WORD, floorName, marksOf, nameRooms } from '../src/heist/places';
 import type { Plan } from '../src/heist/plan';
-import { THANKS, WHISPERS } from '../src/heist/friend';
+import { ON_A_LEVEL, THANKS, WHISPERS } from '../src/heist/friend';
 import { LOOT, SET_KINDS } from '../src/heist/loot';
 import { endingHeadline, everyOutAct, offerWords } from '../src/heist/rounds';
 import { everyGoal } from '../src/heist/scenes/goals';
@@ -54,8 +54,8 @@ describe('Fox’s recordings', () => {
     expect(pack.keys.filter((key) => pack.recording(key)!.byteLength < 1000)).toEqual([]);
   });
   it('have each of the crew’s own lines, in their own voice', () => {
-    const byDay = new Set(Object.values(BY_DAY));
-    for (const own of everyOwnLine()) if (!byDay.has(own.line)) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
+    const toCome = new Set([...Object.values(BY_DAY), ...Object.values(ON_A_LEVEL).map((line) => quoted(line)!.line)]);
+    for (const own of everyOwnLine()) if (!toCome.has(own.line)) expect(pack.has(ownKey(own)), ownKey(own)).toBe(true);
     for (const lines of [WHISPERS, THANKS]) for (const who of CREW_NAMES) {
       expect(quoted(lines[who])?.who, lines[who]).toBe(who);
       expect(recordingsFor(lines[who], pack)?.map(({ key }) => key.split(':')[0]), lines[who]).toEqual([who]);
@@ -65,6 +65,9 @@ describe('Fox’s recordings', () => {
     const own = everyOwnLine().filter(({ line }) => Object.values(BY_DAY).includes(line));
     expect(own).toHaveLength(Object.keys(BY_DAY).length);
     expect(own.map(ownKey).filter((key) => !pack.has(key))).toEqual([]);
+  });
+  it('have what is whispered to one on a level with whoever is locked up [to be recorded]', () => {
+    expect(Object.values(ON_A_LEVEL).map((line) => ownKey(quoted(line)!)).filter((key) => !pack.has(key))).toEqual([]);
   });
   it('are three files, each small enough for a phone’s first visit, with nothing in two of them', () => {
     for (const { byteLength } of files) expect(byteLength / 1e6).toBeLessThan(6);

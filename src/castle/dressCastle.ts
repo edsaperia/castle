@@ -48,7 +48,7 @@ import { isLanding, withOpenWells } from './wells';
 import { isBuilt, isIndoors, isRoom, pointKey, Storeys, type PlanCell, type Side, type Standing } from './storeys';
 import { landingOf, stepBefore } from './stairs';
 import { spiralSteps } from '../architecture/stairs';
-import { ASLEEP } from './sleepers';
+import { ASLEEP, inTheDark } from './sleepers';
 import { hasPier, wallsAt, type WallsAt } from './wallEnds';
 import { buildUnderside } from './undersides';
 import { isWideHall, shapeOfHall } from './vaultBays';
@@ -293,7 +293,7 @@ class Dresser {
     const props = propsOf(this.made).map(({ name, props: own }) => ({ name, ...litProps(own) }));
     shadeOutside([...outside, ...props.map(({ open }) => open), ...FEATURES.map((one) => one.meshes?.(madeBy(this.made, one)) ?? [])], storeys);
     const within = [rooms, ...props.map(({ lit }) => lit)];
-    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made), new Map(this.made.sleepers.asleep.map(({ room }) => [room, ASLEEP.dark])));
+    bakeLight(new Map(within.flatMap((all) => [...all.keys()]).map((id) => [id, within.flatMap((all) => all.get(id) ?? [])])), (room) => roomNumbers.get(room)!, this.daylight(), this.waysBetweenRooms(), lightsOf(this.made), new Map(inTheDark(this.made.sleepers.asleep).map(({ room }) => [room, ASLEEP.dark])));
     const { windows, peeps, niches, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace } = this.castle;
     return {
       ...this.made, windows, peeps, niches, roofs, workRooms, wideCeilings, standing, onWalls, climbTo, ledges, ropeway, drawnBridges, clockFace,

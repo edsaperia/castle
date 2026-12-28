@@ -104,9 +104,9 @@ it('has him stir as the crown comes off, off the clock, and never wake', () => {
   const run = startPaw(3, 5, CROWN_LINGERS);
   while (!run.isFree) run.tick(TICK, who(run));
   const { took } = run;
-  expect(saysNow(run, true)).toMatch(/^He stirs/);
+  expect(saysNow(run, 'crown')).toMatch(/^He stirs/);
   for (let t = 0; t < STIRS + 0.1; t += TICK) run.tick(TICK, NOTHING_ASKED);
-  expect([saysNow(run, true), run.result]).toEqual(['The crown.', undefined]);
+  expect([saysNow(run, 'crown'), run.result]).toEqual(['The crown.', undefined]);
   for (let t = 0; t < CROWN_LINGERS - STIRS; t += TICK) run.tick(TICK, NOTHING_ASKED);
   expect(run.result).toBeDefined();
   expect(run.took).toBe(took);

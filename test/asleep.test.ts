@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
 import { buildStone, planFor, type Stone } from '../src/castle/createCastle';
-import { ASLEEP } from '../src/castle/sleepers';
+import { ASLEEP, inTheDark } from '../src/castle/sleepers';
 import { airSeenFrom, curtainsInTheSun, lineOfSun, SUN_LINE, sunBetween } from '../src/castle/sleepersInTheSun';
 import { createSnuffed } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
@@ -148,14 +148,14 @@ describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
 
   it('has as many asleep as it should, each in a bedchamber of their own, under its ceiling and clear of its walls and what is tall', () => {
     const { sleepers, furnishings, storeys } = day.dressed;
-    expect(sleepers.asleep.length).toBeGreaterThanOrEqual(ASLEEP.least);
-    expect(sleepers.asleep.length).toBeLessThanOrEqual(ASLEEP.most);
-    expect(new Set(sleepers.asleep.map(({ room }) => room)).size).toBe(sleepers.asleep.length);
+    expect(inTheDark(sleepers.asleep).length).toBeGreaterThanOrEqual(ASLEEP.least);
+    expect(inTheDark(sleepers.asleep).length).toBeLessThanOrEqual(ASLEEP.most);
+    expect(new Set(inTheDark(sleepers.asleep).map(({ room }) => room)).size).toBe(inTheDark(sleepers.asleep).length);
     // And one of them where a heist is sent for what lies there.
     const bedside = day.dressed.plan.critical!.stops.flatMap((one) => (one.given && 'purpose' in one.asked && one.asked.purpose === 'best bedchamber' ? [one] : []))[0];
-    expect(sleepers.asleep.map(({ room }) => room)).toContain(bedside.room);
+    expect(inTheDark(sleepers.asleep).map(({ room }) => room)).toContain(bedside.room);
     expect(bedside.asked).toMatchObject({ round: 2, thing: expect.any(String) });
-    for (const { room, at: [x, y] } of sleepers.asleep) {
+    for (const { room, at: [x, y] } of inTheDark(sleepers.asleep)) {
       const own = furnishings.pieces.filter((piece) => piece.room === room);
       expect(own.some(({ model }) => ['Four-poster bed', 'Canopy bed', 'Single bed'].includes(furnishings.models[model].kind)), room).toBe(true);
       expect(storeys.plan.rooms.find(({ id }) => id === room)!.cells).toContain(storeys.cellAt(x, y));
@@ -164,7 +164,7 @@ describe.each([2, 5, 8])('Belfry Crag %i by day', (seed) => {
   });
   it('has curtains drawn over every window of theirs, and of no other room', () => {
     const { sleepers, windows } = day.dressed;
-    const rooms = new Set(sleepers.asleep.map(({ room }) => room));
+    const rooms = new Set(inTheDark(sleepers.asleep).map(({ room }) => room));
     for (const window of windows) expect(window.isCurtained ?? false, `${window.room} ${window.cell} ${window.side}`).toBe(rooms.has(window.room));
     expect(sleepers.pieces).toHaveLength(windows.filter(({ isCurtained }) => isCurtained).length);
     for (const { model, block } of sleepers.pieces) expect([sleepers.models[model].kind, block]).toEqual(['Drawn curtains', null]);
@@ -279,7 +279,7 @@ describe('without a heist, a castle asleep by day', () => {
   it('is dark where they sleep, and as light as ever everywhere else', () => {
     /** How much of the sky's light a room's stone has, at the mean of its corners. */
     const mean = ({ dressed }: Stone, room: string) => { const [sum, count] = dressed.rooms.get(room)!.reduce(([sum, count], { light }) => { for (let i = 3; i < light.length; i += 4) { sum += light[i]; count++; } return [sum, count]; }, [0, 0]); return sum / count; };
-    const asleep = new Set(day.dressed.sleepers.asleep.map(({ room }) => room));
+    const asleep = new Set(inTheDark(day.dressed.sleepers.asleep).map(({ room }) => room));
     for (const room of asleep) expect(mean(day, room), room).toBeLessThan(mean(awake, room) * 0.35);
     const others = [...day.dressed.rooms.keys()].filter((room) => !asleep.has(room));
     const [now, before] = [day, awake].map((one) => others.reduce((sum, room) => sum + mean(one, room), 0));
