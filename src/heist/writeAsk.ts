@@ -229,13 +229,16 @@ function crossingsIn(stops: readonly HeistStop[], ways: readonly CriticalWay[], 
   const lineWalls = (stop: HeistStop) => {
     const { purpose, thing } = stop;
     const other = stops.find((one) => one !== stop && one.purpose === LINED);
-    if (other && !(ONLY_ON[purpose]?.includes(other.where.height) ?? true)) return;
     if (other) {
-      Object.assign(other, { purpose });
+      // This one's, or if that can't be at its height, another that nobody has.
+      const canBe = (one: StopPurpose) => ONLY_ON[one]?.includes(other.where.height) ?? true;
+      const instead = canBe(purpose) ? purpose : ROUNDS.flatMap(({ rooms }) => rooms).find((one) => canBe(one) && one !== LINED && THINGS[one] && stops.every((stop) => stop.purpose !== one));
+      if (!instead) return;
+      const had = other.thing;
+      Object.assign(other, { purpose: instead });
       delete other.thing;
-      if (thing) other.thing = thing;
-      // What it had to take is in the crossing now: in a round of its own there is still something.
-      else if (THINGS[purpose] && !stops.some((one) => one !== other && one.round === other.round && one.thing)) other.thing = THINGS[purpose];
+      // What it had to take is in the crossing now: it has what its new room has, if either had something.
+      if ((had || thing) && THINGS[instead]) other.thing = THINGS[instead];
     }
     Object.assign(stop, { purpose: LINED, thing: THINGS[LINED] });
   };
