@@ -96,7 +96,8 @@ import { createSky, timeOfDayAt } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
-import { campaignHeist, offerMap, PANEL_CLOSED } from './campaign/onCastlePage';
+import { asksFirst, PANEL_CLOSED } from './campaign/leaveAsk';
+import { campaignHeist, offerMap } from './campaign/onCastlePage';
 
 /** Every error from here on, for a report. */
 const errors = hearErrors();
@@ -677,7 +678,7 @@ onPress(element('#start-again'), () => {
   guardsPlay.reset();
   heistPlay.reset();
 });
-onPress(element('#new-castle'), () => {
+asksFirst(panel, element('#new-castle'), underWay, () => {
   // What the form chose is kept.
   if (wanted === asked.recipe) wanted = wishAfter(asked);
   void build(anySeed());
