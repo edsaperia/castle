@@ -80,6 +80,21 @@ describe('out of the corner behind a door that stands open', () => {
     // Crouched, it goes where it is sent: whoever creeps behind a door to hide stays there.
     expect(walkFor(withPieces(createMeshLevel(stone), byHand([], [leaf])), 4, { ...walk, crouch: true }, start).player.z).toBeGreaterThan(0.1);
   });
+
+  // In Mousehold 39 a walk to the doorway across the room went by the end of a leaf, 40 cm clear of it, and stood there for good.
+  it('lets go by whoever passes its end clear of it, at any slant, as if it were not there', () => {
+    const [bare, known] = [createMeshLevel(stone), withPieces(createMeshLevel(stone), byHand([], [leaf]))];
+    const end = [hinge[0] + run[0] * leaf.length, hinge[1] + run[1] * leaf.length] as const;
+    for (const clear of [0.16, 0.2, 0.24]) for (const slant of [-15, 0, 15, 30]) {
+      // Over the leaf's own line, so far beyond its end, from the doorway's side to the other: along the back wall and away from it.
+      const turn = (slant * Math.PI) / 180;
+      const way = [wall[0] * Math.cos(turn) + run[0] * Math.sin(turn), wall[1] * Math.cos(turn) + run[1] * Math.sin(turn)] as const;
+      const over = [end[0] + run[0] * clear, end[1] + run[1] * clear] as const;
+      const from = { ...placePlayer(over[0] - way[0] * 0.5, 0, over[1] - way[1] * 0.5, Math.atan2(-way[0], -way[1])), standing: true };
+      const [a, b] = [bare, known].map((level) => walkFor(level, 1.2, walk, from).player);
+      expect(Math.hypot(a.x - b.x, a.z - b.z), `${clear} clear, ${slant} degrees`).toBeLessThan(0.05);
+    }
+  });
 });
 
 describe('the pieces of a castle, as the movement knows them', () => {
