@@ -11,6 +11,8 @@ import type { DressedCastle } from './dressCastle';
 import { FLOOR, HALF_WALL, wayThrough } from './measures';
 import { ownLeavesAt, type ShutDoorway } from './ownLeaves';
 import type { ShutWay } from './shutWays';
+import { metres } from '../scale';
+import type { HeardAt } from '../sounds/ears';
 import type { Storeys } from './storeys';
 
 /** Where the thing worth most stands: in the cell that is furthest from the door. In plan, and the height of the floor. */
@@ -117,6 +119,26 @@ export function openStrongroom(castle: { readonly dressed: DressedCastle }, shut
     },
   };
 }
+/**
+ * What is heard of its door as it goes (docs/MACHINES.md has a gate's): the bolts drawn, and its hinges on the way; and as
+ * it shuts, iron on stone. They are sounds that a gate's chain, bridge and grille have already, played low. Called each picture.
+ */
+export function strongroomEars(own: Strongroom): () => HeardAt[] {
+  const { at: [x, y, z] } = own.place.door;
+  const from = { at: { x, y: z + 0.6, z: -y }, room: own.place.before, near: metres(4), far: metres(45) };
+  let was = own.share;
+  return () => {
+    const [before, now] = [was, own.share];
+    was = now;
+    // Put open or shut in one go, for a heist begun again, it is not heard.
+    if (now === before || Math.abs(now - before) > 0.5) return [];
+    if (before === 0) return [{ name: 'armour lands', loud: 0.7, pitch: 0.45, ...from }, { name: 'rope creaks', loud: 1.2, pitch: 0.4, after: 0.2, ...from }];
+    if (now === 0) return [{ name: 'sack lands', loud: 1.5, pitch: 0.5, ...from }, { name: 'armour lands', loud: 0.8, pitch: 0.4, after: 0.02, ...from }];
+    if (before === 1) return [{ name: 'rope creaks', loud: 1.2, pitch: 0.45, ...from }];
+    return [];
+  };
+}
+
 let current: { readonly dressed: object; readonly own: Strongroom | undefined } | undefined;
 /** That of the castle that the page has, for its drawing to find. */
 export const setStrongroomInPlay = (dressed: object, own: Strongroom | undefined): void => { current = { dressed, own }; };

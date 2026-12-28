@@ -2,7 +2,7 @@ import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
-import { setStrongroomInPlay } from './castle/strongroom';
+import { setStrongroomInPlay, strongroomEars } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -589,6 +589,7 @@ async function build(seed: number) {
     guardsPlay.open(castle, sky);
     setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
     setStrongroomInPlay(castle.dressed, castle.strongroom);
+    vaultEars = castle.strongroom && strongroomEars(castle.strongroom);
     shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
@@ -812,6 +813,7 @@ function frame(now: number) {
   }
 }
 /** Listens to the castle's machines, if it has any. */
+let vaultEars: ReturnType<typeof strongroomEars> | undefined;
 let machineEars: ReturnType<typeof createMachineEars> | undefined;
 /** A grunt or a gasp of whoever is played, now and then. */
 const smallSounds = createSmallSounds();
@@ -831,6 +833,7 @@ function hear({ x, y, z, vx, vy, vz, standing, crouching = false }: Player, seco
     steps: motion!.steps, speed: Math.hypot(vx, vz), vy, standing, crouching, doing, taken: heistPlay.taken.length, isInMinigame, hasGuards: guards.length > 0 || isNearGaoler || isNearSleeper, hasMachines: machineEars !== undefined, guardsOf: castle && houseOf(castle.plan.seed), hasClatter: clatter.clatter !== undefined || isInMinigame,
   });
   if (machineEars) sounds.hear(machineEars());
+  if (vaultEars) sounds.hear(vaultEars());
   if (guardEars) sounds.hear(guardEars(seconds, guards, { x, y, z }));
   if (gaolerEars && isNearGaoler) sounds.hear(gaolerEars(seconds, [gaoler], { x, y, z }));
   if (sleeperEars && isNearSleeper) sounds.hear(sleeperEars(seconds, sleepers, { x, y, z }));

@@ -12,6 +12,7 @@ import type { HeistPlay } from '../heist/play';
 import { won } from '../heist/rounds';
 import { behind, lateness, type Clock } from '../heist/clock';
 import { time } from '../heist/hud';
+import { VAULT_LINES } from '../heist/vaultWords';
 import { insteadWords } from '../heist/scenes/wentWrong';
 import { called, type NamedRoom } from '../heist/places';
 import { stopsOf, totalTarget, type Beat, type Plan } from '../heist/plan';
@@ -85,8 +86,10 @@ export function whoDoesWhat(plan: Plan): Line[] {
     const why = stops.length ? `For ${stops.join(', then ')}.` : forAnother(all);
     return { who, words: `${wayIn(who, by)}.${why ? ` ${why}` : ''}` };
   });
+  // The last scene of a castle with a vault, and what it waits for.
+  const vault = plan.doors?.find(({ opener }) => opener)?.opener;
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
-  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
+  return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), ...(vault ? [{ words: VAULT_LINES[vault].table }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];
 }
 
 /**

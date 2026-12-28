@@ -335,7 +335,7 @@ export function createPlanView(canvas: HTMLCanvasElement, own?: { readonly slant
     const { offer } = progress!;
     if (!offer) return;
     const ink = INKS[offer.who];
-    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], ['Go deeper', partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
+    const both = [['Leave', offer.out, ease(on * 2) * leftOf('out', chosen)], [offer.title, partOf(offer.deeper, DEEPER), ease(on * 2 - 1) * leftOf('deeper', chosen)]] as const;
     const size = Math.max(19, at(middle)!.unit * 2);
     pen.font = `italic 600 ${size}px Georgia, serif`;
     if (!labels || labels.wide !== wide || labels.high !== high) labels = { wide, high, all: whereLabels(at, both.map(([words, line]) => ({ wide: pen.measureText(words).width, high: size, end: at(line.at(-1)!)!.at })), pawns) };

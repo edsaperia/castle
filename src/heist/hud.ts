@@ -14,7 +14,7 @@ import './heist.css';
 export interface Told { words: string; mood: Mood; ticked?: string; arrived?: string; /** Floors from here to the beat's place, up or down. */ floors?: number; /** The offer between rounds, where it is answered by walking, in place of an ordinary line. */ offer?: OfferView; /** The plan is blown: the line and nothing under it, for no beat is being played. */ isRun?: boolean }
 
 /** The offer, as shown: what is held and what is next, plain at a glance, the time in hand, and the way to each. */
-export interface OfferView { held: string; next: string; time: string; way: readonly string[] }
+export interface OfferView { /** What going on is called. */ title: string; held: string; next: string; time: string; way: readonly string[] }
 
 /** The countdown as shown: seconds left, and the last addition with how long ago it was made. */
 export interface CountdownView { left: number; added?: { seconds: number; ago: number }; lost?: { seconds: number; ago: number }; /** The heist's first addition: said in words. */ isFirst?: boolean }
@@ -105,9 +105,9 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
       }
       if (clock.state === 'running' && told?.offer) {
         // Answered by walking: the choice was told on the plan, so here is only the way to each, no larger than any other line.
-        const { way, time: inHand } = told.offer;
-        return fill(`offer ${way.join('|')} ${inHand}`, () => [
-          line('Leave now, or go deeper?', 'heist-line'),
+        const { way, title, time: inHand } = told.offer;
+        return fill(`offer ${title} ${way.join('|')} ${inHand}`, () => [
+          line(`Leave now, or ${title[0].toLowerCase()}${title.slice(1)}?`, 'heist-line'),
           ...way.map((words) => line(words, 'heist-offer-way')),
           line(inHand, 'heist-clock'),
         ]);

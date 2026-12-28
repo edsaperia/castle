@@ -12,7 +12,7 @@ import type { LinkKind } from './linksInPlay';
 import type { HeistNow } from './play';
 import { HEIST } from './measures';
 import type { Beat, LinkDoor, Plan } from './plan';
-import { VAULT_LINES } from './vaultWords';
+import { VAULT_LINES, type VaultLines } from './vaultWords';
 
 /** By this name an address asks for a heist that begins at its last scene, all the way of it: `?heist&try=vault`. */
 export const VAULT_TRY = 'vault';
@@ -21,9 +21,10 @@ export const VAULT_TRY = 'vault';
 export function vaultDoor(dressed: DressedCastle, beats: readonly Beat[]): LinkDoor[] {
   const place = strongroomIn(dressed);
   const goesIn = place ? beats.findIndex(({ where, kind }) => kind !== 'out' && where.room === place.room) : -1;
-  if (!place || goesIn < 0) return [];
+  const opener = dressed.storeys.plan.recipe.strongroom;
+  if (!place || goesIn < 0 || opener === 'none') return [];
   const { at: [x, y, z], out: [ox, oy], half, high, thick, room, other } = place.door;
-  return [{ at: [x, y, z], out: [ox, oy], half, high, thick, room, other, by: goesIn, for: goesIn, lock: 'strongroom' }];
+  return [{ at: [x, y, z], out: [ox, oy], half, high, thick, room, other, by: goesIn, for: goesIn, lock: 'strongroom', opener }];
 }
 export const isVault = ({ lock }: Pick<LinkDoor, 'lock'>): boolean => lock === 'strongroom';
 export const vaultOf = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor | undefined => plan?.doors?.find(isVault);
@@ -43,6 +44,8 @@ function toGo({ plan, graph, seen }: Pick<HeistNow, 'plan' | 'graph' | 'seen'>, 
   const away = path.map((id) => Math.hypot(graph.x[id] - seen.x, graph.y[id] + seen.z) + (Math.abs((graph.floor[id] - 1) * 2 - seen.y) > 1.2 ? 100 : 0));
   return pathLength(graph, path.slice(away.indexOf(Math.min(...away))));
 }
+
+const linesOf = ({ plan }: Pick<HeistNow, 'plan'>): VaultLines => VAULT_LINES[vaultOf(plan)?.opener ?? 'clock'];
 
 /** The strongroom's door, as a link of the plan's: what opens it, and what is said there. */
 export const VAULT: LinkKind = {
@@ -79,11 +82,12 @@ export const VAULT: LinkKind = {
     hastenOn(clock, STRIKES.again);
   },
   first(heist) {
-    return now && now.heist === heist && heist.clock.beat === now.beat && now.seconds < TOLD && !heist.leaving ? VAULT_LINES.told : undefined;
+    return now && now.heist === heist && heist.clock.beat === now.beat && now.seconds < TOLD && !heist.leaving ? linesOf(heist).told : undefined;
   },
   near(heist, _links, _player, room) {
     const [door, strong] = [vaultOf(heist.plan), heist.castle?.strongroom];
     if (!door || !strong || heist.clock.state !== 'running' || heist.leaving || heist.clock.beat !== door.for || room !== door.room || strong.isEntered) return undefined;
-    return strong.share > 0 ? VAULT_LINES.open : now?.isMissed ? VAULT_LINES.missed : VAULT_LINES.waits;
+    const lines = linesOf(heist);
+    return strong.share > 0 ? lines.open : now?.isMissed ? lines.missed : lines.waits;
   },
 };
