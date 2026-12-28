@@ -281,6 +281,25 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     }
   });
 
+  it('say of a way out by a shield that it is behind them, while it is', () => {
+    let told = 0;
+    for (const { route } of plan.beats) for (const [i, segment] of segmentsOf(graph, route).entries()) {
+      const next = segmentsOf(graph, route)[i + 1];
+      const id = route.path.find((one) => graph.room[one] === segment.room && graph.floor[one] === segment.floor);
+      if (!segment.door || !next || segment.floor !== segment.out || segment.by || segment.within || id === undefined) continue;
+      const at = { x: graph.x[id], y: graph.y[id] };
+      const here = { room: segment.room, floor: segment.floor };
+      if (bendTo(guide, here, at, segment.door)) continue;
+      const to = yawAlong(segment.door.x - at.x, segment.door.y - at.y);
+      const facing = (yaw: number) => wayOut(guide, here, { ...at, facing: yaw }, next.room, segment.door).words;
+      if (!/ shield/.test(facing(to))) continue;
+      told++;
+      expect(facing(to), segment.room).not.toContain('behind us');
+      expect(facing(to + Math.PI), segment.room).toMatch(/ shield, behind us/);
+    }
+    expect(told).toBeGreaterThan(0);
+  });
+
   it('stay as they are while one walks straight on, and are told anew once one has stopped', () => {
     const { route } = plan.beats.find(({ route: own }) => segmentsOf(graph, own).some(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room)))!;
     const segment = segmentsOf(graph, route).find(({ floor, out, door, room }) => floor === out && door && !/tair/.test(room))!;

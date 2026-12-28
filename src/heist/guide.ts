@@ -135,6 +135,8 @@ const STRAIGHT = 0.5;
 /** The picture reaches so far to each side of the way one faces, on a phone held sideways. */
 const IN_PICTURE = 0.9;
 const BEHIND = 2.5;
+/** And one by a shield from here on, for that has no side said: 115 degrees. */
+const SIGN_BEHIND = 2;
 
 /** The rooms of a way, each with the floors it is entered and left on, and the door it is left by. */
 export function segmentsOf(graph: NavGraph, { path }: PlanRoute): Segment[] {
@@ -439,7 +441,7 @@ export function wayOut(guide: Guide, here: { room: string; floor: number }, from
   const corner = bend ? ', round the corner' : '';
   const sign = marks.find((mark) => mark.isSign && mark.to === next && mark.floor === here.floor && Math.hypot(mark.x - exit.x, mark.y - exit.y) < SAME);
   // One behind them is looked for in vain: a player had 13 s of it, before two dead ends (#414).
-  const isBehind = sideOf(bearing(from, from.facing, bend?.first ?? exit)) === 'behind';
+  const isBehind = Math.abs(bearing(from, from.facing, bend?.first ?? exit)) > SIGN_BEHIND;
   if (sign) return tell('', ` by ${sign.words}${isBehind ? ', behind us' : ''}${corner}`, true);
   // Round a corner, the side one sets off to.
   const aims = new Map([exit, ...alike].map((one) => [one, one === exit ? bend?.first ?? exit : bendTo(guide, here, from, one)?.first ?? one] as const));
