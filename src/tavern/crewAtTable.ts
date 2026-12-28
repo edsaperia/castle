@@ -3,18 +3,19 @@
 import type { Animal } from '../crew/animal';
 import type { Limb, Moment, Pose } from '../crew/motion';
 import { createRng, type Rng } from '../rng';
+import { SAT_ON } from './chair';
 import { CANDLE, PLAN, SEATS, TABLE, type Place } from './places';
 
 export type Sitter = 'fox' | 'mouse' | 'bat' | 'dachshund';
 export const SITTERS: readonly Sitter[] = ['fox', 'mouse', 'bat', 'dachshund'];
 
 export interface Seat {
-  /** Where its hips are, or for the bat its feet, in metres. */
+  /** Where its hips are, in metres. */
   readonly at: Place;
   /** The way it faces, as a yaw: 0 is away from the viewer, and it grows to the left. */
   readonly facing: number;
-  /** Whether it hangs from the beam and does not sit. */
-  readonly hangs: boolean;
+  /** The clip it sits by, where it has one of its own. The bat's goes with a chair (`chair.ts`). */
+  readonly clip?: string;
   /** Where its left and right paws rest, if on anything. */
   readonly paws: readonly [Place | undefined, Place | undefined];
 }
@@ -23,14 +24,17 @@ const towards = ([x, z]: readonly number[], [toX, toZ]: readonly number[]) => Ma
 const top = TABLE.top + 0.03;
 /** The height of an animal's hips over its seat. */
 const SAT = 0.07;
+/** Where the bat's hips are: beyond the table, between the mouse and the dachshund. */
+const ASTRIDE = [0.41, -1.07] as const;
 
 export const SEAT_OF: Readonly<Record<Sitter, Seat>> = {
   // Leaning in from its chair, one paw on the plan to point the way, one on the table's edge, its brush curled round the chair to where it is seen.
-  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), hangs: false, paws: [[-0.6, top, -0.24], [-0.41, top, 0.08]] },
+  fox: { at: [SEATS.fox.at[0], SEATS.fox.high + SAT, SEATS.fox.at[1]], facing: towards(SEATS.fox.at, [0.1, 0.95]), paws: [[-0.6, top, -0.24], [-0.41, top, 0.08]] },
   // Up on a cask, both paws on the table's edge to see over.
-  mouse: { at: [SEATS.mouse.at[0], SEATS.mouse.high + SAT + 0.02, SEATS.mouse.at[1]], facing: towards(SEATS.mouse.at, [0.05, 0.5]), hangs: false, paws: [[-0.14, top, -0.66], [-0.48, top, -0.58]] },
-  bat: { at: [SEATS.bat.at[0], SEATS.bat.high, SEATS.bat.at[1]], facing: towards(SEATS.bat.at, [0.1, 0.9]), hangs: true, paws: [undefined, undefined] },
-  dachshund: { at: [SEATS.dachshund.at[0], SEATS.dachshund.high + SAT, SEATS.dachshund.at[1]], facing: towards(SEATS.dachshund.at, [-0.1, 0.5]), hangs: false, paws: [[0.6, top, 0.12], [0.63, top, -0.22]] },
+  mouse: { at: [SEATS.mouse.at[0], SEATS.mouse.high + SAT + 0.02, SEATS.mouse.at[1]], facing: towards(SEATS.mouse.at, [0.05, 0.5]), paws: [[-0.14, top, -0.66], [-0.48, top, -0.58]] },
+  // Astride a chair turned round, his arms on its back and that against the table's edge. He is not in places.json, for the pictures of the rooms have nothing of his.
+  bat: { at: [ASTRIDE[0], SAT_ON.up, ASTRIDE[1]], facing: towards(ASTRIDE, [0.08, 0.3]), clip: 'astride', paws: [undefined, undefined] },
+  dachshund: { at: [SEATS.dachshund.at[0], SEATS.dachshund.high + SAT, SEATS.dachshund.at[1]], facing: towards(SEATS.dachshund.at, [-0.1, 0.5]), paws: [[0.6, top, 0.12], [0.63, top, -0.22]] },
 };
 
 /** What there is to look at besides each other. */
@@ -112,10 +116,10 @@ const twitch = (time: number, from: number) => ({ back: 0.35 * nowAndThen(time, 
 export function sitting(who: Sitter, animal: Animal, time: number, mood: Mood = 'planning'): Pose {
   const pose = atWork(who, animal, time);
   if (mood === 'planning') return pose;
-  if (mood === 'glad') return who === 'bat' ? pose : { ...pose, bob: pose.bob + 0.018 * nowAndThen(time, 2.6, 0.9, SITTERS.indexOf(who) * 0.7) };
+  if (mood === 'glad') return { ...pose, bob: pose.bob + 0.018 * nowAndThen(time, 2.6, 0.9, SITTERS.indexOf(who) * 0.7) };
   // Sunk in on themselves, ears down; but the paws stay on the table, so not by much.
   const drooped = pose.ears.map(({ turn }) => ({ back: 0.75, turn })) as unknown as Pose['ears'];
-  return { ...pose, ears: drooped, ...(who === 'bat' ? {} : { bob: -0.015, lean: pose.lean + 0.05 }) };
+  return { ...pose, ears: drooped, bob: -0.015, lean: pose.lean + 0.05 };
 }
 
 function atWork(who: Sitter, animal: Animal, time: number): Pose {
@@ -129,7 +133,8 @@ function atWork(who: Sitter, animal: Animal, time: number): Pose {
     case 'fox': return { ...own, ...kept, lean: (animal.model ? 0.29 : 0.27) + 0.02 * wave(time, 11), roll: -0.05, twist: animal.model ? 0.85 : 0.5, legs: [limb(1.3, 0.2, 1.1), limb(1.5, 0.05, 1.3)], tail: { sway: 1.4 + 0.1 * wave(time, 5.3), lift: 1, curl: 0.52 + 0.1 * wave(time, 3.1) }, cloak: 0.05 };
     // It leans over the table, and bobs up now and then to see better.
     case 'mouse': return { ...own, ...kept, lean: 0.4 + 0.05 * wave(time, 6.1) - 0.12 * nowAndThen(time, 9, 1.4), bob: 0.02 * nowAndThen(time, 9, 1.4), legs: [limb(1.2, 0.2, 1.9), limb(1.2, 0.2, 1.9)], tail: { sway: 0.5 + 0.2 * wave(time, 3.9), lift: -0.55, curl: 0.16 + 0.06 * wave(time, 2.7) } };
-    case 'bat': return { ...own, bob: 0, grip: { wall: 0, ceiling: 1, rope: 0 }, roll: 0.03 * wave(time, 4.7), arms: [limb(0.3, 0.02, 0.6), limb(0.3, 0.02, 0.6)], legs: [limb(0, 0.02, 0), limb(0, 0.02, 0)], cloak: 0.05 };
+    // This is the plain one's; the other sits by his clip.
+    case 'bat': return { ...own, ...kept, bob: 0, lean: 0.3, arms: [limb(0.9, 0.1, 1.1), limb(0.9, 0.1, 1.1)], legs: [limb(1.3, 0.5, 1.4), limb(1.3, 0.5, 1.4)], cloak: 0.05 };
     // Its head is heavy: it sinks, and comes up with a start.
     case 'dachshund': return { ...own, ...kept, lean: 0.17 + 0.02 * wave(time, 9.7), legs: [limb(1.4, 0.25, 1.3), limb(1.4, 0.25, 1.3)] };
   }
@@ -144,7 +149,8 @@ export function nodding(time: number): number {
 }
 
 /** What its face shows, for one that can show anything: a little sly over a plan, pricked up when it is spoken to, and a blink. */
-export function faceOf(who: Sitter, time: number, how: Mood | 'addressed'): Readonly<Record<string, number>> {
+export function faceOf(who: Sitter, time: number, how: Mood | 'addressed', yawns = 0): Readonly<Record<string, number>> {
+  if (yawns > 0 && how !== 'addressed') return { speak: 1.25 * yawns, blink: yawns };
   const from = SITTERS.indexOf(who) * 1.7;
   const blink = Math.max(nowAndThen(time, 4.3, 0.19, from), nowAndThen(time, 11.9, 0.19, from));
   const keen = nowAndThen(time, 17, 5, from);
