@@ -6,14 +6,16 @@ import type { Vec } from '../../clatter/clatter';
 import { setWheelLeft } from '../../guards/live';
 import { machinesInPlay } from '../../machines/live';
 import type { MachineRun } from '../../machines/run';
-import { byWheel, GETS_IN, TREADWHEEL_FLOOR } from '../../machines/wheels';
+import { byWheel, GETS_IN, TREADWHEEL_FLOOR, TREADWHEEL_LIP } from '../../machines/wheels';
 import { metres } from '../../scale';
+import type { Round } from '../frame';
+import type { HeardAt } from '../../sounds/ears';
 import type { Minigame, Playing, Seen, Spot } from '../minigame';
 import { standFor, type Standing } from '../standing';
-import { PAR, startWheelWalk } from './wheel';
+import { PAR, RUNS, startWheelWalk } from './wheel';
 import { INTRO, saysNow, TASK, VERDICTS } from './words';
 
-export interface LaidWheel { readonly machine: string; readonly wheel: string; readonly room: string; readonly gate: Vec }
+export interface LaidWheel { readonly machine: string; readonly wheel: string; readonly room: string; readonly gate: Vec; readonly round?: Round }
 
 /** The castle's treadwheel, if it has one in that room, or in any. */
 export function wheelIn({ machines }: Pick<DressedCastle, 'machines'>, room?: string): LaidWheel | undefined {
@@ -43,11 +45,17 @@ const EYES = {
 /** The picture cuts to her with the gate beyond, and then to the drum with the bridge coming down, once that has come so far. */
 const CUTS_AT = { behind: 0.03, drum: 0.45 } as const;
 
-export function wheeling(run: MachineRun, laid: LaidWheel): Playing {
+/** Off her feet, she is carried up the side behind her, and slides down again: so far round, in radians, and how long each time. */
+const TUMBLES = { round: 1.25, seconds: 0.75 } as const;
+/** The picture shakes for so long, as it lands with a bang. */
+const SHAKES = { seconds: 0.6, by: metres(0.1) } as const;
+
+export function wheeling(run: MachineRun, laid: LaidWheel, round: Round = 1): Playing {
   const wheel = run.part(laid.wheel);
   const { by, faces, inside } = byWheel(wheel);
   const side = by(GETS_IN, 0);
-  const walk = startWheelWalk(run, laid.wheel);
+  const walk = startWheelWalk(run, laid.wheel, round);
+  let isHeardLanding = false;
   const inYaw = Math.atan2(side.x - inside.x, side.z - inside.z);
   const pace = metres(TREADWHEEL_FLOOR) * Math.abs(wheel.rate);
   const look = ({ from, to }: (typeof EYES)[keyof typeof EYES]): Seen => {
@@ -57,45 +65,68 @@ export function wheeling(run: MachineRun, laid: LaidWheel): Playing {
   };
   const [aside, behind, drum] = [look(EYES.side), look(EYES.behind), look(EYES.drum)];
   const spot = (): Spot => {
-    const { phase, through } = walk;
+    const { phase, through, awayFor } = walk;
+    if (awayFor !== undefined) {
+      const up = Math.sin(Math.PI * ((awayFor / TUMBLES.seconds) % 1)) * TUMBLES.round * (phase === 'there' ? Math.max(0, 1 - through * 2) : 1);
+      const [back, high] = [Math.sin(up) * TREADWHEEL_FLOOR, (1 - Math.cos(up)) * TREADWHEEL_FLOOR];
+      return { ...by(0, -back, TREADWHEEL_LIP + high), yaw: faces };
+    }
     if (phase === 'over') return { ...side, yaw: inYaw + Math.PI };
     // The wheel is seen before she is in it.
     const k = phase === 'in' ? Math.max(0, through * 1.4 - 0.4) : phase === 'out' ? 1 - through : 1;
     const yaw = phase === 'in' ? inYaw : phase === 'out' ? inYaw + Math.PI : faces;
     return { x: side.x + (inside.x - side.x) * k, y: side.y + (inside.y - side.y) * Math.min(1, k * 2.5), z: side.z + (inside.z - side.z) * k, yaw };
   };
+  // Off her feet, she is what there is to see.
+  const seat = () => (walk.awayFor !== undefined && walk.phase === 'walks' ? aside : walk.phase === 'in' || walk.phase === 'out' || walk.share < CUTS_AT.behind ? aside : walk.share < CUTS_AT.drum ? behind : drum);
+  let landing: number | undefined;
+  const landedAt = () => (landing ??= walk.seconds);
   return {
-    round: 1,
+    round,
     who: 'dachshund',
     isCutTo: true,
     tick: (seconds, asked) => walk.tick(seconds, asked),
     get body() {
       const own = spot();
-      const { phase } = walk;
-      const speed = (phase === 'in' && walk.through > 0.29) || phase === 'out' ? metres(1.1) : phase === 'in' ? 0 : pace * run.speedOf(laid.wheel);
+      const { phase, awayFor, landed } = walk;
+      if (awayFor !== undefined) return { ...own, standing: true, vy: 0, doing: { feels: 'afraid' as const, play: 'sit' } };
+      const speed = (phase === 'in' && walk.through > 0.29) || phase === 'out' ? metres(1.1) : phase === 'in' ? 0 : pace * run.speedOf(laid.wheel) * Math.min(2, run.pace);
       return {
-        ...own, standing: true, vy: 0, doing: { feels: phase === 'there' || phase === 'out' ? 'delighted' as const : 'straining' as const },
+        ...own, standing: true, vy: 0, doing: { feels: phase === 'there' || phase === 'out' ? (landed === 'with a bang' ? 'afraid' as const : 'delighted' as const) : 'straining' as const },
         walks: { vx: -Math.sin(own.yaw) * speed, vz: -Math.cos(own.yaw) * speed, pitch: 0, crouching: false }, faces: own.yaw,
       };
     },
-    camera: () => (walk.phase === 'in' || walk.phase === 'out' || walk.share < CUTS_AT.behind ? aside : walk.share < CUTS_AT.drum ? behind : drum),
+    camera() {
+      const seen = seat();
+      const since = walk.phase === 'there' && walk.landed === 'with a bang' ? walk.seconds - landedAt() : Infinity;
+      if (since > SHAKES.seconds) return seen;
+      const by = SHAKES.by * (1 - since / SHAKES.seconds) ** 2;
+      return { ...seen, x: seen.x + by * Math.sin(since * 83), y: seen.y + by * Math.sin(since * 97 + 1) };
+    },
     get says() { const now = saysNow(walk); return { task: TASK, ...(now && { now }) }; },
     intro: INTRO,
     told: INTRO,
     button: 'Walk',
-    meter: undefined,
-    meterName: '',
+    /** How near it is to running away with her. */
+    get meter() { return walk.phase === 'walks' && walk.share > 0.02 ? Math.min(1, walk.pace / RUNS) : undefined; },
+    meterName: 'Chain',
     get seconds() { return walk.seconds; },
     par: PAR,
     another: 'Again',
-    counts: { clean: ['', ''], mistakes: ['', ''] },
+    counts: { clean: ['set down softly', 'set down softly'], mistakes: ['a thump', 'thumps'], noises: ['a bang', 'bangs'] },
     get result() { return walk.result; },
-    get verdict() { return walk.result && VERDICTS[walk.result.grade]; },
+    get verdict() { return walk.result && VERDICTS[walk.landed!]; },
     get ends() { return spot(); },
     get leaves() { return walk.result && { room: laid.room, crates: [], plates: [], fact: 'way clear' as const }; },
     others: [],
+    /** The bridge and the wheel are heard as the castle's own; a bang is more than they make. */
+    heard(): HeardAt[] {
+      if (isHeardLanding || walk.landed !== 'with a bang') return [];
+      isHeardLanding = true;
+      return [{ name: 'stone lands', loud: 2, pitch: 0.4 }, { name: 'armour lands', loud: 1.6, pitch: 0.6, after: 0.08 }, { name: 'gasps', loud: 0.8, pitch: 0.9, after: 0.3 }];
+    },
     draw() {},
-    dispose() {},
+    dispose() { run.pace = 1; },
   };
 }
 
@@ -131,16 +162,16 @@ export function stand(laid: LaidWheel, { dressed }: Pick<OpenCastle, 'dressed'>)
   });
 }
 
-const begun = ({ dressed }: OpenCastle, laid: LaidWheel): Playing | undefined => { const run = runOf(dressed, laid); return run && wheeling(run, laid); };
+const begun = ({ dressed }: OpenCastle, laid: LaidWheel): Playing | undefined => { const run = runOf(dressed, laid); return run && wheeling(run, laid, laid.round); };
 
 export const wheel: Minigame = {
   name: 'wheel',
   label: 'The great wheel',
-  begin(castle, _round, _seed, room) {
+  begin(castle, round, _seed, room) {
     const laid = wheelIn(castle.dressed, room);
     if (!laid || !runOf(castle.dressed, laid)) return undefined;
     setGate(castle.dressed, laid, true);
-    return begun(castle, laid);
+    return begun(castle, { ...laid, round });
   },
   beginLaid: (castle, laid) => begun(castle, laid as LaidWheel),
   stand: (laid, castle) => stand(laid as LaidWheel, castle),

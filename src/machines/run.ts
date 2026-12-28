@@ -31,6 +31,8 @@ export interface MachineRun {
   ring(id: string): void;
   /** Seconds since it was last struck: Infinity if it never was. */
   rungAgo(id: string): number;
+  /** How fast all of it goes, by whoever drives it: 1 is its own pace. */
+  pace: number;
   tick(seconds: number): void;
   /** The last 32 things that happened. */
   readonly happenings: readonly MachineHappening[];
@@ -54,6 +56,7 @@ export function startMachine(machine: Machine): MachineRun {
   };
   const happenings: MachineHappening[] = [];
   let count = 0;
+  let pace = 1;
   const tell = (kind: MachineTold, part: string) => { happenings.push({ kind, part, number: ++count }); if (happenings.length > 32) happenings.shift(); };
 
   function step(seconds: number) {
@@ -71,7 +74,7 @@ export function startMachine(machine: Machine): MachineRun {
       const isDone = part.rests === undefined ? part.ends && own.moved >= 1 : own.rests > 0;
       own.speed = own.isGoing && !isDone ? Math.min(1, own.speed + seconds / EASES.goes) : Math.max(0, own.speed - seconds / EASES.rests);
       const before = own.moved;
-      own.moved += (own.isBack ? -1 : 1) * part.rate * own.speed * seconds;
+      own.moved += (own.isBack ? -1 : 1) * part.rate * own.speed * pace * seconds;
       if (!part.ends) continue;
       if (!own.isGoing && part.back) own.moved -= part.back * seconds;
       own.moved = Math.min(1, Math.max(0, own.moved));
@@ -83,6 +86,8 @@ export function startMachine(machine: Machine): MachineRun {
 
   return {
     machine, happenings,
+    get pace() { return pace; },
+    set pace(next) { pace = next; },
     part: (id) => of(id).part,
     stateOf(id) {
       const { fault, isGoing } = of(id);
