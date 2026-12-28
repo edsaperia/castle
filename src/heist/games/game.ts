@@ -14,6 +14,8 @@ export interface GameCastle { readonly dressed: DressedCastle; readonly level: L
 
 /** Where one is asked for: a room that a beat goes through or ends in, how hard, and from which seed. */
 export interface AskedPlace { readonly room: string; readonly round: Round; readonly seed: number; readonly beat: Beat; /** The passage that it is to go along, from which of its rooms to which, if the way has one of its kind (`goesBy`). */ readonly along?: { readonly passage: Passage; readonly from: string; readonly to: string }
+  /** The room that its way goes on into from there, for one that is to be at that very doorway: a way can come through a room twice. */
+  readonly onInto?: string;
   /** The plan's beats, with the minigames placed so far, `beat` among them: for one that comes of another, as the long shot's shot of its putting together. */
   readonly beats?: readonly Beat[] }
 

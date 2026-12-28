@@ -67,8 +67,8 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   const acting = createGuardActing(model, nth);
 
   const rest = Object.fromEntries(model.bones.map(({ name, at }) => [name, at]));
-  const things = THINGS.map((name) => ({ name, bone: bones[name], key: '', way: 1, from: new THREE.Matrix4(), now: new THREE.Matrix4() }));
-  const [held, wanted, toHand] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
+  const things = THINGS.map((name) => ({ name, bone: bones[name], key: '', yaw: 0, way: 1, from: new THREE.Matrix4(), now: new THREE.Matrix4() }));
+  const [held, wanted, toHand, turned] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()];
   const [p, q, s, p1, q1] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Vector3(), new THREE.Quaternion()];
   const one = new THREE.Vector3(1, 1, 1);
   let out = 0;
@@ -89,7 +89,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
   }
 
   /** What he has put down stays where it is, whatever he does; between that and his hand it goes over quickly. */
-  function carry(seconds: number) {
+  function carry(seconds: number, yaw: number) {
     for (const thing of things) {
       const { name, bone } = thing;
       bone.position.fromArray(rest[name]);
@@ -98,11 +98,12 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       const key = put?.join() ?? '';
       if (key !== thing.key) {
         thing.from.copy(thing.now);
-        [thing.key, thing.way] = [key, 0];
+        [thing.key, thing.yaw, thing.way] = [key, yaw, 0];
       }
       thing.way = Math.min(1, thing.way + seconds / HANDS_OVER);
       placeOf(bone.parent!, toHand);
-      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one);
+      // On the floor, however he turns where he stands.
+      if (put) wanted.compose(p.fromArray(put), q.fromArray(put, 3), one).premultiply(turned.makeRotationY(thing.yaw - yaw));
       else wanted.multiplyMatrices(toHand, held.compose(bone.position, bone.quaternion, one));
       if (thing.way < 1) {
         const k = thing.way * thing.way * (3 - 2 * thing.way);
@@ -124,7 +125,7 @@ export function createHouseGuard(model: Model, nth = 0): HouseGuard {
       if (!isSeen) return;
       figure.place(body.x, body.y, body.z, body.yaw);
       figure.apply({ performance: { ...acting.performance, of: {} } } as unknown as Pose);
-      carry(seconds);
+      carry(seconds, body.yaw);
       if (body.isBareheaded) bones.helmet.scale.setScalar(GONE);
       if (!body.hasKeys) bones.keys.scale.setScalar(GONE);
       else bones.keys.scale.setScalar(1);

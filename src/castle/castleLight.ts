@@ -116,7 +116,7 @@ export function createCastleLight(): CastleLight {
     let isOver = true;
     for (const [{ room, light: [x, y], strength }, i] of lamps) {
       // Never quite nothing, which would be the end of the room's list.
-      const goal = snuffed.has(room, x, y) ? OUT : strength;
+      const goal = Math.max(OUT, strength * snuffed.shareOf(room, x, y));
       if (data[i] === goal) continue;
       data[i] = goal > data[i] ? Math.min(goal, data[i] + strength * step) : Math.max(goal, data[i] - strength * step);
       if (Math.abs(data[i] - goal) < 1e-4) data[i] = goal; else isOver = false;

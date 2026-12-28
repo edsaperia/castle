@@ -4,7 +4,7 @@ import { isBehind, nameOf, pathTo, turnAt, turnsFrom, type Maze } from '../src/m
 import { startWalls, type WallsRun } from '../src/minigames/walls/walls';
 import { sidesAt } from '../src/minigames/walls/view';
 import { wayIn } from '../src/minigames/walls/words';
-import { WALLS } from '../src/minigames/walls/measures';
+import { STICK, WALLS } from '../src/minigames/walls/measures';
 
 //            5 out
 //            4
@@ -42,8 +42,8 @@ describe('the turns of a way inside the walls', () => {
     expect(pathTo(maze, 8, 2)).toEqual([8, 2, 9, 3, 4, 5]);
     expect(turnsFrom(maze, 2, 8)).toEqual(['straight on', 'straight on']);
     expect([isBehind(maze, 2, 8), isBehind(maze, 8, 2), isBehind(maze, 2, 1), isBehind(maze, 9, 3)]).toEqual([true, false, true, false]);
-    expect(wayIn(['right', 'straight on'])).toBe('At the forks: right, then straight on.');
-    expect(wayIn(['left'])).toBe('At the fork: left.');
+    expect(wayIn([{ turn: 'right', thing: 'spoon' }, { turn: 'sharp left', thing: 'web' }, { turn: 'straight on', thing: 'key' }])).toBe('Right at the spoon, sharp left at the web, then straight on at the key.');
+    expect(wayIn([{ turn: 'left', thing: 'button' }])).toBe('Left at the button.');
     expect(wayIn([])).toBe('No more forks. On, and out.');
   });
 });
@@ -71,7 +71,7 @@ describe('a run through the walls', () => {
     push(run, 0.1);
     push(run, 0.1, { right: 1 });
     on(run);
-    push(run, 1.5, { up: 1 });
+    push(run, STICK.held - 0.1, { up: 1 });
     expect([run.doing, run.to]).toEqual(['chooses', 3]);
     push(run, 0.2, { up: 1 });
     expect(run.doing).toBe('goes');
@@ -104,7 +104,7 @@ describe('a run through the walls', () => {
     push(run, 0.6, { up: 1 });
     expect(run.isBehind).toBe(true);
     run.ask();
-    expect(wayIn(run.turns, run.isBehind)).toBe('You came this way. Pull back to turn round.');
+    expect(wayIn(run.forks, run.isBehind)).toBe('You came this way. Pull back to turn round.');
   });
 
   it('is stopped by rubble on a wrong way, turns about once however long the stick is held back, and finds its way again', () => {

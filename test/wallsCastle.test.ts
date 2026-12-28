@@ -4,6 +4,7 @@ import { pointKey } from '../src/castle/storeys';
 import { walls as inHeist } from '../src/heist/games/walls';
 import { placeRough } from '../src/heist/games';
 import type { Beat, Plan } from '../src/heist/plan';
+import { bootsBeside } from '../src/minigames/walls/inside';
 import { turnsFrom, type Maze } from '../src/minigames/walls/maze';
 import { metres } from '../src/scale';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
@@ -64,6 +65,15 @@ describe.each([6, 8])('the ways inside the walls of castle %i', (seed) => {
   it('can be told apart at every corner by one word, and are one tree', () => {
     expect(turnsFrom(maze, maze.way[0], maze.way[1]).length).toBeGreaterThanOrEqual(2);
     expect(maze.nodes.reduce((sum, { links }) => sum + links.length, 0) / 2).toBe(maze.nodes.length - 1);
+  });
+
+  it('have somebody going by outside, on the floor of a room beside them, or nobody', () => {
+    const all = bootsBeside(maze, castle.level, 2);
+    expect(new Set(all.map(({ between }) => between.join())).size).toBe(all.length);
+    for (const [x, y] of all.flatMap(({ from, to }) => [from, to])) {
+      expect(castle.level.surfaceBelow(x, -y, maze.base + 0.1, maze.base - 0.1)).toBeCloseTo(maze.base, 1);
+      expect(castle.dressed.storeys.at(maze.floor, castle.dressed.storeys.cellAt(x, y)!)).toBeTypeOf('object');
+    }
   });
 
   it('let her stand before both holes', () => {

@@ -13,7 +13,7 @@ import { findCrossings } from './crossings';
 import { OutOfEffort, type Effort } from './corridors';
 import { fillIn } from './fillIn';
 import { NoSpace, LONGEST_BAY, eightCorners, isInEightSided } from './grand';
-import type { Air, Channel, FloorPlan, Gate, GreatArch, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
+import type { Air, Channel, FloorPlan, Gate, GreatArch, Passage, Pier, ScaledShape, Opening, Room, RoomKind, Route, Spot, Stair } from './floorPlan';
 import { cellId, centreOf, cutsFor, imagesOf, makeLattice, sharedEdge, type Lattice } from './lattice';
 import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, type LayoutRequest } from './layOut';
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
@@ -22,6 +22,7 @@ import { withDungeon } from './dungeon';
 import { digUnderground } from './underground';
 import { vary } from './vary';
 import { withPassages } from './passages';
+import { withWalledUp } from './walledUp';
 import { addWalkways } from './walkways';
 import { makeWalls, NoWall, type Walls } from './walls';
 import { raiseWings } from './wings';
@@ -208,7 +209,9 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
     const whole = recipe.climbingTower !== 'none' ? withClimbingTower(answered) : answered;
     // The passages are found with the tower there, which cuts some of the cells anew, and then the ways are answered with them.
     const { passages } = withPassages(whole);
-    return passages ? { ...whole, passages, critical: answerFor({ ...plan, passages }) } : whole;
+    if (!passages) return whole;
+    const answerBy = (own: Passage[]) => answerFor({ ...plan, passages: own });
+    return withWalledUp({ ...whole, passages, critical: answerBy(passages) }, answerBy);
   }
 }
 

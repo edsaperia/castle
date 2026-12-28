@@ -143,12 +143,16 @@ export function dressCastle(plan: FloorPlan): DressedCastle {
 export const climbWindowOf = (plan: FloorPlan): ClimbWindow | undefined => climbOf(plan).climbTo;
 /** The same, and if there is none, whether that is for a bridge's piers alone. */
 export const climbOf = (plan: FloorPlan): Pick<Dresser, 'climbTo' | 'isClimbBehindPiers'> => new Dresser(plan);
+/** Its storeys as they are before it is dressed, for what is told from the plan alone, such as where its machines can be (createCastle.ts). */
+export const storeysOf = (plan: FloorPlan): Storeys => new Dresser(plan).planned;
 
 /** How many walls a room needs without windows, by what a heist's plan asked for it to be. */
 const KEPT_WALLS: Partial<Record<RoomPurpose, number>> = { 'portrait gallery': 6, library: 5, 'guard room': 4, stables: 3, study: 4, kitchen: 3, 'best bedchamber': 3 };
 
 class Dresser {
   private readonly storeys: Storeys;
+  /** The storeys, before anything is made in them. */
+  get planned(): Storeys { return this.storeys; }
   private readonly chance: (name: string) => number;
   private readonly roofs: Map<string, RoofCell>;
   private readonly rooms = new Map<string, MeshMaker>();
