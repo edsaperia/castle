@@ -1,6 +1,7 @@
 // A whole castle played by a stranger (docs/HEIST.md, *Playtests*): somebody who sees only pictures of a phone's screen, and
 // plays with two thumbs. The page's own clock stands still between turns, whatever is on it: the tavern, a cut, a minigame.
 //   node test/browser/strangers.ts <port> <folder> <castle> <seed> [upright|sideways] [more of the address, as &tavern=no&try=cogs, to begin at the scene that has Mouse's clockwork]
+//   node test/browser/strangers.ts <port> <folder> map <the castles won, as mousehold,belfry-crag> [upright|sideways], to begin at the map
 //   curl -sG localhost:<port>/play --data-urlencode "left=100,300>100,240" --data-urlencode "right=tap 700,300" -d for=1.5
 //     `left` is a thumb put down at a place and slid to another, and held for the whole turn, `for` seconds (0.1 to 5)
 //     `right` is what another does meanwhile, one after another: `tap x,y`, `hold x,y 0.8`, `drag x,y>x,y 0.5`, `wait 0.3`; with ; between
@@ -35,7 +36,11 @@ page.on('pageerror', (error: Error) => errors.push(error.message));
 // Twenty pictures a second are enough to be played by, and take a third of the time to draw.
 await page.clock.install();
 await page.addInitScript(() => { window.requestAnimationFrame = (act) => setTimeout(() => act(performance.now()), 50) as unknown as number; window.cancelAnimationFrame = (id) => clearTimeout(id); });
-await page.goto(`http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more}`);
+// From the map, with the castles that are named in place of the seed won, as whoever has come so far along the road has it.
+if (castle === 'map') {
+  await page.addInitScript((entry: string) => { if (!localStorage.getItem('castle campaign')) localStorage.setItem('castle campaign', entry); }, JSON.stringify({ version: 1, stars: Object.fromEntries(seed.split(',').map((id) => [id, 1])) }));
+}
+await page.goto(castle === 'map' ? `http://localhost:${port + 1}/heist/map.html${more.replace(/^&/, '?')}` : `http://localhost:${port + 1}/heist/?castle=${castle}&seed=${seed}${more}`);
 
 /**
  * Whether the page is making something that a stranger would only wait for, which needs the clock to run: another page
@@ -56,7 +61,10 @@ async function settle() {
     await page.waitForTimeout(500);
   }
   await page.waitForTimeout(3000);
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
+  // On a busy machine that moment is past before the clock has heard of it: then one further off.
+  for (const ahead of [2000, 6000, 20_000]) {
+    try { return await page.clock.pauseAt(await page.evaluate((ms: number) => Date.now() + ms, ahead)); } catch (error) { if (ahead === 20_000) throw error; }
+  }
 }
 await settle();
 

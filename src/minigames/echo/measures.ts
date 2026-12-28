@@ -35,6 +35,8 @@ export const THINGS = {
   apart: [2.7, 3.3],
   /** Between what one cry shows and the next. */
   between: 4.5,
+  /** At least this share of them are of the kind that there are fewer of: a stranger had eleven that stood and one that hung, and nothing to remember (#161). */
+  fewer: 0.3,
   /** From where he begins to the first, and from the last to the end of the way. */
   first: 4.2, last: 1.2,
   /** Nothing hangs, or stands where he has to be up, under a ceiling lower than this; and nothing hangs from one higher. */

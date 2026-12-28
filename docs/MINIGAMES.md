@@ -19,6 +19,7 @@ Ed, 2026-12-27: "You can also make a crossbow shooting minigame, and a climbing/
 | `again.ts` | **Again, Undo and help after a while** (#267): the two buttons (Again on R, Undo on U, off while nothing can be put back) and what they do, the moves to put back, their sounds, Dog's help once at twice the par (`HELP_AFTER`), and when Mouse's help comes (`isHelpDue`: so many pars gone, and so long with nothing done). The barge, the topple, the push and the box have the buttons; the clockwork, the brew and the trap floor the help |
 | `roomFacts.ts` | **A room measured once** (#267): what a minigame measures of a room that is the same in every round and for every seed, kept by room under a name for the castle and level it was measured in, and for what that level has shut as it is measured: a door barred, or a barricade standing for a game in a doorway, has it measured again (the level's `changing`, which `withShutWays` gives). A heist asks every minigame of every room on its ways, round after round; kept, the shot's walls, the trap floor's clear slabs, Dog's tiles (the barge's and the topple's, one floor for both), the tug's portcullis, the swoop's air and the bench's floor (the box, the brew and the clockwork) are measured once, with the same places to the number. In castles 100 to 103 those nine games search for 12.2 s and not 21.5 s. The scenes past the guards keep the places to stand in a room and what is in view from each, and ask the rest of the stone only where it is wanted. The bank shot, the sweep and the steady paw are not kept: kept, the bank shot was slower |
 
+- **A line before and a line after**, in Fox's words (#161): as a minigame begins in a heist, he says what is to be done and what for (its `told`, or else its `intro`: *"Put out the lantern and ring the bell: we want the dark, and the others to hear it."*); and as it is over, what came of it (its `verdict`, which its page shows the while: *"Out goes the light, but the bell never rang. It will have to do."*), both through `narrator.begin` on the castle's page, said where they are recorded. `tools/narrator/intros.ts` gathers both for recording (`everyIntro`, `everyEnding`). Two fresh players could not tell what the shot or the steady paw was for, nor whether it had gone well.
 - **The controls** are one stick and one button, except where a minigame is played on the picture itself (`isByTouch`, the lock): then every finger there goes to it, as `touches`, and there is no stick, no button and no caught mouse. On a phone the left thumb points, and **a tap anywhere on the right half** is the button: its round is only there to say what it does now. On a computer: W A S D or the arrow keys, and Space or a click.
 - **It always ends.** A mistake costs time, noise or loot, and never stops the heist.
 - **The same castle, round and seed** give the same minigame.
@@ -352,7 +353,7 @@ Bat's fifth, and rough like *One swoop* (#222): a flight from memory, along his 
 - **Then it is dark** (`view.ts`): a dark shell round the eye, just beyond him, and the picture's edges but for him. He never stops. **Hold, and he dips** under what hangs; **let go, and he rises** over what stands. There is no way between. For 1.1 s before each thing a ring closes where it is, with a tick: that it comes, and not which it is.
 - **Brushed,** a thing clangs, he turns over, and the row is broken; nothing stops him. *Cry again* shows what is left of this cry's things, and costs the row too.
 - **Style:** each thing gone by is worth as much as the row is long, and three times that when he changed only just before it.
-- **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing.
+- **Where** (`course.ts`): a level stretch of at least 12 m; under an arch lower than 3.1 m there is nothing. At least three in ten are of the kind that there are fewer of (`THINGS.fewer`), or it is not laid: nothing hangs from a high ceiling, and a stranger had eleven that stood and one that hung.
 - **Rough:** plain shapes, borrowed sounds, and in most castles it is short.
 
 ## Over the roofs (`src/minigames/roofs/`)
@@ -420,7 +421,7 @@ Mouse, close up at a lock on a real door of the castle. "Mouse is about lockpick
 
 **The skill:** seeing which piece goes where. Drag a piece with a finger; it is held a little over the finger, so that it is never hidden (but in a puzzle whose pieces are drawn larger than a finger, the long shot's, which holds each where it was taken, and takes it anywhere it is drawn: [LONG_SHOT.md](LONG_SHOT.md)); near a place with room for it, it is drawn in and clicks home. **A tap turns it a quarter**, from round 2 on; so does a tap anywhere with the other thumb while one is held. In round 1 a piece goes home from as far as a square and a half, for what glows is a promise. A piece that has no room slides back to where it lay, and one that is in can be taken out again. What is said of it is said until another is taken: *Nearly. A little higher.* where it would go near by, *Turn it first.* where it would go there another way round (`turned wrong`, from round 2), and *It doesn't fit there.* where it would go nowhere near (#382: two fresh players at the long shot took a piece turned wrong for one in the wrong place). Two thumbs can hold a piece each. **Any way of filling the hollow counts.** With the mouse: drag, click, and the right button turns. With keys: W A S D move the paws, Space takes and lets go, R turns.
 
-A piece that will stay where it is, let go there, has a bright rim. One let go near a place is told which way it was: *Nearly. A little lower.* With a piece where it leaves no way to fill the rest, that is said after 5 s of nothing done.
+**From 1.3 squares off the place that it would drop into is lit** in the hollow, in every round (`lands`, `LANDS`), and let go it goes there; from 0.8 on it is drawn in as well. Two new players of two at the vault's door had let go of it too low, for it floats over the thumb (#541). In the long shot's puzzle, whose pieces are held where they were taken, there is none of this. A piece that will stay where it is, let go there, has a bright rim. One let go near a place is told which way it was: *Nearly. A little lower.* With a piece where it leaves no way to fill the rest, that is said after 5 s of nothing done.
 
 Nothing is lost but time. After one and a quarter times the par a piece finds its own place, and another after each further quarter of the par, until it is full; what is in the way is put out.
 
@@ -569,6 +570,10 @@ In a heist it is played only once somebody is caught ([HEIST.md](HEIST.md), *Cau
 ## The great wheel (`src/minigames/wheel/`)
 
 Dog walks a drawbridge down in the treadwheel by the gate: [MACHINES.md](MACHINES.md), *The gate found shut*.
+
+## The wheel that stopped (`src/minigames/stopped/`)
+
+A guard winds that drawbridge up, Dog has hold of his wheel from behind, and he goes to see why: [MACHINES.md](MACHINES.md), *The wheel that stopped*.
 
 ## Tuning by playing
 

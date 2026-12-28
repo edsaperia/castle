@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createFollowCamera } from '../../src/player/followCamera';
-import { figuresOf, pointsOf, walkWay, type Picture } from './cameraWalk';
+import { figuresOf, pointsOf, walkWaySteps, type Picture } from './cameraWalk';
 import { heistInHooks, type HeistCastle } from './heistCastles';
 
 /** Which castles each of the two files walks: 4 in all, or as many as `CASTLES` says (`npm run camerawalk`, 12). */
@@ -11,6 +11,8 @@ export function seedsOf(file: number): number[] {
 
 /** The most ways a heist has; each is walked in a hook of its own. */
 const WAYS = 12;
+/** How many hooks each way is walked in. */
+const PARTS = 3;
 
 /**
  * The third-person camera indoors, along the ways of the heists of these castles (#201): it looks ahead, never steeply
@@ -23,11 +25,21 @@ export function checkCameraWalksOf(seeds: readonly number[]) {
     let castle: HeistCastle;
     const own: Picture[][] = [];
     heistInHooks(seed, (made) => { castle = made; });
+    // Each way walked over PARTS hooks, a share of its stretches in each: a long way took a third of a hook's minute.
     for (let k = 0; k < WAYS; k++) {
-      beforeAll(() => {
+      let [steps, stretches, walked, isWalked]: [Generator<number, Picture[]>?, number?, number?, boolean?] = [];
+      for (let part = 1; part <= PARTS; part++) beforeAll(() => {
         const beat = castle.plan.beats[k];
-        if (!beat) return;
-        own.push(walkWay(castle.level, pointsOf(castle.graph, beat.route.path, castle.level), createFollowCamera(castle.level)));
+        if (!beat || isWalked) return;
+        if (!steps) {
+          const points = pointsOf(castle.graph, beat.route.path, castle.level);
+          [steps, stretches, walked] = [walkWaySteps(castle.level, points, createFollowCamera(castle.level)), points.length - 1, 0];
+        }
+        while (part === PARTS || walked! < (stretches! * part) / PARTS) {
+          const step = steps.next();
+          if (step.done) { own.push(step.value); isWalked = true; return; }
+          walked = step.value;
+        }
       }, 60_000);
     }
     beforeAll(() => {

@@ -36,6 +36,8 @@ export interface EchoRun {
   readonly closes: number;
   readonly cries: number;
   readonly canCry: boolean;
+  /** Whether the last cry was asked for again, and not the next one of the way. */
+  readonly isAgain: boolean;
   /** Cries again for what is left of what the last one showed. The row is broken. */
   cry(): void;
   readonly happenings: readonly EchoHappening[];
@@ -61,6 +63,7 @@ export function startEcho(course: Course): EchoRun {
   let [next, shown, cried] = [0, -1, -1];
   let [combo, style, brushes, closes, cries, clean] = [0, 0, 0, 0, 0, 0];
   let brushedAt = -9;
+  let isAgain = false;
   let neared = -1;
   const rang: (number | undefined)[] = things.map(() => undefined);
   const passed: EchoRun['passed'][number][] = things.map(() => undefined);
@@ -75,6 +78,7 @@ export function startEcho(course: Course): EchoRun {
   const nears = () => (doing === 'flies' && next < things.length ? clamp(1 - (things[next].s - s) / (NEARS * speed), 0, 1) : 0);
   function callsOut() {
     cries++;
+    isAgain = false;
     cried = things[next].verse;
     wave = s;
     shown = things.reduce((last, { verse }, i) => (verse === cried ? i : last), -1);
@@ -122,11 +126,12 @@ export function startEcho(course: Course): EchoRun {
     course, par, happenings, rang, passed,
     get time() { return time; }, get doing() { return doing; }, get since() { return since; }, get s() { return s; }, get y() { return y; }, get climbs() { return climbs; },
     get isLow() { return isLow; }, get wave() { return wave; }, get next() { return next; }, get nears() { return nears(); }, get combo() { return combo; }, get style() { return style; },
-    get brushes() { return brushes; }, get closes() { return closes; }, get cries() { return cries; }, get canCry() { return canCry(); }, get result() { return result; },
+    get brushes() { return brushes; }, get closes() { return closes; }, get cries() { return cries; }, get canCry() { return canCry(); }, get isAgain() { return isAgain; }, get result() { return result; },
     cry() {
       if (!canCry()) return;
       combo = 0;
       callsOut();
+      isAgain = true;
     },
     tick(seconds, isHeld) {
       if (result) return;

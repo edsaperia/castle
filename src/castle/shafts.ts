@@ -109,7 +109,7 @@ export function createShafts({ windows, storeys }: DressedCastle, sky: Sky, pict
   const object = new THREE.Group();
   object.name = 'Light shafts';
   // An open window has no picture for the light to bring in, and between drawn curtains it is a line (sleepersInTheSun.ts).
-  // None through a spiral stair's clear windows either: the sky's own light shows on the steps before them (`daylight` in dressCastle.ts).
+  // None through a spiral stair's clear windows: the sky's own light shows on the steps before them (`daylight` in dressCastle.ts).
   const lit = windows.filter(({ isOpen, isCurtained, isClear }) => !isOpen && !isCurtained && !isClear).flatMap((window) => {
     const pane = paneOf(window, storeys);
     const shaft = shaftThrough(pane, sky.direct);

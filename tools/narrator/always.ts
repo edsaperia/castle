@@ -21,8 +21,9 @@ import { everyLiftLine } from '../../src/heist/liftWords';
 import { everyVaultLine } from '../../src/heist/vaultWords';
 import { everyLinkLine } from '../../src/heist/links';
 import { everyOutAct } from '../../src/heist/rounds';
-import { everyIntro } from './intros';
-import { LOOT } from '../../src/heist/loot';
+import { everyEnding, everyIntro } from './intros';
+import { LOOT, SET_KINDS } from '../../src/heist/loot';
+import { everySetSaying } from '../../src/heist/sets';
 
 const THINGS = Object.values(LOOT).map(({ name }) => name);
 
@@ -43,7 +44,7 @@ export const ALWAYS: readonly string[] = [
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
   ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
   // The links between their scenes (#194).
-  ...everyLinkLine(), ...everyLiftLine(), ...everyVaultLine(), FOR_US, HER_OWN_DOOR,
+  ...everyLinkLine(), ...everyLiftLine(), ...everyVaultLine(), ...everySetSaying(SET_KINDS), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
@@ -61,6 +62,8 @@ export const ALWAYS: readonly string[] = [
   ...CREW_NAMES.flatMap((who) => [`These are in ${our(who)}’s way. And then the dog is in theirs.`, `Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
   // As a minigame begins.
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
+  // And as one is over.
+  ...everyEnding(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,

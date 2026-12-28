@@ -11,6 +11,7 @@ import { settle } from '../src/castle/wish';
 import { PAIRS, RACK, rackFor } from '../src/bootsFitting';
 import { metres } from '../src/scale';
 import { rowOfSlippers } from '../src/slippersFitting';
+import { dressedInHooks } from './helpers/castleInHooks';
 
 const goosemere = castleNamed('goosemere')!.recipe;
 
@@ -92,10 +93,7 @@ describe('what is left behind in Houndsmoor', () => {
 
 describe('a castle whose household is not out', () => {
   let castle: DressedCastle;
-  beforeAll(() => {
-    const recipe = { ...settle(goosemere, 1), household: 'any' } as const;
-    castle = dressCastle(planFor(recipe, 1).plan);
-  });
+  dressedInHooks({ ...settle(goosemere, 1), household: 'any' }, 1, false, (own) => { castle = own; });
   it('has neither', () => {
     expect(castle.furnishings.models.some(({ kind, breakfasts }) => kind === 'Slippers' || kind === 'Boot rack' || breakfasts)).toBe(false);
   });

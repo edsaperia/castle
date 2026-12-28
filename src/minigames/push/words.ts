@@ -46,8 +46,9 @@ export function saysNow(run: PushRun, hasGrille = false): string | undefined {
 
 export function resultWords({ grade, isHelped }: MinigameResult & { isHelped?: boolean }, run: PushRun): string {
   const extra = run.moves - run.puzzle.best;
-  if (isHelped) return 'Done, with a little help.';
-  if (extra <= 0) return grade === 'well' ? 'Done, in the fewest pushes and pulls there are.' : 'Done, in the fewest pushes and pulls, if not the quickest.';
-  if (grade === 'well') return extra === 1 ? 'Done, and quick, for one push more than need be.' : 'Done, and quick about it.';
-  return grade === 'slowly' ? 'Done, in the end.' : 'Done. That took some shifting.';
+  // What came of it first: the way is clear (#161).
+  if (isHelped) return 'The way is clear, with a little help.';
+  if (extra <= 0) return grade === 'well' ? 'The way is clear, in the fewest pushes there are.' : 'The way is clear, in the fewest pushes, if not the quickest.';
+  if (grade === 'well') return 'The way is clear, and quick about it.';
+  return grade === 'slowly' ? 'The way is clear, in the end.' : 'The way is clear. That took some shifting.';
 }
