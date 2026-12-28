@@ -2,6 +2,7 @@
 // the camera while it lasts, and gives them back at its end. The heist begins one with `begin`; the address begins one by
 // itself, `?minigame=climb&round=2`, which `minigames.html` writes, with a card at the end to play it again.
 import type { OpenCastle } from '../castle/createCastle';
+import type { GuardBody } from '../guards/guards';
 import { setGuardsInPlay } from '../guards/live';
 import { daylightOf } from '../guards/senses';
 import type { DrawnPage } from '../player/drawnPage';
@@ -237,6 +238,11 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     return playing !== undefined;
   }
 
+  /** Has these guards of a minigame's own drawn, or none. */
+  function drawGuards(bodies: readonly GuardBody[]) {
+    setGuardsInPlay(castle && bodies.length ? { dressed: castle.dressed, bodies: () => bodies, lightOf: () => light } : undefined);
+  }
+
   /** The page has the player again. */
   function over() {
     shut(false);
@@ -307,13 +313,13 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
         return { ...player, x, y, z, yaw, pitch: 0, vx: 0, vz: 0, vy, standing, crouching: false, ...walks };
       }, player));
       if (isLeft) return leave(walk, own);
-      const others = own.others;
-      setGuardsInPlay(castle && others.length ? { dressed: castle.dressed, bodies: () => others, lightOf: () => light } : undefined);
+      drawGuards(own.others);
       if (!own.result) {
         guarded(() => hud.show(own, asked !== undefined, !asked && own.seconds < INTRO ? own.intro : undefined, actionsOf(own)), undefined);
         return;
       }
       over();
+      drawGuards(own.stays ?? []);
       const [result, done] = [own.result, told];
       told = undefined;
       done?.(result, own.ends);
