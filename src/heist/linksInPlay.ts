@@ -42,12 +42,14 @@ export interface LinksNow {
 export function openDoors(links: LinksNow, player: Player, seconds: number) {
   const { doors, castle, playing } = links;
   for (const one of doors) {
-    const { at: [x, y, z], out } = one.door;
+    const { at: [x, y, z] } = one.door;
     if (one.share > 0) continue;
     const [dx, dy] = [player.x - x, -player.z - y];
     // A locked one opens from either side, but only for whoever has its key, and in their own scene.
+    // A barred one is lifted by hand (play.ts `liftBar`), and does not open by itself (#366: it then unbarred itself).
     const key = one.door.lock === 'key' ? keyOf(links, one) : undefined;
-    const isOnItsSide = key ? key.handed === key.key.hands.length && key.key.hands.at(-1)!.who === playing : one.door.lock !== 'key' && dx * out[0] + dy * out[1] > 0;
+    if (!key) continue;
+    const isOnItsSide = key.handed === key.key.hands.length && key.key.hands.at(-1)!.who === playing;
     if (isOnItsSide && Math.hypot(dx, dy) <= DOOR_REACH && Math.abs(player.y - z) < 1.2) {
       one.share = Math.min(1, seconds / DOOR_OPENS);
       // A slow picture may open it wholly at once.

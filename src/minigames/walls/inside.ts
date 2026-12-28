@@ -53,10 +53,11 @@ export const ducksAt = (maze: Pick<Maze, 'nodes' | 'seed'>, from: number, to: nu
 
 /** Where somebody goes by outside the wall: beside the way through, with nothing standing there, towards whoever comes along inside. */
 export interface Boots { readonly from: Point; readonly to: Point; /** From him to the wall. */ readonly into: Point; readonly between: readonly [number, number] }
-export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow'>): Boots | undefined {
-  let best: { boots: Boots; worth: number } | undefined;
+export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceBelow'>, most = 1): Boots[] {
+  const found: { boots: Boots; worth: number; at: number }[] = [];
   maze.way.slice(1).forEach((to, i) => {
     const from = maze.way[i];
+    let best: (typeof found)[number] | undefined;
     const [a, b] = [maze.nodes[from].at, maze.nodes[to].at];
     for (const { rooms } of maze.beside.filter((one) => (one.from === from && one.to === to) || (one.from === to && one.to === from))) for (const { room, out: [ox, oy] } of rooms) for (const out of BOOTS.outs) {
       // Never where she goes in or comes out: nobody is the wiser.
@@ -74,14 +75,16 @@ export function bootsBeside(maze: Maze, level: Pick<Level, 'nearest' | 'surfaceB
         if (isOn && begun < 0) begun = s;
         if (!isOn && begun >= 0) {
           const free = s - BOOTS.step - begun;
-          if (free >= BOOTS.least && (!best || free - out > best.worth)) best = { worth: free - out, boots: { from: at(begun + free), to: at(begun), into: [-ox, -oy], between: [from, to] } };
+          if (free >= BOOTS.least && (!best || free - out > best.worth)) best = { worth: free - out, at: i, boots: { from: at(begun + free), to: at(begun), into: [-ox, -oy], between: [from, to] } };
           begun = -1;
         }
         if (s > long) break;
       }
     }
+    if (best) found.push(best);
   });
-  return best?.boots;
+  // The best stretches, in the order she comes to them.
+  return found.sort((a, b) => b.worth - a.worth).slice(0, most).sort((a, b) => a.at - b.at).map(({ boots }) => boots);
 }
 
 /** How much light a crack has left with somebody so far from it, where `into` is the way from it into the wall: from nearly none to 1. */
