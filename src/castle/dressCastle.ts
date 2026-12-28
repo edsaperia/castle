@@ -384,7 +384,8 @@ class Dresser {
     const entries = new Map((plan.critical?.stops ?? []).flatMap((stop) => (stop.given && stop.entry ? [[stop.room, stop.entry] as const] : [])));
     const hearth = hearthWall(plan);
     for (const room of plan.rooms) {
-      if (room.openToSky || room.kind === 'cloister') continue;
+      // Nor has a strongroom any: its door is the one way in.
+      if (room.openToSky || room.kind === 'cloister' || room.purpose === 'strongroom') continue;
       const share = room.kind === 'topRoom' ? 1 : room.kind === 'corridor' ? 0.55 : room.kind === 'stairTower' || room.kind === 'straightStair' ? 0.35 : 0.9;
       const isStair = room.kind === 'stairTower' || room.kind === 'straightStair';
       const kept = new Set(this.wallsToKeep(room));

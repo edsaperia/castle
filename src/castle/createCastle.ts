@@ -13,6 +13,7 @@ import { bothLevels } from './bothLevels';
 import { piecesOf, withLeaves, withPieces } from './pieceLevel';
 import { castleSolids, geometryOf } from './solids';
 import { createGreatDoors, greatDoorsOf, type GreatDoors } from './greatDoors';
+import { openStrongroom, type Strongroom } from './strongroom';
 import { withShutWays, type ShutWay } from './shutWays';
 import { withCarriers } from './carriers';
 import { carriersIn } from './machines/lift';
@@ -345,6 +346,8 @@ export interface OpenCastle extends CastleShape {
   shut: Set<ShutWay>;
   /** Its gates' great doors, open until somebody shuts them for the night. */
   greatDoors: GreatDoors;
+  /** Its strongroom, with how far open its door is. */
+  strongroom?: Strongroom;
 }
 
 /** The fires on its hearths, which burn on when their room is put out. */
@@ -355,6 +358,6 @@ export function openShape({ plan, dressed, storeys: { raised, towers, grilles } 
 }
 export function openToWalk(shape: CastleShape, stone: PackedLevel, land: PackedLevel): OpenCastle {
   const shut = new Set<ShutWay>();
-  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
+  return { ...shape, shut, greatDoors: createGreatDoors(greatDoorsOf(shape.dressed), shut), strongroom: openStrongroom(shape, shut), level: withCarriers(withShutWays(withGateWorks(withDungeonWays(withPieces(withLeaves(bothLevels(openMeshLevel(stone), openMeshLevel(land)), shape.dressed), piecesOf(shape.dressed)), shape.dressed.dungeon?.places, shape.dungeon), shape.dressed, shape.plan), shut), carriersIn(shape.dressed)) };
 }
 export const openCastle = (stone: PackedStone, land: PackedLand): OpenCastle => openToWalk(openShape(stone, land), stone.level, land.level);

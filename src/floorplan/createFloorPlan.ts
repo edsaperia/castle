@@ -19,6 +19,7 @@ import { CROWDED_PATHS, DeadEnd, hallHalfWidth, layOut, MANY_PATHS, TALL_STOPS, 
 import { ARM_HALF_WIDTH, layOutRound } from './layOutRound';
 import { CLOSET, layRoomsOnRoutes } from './routeRooms';
 import { withDungeon } from './dungeon';
+import { withStrongroom } from './strongroom';
 import { digUnderground } from './underground';
 import { vary } from './vary';
 import { withPassages } from './passages';
@@ -195,7 +196,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
   function withAnswer(dug: FloorPlan, topology: Topology): FloorPlan {
     const dungeoned = asked.dungeon || asked.stops.some(({ purpose }) => purpose === 'dungeon') ? withDungeon(dug) : dug;
-    const plan: FloorPlan = { ...dungeoned, recipe };
+    const plan = withStrongroom({ ...dungeoned, recipe });
     // Each is answered as it was asked. The tower is no part of the answer, and changes none of it.
     const answerFor = (one: FloorPlan) => { const critical = answerCritical(one, asked, topology, dropped); return { ...critical, stops: critical.stops.map((stop, i) => ({ ...stop, asked: original.stops[i] })) }; };
     const answered: FloorPlan = { ...plan, critical: answerFor(plan) };
@@ -210,7 +211,7 @@ function roundCriticalRoute(recipe: CastleRecipe, original: CriticalRoute, seed:
 
 /** Stops that every castle has, and those that are found on a finished one. */
 const ENDS: ReadonlySet<StopPurpose> = new Set(['gate hall', 'crown room']);
-const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister']);
+const FOUND_LATER: ReadonlySet<StopPurpose> = new Set([...ENDS, 'court', 'way', 'wall-walk', 'cellar', 'dungeon', 'cloister', 'strongroom']);
 
 /**
  * Whether one route can pass over another. It takes two routes and a floor between the first and the last. A route

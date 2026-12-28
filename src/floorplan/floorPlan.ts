@@ -1,6 +1,7 @@
 import type { CutMap, Point } from '../grid/grid';
 import type { CriticalPlace, CriticalStop, CriticalWay, StopPurpose, WayIn, PassageKind } from '../recipe/criticalRoute';
 import type { CastleRecipe } from '../recipe/recipe';
+import type { Strongroom } from './strongroom';
 
 /**
  * What a room is for.
@@ -430,6 +431,8 @@ export interface FloorPlan {
   underground?: Underground;
   /** In a castle whose critical route asks for one, if there was a place for it. */
   dungeon?: Dungeon;
+  /** In a heist's castle that asks for one, if a room of it would do (`strongroom.ts`). */
+  strongroom?: Strongroom;
   /** In a heist's castle that asks for one, if there was a place for it. */
   climbingTower?: ClimbingTower;
   /** One for each of the topology's paths, in its order. */

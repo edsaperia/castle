@@ -2,6 +2,7 @@ import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
 import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
+import { setStrongroomInPlay } from './castle/strongroom';
 import { createHoleEyes, holeEyesInPlay, holeSpots, peepFrom, setHoleEyesInPlay } from './castle/holeEyes';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
@@ -576,6 +577,7 @@ async function build(seed: number) {
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
     setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
+    setStrongroomInPlay(castle.dressed, castle.strongroom);
     shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
@@ -900,6 +902,7 @@ function walkAndDraw(now: number) {
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
     castle?.greatDoors.tick(seconds);
+    castle?.strongroom?.tick(seconds, walk.player);
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.

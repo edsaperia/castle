@@ -64,7 +64,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   },
   {
     id: 'owlscar', name: 'Owlscar', setting: 'across a gorge, in falling snow', hardness: 'hard', isGaolerLight: true,
-    recipe: { crossings: 1, house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, shortWalks: 1, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', machine: 'lift', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
+    recipe: { crossings: 1, house: 'hoot', watches: 2, ...PLAIN, size: 24, rounds: 3, floors: 5, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 7, shortWalks: 1, roomSizes: 'large', stairwells: 1, grandFeature: 'stairwell', machine: 'lift', strongroom: 'clock', climbingTower: 'one', curtainWall: 'square', siteKind: 'gorge', entrance: 'barbican' },
     sky: { season: 'winter', weather: 'snow', time: 'night' },
   },
   {
