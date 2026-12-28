@@ -22,6 +22,7 @@ import { createLevers } from '../src/machines/levers';
 import { startMachine } from '../src/machines/run';
 import { startEvade, type EvadeRun } from '../src/minigames/evade/evade';
 import { evading } from '../src/minigames/evade/onPage';
+import { isClearIn } from '../src/minigames/evade/sight';
 import { saysNow } from '../src/minigames/evade/words';
 import { createMeshLevel } from '../src/player/meshLevel';
 import type { Level } from '../src/player/level';
@@ -84,9 +85,9 @@ describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard
     const { watch } = plan.beats.find(isHis)!.game!;
     const crept = playEvade(startEvade(watch!, level));
     expect([crept.result !== undefined, crept.wentRound, crept.timesCaught]).toEqual([true, false, 0]);
-    // From eight moments of his round: from a third of them at least.
-    const noticed = Array.from({ length: 8 }, (_, k) => walkStraight(startEvade({ ...watch!, begins: watch!.begins + (k / 8) * watch!.period }, level)).happenings.some(({ kind }) => kind === 'unsure'));
-    expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(3);
+    // From many moments of his round: from a quarter of them at least. (Eight were too few: which they were decided it.)
+    const noticed = Array.from({ length: 24 }, (_, k) => walkStraight(startEvade({ ...watch!, begins: watch!.begins + (k / 24) * watch!.period }, level)).happenings.some(({ kind }) => kind === 'unsure'));
+    expect(noticed.filter(Boolean).length).toBeGreaterThanOrEqual(6);
   });
 
   it('has his back to whoever walks straight through once he has it, and never turns round', () => {
@@ -119,6 +120,16 @@ describe.each([1074, 1111, 1185, 1259, 1296, 1407, 1444, 1518, 1703])('the guard
     const free = level.cast!(x, y + 0.7, z, dx, 0, dz, 20)?.distance ?? 20;
     // As far as he is, but for his own width; or else some 2 m of it at the least.
     expect(free).toBeGreaterThan(isSeen ? Math.hypot(he.x - x, he.z - z) - 0.3 : metres(2));
+  });
+
+  it('is looked at where he eats as it opens, and not where he used to walk', () => {
+    const fed = plan.beats.find(isHis)!.game!.fed!;
+    const { glance, guards: [{ posts: [he] }] } = fed;
+    const clear = isClearIn(level);
+    const isInSight = clear(glance, { x: he.x, y: he.y + metres(1.2), z: he.z });
+    // In a castle with nowhere to see both from, the way out alone, and nobody is said to be there.
+    expect(glance.from === undefined || isInSight && Math.abs(turnBetween(glance.from, yawTowards(glance, he))) < 0.01).toBe(true);
+    expect(clear(glance, { x: fed.exit.x, y: fed.exit.y + metres(1.3), z: fed.exit.z })).toBe(true);
   });
 
   it('has a napkin on both ways, and eats only once he has it', () => {

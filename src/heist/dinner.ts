@@ -7,6 +7,7 @@ import { metres } from '../scale';
 import type { Machine, Part } from '../machines/machine';
 import type { GuardRound, Post, Spot } from '../minigames/evade/round';
 import { EVADE, WATCHING } from '../minigames/evade/measures';
+import { isClearIn } from '../minigames/evade/sight';
 import type { Watch } from '../minigames/evade/place';
 import type { Round } from '../minigames/frame';
 import { parOf } from '../minigames/evade/evade';
@@ -35,6 +36,8 @@ const EATS = 1800;
 const AT_HATCH = 1.55;
 /** And as he eats, right up at it, with room to go by behind him. */
 const EATS_AT = 1.22;
+/** Seen from so near and so far, in metres. */
+const LOOKS_FROM = [2.2, 6] as const;
 /** So far to one side of it he turns, in radians, as far as he can be; and so much is kept between what he sees and the way by. */
 const ASIDE = [1.5, -1.5, 1.2, -1.2, 0.9, -0.9, 0.6, -0.6] as const;
 const SPARE = 0.15;
@@ -78,8 +81,22 @@ export function hungryRounds(hatch: Hatch, round: Round, { from, to }: Pick<Thro
   })))];
 }
 
+/** The look that it opens with: first at him, who is not where he was on his round, and then at the way out; or only that, where there is no place to see both from. */
+function lookAtHim({ glance, exit, places }: Watch, him: Post, level: Level): Watch['glance'] {
+  const isClear = isClearIn(level);
+  const up = (at: Spot, high: number): Spot => ({ x: at.x, y: at.y + metres(high), z: at.z });
+  const [door, far] = [up(exit, 1.3), (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z) / metres(1)];
+  const eyes = [glance, ...places.map((at) => up(at, 1.9)).filter((at) => far(at, him) > LOOKS_FROM[0] && far(at, him) < LOOKS_FROM[1] && far(at, door) > 2.5)].filter((eye) => far(eye, him) < 11 && isClear(eye, up(him, 0.5)) && isClear(eye, up(him, 1.2)) && isClear(eye, door));
+  // From where what he has at his mouth shows, as near as may be.
+  const shows = (eye: Spot) => Math.abs(turnBetween(him.yaw, yawTowards(him, eye)));
+  const worth = (eye: Spot) => -Math.abs(shows(eye) - 0.9) - Math.abs(far(eye, him) - 3.5) * 0.15 - 0.2 * Math.abs(turnBetween(yawTowards(eye, him), yawTowards(eye, door)));
+  const best = eyes.reduce<Spot | undefined>((a, b) => (a && worth(a) >= worth(b) ? a : b), undefined);
+  const { x, y, z } = best ?? glance;
+  return { x, y, z, yaw: yawTowards({ x, y, z }, door), ...(best && { from: yawTowards(best, him), hasGuard: true }) };
+}
+
 /** The same scene once dinner is up: he stands at the hatch, his back to their way through, for as long as it lasts, and hears nothing but himself. */
-export function fedWatch(watch: Watch, hatch: Hatch): Watch {
+export function fedWatch(watch: Watch, hatch: Hatch, level: Level): Watch {
   // A round has two ends: he never comes to leave the first for the other, which is hardly a step away.
   const own = before(hatch, 0, EATS_AT);
   const facing = yawTowards(own, hatch.part.at);
@@ -89,7 +106,7 @@ export function fedWatch(watch: Watch, hatch: Hatch): Watch {
   const yaw = facing + (ASIDE.find((turn) => isBlind(facing + turn)) ?? 0);
   const at: Post = { ...own, y: watch.guards[0].posts[0].y, yaw, stands: EATS };
   const beside: Post = { ...at, x: at.x + 0.01 };
-  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, dinner: 'fed' };
+  return { ...watch, guards: [{ posts: [at, beside], pace: watch.guards[0].pace }], begins: 0, takes: watch.walk, dinner: 'fed', glance: lookAtHim(watch, at, level) };
 }
 
 /** Whether what brings the dinner up is going: then whoever waits for it has it. */
@@ -136,7 +153,7 @@ export function* placeDinner(plan: Plan, dressed: DressedCastle, level: Level, n
       if (k === by) return { ...one, dinner: { for: beat.who, ...(rides && { rides: true as const }) }, target: one.target + (rides ? WAITER_PAR : 0), ...(one.who !== beat.who && { links: [...(one.links ?? []), { words: cook.who === 'fox' ? `I get${words.slice(4)}.` : `${NAMES[cook.who]} ${words}.`, for: beat.who, kind: 'dinner', beat: i, at: { x, y, z } }] }) };
       if (k !== i) return one;
       return {
-        ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
+        ...one, game: { name: 'evade', round: ROUND, seed, room: hall, watch: { ...watch, dinner: 'hungry' }, fed: fedWatch(watch, hatch, level) }, target: one.target + Math.max(0, parOf(watch) - watch.walk),
         words: `${one.words} In ${place ? called(place) : 'a room on the way'}: past a guard who waits for his dinner, unseen.`,
       };
     }) };
