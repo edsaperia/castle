@@ -48,10 +48,20 @@ This is the moment in which the player sees what the skis were for. Mouse puts i
 
 - **The rope** is found first: from a roof's edge by `ropeAcross` with the long shot's own reach, **35 m to 70 m**, over the river and on beyond it, **down from us all the way**, for it is ridden; clear under it for whoever hangs from it; and checked to where it is really tied, 1.9 m up the post, at the board's middle. All of Bearbridges 1 to 20 have one, of 35 m to 57 m. Where a castle has none so long, it takes the longest it has, and the shot blows harder across and has a smaller board by the same share (`harderFor`): 35 m over its length.
 - **A hit:** the umbrella opens on the post and holds, and that very rope is **left as one of the castle's** (`castle.ropes`, [ROPES.md](ROPES.md)). Nobody walks it: longer than 16 m, a rope is for riding down. The shot is the first use of it.
-- **A miss** leaves none: the umbrella goes on past the post.
+- **Then down it,** one after another (`downTheRope.ts`, on the rope's own sliding, [ROPES.md](ROPES.md), *Sliding down*): Fox first, who shot it, and the picture rides behind him as it rode behind the bolt; then, from beside the post under the open umbrella, it looks up the rope at Mouse and Dog coming down after him. Nothing is asked of the hands, and it costs nothing on the clock, which stopped with the shot. They end on the far bank.
+- **A miss** leaves none: the umbrella goes on past the post, and nobody rides anywhere.
 - How it went is both parts' results as one: their seconds and par added, and how well as the mean of the two.
-- Elsewhere, `?minigame=longshot` is the shot alone, from the battlements at a post beyond the castle, as before. Not in a heist until two fresh players have had it.
+- Elsewhere, `?minigame=longshot` is the shot alone, from the battlements at a post beyond the castle, as before.
 - The search takes 2 s to 4 s, before it begins.
+
+## In a heist (`src/heist/games/longShot.ts`, `src/minigames/longshot/laid.ts`)
+
+Coordinator, 2026-12-28, on #276: "Two beats, not one that hands over … The roof is a shared stop of the three, found from the castle as it stands, laid beforehand … Bearbridge only, and once a heist."
+
+- **Mouse's beat:** her last beat before Fox's last, in a round before his (a heist has one settled minigame a round), in the room it ends in. From there the picture cuts to the roof, where she puts it together and Dog winds it beside her, and Fox puts the umbrella in; and back to where she came to, for her way goes on from there.
+- **Fox's beat:** his last before the way out, in the room it ends in, on the same roof, which Mouse's beat found and laid: it is looked for once a castle. He shoots; a hit leaves the rope in the castle, and a miss leaves the heist as it was, with the way out it had. Then back to where he came to.
+- **Bearbridge only:** a castle of Bear's house over its river. 15 of Bearbridges 1 to 20 have both; in the other five, Fox's last beat is in the same round as every beat of Mouse's before it, or she has none before it. What it costs to plan: at Bearbridge the settled minigames take 1.2 s to 3.1 s to place on a computer where it has the long shot, against 0.3 s to 0.6 s where it has not, and nearly all of that is looking for the roof; the planning goes on a little at a time, as it did.
+- **Not yet:** the ride down as the heist's way out, which needs the heist's own way out to know of the rope; and Bat's line coming to Mouse by the drop. Both are the heist's.
 
 ## Still to come
 
@@ -59,7 +69,7 @@ At Goosemere the umbrella carries the draught, and drips.
 
 ## The shot (`src/minigames/longshot/`)
 
-**Rough**: `?minigame=longshot`. From the battlements of any castle to a post with a lantern, 42 to 78 m off on the open ground beyond it, with a line behind the bolt. No heist places it yet.
+**Rough**: `?minigame=longshot`. From the battlements of any castle to a post with a lantern, 42 to 78 m off on the open ground beyond it, with a line behind the bolt. A heist places it only at Bearbridge, on its roof (above).
 
 - **The stick points it. Hold,** and the eye goes to the spyglass (the bottle: its green rim is round the picture) and the breath is held. **Let go, and it is loosed:** one bolt, and no other.
 - **The wind** takes the bolt aside, swells and falls, and comes from the other side by turns. Red ribbons by the bow and by the post tell it. Wait for them to hang, or aim off to the other side. In the first three rounds the dots go as far as can be seen through the glass, and bend with the wind.
