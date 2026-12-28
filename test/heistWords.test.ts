@@ -124,6 +124,7 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
     return dressed.doors.hung.find((one) => one.floor === floor && ways.some(([wx, wy]) => Math.hypot(one.at[0] - wx, one.at[1] - wy) < 0.01))?.kind ?? 'arch';
   };
   const nameIn = (floor: number, room: string) => (exit: Exit) => { const beyond = guide.names.get(exit.to)!; return /stair/i.test(beyond.kind) ? beyond.short : exit.kind === 'doorway' ? hungAt(exit, floor, room) : exit.kind === 'arcade' ? 'arch' : 'way through'; };
+  const isStairway = ({ to }: Exit) => /stair/i.test(guide.names.get(to)?.kind ?? '');
   /** Hardly farther in than the door one comes in by: in its wall. */
   const isAlong = (from: { x: number; y: number; facing: number }, one: { x: number; y: number }) => Math.abs((one.x - from.x) * -Math.sin(from.facing) + (one.y - from.y) * Math.cos(from.facing)) < 0.25;
 
@@ -143,11 +144,10 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const nameOf = nameIn(floor, room);
       const { words } = wayOut(guide, { room, floor }, from, exit.to, exit);
       const like = exits.filter((one) => one !== exit && nameOf(one) === nameOf(exit));
-      const shut = nameOf(exit) !== 'door' ? [] : [...dressed.doors.blind.values()].filter((one) => { const at = dressed.storeys.at(one.floor, one.cell); return one.floor === floor && typeof at === 'object' && at.id === room; });
       const isAnyShut = [...dressed.doors.blind.values()].some((one) => { const at = dressed.storeys.at(one.floor, one.cell); return one.floor === floor && typeof at === 'object' && at.id === room; });
       if (/^The only other way out/.test(words)) { only++; expect([exits.length, isAnyShut], `${room}: ${words}`).toEqual([2, false]); }
-      else if (/^The only (door|arch|iron gate)/.test(words)) { only++; expect([...like, ...shut], `${room}: ${words}`).toEqual([]); }
-      else if (/^The (only )?other /.test(words)) { only++; expect([...like, ...shut], `${room}: ${words}`).toEqual([entry]); }
+      else if (/^The other /.test(words)) { only++; expect(like, `${room}: ${words}`).toEqual([entry]); }
+      // A door with an arch on the same side is told from it by which hand or which of them, never by the word.
     }
     expect(only).toBeGreaterThan(0);
   });
@@ -157,11 +157,11 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       const nameOf = nameIn(floor, room);
       const [, count, side] = (exit === entry ? '' : wayOut(guide, { room, floor }, from, exit.to, exit).words).match(/^The (first|second|third|fourth|last) .* on the (left|right) as we come in(?!, (?:round the corner|along the same wall))/) ?? [];
       if (!count) continue;
-      const shut = [...dressed.doors.blind.values()].flatMap((one) => { const at = dressed.storeys.at(one.floor, one.cell); const { from: [ax, ay], to: [bx, by] } = dressed.storeys.cells.get(one.cell)!.sides[one.side]; return one.floor === floor && typeof at === 'object' && at.id === room && nameOf(exit) === 'door' ? [{ to: '', kind: 'doorway' as const, x: (ax + bx) / 2, y: (ay + by) / 2 }] : []; });
-      if (nameOf(exit) === 'door') for (const gate of dressed.storeys.plan.gates) { const at = dressed.storeys.at(gate.floor, gate.cell); if (gate.floor === floor && typeof at === 'object' && at.id === room) shut.push({ to: '', kind: 'doorway', x: (gate.edge[0][0] + gate.edge[1][0]) / 2, y: (gate.edge[0][1] + gate.edge[1][1]) / 2 }); }
+      const shut = [...dressed.doors.blind.values()].flatMap((one) => { const at = dressed.storeys.at(one.floor, one.cell); const { from: [ax, ay], to: [bx, by] } = dressed.storeys.cells.get(one.cell)!.sides[one.side]; return one.floor === floor && typeof at === 'object' && at.id === room && !isStairway(exit) ? [{ to: '', kind: 'doorway' as const, x: (ax + bx) / 2, y: (ay + by) / 2 }] : []; });
+      if (!isStairway(exit)) for (const gate of dressed.storeys.plan.gates) { const at = dressed.storeys.at(gate.floor, gate.cell); if (gate.floor === floor && typeof at === 'object' && at.id === room) shut.push({ to: '', kind: 'doorway', x: (gate.edge[0][0] + gate.edge[1][0]) / 2, y: (gate.edge[0][1] + gate.edge[1][1]) / 2 }); }
       // Those in sight on that side, the nearer the sooner.
       const [hand, far] = [side === 'left' ? 1 : -1, (one: { x: number; y: number }) => Math.hypot(one.x - from.x, one.y - from.y)];
-      const before = [...exits.filter((one) => one !== exit && one !== entry && nameOf(one) === nameOf(exit)), ...shut].filter((one) => {
+      const before = [...exits.filter((one) => one !== exit && one !== entry && (isStairway(exit) ? nameOf(one) === nameOf(exit) : !isStairway(one))), ...shut].filter((one) => {
         const off = bearing(from, from.facing, one) * hand;
         return !bendTo(guide, { room, floor }, from, one) && !isAlong(from, one) && (off > 0.5 ? off < 2.5 : off > -0.5 && sideOfEdgeOn(dressed.storeys, { room, floor }, from, from.facing, one) === side) && far(one) < far(exit);
       });
@@ -211,6 +211,15 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       expect(guideOn(guide, step.state, 0, rest, 'look', at(1), 0.1).state.room, `${segment.room} to ${wrong.to}`).toBe(wrong.to);
     }
     expect(tried).toBeGreaterThan(0);
+  });
+
+  it('call two on one side by a word that is true of both, unless they are of one kind', () => {
+    for (const { room, floor, exits, entry, from } of choices()) for (const exit of exits) {
+      const { words } = wayOut(guide, { room, floor }, from, exit.to, exit);
+      expect(words).not.toMatch(/only (door|arch|iron gate|way through)/);
+      const [, own] = exit === entry ? [] : words.match(/^The (?:left-hand|right-hand|middle|first|second|third|last) (door|arch|iron gate)\b/) ?? [];
+      if (own) expect(exits.filter((one) => one !== entry && nameIn(floor, room)(one) === own).length + (own === 'door' ? dressed.doors.blind.size : 0), `${room}: ${words}`).toBeGreaterThan(1);
+    }
   });
 
   it('stay as they are however one turns, and wherever in the room one goes', () => {

@@ -134,6 +134,8 @@ export interface Mark {
   isSign?: true;
   /** For a sign or a door: the room beyond the way out it hangs by, or in. */
   to?: string;
+  /** A picture that takes looking for: three players of three did not find the one a line named. */
+  isSmall?: true;
   /** What stands open in a way out: nothing to tell it by from the rest, but what it is called. A way with none is an arch. */
   hangs?: 'door' | 'iron gate';
   /** A door that leads nowhere, or out by a gate: nothing to tell a way by, but one that players see, and count. */
@@ -159,7 +161,7 @@ export function marksOf(dressed: DressedCastle, signs: readonly Sign[] = []): Ma
       const { kind, painting } = models[piece.model];
       const words = painting ? PAINTED[painting.subject] : MARKS[kind];
       // What can be knocked over may be in pieces by then.
-      if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1], floor: Math.floor(piece.at[2] / 2 + 0.01) + 1 }]);
+      if (words && !piece.isLoose) marks.set(piece.room, [...marks.get(piece.room) ?? [], { words, x: piece.at[0], y: piece.at[1], floor: Math.floor(piece.at[2] / 2 + 0.01) + 1, ...(painting && painting.size !== 'Great canvas' && { isSmall: true as const }) }]);
     }
   }
   const { plan, storeys } = dressed;

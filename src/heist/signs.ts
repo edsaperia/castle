@@ -124,13 +124,14 @@ function placeBy(guide: Guide, rays: Rays, hung: readonly Hung[], signs: readonl
     if (!isFlat) continue;
     const place = { at: { x: at.x - nx * deep!, y: at.y, z: at.z - nz * deep! }, turn };
     // In plain view of its door: not round a corner from it, where the shield is seen and the door is not.
+    const eye = { x: place.at.x + nx * BEFORE, z: place.at.z + nz * BEFORE };
     const isByDoor = JAMBS.some((aside) => {
-      const [dx, dz] = [exit.x - at.x, -exit.y - at.z];
+      const [dx, dz] = [exit.x - eye.x, -exit.y - eye.z];
       const off = Math.hypot(dx, dz) || 1;
       // To its middle, and to a little on either side.
       const [tx, tz] = [dx - (dz / off) * aside, dz + (dx / off) * aside];
       const far = Math.hypot(tx, tz) || 1;
-      return far < TO_DOOR || !rays.cast(at.x, ground + EYE_HEIGHT, at.z, tx / far, 0, tz / far, far - TO_DOOR);
+      return far < TO_DOOR || !rays.cast(eye.x, ground + EYE_HEIGHT, eye.z, tx / far, 0, tz / far, far - TO_DOOR);
     });
     if (!isByDoor) continue;
     // Seen whole, past the pillars, and not only edge on.
