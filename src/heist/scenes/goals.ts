@@ -1,6 +1,8 @@
 // What the next scene is for, in one short sentence over the plan (Ed, 2026-12-27: "we should get the high level goal of the
 // next scene": "First, Fox scales the wall", "Next, Bat glides onto the roof"). A joining word that is true to the plan, who,
 // and what they do, made from the beat, so that it never promises what the scene does not have. Plain data.
+import type { LaidRam } from '../../minigames/ram/onPage';
+import { breakDoes } from '../dogBreaks';
 import { createRng } from '../../rng';
 import { dinnerDoes, ridesDoes } from '../dinnerWords';
 import { waterDoes } from '../fountainWords';
@@ -60,6 +62,8 @@ export function everyGoal(things: readonly string[], places: readonly string[]):
       ...WITH_A_SHOT, ...PAST_THE_GUARDS, ...PAST_A_GUARD, ...Object.values(NAMES).filter((name) => name !== NAMES[who]).map(springing), ...(who === 'bat' ? [...BY_AIR, ...OVER_THE_ROOFS] : []), ...(who === 'fox' ? [OPENING_GOAL.does] : []), 'gets out',
       // A door unbarred for another, a key taken and brought, the lamps shot out (links.ts).
       ...(Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => [doorDoes(other), keyDoes(other), passDoes(other), darkDoes(other), windowDoes(other)]),
+      // A way broken open for another, which is Dog's to do (dogBreaks.ts).
+      ...(who === 'dachshund' ? (Object.keys(NAMES) as CrewName[]).filter((other) => other !== who).flatMap((other) => (['stones', 'door'] as const).map((shut) => breakDoes(other, shut))) : []),
       // A lift set going for another, which is Mouse's to do (liftLink.ts).
       ...(who === 'mouse' ? (Object.keys(NAMES) as CrewName[]).filter(ridesLift).map(liftDoes) : []),
       // A dinner sent up for the one who waits for it (dinner.ts).
@@ -102,7 +106,10 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const dark = beat.links?.find(({ kind }) => kind === 'dark');
   const window = beat.kind === 'unlatch' ? beat.links?.find(({ kind }) => kind === 'window') : undefined;
   const lift = beat.kind === 'mend' ? beat.links?.find(({ kind }) => kind === 'lift') : undefined;
-  const does = link ? doorDoes(link.for)
+  // And Dog's, where she breaks a way open for them.
+  const broken = beat.kind === 'break' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
+  const does = broken && beat.game ? breakDoes(broken.for, (beat.game.laid as LaidRam).shut)
+    : link ? doorDoes(link.for)
     : key ? (beat.kind === 'key' ? keyDoes : passDoes)(key.for)
     : window ? windowDoes(window.for)
     : dark ? darkDoes(dark.for)

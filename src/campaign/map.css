@@ -290,19 +290,27 @@ text {
 
 nav {
   position: absolute;
-  top: 24px;
-  right: calc(var(--safe) + 24px);
+  top: 18px;
+  right: calc(var(--safe) + 20px);
   display: grid;
   justify-items: end;
-  gap: 4px;
 }
 
+/* As much to press as a thumb needs, and less to see than the castle to play next: they had been larger than its name (#333). */
 nav a {
-  padding: 10px 16px;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
   color: #3f2614;
+  font-size: 14px;
   font-family: Fell, Georgia, serif;
   font-style: italic;
   text-decoration: none;
+}
+
+nav span {
+  padding: 5px 12px;
   /* A slip of paper laid on the map, a little crooked, its short ends torn. */
   border: 0;
   background: linear-gradient(100deg, #f3e3ba, #e9d3a0 70%, #dcc089);
@@ -310,7 +318,7 @@ nav a {
   transform: rotate(1.6deg);
 }
 
-#walk {
+#walk span {
   transform: rotate(-1.2deg);
 }
 

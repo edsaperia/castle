@@ -98,7 +98,7 @@ export function readingTable({ width, depth, design, timber }: Order): Joinery {
     for (const [x, along, turn] of [[0.3, 0.18, 0.4], [0.33, 0.1, 0.25]] as const) work.add('page', new THREE.CylinderGeometry(0.025, 0.025, 0.46, 8).rotateZ(Math.PI / 2).rotateY(turn).translate(width * x, top + 0.03, z + along));
     work.add('gilding', rod(0.012, top, top + 0.05, { x: -width * 0.3, z: z + 0.2 }));
   }
-  for (const [x, k] of [[-0.42, 0], [0.42, 1], [0.06, 2]] as const) for (let n = 0; n < 1 + ((k * 2) % 3); n++) work.book(width * x, top + 0.004 + n * 0.046, z + (k ? -0.02 : 0.05), 0.4 * n + k, k % 2 ? 'blue velvet' : 'leather');
+  for (const [x, k] of [[-0.42, 0], [0.42, 1], [0.06, 2]] as const) for (let n = 0; n < 1 + ((k * 2) % 3); n++) work.book(width * x, top + 0.004 + n * 0.046, z + (k ? -0.02 : 0.05), 0.4 * n + k, k % 2 ? 'red velvet' : 'leather');
   for (const x of [-0.14, 0.2]) work.candle(width * x, top + 0.004, z, 1.15 - top - 0.004 - 0.13);
   return work;
 }

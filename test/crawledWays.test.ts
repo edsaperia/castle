@@ -28,14 +28,17 @@ const all = (placing: ReturnType<typeof placeOwnWays>): Plan => { for (;;) { con
 const askOf = (ownWays: number) => heistRecipe(settle({ ...castleNamed('goosemere')!.recipe, ownWays }, 1), 1).criticalRoute!;
 
 describe('the ask for ways of their own', () => {
-  it('has Mouse crawl on any way of hers but the one to the cloister, where she has the water to turn, and is the same ask otherwise, with Fox’s ledges as in any', () => {
+  it('has Mouse crawl and Dog break through on any way of theirs but one to the cloister, which has the water to turn and its guard to pass, and is the same ask otherwise, with Fox’s ledges as in any', () => {
     const { stops, ways } = askOf(1);
-    const isHers = ({ from }: { from: string }) => stops.find(({ id }) => id === from)!.who === 'mouse';
-    expect(ways.filter(isHers).length).toBeGreaterThan(0);
-    const toWater = ({ to }: { to: string }) => stops.find(({ id }) => id === to)!.purpose === 'cloister';
-    expect(ways.filter((way) => isHers(way) && toWater(way))).toHaveLength(1);
-    for (const way of ways) if (isHers(way)) expect(way.kinds).toEqual(toWater(way) ? undefined : ['crawled']);
-    expect({ ...askOf(1), ways: ways.map(({ kinds, ...way }) => (isHers(way) ? way : { ...way, ...(kinds && { kinds }) })) }).toEqual(askOf(0));
+    const whose = ({ from }: { from: string }) => stops.find(({ id }) => id === from)!.who;
+    const isToCloister = ({ to }: { to: string }) => stops.find(({ id }) => id === to)!.purpose === 'cloister';
+    expect(ways.some(isToCloister)).toBe(true);
+    for (const [who, kind] of [['mouse', 'crawled'], ['dachshund', 'forced']]) {
+      expect(ways.filter((way) => whose(way) === who).length).toBeGreaterThan(0);
+      for (const way of ways) if (whose(way) === who) expect(way.kinds).toEqual(isToCloister(way) ? undefined : [kind]);
+    }
+    const isTheirs = (way: { from: string }) => whose(way) === 'mouse' || whose(way) === 'dachshund';
+    expect({ ...askOf(1), ways: ways.map(({ kinds, ...way }) => (isTheirs(way) ? way : { ...way, ...(kinds && { kinds }) })) }).toEqual(askOf(0));
   });
 });
 

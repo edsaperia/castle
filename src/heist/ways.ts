@@ -13,13 +13,15 @@ export const GONE_ALONG: Readonly<Record<PassageKind, string>> = {
 };
 
 /** The kind that each is asked to go by where a castle has one for them: of those that have both a maker (`src/floorplan/passages.ts`) and a minigame that is played along them (`goesBy`, `games/game.ts`). */
-const ASKED_OF: Partial<Record<CrewName, PassageKind>> = { mouse: 'crawled' };
+const ASKED_OF: Partial<Record<CrewName, PassageKind>> = { mouse: 'crawled', dachshund: 'forced' };
 
-/** The same ask, with each to go by a way of their own on any of their ways that has one; but none to a stop for `busy`, where they have the castle's machine to see to: a beat has one minigame. */
+/** The same ask, with each to go by a way of their own on any of their ways that has one; but not on one that is to lead through a place where they cross another's, nor to a stop for `busy`, where the castle's machine gives each of them something to do: a beat has one minigame. */
 export const withOwnWays = (ask: HeistAsk, busy?: StopPurpose): HeistAsk => ({ ...ask, ways: ask.ways.map((way) => {
   const { who } = ask.stops.find(({ id }) => id === way.from)!;
-  const kind = busy !== undefined && ask.stops.find(({ id }) => id === way.to)!.purpose === busy ? undefined : ASKED_OF[who];
-  return kind ? { ...way, kinds: [kind] } : way;
+  const kind = ASKED_OF[who];
+  const isToCross = ask.places?.some(({ by }) => by.some((use) => 'from' in use && use.from === way.from && use.to === way.to));
+  const isBusy = busy !== undefined && ask.stops.find(({ id }) => id === way.to)!.purpose === busy;
+  return kind && !isToCross && !isBusy ? { ...way, kinds: [kind] } : way;
 }) });
 
 /** What an ask wants of somebody that they do not do. */
