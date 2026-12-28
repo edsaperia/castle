@@ -19,7 +19,7 @@ import { feature } from '../feature';
 const MOST = 8;
 const MOST_SIGNS = 256;
 /** How much of its own colour a sign gives, where no light falls on it. */
-const SHINES = 0.35;
+const SHINES = 0.55;
 const NONE: readonly Sign[] = [];
 
 export const heist = feature({
@@ -56,7 +56,7 @@ export const heist = feature({
     // Its paint shines a little of itself, so that its colour is read from across a dark room.
     painted.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${SHINES.toFixed(2)};`); };
     // And so does its steel, by which a black one is seen at all.
-    const rim = new THREE.MeshLambertMaterial({ color: 0xa4a8ae, emissive: 0xa4a8ae, emissiveIntensity: SHINES / 2 });
+    const rim = new THREE.MeshLambertMaterial({ color: 0xa4a8ae, emissive: 0xa4a8ae, emissiveIntensity: 0.35 });
     const shields = [new THREE.InstancedMesh(face, painted, MOST_SIGNS), new THREE.InstancedMesh(steel, rim, MOST_SIGNS)];
     for (const mesh of shields) {
       mesh.frustumCulled = false;
