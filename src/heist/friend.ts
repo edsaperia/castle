@@ -119,6 +119,8 @@ export function goesOnFrom(from: { x: number; y: number; z: number }, way: reado
 /** Who is glad in which way: the bat is above a hug. */
 export const GREETS: Readonly<Record<CrewName, 'hug' | 'bow'>> = { fox: 'bow', mouse: 'hug', bat: 'bow', dachshund: 'hug' };
 
+/** Told once, some steps into Bat's first walk: a stranger never knew that he could do more than walk (#161). */
+export const WINGS = { says: 'Hold the leap, and our bat opens his wings.', after: 2 } as const;
 /** What they say when they first see who has come, and once they are out. */
 export const WHISPERS: Readonly<Record<CrewName, string>> = {
   fox: '“Psst. Over here,” I whisper.', mouse: '“Psst! In here!” whispers the mouse.', bat: '“Finally. Down here,” whispers the bat.', dachshund: '“Is it supper?” whispers the dog.',

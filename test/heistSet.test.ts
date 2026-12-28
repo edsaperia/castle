@@ -15,7 +15,8 @@ import { withLinks } from '../src/heist/links';
 import { floorName, clearOf, marksOf, nameRooms, standingPlaces } from '../src/heist/places';
 import type { Plan, Start } from '../src/heist/plan';
 import { furtherIn, listed, nextRoundThings } from '../src/heist/rounds';
-import { isEmptyScene, SET, setTakenWords, setWords, withSet } from '../src/heist/sets';
+import { isEmptyScene, SET, everySetSaying, setSays, setTakenWords, setWords, withSet } from '../src/heist/sets';
+import { SET_KINDS } from '../src/heist/loot';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
 import { flatGround } from './helpers/castleChecks';
@@ -116,6 +117,12 @@ describe('the words of a set', () => {
   it('say how many of how many are had as each is taken', () => {
     const set = { kind: 'Gold candlestick' as const, pieces: [7, 7, 7, 7, 7, 7].map(piece) };
     expect([1, 2, 5, 6].map((taken) => setTakenWords(taken, set))).toEqual(['One of six gold candlesticks', 'Two of six gold candlesticks', 'Five of six gold candlesticks', 'All six gold candlesticks']);
+  });
+  it('say once what a whole one is for, by what it is and how many there are', () => {
+    expect(setSays({ kind: 'Gold candlestick', pieces: [7, 7, 7].map(piece) })).toBe('One is a gold candlestick. All three is a fortune. Eyes open.');
+    expect(setSays({ kind: 'Amber necklace', pieces: [7, 7, 7, 7, 7, 7].map(piece) })).toBe('One is an amber necklace. All six is a fortune. Eyes open.');
+    // For whoever records them: each kind of set there is, of three to six.
+    expect(new Set(everySetSaying(SET_KINDS)).size).toBe(4 * SET_KINDS.length);
   });
   it('count several of a kind in a list, and take what is held off what is left a piece for a piece', () => {
     expect(listed(['Jewelled book', 'Gold candlestick', 'Gold candlestick', 'Gold candlestick'])).toBe('the jewelled book and three gold candlesticks');

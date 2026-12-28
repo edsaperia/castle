@@ -22,6 +22,8 @@ export const ACCELERATION = metres(14);
 export const GRAVITY = metres(9.81);
 /** Falling gets no faster than this. */
 export const FASTEST_FALL = metres(30);
+/** On wings held open it comes down no faster than this: from a gallery a storey up that is some 14 m of flight. */
+export const GLIDE_FALL = metres(1);
 /** How far up or down the player can look. */
 export const STEEPEST_LOOK = (85 * Math.PI) / 180;
 /** Movement is worked out this many times a second, however often pictures are drawn. */
