@@ -27,6 +27,37 @@ export const SMUGGLED: Readonly<Partial<Record<TavernName, Readonly<Record<Piece
     // Leaning beside the lute.
     umbrella: { at: [2.45, 0, -0.45], turn: 0.3 },
   },
+  inn: {
+    // By the hearth, among the pans.
+    skis: { at: [2.4, 0, -1.35], turn: -0.5 },
+    // In the corner that the fire does not reach.
+    lute: { at: [-2.05, 0, -0.35], turn: 0.6 },
+    // Among the innkeeper's own, on the mantel.
+    bottle: { at: [1.62, 1.12, -1.55], turn: 0 },
+    line: { at: [-2.35, 1.2, -1.72], turn: 0, isHung: true },
+    // Drying before the fire.
+    umbrella: { at: [1.55, 0, -1.0], turn: 0.3 },
+  },
+  lodge: {
+    // Beside the lodge's own pair, which are crossed on the wall: here nobody would look twice.
+    skis: { at: [2.45, 0, -1.6], turn: -0.2 },
+    // Before the logs.
+    lute: { at: [1.72, 0, -0.95], turn: -0.4 },
+    // Behind the candle, among the supper.
+    bottle: { at: [-0.28, 0.74, -0.52], turn: 0 },
+    line: { at: [1.28, 1.15, -1.75], turn: 0, isHung: true },
+    umbrella: { at: [-2.1, 0, -0.55], turn: 0.3 },
+  },
+  hotel: {
+    // Against the white panels, as if a porter had only just put them down.
+    skis: { at: [-2.0, 0, -1.3], turn: 0.6 },
+    // Under the palm.
+    lute: { at: [1.75, 0, -1.3], turn: -0.5 },
+    // In the ice bucket, before Dog's nose.
+    bottle: { at: [0.42, 0.8, -0.3], turn: 0 },
+    line: { at: [2.3, 1.5, -1.7], turn: 0, isHung: true },
+    umbrella: { at: [-2.35, 0, -0.7], turn: 0.3 },
+  },
 };
 
 /** The pieces in a tavern that has them, each in the tavern's light; nothing in one that has not. */
