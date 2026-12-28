@@ -7,6 +7,8 @@ import { buildLand, castleSolids, planFor } from '../src/castle/createCastle';
 import { climbWindowOf, dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { withClimbingTower } from '../src/floorplan/climbingTower';
+import { withArches } from '../src/floorplan/dogsArches';
+import { dogArchesFor } from '../src/heist/dogArches';
 import type { Channel, FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
@@ -85,7 +87,8 @@ describe('the climbing tower', () => {
   it.each([['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['bearbridge', 2]] as const)('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without: %s, seed %i', (id, seed) => {
     const asked = heistPlan(id, seed);
     // The same heist, written for a tower, in a castle without one.
-    const without = planFor({ ...heistRecipe(recipeOf(id, seed), asked.seed), climbingTower: 'none' }, asked.seed).plan;
+    // With Dog's arches, as the page makes a heist's castle where they are asked (src/heist/dogArches.ts).
+    const without = withArches(planFor({ ...heistRecipe(recipeOf(id, seed), asked.seed), climbingTower: 'none' }, asked.seed).plan, dogArchesFor(recipeOf(id, seed), asked.seed));
     expect(asked.seed).toBe(without.seed);
     expect(without.climbingTower).toBeUndefined();
     expect(asked.rooms.slice(0, without.rooms.length)).toEqual(without.rooms);
@@ -150,7 +153,7 @@ describe('the climbing tower', () => {
 
   // The way on from this castle's window goes right through the great hall, which a player knows by its long table.
   it('leaves the rooms of the heist what they are known by, where the way on from its window goes through them', () => {
-    const { plan, climbTo, furnishings: { models, pieces } } = dressCastle(heistPlan('mousehold', 19));
+    const { plan, climbTo, furnishings: { models, pieces } } = dressCastle(planFor({ ...recipeOf('mousehold', 19), grandFeature: 'none' }, 19, true).plan);
     const hall = plan.rooms.find(({ purpose }) => purpose === 'great hall')!;
     expect(climbTo!.way.filter(({ floor, cell }) => floor === hall.floor && hall.cells.includes(cell)).length).toBeGreaterThan(2);
     expect(pieces.filter(({ room, model }) => room === hall.id && models[model].kind === 'Trestle table')).toHaveLength(1);

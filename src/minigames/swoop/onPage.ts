@@ -15,6 +15,7 @@ import { createSwoopEars } from './sounds';
 import { startSwoop, type SwoopRun } from './swoop';
 import { createSwoopView, type SwoopView } from './view';
 import { INTRO, resultWords, saysNow, taskOf } from './words';
+import { ease } from '../../sums';
 
 /** The middle of his body as he lies on the air, over his feet. */
 const MIDDLE = metres(0.7);
@@ -23,7 +24,6 @@ const CHASE = { back: metres(3.1), over: metres(1.5), ahead: metres(2.6), follow
 const COMES = 1.15;
 const OFF_STONE = metres(0.25);
 
-const ease = (k: number) => { const t = Math.min(1, Math.max(0, k)); return t * t * (3 - 2 * t); };
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** `snuffed` is where the castle keeps which of its candles are out: they go out there as he goes by, and stay so. */

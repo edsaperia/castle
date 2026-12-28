@@ -166,7 +166,7 @@ export function createOpening(page: OpeningPage, body: HTMLElement = document.bo
   let isOut = false;
   /** `?tavern=no` is for whoever wants the road, such as the browser checks; and a minigame that the address asks for begins by itself, or in a heist that begins at its beat (`?try=`). */
   const address = new URLSearchParams(location.search);
-  const isWanted = address.get('tavern') !== 'no' && !address.has('minigame') && !address.has('try');
+  const isWanted = address.get('tavern') !== 'no' && !address.has('minigame') && !address.has('bat') && !address.has('try');
   /** Where the climber is, and how long the last picture stood. */
   let standing: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   let lasted = 0;

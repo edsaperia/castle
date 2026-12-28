@@ -14,7 +14,8 @@ import type { MinigameResult, Round, Touch } from './frame';
 import { createMinigameHud } from './hud';
 import type { Playing, Seen, Spot } from './minigame';
 import { minigameNamed } from './minigames';
-import { askedFor } from './names';
+import { crossbowIn } from './fit/crossbow/onPage';
+import { askedFor, asksForCrossbow } from './names';
 import { minigameStage } from './stage';
 
 /** How a heist's plan begins one: just as it was found; and, for one that is being tried, with a way out of it. */
@@ -219,7 +220,7 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     setGuardsInPlay(undefined);
   }
 
-  function begin(which: string | ((castle: OpenCastle) => Playing), own: Round, seed: number, done?: typeof told, room?: string, as: BeginsAs = {}): boolean {
+  function begin(which: string | ((castle: OpenCastle) => Playing | undefined), own: Round, seed: number, done?: typeof told, room?: string, as: BeginsAs = {}): boolean {
     stop();
     [isRough, playedFor] = [as.isRough === true, 0];
     [last, back, near] = [undefined, 0, asked ? 0 : 1];
@@ -263,7 +264,8 @@ export function createMinigamePlay(surface: HTMLElement, page: DrawnPage, body: 
     address.set('round', String(round));
     address.set('turn', String(turn));
     history.replaceState(null, '', `?${address}`);
-    if (!begin(asked.name, round, castle.plan.seed + turn * 7919)) hud.refuse('This castle has no place for it. Try another castle.');
+    const seed = castle.plan.seed + turn * 7919;
+    if (!begin(asksForCrossbow(location.search) ? (from) => crossbowIn(from, round, seed) : asked.name, round, seed)) hud.refuse('This castle has no place for it. Try another castle.');
   }
 
   return {

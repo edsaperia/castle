@@ -39,7 +39,8 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       }
     }
   }
-  for (const { id, room, by } of plan.places ?? []) {
+  for (const { id, room, by, offers, overlooked } of plan.places ?? []) {
+    if (overlooked && (plan.beats[overlooked.beat]?.where.room !== overlooked.room || !offers.overlookedFrom.includes(overlooked.room))) problems.push(`the place ${id} is not looked down into from ${overlooked.room}`);
     if (!rooms.has(room)) problems.push(`the place ${id} is in ${room}, and there is no such room`);
     by.forEach(({ who, beat, endsThere }, i) => {
       const own = plan.beats[beat];
@@ -94,8 +95,8 @@ export function checkPlan(plan: Plan, dressed: DressedCastle, graph: NavGraph, l
       if (!isRoom(here) || here.id !== beat.where.room) say(`the ${beat.item.kind} is not in the room`);
       // Its foot is on a piece of the room's furniture, at one of the places that are known to be bare (loot.ts). What the
       // player meets of a piece is a plain block round all that is on it, so that says nothing of how high its top is.
-      const own = names.get(beat.where.room)?.source?.at;
-      if (!own || Math.hypot(own.x - x, own.y - y, own.z - z) > 0.01) say(`the ${beat.item.kind} stands on nothing`);
+      const { source, spare = [] } = names.get(beat.where.room) ?? {};
+      if (![...(source ? [source] : []), ...spare].some(({ at }) => Math.hypot(at.x - x, at.y - y, at.z - z) <= 0.01)) say(`the ${beat.item.kind} stands on nothing`);
       // And that block is there.
       const surface = level?.surfaceBelow(x, z, y + 1, y - 0.05);
       if (level && surface === undefined) say(`there is no furniture where the ${beat.item.kind} is`);

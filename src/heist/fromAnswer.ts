@@ -130,6 +130,16 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       const isGathered = before !== undefined && beats.at(-1)!.round !== round && !(who === flies && beats.every((beat) => beat.who !== who));
       const walker = own && isGathered ? { ...own, at: before!.at, stepBack: before!.stepBack } : own;
       const place = names.get(one.room);
+      const inKitchen = walker && stop.purpose === 'great hall' && stop.thing ? kitchenBeat(stop, who, { ...walker, hour }, place, isGathered) : undefined;
+      if (inKitchen) {
+        unkept.push(`the ${stop.thing!.toLowerCase()} in the great hall: it is in the kitchen`);
+        beatOf.set(stop.id, beats.length);
+        beats.push(inKitchen.beat);
+        for (const id of inKitchen.beat.route.path) walked.add(id);
+        walkers.set(who, before = inKitchen.walker);
+        hour = inKitchen.walker.hour;
+        continue;
+      }
       if (!walker || !place?.landmark) {
         dropped.push(`${stop.who}'s ${stop.purpose}: ${walker ? 'nothing there tells it from another room' : `${who} has nowhere to start`}`);
         continue;
@@ -153,6 +163,18 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       hour = beat.walker.hour;
     }
     for (const { who, by, where } of starts) waysOut.push(wayOut(who, by, where.room, round));
+  }
+
+  /** What a hall has no place for, or only one that nobody can reach, is on another table of the great kitchen under it, and the scene is there. */
+  function kitchenBeat(stop: HeistStop, who: CrewName, walker: Walker, hall: NamedRoom | undefined, isGathered: boolean): ReturnType<typeof beatIn> {
+    const kitchen = [...names.values()].find(({ spare }) => spare);
+    if (!kitchen || (hall?.landmark && hall.source?.kind === stop.thing && beatIn(making, walker, hall, 'pick up', who, (ends) => routeTo(graph, walker.at, ends, crownPlaces), stop.round))) return undefined;
+    // The way that was given to the hall is no way to the kitchen.
+    for (const table of kitchen.spare!) {
+      const made = tryBeat({ ...stop, id: 'kitchen', purpose: 'kitchen' }, who, { ...kitchen, source: { kind: stop.thing!, ...table } }, walker, true, undefined, isGathered);
+      if (made?.beat.kind === 'pick up') return made;
+    }
+    return undefined;
   }
 
   /** Whoever is locked up, in the cell whose door is seen best from where one comes in, and how much further it is by way of the keys. */
@@ -247,7 +269,10 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       return { who: beats[beat]?.who ?? (use.who as CrewName), beat, endsThere: 'at' in use };
     });
     const isThere = by.every(({ beat, endsThere }, i) => beat >= 0 && (i === 0 || beat > by[i - 1].beat) && (endsThere ? beats[beat].where.room === room : beats[beat].route.path.some((id) => graph.room[id] === room)));
-    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers }];
+    const lookout = beats.findIndex(({ who, where }) => who === one.asked.overlookedBy && one.offers.overlookedFrom.includes(where.room));
+    if (one.asked.overlookedBy && lookout < 0) unkept.push(`${one.asked.overlookedBy} to look down into ${room}: no gallery there has a door from a room of theirs`);
+    const overlooked = lookout < 0 ? {} : { overlooked: { who: beats[lookout].who, room: beats[lookout].where.room, beat: lookout } };
+    if (isThere) return [{ id: one.asked.id, is: one.asked.is, room, floor: one.floor, by, offers: one.offers, ...overlooked }];
     unkept.push(`the ${one.asked.is} in ${room}: a beat goes round it`);
     return [];
   });

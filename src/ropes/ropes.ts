@@ -1,0 +1,75 @@
+// The ropes that somebody has left in a castle: one thing, whoever left it and whoever comes to it. It has two ends, and
+// what it is good for follows from how it lies. Whoever leaves one says where; it is drawn by the castle's `ropes` feature,
+// climbed by `climbing.ts`, and stays as it was left until the castle begins anew. Plain data, in the drawing's
+// coordinates: up is y.
+import type { Vec } from '../play/vec';
+
+/** What holds an end. */
+export interface RopeEnd { readonly at: Vec; readonly by: 'hook' | 'nothing' }
+/** Where somebody stands who gets on it, or off. */
+export interface Stands { readonly top: Vec; readonly foot: Vec }
+export interface CastleRope {
+  readonly id: number;
+  /** The higher first. */
+  readonly ends: readonly [RopeEnd, RopeEnd];
+  /** For one that goes up a wall. */
+  readonly stands?: Stands;
+}
+/** Hung by one end, it is a way up and down; tight and level, something to walk along; tight and sloping, to slide down. */
+export type Lie = 'hangs' | 'level' | 'slopes';
+
+export interface Ropes {
+  /** Counts up with each change, for those who need only know that there was one. */
+  readonly version: number;
+  readonly all: readonly CastleRope[];
+  leave(rope: Omit<CastleRope, 'id'>): CastleRope;
+  /** Takes one up again. */
+  take(id: number): void;
+  clear(): void;
+}
+
+export function createRopes(): Ropes {
+  let all: readonly CastleRope[] = [];
+  let [version, last] = [0, 0];
+  return {
+    get version() { return version; },
+    get all() { return all; },
+    leave(rope) {
+      const { ends: [a, b] } = rope;
+      const left = { ...rope, ends: a.at.y >= b.at.y ? [a, b] as const : [b, a] as const, id: ++last };
+      all = [...all, left];
+      version++;
+      return left;
+    },
+    take(id) {
+      const kept = all.filter((one) => one.id !== id);
+      if (kept.length === all.length) return;
+      all = kept;
+      version++;
+    },
+    clear() {
+      if (all.length === 0) return;
+      all = [];
+      version++;
+    },
+  };
+}
+
+/** No steeper than this, up over along, it is walked: about 10°. */
+const WALKED = 0.18;
+export function lieOf({ ends: [{ at: a, by }, { at: b, by: lower }] }: Pick<CastleRope, 'ends'>): Lie {
+  if (by === 'nothing' || lower === 'nothing') return 'hangs';
+  return a.y - b.y <= WALKED * Math.hypot(a.x - b.x, a.z - b.z) ? 'level' : 'slopes';
+}
+
+/** The nearest rope that somebody can get on where they stand, at its foot or its top. */
+export function ropeAt(ropes: Pick<Ropes, 'all'>, at: Vec, end: keyof Stands, reach: number, high: number): CastleRope | undefined {
+  let [found, nearest]: [CastleRope | undefined, number] = [undefined, reach];
+  for (const rope of ropes.all) {
+    const stand = rope.stands?.[end];
+    if (!stand || lieOf(rope) !== 'hangs' || Math.abs(stand.y - at.y) > high) continue;
+    const far = Math.hypot(stand.x - at.x, stand.z - at.z);
+    if (far <= nearest) [found, nearest] = [rope, far];
+  }
+  return found;
+}
