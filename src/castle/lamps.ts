@@ -222,14 +222,20 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
     return wall ? [onWall('Fireplace', room.id, wall, (room.floor - 1) * FLOOR)] : [];
   }
 
+  /** In an open stairwell, how high the flight from this floor is in the middle of a cell that it climbs over. */
+  const upFlight = (floor: number, cell: string): number => {
+    const over = plan.stairs.find((stair) => stair.kind === 'flight' && stair.bottom.floor === floor && stair.over?.includes(cell))?.over;
+    return over ? ((over.indexOf(cell) + 0.5) / over.length) * FLOOR : 0;
+  };
+
   /** A torch at each landing, and one chandelier down the open middle, half way up. */
   function wellLamps(room: Room): Lamp[] {
     const { cells, landings, from } = plan.stairwells.find((well) => well.cells.includes(room.cells[0]))!;
     const middle = storeys.cells.get(cells[4])!.centre;
     const [ceiling, half] = [(from + room.floorsHigh - 2) * FLOOR + VAULT_TOP - 0.13, (room.floorsHigh * FLOOR) / 2];
     const torch = (cells: readonly string[], i: number, name: string) => {
-      const wall = pick(cells.flatMap((id) => plainWalls(from + i, storeys.cells.get(id)!)), `${name} ${room.id} ${i}`);
-      return wall ? [onWall('Wall torch', room.id, wall, (from + i - 1) * FLOOR + TORCH_HEIGHT)] : [];
+      const wall = pick(cells.flatMap((id) => plainWalls(from + i, storeys.cells.get(id)!).map((side) => ({ id, side }))), `${name} ${room.id} ${i}`);
+      return wall ? [onWall('Wall torch', room.id, wall.side, (from + i - 1) * FLOOR + TORCH_HEIGHT + upFlight(from + i, wall.id))] : [];
     };
     const byLandings = landings.flatMap((id, i) => torch([id], i, 'torch'));
     // Where a lift goes up the middle nothing hangs there: more torches in its place, across from the landings.
@@ -259,10 +265,10 @@ export function placeLamps({ storeys, chance, hasVault, ceilingOver, hasWindow, 
       const isFoot = plan.stairs.some(({ kind, bottom }) => kind === 'straight' && bottom.floor === floor && bottom.cell === cell);
       const height = (floor - 1) * FLOOR + TORCH_HEIGHT + (isSpiral ? ON_SPIRAL.up : isFoot ? UP_FLIGHT : 0);
       if (lamps.length >= MOST_LAMPS || lamps.some(({ light }) => Math.hypot(light[0] - x, light[1] - y, light[2] - height) < NEAR_DOOR)) continue;
-      const [nearest] = room.cells.flatMap((id) => plainWalls(floor, storeys.cells.get(id)!))
-        .map((side) => ({ side, far: Math.hypot((side.from[0] + side.to[0]) / 2 - x, (side.from[1] + side.to[1]) / 2 - y) }))
+      const [nearest] = room.cells.flatMap((id) => plainWalls(floor, storeys.cells.get(id)!).map((side) => ({ id, side })))
+        .map(({ id, side }) => ({ id, side, far: Math.hypot((side.from[0] + side.to[0]) / 2 - x, (side.from[1] + side.to[1]) / 2 - y) }))
         .filter(({ far }) => far < (isSpiral ? ON_SPIRAL.near : NEAR_DOOR)).sort((a, b) => a.far - b.far);
-      if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height));
+      if (nearest) lamps.push(onWall('Wall torch', room.id, nearest.side, height + upFlight(floor, nearest.id)));
     }
     if (lamps.length || room.kind === 'straightStair') return lamps;
     return isSpiral ? upSpiral(room, room.floor + 1) : byTheWay(room, []).slice(0, 1);
