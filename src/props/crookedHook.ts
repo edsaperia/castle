@@ -42,11 +42,22 @@ export function crookedWire(points: readonly { readonly x: number; readonly y: n
   const curve = new THREE.CatmullRomCurve3(points.filter((_, i) => i % 3 === 0 || i === points.length - 1).map(({ x, y }) => new THREE.Vector3(x, y, 0)));
   return new THREE.TubeGeometry(curve, 220, thick / 2, 7);
 }
-/** What the keys' hook grows out of, on a sleeper's belt: a boss, and a strap from there round to his back. */
-export const beltHook = (root: { readonly x: number; readonly y: number }): THREE.BufferGeometry => mergeGeometries([
-  new THREE.CylinderGeometry(metres(0.05), metres(0.06), metres(0.05), 12).rotateX(Math.PI / 2),
-  new THREE.BoxGeometry(metres(0.36), metres(0.05), metres(0.012)).translate(metres(0.18), 0, 0).rotateY(0.75),
-])!.translate(root.x, root.y, -metres(0.01));
+/** The keys' hook is twice as thick as the crown's: two new players took a thin one for a line in the air. */
+export const BELT_WIRE = metres(0.02);
+/** The dark edge round it, drawn from behind, so far out: it is seen before a pale wall and a pale tabard. */
+export const EDGE = metres(0.007);
+/** From where it begins, by the sleeper's side, to his belt: so far along, down, and in towards him. */
+const TO_BELT = new THREE.Vector3(metres(0.41), metres(-0.205), metres(-0.1));
+/** What the keys' hook is held by, from its first point: a strap of leather that goes down to the sleeper's belt, and the plates of brass at both its ends. */
+export function beltHook(root: { readonly x: number; readonly y: number }): { strap: THREE.BufferGeometry; plates: THREE.BufferGeometry } {
+  const long = TO_BELT.length();
+  const strap = new THREE.BoxGeometry(long, metres(0.045), metres(0.014)).translate(long / 2, 0, 0)
+    .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), TO_BELT.clone().normalize()));
+  const plate = (at: THREE.Vector3, radius: number) => new THREE.CylinderGeometry(radius, radius, metres(0.03), 14).rotateX(Math.PI / 2).translate(at.x, at.y, at.z);
+  const plates = mergeGeometries([plate(new THREE.Vector3(), metres(0.036)), plate(TO_BELT, metres(0.03))])!;
+  for (const one of [strap, plates]) one.translate(root.x, root.y, -metres(0.014));
+  return { strap, plates };
+}
 export const armTo = (root: THREE.Vector3, post: THREE.Vector3): THREE.BufferGeometry => bar([post, new THREE.Vector3((post.x + root.x) / 2, Math.min(post.y, root.y) - metres(0.02), (post.z + root.z) / 2), root], metres(0.014), 12);
 
 /** The crown on its ring, whose middle is at 0: it hangs behind the wire that goes through that. */

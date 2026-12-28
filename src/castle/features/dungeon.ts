@@ -10,10 +10,10 @@ import { leavesOf } from '../doors';
 import { placeDungeon, type DungeonPlaces } from '../dungeon';
 import { feature } from '../feature';
 import { gaolersHook } from '../gaolersHook';
-import { HOOK_UP, OUT, WIRE } from '../../minigames/paw/measures';
+import { HOOK_UP, OUT } from '../../minigames/paw/measures';
 import { facing, placeAt } from '../../minigames/paw/place';
 import { bentWire } from '../../minigames/paw/wire';
-import { beltHook, crookedWire } from '../../props/crookedHook';
+import { BELT_WIRE, beltHook, crookedWire, EDGE } from '../../props/crookedHook';
 import type { Block, Furnishings } from '../furnish';
 import { looseWall } from '../looseWall';
 import { wayThrough } from '../measures';
@@ -22,6 +22,8 @@ declare module '../feature' {
   interface Made { dungeon: { places: DungeonPlaces; bars: Furnishings } | null }
 }
 
+/** The strap that the gaoler's hook hangs by, as his belt is. */
+const LEATHER = 0x4a2f20;
 /** What comes in to a cell through its bars from the gaoler's lamp. */
 const THROUGH_BARS = { strength: 0.5, reach: 3.6 };
 export const dungeon = feature({
@@ -92,7 +94,9 @@ export const dungeon = feature({
       const { x, y, z } = placeAt(hook, OUT.hook, 0, HOOK_UP);
       hanger.position.set(x, y, z);
       hanger.rotation.y = facing(hook);
-      hanger.add(new THREE.Mesh(crookedWire(points, WIRE), brass), new THREE.Mesh(beltHook(points[0]), iron));
+      const { strap, plates } = beltHook(points[0]);
+      hanger.add(new THREE.Mesh(crookedWire(points, BELT_WIRE), brass), new THREE.Mesh(plates, brass), new THREE.Mesh(strap, new THREE.MeshStandardMaterial({ color: LEATHER, roughness: 0.9 })),
+        new THREE.Mesh(crookedWire(points, BELT_WIRE + EDGE * 2), new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1, side: THREE.BackSide })));
       lightInRoom(hanger, light, dressed.roomNumbers.get(places.room)!, 0.1);
       object.add(hanger);
     }
