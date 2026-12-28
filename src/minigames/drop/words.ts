@@ -4,6 +4,8 @@ import { HELP } from './measures';
 import type { DropRun } from './drop';
 
 export const INTRO = 'You fly round by yourself. Let go when the mark turns green.';
+/** And what Fox says of it meanwhile. */
+export const TOLD = 'Bat goes round, and lets go when the mark turns green.';
 export const theStick = (who: string): string => `Lean with the stick, to bring the mark over ${who}.`;
 /** They are said for so long, one after the other. */
 const [INTRO_FOR, STICK_FOR] = [4, 5];

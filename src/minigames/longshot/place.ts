@@ -18,6 +18,11 @@ export interface Range {
   /** The middle of the board, and the ground its post stands on. */
   readonly mark: Vec;
   readonly ground: number;
+  /**
+   * Where the post is nearer than the long shot asks, as on a castle with no rope of 35 m: the wind blows harder across by
+   * this share, and the board is smaller by it, so that it is never an easy one. 1, or none, as the rounds have it.
+   */
+  readonly harder?: number;
 }
 
 const WAYS = 24;

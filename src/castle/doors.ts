@@ -15,6 +15,7 @@ import { modelKey, type Furnishing, type Furnishings, type Model } from './furni
 import { frameOf, SURROUND } from './halfWall';
 import { away, cornersOf, overlaps, strip, type Footprint } from './footprint';
 import type { Lamp } from './lamps';
+import type { CastleLedge } from './ledges';
 import { COURT_WAY, type Narrows } from './railings';
 import type { WorkRooms } from './workRooms';
 import { FLOOR, HALF_WALL, PIER, wayThrough, type Hole } from './measures';
@@ -147,9 +148,11 @@ export interface HangOptions extends BlindOptions { hasVault(room: Room): boolea
   /** Where gates could stand across a court. */
   narrows: readonly Narrows[];
   workRooms: WorkRooms;
+  /** The ledges outside: no leaf stands before the windows that one goes out to them by. */
+  ledges?: readonly CastleLedge[];
 }
 
-export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms }: HangOptions): Doors {
+export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, narrows, workRooms, ledges = [] }: HangOptions): Doors {
   const { plan } = storeys;
   const isOfMice = plan.recipe.house === 'crumb';
   const models: Model[] = [];
@@ -248,6 +251,10 @@ export function hangDoors({ storeys, chance, hasVault, hasWindow, lamps, blind, 
     for (const cell of between) noteWay(floor, cell, edge);
   }
   for (const { floor, cell, edge } of plan.gates) noteWay(floor, cell, edge);
+  for (const { floor, ends } of ledges) for (const { cell, side } of ends) {
+    const { from, to } = storeys.cells.get(cell)!.sides[side];
+    noteWay(floor, cell, [from, to]);
+  }
 
   /** What a leaf has to keep clear of in and round one cell on one floor. */
   interface Surroundings {

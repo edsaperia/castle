@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { metres } from '../scale';
 import { joined, tinted } from './pushThings';
 
-const CLAY = 0xc4673a;
-const PALE_CLAY = 0xe9d3ac;
-const DARK_CLAY = 0x7d3a20;
+/** Glazed blue and cream, to stand out from warm tiles. */
+const GLAZE = 0x3b7296;
+const PALE_GLAZE = 0xf2e8d2;
+const DARK_GLAZE = 0x22455d;
 const MARBLE = 0xebe6da;
 const MARBLE_SHADE = 0xb9b1a2;
 const LAUREL = 0xc79a3c;
@@ -22,10 +23,10 @@ const lathe = (points: readonly (readonly [number, number])[], colour: number, r
 export function jarShape(size: number): THREE.BufferGeometry {
   const s = (x: number, y: number) => [x * size, y * size] as const;
   return joined([
-    lathe([s(0, 0), s(0.17, 0), s(0.2, 0.05), s(0.31, 0.24)], CLAY),
-    lathe([s(0.31, 0.24), s(0.345, 0.36), s(0.33, 0.46)], PALE_CLAY),
-    lathe([s(0.33, 0.46), s(0.27, 0.58), s(0.17, 0.67), s(0.155, 0.73)], CLAY),
-    lathe([s(0.155, 0.73), s(0.22, 0.79), s(0.2, 0.81), s(0.13, 0.76), s(0.12, 0.6)], DARK_CLAY),
+    lathe([s(0, 0), s(0.17, 0), s(0.2, 0.05), s(0.31, 0.24)], GLAZE),
+    lathe([s(0.31, 0.24), s(0.345, 0.36), s(0.33, 0.46)], PALE_GLAZE),
+    lathe([s(0.33, 0.46), s(0.27, 0.58), s(0.17, 0.67), s(0.155, 0.73)], GLAZE),
+    lathe([s(0.155, 0.73), s(0.22, 0.79), s(0.2, 0.81), s(0.13, 0.76), s(0.12, 0.6)], DARK_GLAZE),
     lathe([s(0.13, 0.7), s(0, 0.7)], 0x1c120c),
   ]);
 }
@@ -33,7 +34,7 @@ export function jarShape(size: number): THREE.BufferGeometry {
 /** A curved bit of a jar, about its own middle. */
 export function shardShape(size: number): THREE.BufferGeometry {
   const own = new THREE.SphereGeometry(size * 0.3, 3, 2, 0, 0.8, 1, 0.75);
-  return joined([tinted(own.clone(), CLAY), tinted(own.clone().scale(-0.96, 0.96, 0.96).rotateY(Math.PI), PALE_CLAY)]).center();
+  return joined([tinted(own.clone(), GLAZE), tinted(own.clone().scale(-0.96, 0.96, 0.96).rotateY(Math.PI), PALE_GLAZE)]).center();
 }
 
 /** A marble bust on a heavy plinth, on its square: the kind of thing that no dog moves. */

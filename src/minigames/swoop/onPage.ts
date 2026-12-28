@@ -14,7 +14,7 @@ import { overHall, underFinger } from './picture';
 import { createSwoopEars } from './sounds';
 import { startSwoop, type SwoopRun } from './swoop';
 import { createSwoopView, type SwoopView } from './view';
-import { INTRO, resultWords, saysNow, taskOf } from './words';
+import { INTRO, TOLD, resultWords, saysNow, taskOf } from './words';
 import { ease } from '../../sums';
 
 /** The middle of his body as he lies on the air, over his feet. */
@@ -116,6 +116,7 @@ export function swooping(hall: Hall, level: Pick<Level, 'cast'>, snuffed?: Snuff
       return { task: taskOf(run), left: `${left > 0 ? `${left} alight` : 'all out'}${run.style > 0 ? ` · style ${run.style}` : ''}`, ...(now && { now }) };
     },
     intro: INTRO,
+    told: TOLD,
     // The whole picture is the button; the word is for a computer's key.
     get button() { return run.doing === 'draws' ? 'Draw' : 'Roll'; },
     get meter() { return run.doing === 'draws' ? Math.min(0.994, run.breath) : undefined; },

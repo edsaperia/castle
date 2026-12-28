@@ -28,10 +28,12 @@ const all = (placing: ReturnType<typeof placeOwnWays>): Plan => { for (;;) { con
 const askOf = (ownWays: number) => heistRecipe(settle({ ...castleNamed('goosemere')!.recipe, ownWays }, 1), 1).criticalRoute!;
 
 describe('the ask for ways of their own', () => {
-  it('has Mouse crawl on any way of hers, nobody else yet, and is the same ask otherwise', () => {
+  it('has Mouse crawl on any way of hers, and is the same ask otherwise, with Fox’s ledges as in any', () => {
     const { stops, ways } = askOf(1);
-    for (const { from, kinds } of ways) expect(kinds).toEqual(stops.find(({ id }) => id === from)!.who === 'mouse' ? ['crawled'] : undefined);
-    expect({ ...askOf(1), ways: ways.map(({ kinds: _, ...way }) => way) }).toEqual(askOf(0));
+    const isHers = ({ from }: { from: string }) => stops.find(({ id }) => id === from)!.who === 'mouse';
+    expect(ways.filter(isHers).length).toBeGreaterThan(0);
+    for (const way of ways) if (isHers(way)) expect(way.kinds).toEqual(['crawled']);
+    expect({ ...askOf(1), ways: ways.map(({ kinds, ...way }) => (isHers(way) ? way : { ...way, ...(kinds && { kinds }) })) }).toEqual(askOf(0));
   });
 });
 
@@ -79,7 +81,7 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a way inside t
     expect([...rooms].sort()).toEqual([passage.from.room, passage.to.room].sort());
     const [{ from, to }] = beat.route.stretches!.filter((one) => one.passage);
     expect([from, to].map((at) => graph.room[beat.route.path[at]])).toEqual(rooms);
-    expect(beat.stages.some(({ words }) => words.includes('Crawl in at the mousehole'))).toBe(true);
+    expect(beat.stages.some(({ words }) => /\bcrawl in at the mousehole/i.test(words))).toBe(true);
     expect(checkPlan(own, dressed, graph, level)).toEqual([]);
     expect(own.beats.filter(({ game }) => game?.name === 'walls')).toHaveLength(1);
   });
@@ -90,6 +92,10 @@ describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a way inside t
     expect(walked.beats.flatMap(({ stages, words }) => [words, ...stages.map((stage) => stage.words)]).filter((words) => /mousehole/i.test(words))).toEqual([]);
     expect(checkPlan(walked, dressed, graph, level)).toEqual([]);
     expect(walked.beats.map(({ where }) => where)).toEqual(plan.beats.map(({ where }) => where));
+  });
+
+  it('is left alone once it has its minigame, as Fox’s ledge round a barred door has', () => {
+    expect(all(placeOwnWays(own, dressed, level, nameRooms(dressed), graph, [])).beats).toEqual(own.beats);
   });
 
   it('is not taken for another minigame, though there were no other place for that', () => {
@@ -130,9 +136,9 @@ describe('the walls that somebody crawls along inside', () => {
   });
 });
 
-it('finds no passage twice, and none in a castle whose heist asks for none', () => {
-  const plan = firstCastle('goosemere', {}, () => true);
-  expect(plan.passages).toBeUndefined();
+it('finds no passage twice, and has none in a castle whose heist asks for none', () => {
+  const plan = firstCastle('goosemere', { ownWays: 0 }, () => true);
+  expect(plan.passages?.filter(({ kind }) => kind === 'crawled') ?? []).toEqual([]);
   const ids = crawlsInside(plan).map(({ id }) => id);
   expect(ids.length).toBeGreaterThan(50);
   expect(new Set(ids).size).toBe(ids.length);

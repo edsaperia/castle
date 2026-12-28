@@ -7,6 +7,7 @@
 //   within the board (a pillar, a chandelier, the vault);
 // - the front of the room, from its near wall to the board, as a doll's house's front comes away;
 // - whatever is higher than the room's walls are kept, in its plan or nearer the eye: the vault, floors and roofs above.
+// And, where it is asked for, whatever is further beyond the room's plan than so much, floors and all.
 // So the far walls, what stands against them and the lamps' light stay, and it is still that room.
 import * as THREE from 'three';
 
@@ -25,6 +26,8 @@ export interface Lid {
   readonly walls: number;
   /** The front of the room goes from this high, if not from `knee`: lower, where what stands in the room is to be seen whole. */
   readonly front?: number;
+  /** Nothing is seen of the castle further than this beyond the room's plan, if it is given: so that the rooms round about are not looked at. */
+  readonly beyond?: number;
 }
 
 const uniforms = {
@@ -32,7 +35,7 @@ const uniforms = {
   lidAxes: { value: new THREE.Vector4(1, 0, 0, -1) },
   lidBoard: { value: new THREE.Vector4() },
   lidRoom: { value: new THREE.Vector4() },
-  lidHeights: { value: new THREE.Vector3() },
+  lidHeights: { value: new THREE.Vector4() },
 };
 
 /** Takes a lid off, or puts it back with `undefined`. */
@@ -44,7 +47,7 @@ export function setLid(lid: Lid | undefined): void {
   uniforms.lidAxes.value.set(right.x, right.z, away.x, away.z);
   uniforms.lidBoard.value.set(board.left, board.right, board.near, board.far);
   uniforms.lidRoom.value.set(room.left, room.right, room.near, room.far);
-  uniforms.lidHeights.value.set(lid.knee, lid.walls, lid.front ?? lid.knee);
+  uniforms.lidHeights.value.set(lid.knee, lid.walls, lid.front ?? lid.knee, lid.beyond ?? 1e4);
 }
 
 /** Whether a lid is off. */
@@ -52,14 +55,15 @@ export const isLidOff = (): boolean => uniforms.lidOrigin.value.w > 0;
 
 const PARS = `
   uniform vec4 lidOrigin, lidAxes, lidBoard, lidRoom;
-  uniform vec3 lidHeights;
+  uniform vec4 lidHeights;
   varying vec3 vLidPlace;
   bool lidTakes(vec3 place) {
     if (lidOrigin.w <= 0.0) return false;
     float above = place.y - lidOrigin.z;
-    if (above < min(lidHeights.x, lidHeights.z)) return false;
     vec2 from = place.xz - lidOrigin.xy;
     vec2 on = vec2(dot(from, lidAxes.xy), dot(from, lidAxes.zw));
+    if (max(max(lidRoom.x - on.x, on.x - lidRoom.y), max(lidRoom.z - on.y, on.y - lidRoom.w)) > lidHeights.w) return true;
+    if (above < min(lidHeights.x, lidHeights.z)) return false;
     bool across = on.x > lidRoom.x && on.x < lidRoom.y;
     // Over the walls, in the room's plan or nearer the eye than it.
     if (above > lidHeights.y && across && on.y < lidRoom.w) return true;

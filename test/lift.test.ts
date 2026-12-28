@@ -6,6 +6,7 @@ import { castleSolids, planFor, type Planned } from '../src/castle/createCastle'
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { carriersIn, moveCarriers } from '../src/castle/machines/lift';
 import { MAKERS } from '../src/castle/machines/makers';
+import { createRideShot, standBeside } from '../src/castle/rideShot';
 import { liftPlaceOf } from '../src/castle/machines/liftPlace';
 import { settle } from '../src/castle/wish';
 import { machineRefusals } from '../src/machines/machine';
@@ -105,6 +106,43 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     const heard: string[] = [];
     player = go(player, undefined, 25, () => { heard.push(...hears().map(({ name }) => name)); });
     expect([heard.filter((name) => name === 'rope creaks').length, heard.filter((name) => name === 'put down').length, heard.at(-1)]).toEqual([7, 1, 'put down']);
+  });
+
+  it('is seen from one place beside its way, that sees whoever rides for most of it, and from behind them before and after', () => {
+    const { at, rises } = carrier;
+    const stand = standBeside(level, carrier)!;
+    // Out past the cage, and with nothing between it and the rider's shoulders for five of seven heights at least.
+    expect(Math.hypot(stand.x - at.x, stand.z - at.z)).toBeGreaterThan(1.4);
+    const seen = [0, 1, 2, 3, 4, 5, 6].filter((k) => {
+      const [dx, dy, dz] = [at.x - stand.x, at.y + (rises * k) / 6 + 0.55 - stand.y, at.z - stand.z];
+      const far = Math.hypot(dx, dy, dz);
+      return !level.cast!(stand.x, stand.y, stand.z, dx / far, dy / far, dz / far, far);
+    });
+    expect(seen.length).toBeGreaterThanOrEqual(5);
+
+    const shot = createRideShot(level, [carrier]);
+    const behind = (player: Player) => ({ x: player.x, y: player.y + 1, z: player.z + 0.5, yaw: 0, pitch: 0, distance: 0.7, isFirstPerson: false, body: 0.2 });
+    let player = go(waitedFor(), middleOf(placeOf().shaft), 6);
+    expect(shot.view(behind(player), player, TICK)).toEqual(behind(player));
+    let most = 0;
+    let last = shot.view(behind(player), player, 0);
+    player = go(player, undefined, 25, (now) => {
+      const view = shot.view(behind(now), now, TICK);
+      // It never jumps: less than 0.2 m from one picture to the next.
+      expect(Math.hypot(view.x - last.x, view.y - last.y, view.z - last.z)).toBeLessThan(0.1);
+      last = view;
+      if (Math.hypot(view.x - stand.x, view.y - stand.y, view.z - stand.z) < 1e-6) {
+        most++;
+        // It looks at them: a step along its look is a step nearer.
+        const [ahead, up] = [Math.cos(view.pitch), Math.sin(view.pitch)];
+        const to = [now.x - view.x, now.y + 0.55 - view.y, now.z - view.z];
+        expect((-Math.sin(view.yaw) * ahead * to[0] + up * to[1] - Math.cos(view.yaw) * ahead * to[2]) / Math.hypot(...to)).toBeCloseTo(1, 6);
+        expect(view.body).toBe(1);
+      }
+    });
+    // At rest again for longer than it takes to come back.
+    expect(most).toBeGreaterThan(200);
+    expect(shot.view(behind(player), player, TICK)).toEqual(behind(player));
   });
 
   it('has the star clock at its head: on a wall with nothing else on it, going, and its bells hide a noise made near them', () => {

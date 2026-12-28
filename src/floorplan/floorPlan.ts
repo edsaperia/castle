@@ -371,6 +371,8 @@ export interface Passage {
   isOneWay?: boolean;
   /** For one inside the walls: the walls it runs in, one after the other, by their keys (`src/castle/insideWalls.ts`). It begins and ends in the first and the last. */
   walls?: readonly string[];
+  /** It goes round a doorway between the rooms at its ends, at this edge, which is barred from the side it comes out on: it is taken wherever a way would go through that. */
+  past?: Opening['edge'];
 }
 
 /** A stretch of a given way that goes by a passage: from room `after` of its `rooms` on. */

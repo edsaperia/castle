@@ -4,11 +4,11 @@ import { buildNavGraph } from '../../guards/navigation';
 import type { Level } from '../../player/level';
 import type { View } from '../../player/walk';
 import { metres } from '../../scale';
-import { bowSeat } from '../bowSeat';
 import { ease } from '../crane';
 import type { Body, Minigame, Playing } from '../minigame';
 import { along, lowestAt } from '../way';
-import { createSeats } from '../wayCamera';
+import { createChase, createSeats } from '../wayCamera';
+import { turnTo } from '../../sums';
 import { findCourse, type Course } from './course';
 import { startEcho, type EchoRun } from './echo';
 import { FLYING } from './measures';
@@ -19,40 +19,30 @@ import { INTRO, resultWords, saysNow, taskOf } from './words';
 /** The middle of him over his feet. */
 const MIDDLE = 0.7;
 const EYE = { ahead: 3, follows: 6 } as const;
-const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 export function echoing(course: Course, level: Pick<Level, 'cast'>): Playing & { run: EchoRun } {
   const run = startEcho(course);
   const { floor } = course;
   const seatAt = createSeats(course, level, (s) => ({ s: s + 3, y: 1.7 }));
   let view: EchoView | undefined;
-  let eye: View | undefined;
-  let box: ReturnType<typeof bowSeat> | undefined;
+  const chaser = createChase(level, course.ends);
 
   function chase(seconds: number): View {
     const { s, y, doing } = run;
     const isDown = doing === 'lands' || doing === 'bows';
-    if (isDown && eye && !box) {
-      box = bowSeat(level, course.ends, eye);
-      // With stone on the way there, it is a cut.
-      if (box.isCut) eye = { ...eye, x: box.x, y: box.y, z: box.z, yaw: Math.atan2(box.x - course.ends.x, box.z - course.ends.z) };
-    }
-    const at = box ?? seatAt(s);
-    const smooth = 1 - Math.exp(-EYE.follows * seconds);
-    const from = eye ? { x: eye.x + (at.x - eye.x) * smooth, y: eye.y + (at.y - eye.y) * smooth, z: eye.z + (at.z - eye.z) * smooth } : at;
+    const from = chaser.from(seconds, isDown, () => seatAt(s), EYE.follows);
     const his = along(course, s);
     const yawTo = ({ x, z }: { x: number; z: number }) => Math.atan2(-(x - from.x), -(z - from.z));
     // While he listens, all that the cry shows is in the picture, round a corner too; and always he is.
     const verse = course.things[run.next]?.verse;
-    const shown = doing === 'listens' || doing === 'rises' ? course.things.slice(run.next).filter((thing) => thing.verse === verse).map((thing) => turnBy(yawTo(his), yawTo(along(course, thing.s)))) : [];
-    const ahead = isDown ? 0 : shown.length ? (Math.min(0, ...shown) + Math.max(0, ...shown)) / 2 : turnBy(yawTo(his), yawTo(along(course, Math.min(course.length, s + EYE.ahead))));
+    const shown = doing === 'listens' || doing === 'rises' ? course.things.slice(run.next).filter((thing) => thing.verse === verse).map((thing) => turnTo(yawTo(his), yawTo(along(course, thing.s)))) : [];
+    const ahead = isDown ? 0 : shown.length ? (Math.min(0, ...shown) + Math.max(0, ...shown)) / 2 : turnTo(yawTo(his), yawTo(along(course, Math.min(course.length, s + EYE.ahead))));
     const most = shown.length ? 0.7 : 0.45;
     const yaw = yawTo(his) + Math.max(-most, Math.min(most, ahead));
     const far = Math.max(metres(0.6), Math.hypot(his.x - from.x, his.z - from.z));
     // Still, as he goes up and down: what is ahead is to be kept by where it is.
     const pitch = Math.max(Math.atan2(floor + metres(isDown ? y + 0.15 : 1.75) - from.y, far), isDown ? -1 : Math.atan2(floor + metres(y + 0.55) - from.y, far) - 0.38);
-    const turns = 1 - Math.exp(-8 * seconds);
-    return (eye = eye ? { ...from, yaw: eye.yaw + turnBy(eye.yaw, yaw) * turns, pitch: eye.pitch + (pitch - eye.pitch) * turns } : { ...from, yaw, pitch });
+    return chaser.turn(seconds, from, yaw, pitch);
   }
 
   return {
@@ -64,7 +54,7 @@ export function echoing(course: Course, level: Pick<Level, 'cast'>): Playing & {
       const { x, z, yaw } = along(course, s);
       if (doing === 'stands' || doing === 'bows') {
         // Over, he faces the way he goes on.
-        const faces = doing === 'bows' && eye && !run.result ? Math.atan2(-(eye.x - x), -(eye.z - z)) : doing === 'bows' ? course.ends.yaw : yaw;
+        const faces = doing === 'bows' && chaser.eye && !run.result ? Math.atan2(-(chaser.eye.x - x), -(chaser.eye.z - z)) : doing === 'bows' ? course.ends.yaw : yaw;
         return { x, y: floor, z, yaw: faces, standing: true, vy: 0, doing: doing === 'bows' ? { play: 'bow', feels: 'sly' } : { feels: 'alert' } };
       }
       // Once right over, for a thing brushed: a tumble, and no bump.
@@ -95,11 +85,11 @@ export function echoing(course: Course, level: Pick<Level, 'cast'>): Playing & {
     ends: course.ends,
     others: [],
     get shines() {
-      if (!eye) return undefined;
+      if (!chaser.eye) return undefined;
       const { x, z } = along(course, run.s);
-      const far = Math.max(0.1, Math.hypot(eye.x - x, eye.z - z));
+      const far = Math.max(0.1, Math.hypot(chaser.eye.x - x, chaser.eye.z - z));
       const near = Math.min(metres(0.9), far * 0.6);
-      return { x: x + ((eye.x - x) / far) * near, y: floor + metres(Math.min(run.y + 0.6, lowestAt(course, run.s) - 0.3)), z: z + ((eye.z - z) / far) * near };
+      return { x: x + ((chaser.eye.x - x) / far) * near, y: floor + metres(Math.min(run.y + 0.6, lowestAt(course, run.s) - 0.3)), z: z + ((chaser.eye.z - z) / far) * near };
     },
     heard: createEchoEars(run),
     draw(stage, seconds) { (view ??= createEchoView(stage, run)).draw(run, seconds); },

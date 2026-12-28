@@ -20,7 +20,7 @@ const none = { nearest: () => undefined, cast: () => undefined } as unknown as P
 const STAIRS = ['stairTower', 'straightStair', 'stairwell'];
 
 let made: FloorPlan;
-beforeAll(() => { made = planFor(settle(castleNamed('goosemere')!.recipe, 1), 1, true).plan; }, 60_000);
+beforeAll(() => { made = planFor(settle({ ...castleNamed('goosemere')!.recipe, ownWays: 0 }, 1), 1, true).plan; }, 60_000);
 
 /** The castle with a kind asked for on the first way of one of the crew that has rooms enough, and a passage of it there: from the first room on the way that is no stair to the stop at its end. */
 function withOne(who: string, kind: PassageKind, isThere = true): { plan: FloorPlan; to: string; passage: Passage } {
@@ -57,7 +57,9 @@ describe('the kinds of ways', () => {
 
   it('are looked for only where they are asked for', () => {
     const maker = { kind: 'crawled' as const, find: () => { throw new Error('looked'); } };
-    expect(findPassages(made, [maker])).toBe(made);
+    const { criticalRoute } = made.recipe;
+    const unasked = { ...made, passages: undefined, recipe: { ...made.recipe, criticalRoute: { ...criticalRoute!, ways: criticalRoute!.ways.map((way) => ({ ...way, kinds: undefined })) } } };
+    expect(findPassages(unasked, [maker])).toBe(unasked);
     const { plan } = withOne('mouse', 'crawled');
     expect(() => findPassages(plan, [maker])).toThrow('looked');
     expect(findPassages(plan, [{ ...maker, kind: 'over' as unknown as 'crawled' }]).passages).toEqual([]);
@@ -98,7 +100,7 @@ describe.each([['fox', 'crept', 'Creep round by'], ['fox', 'balanced', 'Balance 
     const stretches = stretchesOf(beat.route);
     expect(stretches.filter((one) => one.passage).map((one) => one.kind)).toEqual([kind]);
     expect(stretches.filter((one) => !one.passage).every((one) => one.kind === 'walked')).toBe(true);
-    expect(beat.stages.filter((stage) => stage.words.includes(`${words} the way of their own `))).toHaveLength(1);
+    expect(beat.stages.filter((stage) => stage.words.includes(`We ${words.toLowerCase()} the way of their own `))).toHaveLength(1);
     expect(beat.words.toLowerCase()).toContain(`${words.toLowerCase()} the way of their own`);
     expect(checkPlan(told.plan, dressed, graph)).toEqual([]);
   });

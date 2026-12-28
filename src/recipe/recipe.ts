@@ -394,3 +394,6 @@ export function readRecipe(request: RecipeRequest): RecipeReading {
   }
   return refusals.length > 0 ? { ok: false, refusals } : { ok: true, recipe };
 }
+
+/** Whether a castle is to have a clock, in its great tower if it has one. */
+export const hasClock = ({ machine }: Pick<RecipeRequest, 'machine'>): boolean => machine === 'clock' || machine === 'all';
