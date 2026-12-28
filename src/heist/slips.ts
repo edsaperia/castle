@@ -7,11 +7,16 @@ const STEP = 0.5;
 /** So many noises in one scene are too many. */
 export const TOO_LOUD = 3;
 
+/** What went wrong in a beat: its minigame missed, a guard who saw, too much noise, or its minigame walked past. */
+export type SlipWhy = 'missed' | 'seen' | 'loud' | 'passed';
+
 export interface Slips {
   /** Where whoever plays a beat is now. */
   walk(beat: number, at: Place): void;
-  /** That beat did not go by the plan. It counts once, however much went wrong in it. */
-  note(beat: number): void;
+  /** That beat did not go by the plan, and why. It counts once, however much went wrong in it; the first why is kept. */
+  note(beat: number, why: SlipWhy): void;
+  /** Why a beat's slip was, if it had one. */
+  whyOf(beat: number): SlipWhy | undefined;
   /** One that is told at once, and belongs to no beat's end: which it is, from 1. */
   now(): number;
   /** Which slip of the heist a beat's was, from 1; undefined for one that went as planned. */
@@ -23,7 +28,7 @@ export interface Slips {
 }
 
 export function createSlips(): Slips {
-  const [ways, noted] = [new Map<number, Place[]>(), new Map<number, number>()];
+  const [ways, noted, whys] = [new Map<number, Place[]>(), new Map<number, number>(), new Map<number, SlipWhy>()];
   let count = 0;
   return {
     walk(beat, { x, z }) {
@@ -31,11 +36,16 @@ export function createSlips(): Slips {
       const last = way.at(-1);
       if (!last || Math.hypot(last.x - x, last.z - z) >= STEP) way.push({ x, z });
     },
-    note(beat) { if (!noted.has(beat)) noted.set(beat, ++count); },
+    note(beat, why) {
+      if (noted.has(beat)) return;
+      noted.set(beat, ++count);
+      whys.set(beat, why);
+    },
+    whyOf: (beat) => whys.get(beat),
     now: () => ++count,
     nthOf: (beat) => noted.get(beat),
     walked: (beat) => ways.get(beat) ?? [],
     get count() { return count; },
-    clear() { ways.clear(); noted.clear(); count = 0; },
+    clear() { ways.clear(); noted.clear(); whys.clear(); count = 0; },
   };
 }

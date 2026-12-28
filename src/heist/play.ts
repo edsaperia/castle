@@ -23,14 +23,14 @@ import type { LaidTray } from '../minigames/tray/onPage';
 import { evading } from '../minigames/evade/onPage';
 import { takeDown } from '../castle/ownLeaves';
 import { lineAtClock, lineAtLift, standForHeist, withLift } from './liftLink';
-import { DOOR_LINES, KEY_LINES, LINK_KEY, withDarkLink, withLinks } from './links';
+import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, withDarkLink, withLinks } from './links';
 import { createLevers } from '../machines/levers';
 import { throwingLever } from './leverScene';
 import { goingUp, WAITER_TRY, WAITER_WORDS } from './waiterScene';
 import { cooksNow, hatchOf, isDinnerUp } from './dinner';
 import { LEVER_LINE } from './dinnerWords';
 import { machinesInPlay } from '../machines/live';
-import { MOUSE_DOOR_TRY, throughMouseDoor } from './mouseDoor';
+import { liftingBar, MOUSE_DOOR_TRY, throughMouseDoor } from './mouseDoor';
 import { canTakeOff } from '../minigames/snatch/lay';
 import { snatching } from '../minigames/snatch/onPage';
 import { bonking } from '../minigames/bonk/onPage';
@@ -65,7 +65,7 @@ import { createOfferChoice, type Answer } from './offering';
 import type { ToSay } from '../narrator/turns';
 import { guided, meanwhile, offered } from './spoken';
 import { createSlips, TOO_LOUD } from './slips';
-import { backupWords, NOTHING_LOST, RUN, WHY_NOT } from './scenes/wentWrong';
+import { backupWords, NOTHING_LOST, RUN, slippedWords, WHY_NOT } from './scenes/wentWrong';
 import { gatePlace, routeTo } from './route';
 import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
@@ -780,8 +780,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (one.share > 0) continue;
       const [dx, dy] = [player.x - x, -player.z - y];
       // A locked one opens from either side, but only for whoever has its key, and in their own scene.
+      // A barred one is lifted by hand (`liftBar`), and does not open by itself (#366).
       const key = one.door.lock === 'key' ? keyOf(one) : undefined;
-      const isOnItsSide = key ? key.handed === key.key.hands.length && key.key.hands.at(-1)!.who === playing : one.door.lock !== 'key' && dx * out[0] + dy * out[1] > 0;
+      if (!key) continue;
+      void out;
+      const isOnItsSide = key.handed === key.key.hands.length && key.key.hands.at(-1)!.who === playing;
       if (isOnItsSide && Math.hypot(dx, dy) <= DOOR_REACH && Math.abs(player.y - z) < 1.2) {
         one.share = Math.min(1, seconds / DOOR_OPENS);
         // A slow picture may open it wholly at once.
@@ -789,6 +792,31 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         cue('right');
       }
     }
+  }
+
+  /**
+   * Whoever is played, come up to a barred door from the side it is barred on: they take hold of the bar, and lift it for as
+   * long as the button is held; then the door swings open, and stays so (#366: it unbarred itself, and with what?).
+   */
+  function liftBar(player: Player): boolean {
+    const one = doors.find(({ door: { lock, at: [x, y, z], out }, share }) => lock !== 'key' && share === 0
+      && Math.hypot(player.x - x, -player.z - y) <= DOOR_REACH && (player.x - x) * out[0] + (-player.z - y) * out[1] > 0 && Math.abs(player.y - z) < 1.2);
+    if (!one || !castle || !playing) return false;
+    const own = { beat: clock.beat, isOver: false };
+    game = own;
+    const { level } = castle;
+    const who = playing;
+    const isBegun = minigames.begin(() => liftingBar(one, level, player, who), 1, plan!.seed, ({ seconds }) => {
+      own.isOver = true;
+      clock = { ...clock, elapsed: clock.elapsed + seconds };
+      guiding = undefined;
+    });
+    if (isBegun) hud.hide();
+    else {
+      own.isOver = true;
+      one.share = 0.01;
+    }
+    return isBegun;
   }
 
   /** Mouse, come up to a door with a mouse door in it, from the side that it is not barred on: in she goes, and has the bar off. */
@@ -1092,7 +1120,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // However it went, the way on is open.
       standing.get(own.beat)?.open();
       if (isMissed) missed.add(own.beat);
-      if (isMissed || (asked.watch && mistakes > 0 && !isTaken) || heard >= TOO_LOUD) slips.note(own.beat);
+      if (isMissed || (asked.watch && mistakes > 0 && !isTaken) || heard >= TOO_LOUD) slips.note(own.beat, asked.watch && mistakes > 0 && !isTaken ? 'seen' : isMissed ? 'missed' : 'loud');
       // One that is being tried costs its time, and nothing else.
       const [noises, lost] = asked.isRough ? [0, 0] : [heard, slipped];
       // What fell off the shield is lost: the least of it first, as it lay there.
@@ -1435,7 +1463,12 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       /** Where each of them is: the one played as they are, and the rest where they were left. */
       const standsAt = (who: CrewName) => (who === playing ? player : spots.get(who));
       /** What is said where a beat did not go by the plan, and the way that was walked, if that was another than the plan's. */
-      const backup = () => { const nth = slips.nthOf(beat); return nth === undefined ? undefined : backupWords(plan!.seed, nth); };
+      // Said with what went wrong first, so that it is a backup for something (#366).
+      const backup = () => {
+        const [nth, why] = [slips.nthOf(beat), slips.whyOf(beat)];
+        const said = nth === undefined ? undefined : backupWords(plan!.seed, nth);
+        return said && why ? slippedWords(why, minigameNamed(plan!.beats[beat].game?.name ?? null)?.label, said) : said;
+      };
       const besides = () => {
         const walked = slips.walked(beat);
         const isOther = slips.nthOf(beat) !== undefined && isAnother(walked, plan!.beats[beat].route.path.map((id) => onSheet(graph!.x[id], graph!.y[id])));
@@ -1451,7 +1484,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         return {
           from: playing, to: rescuer, side: 'right', isLate: false, kind: choice !== 'moment' ? choice : 'wipe', isBend: true,
           progress: { ...progressOf(plan, beat, graph, (who) => (who === rescuer ? from : standsAt(who)), extent, undefined, { isSeen: true }), bend: { was: { who: caught, line: lineOf(plan.beats[beat].route.path) }, now: { who: rescuer, line: now } } },
-          words: [backupWords(plan.seed, bend.nth) ?? caughtWords(caught), meanwhile(rescuer).words],
+          words: [[caughtWords(caught), backupWords(plan.seed, bend.nth)].filter(Boolean).join(' '), meanwhile(rescuer).words],
         };
       }
       if (end && leaving?.isBlown) {
@@ -1806,6 +1839,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
           if (!game!.isOver) return;
         }
         if (playing === 'mouse' && goIn(player)) return;
+        if (liftBar(player)) return;
         handKeys(player);
         openDoors(player, seconds);
         if (throwLever(player)) return;
@@ -1845,7 +1879,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (wasRunning && (clock.beat !== beatBefore || clock.state === 'done')) {
         if (plan.beats[beatBefore].game && game?.beat !== beatBefore) {
           missed.add(beatBefore);
-          slips.note(beatBefore);
+          slips.note(beatBefore, 'passed');
         }
         // A beat done: its place said for a moment, the bigger moment.
         const place = names!.get(plan.beats[beatBefore].where.room);
@@ -1900,7 +1934,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       // So for whoever opens one, sent for it or passing it anyway, while they are in the room it is barred from.
       const lineAtDoor = clock.state !== 'running' || leaving?.isBlown ? undefined : doors.flatMap(({ door, share }) => {
         if (door.by !== clock.beat || share > 0 || door.lock === 'key') return [];
-        return door.isMouses && playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [DOOR_LINES.near] : [];
+        return door.isMouses && playing === 'mouse' && room === door.other ? [DOOR_LINES.mouses] : room === door.room ? [doorLine(names?.get(door.other))] : [];
       })[0];
       // And in the kitchen of a dinner that somebody waits for, the lever is told of until it is pulled.
       const cooks = cooksNow(plan, clock);

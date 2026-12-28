@@ -11,6 +11,7 @@ import type { HeardAt } from '../sounds/ears';
 import { metres } from '../scale';
 import { hungAt, mouseDoorAside } from '../castle/ownLeaves';
 import type { DoorInPlay } from './live';
+import type { CrewName } from './ask';
 
 /** Seconds: up to it, through it, and back out of the big door's way. */
 const TAKES = { up: 0.45, through: 1.15, back: 0.7 } as const;
@@ -25,13 +26,21 @@ const STANDS = { before: metres(0.6), bar: metres(0.66), clear: metres(2) } as c
 export const MOUSE_DOOR_TRY = 'mousedoor';
 
 export const MOUSE_DOOR_WORDS = { task: 'In by the mouse door, and lift the bar.', heave: 'Hold to lift the bar.', off: 'That’s the bar. In you come.' } as const;
+/** And for whoever comes up to a barred door from its barred side, and has only the bar to lift (#366: it unbarred itself). */
+export const BAR_WORDS = { task: 'Lift the bar off the door.', heave: MOUSE_DOOR_WORDS.heave, off: 'That’s the bar.' } as const;
 type Kind = 'pushes' | 'through' | 'heaves' | 'off';
 
-export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>): Playing {
+/** Whoever is played, come up to a barred door on its barred side: up to the bar, and it is lifted for as long as the button is held. */
+export const liftingBar = (one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, who: CrewName): Playing => throughMouseDoor(one, level, from, who);
+
+/** Mouse through her own door; or, given someone else, only the bar lifted, from its own side. */
+export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, from: Pick<Player, 'x' | 'y' | 'z'>, who?: CrewName): Playing {
+  const isThrough = who === undefined;
+  const words = isThrough ? MOUSE_DOOR_WORDS : BAR_WORDS;
   const { at: [x, y, z], out: [ox, oy] } = one.door;
   const inward = Math.atan2(-ox, oy);
-  /** So far through her own door from the middle of the wall, in the drawing's coordinates. */
-  const [ax, ay] = mouseDoorAside(one.door) ?? [0, 0];
+  /** So far through her own door from the middle of the wall, in the drawing's coordinates; for the bar alone, the middle. */
+  const [ax, ay] = (isThrough && mouseDoorAside(one.door)) || [0, 0];
   const on = (far: number, yaw = inward): Spot => ({ x: x + ax + ox * far, y: z, z: -(y + ay + oy * far), yaw });
   /** How far aside of the way it is seen from: hinged on the one side, from the other. */
   const [{ run, leaves: count }] = hungAt(one.door);
@@ -50,7 +59,7 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
 
   function spot(): Spot {
     if (doing === 'up') {
-      const [to, k] = [on(-STANDS.before), ease(since / TAKES.up)];
+      const [to, k] = [isThrough ? on(-STANDS.before) : on(STANDS.bar, inward + Math.PI), ease(since / TAKES.up)];
       return { ...to, x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k };
     }
     if (doing === 'through') return on(-STANDS.before + (STANDS.before + STANDS.bar) * ease(since / TAKES.through));
@@ -60,13 +69,15 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
   }
   return {
     round: 1,
-    who: 'mouse',
+    who: who ?? 'mouse',
     isCutTo: true,
     tick(seconds, { isHeld }) {
       if (result) return;
       time += seconds;
       since += seconds;
-      if (doing === 'up' && since >= TAKES.up) { say('pushes'); begin('through'); }
+      if (doing === 'up' && since >= TAKES.up) {
+        if (isThrough) { say('pushes'); begin('through'); } else begin('bar');
+      }
       else if (doing === 'through') {
         const k = since / TAKES.through;
         // It is pushed open before her, and swings to and fro once behind her.
@@ -81,12 +92,12 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
       } else if (doing === 'back' && since >= TAKES.back) result = judge({ seconds: time, par: 4, noises: 0, mistakes: 0, clean: 1 });
     },
     get body(): Body {
-      const isLow = doing === 'through' || (doing === 'up' && since > TAKES.up * 0.6);
+      const isLow = isThrough && (doing === 'through' || (doing === 'up' && since > TAKES.up * 0.6));
       const own = spot();
       return { ...own, standing: true, vy: 0, doing: { feels: doing === 'back' ? 'delighted' : 'sly', ...(isHeaving && doing === 'bar' && { feels: 'straining' as const }) }, walks: { vx: 0, vz: 0, pitch: 0, crouching: isLow }, faces: own.yaw };
     },
     camera(): Seen {
-      const isIn = doing === 'bar' || doing === 'back' || (doing === 'through' && since > TAKES.through * 0.45);
+      const isIn = !isThrough || doing === 'bar' || doing === 'back' || (doing === 'through' && since > TAKES.through * 0.45);
       const side = isIn ? 1 : -1;
       if (!seat || isSeatIn !== isIn) {
         const about = on(side * STANDS.bar);
@@ -101,7 +112,7 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
       return { ...seat, distance: 10 };
     },
     // Where the hint would be is the bar's own meter.
-    get says() { return { task: doing === 'bar' ? MOUSE_DOOR_WORDS.heave : MOUSE_DOOR_WORDS.task, ...(doing === 'back' ? { now: MOUSE_DOOR_WORDS.off } : {}) }; },
+    get says() { return { task: doing === 'bar' ? words.heave : words.task, ...(doing === 'back' ? { now: words.off } : {}) }; },
     get button() { return doing === 'bar' ? 'Lift' : ''; },
     get isReady() { return doing === 'bar'; },
     get meter() { return doing === 'bar' ? lifted : undefined; },
@@ -111,7 +122,7 @@ export function throughMouseDoor(one: DoorInPlay, level: Pick<Level, 'cast'>, fr
     another: '',
     counts: { clean: ['door opened', 'doors opened'], mistakes: ['', ''] },
     get result() { return result; },
-    get verdict() { return result && MOUSE_DOOR_WORDS.off; },
+    get verdict() { return result && words.off; },
     ends,
     others: [],
     heard(): HeardAt[] {

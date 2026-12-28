@@ -33,5 +33,21 @@ export function backupWords(seed: number, nth: number): string | undefined {
   return all?.[seed % all.length];
 }
 
+/**
+ * What went wrong, said first, so that a backup is a backup for something (#366: "Luckily, Fox has a backup plan" when the
+ * player did not know what had gone wrong). `game` is the label of the beat's minigame, as a person would call it.
+ */
+export function slipWords(why: 'missed' | 'seen' | 'loud' | 'passed', game?: string): string {
+  const named = game?.startsWith('The ') ? `the ${game.slice(4)}` : undefined;
+  if (why === 'seen') return SEEN;
+  if (why === 'loud') return HEARD;
+  if (why === 'missed') return named ? `${capital(named)} went wrong.` : WRONG;
+  return named ? `We never did ${named}.` : WITHOUT;
+}
+const [SEEN, HEARD, WRONG, WITHOUT] = ['A guard saw us.', 'Somebody heard us.', 'That went wrong.', 'We went on without it.'];
+const capital = (words: string) => words[0].toUpperCase() + words.slice(1);
+/** The slip and its backup, as one line: "The shot went wrong. Luckily, Fox has a backup plan." */
+export const slippedWords = (why: Parameters<typeof slipWords>[0], game: string | undefined, backup: string): string => `${slipWords(why, game)} ${backup}`;
+
 /** Every line there is here, for whoever records them. */
-export const everyLineWrong = (): string[] => [RUN, WHY_NOT, ...INSTEAD, ...JUST_SO, NEARLY_SO, ...BACKUPS.flat(), ...SIGHS];
+export const everyLineWrong = (): string[] => [RUN, WHY_NOT, ...INSTEAD, ...JUST_SO, NEARLY_SO, ...BACKUPS.flat(), ...SIGHS, SEEN, HEARD, WRONG, WITHOUT];

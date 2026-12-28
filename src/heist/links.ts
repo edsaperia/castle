@@ -138,6 +138,11 @@ export const darkWords = (by: Beat['who'], forWho: Beat['who']): string => sente
 /** What is said near the door, in place of the way's own line. Once it is open, the change says the link's own words (scenes/words.ts). */
 export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the mouse door.' } as const;
 /**
+ * Which door, by the room it opens into, so that it is told from the others in the room (#366: "Unbar the door": which?):
+ * "We unbar the door to the great hall." Without a name, the plain line.
+ */
+export const doorLine = (beyond: NamedRoom | undefined): string => (beyond ? `We unbar the door to ${called(beyond).replace(/ (on|under) the .*$/, '')}.` : DOOR_LINES.near);
+/**
  * And near a key, near whoever it goes to with it, and near its door with it: told, as Fox tells the plan, and ordering
  * nobody (#335): "We take the key.", "So the key goes to Dog.", "We unlock the door."
  */

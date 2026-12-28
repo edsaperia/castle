@@ -95,11 +95,12 @@ export function goalOf(plan: Pick<Plan, 'beats' | 'seed'>, i: number, names: Rea
   const there = place ? called(place).replace(/ (on|under) the .*$/, '') : 'the next room';
   // A link's own scene says why, in Ed's form: "Meanwhile, Dog unbars the cellar door, so that Mouse can get out".
   const link = beat.kind === 'unbar' ? beat.links?.find(({ kind }) => kind === 'door') : undefined;
-  const key = beat.kind === 'key' || beat.kind === 'pass' ? beat.links?.find(({ kind }) => kind === 'key') : undefined;
+  // A scene that takes a key on its way says so, or it seems to come to nothing (#366: Dog's walk to the guard room).
+  const key = beat.kind === 'key' || beat.kind === 'pass' || (beat.hand !== undefined && !beat.item && !beat.friend) ? beat.links?.find(({ kind }) => kind === 'key') : undefined;
   const dark = beat.links?.find(({ kind }) => kind === 'dark');
   const lift = beat.kind === 'mend' ? beat.links?.find(({ kind }) => kind === 'lift') : undefined;
   const does = link ? doorDoes(link.for)
-    : key ? (beat.kind === 'key' ? keyDoes : passDoes)(key.for)
+    : key ? (beat.kind === 'pass' ? passDoes : keyDoes)(key.for)
     : dark ? darkDoes(dark.for)
     : lift ? liftDoes(lift.for)
     : beat.dinner?.rides ? ridesDoes(beat.dinner.for)
