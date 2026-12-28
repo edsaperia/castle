@@ -5,7 +5,7 @@ import { findLongShotRoof, harderFor, TIED, type LongShotRoof } from '../src/min
 import { NOTHING_ASKED } from '../src/minigames/frame';
 import { FLIES, LONG, POST, SHOULDER, WIND_PULLS } from '../src/minigames/longshot/measures';
 import { startLongShot } from '../src/minigames/longshot/longshot';
-import { longShotScene, rangeOn, ropeLeft } from '../src/minigames/longshot/scene';
+import { longShotScene, rangeOn, RIDE_TASK, ropeLeft } from '../src/minigames/longshot/scene';
 import { createRopes, type Ropes } from '../src/ropes/ropes';
 import { metres } from '../src/scale';
 import { castleInHooks } from './helpers/castleInHooks';
@@ -78,9 +78,17 @@ describe.each([1, 2, 3])('the long shot as one scene on Bearbridge %i', (seed) =
     expect(scene.part).toBe('ride');
     expect(scene.ride!.isDone).toBe(true);
     expect(scene.ride!.ride.riders.map(({ who }) => who)).toEqual(['fox', 'mouse', 'dachshund']);
+    // Each where they stepped aside to, Fox a little on and to one side of the foot, Mouse to the other, and Dog, the last,
+    // at the foot itself: √(0.5² + 1.1²) = 1.21 m from it, and 2.2 m between Fox and Mouse.
     const { foot } = ropeLeft(roof).stands!;
-    expect(scene.ends).toMatchObject({ x: foot.x, y: foot.y, z: foot.z });
-    expect(scene.friends!.map(({ at }) => at).every(({ x, y, z }) => x === foot.x && y === foot.y && z === foot.z)).toBe(true);
+    const [fox, mouse, dog] = [scene.ends, ...scene.friends!.map(({ at }) => at)];
+    const apart = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+    expect(apart(fox, foot)).toBeCloseTo(metres(Math.hypot(0.5, 1.1)), 6);
+    expect(apart(mouse, foot)).toBeCloseTo(metres(Math.hypot(0.5, 1.1)), 6);
+    expect(apart(fox, mouse)).toBeCloseTo(metres(2.2), 6);
+    expect(dog).toMatchObject({ x: foot.x, y: foot.y, z: foot.z });
+    // The words are the ride's, and nothing is asked of the hands.
+    expect([scene.says.task, scene.button, scene.meter]).toEqual([RIDE_TASK, '', undefined]);
     expect(shotFor).toBeGreaterThan(0);
     expect(scene.seconds).toBe(shotFor);
     expect(ropes.all.length).toBe(1);

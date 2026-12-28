@@ -40,6 +40,7 @@ export function bothOf(first: MinigameResult, second: MinigameResult): MinigameR
 export type ScenePart = 'together' | 'shot' | 'ride';
 /** Who goes down the rope after a hit, one after another: Fox first, who shot it, and then those who were on the roof with him. */
 export const RIDERS = ['fox', 'mouse', 'dachshund'] as const;
+export const RIDE_TASK = 'And down the rope, one after another.';
 
 export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ropes'>, roof: LongShotRoof, round: Round, seed: number): Playing & { readonly part: ScenePart; /** The shot's own run, once it is begun. */ readonly run: LongRun | undefined; /** After a hit, the ride down the rope. */ readonly ride: DownTheRope | undefined } {
   const together = puttingTogether(roof.place, round, seed);
@@ -62,7 +63,7 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
         together.tick(seconds, asked);
         // Whole, Fox takes it up and carries it to the edge: it is no longer on the cloth, but at his shoulder.
         if (together.result) {
-          shot = play(range);
+          shot = play(range, true);
           together.dispose();
         }
         return;
@@ -78,11 +79,11 @@ export function longShotScene(castle: Pick<OpenCastle, 'dressed' | 'level' | 'ro
     get body() { return ride?.body ?? now().body; },
     camera: (seconds) => ride?.camera(seconds) ?? now().camera(seconds),
     get isCutTo() { return now().isCutTo; },
-    get says() { return now().says; },
+    get says() { return ride ? { task: RIDE_TASK } : now().says; },
     intro: together.intro,
-    get button() { return now().button; },
+    get button() { return ride ? '' : now().button; },
     get isReady() { return now().isReady; },
-    get meter() { return now().meter; },
+    get meter() { return ride ? undefined : now().meter; },
     get meterName() { return now().meterName; },
     get seconds() { return together.seconds + (shot?.seconds ?? 0); },
     get par() { return together.par + (shot?.par ?? 0); },
