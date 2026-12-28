@@ -220,6 +220,16 @@ Over the campaign's 21 heists (seven castles, seeds 3, 5 and 9), the window is o
 
 In the four castles of the tests (batch 27), all four have the lamps out: the gate hall in two, a room with lamps in the other two.
 
+## Pushing at something shut
+
+Whatever is shut, it says so (#462: a playtest spent sixteen turns pushing at an iron gate that gave no sign of being shut). One rule for every shut thing, whoever shut it: the ways in the castle's level now (`shutWaysIn`, `src/castle/shutWays.ts`), so a link's door, a portcullis, a gate's works, a dungeon's bars, Dog's crates and Mouse's lock alike.
+
+- **Pushing** (`src/castle/shutPush.ts`): within 0.6 of its face, facing it, and asking to move on, for 0.35 s. Then it gives: a puff of dust from its face toward whoever pushed, and a little shaken from its top (the `shutGive` feature, through `src/castle/shutGive.ts`); and a sound by what it is made of (`stuff`): a door's boards creak, iron rattles, loose stones shift. Held there, it gives again every 3 s.
+- **What it wants** (`wants` on the shut way, or for a link's door its `lock`): a key; the works that move it from elsewhere (a lever, a winch, the cogs); our dog; our mouse; or whoever is on its barred side. Nobody is named (#437); to the one it wants, it is theirs to shift, in its turn.
+- **Not our way:** when the shut thing is on none of the places the scene's way goes through (`isOnRoute`, `src/heist/shutInPlay.ts`), that is what is said instead.
+- **The words** (`src/heist/shutWords.ts`): "Locked. It wants a key." · "Shut fast. Something works it from somewhere else." · "Shut fast. That one is for our dog." · "Locked. That one is for our mouse." · "Barred, and from the other side." · "Shut fast. That one is ours to shift, when its turn comes." · "Shut. And not our way." · "Shut fast." They take the place of the way's line from its first give, for as long as they push and 2.5 s after, behind only a link's own line.
+- **Checks:** `test/shutPush.test.ts`, by hand: which way is pushed at and from where, when it gives, and what is said. `node test/browser/heistShut.ts [folder | -] [third]` walks into a link's door in the built page: it gives, says so all the while it is pushed, keeps the player on their side, and the line goes back once they let go.
+
 ## Sets: one prize in several pieces
 
 Ed, 2026-12-28 (#408): *"Okay, [castle], this is the big one. Six solid gold candlesticks spread throughout the sixth floor."* (`src/heist/sets.ts`)

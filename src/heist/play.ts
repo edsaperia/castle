@@ -11,6 +11,9 @@ import { openAgain } from '../machines/live';
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
 import { buildNavGraph, clearJoins, findPath, type NavGraph } from '../guards/navigation';
+import { toldOf, wantsOf } from '../castle/shutPush';
+import { isOnRoute, SHUT_SAID } from './shutInPlay';
+import { SHUT_WORDS } from './shutWords';
 import { type Player } from '../player/movement';
 import type { PrototypeMode } from '../prototypes/mode';
 import { playStage } from '../play/stage';
@@ -185,6 +188,8 @@ export interface HeistPlay {
   readonly atBars: { x: number; y: number; z: number } | undefined;
   /** Something one of the crew has to say now, once: a whisper through the bars. */
   takeLine(): { words: string; who: CrewName } | undefined;
+  /** Whoever is played pushes at something shut (castle/shutPush.ts), from where they stand: it is said what it wants, or that it is not on the way. */
+  pushedAt(way: ShutWay, from: { readonly x: number; readonly y: number; readonly z: number }): void;
   /** One of the crew in a guard's hands, or lately out of them, in this scene: `heist-capture` on the window tells of each change of its phase. */
   readonly capture: CaptureView | undefined;
   /** For the browser checks: nobody is ever near enough to come up behind a guard, so that whoever is caught goes to a cell. */
@@ -305,6 +310,8 @@ export interface HeistNow {
   ropeLeft: Plan['rope'];
   guiding: Guiding | undefined;
   arrived: { words: string; left: number } | undefined;
+  /** What was said of the shut thing last pushed at, for as long again as it stays said. */
+  shutSaid: { words: string; left: number } | undefined;
   metFor: number | undefined;
   starts: Start[];
   spots: Map<CrewName, Spot>;
@@ -446,6 +453,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.guiding = undefined;
   /** The place of the beat just done, said for a moment as the next begins. */
   heist.arrived = undefined;
+  heist.shutSaid = undefined;
   /** The beat for which whoever is met in it has been brought to where that is. */
   heist.metFor = undefined;
   /** For a castle built round its heist: where each of the crew starts, where each is now, and whose beat it is. */
@@ -1620,6 +1628,11 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (cell === undefined) return undefined;
       const { door } = heist.castle!.dungeon!.cells[cell];
       return { x: door.x - Math.sin(door.yaw) * 0.03, y: door.y + 0.62, z: door.z - Math.cos(door.yaw) * 0.03 };
+    },
+    pushedAt(way, from) {
+      if (!heist.plan || !heist.graph) return;
+      const beat = !heist.leaving && heist.clock.state === 'running' ? heist.plan.beats[heist.clock.beat] : undefined;
+      heist.shutSaid = { words: SHUT_WORDS[toldOf(wantsOf(way, from), !beat || isOnRoute(heist.graph, beat.route.path, way), heist.playing)], left: SHUT_SAID };
     },
     takeLine() {
       if (heist.lineLeft > 0) return undefined;

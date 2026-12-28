@@ -94,7 +94,7 @@ export function lockedDoors({ storeys, doors }: Pick<DressedCastle, 'storeys' | 
           door, piece, isLeft: hand === 'left', off: DOOR.thick + (door.isGrand ? OFF_STRAPS : 0), width, base, into: room, before: outside.id,
           shut: { hinge: shut, facing: shutFacing }, open: { hinge, facing }, swing,
           lockAt: width / 2, bolt: hand === 'left' ? 1 : -1,
-          way: { at: [...middle, base], out: [d[1], -d[0]], half: way.width / 2, high: way.top, thick: DOOR.thick },
+          way: { at: [...middle, base], out: [d[1], -d[0]], half: way.width / 2, high: way.top, thick: DOOR.thick, wants: 'mouse', stuff: 'wood' },
           stand: { x, y: ground, z, yaw: Math.atan2(-dx, -dz) },
         });
         return;

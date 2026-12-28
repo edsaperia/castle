@@ -78,6 +78,9 @@ import { setUpSoundControls } from './sounds/soundSwitch';
 import { createTavernAir } from './sounds/tavernAir';
 import { createSmallSounds } from './sounds/smallSounds';
 import { createWorldSounds } from './sounds/world';
+import { GIVES, hasGiven, pushedAgainst, pushTick, type Pushing } from './castle/shutPush';
+import { shutWaysIn } from './castle/shutWays';
+import { setShutGive } from './castle/shutGive';
 import type { CrewName } from './heist/ask';
 import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
@@ -231,6 +234,8 @@ function ourDoor(): { x: number; y: number; z: number } | undefined {
 }
 /** Seconds until the walk turns with a spiral stair's steps again, after a turn by hand. */
 let windsFrom = 0;
+/** Whoever is played pushing at something shut, and for how long (castle/shutPush.ts). */
+let pushing: Pushing = { since: 0 };
 let rideShot: RideShot | undefined;
 /** The cuts between the crew in a heist, over the picture; and whether the last copy of the picture had anything in it. */
 const cutView = createCutView(canvas);
@@ -921,6 +926,18 @@ function walkAndDraw(now: number) {
       if (settings.view === 'third' && Math.hypot(wish.right, wish.forward) > 0.2) walk.look(follow?.takeAside() ?? 0, 0);
       abilities.advance(walk, seconds, wish);
     }
+    // Pushing at something shut: it gives a little, with dust and a rattle, and it is said what it wants. One rule for all.
+    const isTrying = !isInMinigame && !isClimbing && !scenes.isPlaying && Math.hypot(wish.right, wish.forward) > 0.2;
+    const goes = { ...walk.player, yaw: walk.player.yaw - Math.atan2(wish.right, wish.forward) };
+    pushing = pushTick(pushing, castle && isTrying ? pushedAgainst(shutWaysIn(castle.level), goes) : undefined, isTrying, seconds);
+    if (castle && pushing.gives) {
+      const { way, at } = pushing.gives;
+      const side = Math.sign((walk.player.x - way.at[0]) * way.out[0] + (-walk.player.z - way.at[1]) * way.out[1]) || 1;
+      setShutGive({ dressed: castle.dressed, at, toward: { x: way.out[0] * side, z: -way.out[1] * side }, top: way.at[2] + way.high });
+      sounds.hear([{ ...GIVES[way.stuff ?? 'wood'], at }]);
+    }
+    // Said from its first give, and for as long as they go on pushing, and a little after.
+    if (pushing.way && hasGiven(pushing)) heistPlay.pushedAt(pushing.way, walk.player);
     // Caught by a guard: back to the start.
     if (!isInMinigame && !isClimbing && castle && guardsPlay.advance(seconds, walk.player)) startWalk();
     const hadTaken = heistPlay.taken.length;

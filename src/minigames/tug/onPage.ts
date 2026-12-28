@@ -157,7 +157,7 @@ export function stand(laid: LaidTug): Stands {
   const { place: { room, beyond, at, out, arch }, place } = laid;
   let view: TugView | undefined;
   let [isUp, isPlayed, version] = [false, false, 0];
-  const down = [{ at: [at.x, -at.z, at.y] as const, out: [out.x, -out.z] as const, half: arch.width / 2, high: arch.top, thick: THICK }];
+  const down = [{ at: [at.x, -at.z, at.y] as const, out: [out.x, -out.z] as const, half: arch.width / 2, high: arch.top, thick: THICK, wants: 'dog' as const, stuff: 'iron' as const }];
   const NOTHING: readonly ShutWay[] = [];
   return standFor(laid, {
     rooms: [room, ...(beyond === undefined ? [] : [beyond])],
