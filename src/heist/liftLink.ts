@@ -108,7 +108,7 @@ export function withLift(plan: Plan, guide: Guide, dressed: DressedCastle, level
   const laid: LaidCogs = { place: bench, works, part, ...(seen && { lift: { carrier, from: seen } }) };
   const { x, y, z } = part.at;
   const own: Beat = {
-    kind: 'mend', who: 'mouse', round: plan.beats[at].round, where: { room: shaft.id, floor: well.to }, hour: before.hour, route,
+    kind: 'mend', who: 'mouse', round: plan.beats[at].round, ...(route.path[0] !== from && { isCut: true as const }), where: { room: shaft.id, floor: well.to }, hour: before.hour, route,
     target: Math.round(route.length / HEIST.pace + HEIST.allowance.mend * (before.round ? ROUNDS[before.round - 1].allowance : 1)) + COGS[works.round].par,
     game: { name: 'cogs', round: works.round, seed: works.seed, room: shaft.id, laid, isRough: true, from: { ...bench.stand, within: NEAR, isAnyWay: true } },
     needs: [], leaves: [LIFT_GOES], slower: {}, words: 'Up to the star clock at the head of the stairs, and set it going, for it drives the lift.',
