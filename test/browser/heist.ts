@@ -509,9 +509,9 @@ for (let i = 0; i < count; i++) {
   let further: { x: number; y: number; z: number } | undefined;
   if (i < count - 1 && await heist<string | undefined>('heist.offer')) {
     const offer = await heist<string>('heist.offer');
-    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ s|[\d½]+ minutes?) (in hand|behind)\.$/);
+    assert.match(offer, /^We leave now with .*, or we go deeper for .*\. (\d+ seconds?|[\d½]+ minutes?), and more with each scene\.$/);
     // The choice was told on the plan. On the screen, no larger than any other line: the way to each, a shared door said once.
-    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ s|[\d½]+ minutes?) (in hand|behind)$/);
+    assert.match(await words(), /^Leave now, or go deeper\?(.+Then: out .+; or deeper, to .+\.|Out .+Deeper, to .+)(\d+ seconds?|[\d½]+ minutes?), and more with each scene$/);
     const clear = await page.evaluate(() => {
       const box = document.querySelector('#heist')!.getBoundingClientRect();
       const others = ['#cog', '#move-stick', '#jump', '#crouch'].flatMap((selector) => { const one = document.querySelector(selector); return one ? [[selector, one.getBoundingClientRect()] as const] : []; });

@@ -8,6 +8,7 @@ import { clockFace, COUNTDOWN } from './countdown';
 import type { Mood } from './guide';
 import { endsWith, stopsOf, type Plan } from './plan';
 import { called, whereIs, type NamedRoom } from './places';
+import { MORE_TIME } from './rounds';
 import './heist.css';
 
 /** The guide's line while the clock runs, with the step just done, ticked, and a beat's place just reached. */
@@ -120,7 +121,7 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         return fill(`offer ${title} ${way.join('|')} ${inHand}`, () => [
           line(`Leave now, or ${title[0].toLowerCase()}${title.slice(1)}?`, 'heist-line'),
           ...way.map((words) => line(words, 'heist-offer-way')),
-          line(inHand, 'heist-clock'),
+          line(`${inHand}, ${MORE_TIME}`, 'heist-clock'),
         ]);
       }
       if (clock.state === 'running' && told?.isRun) return fill('run', () => [line(told.words, 'heist-line is-go')]);
