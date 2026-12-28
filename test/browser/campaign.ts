@@ -174,8 +174,8 @@ try {
   assert.notEqual(secondSeed, firstSeed);
   await page.evaluate(() => { const { heist } = (window as any).castleChecks; heist.advance(1000, heist.player); });
   // The word, and the scramble: whoever only stands there is out all the same, after so long.
-  // Which is the castle's own (src/campaign/atHome.ts).
-  await page.waitForFunction(() => document.querySelector('#heist-blown')!.textContent === 'The bell!', null, { timeout: 10_000 });
+  // By day it is the castle's own (src/campaign/atHome.ts).
+  await page.waitForFunction(() => ['The bell!', 'Blown!'].includes(document.querySelector('#heist-blown')!.textContent!), null, { timeout: 10_000 });
   await picture('belfry-blown');
   assert.equal(await page.evaluate(() => (window as any).castleChecks.heist.plan.beats.filter(({ kind }: { kind: string }) => kind === 'out').length), 1, 'only one has to run for it');
   await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'done', null, limit);

@@ -111,6 +111,8 @@ By a mill (`docs/MACHINES.md`), with the crew's and the clock's sounds and one o
 
 Each is as loud as its part goes: a mill that is stopped is silent.
 
+As a campaign castle's time runs out ([CAMPAIGN.md](CAMPAIGN.md), *Why each is empty*), what ends it is heard: far off at half a minute left, nearer at ten seconds, and all through the scramble. Most are sounds that there are already (the bell, geese, an owl, a lid, a guard's shout played low). *Horn calls* is made for it, and only in Houndsmoor.
+
 Each is heard from where it is. Dead centre is a little louder.
 
 Indoors, the player's own sounds have an echo that grows with the room.

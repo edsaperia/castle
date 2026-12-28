@@ -1,6 +1,6 @@
 // Why each castle of the campaign is empty, and until when (src/campaign/atHome.ts, #429).
 import { describe, expect, it } from 'vitest';
-import { AT_HOME } from '../src/campaign/atHome';
+import { AT_HOME, atHomeIn } from '../src/campaign/atHome';
 import { CASTLES } from '../src/campaign/castles';
 import type { Plan } from '../src/heist/plan';
 import { effectsIn, groupWith } from '../src/sounds/effects';
@@ -18,6 +18,16 @@ describe('why a castle is empty', () => {
       expect(why.split(' ').length, why).toBeLessThanOrEqual(13);
       expect(word).toMatch(/^.{4,14}!$/);
     }
+  });
+
+  it('is said only at its own hour and in its own season', () => {
+    expect(atHomeIn('belfry-crag', { time: 'noon', season: 'autumn' })).toBe(AT_HOME['belfry-crag']);
+    expect(atHomeIn('belfry-crag', { time: 'dusk', season: 'autumn' })).toBeUndefined();
+    expect(atHomeIn('bearbridge', { time: 'dusk', season: 'summer' })).toBeUndefined();
+    expect(atHomeIn('bearbridge', { time: 'dusk', season: 'winter' })).toBe(AT_HOME.bearbridge);
+    expect(atHomeIn(undefined, { time: 'night' })).toBeUndefined();
+    // These have had their hour from the first.
+    for (const { id, sky } of CASTLES) if (['mousehold', 'goosemere', 'foxhall'].includes(id)) expect(atHomeIn(id, sky), id).toBe(AT_HOME[id]);
   });
 
   it('is the last of the briefing, and the reason for the time there is', () => {

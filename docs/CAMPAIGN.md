@@ -51,7 +51,7 @@ Every castle has one reason for being mostly empty, and it is the countdown's re
 | Owlscar | asleep, until the sun goes down | *Sundown!* | owls |
 | Foxhall | at the ball, until midnight | *Midnight!* | the bell |
 
-The lines are of the hours and seasons that #429 gives the castles, which come with the sleepers.
+Each reason has its hour (`at` in `atHome.ts`): by day in Belfry Crag, Houndsmoor and Owlscar, in winter in Bearbridge. While a castle is at another hour (`castles.ts`), nothing is said of it there, and it is *Blown!* and the bell, as in any castle; so a castle whose hour is changed has its reason with it.
 
 ## Winning, and stars
 

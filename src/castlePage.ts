@@ -97,7 +97,7 @@ import { createSky, timeOfDayAt } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
-import { AT_HOME, FAR_OFF } from './campaign/atHome';
+import { atHomeIn, FAR_OFF } from './campaign/atHome';
 import { asksFirst, PANEL_CLOSED } from './campaign/leaveAsk';
 import { campaignHeist, offerMap } from './campaign/onCastlePage';
 
@@ -139,7 +139,7 @@ const campaign = campaignHeist(location.search, deviceStore, { panel: element('#
 if (!campaign) offerMap(element('#controls'), underWay);
 /** The tavern near it, who is there and what the crew wear. */
 /** Why this castle is empty, and until when. */
-const atHome = campaign && AT_HOME[campaign.castle.id];
+const atHome = atHomeIn(campaign?.castle.id, { ...campaign?.castle.sky, ...readAddress(location.search).sky });
 const table = tableAt(campaign?.castle.id);
 wearOutfit(table.outfit);
 const hardness = campaign?.hardness ?? createHardness(deviceStore);

@@ -49,6 +49,7 @@ export function createBlownWord(body: HTMLElement, said = 'Blown!'): { show(left
   word.id = 'heist-blown';
   word.setAttribute('role', 'status');
   word.hidden = true;
+  word.style.setProperty('--letters', `${said.length}`);
   body.append(word);
   return {
     show(left) {
