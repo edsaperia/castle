@@ -7,7 +7,7 @@ It is **off by default**: the cog's **Heist** switch, beside *Prototypes*, or `?
 ## What the player sees
 
 - It opens at the tavern's table, where how hard it is can be chosen, and begins high on the castle's outside wall, below the open window that the fox comes in by ([TAVERN.md](TAVERN.md)). `?tavern=no` in the address goes straight to the room behind that window, as follows.
-- The player starts as the fox, in the room behind the open window, with the first line and *"The clock starts as you set out"* under it. A step or two on, the clock starts, and the line under it says *"Old fox · To the stables, on the ground floor"*: who is played and where to, and no more. The floor is named, and not how many floors from here: a way that goes past a floor and comes back (8 beats of 123) had it *one floor up* and then *one floor down* (#414). *Beat* is our word and is never on the player's screen.
+- The player starts as the fox, in the room behind the open window, with the first line and *"The clock starts as you set out"* under it. A step or two on, the clock starts, and the line under it says *"Old fox · To the stables, on the ground floor"*: who is played and where to, and no more; and in that very room, only who. The floor is named, and not how many floors from here: a way that goes past a floor and comes back (8 beats of 123) had it *one floor up* and then *one floor down* (#414). *Beat* is our word and is never on the player's screen.
 - At each next beat the player is the next of the crew, where that one is.
 - The way is told **as the plan**, by Fox, who can see where you are (Ed's first play, 2026-12-27: "I don't know even when I'm on the right track"; and then "it was in the plan all along": no orders, nobody spoken to, *we* and *ours*; the brief is on #94). One line for each room, saying which way out and into what: *"The door by the fire, into the stables."*
 - **A line is told once, and holds still.** It is worked out as the player comes in, from the door they came in by (`From` in `guide.ts`), and stays word for word until they leave the room, whichever way they turn or walk. A side is therefore *as we come in*; in the first room of a scene, *from where we start*; off a stair's landing, *as we step off*. Three fresh players had been told 4.5 to 5 lines in each room, most of them left and right changing places as they turned. After a minigame it is told as it was, from the same door (`cameIn`).
@@ -46,8 +46,8 @@ Ed, 2026-12-27, on #94, after playing it: "Transitions between characters are to
 
 | Part | Seconds | What is seen |
 |---|---|---|
-| **closing shot** | 3.1, or 2.1 with nothing to take | The camera comes round from the shoulder to the face. They step up to the thing and take it by their own movement (`take`, then `put away`), or by both paws reached out to it where it stands too low or too high for that. The crown goes on the head. With nothing to take, they look about them and wave the next one on |
-| the plan | 3.4 | The plan on the tavern's table by candlelight, aslant. The paw of whoever has just played draws their way in with a pencil of its own colour, its pawn sliding along behind, and what was taken is ringed and ticked; up the side is every scene there is, with a line between the rounds and the crown on top. Then the next one's paw taps by its pawn, which hops. The way still to go is never shown |
+| **closing shot** | 3.1, or 2.1 with nothing to take | The camera comes round from the shoulder to the face. They step up to the thing and take it by their own movement (`take`, then `put away`), or by both paws reached out to it where it stands too low or too high for that. The crown goes on the head. Once it is up, the camera comes in to little more than half as far off, and it is named: *"The collar of rubies is ours."* A fresh player had said *"I never saw it, and I did nothing to take it"* ([#414](https://github.com/edsaperia/castle/issues/414)). With nothing to take, they look about them and wave the next one on |
+| the plan | 3.4 | The plan on the tavern's table by candlelight, aslant. The paw of whoever has just played draws their way in with a pencil of its own colour, its pawn sliding along behind, and what was taken is ringed and ticked; up the side are the scenes of this round, large enough to be read on a phone, with a line over them and the great prize on top (`marksShown`). Then the next one's paw taps by its pawn, which hops. The way still to go is never shown |
 | down, and the castle | 1.6 | It tips to straight above, and goes down into the drawing, whose lines are then the real castle's |
 | **opening shot** | 2.2 | A wide shot of the room with whoever is next in it (the mouse from high up, the bat from below), then in behind their shoulder, facing the way to go, to just where the page's own camera is |
 
@@ -149,7 +149,7 @@ In the four castles of the tests, there is a door to link in all four, with Mous
 
 ## Short walks
 
-With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
+With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign but Foxhall has it), a heist is to have little plain walking between the things that happen in it. Two players who had never seen the game had both found Mousehold's walks long and empty, and there and back over the same ground (#333).
 
 - **The story** (`writeAsk.ts`), with a great kitchen: no more stops than a round has to have, and always the same: the hall, the jail; the kitchen, and through the hall again, where a guard is waiting for his dinner by then, to the crown.
 - **The castle** (`shortWalks.ts`): the best of so many seeds as `shortWalks` says (12 in Mousehold, and 1, its own, in the larger ones, where one takes up to 1.5 s to plan), by its longest walk, what is walked twice, and whether it has a way out from under the jail. `onFoot.ts` works that out from the floor plan alone.
@@ -172,16 +172,19 @@ With the recipe's `shortWalks` (`&shortwalks=1`; every castle of the campaign ha
 
 That is Mousehold: 21 heists before, and 40 with it at other seeds. At the player's 1.4 m/s, 43 m is 31 s.
 
-The larger castles, 12 heists of each, before → now:
+**Every castle of the campaign as it is,** 8 seeds of each, planned as the page plans them (`pagePlan`, with the loot in it and the scenes of nothing left out). The longest walk of a heist with nothing on it, in seconds at the 1.2 m/s that people walk:
 
-| | The longest walk with nothing on it, in the middle one | In the worst | All the walks |
-|---|---|---|---|
-| Belfry Crag | 148 → 89 m | 248 → 176 m | 572 → 413 m |
-| Houndsmoor | 168 → 66 m | 286 → 109 m | 598 → 439 m |
-| Goosemere | 236 → 138 m | 319 → 182 m | 1072 → 750 m |
-| Bearbridge | 170 → 98 m | 349 → 160 m | 818 → 640 m |
-| Owlscar | 206 → 102 m | 269 → 149 m | 1005 → 724 m |
-| Foxhall | 194 → 155 m | 456 → 316 m | 1033 → 748 m |
+| | In the middle one | In the worst |
+|---|---|---|
+| Mousehold | 40 s | 55 s |
+| Belfry Crag | 50 s | 112 s |
+| Houndsmoor | 68 s | 153 s |
+| Goosemere | 102 s | 191 s |
+| Bearbridge | 100 s | 249 s |
+| Owlscar | 145 s | 232 s |
+| Foxhall, with no `shortWalks` | 202 s | 348 s |
+
+The figures for the larger castles that stood here before were too good: they left out how Fox and Bat come in, and counted Foxhall as if it had `shortWalks`. They are not to be made shorter (Ed, 2026-12-28: "I think longer walks are ok."). `claude/far-part` (#469) holds a way that was not taken: a second minigame in the far part of a long walk.
 
 **What can't be had by the castle alone:** two storeys and the width of a castle this small are some 60 m, by whatever stairs. More doors, a second path with its own stairs, and a back stair in every spare corner were each tried on 60 seeds, and took 7 to 14% off the longest walk.
 
@@ -513,7 +516,7 @@ Ed, 2026-12-27: "The heist decides the critical route(s), the generator fills in
 
 **Taking a thing** (`src/heist/inReach.ts`): it is taken by walking up to what it stands on, from any side: within 1.4 m, as the plan has whoever comes for it stand, or up to 1.9 m with no wall between. And it is seen to be taken: they step up, reach for it, and put it away. That is played as a beat ends; and in the kitchen, where Mouse has still to go up with the dinner in the same beat, as she takes it. From then on the dumb waiter, once it is down, waits for her.
 
-**The golden glow** (`src/castle/lootGlow.ts`; Ed, 2026-12-28: "In the game, the loot should have a golden glow around it"). Everything that a heist still has to take has a soft golden halo that breathes, its light on what it stands on, and a glint now and then. From across a room it is what one sees first; close to it draws back, so that the thing itself is seen; far off it keeps a least size on the screen. The great prizes' are the largest. It is not seen through a wall, nor for a room that is not drawn. The thing itself is drawn over it, so that it stands out before its light. As paws lift it, the glow swells and goes. Nothing else has one, and nothing on a table there can be taken for the thing (FURNITURE.md, *No doubles*). It is light only to the player: it is no lamp, and the guards see by none of it. All of them are one draw.
+**The golden glow** (`src/castle/lootGlow.ts`; Ed, 2026-12-28: "In the game, the loot should have a golden glow around it"). Everything that a heist still has to take has a soft golden halo that breathes, its light on what it stands on, and a glint now and then. From across a room it is what one sees first; close to it draws back, so that the thing itself is seen; far off it keeps a least size on the screen. The great prizes' are the largest. It is not seen through a wall, nor for a room that is not drawn. The thing itself is drawn over it, so that it stands out before its light. As paws lift it, the glow goes with it, and swells and goes out as they put it away. Nothing else has one, and nothing on a table there can be taken for the thing (FURNITURE.md, *No doubles*). It is light only to the player: it is no lamp, and the guards see by none of it. All of them are one draw.
 
 **What there is to take** (`src/heist/loot.ts`). Ed, 2026-12-28 ([#410](https://github.com/edsaperia/castle/issues/410)): "I think all castles should have different loots. So just one crown in the game. And the loot gets bigger as the game goes on. Ideally all fancy objects, not just coins. Crown is maybe the last, biggest one." So each castle has a few things of its own, and a **great prize** that its heist is about, on the stand in its top room. The weights nothing uses yet.
 
