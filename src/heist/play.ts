@@ -1856,7 +1856,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       }
       if (heist.clock.state === 'running') {
         passThePrize(player);
-        if (heist.playing === 'bat' && !minigames?.isPlaying) {
+        // Not in the dungeon, where there is no height to come down from, and somebody whispers.
+        if (heist.playing === 'bat' && !minigames?.isPlaying && (!heist.castle?.dungeon || heist.here !== heist.castle.dungeon.room)) {
           const before = heist.batFor;
           heist.batFor += seconds;
           if (before < WINGS.after && heist.batFor >= WINGS.after) speak('bat', WINGS.says);
