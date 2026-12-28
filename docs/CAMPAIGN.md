@@ -40,7 +40,7 @@ Seven castles on a road, from small to large. Winning one opens the next, and th
 
 ### Why each is empty
 
-Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home (`atHome.ts`; [#429](https://github.com/edsaperia/castle/issues/429)). Fox says it last in the briefing, with the time that it gives: *"They're all out hunting, until the horns come home. That gives us about ten minutes."* What ends it is heard far off at half a minute left and nearer at ten seconds, and each time whoever is asleep in the castle stirs (`stirAll`, `src/guards/live.ts`); a castle can have a word shown at half a minute as well (`soon`), as *One of them is turning over.*; and as the time runs out it is the word over the picture, in place of *Blown!*, and what is heard for as long as they run. A castle of free play has no such reason, and has *Blown!* and the bell.
+Every castle has one reason for being mostly empty, and it is the countdown's reason too: they wake, or they come home (`atHome.ts`; [#429](https://github.com/edsaperia/castle/issues/429)). Fox says it last in the briefing: *"They're all out hunting, until the horns come home."* What ends it is heard far off at half a minute left and nearer at ten seconds, and each time whoever is asleep in the castle stirs (`stirAll`, `src/guards/live.ts`); a castle can have a word shown at half a minute as well (`soon`), as *One of them is turning over.*; and as the time runs out it is the word over the picture, in place of *Blown!*, and what is heard for as long as they run. A castle of free play has no such reason, and has *Blown!* and the bell.
 
 | Castle | Where they are, and until when | The word | Heard |
 |---|---|---|---|
@@ -64,6 +64,8 @@ All of it is `verdictOn` in `verdict.ts`, from what the plan set out for and how
 | ★ won | everybody is home, however early they left, even with nothing |
 | ★★ | and something is out from deeper than the first round |
 | ★★★ | and everything is: every thing in its rooms, and the great prize |
+
+**Where the game is learnt** (`isLearnt`, Mousehold; #161): its clock gives twice as much for each scene the first time (`LEARNING.first`), and half as much again after each try there that was blown (`eachBlown`), up to three (`mostBlown`): 2, 3, 4.5, 6.75 times the times of its hardness. A win takes none of it away, for it is never less for having been good. The record keeps each castle's blown tries (`blownIn`, `blew`), counted once for each plan. Two fresh players made seven tries at it, and nobody took anything.
 
 There is no sum in it, for no thing has a number ([HEIST.md](HEIST.md)). **The stars are the map's, and nowhere else** (Ed, 2026-12-28: "And the stars aren't diegetic; just UI on the map"): nobody in the story speaks of them, and home shows none. Coming back to the map from a castle won, its new stars land there (`?from=mousehold&had=1`). Pressed, a castle that has been won opens a card (`#card` in `mapPage.ts`) with its stars, what the next would take (`NEXT_STAR`), and the way to its tavern; one that has not goes straight there.
 

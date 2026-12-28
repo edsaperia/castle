@@ -9,7 +9,7 @@ import { propsOf } from '../src/castle/features';
 import { makeLand, type Land } from '../src/castle/land';
 import { ballOf, type MeshData } from '../src/castle/meshData';
 import { LOOK_AGAIN } from '../src/castle/outlook';
-import { facingOf, Sightlines } from '../src/castle/sight';
+import { facingOf, Sightlines, sightlinesOf } from '../src/castle/sight';
 import { isBuilt, type Storeys } from '../src/castle/storeys';
 import type { Room } from '../src/floorplan/floorPlan';
 import type { RecipeRequest } from '../src/recipe/recipe';
@@ -42,7 +42,7 @@ beforeAll(() => {
       count += mesh.index.length;
     }
     const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(positions, 3)).setIndex(new THREE.BufferAttribute(index, 1));
-    return { name, dressed, sightlines: new Sightlines(dressed.storeys), tree: new MeshBVH(geometry, { indirect: true }), owners };
+    return { name, dressed, sightlines: sightlinesOf(dressed), tree: new MeshBVH(geometry, { indirect: true }), owners };
   });
 }, 60_000);
 

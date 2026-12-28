@@ -78,13 +78,26 @@ export function inHandWords(inHand: number): string {
   return `${Math.floor(halves / 2)}${halves % 2 ? '½' : ''} minute${halves === 2 ? '' : 's'} in hand`;
 }
 
-const capital = (words: string) => words.replace(/^./, (first) => first.toUpperCase());
+const NUMBERS = ['none', 'one', 'two', 'three', 'four', 'five', 'six'];
+/** So many pieces of a set, and of how many: "one of six amber necklaces", "all six amber necklaces". Two strangers in two made nothing of *One of four* (#506). */
+export const piecesOf = (had: number, { kind, all }: { readonly kind: ThingKind; readonly all: number }): string =>
+  `${had === all ? 'all' : `${NUMBERS[had] ?? had} of`} ${NUMBERS[all] ?? all} ${thingName(kind)}s`;
 
-/** For the offer on the screen, plain at a glance: what leaving keeps, "The silver ewer". */
-export const offerHeld = (held: readonly ThingKind[], friend?: CrewName): string => (friend ? `${ourFirst(friend)}${held.length ? `, and ${listed(held)}` : ''}` : held.length ? capital(listed(held)) : 'Nothing yet');
+/**
+ * For the offer on the screen, so that a stranger knows it at a glance (#94): what is ours by leaving, "We keep our mouse, the
+ * silver thimble and one of six amber necklaces". The three sentences are the ones that three strangers of three put first.
+ */
+export function offerHeld(held: readonly ThingKind[], friend?: CrewName, set?: { readonly kind: ThingKind; readonly all: number }): string {
+  const pieces = held.filter((kind) => kind === set?.kind).length;
+  const own = [...(friend ? [our(friend)] : []), ...[...new Set(held)].map((kind) => (set && kind === set.kind ? piecesOf(pieces, set) : listed(held.filter((one) => one === kind))))];
+  return own.length ? `We keep ${own.length === 1 ? own[0] : `${own.slice(0, -1).join(', ')} and ${own.at(-1)}`}` : 'We have nothing yet';
+}
 
-/** And what going deeper is for, "The reliquary". */
-export const offerNext = (next: readonly ThingKind[]): string => (next.length ? capital(listed(next)) : 'What is further in');
+/** What there is further in, "There’s still the reliquary". */
+export const offerNext = (next: readonly ThingKind[]): string => (next.length ? `There’s still ${listed(next)}` : 'There’s more further in');
+
+/** And what going on puts at stake: a plan that is blown brings nothing home, not even what was held (`verdict.ts`). */
+export const OFFER_RISK = 'If time runs out, we lose everything';
 
 /** Where the player is on one of an offer's two ways, by its guide, and whether they are at the very end of it. */
 export interface OnWay { readonly at: number; readonly segments: readonly unknown[]; readonly still: number; readonly isAtEnd: boolean; /** Out of the castle altogether, by whatever door. */ readonly isOutside?: boolean }

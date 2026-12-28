@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { prism } from '../src/architecture/parts';
 import { spiralStair } from '../src/architecture/stairs';
 import type { Point } from '../src/grid/grid';
+import { standsAt } from '../src/castle/sight';
+import { TALL } from '../src/crew/tall';
 import { createFollowCamera, FOLLOW, freeShare, hiddenByFigure, type FollowView, type Kept } from '../src/player/followCamera';
 import type { Level } from '../src/player/level';
 import { createMeshLevel } from '../src/player/meshLevel';
@@ -57,6 +59,20 @@ const pivotOf = (eye: View) => new THREE.Vector3(eye.x, eye.y - 0.8 + 0.775, eye
 const placeOf = (seen: View) => new THREE.Vector3(seen.x, seen.y, seen.z);
 
 describe('the camera behind the fox', () => {
+  // A stranger looked up on a ground floor, and the castle was gone but for its flags and furniture, on a lawn under the sky.
+  it.each([['fox', undefined], ['dachshund', TALL.dachshund], ['mouse', TALL.mouse]] as const)('is on the floor that the %s stands on, however far they look up, and not on the one below', (_, tall) => {
+    const camera = createFollowCamera(createMeshLevel([floor]));
+    camera.tall = tall;
+    let lowest = Infinity;
+    for (let k = 0; k <= 120; k++) {
+      const seen = camera.follow(eyeOf(0, 0, 0, 0, (k / 120) * 1.2), 1 / 60);
+      lowest = Math.min(lowest, seen.y);
+      expect(standsAt(seen)).toBeGreaterThan(-0.05);
+    }
+    // Lower than an eye is over its feet, by which it was taken to be on the floor below.
+    expect(lowest).toBeLessThan(0.4);
+  });
+
   it('peeks past the fox at something close before it, smoothly there and back, and never through a wall', () => {
     const [open, eye] = [createFollowCamera(createMeshLevel([floor])), eyeOf(0, 0, 0)];
     let last = open.follow(eye, 0);

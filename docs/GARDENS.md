@@ -17,7 +17,7 @@ In grid units, 2 m each. A round piece keeps its proportions, as large as its sp
 
 | Piece | Width | Height over width | Versions |
 |---|---|---|---|
-| Statue on a plinth | 0.32 to 1.2 | 2.9 | Queen, Knight, Pilgrim, Angel; worn, the Queen and the Angel have lost their heads and the others an arm |
+| Statue on a plinth | 0.32 to 1.2 | 2.9 | Queen, Knight, Pilgrim, Angel; worn, the Queen and the Angel have lost their heads and the others an arm; or, in a house's castle, its own animal (*A house's statues*) |
 | Pillar | 0.24 to 0.7 | 4.6 | whole, broken, or a stump, three of each; a drum lies by the last two |
 | Tiered fountain | 1.8 to 4 | 0.6 | |
 | Basin fountain | 0.9 to 2.4 | 0.45 | |
@@ -78,3 +78,13 @@ The player meets each piece as a plain block, and walks on paths.
 - In a castle with symmetry, the courts' pieces are not mirror images.
 - Hedges are the same green in every season.
 - Stones fallen from a broken tower can lie against a pillar.
+
+## A house's statues
+
+In the castle of a house, its statues are of its own animal (the coordinator, 2026-12-28, on #509), but for those in the garden of a cloister, which keep the queen, the knight, the pilgrim and the angel. The small ones on wall-walks and in courts, which fall ([CLATTER.md](CLATTER.md)), are too.
+
+- **They are its guards**, carved by `src/props/carved.ts` from the model file that the castle has for them, so that nothing more is fetched. `carvedGuard` puts a pose on his bones and gives his body and his head apart, without his halberd, his lantern or his keys. `proud`: a paw on the hip and the other in his doublet. `atHisHabit`: at what he can't leave off, such as Crumb's biscuit or Dangle's nap upside down.
+- **One in each castle is at his habit**, for somebody to find (`findOf`): one in the grounds, or else the one in the middle of a court, or else the last. The rest are proud.
+- **The plinth is the garden's**, made with the castle's stone (`OF_THE_HOUSE`), and so is the block that the player meets and guards can't see through, as wide as the plinth and as high as the statue: 1.2 m or more by 3.4 m, enough to stand behind. The `houseStatues` feature draws who stands on it.
+- **Until the file is here** a queen, a pilgrim or an angel stands there, and in a castle of a house without a file, for good.
+- **Weathered** (`weathered`): dark where rain doesn't wash it, and mossy in patches on what faces up, most in autumn and spring. Snow lies on them as on the rest.

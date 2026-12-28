@@ -11,6 +11,8 @@ const WALKED = 2.1;
 /** Somebody let out: the door, a few steps, a hug or a bow, and what they say. */
 export const FREED = 5.4;
 /** Between two who are getting out, one who is still inside is gone on to at once. */
+/** With no plan between, whoever is next is seen for a little longer, and who they are is said. */
+const STRAIGHT_ON = 3;
 const [OUT_NEXT, FINISHED] = [1.5, 3.4];
 /** What one has made so for another, told on the plan: a key pushed over, a rope let down, a friend's pawn put there; and somebody led off. */
 export const TOLD = { gives: 1.7, leadsOff: 2.6 } as const;
@@ -97,15 +99,17 @@ export interface TimelineAsk {
   readonly isStill?: boolean;
   /** The next begins in the sky with a way in of its own, so there is no opening shot. */
   readonly isFlown?: boolean;
+  /** Whoever is next goes on where this one left off: only a cut to them. */
+  readonly isStraightOn?: boolean;
   /** Nobody is next: it ends with the plan. */
   readonly isEnd?: boolean;
 }
 
-export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, isTake = false, escapes = [], isSeen = false, isOffer = false, hasStake = false, isAnswered = false, isStill = false, isFlown = false, isEnd = false }: TimelineAsk): Timeline {
+export function timelineOf({ hasThing, hasFriend = false, isLate, before = 0, told = 0, rubs = 0, plan = 0, isBend = false, isStopped = false, hasBells = false, isTake = false, escapes = [], isSeen = false, isOffer = false, hasStake = false, isAnswered = false, isStill = false, isFlown = false, isStraightOn = false, isEnd = false }: TimelineAsk): Timeline {
   const pace = isLate ? HURRIED : isEnd || isOffer ? 1 : Math.max(HURRIED, 1 - before * SHORTER);
   const one = (part: Exclude<Part, 'escape'>, seconds = SECONDS[part]): Piece => ({ part, seconds: seconds * pace, which: 0 });
   const isOut = escapes.length > 0;
-  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : isTake ? [one('closing')] : [
+  const pieces: Piece[] = (isStopped ? [one('caught'), one('stopped')] : isBend ? [one('plan', BENDS.seconds)] : isTake ? [one('closing')] : isStraightOn ? [one('opening', STRAIGHT_ON)] : [
     ...((isOut && !hasThing) || isSeen ? [] : [one('closing', hasFriend ? FREED : hasThing ? SECONDS.closing : WALKED)]),
     ...escapes.map((seconds, which): Piece => ({ part: 'escape', seconds: seconds * pace, which })),
     ...(isEnd ? [one('plan', FINISHED + told)] : isOut ? [one('opening', OUT_NEXT)] : ([...(hasStake && isOffer && !isAnswered ? (['stake'] as const) : []), 'plan', ...(isStill ? [] : (['down', 'above'] as const)), ...(hasBells && !isFlown && !isLate ? (['bells'] as const) : []), 'opening'] as const).filter((part) => part !== 'opening' || !isFlown).map((part) => one(part, part === 'plan' ? (isAnswered ? GOES_ON : planFor(isOffer, told) + told + rubs) : SECONDS[part]))),

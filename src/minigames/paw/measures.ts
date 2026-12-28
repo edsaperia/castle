@@ -7,6 +7,8 @@ import type { Round } from '../frame';
 export const OUT = { guard: metres(1.32), hook: metres(1.26), camera: metres(1.98), feet: metres(2.6) } as const;
 /** One who stands asleep, where no house's guard can sit: he has no table. */
 export const STANDS = metres(0.62);
+/** So wide is his table. */
+export const TABLE = metres(1.3);
 export const HOOK_UP = metres(0.86);
 export const CAMERA_UP = metres(1.02);
 /** The hook's wire is so thick, and goes from here to there across the picture. */

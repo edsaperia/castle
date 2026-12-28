@@ -18,6 +18,7 @@ import { liftingBar, throughMouseDoor } from './mouseDoor';
 import type { Beat, LinkDoor, Plan } from './plan';
 import type { HeistNow, Spot } from './play';
 import { VAULT } from './vault';
+import { givingKey, standsBefore } from './keyScene';
 
 /** A link's door is opened by coming within this of it, in grid units (1.2 m), and swings open in so many seconds. */
 export const [DOOR_REACH, DOOR_OPENS] = [0.6, 0.8];
@@ -96,6 +97,11 @@ export const shutByLinks = (plan: Pick<Plan, 'doors'> | undefined): LinkDoor[] =
 
 const keyOf = ({ keys, plan }: LinksNow, one: DoorInPlay) => keys.find(({ key }) => plan?.doors?.[key.door] === one.door);
 
+/** A key off its nail is in the paws for so many seconds. */
+const IN_PAWS = 0.8;
+/** Near enough to one of the crew for a key to be given. */
+const isMet = (at: { x: number; y: number; z: number }, player: Player) => Math.hypot(at.x - player.x, at.z - player.z) <= KEY_REACH && Math.abs(at.y - player.y) < 1.2;
+
 /**
  * A link's key is taken by walking up to its nail, and handed on as two of its hands meet: in the scene it comes to the
  * next of them, whichever of the two is played walks up to the other, where they were left.
@@ -107,6 +113,8 @@ export function handKeys({ keys, clock, playing, spots }: LinksNow, player: Play
     const next = hands[one.handed];
     if (!next || clock.beat < next.beat) continue;
     if (one.handed === 0 ? playing === next.who && near(at, at.y - LINK_KEY.high) : (playing === hands[one.handed - 1].who && near(spots.get(next.who))) || (playing === next.who && near(spots.get(hands[one.handed - 1].who)))) {
+      // Off its nail, it is in their paws for a moment.
+      if (one.handed === 0) [one.inPaws, one.toBelt] = [true, IN_PAWS];
       one.handed++;
       cue('right');
     }
@@ -185,6 +193,8 @@ export function openWindows({ windows, clock, playing, plan }: LinksNow, player:
 /** A scene that whoever is played may begin at a link, in their own scene: what it is played with, and what is done if it cannot begin. */
 export interface LinkScene {
   readonly make: Exclude<Parameters<MinigamePlay['begin']>[0], string>;
+  /** It is no game of the beat's, which is still to come or is over, as it was before; and it takes no time. */
+  readonly isAside?: boolean;
   notBegun?(): void;
 }
 
@@ -234,6 +244,13 @@ export const KEYS: LinkKind = {
   backTo(heist, i) { for (const one of heist.keys) one.handed = one.key.hands.filter(({ beat }) => beat < i).length; },
   backedUp(heist) { heist.keys.forEach((one, k) => { one.key = heist.plan!.keys![k]; }); },
   toBegin(heist) { comeToBeMet(heist); },
+  swing({ keys }, seconds) {
+    for (const one of keys) {
+      if (one.toBelt === undefined || (one.toBelt -= seconds) > 0) continue;
+      [one.toBelt, one.inPaws] = [undefined, false];
+    }
+  },
+  scenes: giveKey,
   play(links, player) { handKeys(links, player); },
   // A beat in which a link's key comes to somebody is done only once it has.
   handed(heist) { return heist.keys.find(({ key }) => key.hands.some(({ beat: own }) => own === heist.clock.beat))?.handed; },
@@ -253,6 +270,35 @@ export const KEYS: LinkKind = {
   // And near a link's key, what is done with it.
   near(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving ? keyLine(links, player, room) : undefined; },
 };
+
+/** The keys that somebody has, and who: from its nail until its door is open, or the beat that goes through it is over. */
+export function keysHeld({ keys, plan, doors, clock }: Pick<HeistNow, 'keys' | 'plan' | 'doors' | 'clock'>): { one: KeyInPlay; who: CrewName }[] {
+  return keys.flatMap((one) => {
+    const { hands } = one.key;
+    const door = plan?.doors?.[one.key.door];
+    const isOfUse = door !== undefined && clock.beat <= door.for && !doors.some((own) => own.door === door && own.share > 0);
+    return one.handed > 0 && isOfUse ? [{ one, who: hands[one.handed - 1].who }] : [];
+  });
+}
+
+/** Two who are to have a key one after the other have met: it is given, to be seen. Where there is no room for that, `handKeys` has it handed on at once. */
+function giveKey(heist: HeistNow, player: Player): LinkScene[] {
+  const { castle, clock, playing, spots } = heist;
+  if (!castle || !playing) return [];
+  for (const one of heist.keys) {
+    const { hands } = one.key;
+    const [holder, next] = [hands[one.handed - 1], hands[one.handed]];
+    if (!holder || !next || clock.beat < next.beat || (playing !== holder.who && playing !== next.who)) continue;
+    const who = playing === next.who ? holder.who : next.who;
+    const at = spots.get(who);
+    if (!at || heist.prisoners.has(who) || heist.away.has(who) || !isMet(at, player)) continue;
+    const stands = standsBefore(castle.level, at, player);
+    if (!stands) continue;
+    const from = { x: player.x, y: player.y, z: player.z, yaw: player.yaw };
+    return [{ isAside: true, make: () => givingKey(one, castle.level, from, stands, playing, { who, at }, () => { one.handed++; cue('right'); }) }];
+  }
+  return [];
+}
 
 /** Whoever is to be brought a key in the beat that begins has come to where they are met, though a scene further back left them elsewhere. */
 function comeToBeMet(heist: HeistNow) {

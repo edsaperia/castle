@@ -13,9 +13,9 @@ import { howLitIn } from '../src/guards/howLit';
 const { recipe: asked } = castleNamed('bearbridge')!;
 const SEED = 1;
 let [shut, awake] = [] as unknown as [Stone, Stone];
-const built = (asleep: 'until spring' | null) => { const recipe = { ...settle(asked, SEED), asleep }; return buildStone(recipe, SEED, planFor(recipe, SEED, true)); };
-beforeAll(() => { shut = built('until spring'); }, 60_000);
-beforeAll(() => { awake = built(null); }, 60_000);
+const built = (household: 'asleep until spring' | 'any') => { const recipe = { ...settle(asked, SEED), household }; return buildStone(recipe, SEED, planFor(recipe, SEED, true)); };
+beforeAll(() => { shut = built('asleep until spring'); }, 60_000);
+beforeAll(() => { awake = built('any'); }, 60_000);
 const inRooms = ({ dressed }: Stone) => dressed.lamps.filter((one): one is Lamp & { room: string } => one.room !== null);
 const share = (stone: Stone, { room, light: [x, y] }: Pick<Lamp, 'room' | 'light'>) => burnsLowIn(stone.dressed)(room, x, y);
 

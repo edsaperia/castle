@@ -32,8 +32,8 @@ describe('why a castle is empty', () => {
   });
 
   it('is the last of the briefing, and the reason for the time there is', () => {
-    expect(whoDoesWhat(PLAN, AT_HOME.houndsmoor.why).at(-1)).toEqual({ words: 'They’re all out hunting, until the horns come home. That gives us about four minutes.' });
-    expect(whoDoesWhat(PLAN).at(-1)).toEqual({ words: 'About four minutes for all of it. If the time runs out, the plan is blown.' });
+    expect(whoDoesWhat(PLAN, AT_HOME.houndsmoor.why).at(-1)).toEqual({ words: 'They’re all out hunting, until the horns come home.' });
+    expect(whoDoesWhat(PLAN).at(-1)).toEqual({ words: 'If the time runs out, the plan is blown.' });
   });
 
   it('has a sound to end it that is made for that castle', () => {

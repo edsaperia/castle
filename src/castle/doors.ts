@@ -563,7 +563,7 @@ export function clearOfDoors({ models, pieces }: Furnishings, doors: Doors): Fur
   }
   const kept = pieces.filter(({ model, room, at: [x, y, z], facing, block }) => {
     const { kind, width, length } = models[model];
-    if (kind === 'Large rug' || kind === 'Runner' || kind === 'Straw') return true;
+    if (kind === 'Large rug' || kind === 'Runner' || kind === 'Straw' || kind === 'Stair runner') return true;
     const [fx, fy] = [Math.cos(facing), Math.sin(facing)];
     const isStanding = kind === 'Trestle table' || kind === 'Lectern' || kind === 'Oak chair' || kind === 'High-backed chair';
     /** How far what is on a wall stands out from it. */

@@ -292,7 +292,7 @@ describe.each([5, 102, 104, 109])('the words of the ways of castle %i', (seed) =
       if (bendTo(guide, here, at, segment.door)) continue;
       const to = yawAlong(segment.door.x - at.x, segment.door.y - at.y);
       const facing = (yaw: number) => wayOut(guide, here, { ...at, facing: yaw }, next.room, segment.door).words;
-      if (!/ shield/.test(facing(to))) continue;
+      if (!/ by the (red|blue|green|gold|black|white) shield/.test(facing(to))) continue;
       told++;
       expect(facing(to), segment.room).not.toContain('behind us');
       expect(facing(to + Math.PI), segment.room).toMatch(/ shield, behind us/);

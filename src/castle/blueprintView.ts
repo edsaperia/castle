@@ -1,14 +1,17 @@
 // Draws a blueprint line by line while its castle is made. It only ever fills the wait: it is cut short when the castle
 // is ready.
 import type { Point } from '../grid/grid';
-import { timetable, type Blueprint, type Line, type Stage } from './blueprint';
+import { timetable, type Blueprint, type Stage } from './blueprint';
+import { byHand, drawPencil, drawWay } from './drawnByHand';
 
 /** Seconds to draw it all, when nothing cuts it short. */
 const DRAWN_IN = 2.4;
 /** It moves on this many times in all, about 17 a second: the castle's makers need the time more. */
 const STEPS = 40;
-const LINE = '#dbe9f5';
-const PATHS = ['#ffd98a', '#ffb3a1', '#b8f0c8', '#d9c2ff'];
+export const LINE = '#dbe9f5';
+/** A way in gold pencil, as every one is at the tavern. */
+export const WAY = '#ffd98a';
+const PATHS = [WAY, '#ffb3a1', '#b8f0c8', '#d9c2ff'];
 
 export interface BlueprintView {
   /** Clears the sheet for another castle, and covers the page with it. */
@@ -29,62 +32,30 @@ const words = (stage: Stage): string => {
   }
 };
 
-function trace(pen: CanvasRenderingContext2D, line: Line, share: number, at: (p: Point) => Point) {
-  const lengths = line.slice(1).map(([x, y], i) => Math.hypot(x - line[i][0], y - line[i][1]));
-  let left = lengths.reduce((sum, length) => sum + length, 0) * share;
-  pen.moveTo(...at(line[0]));
-  for (let i = 0; i < lengths.length && left > 0; i++) {
-    const part = lengths[i] ? Math.min(1, left / lengths[i]) : 1;
-    const [[ax, ay], [bx, by]] = [line[i], line[i + 1]];
-    pen.lineTo(...at([ax + (bx - ax) * part, ay + (by - ay) * part]));
-    left -= lengths[i];
-  }
-}
-
-/** Draws the part of a blueprint that a `share` of its time has drawn, on a sheet of this size, with these margins left and right, and above and below, in all. */
-export function drawBlueprint(pen: CanvasRenderingContext2D, blueprint: Blueprint, share: number, wide: number, high: number, [aside, above]: readonly [number, number]): string {
-  const { extent, outline, floors, stairs, paths, crown } = blueprint;
+/** Draws the part of a blueprint that a `share` of its time has drawn, on a sheet of this size, with these margins left and right, and above and below, in all, and its ways in these colours by turns. */
+export function drawBlueprint(pen: CanvasRenderingContext2D, blueprint: Blueprint, share: number, wide: number, high: number, [aside, above]: readonly [number, number], ways: readonly string[] = PATHS): string {
+  const { extent, floors, crown } = blueprint;
   const { left, right, low, top } = extent;
   const scale = Math.min((wide - aside) / (right - left), (high - above) / (top - low));
   const at = ([x, y]: Point): Point => [wide / 2 + (x - (left + right) / 2) * scale, high / 2 - (y - (low + top) / 2) * scale];
-  pen.lineCap = 'round';
+  pen.lineCap = pen.lineJoin = 'round';
   pen.strokeStyle = LINE;
-  const stroke = (lines: readonly Line[], done: number, width: number, alpha: number) => {
-    pen.beginPath();
-    const count = lines.length * done;
-    for (let i = 0; i < count; i++) trace(pen, lines[i], Math.min(1, count - i), at);
-    pen.globalAlpha = alpha;
-    pen.lineWidth = width;
-    pen.stroke();
-  };
+  const own = byHand(blueprint);
   const stages = timetable(blueprint);
   const now = stages.find(({ to }) => share < to) ?? stages.at(-1)!;
   const isOver = share >= 1;
   for (const { stage, from, to } of stages) {
     const done = Math.min(1, (share - from) / (to - from));
     if (done <= 0) break;
-    if (stage.kind === 'outline') stroke(outline, done, 2.4, 0.95);
+    if (stage.kind === 'outline') drawPencil(pen, at, own.outline, done, 2.7, 1);
     else if (stage.kind === 'floor') {
       // The floor being drawn is the brightest, and each one under it fainter.
       const newest = now.stage.kind === 'floor' ? now.stage.number : floors.length;
-      stroke(floors[stage.number - 1], done, 1, Math.max(0.16, 0.9 - (newest - stage.number) * 0.3));
+      drawPencil(pen, at, own.floor(stage.number - 1), done, 1.15, Math.max(0.18, 1 - (newest - stage.number) * 0.33));
     } else if (stage.kind === 'stairs') {
-      pen.beginPath();
-      for (const { at: place, radius: size } of stairs.slice(0, Math.ceil(stairs.length * done))) {
-        const [x, y] = at(place);
-        pen.moveTo(x + size * scale, y);
-        pen.arc(x, y, size * scale, 0, 2 * Math.PI);
-        for (let k = 0; k < 8; k++) {
-          pen.moveTo(x, y);
-          pen.lineTo(x + Math.cos((k * Math.PI) / 4) * size * scale, y + Math.sin((k * Math.PI) / 4) * size * scale);
-        }
-      }
-      pen.globalAlpha = 0.55;
-      pen.lineWidth = 0.8;
-      pen.stroke();
+      drawPencil(pen, at, own.stairs, done, 0.9, 0.8);
     } else {
-      pen.strokeStyle = PATHS[(stage.number - 1) % PATHS.length];
-      stroke([paths[stage.number - 1]], done, 2.4, 0.95);
+      drawWay(pen, at, own.paths[stage.number - 1], done, ways[(stage.number - 1) % ways.length], 2.4, 1);
       pen.strokeStyle = LINE;
     }
   }
