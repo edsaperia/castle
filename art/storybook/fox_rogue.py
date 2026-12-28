@@ -28,7 +28,7 @@ WAIST = {'hips': .6, 'spine': .4}
 
 
 LONG = float(os.environ.get('FOX_MUZZLE', '.72'))
-REST = dict(up=-1, low=-44, tilt=9, look=(.58, 0), browL=-1, browR=5, browtilt=-13, browbend=0, smile=.38, skew=-.62)       # sly, when nothing is the matter
+REST = dict(up=-5, low=-44, tilt=6, look=(.58, 0), browL=15, browR=-1, browtilt=-7, cock=9, browbend=0, smile=.38, skew=-.62)       # sly, when nothing is the matter
 SKIN = dict(white='#f2e4c9', fur='#d0641f', deep='#8f3f1c', light='#d5742f', lid='#9c4618')
 
 

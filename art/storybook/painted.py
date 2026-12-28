@@ -110,7 +110,7 @@ class Eye:
 
 
 def eyes(h, f, at, size, *, aside=.35, bulge=.35, iris=('#b8691c', '#5a2b10'), lid='#8f3f1c', brow=INK, white='#fbf3df', iris_r=.44, pupil_r=.24, low=.9, high=.95,
-         brow_t=.34, brow_gap=.0, brow_long=(-1.22, .98), lash=.15, wing=.16, spikes=0, tall=1., roll=0., skew=.18, crease=INK, brow_end=.35):
+         brow_t=.34, brow_gap=.0, brow_long=(-1.22, .98), lash=.15, wing=.16, spikes=0, tall=1., roll=0., skew=.18, crease=INK, peep=.22):
     """Both of them, as the face `f` has them: `up` and `low` are the lids, `tilt` how far the lid comes down to the nose, `look` where the iris is."""
     for side, S in ((1, 'L'), (-1, 'R')):
         e = Eye(h, side, at, size, aside, bulge=bulge, roll=roll)
@@ -134,8 +134,8 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.35, iris=('#b8691c', '#5a2b10'), l
         cx = float(np.clip(lx * side, -.62, .62))
         line = float(up + tilt * cx) if not shut else float(foot(np.array(cx)))
         r = iris_r * f['iris'] * (.55 + .45 * min(1, f['iris']))
-        cy = min(line - r * .30 / ratio, .10) + lz
-        cy = max(cy, -low * max(-lo_, .3) + r * .55 / ratio)
+        # As far under the lid on both sides, however the lid slants, so that the two are of a size from straight before it.
+        cy = max(line - r * peep / ratio, -low * max(-lo_, .3) + r * .5 / ratio) + lz
         for rr, out, col, m in ((r * 1.13, .0064, INK, 9), (r, .0076, iris[1], 9), (r * .80, .0088, iris[0], 7), (pupil_r * f['iris'] * f['pupil'] / max(f['iris'], .1) ** .5, .0100, '#0e080a', 7)):
             t = np.linspace(math.pi, 0, m)
             x = np.clip(cx + rr * np.cos(t), -.97, .97)
@@ -159,7 +159,7 @@ def eyes(h, f, at, size, *, aside=.35, bulge=.35, iris=('#b8691c', '#5a2b10'), l
             x = np.array([u, u + .13, u + .26])
             e.piece(x, np.array([b, b + .12, b + .27]), np.array([b + .12, b + .22, b + .29]), .0126, INK)
         # The brow: one stroke, thick by the nose, where it touches the lid.
-        by, bt = pick('brow') / 40, f['browtilt'] / 30
+        by, bt = pick('brow') / 40, (f['browtilt'] + (f.get('cock') or 0) * side) / 30
         B = np.linspace(*brow_long, 9)
         t = (B - B[0]) / (B[-1] - B[0])
         rest = np.minimum(up, high) if not shut else .25
@@ -206,7 +206,7 @@ def fox(M, o, k, f, C, long=.66):
     h.cap(L(-.372), -.052, white)
     h.cap(.178, .0, deep, True)
     for sd in (1, -1):
-        h.mark(sd, [(0, 5.2), (1, 5.4), (2.4, 5.0), (3.6, 5.1), (4.6, 5.6), (5.8, 5.7), (7.4, 4.8)], white, .22)
+        h.mark(sd, [(0, 5.2), (1, 5.4), (2.4, 5.0), (3.6, 5.2), (4.6, 5.9), (5.6, 6.1), (6.6, 5.6), (7.6, 4.8)], white, .30)
     M.ball(h.at(0, 9.6) + A(0, -.006, .001 + f['nose'] * .01) * k, A(.020, .017, .0155) * k, 'head', '#1a1113', n=9, rows=5, soft=1)
     M.ball(h.at(0, 9.6) + A(.006, -.016, .008 + f['nose'] * .01) * k, A(.008, .004, .004) * k, 'head', '#8d8288', n=5, rows=3, soft=1)
     jaw(M, A(*o) + A(0, -.095, -.098) * k, [(x * k * (long + .08 if x > .05 else 1), w * k, d * k, u * k) for x, w, d, u in ((-.02, .052, .012, 0), (.05, .042, .016, .010), (.12, .033, .015, .020), (.18, .025, .012, .026), (.222, .015, .007, .028))],
@@ -214,10 +214,8 @@ def fox(M, o, k, f, C, long=.66):
     for sd in (1, -1):
         # A long line that hooks up into one cheek; the other end of it is short.
         up = sm + sk * sd
-        way = [(.5, .5), (1.2, 1.6), (2.1, 2.3), (2.9, 2.75 + .15 * up), (3.7, 3.1 + .75 * up), (4.2, 3.25 + 1.15 * up), (4.35, 3.3 + 1.5 * up)]
+        way = [(.5, .5), (1.2, 1.6), (2.1, 2.3), (2.9, 2.75 + .15 * up), (3.7, 3.1 + .75 * up), (4.35, 3.25 + 1.15 * up), (4.6, 3.3 + 1.55 * up)]
         h.ribbon([(r, c if sd > 0 else 20 - c) for r, c in way], .0052, INK, taper=False)
-        for r, c, l, w, t in ((5.2, 4.1, .062, .034, white), (5.6, 2.9, .070, .036, white), (5.2, 5.3, .050, .030, white)):
-            h.tuft(r, c if sd > 0 else 20 - c, (sd * .80, -.10, -.55), l, w, t)
     shade(h, C['deep'])
     eyes(h, f, (.083, .030), (.072, .040), aside=.42, iris=('#c47a22', '#6d3a12'), iris_r=.34, pupil_r=.19, lid=C['lid'], roll=9)
     return h
