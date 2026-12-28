@@ -1,9 +1,9 @@
 // What a finished floor plan has of the critical route it was asked for (docs/CRITICAL_ROUTE.md).
 import { completeCells } from '../grid/grid';
-import type { Climb, CriticalPlace, CriticalRoute, CriticalStop, CriticalWay, StopPurpose, WayIn } from '../recipe/criticalRoute';
+import type { Climb, CriticalPlace, CriticalRoute, CriticalStop, CriticalWay, PassageKind, StopPurpose, WayIn } from '../recipe/criticalRoute';
 import { floorsFor } from '../topology/criticalStops';
 import type { Topology } from '../topology/topology';
-import type { CriticalAnswer, FloorPlan, Fork, Given, PlaceGiven, Room, WayOn } from './floorPlan';
+import type { CriticalAnswer, FloorPlan, Fork, Given, PassageTaken, PlaceGiven, Room, WayOn } from './floorPlan';
 
 /** Corridors one after another are passed as one. */
 const CORRIDORS: ReadonlySet<Room['kind']> = new Set(['corridor', 'bridge', 'wallWalk']);
@@ -215,6 +215,44 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     return null;
   }
 
+  /**
+   * The shortest way by passages of the kinds it asks for, in that order, through no room twice; and the kinds that it goes
+   * without. A passage counts as one thing passed.
+   */
+  function byPassages({ kinds = [], mostRooms }: CriticalWay, from: string, to: string, guarded: ReadonlySet<string>): { way: { rooms: string[]; passed: number; stretches: PassageTaken[] } | null; without: { kind: PassageKind; why: string }[] } {
+    const { passages = [] } = plan;
+    const without = kinds.filter((kind) => !passages.some((one) => one.kind === kind)).map((kind) => ({ kind, why: 'The castle has no such passage.' }));
+    const wanted = kinds.filter((kind) => passages.some((one) => one.kind === kind));
+    if (!wanted.length) return { way: null, without };
+    type Found = { rooms: string[]; passed: number; stretches: PassageTaken[] };
+    const on = (so: Found, left: readonly PassageKind[]): Found | null => {
+      const here = so.rooms.at(-1)!;
+      const been = new Set([...guarded, ...so.rooms.slice(0, -1)]);
+      const go = (end: string, shut: ReadonlySet<string>) => (end === here ? { rooms: [here], passed: 0 } : shut.has(end) ? null : graph.way(here, end, shut));
+      if (!left.length) {
+        const last = go(to, been);
+        return last && { ...so, rooms: [...so.rooms, ...last.rooms.slice(1)], passed: so.passed + last.passed };
+      }
+      const [kind, ...rest] = left;
+      const tries = passages.filter((one) => one.kind === kind && !so.stretches.some(({ passage }) => passage === one.id)).flatMap((one) => [{ one, ends: [one.from.room, one.to.room], isBackwards: false }, ...(one.isOneWay ? [] : [{ one, ends: [one.to.room, one.from.room], isBackwards: true }])]);
+      return tries.reduce<Found | null>((best, { one, ends: [near, far], isBackwards }) => {
+        const into = go(near, new Set([...been, ...(near === to ? [] : [to])]));
+        if (!into) return best;
+        const rooms = [...so.rooms, ...into.rooms.slice(1)];
+        if (far !== near && (rooms.includes(far) || guarded.has(far))) return best;
+        const taken: PassageTaken = { kind, passage: one.id, after: rooms.length - 1, ...(isBackwards ? { isBackwards } : {}) };
+        // Between two rooms on the way: the one it leaves, if it is none of the way's ends, is a thing passed too.
+        const passed = so.passed + into.passed + Number(near !== here && near !== to) + 1;
+        const whole = on({ rooms: far === near ? rooms : [...rooms, far], passed: passed + Number(far !== near && far !== to), stretches: [...so.stretches, taken] }, rest);
+        return whole && (!best || whole.passed < best.passed) ? whole : best;
+      }, null);
+    };
+    const way = on({ rooms: [from], passed: 0, stretches: [] }, wanted);
+    if (way && way.passed <= mostRooms) return { way, without };
+    const why = way ? `The way by it passes ${way.passed} things, more than ${mostRooms}.` : 'There is no way between the two that goes by it.';
+    return { way: null, without: [...without, ...wanted.map((kind) => ({ kind, why }))] };
+  }
+
   const forks: Fork[] = [];
   const answerWay = (way: CriticalWay): CriticalAnswer['ways'][number] => {
     const not = (why: string) => ({ asked: way, given: false as const, why });
@@ -225,7 +263,10 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const round = graph.way(from.id, to.id, guarded);
     // Asked to lead through a crossing, it does, wherever that is no longer than was asked.
     const through = throughCrossing(way, from.id, to.id, guarded);
-    const first = through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id);
+    // Nor is a way by the passages asked for one that is longer than was asked.
+    const { way: passing, without } = byPassages(way, from.id, to.id, guarded);
+    const first = passing ?? (through && through.passed <= way.mostRooms ? through : round && round.passed <= way.mostRooms ? round : graph.way(from.id, to.id));
+    const lacking = without.length ? { without } : {};
     if (!first) return not('There is no way between the two but through the top room.');
     if (first.passed > way.mostRooms) return not(`It passes ${first.passed} things, more than ${way.mostRooms}.`);
     // Down from the wall, or up, is however high the wall is, and one comes up from a cellar wherever one goes. A dungeon is
@@ -233,6 +274,8 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const isJail = [way.from, way.to].some((id) => asked.stops.find((stop) => stop.id === id)!.purpose === 'dungeon');
     if (!isJail && !['over the wall', 'underneath'].includes(asked.stops.find(({ id }) => id === way.from)!.wayIn ?? '') && climbOf(from.floor, to.floor) !== way.climb) return not(`It goes from floor ${from.floor} to floor ${to.floor}.`);
     first.rooms.slice(0, -1).forEach((id, i) => {
+      // Whoever goes on by a passage is told of it, and not of a door.
+      if (passing?.stretches.some((one) => one.after === i)) return;
       const [before, after] = [first.rooms[i - 1], first.rooms[i + 1]];
       const ways = graph.next.get(id)!;
       const take = ways.find(({ room }) => room === after)!;
@@ -240,7 +283,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
       const onFloor = ({ from: here, to: there, room }: Step): WayOn => ({ from: here, to: there, room });
       if (others.length > 0) forks.push({ way: { from: way.from, to: way.to }, room: id, floor: take.floor, take: onFloor(take), not: others.map(onFloor) });
     });
-    if (!way.second) return { asked: way, given: true, ...first };
+    if (!way.second) return { asked: way, given: true, ...first, ...lacking };
     // A room with one way in is come to through the same room by either.
     const shut = new Set([...first.rooms.slice(1, -1), ...guarded]);
     for (const [end, beside] of [[from, first.rooms[1]], [to, first.rooms.at(-2)!]] as const) if (new Set(graph.next.get(end.id)!.map(({ room }) => room)).size === 1) shut.delete(beside);
@@ -248,7 +291,7 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
     const answer = !second || first.rooms.length <= 2 ? { given: false as const, why: 'There is no second way that shares no room with the first.' }
       : second.passed > way.second.mostRooms ? { given: false as const, why: `The second way passes ${second.passed} things, more than ${way.second.mostRooms}.` }
         : { given: true as const, ...second };
-    return { asked: way, given: true, ...first, second: answer };
+    return { asked: way, given: true, ...first, ...lacking, second: answer };
   };
 
   /** One gets out over the wall wherever somebody got in there, and by a window only if one came in by it. */
@@ -266,9 +309,31 @@ export function answerCritical(plan: FloorPlan, asked: CriticalRoute, topology: 
 
   const ways = asked.ways.map(answerWay);
 
+  /** An open stairwell is there if whoever was to come through it goes all the way up it, or down. Its rooms are its landings, in the order of its floors. */
+  function answerStairwell(place: CriticalPlace, not: (why: string) => Given<CriticalPlace, PlaceGiven>): Given<CriticalPlace, PlaceGiven> {
+    const routes = place.by.map((use) => ways.find(({ asked: { from, to } }) => 'from' in use && from === use.from && to === use.to));
+    if (!routes.every((way) => way?.given)) return not('A way of somebody who was to come there was not given.');
+    const rooms = (routes as { rooms: string[] }[]).map((way) => way.rooms);
+    for (const { from, to, landings, cells } of plan.stairwells) {
+      const own = landings.map((cell, i) => plan.rooms.find((room) => room.floor === from + i && room.cells.includes(cell))!);
+      if (to - from + 1 < (place.least?.high ?? 1) || !rooms.every((way) => own.every(({ id }) => way.includes(id)))) continue;
+      const doorTo = (landing: string, other: string | undefined): WayOn | null => {
+        const step = graph.next.get(landing)?.find((one) => one.room === other);
+        return step ? { from: step.from, to: step.to, room: step.room } : null;
+      };
+      const by = rooms.map((way, i) => {
+        const [first, last] = [own[0].id, own.at(-1)!.id].sort((a, b) => way.indexOf(a) - way.indexOf(b));
+        return { who: place.by[i].who, in: doorTo(first, way[way.indexOf(first) - 1]), out: doorTo(last, way[way.indexOf(last) + 1]) };
+      });
+      return { asked: place, given: true, rooms: own.map(({ id }) => id), floor: from, by, offers: { ...offersOf(plan, own[0], octagons), cells: cells.length, squares: [3, 3], high: to - from + 1 } };
+    }
+    return not('Their way does not go up an open stairwell so high.');
+  }
+
   /** A place is there only if all who were to come there do: each at their stop in it, or on a way that goes through it. */
   function answerPlace(place: CriticalPlace): Given<CriticalPlace, PlaceGiven> {
     const not = (why: string) => ({ asked: place, given: false as const, why });
+    if (place.is === 'stairwell') return answerStairwell(place, not);
     const routes = place.by.map((use) => ('at' in use ? undefined : ways.find(({ asked: { from, to } }) => from === use.from && to === use.to)));
     const at = place.by.map((use) => ('at' in use ? found.get(use.at)?.id : undefined));
     if (place.by.some((use, i) => ('at' in use ? !at[i] : !routes[i]?.given))) return not('A stop or a way of somebody who was to come there was not given.');

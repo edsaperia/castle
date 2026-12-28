@@ -15,6 +15,8 @@ export interface GardenPiece {
   model: GardenModel;
   /** Its middle in plan, on the ground. */
   at: Point;
+  /** A fountain that a machine feeds, which draws its water (docs/MACHINES.md). */
+  isFed?: true;
   /** The way its front faces, in radians anticlockwise from the plan's x. A bench, a hedge or a path runs across that. */
   facing: number;
   /** How far its ground lies below the castle's own, as before a porch's steps, or over it, below 0. */
@@ -27,6 +29,9 @@ export interface GardenPiece {
 export interface Covered { from: Point; to: Point; radius: number }
 
 export interface Garden { pieces: GardenPiece[]; covered: Covered[] }
+
+/** The narrowest fountain that the waterworks have: 1.3 m. */
+const SMALLEST_FED = 0.65;
 
 export interface GardenOptions {
   storeys: Storeys;
@@ -129,6 +134,8 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
 
   function layCourt(room: Room) {
     const isGarth = plan.cloisters.some(({ garth }) => garth === room.id);
+    /** The waterworks have a fountain in the first cloister's garden. */
+    const isFed = (room.id === plan.cloisters[0]?.garth && ['waterworks', 'all'].includes(plan.recipe.machine)) || undefined;
     const own = new Set(room.cells);
     const cells = room.cells.map((id) => storeys.cells.get(id)!);
     const sides = cells.flatMap(({ id, sides: all }) => all.filter(({ beyond }) => beyond === undefined || !own.has(beyond)).map((side) => ({ ...side, cell: id })));
@@ -222,12 +229,15 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
     const standCentre = (candidates: readonly Point[]): Point | undefined => {
       for (const at of candidates) {
         const space = 2 * (fromWalls(at) - ROUND_WALLS);
-        const grand: GardenModel | undefined = space > 2.1 && chance(`grand ${room.id}`) < (pieces.some(({ model }) => model.kind === 'Tiered fountain') ? 0.3 : 0.8) ? fitRound('Tiered fountain', { width: Math.min(space, 2.5), height: 9 }) : undefined;
+        const grand: GardenModel | undefined = !isFed && space > 2.1 && chance(`grand ${room.id}`) < (pieces.some(({ model }) => model.kind === 'Tiered fountain') ? 0.3 : 0.8) ? fitRound('Tiered fountain', { width: Math.min(space, 2.5), height: 9 }) : undefined;
         const others = (['Basin fountain', 'Well', 'Statue', 'Basin fountain'] as const);
-        const first = Math.floor(chance(`centre ${room.id}`) * others.length);
+        const first = isFed ? 0 : Math.floor(chance(`centre ${room.id}`) * others.length);
         const smaller = others.map((_, k) => others[(first + k) % others.length]).map((kind) => (kind === 'Statue' ? statueOf(`centre ${room.id}`, 0, 0.72)
           : fitRound(kind, { width: Math.min(space, kind === 'Well' ? 0.95 : 1.5), height: 9 })));
-        for (const model of [grand, ...smaller]) if (stand(model, at, facingFor(at))) return at;
+        // One that a machine feeds is had in a smaller garden, too.
+const [wide, tall] = [Math.min(space, 1.5) * 0.92, 0.45];
+        const small: GardenModel | undefined = isFed && wide >= SMALLEST_FED ? { kind: 'Basin fountain', width: wide, height: wide * tall } : undefined;
+        for (const model of [grand, small, ...smaller]) if (stand(model, at, facingFor(at))) return at;
       }
       return undefined;
     };
@@ -267,7 +277,7 @@ export function layGardens({ storeys, chance, isPaved, doors, railings, piers }:
         if (kind === 'Stone bench' ? standBench(at, heart, 0.7) : kind === 'Flower bed' ? standBed(at, `${room.id} ${stood}`, 0.6) : stand(smallPiece(kind, `${room.id} ${stood}`), at, facingFor(at), 1.1)) stood++;
       }
     }
-    pieces.push(...court);
+    pieces.push(...court.map((piece) => (isFed && piece.model.kind === 'Basin fountain' ? { ...piece, isFed } : piece)));
 
     /** Paths from a piece in the middle out to the paving, a low hedge round the grass, and something in each bed. */
     function layGarden() {

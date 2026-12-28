@@ -5,7 +5,7 @@ import type { LaidOut } from '../src/minigames/topple/onPage';
 import { solve } from '../src/minigames/topple/rules';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
-for (const seed of [1, 2, 3, 5, 9]) {
+for (const seed of [2, 3, 4, 5, 9]) {
   describe(`a topple on Dog’s way through the heist’s castle ${seed}`, () => {
     let castle: HeistCastle;
     heistInHooks(seed, (own) => { castle = own; });

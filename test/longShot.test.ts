@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { PLAN, TABLE } from '../src/tavern/places';
 import { describe, expect, it } from 'vitest';
-import { bottleShape, LONG_SHOT_PIECES, LONG_SHOT_STAGES, longShotShape, luteShape, skisShape, umbrellaShape } from '../src/props/longShot';
+import { bottleShape, umbrellaOpen, LONG_SHOT_PIECES, LONG_SHOT_STAGES, longShotShape, luteShape, skisShape, umbrellaShape } from '../src/props/longShot';
 import { METRES_PER_UNIT } from '../src/scale';
 
 /** A shape's size in metres, across, up and along. */
@@ -58,5 +59,28 @@ describe('the five about the harbour beforehand', () => {
         expect(Math.hypot(places[a][0] - places[b][0], places[a][2] - places[b][2])).toBeGreaterThan(0.4);
     // On the floor (0), the table top (0.74), or hung on the wall.
     for (const s of Object.values(spots)) expect(s.isHung || s.at[1] === 0 || s.at[1] === 0.74).toBe(true);
+    // The bottle is on the table but off the plan, however the sheet is turned: further from the sheet's middle than
+    // its corners (half its diagonal, √(0.47² + 0.33²) = 0.574 m) and its own radius, 0.04 m; nearer the table's middle
+    // than its edge (0.8 m) less that radius.
+    const bottle = spots.bottle.at;
+    expect(Math.hypot(bottle[0] - PLAN.at[0], bottle[2] - PLAN.at[1])).toBeGreaterThan(Math.hypot(PLAN.wide, PLAN.high) / 2 + 0.04);
+    expect(Math.hypot(bottle[0], bottle[2])).toBeLessThan(TABLE.radius - 0.04);
+  });
+});
+
+describe('the umbrella that opens', () => {
+  it('goes from furled about its shaft to a canopy a metre across, and keeps its length', () => {
+    // Open, each rib 0.55 m at 1.22 rad to the shaft reaches 0.55 × sin 1.22 = 0.516 m out: 1.03 m across.
+    const open = size(umbrellaOpen(1));
+    expect(open.x).toBeGreaterThan(1.0);
+    expect(open.x).toBeLessThan(1.1);
+    // Furled, a rib's tip is 0.55 × sin 0.06 = 0.033 m out on one side, and the crook 0.09 + 0.011 = 0.101 m on the
+    // other: 0.134 m across, and a little more for the rods' thickness.
+    expect(size(umbrellaOpen(0)).x).toBeGreaterThan(0.13);
+    expect(size(umbrellaOpen(0)).x).toBeLessThan(0.145);
+    // From the ferrule to the top of the crook, 0.86 + 0.056 m, open or not.
+    for (const k of [0, 0.5, 1]) expect(size(umbrellaOpen(k)).y).toBeCloseTo(0.916, 1);
+    const shape = umbrellaOpen(0.5);
+    expect(shape.getAttribute('color').count).toBe(shape.getAttribute('position').count);
   });
 });

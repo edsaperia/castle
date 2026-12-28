@@ -37,6 +37,19 @@ export const bracket = (out: number): THREE.BufferGeometry => joined([
 export const chain = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.012), metres(0.012), 1, 5, 6).translate(0, -0.5, 0), IRON);
 export const cord = (): THREE.BufferGeometry => tinted(new THREE.CylinderGeometry(metres(0.035), metres(0.035), 1, 6, 4).translate(0, -0.5, 0), CORD);
 
+/** A rope `long` long, down from the origin: three strands laid round one another, each a shade of its own. */
+export function laidRope(long: number, radius = metres(0.03)): THREE.BufferGeometry {
+  const turns = long / (radius * 9);
+  const steps = Math.ceil(turns * 10);
+  return joined([0, 1, 2].map((strand) => {
+    const points = Array.from({ length: steps + 1 }, (_, i) => {
+      const turn = ((i / steps) * turns + strand / 3) * 2 * Math.PI;
+      return new THREE.Vector3(Math.cos(turn) * radius * 0.5, (-i / steps) * long, Math.sin(turn) * radius * 0.5);
+    });
+    return tinted(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), steps, radius * 0.56, 5), [0xe6cf98, 0xc8a869, 0xa9874c][strand]);
+  }));
+}
+
 /** The iron of a lantern, its middle at the origin, `radius` to its sides. Its glass is by itself. */
 export function lanternFrame(radius: number): THREE.BufferGeometry {
   const [wide, high] = [radius * 1.1, radius * 1.7];

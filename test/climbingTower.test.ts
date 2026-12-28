@@ -7,6 +7,8 @@ import { buildLand, castleSolids, planFor } from '../src/castle/createCastle';
 import { climbWindowOf, dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import { withClimbingTower } from '../src/floorplan/climbingTower';
+import { withArches } from '../src/floorplan/dogsArches';
+import { dogArchesFor } from '../src/heist/dogArches';
 import type { Channel, FloorPlan } from '../src/floorplan/floorPlan';
 import type { Point } from '../src/grid/grid';
 import { buildNavGraph, clearJoins } from '../src/guards/navigation';
@@ -85,7 +87,8 @@ describe('the climbing tower', () => {
   it.each([['mousehold', 1], ['belfry-crag', 2], ['goosemere', 1], ['bearbridge', 2]] as const)('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without: %s, seed %i', (id, seed) => {
     const asked = heistPlan(id, seed);
     // The same heist, written for a tower, in a castle without one.
-    const without = planFor({ ...heistRecipe(recipeOf(id, seed), asked.seed), climbingTower: 'none' }, asked.seed).plan;
+    // With Dog's arches, as the page makes a heist's castle where they are asked (src/heist/dogArches.ts).
+    const without = withArches(planFor({ ...heistRecipe(recipeOf(id, seed), asked.seed), climbingTower: 'none' }, asked.seed).plan, dogArchesFor(recipeOf(id, seed), asked.seed));
     expect(asked.seed).toBe(without.seed);
     expect(without.climbingTower).toBeUndefined();
     expect(asked.rooms.slice(0, without.rooms.length)).toEqual(without.rooms);

@@ -6,6 +6,7 @@ import { createRng } from '../../rng';
 import { SPACING, type Place } from './course';
 import { asideAt, beside, wayAt, type Glide } from './hoops';
 import { BRUSH, COMES_IN, FLAP, FLYING, GIVEN, LIGHT, MEASURES } from './measures';
+import { clamp } from '../../sums';
 
 /** `middle`, `through` and `missed` are of a hoop; `brush` is against stone, `light` in the lantern's, `gust` the wind; `in` is at the window. */
 export type GlideKind = 'middle' | 'through' | 'missed' | 'flap' | 'no flap' | 'flap back' | 'brush' | 'light' | 'gust' | 'dive' | 'in' | 'lands';
@@ -49,7 +50,6 @@ export interface GlideRun {
 }
 
 const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** What the plan gives it. */
 export const parOf = ({ course: { round, length } }: Glide): number => Math.round(length / (MEASURES[round].cruise * MEASURES[round].planned) + COMES_IN);

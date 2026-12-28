@@ -167,3 +167,17 @@ body.offer-asked #heist-says {
 body.change-opens #heist-skip {
   display: none;
 }
+
+/* The end of a plan that is blown: the picture stops, and goes the colour of something remembered. */
+body.heist-stopped #view {
+  filter: brightness(1.55) sepia(0.5) saturate(0.8);
+}
+
+body.heist-stopped::after {
+  content: '';
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  box-shadow: inset 0 0 calc(var(--drawn-high) * 0.22) rgb(20 10 4 / 60%);
+  pointer-events: none;
+}

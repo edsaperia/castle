@@ -1,7 +1,7 @@
 import { readRecipe, routeSymmetry, type CastleRecipe, type RecipeRequest } from '../recipe/recipe';
 import { createRng } from '../rng';
 import { createRoundTopology } from './createRoundTopology';
-import { BESIDE_THE_WAY, crewPaths, crossingsOf, type CrewPath, type Crossing } from './criticalStops';
+import { BESIDE_THE_WAY, crewPaths, crossingsOf, floorsFor, type CrewPath, type Crossing } from './criticalStops';
 import { chooseDescents, chooseStairwells, isLanding, type StairwellClimb } from './stairwells';
 import type { Connection, Place, PlaceKind, Topology } from './topology';
 
@@ -91,7 +91,26 @@ class TopologyMaker {
       // Open stairwells and ways down again are for the other paths: they would be a detour, and leave no space for stops.
       open = open.filter((path) => !this.crew.has(path));
     }
-    this.climbs = chooseStairwells(Math.min(open.length, Math.ceil(recipe.stairwells / (this.mirrored ? 2 : 1))), open, recipe.floors, this.rng);
+    const own = this.climbOfCrew();
+    this.climbs = own ? [own] : [];
+    this.climbs.push(...chooseStairwells(Math.min(open.length, Math.ceil(recipe.stairwells / (this.mirrored ? 2 : 1))), open, recipe.floors, this.rng));
+  }
+
+  /**
+   * The open stairwell that is the castle's grand feature: on the path of whoever is to come through it, between two of
+   * their stops. On the floors between, which have space for a landing only, they have no other stop.
+   */
+  private climbOfCrew(): StairwellClimb | undefined {
+    const { criticalRoute, floors } = this.recipe;
+    const use = criticalRoute?.places?.find(({ is }) => is === 'stairwell')?.by[0];
+    const [path] = [...this.crew].find(([, { who }]) => who === use?.who) ?? [];
+    if (!criticalRoute || !use || !('from' in use) || path === undefined) return undefined;
+    const own = criticalRoute.stops.filter(({ who }) => who === use.who);
+    const at = floorsFor(own, criticalRoute.ways, floors);
+    const [low, high] = [use.from, use.to].map((id) => at[own.findIndex((stop) => stop.id === id)]).sort((a, b) => a - b);
+    const ends = [low, ...this.crew.get(path)!.stops.map(({ floor }) => floor).filter((floor) => floor > low && floor < high), high].sort((a, b) => a - b);
+    const [from, to] = ends.slice(1).map((end, i) => [ends[i], end]).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+    return to - from >= 2 ? { path, from, to } : undefined;
   }
 
   make(): Topology {

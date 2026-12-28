@@ -5,7 +5,7 @@ import type { Vec } from '../../clatter/clatter';
 import type { Part, PartKind } from '../../machines/machine';
 import { chain } from '../../props/chain';
 import { clockDial, clockHand, cog, drum, METAL, pendulum, pulley as sheave, pulleyFork, rope, shaft, weight } from '../../props/machineParts';
-import { pulley, treadwheel } from '../../props/treadwheel';
+import { CHAIN_DRAWN, chainDrum, pulley, treadwheel } from '../../props/treadwheel';
 import { metres } from '../../scale';
 import { portcullis } from '../../props/doors';
 import { drawbridge } from '../../props/drawbridge';
@@ -13,6 +13,7 @@ import { fitPortcullis } from '../../doorFitting';
 import type { FloorPlan } from '../../floorplan/floorPlan';
 import type { CastleMaterials } from '../castleMaterials';
 import { DECK } from '../entranceStone';
+import { MILL_PARTS, WATER_PARTS, WATER_WORKS } from './drawnWater';
 import { archOf, bridgeOf } from './gateWorks';
 
 export interface DrawnPart {
@@ -48,11 +49,18 @@ const upright = ({ what }: Part) => (object: THREE.Group) => { if (what === 'upr
 const SWING = 0.085;
 
 export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
-  cog: (part) => turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
-  shaft: (part) => turning(shaft(part.size), upright(part)),
+  ...WATER_PARTS,
+  cog: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(cog(part.size, part.what === 'steel' ? METAL.steel : METAL.brass, part.reach), upright(part)),
+  shaft: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(shaft(part.size), upright(part)),
 
-  /** For a rope, with that running up from it, `reach` high. Another is drawn with what turns it. */
-  drum({ size, what, reach = 0 }) {
+  /** For a rope, with that running up from it, `reach` high; or a treadwheel's, for a chain, whose top goes the way `to` is. */
+  drum(part, { library }) {
+    const { size, what, reach = 0 } = part;
+    if (what === 'chain') {
+      const { object, turn } = chainDrum(library);
+      const way = part.to && seenFrom(part, part.to).z < 0 ? -1 : 1;
+      return { object, show: (moved) => turn((way * moved * CHAIN_DRAWN) / size) };
+    }
     if (what !== 'rope') return undefined;
     const own = turning(drum(size, metres(0.2)));
     if (reach) {
@@ -75,7 +83,7 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
     if (wheel) object.add(wheel.object);
     const comes = part.to && chain(library.get('Wrought iron'), seenFrom(part, part.to), new THREE.Vector3());
     if (comes) object.add(comes.object);
-    return { object, show(moved) { wheel?.turn(moved); comes?.draw(moved * part.size); } };
+    return { object, show(moved) { wheel?.turn((moved * CHAIN_DRAWN) / part.size); comes?.draw(moved * CHAIN_DRAWN); } };
   },
 
   /** It goes down by its `reach`, on a rope from where it began. */
@@ -100,7 +108,10 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   },
 
   treadwheel: (_, { library }) => { const { object, turn } = treadwheel(library); return { object, show: turn }; },
-  works(part, { library }, plan) {
+  works(part, materials, plan) {
+    const { library } = materials;
+    const wet = MILL_PARTS[part.what ?? ''] ?? WATER_WORKS[part.what ?? ''];
+    if (wet) return wet(part, materials);
     if (part.what === 'drawbridge') {
       const { halfWidth, arch } = bridgeOf(plan);
       return drawbridge(library, { halfWidth, long: part.size, deck: DECK, chains: { aside: arch.half + 0.12, high: arch.top + 0.13 } });

@@ -22,7 +22,7 @@ import { HEIST } from './measures';
 import type { Beat, Plan, PlanPlaceShared, Start, WayOut } from './plan';
 import { marksOf, nameRooms, type NamedRoom } from './places';
 import { signsFor } from './signs';
-import { gatePlace, placesIn, routeTo } from './route';
+import { gatePlace, placesIn, routeBy, routeTo } from './route';
 
 /** A plan told from what a castle gave of an ask; the stops dropped, and what else of the ask it could not keep, in words. */
 export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
@@ -31,6 +31,8 @@ export interface ToldPlan { plan: Plan; dropped: string[]; unkept: string[] }
 const askedOf = (one: CriticalAnswer['stops'][number]) => one.asked as HeistStop;
 /** Half of what is clear in the middle of a square that nothing stands on. */
 const CLEAR = 0.59;
+/** Whoever begins a way elsewhere than the castle thought, as at the window they climbed to or where another ended, goes by a passage of theirs if it makes the way no longer than this many times. */
+const WORTH_GOING_ROUND = 1.5;
 const yawTo = (dx: number, dy: number) => Math.atan2(-dx, dy);
 /** The height of a place's floor; the start of a flight for one on a stair. */
 const heightAt = (graph: NavGraph, id: number) => (Number.isNaN(graph.height[id]) ? (graph.floor[id] - 1) * 2 : graph.height[id]);
@@ -141,7 +143,7 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
       const friend = stop.purpose === 'dungeon' && frees ? friendIn(frees, who, place, walker) : undefined;
       const whole = tryBeat(stop, who, place, { ...walker, hour }, hasThing, friend, isGathered);
       // A scene of a later round begins where its way becomes new to the player, who has walked the rest as somebody else.
-      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
+      const from = whole && round > 1 && beats.length && beats.at(-1)!.who !== who && (isGathered || beats.some((other) => other.who === who)) && !whole.beat.route.stretches ? beginsWhereNew(graph, whole.beat.route.path, walked) : undefined;
       const beat = (from !== undefined && tryBeat(stop, who, place, { at: from, stepBack: 0, hour }, hasThing, friend, isGathered)) || whole;
       if (!beat) {
         dropped.push(`${stop.who}'s ${stop.purpose}: no way there can be walked`);
@@ -199,10 +201,23 @@ export function planFromAnswer(dressed: DressedCastle, graph: NavGraph, level: L
     // Nor to one who goes on from where another has just been.
     const way = isGathered ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id && !isElsewhere(asked.from));
     let made: ReturnType<typeof by>;
+    // They still go by the passages of it, unless that is much longer than to walk.
+    const theirs = way ? undefined : critical!.ways.find(({ asked }) => asked.to === stop.id);
+    if (theirs?.given && theirs.stretches) {
+      const { stretches } = theirs;
+      made = by((ends) => routeBy(graph, walker.at, stretches, ends, crownPlaces));
+      const walked = by(shortest);
+      if (made && walked && made.beat.route.length > walked.beat.route.length * WORTH_GOING_ROUND) made = undefined;
+      if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch is too far from where they begin`);
+    }
     if (way?.given) {
       const allowed = new Set(way.rooms);
       const outside = new Set(graph.room.flatMap((room, id) => (room && !allowed.has(room) ? [id] : [])));
-      made = by((ends) => routeTo(graph, walker.at, ends, outside, true));
+      const { stretches } = way;
+      if (stretches) made = by((ends) => routeBy(graph, walker.at, stretches, ends, outside, true));
+      if (stretches && !made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: it is walked, for its ${stretches.map(({ kind }) => kind).join(' and ')} stretch cannot be got to`);
+      for (const { kind, why } of way.without ?? []) unkept.push(`a ${kind} stretch on ${stop.who}'s way to the ${stop.purpose}: ${why}`);
+      made ??= by((ends) => routeTo(graph, walker.at, ends, outside, true));
       if (!made) unkept.push(`${stop.who}'s way to the ${stop.purpose}: the one given cannot be walked`);
     } else if (way && !way.given) unkept.push(`${stop.who}'s way to the ${stop.purpose}: ${way.why}`);
     made ??= by(shortest);
