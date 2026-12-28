@@ -24,7 +24,7 @@ He is drawn as the castle's guards are. A house's guard holds the chain in an ou
 
 ## Not yet
 
-- The drawbridge's own chain, once the gate has its treadwheel (#263).
+- The drawbridge's own chain (a mill's sluice has its own now: [MINIGAMES.md](MINIGAMES.md), *The sluice*), once the gate has its treadwheel (#263).
 - In *Only walk* no portcullis stands down for it: it would shut a way.
 - He is nobody in the heist: not one of its guards, and gone once she is through.
 - A movement of the guards' own for pulling, and one of Dog's for being dragged.

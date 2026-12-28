@@ -55,8 +55,11 @@ export const DRAWN: { readonly [Kind in PartKind]?: DrawPart } = {
   shaft: (part, materials) => MILL_PARTS[part.what ?? '']?.(part, materials) ?? turning(shaft(part.size), upright(part)),
 
   /** For a rope, with that running up from it, `reach` high; or a treadwheel's, for a chain, whose top goes the way `to` is. */
-  drum(part, { library }) {
+  drum(part, materials) {
+    const { library } = materials;
     const { size, what, reach = 0 } = part;
+    const inMill = MILL_PARTS[what ?? '']?.(part, materials);
+    if (inMill) return inMill;
     if (what === 'chain') {
       const { object, turn } = chainDrum(library);
       const way = part.to && seenFrom(part, part.to).z < 0 ? -1 : 1;
