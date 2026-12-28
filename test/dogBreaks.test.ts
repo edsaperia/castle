@@ -38,7 +38,7 @@ describe.each([[1, true, true], [17, true, true], [20, true, false], [4, false, 
 
   it(isChosen ? 'opens the way in the plan, which is solid until she is through and open to whoever comes after' : 'leaves it to another', () => {
     const { plan, graph, dressed, level, names } = castle;
-    const linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), castle);
+    const linked = withLinks(plan, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, plan.signs) }, dressed.doors, clearOf(dressed), undefined, castle);
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
     const at = linked.beats.findIndex(({ kind }) => kind === 'break');
     expect(at >= 0).toBe(isChosen);

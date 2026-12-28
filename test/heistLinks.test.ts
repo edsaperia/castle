@@ -3,12 +3,13 @@
 // walked as the player walks, it lets the opener up to it while it is shut and stops the other until it is open.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
+import { roomsWithHoles } from '../src/castle/mouseholes';
 import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { withShutWays } from '../src/castle/shutWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { canComeBefore, darkWords, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, withDarkLink, withLinks } from '../src/heist/links';
+import { canComeBefore, darkWords, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, windowWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
@@ -78,7 +79,7 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
     graph = buildNavGraph(dressed.storeys);
     while (!clearJoins(graph, level)(1000));
     plan = planFromAnswer(dressed, graph, level)!.plan;
-    guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs) };
+    guide = { graph, storeys: dressed.storeys, names: nameRooms(dressed), marks: marksOf(dressed, plan.signs), holes: roomsWithHoles(dressed) };
     if (!hasMouse) plan = { ...plan, crew: plan.crew.filter((who) => who !== 'mouse') };
     linked = withLinks(plan, guide, dressed.doors, clearOf(dressed));
     // The link's own is the last that is barred: one that Fox's ledge goes round is in the plan already (test/ledgeWay.test.ts),
@@ -91,6 +92,12 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
     if (key) keysFound.push(`${name} (${key.hands.map(({ who }) => who).join(' to ')}, in ${guide.names.get(key.room)!.short})`);
   }, 60_000);
 
+  it('is never Mouse’s where a mousehole would be taken for her door', () => {
+    if (!door?.isMouses) return;
+    const without = withLinks(plan, { ...guide, holes: new Set([door.other]) }, dressed.doors, clearOf(dressed));
+    expect((without.doors ?? []).filter(({ isMouses, other }) => isMouses && other === door!.other)).toEqual([]);
+  });
+
   it('is a door that another goes through later, from the side the opener does not: the opener comes to it from its barred side', () => {
     if (!door) return;
     const [opener, other] = [linked.beats[door.by], linked.beats[door.for]];
@@ -102,6 +109,8 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
       // or, Mouse's, through her own door in it, from the side that the other comes to.
       expect(opener.kind).toBe('unbar');
       expect(door.isMouses === true).toBe(opener.who === 'mouse');
+      // No mousehole where she looks for her door: strangers tried one that leads nowhere (#366).
+      if (door.isMouses) expect(dressed.mouseholes.holes.map(({ room }) => room)).not.toContain(door.other);
       expect(crossingOf(graph, opener.route.path, door)).toEqual(door.isMouses ? { from: door.other, to: door.room } : undefined);
       expect(graph.room[opener.route.path.at(-1)!]).toBe(door.room);
       // From where their last beat left them, or where they came in.
@@ -300,17 +309,20 @@ describe('the words of a link', () => {
     expect(passWords('fox', 'mouse')).toBe('I bring Mouse the key.');
     expect(darkWords('fox', 'bat')).toBe('I shoot out the lamps, so that Bat can cross unseen.');
     expect(darkWords('mouse', 'fox')).toBe('Mouse shoots out the lamps, so that I can cross unseen.');
+    expect(windowWords('dachshund', 'bat')).toBe('Dog opens a window, so that Bat can come in.');
+    expect(windowWords('fox', 'bat')).toBe('I open a window, so that Bat can come in.');
   });
 
   it('are all listed for whoever records them: each of the crew for each other, and the lines near a door or a key', () => {
     const lines = everyLinkLine();
-    // Four kinds of link sentence, each of the four for each other three; then the lines told near them; and Dog's, who
+    // Five kinds of link sentence, each of the four for each other three; then the lines told near them; and Dog's, who
     // breaks through a wall or a door for each of the other three, and has been here.
-    expect(lines).toHaveLength(4 * 4 * 3 + 2 + 1 + 4 + 1 + 2 * 3 + 1);
+    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1 + 2 * 3 + 1);
     expect(lines.at(-1)).toBe('Dog has been here.');
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
     expect(lines).toContain('Bat brings me the key.');
-    expect(lines.slice(48, 56)).toEqual(['We unbar the door.', 'In at the mouse door.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.']);
+    expect(lines).toContain('Dog opens a window, so that Bat can come in.');
+    expect(lines.slice(60, 69)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
   });
 });
 

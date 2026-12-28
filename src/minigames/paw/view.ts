@@ -84,6 +84,9 @@ export function createPawView({ group, carried, library }: MinigameStage, run: P
   return {
     draw(now, seconds) {
       time += seconds;
+      // Once it is over the hook, the ring and the paw are put away: Fox has the keys. His table stays.
+      flat.visible = now.result === undefined;
+      if (!flat.visible) return;
       // The hook, as his breath has it.
       const [a, b] = [now.placed({ x: 0, y: 0 }), now.placed({ x: 1, y: 0 })];
       const slant = Math.atan2(b.y - a.y, b.x - a.x);

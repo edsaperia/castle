@@ -90,7 +90,7 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 - **The door.** A doorway on a later beat's way, shut and barred from the side that beat goes into. While shut it is in the castle's `shut` set, so its level stops everybody at it; it is taken out of the set the moment it is wholly open.
 - **The opener.** One of the others opens it by walking up to it on its barred side, within 1.2 m. The bar is lifted off, the door swings open over 0.8 s, and it stays open. From the other side it cannot be opened, so the one who needs it really needs the opener.
 - **The ways to make it:**
-  - **By the mouse door** (Ed, 2026-12-27: "Could be cool to have a regular door with a mouse sized tiny door, she goes through and opens the big door for the others"). Mouse is sent, to the side that the other comes from, in a beat of the kind `unbar`. The door has a tiny one at its foot (`isMouses`). She goes in at it, and lifts the bar for as long as the button is held (`mouseDoor.ts`, 4 s or so); let go, it sinks. `?heist&try=mousedoor&seed=8` begins just before one, and `node test/browser/mouseDoor.ts` plays it. Of castles 1 to 20, 8 have one.
+  - **By the mouse door** (Ed, 2026-12-27: "Could be cool to have a regular door with a mouse sized tiny door, she goes through and opens the big door for the others"). Mouse is sent, to the side that the other comes from, in a beat of the kind `unbar`. The door has a tiny one at its foot (`isMouses`). She goes in at it, and lifts the bar for as long as the button is held (`mouseDoor.ts`, 4 s or so); let go, it sinks. Whoever it is for waits outside beside the big door, is named in every line, and is seen there as it opens. `?heist&try=mousedoor&seed=8` begins just before one, and `node test/browser/mouseDoor.ts` plays it. Of castles 1 to 20, 8 have one.
   - **By Dog's ram** ([RAM.md](RAM.md), *Dog has been here*): a doorway on the other's way is walled up, or its door has jammed, and she breaks it open from the side that the other comes from, in a beat of the kind `break`. "Dog breaks through a wall, so that Mouse can come through."
   - **Whoever has had least to do** opens it, of those who could so (`openerOf`): Dog, Mouse, or one who goes through a door from its barred side anyway. As little to do, and it is the first of those.
   - Where one of the crew already goes through that door from its barred side before the other needs it, that beat opens it, and nothing is added.
@@ -103,7 +103,7 @@ Ed, 2026-12-27: "The plan feels a bit disjoint and unclear how each of their par
 - **Words:**
   - On the plan, and said after the opener's scene, as one of the crew says it (Fox is "I"): "I unbar a door, so that Dog can come through." or "Mouse unbars a door, so that I can come through."
   - The goal of an `unbar` scene says the same in the change's form.
-  - Near the door, on the screen: "Unbar the door.", or for Mouse "In at the mouse door."
+  - Near the door, on the screen: "Unbar the door.", or for Mouse "In at the tiny door in the big one."
   - `everyLinkLine()` gives every line `links.ts` can say, for the narrator (#171).
 
 In the four castles of the tests, there is a door to link in all four, with Mouse to send and without her.
@@ -166,6 +166,16 @@ In the eight castles of the tests (four, each with Mouse to send and without her
 - **Words:** "Bat shoots out the lamps, so that Mouse can cross unseen." ("I shoot out the lamps, so that Bat can cross unseen.")
 - It belongs with the guards' scene (#158): once guards are put there, the dark is what lets the next one past them unseen.
 
+**Link 4, the window** (`withWindowLink` in `links.ts`, the `unlatch` beat, the `linkDoors` feature; Ed: "one character opens/unlocks a window so another character can get into it later"):
+- **The window** is the one Bat glides in at (`batFlight.ts`), where his flight is a glide and he comes down inside it. Shut, it has two planked shutters across it on the room's side.
+- **Who opens it:** whoever of the others is in the castle by then and nearest the place inside it, sent from where their last beat left them, in a beat of the new kind `unlatch` put in just before Bat's. They go there by a way through no door still shut, and the walk is no more than `LINK_WINDOW.farthest`, 90 grid units (180 m), for the window is the whole of that scene. Whoever this beat leaves somewhere new walks on from there, as after an unbar beat. Nothing is put in before the first beat of a round, unless that beat begins with Bat's flight, which starts from his window and not from where the others gathered.
+- **In play:** the shutters swing back into the room once the one sent comes within 0.9 of the place inside, in their own scene, and the scene is done. Until Bat has flown in, he is not seen standing inside his window. Leaving, every window is open.
+- **As data:** `windows` on the plan, each with its middle, its way out, width, sill and head, the place inside it, and the beats `by` and `for`. The opener's beat `leaves` the fact `window open <room>`, which Bat's beat `needs`, 20 s slower without it, for prising it. `HeistPlay.windows` gives how far each is open.
+- **Words:** "Dog opens a window, so that Bat can come in." ("I open a window, so that Bat can come in."). In its room, before it is open: "We open the window.", shown and said, as the door's line is.
+- **The key and Bat's flight:** the key is never brought to the one a scene is for when they come in at its start (Bat's flight). There is nobody there yet to give it to.
+
+In fourteen castles of the page's own wishes whose Bat glides in (seeds 1 to 16; 3 and 5 come by rope), the window is opened for him in eleven. In the other three, every one of the crew is further from it, or a shut door is in the way.
+
 In the four castles of the tests (batch 27), all four have the lamps out: the gate hall in two, a room with lamps in the other two.
 
 ## Rounds: leave or go deeper
@@ -205,7 +215,7 @@ Ed, 2026-12-27, on #94: "It's the whole heist. Encounters get faster and harder.
 | `beatMaker.ts` | One beat, by a way that is found for it: its end, its words and its target |
 | `makePlan.ts` | A plan for a castle that was not built round one: about six of its rooms, the crown last, each next one of the three nearest to where the last ended, chosen by the seed, so that a heist keeps to part of the castle. A thing to pick up is asked for only where it can be walked up to with nothing in the way |
 | `checkPlan.ts` | What is wrong with a plan: a room that does not exist, a way that is broken, a thing not where it says, words that name something not on the way, a fact needed before it is left without a slower way |
-| `lockedUp.ts`, `jail.ts` | Whoever is caught and not freed: in which cell, who springs them, and the beat that is put in the plan for it / how a cell is opened, by whoever comes |
+| `lockedUp.ts`, `jail.ts` | Whoever is caught and not freed: in which cell, who springs them, and the beat that is put in the plan for it / how a cell is opened, by whoever comes. **Whatever in a plan tells of a beat by its number** (links, their doors, keys and dark rooms, shared places) is moved on in `withBackup`, and what `play.ts` keeps of it in `lockUp`: whoever adds another such number adds it there |
 | `capture.ts` | What becomes of whoever is caught: where they are led, who comes for them, and what the countdown is given for it |
 | `clock.ts`, `countdown.ts` | The clock: it waits for the fox to set out, and keeps each beat's time, for the results. The countdown: the time in hand, each scene's time added as it starts, and the plan blown at zero |
 | `measures.ts` | Every number: the walking pace targets are worked out at (1.4 m/s), each kind's allowance (12 s to walk, 18 s to pick up, 6 s to find the way out), the time in hand to begin with (30 s), the reach, how many beats, the rounds,  |
@@ -273,7 +283,7 @@ Whoever a guard catches in a scene past the guards is led off, and another of th
 2. One beat more is put in the plan (`withBackup`; `isBackup`), before the one that was broken off: whoever would have come up behind him, or else the nearest to the jail, begins about 18 m from the cell. If they were there already, they come down behind the guard. The keys are on their hook again, and Fox and Dog use those, Mouse the lock, and Bat the snatch.
 3. Then the beat that was broken off goes on from the jail, without the scene they were caught in.
 
-It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. In 35 scenes of the campaign's castles from Belfry Crag to Owlscar (seeds 1 to 6), 31 have one; the jails of the other two castles cannot be walked to from the gate.
+It costs time, and not the heist: the countdown is given half of what a scene of its own would have, and half of the further walk once they are out, but never less than the plan's own time for the springing. Blown meanwhile, whoever is locked up gets loose in the uproar. **Where there is no second way** (no jail that can be walked to, or none of its cells is empty), it is as it was: put back in hiding, 6 s the worse, or loose by themselves, 10 s the worse. The jail can be walked to in every castle that has one ([GUARDS.md](GUARDS.md), `wayRound.ts`).
 
 Tried in 26 scenes of 24 castles (seeds 100 to 123), somebody can come in 20.
 
