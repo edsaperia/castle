@@ -33,8 +33,9 @@ for (const [castle, seed, wakes] of [['belfry-crag', 202, true], ['mousehold', 1
   // Up to the beat of the jail.
   await page.waitForFunction(() => {
     const { heist, scenes, minigames, placePlayer } = (window as any).castleChecks;
-    if (heist.plan.beats[heist.clock.beat]?.friend && !heist.isCutting) return true;
-    for (const beat of heist.plan.beats) delete beat.game;
+    if (heist.plan.beats[heist.clock.beat]?.friend && heist.plan.beats[heist.clock.beat].friend.by === 'keys' && !heist.isCutting) return true;
+    // By the keys on their hook, wherever Mouse would pick the lock or Bat fly for them: it is the gaoler that is looked at.
+    for (const beat of heist.plan.beats) { delete beat.game; if (beat.friend) beat.friend.by = 'keys'; }
     if (scenes.isPlaying) scenes.skip();
     if (scenes.isPlaying || heist.isCutting || minigames.isPlaying) return false;
     const { x, y, z } = heist.endOf(heist.clock.beat);

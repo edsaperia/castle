@@ -13,7 +13,7 @@ import { tuningOf } from '../src/minigames/evade/measures';
 import { watchIn, type Watch } from '../src/minigames/evade/place';
 import { isClearIn } from '../src/minigames/evade/sight';
 import { createMeshLevel } from '../src/player/meshLevel';
-import { IN_THE_DARK } from '../src/minigames/evade/words';
+import { IN_THE_DARK, saysNow } from '../src/minigames/evade/words';
 import { heistInHooks, type HeistCastle } from './helpers/heistCastles';
 
 const STILL = { right: 0, up: 0, press: false, isHeld: false };
@@ -174,14 +174,14 @@ describe('whoever stands before a guard', () => {
   const level = createMeshLevel([new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2)]);
   const { sightRange } = tuningOf(1);
   /** He stands at the middle of an open floor, facing along -z, and turns his head to both sides. */
-  const standsBefore = (howLit: HowLit, far: number) => {
+  const standsBefore = (howLit: HowLit, far: number, own = level, angle = 0) => {
     const post = { x: 0, y: 0, z: 0, yaw: 0, stands: 60 };
-    const start = { x: 0, y: 0, z: -far };
+    const start = { x: far * Math.sin(angle), y: 0, z: -far * Math.cos(angle) };
     const watch: Watch = {
       round: 1, seed: 1, room: '', guards: [{ posts: [post, { ...post, z: 5 }], pace: 0.4 }], period: 145, start, exit: { x: 15, y: 0, z: 15 }, out: { x: 1, z: 0 },
       hides: [start], begins: 0, glance: start, places: [start], way: [{ ...start, at: 0 }], straight: [start], takes: 0, walk: 0,
     };
-    const run = startEvade(watch, level, undefined, howLit);
+    const run = startEvade(watch, own, undefined, howLit);
     while (run.time < 14 && run.timesCaught === 0) run.tick(TICK, STILL);
     return run;
   };
@@ -191,6 +191,16 @@ describe('whoever stands before a guard', () => {
     const dark = standsBefore(() => 0, sightRange * 0.6);
     expect(dark.happenings).toEqual([]);
     expect(dark.cones[0].reach).toBeCloseTo(0.4 * sightRange, 9);
+  });
+
+  it('is told of a near thing behind a post that hides their middle, with his light on nose and tail, and is not noticed', () => {
+    // To one side, so that his light goes over them and on as he turns his head.
+    const angle = 0.6;
+    const post = (half: number) => createMeshLevel([new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.CylinderGeometry(half, half, 2, 16).translate(Math.sin(angle), 1, -Math.cos(angle))]);
+    const kinds = (half: number) => new Set(standsBefore(() => 1, sightRange * 0.6, post(half), angle).happenings.map(({ kind }) => kind));
+    expect(kinds(0.06)).toEqual(new Set(['nearly']));
+    // Behind a broad one there is nothing to tell.
+    expect(kinds(0.3)).toEqual(new Set());
   });
 
   it('is caught in the dark too, from close by', () => {
@@ -204,6 +214,9 @@ describe('whoever stands before a guard', () => {
     light = 0;
     for (let k = 0; k < 120; k++) run.tick(TICK, STILL);
     expect([run.timesCaught, run.guards[0].awareness]).toEqual([0, 0]);
+    // Told of once it has passed, and never as noticed.
+    expect(run.happenings.map(({ kind }) => kind)).toEqual(['nearly']);
+    expect(saysNow(run)).toBe('By a whisker.');
     function startEvadeWith(howLit: HowLit) {
       const own = standsBefore(() => 0, sightRange * 0.6);
       const again = startEvade(own.watch, level, undefined, howLit);

@@ -37,7 +37,9 @@ await page.evaluate(() => {
   const { x, y } = heist.graph;
   const { path } = heist.plan.beats[heist.clock.beat].route as { path: number[] };
   const far = (id: number) => { const at = player(); return Math.hypot(x[id] - at.x, -y[id] - at.z); };
-  let next = path.reduce((best, id, i) => (far(id) < far(path[best]) ? i : best), 0);
+  // A long way can come by one place twice, or over it a floor up: they are put down the last time that it does, before the room.
+  const into = path.findIndex((id) => heist.graph.room[id] === heist.plan.beats[heist.clock.beat].game.room);
+  let next = path.reduce((best, id, i) => (i <= into && far(id) <= far(path[best]) + 0.01 ? i : best), 0);
   (window as any).steering = setInterval(() => {
     while (next < path.length - 1 && far(path[next]) < 0.3) next++;
     const at = player();
