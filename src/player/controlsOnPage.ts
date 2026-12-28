@@ -36,7 +36,8 @@ export function setUpControls(surface: HTMLElement): ControlsOnPage {
   }
   let inSight = 0;
   const looks = setInterval(() => {
-    if (!hint.hidden && hint.getClientRects().length > 0 && getComputedStyle(hint).visibility === 'visible') inSight += 0.5;
+    // Not while the castle is still being made, and there is nothing to look round at.
+    if (!hint.hidden && !document.body.classList.contains('making') && hint.getClientRects().length > 0 && getComputedStyle(hint).visibility === 'visible') inSight += 0.5;
     if (inSight >= HINT_STAYS) hint.hidden = true;
     if (hint.hidden) clearInterval(looks);
   }, 500);

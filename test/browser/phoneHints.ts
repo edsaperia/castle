@@ -67,8 +67,16 @@ for (const name of ['box', 'cogs', 'brew']) {
 const { page, touch } = await open('&tavern=no');
 await page.waitForFunction(() => (window as any).castleChecks?.heist.plan && !document.body.classList.contains('making'), null, limit);
 await skipChange(page);
+assert.ok(await page.isVisible('#look-hint'), '*Swipe to look* is there as the castle is first seen');
+// Along the way, for the wall may be in front of them.
+await page.evaluate(() => {
+  const { heist: { graph, plan }, player, face } = (window as any).castleChecks;
+  const at = player();
+  const id = (plan.beats[0].route.path as number[]).find((one) => Math.hypot(graph.x[one] - at.x, -graph.y[one] - at.z) > 0.6)!;
+  face(Math.atan2(-(graph.x[id] - at.x), graph.y[id] + at.z));
+});
 await push(touch);
-await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, limit);
+await page.waitForFunction(() => (window as any).castleChecks.heist.clock.state === 'running', null, { timeout: 30_000 });
 await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 if (await page.isVisible('#look-hint')) await page.waitForFunction(() => (document.querySelector('#look-hint') as HTMLElement).hidden, null, { timeout: 60_000 });
 assert.equal(await page.evaluate(() => localStorage.getItem('castle look hint seen')), null);
