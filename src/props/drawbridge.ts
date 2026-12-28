@@ -18,7 +18,7 @@ const GAP = 0.012;
 /** A post of one that hangs. */
 const POST = 0.13;
 /** Its lanterns: as the gate's, larger, to be told from the far roofs; and it burns while the bridge is no nearer up than this. */
-const LAMP = { height: metres(0.95), projection: metres(0.5), flame: metres(0.36), foot: metres(1.35), burns: 0.5, /** Its glow, to a candle's. */ glows: 2.4 } as const;
+const LAMP = { height: metres(0.95), projection: metres(0.42), aside: 0.05, flame: metres(0.36), foot: metres(1.35), burns: 0.5, /** Its glow, to a candle's. */ glows: 2.4 } as const;
 
 export interface Drawbridge { readonly object: THREE.Group; /** From 0, up, to 1, down. */ show(down: number): void }
 
@@ -43,10 +43,10 @@ export function drawbridge(library: MaterialLibrary, { halfWidth: half, long, de
     }
     object.add(posts.build('Posts'));
     for (const side of [-1, 1]) {
-      // On the side of its post away from the way over.
+      // Out over the gap, where there is never a wall, and to the far side of its chain.
       const lamp = lantern(library, LAMP);
-      lamp.position.set(side * (chains.aside + POST / 2), LAMP.foot, POST / 2 + 0.01);
-      lamp.rotation.y = (side * Math.PI) / 2;
+      lamp.position.set(side * (chains.aside + LAMP.aside), LAMP.foot, 0.01);
+      lamp.rotation.y = Math.PI;
       // The castle's lamps light its stone by themselves, and a lamp more would cost every material in sight.
       lamp.remove(...lamp.children.filter((one) => one instanceof THREE.Light));
       flames.push(...lamp.children.filter(({ name }) => name === 'Flame'));
