@@ -57,6 +57,11 @@ describe('the shot of him asleep', () => {
     expect(Math.abs(x)).toBeLessThan(metres(1));
     expect(-Math.cos(yaw) * -z + -Math.sin(yaw) * -x).toBeGreaterThan(0);
   });
+  it('holds still once its time is over, for as long as nobody presses', () => {
+    const shot = shotOfSleeper(free, { at }, 0)!;
+    expect(shot(1)).not.toEqual(shot(0.5));
+    expect(shot(6)).toEqual(shot(1));
+  });
   it('is not taken from another room, or from inside a wall', () => {
     expect(shotOfSleeper(free, { at, isIn: () => false }, 0)).toBeUndefined();
     expect(shotOfSleeper({ nearest: () => ({}) } as unknown as Level, { at }, 0)).toBeUndefined();

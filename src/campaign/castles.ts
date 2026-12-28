@@ -66,7 +66,7 @@ export const CASTLES: readonly CampaignCastle[] = [
   {
     id: 'bearbridge', was: ['peacock-bridge'], name: 'Bearbridge', setting: 'across a river', hardness: 'usual', isGaolerLight: true,
     jobs: ['Bearbridge. Everybody pays to cross it. Tonight it pays us.', 'This is Bearbridge. Big house, big paws, big pockets.', 'Bearbridge. They’re bears. We’re quiet.'],
-    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', asleep: 'until spring', machine: 'mill', strongroom: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', ground: 'green', siteKind: 'river', entrance: 'any' },
+    recipe: { hoard: 'bearbridge', crossings: 1, house: 'scratch', asleep: 'until spring', machine: 'mill', strongroom: 'mill', watches: 2, ...PLAIN, climbingTower: 'one', shortWalks: 1, roomSizes: 'large', size: 24, rounds: 3, floors: 4, floorsBelow: 0, pathsToTopRoom: 4, otherDestinationRooms: 6, curtainWall: 'square', siteKind: 'river', entrance: 'any' },
     sky: { season: 'winter', weather: 'clear', time: 'dusk' },
   },
   {

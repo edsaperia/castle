@@ -80,7 +80,7 @@ export function shotOfSleeper(level: Level, { at, isIn = () => true }: Seen, fac
   // The bed is a plain box in the level, posts and canopy and all, so only the air round the camera is asked for.
   const about = { x: at.x, y: at.y + metres(0.15), z: at.z };
   for (const far of BED.far) for (const aside of BED.aside) {
-    const shot = (share: number) => ({ ...viewOf({ about, round: facing + aside + (share - 0.5) * BED.turns, high: BED.high, far: far * (1 - share * BED.comes) }), zoom: LENS });
+    const shot = (at: number) => { const share = Math.min(1, Math.max(0, at)); return { ...viewOf({ about, round: facing + aside + (share - 0.5) * BED.turns, high: BED.high, far: far * (1 - share * BED.comes) }), zoom: LENS }; };
     if ([0, 0.5, 1].every((share) => { const { x, y, z } = shot(share); return isIn(x, z) && !level.nearest(x, z, y - AIR, y + AIR, AIR); })) return shot;
   }
   return undefined;
