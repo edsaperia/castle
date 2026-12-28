@@ -46,7 +46,7 @@ export function* placeBetween(plan: Plan, dressed: DressedCastle, level: Level, 
         for (const round of roundsFor(game, beat.round!)) {
           const seed = plan.seed * 31 + i;
           try {
-            const found = yield* game.place({ dressed, level, graph }, { room, round, seed, beat });
+            const found = yield* game.place({ dressed, level, graph }, { room, round, seed, beat, beats });
             if (!found) continue;
             beats[i] = withGame(beat, game, room, round, seed, found, names.get(room), game.isRough, plan.beats);
             break place;

@@ -319,6 +319,7 @@ export interface HeistNow {
   isLifted: boolean;
   taken: { caught: CrewName; rescuer: CrewName; /** His way with them. */ route: PlanRoute; rescue?: Rescue; phase: CaptureView['phase']; home: Spot | undefined; at(): { x: number; y: number; z: number }; /** A cut to the rescuer is under way. */ isComing: boolean } | undefined;
   onward: number;
+  had: number;
   cut: Cut | undefined;
   changing: { beat: number; player: Player; isOn: boolean; /** Its thing has been seen to be taken already. */ isSeen?: boolean; /** The picture opens on them, and the first of the way is told. */ isOpening?: boolean; /** The offer, made on the plan: then the same one goes on. */ isOffer?: boolean; /** The next is the bat's first, which begins in the sky: a cut takes it there from over the castle. */ isFlown?: boolean; /** Somebody has been caught, and is being locked up: then who, from where, and where whoever springs them begins. */ locks?: { own: LockedUp; from: { x: number; z: number }; begins: Spot; /** Which slip of the heist it is. */ nth: number }; /** The end of the heist: then who is still to be seen getting away, and whether that has been shown. */ end?: { who: CrewName[]; isOver: boolean }; /** Something has been taken by one who goes straight on: only that is to be seen. */ isTake?: boolean; /** The middle of a scene: somebody was caught, and the plan has another line for that. */ bend?: { nth: number; rescue: Rescue } } | undefined;
   hasOffered: boolean;
@@ -475,6 +476,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   heist.taken = undefined;
   /** How much further the beat that was broken off is from the jail than from where they were caught. */
   heist.onward = 0;
+  /** What was left on the countdown as they were caught. */
+  heist.had = Infinity;
   /** The cut waiting or playing; who has been met; after the crown, the others still to be seen, and how long till the next. */
   heist.cut = undefined;
   /** The scene done, by its beat, and whether the next of the crew is played already. */
@@ -1105,7 +1108,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
   }
 
   /** Being caught, led off, come for and sprung (`caughtInPlay.ts`). */
-  const { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, give, comeUpBehind } = createCaught(heist, { hardness, minigames, hud, slips, ridden, whispered, whereEach, wayFrom, spotAt, placeOf, linksNow });
+  const { lookForRescue, forgetCapture, setPhase, captureView, lockUp, ledAway, goOnWith, comeUpBehind } = createCaught(heist, { hardness, minigames, hud, slips, ridden, whispered, whereEach, wayFrom, spotAt, placeOf, linksNow });
 
   /** Whoever came goes back to where they waited, once the player is gone from there: their own next scene begins where the plan has them. */
   function goHome(player?: Player) {
@@ -1793,7 +1796,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
             heist.freed = comingOut(dungeon, beat.friend, heist.castle.level);
             heist.prisoners.delete(beat.friend.who);
             if (beat.isBackup && heist.taken) {
-              give(onwardSeconds(heist.onward));
+              goOnWith(onwardSeconds(heist.onward), heist.plan.beats[heist.clock.beat + 1].route.length);
               setPhase(heist.taken, 'sprung');
             }
           }
@@ -1824,7 +1827,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         // A beat done: its place said for a moment, the bigger moment.
         const place = heist.names!.get(heist.plan.beats[beatBefore].where.room);
         // But the beat that the plan was blown on was not done.
-        if (heist.leaving?.blownOn === beatBefore) heist.arrived = undefined;
+        // Nor is halfway a place to have come to: the way goes on.
+        if (heist.leaving?.blownOn === beatBefore || heist.plan.beats[beatBefore].isHalfway) heist.arrived = undefined;
         else {
           heist.arrived = { words: place ? `${called(place)[0].toUpperCase()}${called(place).slice(1)}` : 'There', left: ARRIVED };
           cue('arrived');

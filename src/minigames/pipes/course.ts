@@ -32,8 +32,9 @@ const STEPS = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 const beyond = (square: number, side: Side) => { const { column, row } = placeOf(square); return squareAt(column + STEPS[side][0], row + STEPS[side][1]); };
 const opposite = (side: Side) => ((side + 2) % 4) as Side;
 
+const aSide = (turns: number) => (((turns % 4) + 4) % 4) as Side;
 /** The two sides a piece is open to. Unturned, a straight one goes from top to foot, and a bend from the top to the right. */
-export const openTo = (kind: PieceKind, turns: number): readonly [Side, Side] => [turns % 4 as Side, (turns + (kind === 'straight' ? 2 : 1)) % 4 as Side];
+export const openTo = (kind: PieceKind, turns: number): readonly [Side, Side] => [aSide(turns), aSide(turns + (kind === 'straight' ? 2 : 1))];
 /** The turns that look the same come round again after so many. */
 export const turnsOf = (kind: PieceKind): number => (kind === 'straight' ? 2 : 4);
 

@@ -11,6 +11,7 @@ import type { CrewName } from './ask';
 import { cue } from './guide';
 import type { DoorInPlay, KeyInPlay, WindowInPlay } from './live';
 import { BEEN_HERE } from './dogBreaks';
+import type { LaidCells } from '../minigames/push/cellsOnPage';
 import { DOOR_LINES, doorLine, KEY_LINES, LINK_KEY, LINK_WINDOW, WINDOW_LINES } from './links';
 import { HEIST } from './measures';
 import { liftingBar, throughMouseDoor } from './mouseDoor';
@@ -142,10 +143,20 @@ export function keyLine({ keys, plan, doors, playing, clock, spots }: LinksNow, 
   return undefined;
 }
 
-/** What whoever comes after Dog sees at the way that she broke open for them, near it and on their own side of it. */
+/** What whoever comes after Dog sees at the way that she broke open for them, near it and on their own side of it; or where she shifted what was in it. */
 export function beenHere({ plan, clock }: LinksNow, player: Player, room: string | undefined): string | undefined {
   const isNear = ([x, y]: readonly number[]) => Math.hypot(x - player.x, y + player.z) <= KEY_TOLD;
-  return plan?.doors?.some((door) => door.lock === 'ram' && door.for === clock.beat && room === door.other && isNear(door.at)) ? BEEN_HERE : undefined;
+  const isBroken = plan?.doors?.some((door) => door.lock === 'ram' && door.for === clock.beat && room === door.other && isNear(door.at));
+  // From the room that they come to her board by, too.
+  const own = plan?.beats[clock.beat];
+  const way = own ? [...own.route.through, own.where.room] : [];
+  const isShifted = () => room !== undefined && plan?.beats.slice(0, clock.beat).some(({ game, links }) => {
+    const link = game?.name === 'push' ? links?.find(({ beat, at }) => beat === clock.beat && isNear([at.x, -at.z])) : undefined;
+    if (!link) return false;
+    const { rooms } = game!.laid as LaidCells;
+    return rooms.includes(room) || way[way.findIndex((one) => rooms.includes(one)) - 1] === room;
+  });
+  return isBroken || isShifted() ? BEEN_HERE : undefined;
 }
 
 /** A door once begun swings on open in every picture, through a change too, for the scene often ends as it is opened. */
@@ -352,8 +363,8 @@ export const WINDOWS: LinkKind = {
   near(heist, _links, _player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown && heist.windows.some(({ window, share }) => window.by === heist.clock.beat && share === 0 && room === window.room) ? WINDOW_LINES.near : undefined; },
 };
 
-/** The way that Dog breaks open for another of the crew (dogBreaks.ts): only what is said at it is a link's. */
-export const RAMMED: LinkKind = {
+/** The way that Dog breaks open for another of the crew (dogBreaks.ts), or shifts the sacks out of (dogsPlace.ts): only what is said at it is a link's. */
+export const CLEARED: LinkKind = {
   // Whoever comes after her sees whose work the way is, and still which way to go.
   first(heist, links, player, room) { return heist.clock.state === 'running' && !heist.leaving?.isBlown ? beenHere(links, player, room) : undefined; },
 };
@@ -367,4 +378,4 @@ export const DARKS: LinkKind = {
 };
 
 /** The kinds of link, in the order that they are asked: a new kind is one more. */
-export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, RAMMED, DARKS];
+export const LINK_KINDS: readonly LinkKind[] = [KEYS, DOORS, WINDOWS, CLEARED, DARKS];

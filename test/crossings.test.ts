@@ -1,16 +1,13 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CASTLES } from '../src/campaign/castles';
-import { dressCastle, type DressedCastle } from '../src/castle/dressCastle';
 import { settle } from '../src/castle/wish';
 import type { FloorPlan } from '../src/floorplan/floorPlan';
-import { buildNavGraph, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
-import { planFromAnswer } from '../src/heist/fromAnswer';
-import type { Plan } from '../src/heist/plan';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 import { createTopology } from '../src/topology/createTopology';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
-import { firstCastle } from './helpers/firstCastle';
+import { firstCastleInHooks } from './helpers/firstCastle';
+import { toldIn, type ToldCastle } from './helpers/heistCastles';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
 const asked = (seed: number, crossings: number) => writeAsk(seed, { crew: 4, rounds: 3, loot: 'chance', crossings });
@@ -74,13 +71,8 @@ describe('a crossing where somebody is sprung', () => {
 const crossingOf = ({ critical }: FloorPlan) => critical!.places?.find(({ asked: { is } }) => is === 'crossing');
 
 describe.each(['goosemere', 'bearbridge', 'owlscar', 'foxhall'])('a room where the crew cross, in the first castle of %s that has one', (id) => {
-  let made: FloorPlan, dressed: DressedCastle, graph: NavGraph, plan: Plan;
-  beforeAll(() => { made = firstCastle(id, { grandFeature: 'none', machine: 'none', crossings: 1 }, (own) => crossingOf(own)?.given === true); }, 60_000);
-  beforeAll(() => { dressed = dressCastle(made); }, 60_000);
-  beforeAll(() => {
-    graph = buildNavGraph(dressed.storeys);
-    plan = planFromAnswer(dressed, graph, { nearest: () => undefined, cast: () => undefined, surfaceBelow: () => undefined } as unknown as Parameters<typeof planFromAnswer>[2])!.plan;
-  }, 60_000);
+  let { made, dressed, graph, plan } = {} as ToldCastle;
+  firstCastleInHooks({ what: 'a crossing in their heist', id, wish: { grandFeature: 'none', crossings: 1 }, has: (planned) => (crossingOf(planned.plan)?.given ? toldIn(planned, ({ places }) => places!.some(({ is }) => is === 'crossing')) : undefined) }, (found) => { ({ made, dressed, graph, plan } = found); });
 
   it('is tilted squares, three by three or more, open to each other', () => {
     const place = crossingOf(made)!;

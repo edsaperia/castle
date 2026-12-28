@@ -84,6 +84,8 @@ export interface Beat {
   where: PlanPlace;
   /** The hour of the night it is set at, as a decimal hour: 23.5 is half past eleven. */
   hour: number;
+  /** The first part of a long walk (docs/HEIST.md, *Short walks*): it ends in a room about in its middle where there is nothing to do, and they go on at once to where their next beat ends. It is neither told nor counted as a stop. */
+  isHalfway?: true;
   /** For a beat that picks something up. */
   item?: PlanItem;
   /** For a beat that springs somebody: who, and from where. From then on they are one of the crew. */
@@ -285,3 +287,22 @@ export const totalTarget = (plan: Plan): number => plan.beats.reduce((sum, { tar
 /** Who is of the crew once so many of the plan's beats are done: those who came in, and whoever has been sprung by then. The beat it was blown on was not done. */
 export const crewAfter = ({ crew, beats }: Pick<Plan, 'crew' | 'beats'>, done: number, blownOn?: number): CrewMember[] =>
   [...crew, ...beats.slice(0, done).flatMap(({ friend }, i) => (friend && i !== blownOn && !crew.includes(friend.who) ? [friend.who] : []))];
+
+/** Which beat a walk ends in that beat `i` is of: itself, or, for the first part of one, the next of whoever walks it. */
+export function endsWith({ beats }: Pick<Plan, 'beats'>, i: number): number {
+  if (!beats[i].isHalfway) return i;
+  const next = beats.findIndex((beat, k) => k > i && beat.who === beats[i].who && beat.round === beats[i].round);
+  return next < 0 ? i : endsWith({ beats }, next);
+}
+
+/** The plan's stops, each with the time it was meant to take and took, a walk in two parts as one; `took` is undefined for one that was not done. */
+export function stopsOf(plan: Pick<Plan, 'beats'>, took: readonly (number | undefined)[]): { beat: Beat; target: number; took: number | undefined }[] {
+  const stops = new Map<number, { beat: Beat; target: number; took: number | undefined }>();
+  plan.beats.forEach((beat, i) => {
+    const end = endsWith(plan, i);
+    const before = stops.get(end);
+    const [own, last] = [took[i], took[end]];
+    stops.set(end, { beat: plan.beats[end], target: (before?.target ?? 0) + beat.target, took: last === undefined || own === undefined ? undefined : (before?.took ?? 0) + own });
+  });
+  return [...stops].sort(([a], [b]) => a - b).map(([, stop]) => stop);
+}

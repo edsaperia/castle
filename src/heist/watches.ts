@@ -17,6 +17,7 @@ import type { Round } from '../minigames/frame';
 import { placeBetween } from './between';
 import { withLedges, withRopeWalk, withWindowRope } from './games/balance';
 import { placeGames, placeRough, type RoughAsked } from './games';
+import { HEIST_GAMES } from './games/list';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
 import { placeDinner } from './dinner';
@@ -60,9 +61,12 @@ export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, n
   // The castle's own story first: the guard who waits for his dinner, or the one who looks after the fountain.
   const hungry = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
   const waiting = yield* placeFountain(hungry, dressed, level, names, graph);
-  // With its walks to be short, each of them has something in its middle, wherever else there might be a place.
+  // With its walks to be short, each of them has something in its middle, wherever else there might be a place: after what
+  // the castle is for, and its scenes past the guards.
   const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
-  const watched = yield* placeWatches(isShort ? yield* placeBetween(waiting, dressed, level, names, graph, rough) : yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
+  const watched = isShort
+    ? yield* placeBetween(yield* placeWatches(yield* placeGames(waiting, dressed, level, names, HEIST_GAMES.filter(({ isItsOwn }) => isItsOwn)), dressed, level, names, graph), dressed, level, names, graph, rough)
+    : yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);
   yield;
