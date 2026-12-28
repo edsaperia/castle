@@ -64,6 +64,7 @@ import { atTheBars, comingOut, isAtDoor, letOut, WHISPERS, type Freed, type Frie
 import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endingWords, endOf, type HeistEnd, furtherIn, inHandWords, isRoundEnd, leavingBeats, nextRoundThings, offerHeld, offerNext, offerTaken, outAct, outByWords, offerWay, offerWords, roundOf, springerOf, worth } from './rounds';
 import type { OfferView } from './hud';
+import { roundShut } from './walledUp';
 import { begunFrom, isGathered, onwardFrom, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
@@ -320,6 +321,7 @@ export interface HeistNow {
   met: Set<CrewName>;
   offer: { words: string; view: Omit<OfferView, 'way'>; out: PlanRoute; outBy: string; deeper: PlanRoute; deeperTo: string; byOut?: Guiding; byDeeper?: Guiding } | undefined;
   leaving: { round: number; rounds: number; isBlown: boolean; left: ThingKind[]; blownOn?: number } | undefined;
+  openWays: { of: NavGraph; beat: number; shut: readonly ShutWay[]; ways: NavGraph } | undefined;
   reading: { words: string; of: string; ago: number } | undefined;
 }
 
@@ -1077,6 +1079,17 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     for (const way of heist.shutNow) heist.castle.shut.delete(way);
     for (const way of now) heist.castle.shut.add(way);
     heist.shutNow = now;
+  }
+
+  /** The ways as they are for whoever plays a beat: not through what another's minigame still shuts. That beat's own is come to. */
+  heist.openWays = undefined;
+  function waysFor(beat: number): NavGraph {
+    const of = heist.graph!;
+    if (heist.openWays?.of !== of || heist.openWays.beat !== beat || heist.openWays.shut !== heist.shutNow) {
+      const own = heist.standing.get(beat)?.shut() ?? [];
+      heist.openWays = { of, beat, shut: heist.shutNow, ways: roundShut(of, heist.shutNow.filter((way) => !own.includes(way))) };
+    }
+    return heist.openWays.ways;
   }
 
   /** The line on the screen: a few words for one on the move, which do not change under their eyes at each step; and all of it for one who stands still. */
@@ -2076,7 +2089,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
         const beat = heist.plan.beats[heist.clock.beat];
         const act = kindOf(beat.kind).act(heist.names!.get(beat.where.room)!, beat.item, beat.friend, doorFrom(beat, player));
         const floor = Math.floor(player.y / 2 + 0.2) + 1;
-        const told = guideOn({ graph: heist.graph!, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, onward: (from) => onwardFrom(heist.graph!, beat, from, isGameToCome(beat, room)) }, heist.clock.state === 'running' ? heist.guiding : undefined, heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
+        const ways = waysFor(heist.clock.beat);
+        const told = guideOn({ graph: ways, storeys: heist.castle.dressed.storeys, names: heist.names!, marks: heist.marks, onward: (from) => onwardFrom(ways, beat, from, isGameToCome(beat, room)) }, heist.clock.state === 'running' ? heist.guiding : undefined, heist.clock.beat, beat.route, act, { room, floor, x: player.x, y: -player.z, yaw: player.yaw, height: player.y }, seconds);
         if (heist.clock.state === 'running') heist.guiding = told.state;
         else setting = told.state;
         // A beat's place reached ends a walk at once: its own cue is the beat's.

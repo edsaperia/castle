@@ -8,6 +8,7 @@
 // (src/castle/snuffed.ts); the castle's `linkDoors` feature draws them, and its level keeps the doors solid.
 import type { NavGraph } from '../guards/navigation';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import { isWalledUp } from '../floorplan/walledUp';
 import type { Doors } from '../castle/doors';
 import type { Lamp } from '../castle/lamps';
 import { HALF_WALL, wayThrough } from '../castle/measures';
@@ -67,8 +68,8 @@ function crossings(graph: NavGraph, doorways: ReadonlyMap<string, FloorPlan['ope
  * room X, and a later beat of another goes through from the other side, into X, with no beat before `by` going through
  * it at all. The nearest such pair is taken, so that one scene leads straight to the other. Undefined if there is none.
  */
-export function findDoorLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings'>): LinkDoor | undefined {
-  const doorways = new Map(floorPlan.openings.filter(({ kind }) => kind === 'doorway').map((opening) => {
+export function findDoorLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings' | 'walledUp'>): LinkDoor | undefined {
+  const doorways = new Map(floorPlan.openings.filter((opening) => opening.kind === 'doorway' && !isWalledUp(floorPlan, opening)).map((opening) => {
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
@@ -171,8 +172,8 @@ export const doorFact = (door: LinkDoor): string => `door open ${door.at[0].toFi
  * Mouse is sent before anybody else, and to the side that the other comes from: every such door has a mouse door at its
  * foot, and she goes in by it to the bar. So the castle needs no second way round for her.
  */
-export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings'>, doors?: OwnDoors, holes?: Guide['holes']): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
-  const doorways = new Map(floorPlan.openings.filter(({ kind }) => kind === 'doorway').map((opening) => {
+export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings' | 'walledUp'>, doors?: OwnDoors, holes?: Guide['holes']): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
+  const doorways = new Map(floorPlan.openings.filter((opening) => opening.kind === 'doorway' && !isWalledUp(floorPlan, opening)).map((opening) => {
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
@@ -443,7 +444,7 @@ function keyIn(graph: NavGraph, storeys: Guide['storeys'], opening: FloorPlan['o
  */
 function withKeyLink(plan: Plan, guide: Guide, isClear?: IsClear, doors?: OwnDoors): Plan {
   const { graph, storeys, names } = guide;
-  const doorways = new Map(storeys.plan.openings.filter(({ kind }) => kind === 'doorway').map((opening) => {
+  const doorways = new Map(storeys.plan.openings.filter((opening) => opening.kind === 'doorway' && !isWalledUp(storeys.plan, opening)).map((opening) => {
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
