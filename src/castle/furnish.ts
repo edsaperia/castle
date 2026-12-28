@@ -21,6 +21,7 @@ import type { DoorPart } from './doors';
 import type { RailingPart } from './railings';
 import { cornerOf, type Corner } from './halfWall';
 import { overlaps, type Footprint } from './footprint';
+import { standIn, STAND_ROOM } from './strongroom';
 import { lanesOf, type Lanes } from './lanes';
 import type { Lamp } from './lamps';
 import { spitWallsOf } from './machines/spitPlace';
@@ -38,7 +39,7 @@ export type FurnishingKind =
   | FurnitureKind
   | 'Shield' | 'Weapon' | 'Crossed weapons' | 'Trophy' | 'Weapon rack' | 'Suit of armour'
   | 'Door leaf' | 'Iron gate leaf' | 'Portcullis' | 'Railings' | 'Railing post' | 'Stone bay' | 'Baluster'
-  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars';
+  | 'Altar' | 'Pew' | 'Pulpit' | 'Font' | 'Tomb' | 'Cell bars' | 'Drawn curtains';
 
 /** What stands against a wall or hangs on it, facing out from it. */
 export const AGAINST_WALLS: ReadonlySet<FurnishingKind> = new Set<FurnishingKind>([
@@ -115,6 +116,8 @@ export interface FurnishOptions {
   workRooms: WorkRooms;
   /** What the door leaves of a room take up, standing open. */
   leavesIn(room: string): readonly Footprint[];
+  /** Where somebody is to stand at a lever, by the room. */
+  atLevers?: readonly { room: string; own: Footprint }[];
   /** Rooms furnished by something else, such as the chapel: left alone here. */
   apart?: ReadonlySet<string>;
 }
@@ -133,7 +136,7 @@ const CANDLELIGHT = { strength: 0.6, reach: 4.5 };
 const HEARTHLIGHT = { strength: 1.5, reach: 6.5 };
 /** More portraits than this in a room and it would be a gallery of them. */
 const FEW_PORTRAITS = 3;
-const WORK: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room', 'dungeon', 'dungeon cell', 'mill']);
+const WORK: ReadonlySet<Purpose> = new Set<Purpose>(['kitchen', 'stable', 'store room', 'dungeon', 'dungeon cell', 'mill', 'strongroom']);
 /** The foot of the taller sort of painting: what is lower than this may stand under one. */
 const PICTURE_FOOT = 0.56;
 /** A table and its benches are met as one block this wide: a little less than they are, to leave a way between them and a pier. */
@@ -146,7 +149,8 @@ const LEVELS = { banner: { width: 0.5, height: 1.05 } };
 const GREAT_ROOMS: ReadonlySet<Use> = new Set(['feast', 'gallery', 'solar', 'crown']);
 const GREAT_ROOM = 0.2;
 
-export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn, apart = new Set() }: FurnishOptions): RoomFurnishings {
+export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms, leavesIn: leavesOnly, atLevers = [], apart = new Set() }: FurnishOptions): RoomFurnishings {
+  const leavesIn = (room: string) => [...leavesOnly(room), ...atLevers.flatMap((one) => (one.room === room ? [one.own] : []))];
   const { plan } = storeys;
   const only = onlyPurposes(plan);
   const models: Model[] = [];
@@ -186,7 +190,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (!lanes.has(room.id)) lanes.set(room.id, lanesOf(storeys, room));
     const own = blockAt([x, y], facing, { width, from, to });
     const { doorways, necks, between } = lanes.get(room.id)!;
-    return ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
+    return !atLevers.some((lever) => lever.room === room.id && overlaps(lever.own, own)) && ![...doorways, ...necks, ...(isWalkedRound ? [] : between)].some((lane) => overlaps(lane, own));
   }
 
   const baseOf = (floor: number) => (floor - 1) * FLOOR;
@@ -487,7 +491,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
   const isOctagon = (room: Room) => room.cells.length === 1 && storeys.cells.get(room.cells[0])!.cell.shape === 'octagon';
 
   /** What a room is dressed as that a heist's plan asked for. Its work rooms are chosen before, and its chapel is a feature of its own. */
-  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain', mill: 'mill' };
+  const ASKED_USES: Partial<Record<RoomPurpose, Use>> = { strongroom: 'strongroom', dungeon: 'dungeon', 'dungeon cell': 'dungeon cell', library: 'library', 'great hall': 'feast', 'guard room': 'guard', 'portrait gallery': 'gallery', 'best bedchamber': 'solar', study: 'plain', 'games room': 'plain', 'bath room': 'plain', 'bell tower': 'plain', mill: 'mill' };
   function useOf(room: Room): Use {
     const asked = room.purpose && ASKED_USES[room.purpose];
     if (asked) return asked;
@@ -565,13 +569,19 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     return { at: middle, facing: Math.atan2(inwards[1], inwards[0]), wall: `${cell} ${side}` };
   }
 
+  /** What takes up floor in a room before its furniture: its open doors, and a strongroom's stand. */
+  function standsIn({ id, purpose }: Room): readonly Footprint[] {
+    const stand = purpose === 'strongroom' ? standIn(storeys) : undefined;
+    return stand ? [...leavesIn(id), { at: [stand[0], stand[1]], run: [1, 0], long: STAND_ROOM, wide: STAND_ROOM }] : leavesIn(id);
+  }
+
   /** Furnishes a room for a purpose, or for one that its size and place suggest. Says what for, if anything fits. */
   function furnishChamber(room: Room, asked?: Purpose): Purpose | undefined {
     // All that is stored below the ground is of a few sorts, the same in every cellar, so that it is drawn quickly.
     const store = room.floor < 1 ? 'below' : room.id;
     const own = (name: string) => chance(`${store} ${name}`);
     const isToBeClear = squaresToClear(plan).has(room.id);
-    let floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id) });
+    let floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: standsIn(room) });
     const neighbours = new Set([...besides.get(room.id) ?? []].flatMap((id) => purposes.get(id) ?? []));
     const walls = plainWalls(room).filter((wall) => wall.floor === room.floor);
     const open: OpenWall[] = walls.map(({ name, side }) => ({ name, side }));
@@ -589,7 +599,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
       placed = furnished();
       // With no space for its desk and a bookshelf in the end that is left for them, nobody would know the study for one: it is furnished as any other.
       if (isToBeClear && purpose === 'study' && !['Desk', 'Bookshelf'].every((kind) => placed.some((one) => one.kind === kind))) {
-        floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: leavesIn(room.id), isClear: false });
+        floor = new RoomFloor({ storeys, room, hasWindow, lamps, leaves: standsIn(room), isClear: false });
         placed = furnished();
       }
       if (placed.length) break;
@@ -650,7 +660,7 @@ export function furnish({ storeys, chance, hasVault, hasWindow, lamps, workRooms
     if (apart.has(room.id)) continue;
     if (use === 'kitchen' || use === 'stable' || use === 'store room' || use === 'library' || use === 'dungeon' || use === 'dungeon cell') furnishChamber(room, use);
   }
-  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower', mill: 'mill' };
+  const OF_PURPOSE: Partial<Record<RoomPurpose, Purpose>> = { study: 'study', 'games room': 'games room', 'bath room': 'bath room', 'bell tower': 'bell tower', mill: 'mill', strongroom: 'strongroom' };
   for (const room of plan.rooms) {
     const purpose = room.purpose && OF_PURPOSE[room.purpose];
     if (purpose && !apart.has(room.id)) furnishChamber(room, purpose);

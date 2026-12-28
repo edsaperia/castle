@@ -7,9 +7,9 @@ import { settle } from '../../src/castle/wish';
 import { buildNavGraph, clearJoins } from '../../src/guards/navigation';
 import { kindOf } from '../../src/heist/beats';
 import { planFromAnswer } from '../../src/heist/fromAnswer';
-import { lineFor, segmentsOf, type Guide, type Segment } from '../../src/heist/guide';
-import { toSee } from '../../src/heist/scenes/lootWords';
+import { lineFor, segmentsOf, type Guide, type Segment, comingIn, type From } from '../../src/heist/guide';
 import { marksOf, nameRooms } from '../../src/heist/places';
+import { toSee } from '../../src/heist/scenes/lootWords';
 import type { Beat } from '../../src/heist/plan';
 import { leavingBeats, roundOf } from '../../src/heist/rounds';
 import { createMeshLevel } from '../../src/player/meshLevel';
@@ -37,9 +37,9 @@ export function linesOfCastle(seed: number): string[] {
       const some = places.filter((_, i) => i % Math.ceil(places.length / 6) === 0).map((id) => ({ x: graph.x[id], y: graph.y[id] }));
       const doors = [segments[at - 1]?.door, segment.door].filter((door) => door !== undefined);
       const say = (own: readonly Segment[], k: number, state: { cameFrom?: string; isWrong?: boolean; still?: number }, height: number) => {
-        for (const spot of [...some, ...doors]) for (const yaw of TURNS) {
-          lines.add(lineFor(guide, { segments: own, at: k, facing: yaw, isWrong: false, still: 0, visits: {}, ...state }, { room: segment.room, floor: Math.round(height / 2) + 1, ...spot, yaw, height }, act).words);
-        }
+        // From where a beat or a landing has them, whichever way they face; and from the door they come in by, one way.
+        const froms = [...some.flatMap(({ x, y }) => TURNS.flatMap((facing) => (['start', 'off'] as const).map((as): From => ({ x, y, facing, as })))), ...doors.map((door) => comingIn(guide, segment.room, segment.out, door))];
+        for (const from of froms) lines.add(lineFor(guide, { segments: own, at: k, from, isWrong: false, still: 0, visits: {}, ...state }, { room: segment.room, floor: Math.round(height / 2) + 1, x: from.x, y: from.y, yaw: from.facing, height }, act).words);
       };
       const ground = (segment.out - 1) * 2;
       for (const still of [0, 5, 11]) say(segments, at, { cameFrom: segments[at - 1]?.room, still }, ground);
