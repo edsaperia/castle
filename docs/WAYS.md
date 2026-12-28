@@ -7,12 +7,12 @@ A way from one stop to the next is made of **stretches**, each of one **kind**. 
 | Kind | Whose | Told as |
 |---|---|---|
 | `walked` | everybody's | as ever, by doors and stairs |
-| `crept` | Fox | "Creep round by the wall behind the guard on your left" |
-| `balanced` | Fox | "Balance along the beam ahead on your left" |
-| `climbed` | Fox | "Climb the ivy straight ahead" |
-| `crawled` | Mouse | "Crawl in at the crack in the skirting on your right" |
-| `forced` | Dog | "Break through the cracked wall straight ahead" |
-| `over` | Bat | "Go over by the hall's roof behind you" |
+| `crept` | Fox | "We creep round by the wall behind the guard on the left" |
+| `balanced` | Fox | "We balance along the beam ahead on the left" |
+| `climbed` | Fox | "We climb the ivy straight ahead" |
+| `crawled` | Mouse | "We crawl in at the crack in the skirting on the right" |
+| `forced` | Dog | "We break through the cracked wall straight ahead" |
+| `over` | Bat | "We go over by the hall's roof behind us" |
 
 **No heist asks for a passage yet:** every way is walked. Of the makers there is one, `balanced` (`src/floorplan/balanced.ts`): beams over tall halls and ledges along outside walls. Asked of the first castles that a heist has (seeds 100 to 120, one of which could not be asked), a beam alone was on no way of Fox's in the 11 tried, for they stand where nobody is going; with ledges, 11 of 20 castles have a way for Fox by one, and it is often shorter than on foot. Neither is built in stone yet.
 

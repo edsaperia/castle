@@ -92,7 +92,7 @@ export function doorWords(by: Beat['who'], forWho: Beat['who']): string {
 }
 
 /** What is said near the door, in place of the way's own line. Once it is open, the change says the link's own words (scenes/words.ts). */
-export const DOOR_LINES = { near: 'Unbar the door.', mouses: 'In at the mouse door.' } as const;
+export const DOOR_LINES = { near: 'We unbar the door.', mouses: 'In at the mouse door.' } as const;
 
 /** Every line that the links can say, for whoever records them (the narrator's builder, #171). */
 export function everyLinkLine(): string[] {
@@ -182,7 +182,7 @@ export function withLinks(plan: Plan, guide: Guide): Plan {
       kind: 'unbar', who: sent.who, round, where: { room: sent.door.room, floor: graph.floor[sent.to] }, hour: before.hour, route: sent.route,
       target: Math.round(sent.route.length / HEIST.pace + HEIST.allowance.unbar * (round ? ROUNDS[round - 1].allowance : 1)),
       needs: [], leaves: [], slower: {}, words: sent.door.isMouses ? `On to the door into ${into}: in at the mouse door, and unbar it.` : `On to the door into ${into}: unbar it.`,
-      stages: linesAlong(guide, sent.route, 'unbar the door').map(({ room, words }) => ({ room, words })), named: { rooms: sent.route.through, landmark: place?.landmark as string },
+      stages: linesAlong(guide, sent.route, 'we unbar the door').map(({ room, words }) => ({ room, words })), named: { rooms: sent.route.through, landmark: place?.landmark as string },
     };
     const beats = [...plan.beats.slice(0, sent.at), unbar, ...plan.beats.slice(sent.at)];
     // Whoever unbarred it walks on from the door to where their next beat goes: the way back is put before that beat's own.

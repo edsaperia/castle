@@ -156,6 +156,6 @@ describe('the words of a link', () => {
     const lines = everyLinkLine();
     expect(lines).toHaveLength(4 * 3 + 2);
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
-    expect(lines.slice(-2)).toEqual(['Unbar the door.', 'In at the mouse door.']);
+    expect(lines.slice(-2)).toEqual(['We unbar the door.', 'In at the mouse door.']);
   });
 });
