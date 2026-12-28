@@ -2,12 +2,9 @@
 // the castle it is for. Everything said is so: the rooms and what is in them are named as the heist itself names them.
 import type { FloorPlan } from '../floorplan/floorPlan';
 import { CREW_NAMES, type CrewName } from '../heist/ask';
-import { CROWNED, NAMES } from '../heist/crewNames';
+import { beforehand, CROWNED, everyForm, marked, our, spokenOf } from '../heist/crewNames';
 import { thingName } from '../heist/beats/pickUp';
-import { everyBreakLine } from '../heist/dogBreaks';
-import { everyShiftLine } from '../heist/dogsPlace';
 import { clockFace } from '../heist/countdown';
-import { darkDoes, doorDoes, keyDoes, passDoes } from '../heist/links';
 import { LOOT } from '../heist/loot';
 import type { HeistPlay } from '../heist/play';
 import { worth } from '../heist/rounds';
@@ -45,46 +42,48 @@ export function theJob(seed: number, { recipe }: Pick<FloorPlan, 'recipe'>, jobs
 export const CLOCK_LINE = 'There is a clock in the tower. When it strikes, nobody hears a thing.';
 export const itsMachines = (machines: readonly Pick<Machine, 'name'>[]): Line[] => (machines.some(({ name }) => name === 'clock') ? [{ words: CLOCK_LINE }] : []);
 
-/** How each gets in. At the table Fox tells of himself by his name too, as one of the four (Ed, 2026-12-28: "sometimes he says I and sometimes he says fox, whichever makes sense in the moment"). */
+/** How each gets in, told before it is done. */
 const WAYS: Readonly<Record<WayIn | 'by the gate', string>> = {
-  'over the wall': 'goes over the wall', 'by a window': 'climbs, to an open window high up', 'in a chest': 'rides in at the gate, shut up in a chest',
-  'from above': 'flies in, high up', underneath: 'digs, and comes up inside', 'by the gate': 'walks in at the gate',
+  'over the wall': 'go over the wall', 'by a window': 'climb, to an open window high up', 'in a chest': 'ride in at the gate, shut up in a chest',
+  'from above': 'fly in, high up', underneath: 'dig, and come up inside', 'by the gate': 'walk in at the gate',
 };
 const HER_OR_HIM: Readonly<Record<CrewName, string>> = { fox: 'him', mouse: 'her', bat: 'him', dachshund: 'her' };
+const SHE_OR_HE: Readonly<Record<CrewName, string>> = { fox: 'He', mouse: 'She', bat: 'He', dachshund: 'She' };
 
-/** How one of them gets in: "Bat flies in, high up". */
-const wayIn = (who: CrewName, by: WayIn | 'by the gate', waits = false): string => `${NAMES[who]} ${WAYS[by]}${waits ? `, and waits. We may need ${HER_OR_HIM[who]} yet` : ''}`;
+/** How one of them gets in, with whoever it is marked (crewNames.ts): "{bat} will fly in, high up". Fox tells it, and is "I", or now and then "old fox". */
+const wayIn = (who: CrewName, by: WayIn | 'by the gate', waits = false, isI = false): string =>
+  `${isI ? 'I’ll' : `${marked(who)} will`} ${WAYS[by]}${waits ? `, and wait. We may need ${isI ? 'me' : HER_OR_HIM[who]} yet` : ''}`;
 /** What each of them does, besides the gate, which is anybody's (src/heist/writeAsk.ts). */
 const THEIRS: Readonly<Record<CrewName, readonly WayIn[]>> = { fox: ['by a window', 'over the wall'], mouse: ['in a chest'], bat: ['from above'], dachshund: ['underneath'] };
 /** Each of those there is, for whoever records them. */
-export const everyWayIn = (): string[] => CREW_NAMES.flatMap((who) => ([...THEIRS[who], 'by the gate'] as const).flatMap((by) => [false, true].map((waits) => `${wayIn(who, by, waits)}.`)));
+export const everyWayIn = (): string[] => CREW_NAMES.flatMap((who) => ([...THEIRS[who], 'by the gate'] as const).flatMap((by) => [false, true].flatMap((waits) => [...everyForm(`${wayIn(who, by, waits)}.`), ...(who === 'fox' ? [`${wayIn(who, by, waits, true)}.`] : [])])));
 
 /** Where Mouse is to go in by a door of her own size, and open the big one from inside (Ed, 2026-12-27). */
-export const HER_OWN_DOOR = 'And Mouse has a door of her own. The rest of us wait for the big one.';
+export const HER_OWN_DOOR = 'And our mouse has a door of her own. The rest of us wait for the big one.';
 
-/** The first thing that one of them does for another: "Bat takes a key, so that Mouse can open a door." Fox by name, as in how he gets in. */
+/** The first thing that one of them does for another, told before it is done: "The bat will take a key, so that our mouse can open a door." */
 function forAnother(beats: readonly Beat[]): string | undefined {
-  const beat = beats.find(({ links }) => links?.length);
-  if (!beat) return undefined;
-  const [{ kind, for: forWho, words }] = beat.links!;
-  // A way broken open is said as what it is, and not as a door unbarred.
-  const does = kind === 'door' && ![...everyBreakLine(), ...everyShiftLine()].includes(words) ? doorDoes : kind === 'dark' ? darkDoes : kind === 'key' ? (beat.kind === 'pass' ? passDoes : keyDoes) : undefined;
-  return does ? `${NAMES[beat.who]} ${does(forWho)}.` : words;
+  const link = beats.find(({ links }) => links?.length)?.links![0];
+  return link && beforehand(link.words);
 }
+/** After one of them in the same line, she is "she", and he "he". */
+const again = (who: CrewName, sentence: string): string => sentence.replace(/^(?:The|Our) \w+(?: friend)?(?= will )/, SHE_OR_HE[who]);
 
 /** Who does what: one line for each of the crew, in the order they first have something to do, and the time there is. */
 export function whoDoesWhat(plan: Plan): Line[] {
   const friend = plan.beats.find((beat) => beat.friend)?.friend?.who;
   // Whoever is locked up does not come in, and has been told of with what there is to take (src/heist/scenes/lootWords.ts).
   const order = [...new Set([...plan.beats.map(({ who }) => who), ...plan.crew])].filter((who) => who !== friend);
-  const crew = order.map((who): Line => {
+  const crew = order.map((who, turn): Line => {
     const by = plan.starts?.find((start) => start.who === who)?.by ?? 'by the gate';
     const all = plan.beats.filter((beat) => beat.who === who);
-    if (!all.length) return { who, words: `${wayIn(who, by, true)}.` };
+    if (!all.length) return { who, words: spokenOf(`${wayIn(who, by, true)}.`, plan.seed + turn) };
     // What they are there for: what is to be had, whose rooms have just been told, or else what they do for another.
-    const stops = all.flatMap(({ item, friend }) => (friend ? [friend.who === 'fox' ? 'me' : NAMES[friend.who]] : item ? [`the ${thingName(item.kind)}`] : []));
+    const stops = all.flatMap(({ item, friend }) => (friend ? [friend.who === 'fox' ? 'me' : our(friend.who)] : item ? [`the ${thingName(item.kind)}`] : []));
     const why = stops.length ? `For ${stops.join(', then ')}.` : forAnother(all);
-    return { who, words: `${wayIn(who, by)}.${why ? ` ${why}` : ''}` };
+    // Of himself Fox says "I" where he goes on about what he does, and by turns where he does not.
+    const isI = who === 'fox' && (why?.startsWith('I’ll') || (plan.seed + turn) % 2 === 0);
+    return { who, words: `${spokenOf(`${wayIn(who, by, false, isI)}.`, plan.seed + turn)}${why ? ` ${again(who, why)}` : ''}` };
   });
   const minutes = Math.max(1, Math.round(totalTarget(plan) / 60));
   return [...crew, ...(plan.doors?.some(({ isMouses }) => isMouses) ? [{ words: HER_OWN_DOOR }] : []), { words: `About ${count(minutes, 'minute')} for all of it. If the time runs out, the plan is blown.` }];

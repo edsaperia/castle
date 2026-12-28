@@ -22,7 +22,7 @@ const pictures = process.argv[2] === '-' ? undefined : process.argv[2];
 const [seed = '104', asked = '-', only] = process.argv.slice(3);
 const more = asked === '-' ? '' : asked;
 const outDir = mkdtempSync(join(tmpdir(), 'castle-capture-'));
-const NAMES: Record<string, string> = { fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' };
+const NAMES: Record<string, string> = { fox: 'old fox', mouse: 'our mouse', bat: 'our bat', dachshund: 'our dog' };
 /** What each of them says as they are caught, and once they are free (src/narrator/crew.ts). */
 const CRIES: Record<string, string> = { fox: 'Evening', mouse: 'Mind the bottles', bat: 'Unhand me', dachshund: 'Put me down' };
 const THANKS: Record<string, string> = { fox: 'But thank you', mouse: 'You came back for me', bat: 'I had a plan', dachshund: 'About time' };
@@ -122,14 +122,14 @@ for (const how of ['bonked', 'late', 'nobody', 'blown'] as const) {
     for (let i = 1; await page.evaluate(() => (window as any).castleChecks.scenes.part === 'plan'); i++) { await page.waitForTimeout(700); await picture(`plan-${i}`); }
     await page.waitForFunction(() => !(window as any).castleChecks.scenes.isPlaying, null, { timeout: 60_000 });
     const told: string[] = await page.evaluate(() => (window as any).lines);
-    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.some((words) => line.startsWith(words!)) && / springs? (me|Mouse|Bat|Dog) from the dungeon\.$/.test(line)), [...told].join(' / '));
+    assert.ok([...told].some((line) => /^They have /.test(line)) && told.some((line) => BACKUPS.some((words) => line.startsWith(words!)) && / will spring (me|(?:the|our) (?:mouse|bat|dog)(?: friend)?) from the dungeon\.$/.test(line)), [...told].join(' / '));
     await until('!heist.isCutting');
     assert.equal(await animal(), rescuer);
     assert.equal(await read('heist.plan.beats[heist.clock.beat].isBackup'), true);
     assert.equal(await read('heist.clock.beat'), own);
     await page.waitForTimeout(800);
     await picture('sets-out');
-    assert.match(await page.textContent('#heist .heist-clock') as string, /To the dungeon.*, to let (me|Mouse|Bat|Dog) out/);
+    assert.match(await page.textContent('#heist .heist-clock') as string, /To the dungeon.*, to let (me|(?:the|our) (?:mouse|bat|dog)(?: friend)?) out/);
     const by = await read<string>('heist.plan.beats[heist.clock.beat].friend.by');
     const walk = await read<number>('heist.plan.beats[heist.clock.beat].route.length * 2');
     step(`${how}: "${[...told].join(' ')}" The ${rescuer} is ${Math.round(walk)} m from the cell, with ${Math.round(await read<number>('heist.left')) - 6000} s: "${await read('heist.stage')}"`);

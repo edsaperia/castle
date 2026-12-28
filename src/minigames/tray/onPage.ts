@@ -80,7 +80,7 @@ export function riding(course: Course, film: Film, run: TrayRun, called?: readon
       const now = saysNow(run, called);
       return { task: taskOf(run), left: leftOf(run), ...(now && { now }) };
     },
-    intro: 'Stairs. Dog has a shield. Oh, no.',
+    intro: 'Stairs. The dog has a shield. Oh, no.',
     get button() { return !run.isOff ? (run.wound === undefined ? 'Wind up' : 'Let go') : run.isDug && run.charge > 0.25 ? 'Let go' : 'Dig in'; },
     meter: undefined,
     meterName: '',

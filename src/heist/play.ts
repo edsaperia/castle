@@ -89,7 +89,7 @@ import type { ThingKind } from '../play/carry';
 import type { Change } from './scenes/scenes';
 import { isAnother, onSheet, progressOf } from './scenes/progress';
 import { goalOf } from './scenes/goals';
-import { CROWNED, NAMES } from './crewNames';
+import { CROWNED, our, the } from './crewNames';
 import { towerOf } from './scenes/bellTower';
 import { awayWords, caughtWords, doneWords, homeWords, LATER, oursWords, OVER_THE_WALL } from './scenes/words';
 import type { Blueprint } from '../castle/blueprint';
@@ -694,7 +694,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     const own: { beat: number; isOver: boolean } = { beat: heist.clock.beat, isOver: false };
     heist.game = own;
     const { dungeon } = heist.castle!;
-    const isBegun = minigames.begin(by === 'lock' ? 'fit' : () => snatching(ring!, dungeon!, NAMES[who]), asked!.round, asked!.seed, ({ seconds, noises }) => {
+    const isBegun = minigames.begin(by === 'lock' ? 'fit' : () => snatching(ring!, dungeon!, our(who)), asked!.round, asked!.seed, ({ seconds, noises }) => {
       own.isOver = true;
       heist.clock = { ...heist.clock, elapsed: heist.clock.elapsed + seconds + noises * HEIST.hush };
       heist.countdown = runDown(heist.countdown, noises * HEIST.hush);
@@ -1722,7 +1722,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       if (heist.cut) {
         const isBack = heist.cut.to === heist.taken?.caught && heist.playing !== undefined;
         if (!heist.cut.isTry && !isBack && heist.clock.state !== 'done') heist.toSay = meanwhile(heist.cut.to);
-        hud.show(heist.plan, heist.clock, heist.clock.state === 'running' && !heist.cut.isTry ? { words: isBack ? (heist.cut.to === 'fox' ? 'Back to me…' : `Back to ${NAMES[heist.cut.to]}…`) : `Meanwhile, ${NAMES[heist.cut.to]}…`, mood: 'go', arrived: heist.arrived?.words } : heist.guiding && { words: heist.guiding.words, mood: heist.guiding.mood }, heist.clock.state === 'waiting' && !heist.cut.isTry ? `Meanwhile, ${NAMES[heist.cut.to]}…` : before, ending());
+        hud.show(heist.plan, heist.clock, heist.clock.state === 'running' && !heist.cut.isTry ? { words: isBack ? (heist.cut.to === 'fox' ? 'Back to me…' : `Back to ${the(heist.cut.to)}…`) : `Meanwhile, ${the(heist.cut.to)}…`, mood: 'go', arrived: heist.arrived?.words } : heist.guiding && { words: heist.guiding.words, mood: heist.guiding.mood }, heist.clock.state === 'waiting' && !heist.cut.isTry ? `Meanwhile, ${the(heist.cut.to)}…` : before, ending());
         return;
       }
       // The offer stands: the clock waits, and the player walks one way or the other.

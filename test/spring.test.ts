@@ -11,7 +11,7 @@ import { settle } from '../src/castle/wish';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { BARS_AHEAD, HUG_APART } from '../src/crew/storybook/together';
 import { metres } from '../src/scale';
-import { NAMES } from '../src/heist/crewNames';
+import { our, the } from '../src/heist/crewNames';
 import { checkPlan } from '../src/heist/checkPlan';
 import { atTheBars, comingOut, goesOnFrom, isAtDoor, letOut, REACH } from '../src/heist/friend';
 import { planFromAnswer } from '../src/heist/fromAnswer';
@@ -101,7 +101,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
     expect(plan.crew).not.toContain(frees);
     expect(plan.beats.filter(({ round }) => round === 1).at(-1)).toBe(beat);
     expect(plan.beats.some(({ round }) => round === 2)).toBe(true);
-    expect(beat.words).toContain(NAMES[frees!]);
+    expect(beat.words).toContain(the(frees!));
   });
 
   it('is opened by whoever comes in their own way: Fox has the keys, Mouse the lock, and Bat both on the wing', () => {
@@ -178,7 +178,7 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
         const [dx, dz] = [to.x - from.x, to.z - from.z];
         expect((-Math.sin(leaves) * dx + Math.cos(leaves) * dz) * own.way / Math.hypot(dx, dz)).toBeCloseTo(1, 6);
       }
-      const flying = snatching(own, dungeon, NAMES[friend!.who]);
+      const flying = snatching(own, dungeon, our(friend!.who));
       flying.joins!(player);
       const presses = snatcher(SNATCHERS.middling, seed);
       for (let t = 0; t < 120 && !flying.result; t += TICK) {
@@ -272,10 +272,10 @@ describe.each([[0, 1], [1, 2], [1, 11], [1, 24], [2, 1], [2, 9], [2, 32]] as con
   it('is told by Fox', () => {
     const names = nameRooms(stone.dressed);
     const goal = goalOf(plan, plan.beats.indexOf(beat), names);
-    const name = NAMES[frees!];
-    expect(goal.words).toMatch(beat.who === 'fox' ? new RegExp(` I spring ${name} from the dungeon\\.$`) : new RegExp(` springs ${name} from the dungeon\\.$`));
+    const name = the(frees!).slice(4);
+    expect(goal.words).toMatch(new RegExp(` ${beat.who === 'fox' ? 'I’ll' : 'will'} spring (?:the|our) ${name}(?: friend)? from the dungeon\\.$`));
     expect(everyGoal([], [])).toContain(goal.words);
-    expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`${name} is with us.`);
+    expect(doneWords(plan, plan.beats.indexOf(beat), names)).toBe(`Our ${name} is with us.`);
   });
 });
 
@@ -310,22 +310,22 @@ describe('the words of it', () => {
   it('say which door the keys are for, as the player stands', () => {
     const friend = { who: 'bat', cell: 1, by: 'keys', node: 0 } as const;
     const act = (door?: string) => kindOf('spring').act({} as NamedRoom, undefined, friend, door);
-    expect(act()).toBe('the keys first, and then Bat’s door');
-    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('we have the keys. Now Bat’s door, on the left');
-    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('we have the keys. Now Bat’s door, behind us');
+    expect(act()).toBe('the keys first, and then the bat’s door');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: -3, y: 0 })))).toBe('we have the keys. Now the bat’s door, on the left');
+    expect(act(sideWords(bearing({ x: 0, y: 0 }, 0, { x: 0, y: -3 })))).toBe('we have the keys. Now the bat’s door, behind us');
   });
   const beats = [{ kind: 'walk', who: 'fox', round: 1, where: { room: 'a' } }, { kind: 'spring', who: 'fox', round: 1, where: { room: 'jail' }, friend: { who: 'mouse', cell: 0, by: 'keys', node: 1 } }, { kind: 'pick up', who: 'mouse', round: 2, where: { room: 'b' }, item: { kind: 'Crown' } }] as unknown as Beat[];
   const plan = { crew: ['fox'], friend: 'mouse', beats } as unknown as Plan;
   it('begin with the friend, at the offer and at the end', () => {
-    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with Mouse, or we go deeper for the crown, worth 200 more coins. 40 s in hand.');
-    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with Bat, and the silver jug, worth 10 coins, or we go deeper. 40 s in hand.');
-    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Dog', 'Dog, and the silver jug, worth 10 coins']);
-    expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with Mouse.');
-    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with Mouse, and the silver jug, worth 10 coins. Left further in: the crown.');
+    expect(offerWords([], ['Crown'], 40, 'mouse')).toBe('We leave now with our mouse, or we go deeper for the crown, worth 200 more coins. 40 s in hand.');
+    expect(offerWords(['Silver ewer'], [], 40, 'bat')).toBe('We leave now with our bat, and the silver jug, worth 10 coins, or we go deeper. 40 s in hand.');
+    expect([offerHeld([], 'dachshund'), offerHeld(['Silver ewer'], 'dachshund')]).toEqual(['Our dog', 'Our dog, and the silver jug, worth 10 coins']);
+    expect(endingHeadline([], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, with our mouse.');
+    expect(endingWords(['Silver ewer'], ['Crown'], false, 1, 2, 'mouse')).toBe('Out after round 1 of 2, away with our mouse, and the silver jug, worth 10 coins. Left further in: the crown.');
   });
   it('say what each did, and who is still in the dungeon', () => {
-    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Fox let Mouse out of the dungeon.', 'Mouse came out of the dungeon, and took the crown.']);
-    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Fox went on ahead.', 'Mouse is still in the dungeon.']);
+    expect(crewDeeds(plan, 3, ['Crown'])).toEqual(['Old fox let our mouse out of the dungeon.', 'Our mouse came out of the dungeon, and took the crown.']);
+    expect(crewDeeds(plan, 2, [], 1)).toEqual(['Old fox went on ahead.', 'Our mouse is still in the dungeon.']);
   });
   it('count them as one of the crew from the beat that lets them out', () => {
     expect([0, 1, 2, 3].map((done) => crewAfter(plan, done).length)).toEqual([1, 1, 2, 2]);

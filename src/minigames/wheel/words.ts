@@ -2,8 +2,8 @@
 import { NEARLY, type Landing, type WheelWalk } from './wheel';
 
 export const TASK = 'The bridge is up. Walk it down, and set it down softly.';
-export const INTRO = 'And Dog gets the gate. It’s a big gate.';
-export const FOR_US = 'Dog lets the bridge down, for our way out.';
+export const INTRO = 'And the dog gets the gate. It’s a big gate.';
+export const FOR_US = 'The dog lets the bridge down, for our way out.';
 
 /** From this pace on she is told to ease off. */
 const FAST = 1.45;

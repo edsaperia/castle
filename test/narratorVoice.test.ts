@@ -369,13 +369,13 @@ describe('the narrator', () => {
 
 describe('a line that quotes one of the crew', () => {
   it('is theirs to say, with what is between the marks', () => {
-    expect(quoted('“You came! I knew you would,” says Mouse.')).toEqual({ who: 'mouse', line: 'You came! I knew you would.' });
+    expect(quoted('“You came! I knew you would,” says the mouse.')).toEqual({ who: 'mouse', line: 'You came! I knew you would.' });
     expect(quoted('“Psst. Over here,” I whisper.')).toEqual({ who: 'fox', line: 'Psst. Over here.' });
-    expect(quoted('Mouse leaves by the road, as luggage.')).toBeUndefined();
+    expect(quoted('The mouse leaves by the road, as luggage.')).toBeUndefined();
     expect(quoted(ownLine('mouse', 'caught')!)).toEqual({ who: 'mouse', line: 'Mind the bottles! Mind the bottles!' });
   });
   it('is said from the one recording of it, and by nobody else', () => {
-    const line = '“Psst! In here!” whispers Mouse.';
+    const line = '“Psst! In here!” whispers the mouse.';
     expect(recordingsFor(line, packOf(ownKey(quoted(line)!)))?.map(({ key }) => key)).toEqual(['mouse: Psst! In here!']);
     expect(recordingsFor(line, packOf('psst.', 'in here.', 'whispers mouse.'))).toBeUndefined();
   });

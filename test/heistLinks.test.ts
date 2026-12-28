@@ -1,6 +1,7 @@
 // The plan's parts linked (src/heist/links.ts): a door one of the crew opens so that another can come through it. In real
 // castles, the door is on both their ways, barred on the opener's side, gone through by nobody before the opener; and,
 // walked as the player walks, it lets the opener up to it while it is shut and stops the other until it is open.
+import { anyTurn } from './helpers/anyTurn';
 import { metIn } from '../src/heist/linksInPlay';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
@@ -160,7 +161,7 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
     expect(linked.beats[door.for].slower[fact]).toBe(LINK_DOOR.slower);
     const [link] = linked.beats[door.by].links!.filter(({ kind }) => kind === 'door');
     expect(link).toMatchObject({ kind: 'door', for: linked.beats[door.for].who, beat: door.for });
-    expect(link.words).toBe(doorWords(linked.beats[door.by].who, linked.beats[door.for].who));
+    expect(link.words).toEqual(anyTurn((turn) => doorWords(linked.beats[door!.by].who, linked.beats[door!.for].who, turn)));
     expect(checkPlan(linked, dressed, graph, level).map(String)).toEqual([]);
     // Until its beat is done, the link is not on the plan handed on.
     expect(madeLinks(linked, door.by).beats[door.by].links).toBeUndefined();
@@ -250,9 +251,9 @@ describe.each(EACH)('a key in a castle %s', (name) => {
     expect(need.slower[fact]).toBe(LINK_KEY.slower);
     const { hands } = key;
     const said = linked.beats.flatMap(({ links = [] }) => links).filter(({ kind }) => kind === 'key');
-    expect(said[0]).toMatchObject({ words: keyWords(hands[0].who, need.who), for: need.who, beat: locked.for });
+    expect(said[0]).toMatchObject({ words: anyTurn((turn) => keyWords(hands[0].who, need.who, turn)), for: need.who, beat: locked.for });
     const bringer = linked.beats[locked.for - 1];
-    if (bringer.kind === 'pass') expect(said.at(-1)).toMatchObject({ words: passWords(bringer.who, need.who), for: need.who, beat: locked.for });
+    if (bringer.kind === 'pass') expect(said.at(-1)).toMatchObject({ words: anyTurn((turn) => passWords(bringer.who, need.who, turn)), for: need.who, beat: locked.for });
     // No scene of it is a longer walk than an ordinary scene: 135 grid units, 270 m.
     for (const { beat } of hands) if (['key', 'pass'].includes(linked.beats[beat].kind)) expect(linked.beats[beat].route.length).toBeLessThanOrEqual(135);
     // Each beat it comes to somebody in is done only once it has.
@@ -289,7 +290,7 @@ describe.each(EACH)('the lamps out in a castle %s', (name) => {
     expect(scened.beats[by].leaves).toContain(fact);
     expect(scened.beats[need].needs).toContain(fact);
     expect(scened.beats[need].slower[fact]).toBe(LINK_DARK.slower);
-    expect(scened.beats[by].links!.at(-1)).toMatchObject({ kind: 'dark', for: scened.beats[need].who, beat: need, words: darkWords(scened.beats[by].who, scened.beats[need].who) });
+    expect(scened.beats[by].links!.at(-1)).toMatchObject({ kind: 'dark', for: scened.beats[need].who, beat: need, words: anyTurn((turn) => darkWords(scened.beats[by].who, scened.beats[need].who, turn)) });
     expect(checkPlan(scened, dressed, graph, level).map(String)).toEqual([]);
   });
 });
@@ -323,33 +324,36 @@ describe('the words of a link', () => {
   });
 
   it('are short, for they are said aloud, and Fox, who tells it, is "I"', () => {
-    expect(doorWords('dachshund', 'mouse')).toBe('Dog unbars a door, so that Mouse can come through.');
-    expect(doorWords('fox', 'dachshund')).toBe('I unbar a door, so that Dog can come through.');
-    expect(doorWords('bat', 'fox')).toBe('Bat unbars a door, so that I can come through.');
+    expect(doorWords('dachshund', 'mouse')).toBe('The dog unbars a door, so that our mouse can come through.');
+    expect(doorWords('dachshund', 'mouse', 1)).toBe('Our dog unbars a door, so that the mouse can come through.');
+    expect(doorWords('fox', 'dachshund')).toBe('I unbar a door, so that the dog can come through.');
+    expect(doorWords('bat', 'fox')).toBe('The bat unbars a door, so that I can come through.');
   });
 
   it('say who takes a key, who brings it, and who shoots out the lamps, as short', () => {
-    expect(keyWords('mouse', 'dachshund')).toBe('Mouse takes a key, so that Dog can open a door.');
-    expect(keyWords('fox', 'bat')).toBe('I take a key, so that Bat can open a door.');
-    expect(passWords('bat', 'dachshund')).toBe('Bat brings Dog the key.');
-    expect(passWords('bat', 'fox')).toBe('Bat brings me the key.');
-    expect(passWords('fox', 'mouse')).toBe('I bring Mouse the key.');
-    expect(darkWords('fox', 'bat')).toBe('I shoot out the lamps, so that Bat can cross unseen.');
-    expect(darkWords('mouse', 'fox')).toBe('Mouse shoots out the lamps, so that I can cross unseen.');
-    expect(windowWords('dachshund', 'bat')).toBe('Dog opens a window, so that Bat can come in.');
-    expect(windowWords('fox', 'bat')).toBe('I open a window, so that Bat can come in.');
+    expect(keyWords('mouse', 'dachshund')).toBe('The mouse takes a key, so that our dog can open a door.');
+    expect(keyWords('fox', 'bat')).toBe('I take a key, so that the bat can open a door.');
+    expect(passWords('bat', 'dachshund')).toBe('The bat brings our dog the key.');
+    expect(passWords('bat', 'fox')).toBe('The bat brings me the key.');
+    expect(passWords('fox', 'mouse')).toBe('I bring the mouse the key.');
+    expect(darkWords('fox', 'bat')).toBe('I shoot out the lamps, so that the bat can cross unseen.');
+    expect(darkWords('mouse', 'fox')).toBe('The mouse shoots out the lamps, so that I can cross unseen.');
+    expect(windowWords('dachshund', 'bat')).toBe('The dog opens a window, so that our bat can come in.');
+    expect(windowWords('fox', 'bat')).toBe('I open a window, so that the bat can come in.');
   });
 
   it('are all listed for whoever records them: each of the crew for each other, and the lines near a door or a key', () => {
     const lines = everyLinkLine();
     // Five kinds of link sentence, each of the four for each other three; then the lines told near them; and Dog's, who
     // shifts the sacks for Mouse or Bat, breaks through a wall or a door for each of the other three, and has been here.
-    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1 + 2 + 2 * 3 + 1);
-    expect(lines.at(-1)).toBe('Dog has been here.');
-    expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
-    expect(lines).toContain('Bat brings me the key.');
-    expect(lines).toContain('Dog opens a window, so that Bat can come in.');
-    expect(lines.slice(60, 69)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
+    // Every sentence in each of the three ways that it can speak of the crew.
+    expect(new Set(lines).size).toBe(lines.length);
+    expect(lines).toHaveLength(3 * (5 * 4 * 3 + 2 + 2 * 3) + 2 + 1 + 4 + 1 + 1 + 1);
+    expect(lines.at(-1)).toBe('The dog has been here.');
+    expect(lines).toContain('Our mouse friend unbars a door, so that the bat can come through.');
+    expect(lines).toContain('Our bat brings me the key.');
+    expect(lines).toContain('Our dog opens a window, so that the bat can come in.');
+    expect(lines.slice(lines.indexOf('We unbar the door.')).slice(0, 9)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to our mouse.', 'So the key goes to our bat.', 'So the key goes to our dog.', 'We unlock the door.', 'We open the window.']);
   });
 });
 

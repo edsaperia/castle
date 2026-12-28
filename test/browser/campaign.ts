@@ -153,7 +153,7 @@ try {
 
   await page.tap('.tavern-outcome button:has-text("On to Belfry Crag")');
   await page.waitForSelector('#map svg', limit);
-  assert.equal(await page.textContent('#told'), 'Mouse joins the crew. The road goes on to Belfry Crag.');
+  assert.equal(await page.textContent('#told'), 'Our mouse joins the crew. The road goes on to Belfry Crag.');
   assert.deepEqual(await castles(), ['mousehold', 'belfry-crag']);
   const foxAt = () => page.evaluate(() => { const { left, top } = document.querySelector('[data-stand=fox]')!.getBoundingClientRect(); return [left, top]; }) as Promise<[number, number]>;
   const before = await foxAt();

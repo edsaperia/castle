@@ -2,7 +2,7 @@
 // so that a line is said once though its words follow the player ("ahead on the left", then "just here").
 import type { ToSay } from '../narrator/turns';
 import type { CrewName } from './ask';
-import { NAMES } from './crewNames';
+import { the } from './crewNames';
 import type { Guiding } from './guide';
 
 /** The step a guide's line is about: the room, how often it has been come into, and on a stair the floor passed. */
@@ -67,11 +67,11 @@ export const guided = (guiding: Guiding, words: string, height: number): ToSay =
 /** What Fox says at the countdown's warnings (countdown.ts). */
 export const WARNINGS = { 30: 'Thirty seconds.', 10: 'Ten seconds. We’re quick about it.' } as const;
 
-/** What Fox says as a minigame begins, its own first words if it has some; then he leaves the hands their quiet. The opening's climb was told of in the air: "First, I scale the wall." */
+/** What Fox says as a minigame begins, its own first words if it has some; then he leaves the hands their quiet. The opening's climb was told of in the air: "First, I’ll scale the wall." */
 export const beginning = (intro: string | undefined): string => intro ?? 'And past them, without a sound.';
 
 /** Over a cut to another of the crew. */
-export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${NAMES[who]}…`, step: `cut to ${who}` });
+export const meanwhile = (who: CrewName): ToSay => ({ words: `Meanwhile, ${the(who)}…`, step: `cut to ${who}` });
 
 /** Once the offer has been made on the plan: each way. */
 export const offered = (ways: readonly string[], still: number): ToSay => ({ words: ways.join(' '), step: 'offer', still });

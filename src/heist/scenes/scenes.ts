@@ -22,7 +22,7 @@ import { GREETS, type Freed } from '../friend';
 import type { GuardBody } from '../../guards/guards';
 import { byTheCollar, type Collar } from './collar';
 import type { Escape, Escapes } from './escapes';
-import { NAMES } from '../crewNames';
+import { labelOf } from '../crewNames';
 import type { Answer } from '../offering';
 import type { Asks } from './offerButtons';
 import { createPlanView, type Inked } from './planView';
@@ -617,8 +617,8 @@ export function createScenes(page: ScenesPage, canvas: HTMLCanvasElement, body: 
         else if (now.part === 'stake') cut = { kind: 'straight', name: '', side: change.side };
         // Up the bell tower, and from there straight to whoever is on the way to it.
         else if (now.part === 'bells') cut = { kind: change.kind, name: '', side: change.side };
-        else if (now.part === 'opening' && part === 'bells') cut = { kind: 'straight', name: change.to ? NAMES[change.to] : '', side: change.side };
-        else if (now.part === 'opening') cut = { kind: change.kind, name: change.isOffer || !change.to ? '' : NAMES[change.to], side: change.side };
+        else if (now.part === 'opening' && part === 'bells') cut = { kind: 'straight', name: change.to ? labelOf(change.to) : '', side: change.side };
+        else if (now.part === 'opening') cut = { kind: change.kind, name: change.isOffer || !change.to ? '' : labelOf(change.to), side: change.side };
         else {
           index = now.index;
           reach(now.part);

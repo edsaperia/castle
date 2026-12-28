@@ -1,7 +1,7 @@
 // What the player sees of the heist: one line at a time in the top left, the countdown at the top in the middle, and at the end
 // each beat's time against its target. Words only: no arrows, no markers, no map.
 import { WHY_NOT } from './scenes/wentWrong';
-import { NAMES } from './crewNames';
+import { labelOf, our } from './crewNames';
 import type { Clock } from './clock';
 import { breakGoal } from './dogBreaks';
 import { clockFace, COUNTDOWN } from './countdown';
@@ -119,13 +119,13 @@ export function createHeistHud(page: HTMLElement, names: () => ReadonlyMap<strin
         const place = names()?.get(plan.beats[endsWith(plan, clock.beat)].where.room);
         const climb = told?.floors ? `, ${['', 'one', 'two', 'three', 'four', 'five', 'six'][Math.abs(told.floors)] ?? Math.abs(told.floors)} floor${Math.abs(told.floors) === 1 ? '' : 's'} ${told.floors > 0 ? 'up' : 'down'}` : '';
         const beat = plan.beats[clock.beat];
-        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : place ? `To ${called(place)}${climb}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : NAMES[beat.friend.who]} out` : ''}` : '';
+        const goal = beat.kind === 'out' ? beat.words.slice(0, -1) : beat.kind === 'break' && beat.links?.[0] ? breakGoal(beat.links[0].for) : place ? `To ${called(place)}${climb}${beat.friend ? `, to let ${beat.friend.who === 'fox' ? 'me' : our(beat.friend.who)} out` : ''}` : '';
         // Above the line: a beat's place just reached, or the step just done, ticked, for a moment.
         const above = told?.arrived ? line(`✓ ${told.arrived}`, 'heist-arrived') : told?.ticked ? line(`✓ ${told.ticked}`, 'heist-done') : undefined;
         return fill(`${clock.beat}${goal} ${told?.arrived ?? ''} ${told?.ticked ?? ''} ${told?.mood} ${words}`, () => [
           ...(above ? [above] : []),
           line(words, `heist-line is-${told?.mood ?? 'go'}`),
-          line([...(plan.crew.length > 1 ? [NAMES[beat.who]] : []), ...(goal ? [goal] : [])].join(' · '), 'heist-clock'),
+          line([...(plan.crew.length > 1 ? [labelOf(beat.who)] : []), ...(goal ? [goal] : [])].join(' · '), 'heist-clock'),
         ]);
       }
       const results = () => {

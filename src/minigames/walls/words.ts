@@ -3,11 +3,11 @@ import type { MinigameResult } from '../frame';
 import type { Fork } from './inside';
 import type { WallsRun } from './walls';
 
-export const INTRO = 'In at the hole goes Mouse. She remembers the way.';
+export const INTRO = 'In at the hole goes our mouse. She remembers the way.';
 export const TASK = 'Through the walls to the other hole.';
 const SAID_FOR = 2.6;
 
-const toldAt = ({ turn, thing }: Fork): string => (thing === 'nose' ? 'where Dog’s nose is' : thing ? `${turn} at the ${thing}` : turn);
+const toldAt = ({ turn, thing }: Fork): string => (thing === 'nose' ? 'where the dog’s nose is' : thing ? `${turn} at the ${thing}` : turn);
 
 /** The way, as one tells it, by what lies at each fork: "Left at the spoon, straight on at the web, then right at the key." */
 export function wayIn(forks: readonly Fork[], isBehind = false): string {

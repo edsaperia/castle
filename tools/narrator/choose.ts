@@ -32,6 +32,29 @@ const ATOMS = [
   }),
 ];
 
+/** Whoever does something, before what they do: "then our mouse" and "will pick the lock". */
+const LED = /^((?:(?:then|here|and|so) )?(?:the|our) (?:mouse|bat|dog)(?: friend)?) (?!’|')(.+)$/;
+
+/**
+ * What is said of the crew in each of the ways they are spoken of (src/heist/crewNames.ts) is recorded in two, who and what,
+ * for whole it would be three recordings for each thing that any of them does. What is said in one way only stays whole.
+ */
+function inTwo(seen: Map<string, { phrase: Phrase; castles: number }>): void {
+  const led = [...seen].flatMap(([key, { phrase }]) => { const [, who, what] = phrase.words.match(LED) ?? []; return what ? [{ key, who, what, phrase }] : []; });
+  const ways = new Map<string, Set<string>>();
+  for (const { who, what } of led) ways.set(what, (ways.get(what) ?? new Set()).add(who.replace(/^(?:then|here|and|so) /, '')));
+  for (const { key, who, what, phrase } of led) {
+    if (ways.get(what)!.size < 3) continue;
+    const { castles } = seen.get(key)!;
+    seen.delete(key);
+    const [does, leads] = [{ ...phrase, words: what }, { words: who, fall: 'goes on', breath: 0 } as const];
+    seen.set(keyOf(does), { phrase: does, castles: Math.max(castles, seen.get(keyOf(does))?.castles ?? 0) });
+    seen.set(keyOf(leads), { phrase: leads, castles: ALL });
+  }
+}
+/** Kept, however few castles it was heard in. */
+const ALL = Infinity;
+
 /** `castles` has each castle's own lines; `always`, lines that are said whatever the castle; `seldom`, lines that have only to be possible. */
 export function choosePhrases(castles: readonly (readonly string[])[], always: readonly string[] = [], seldom: readonly string[] = []): string[] {
   const seen = new Map<string, { phrase: Phrase; castles: number }>();
@@ -43,6 +66,7 @@ export function choosePhrases(castles: readonly (readonly string[])[], always: r
   add(always, castles.length);
   add(ATOMS, 0);
   add(seldom, 0);
+  inTwo(seen);
   const kept = new Set(seen.keys());
   const atoms = new Set(ATOMS);
   // The longest first: what is left to make it of is shorter.

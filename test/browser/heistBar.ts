@@ -74,7 +74,7 @@ await placeAt({ x: x + door.out[0] * 0.36, y: z, z: -(y + door.out[1] * 0.36) },
 await page.waitForFunction(() => (window as any).castleChecks.minigames.playing?.button === 'Lift', null, limit);
 await page.waitForTimeout(1500);
 assert.equal(await heist<number>(`heist.doors.find(({ door }) => door.by === ${door.by}).share`), 0, 'it does not open by itself');
-const forWho = await heist<string>(`({ fox: 'Fox', mouse: 'Mouse', bat: 'Bat', dachshund: 'Dog' })[heist.plan.beats[${door.for}].who]`);
+const forWho = await heist<string>(`({ fox: 'old fox', mouse: 'our mouse', bat: 'our bat', dachshund: 'our dog' })[heist.plan.beats[${door.for}].who]`);
 assert.equal(await page.evaluate(() => (window as any).castleChecks.minigames.playing.says.task), `Hold to lift the bar for ${forWho}.`);
 await picture('heist-bar-hold');
 step(`up to it, the bar is taken hold of, and it stays shut until the button is held: "Hold to lift the bar for ${forWho}."`);

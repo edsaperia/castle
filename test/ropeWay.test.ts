@@ -236,7 +236,7 @@ describe('castle 22, with a high bridge let down', () => {
       if (playing.stage === 'strings') atLever ??= playing.says.now;
       if (playing.kit.doing === 'throws across') thrown ??= playing.says.task;
     } }));
-    expect(atLever).toBe('Bat’s too light for the lever. So he brought a rope.');
+    expect(atLever).toBe('Our bat’s too light for the lever. So he brought a rope.');
     expect(thrown).toBe('Over it goes.');
     const { laid } = plan.beats[plan.rope!.for].game!;
     expect(taskFor((laid as Course).stretches[0])).toBe('By the rope, to the far lever. This one’s jammed.');

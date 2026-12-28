@@ -11,8 +11,8 @@ export const TASKS: Readonly<Record<Shut, string>> = {
   door: 'A door jammed in its frame. Shoulder it open.',
 };
 const INTROS: Readonly<Record<Shut, readonly [plain: string, hidden: string]>> = {
-  stones: ['Somebody walled this up in a hurry. Dog?', 'Somebody walled this up in a hurry. Knock first, Dog.'],
-  door: ['This one sticks. It won’t for long. Dog?', 'This one sticks. Knock first, Dog.'],
+  stones: ['Somebody walled this up in a hurry. Our dog doesn’t mind walls.', 'Somebody walled this up in a hurry. The dog will knock first.'],
+  door: ['This one sticks. It won’t for long. The dog will see to that.', 'This one sticks. The dog will knock first.'],
 };
 /** Said as it begins, which also says to knock where that is needed: a quick thumb is before the next line. */
 export const introOf = ({ need }: RamRun, shut: Shut): string => INTROS[shut][need === undefined ? 1 : 0];

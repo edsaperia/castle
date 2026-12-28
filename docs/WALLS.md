@@ -28,7 +28,7 @@ Fox tells Mouse the way by what lies there: *Sharp left at the web, left at the 
 - **Push** to go on. She goes round a bend by herself, at half her pace, and the view turns no faster than 2.4 radians a second.
 - **Where there are more, she stops,** and an arrow stands in each. Push the way that it points. A stick held on from the way there means straight on after 1.3 s, and the arrow ahead swells and turns gold meanwhile; where none of the ways is straight on she is told: *Let go, then point the way.*
 - **A wrong way ends in rubble,** one or two walls on, and never in sight from the corner. Pull back to turn round; the way is then told anew, for she faces another way.
-- **"Ask Fox again"** (R) tells what is left of it, from where she is and as she faces, or that the way is behind her. It counts as a slip.
+- **"Ask again"** (R) tells what is left of it, from where she is and as she faces, or that the way is behind her. It counts as a slip.
 - After 1.2 times the par, one who stands for 5 s is shown the way.
 
 | Round | Choices, at most | A wrong way is blocked after | The way stays written up |
