@@ -5,9 +5,10 @@ import { castleNamed } from '../src/campaign/castles';
 import { walksOf } from '../src/castle/askedRooms';
 import { buildStone, firesOf, planFor, type Stone } from '../src/castle/createCastle';
 import type { Lamp } from '../src/castle/lamps';
-import { burnsLowIn, SHUT_UP } from '../src/castle/shutUp';
-import { createSnuffed } from '../src/castle/snuffed';
+import { burnsLowIn, SHUT_UP, watchIn } from '../src/castle/shutUp';
+import { createSnuffed, EMBERS } from '../src/castle/snuffed';
 import { settle } from '../src/castle/wish';
+import type { FloorPlan } from '../src/floorplan/floorPlan';
 import { howLitIn } from '../src/guards/howLit';
 
 const { recipe: asked } = castleNamed('bearbridge')!;
@@ -40,9 +41,13 @@ describe('a house shut up for the winter', () => {
     }
     expect(looked).toBeGreaterThan(20);
   });
-  it('has its fires low, no candle on a table, and the lanterns outside as ever', () => {
+  it('has its fires down to embers, but the night watch’s if one has a hearth, no candle on a table, and the lanterns outside as ever', () => {
     const { furnishings, lamps } = shut.dressed;
-    for (const { room, light: [x, y] } of firesOf(shut.dressed)) expect(burnsLowIn(shut.dressed)(room, x, y)).toBe(SHUT_UP.share.Fireplace);
+    for (const { room, light: [x, y] } of firesOf(shut.dressed)) expect(burnsLowIn(shut.dressed)(room, x, y)).toBe(room === watchIn(shut.dressed.plan, lamps)?.room ? SHUT_UP.watch : EMBERS);
+    // One that burns down has no flame, and does not crackle.
+    const guards = { rooms: [{ id: 'a' }, { id: 'b', purpose: 'guard room' }] } as unknown as FloorPlan;
+    expect(watchIn(guards, ['a', 'b'].map((room) => ({ kind: 'Fireplace', room }) as Lamp))?.room).toBe('b');
+    expect(SHUT_UP.watch).toBeGreaterThan(EMBERS);
     for (const { room, light: [x, y] } of furnishings.candles) expect(burnsLowIn(shut.dressed)(room, x, y)).toBe(0);
     for (const one of lamps.filter(({ room }) => room === null)) expect(share(shut, one)).toBe(1);
     expect(shut.dressed.candlelit).toEqual([]);
