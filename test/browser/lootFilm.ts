@@ -72,7 +72,8 @@ try {
   const film = told.filter(({ isFilm }) => isFilm);
   assert.ok(told[0].words.includes(name) && !told[0].isFilm, told[0].words);
   assert.match(film[0].words, /^First up, /);
-  assert.equal(film.at(-1)!.words, 'And the crown, at the very top.');
+  // Foxhall's is the crown, and every other castle has a great prize of its own.
+  assert.match(film.at(-1)!.words, /^And the (crown|big one, .+), at the very top\.$/);
   assert.deepEqual(told.slice(0, film.length + 2).map(({ isFilm }) => isFilm), [false, ...film.map(() => true), false]);
   const lasted = told[film.length + 1].at - film[0].at;
   assert.ok(lasted > 6 && lasted < 18, `${lasted} s of film`);
@@ -92,7 +93,7 @@ try {
   await other.waitForTimeout(400);
   await other.touchscreen.tap(400, 120);
   await other.waitForFunction((words: string) => document.querySelector('.tavern-line')?.textContent !== words, first, { timeout: 1500 });
-  assert.match((await lines(other)).at(-1)!.words, /^Second, |^And the crown/);
+  assert.match((await lines(other)).at(-1)!.words, /^Second, |^And the /);
   await other.tap('.tavern-skip');
   await other.waitForFunction(() => (window as any).castleChecks.opening.stage !== 'briefing', null, { timeout: 5000 });
   assert.equal(await other.locator('#tavern.is-filming').count(), 0);
