@@ -42,6 +42,9 @@ export const SELDOM: readonly string[] = [
   ...EVERY_WORD.rooms.filter(({ name }) => !/^(stables|open|crown)/.test(name)).map(({ name }) => `And, ${/bedchamber/.test(name) ? 'hidden in' : 'in'} a ${name}.`),
 ];
 
+/** What is said as a scene is over: never in a heist's first minutes, so it can come with the last file. */
+export const ENDINGS: readonly string[] = [...everyEnding(), ...everyLastWord()];
+
 export const ALWAYS: readonly string[] = [
   // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
   ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, for, and, then, here, last of all.',
@@ -64,8 +67,6 @@ export const ALWAYS: readonly string[] = [
   ...CREW_NAMES.flatMap((who) => [`These are in ${our(who)}’s way. And then the dog is in theirs.`, `Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',
   // As a minigame begins.
   beginning(undefined), IN_THE_DARK, ...everyTask(), ...everyIntro(),
-  // And as one is over.
-  ...everyEnding(), ...everyLastWord(),
   ...Object.values(WARNINGS),
   // Of a castle's machines, at the table.
   CLOCK_LINE,
