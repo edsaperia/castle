@@ -138,7 +138,7 @@ try {
   await page.waitForTimeout(1200);
   assert.ok((await now()).isOffered, 'pressed beside the two, the offer still stands');
   const answers = await page.locator('.offer-answer').evaluateAll((all: HTMLElement[]) => all.map((one) => { const { width, height, right, bottom } = one.getBoundingClientRect(); return { words: one.innerText, isLarge: width >= 44 && height >= 44, isIn: right <= innerWidth && bottom <= innerHeight }; }));
-  assert.match(answers[0].words, /^Leave\nMouse/);
+  assert.match(answers[0].words, /^Leave\nOur mouse/);
   assert.match(answers[1].words, /^Go deeper\n.+\nOut of time, and the castle is not won$/);
   assert.ok(answers.every(({ isLarge, isIn }: { isLarge: boolean; isIn: boolean }) => isLarge && isIn), JSON.stringify(answers));
   await page.tap('.offer-answer[data-answer=out]');

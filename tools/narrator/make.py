@@ -45,12 +45,26 @@ def trimmed(sound):
     return np.tanh(own * 1.1) / 1.1
 
 torch.set_num_threads(int(os.environ.get('THREADS', os.cpu_count())))
-# In 16 bits, eight at a time, on a processor made for them; on any other they are slow, and 32 bits fill 16 GB with four.
+# 16 bits are quick on a processor made for them, and slow on any other. A step takes nearly as long for one phrase as for sixteen.
 IS_QUICK = re.search('amx_bf16|avx512_bf16', open('/proc/cpuinfo').read())
-DTYPE, BATCH = (torch.bfloat16, 8) if IS_QUICK else (torch.float32, 4)
+DTYPE, BATCH = torch.bfloat16 if IS_QUICK else torch.float32, 16
 speaker = Qwen3TTSModel.from_pretrained(f'{MODELS}/Base', device_map='cpu', dtype=DTYPE)
 listener, ear = WhisperProcessor.from_pretrained(f'{MODELS}/whisper'), WhisperForConditionalGeneration.from_pretrained(f'{MODELS}/whisper', dtype=DTYPE)
 voices = {who: speaker.create_voice_clone_prompt(ref_audio=sf.read(f'{HERE}/voices/{who}.flac'), ref_text=own['says']) for who, own in VOICES.items()}
+# The sample of the voice is turned to sound again before every phrase, and then cut off; of its steps the phrase needs only
+# the last few, as the decoder itself has it for a long sound in pieces. One after another, for memory.
+CONTEXT = 25
+sample_steps = {who: len(own[0].ref_code) for who, own in voices.items()}
+decode_all = speaker.model.speech_tokenizer.decode
+def decode_each(sample):
+    def decode(encoded):
+        sounds, spare = [], max(0, sample - CONTEXT)
+        for own in encoded:
+            codes = own['audio_codes']
+            [sound], rate = decode_all([{'audio_codes': codes[spare:]}])
+            sounds.append(np.concatenate([np.zeros(round(len(sound) * spare / (len(codes) - spare)), dtype=sound.dtype), sound]))
+        return sounds, rate
+    return decode
 def who_of(phrase): return phrase.partition(': ')[0] if ': ' in phrase else 'fox'
 def line_of(phrase): return phrase.partition(': ')[2] or phrase
 
@@ -66,12 +80,18 @@ os.makedirs(FOLDER, exist_ok=True)
 wanted = ONLY or json.load(open(f'{HERE}/own.json')) + json.load(open(f'{HERE}/phrases.json'))
 share, shares = map(int, os.environ.get('SHARE', '1/1').split('/'))  # Several can work at once, each on its own share.
 left = [(phrase, 0) for phrase in wanted[share - 1::shares] if not os.path.exists(f'{FOLDER}/{name(phrase)}')]
+# What every heist needs first, and then the rest; and those of like length together, for a batch takes as long as its longest.
+SELDOM = set(json.load(open(f'{HERE}/seldom.json')))
+left.sort(key=lambda one: (who_of(one[0]), one[0] in SELDOM, len(one[0])))
 began = time.time()
 while left:
     batch = [one for one in left if who_of(one[0]) == who_of(left[0][0])][:BATCH]
     left = [one for one in left if one not in batch]
     torch.manual_seed(1000 * batch[0][1] + 7)
-    sounds, _ = speaker.generate_voice_clone(text=[line_of(phrase)[0].upper() + line_of(phrase)[1:] for phrase, _ in batch], language=['English'] * len(batch), voice_clone_prompt=voices[who_of(batch[0][0])], max_new_tokens=90)
+    # Twelve and a half steps a second; what takes longer than the slowest that is kept has gone astray, and holds up the rest.
+    longest = min(90, 14 + int(max(len(line_of(phrase)) for phrase, _ in batch) / 5 * 12.5))
+    speaker.model.speech_tokenizer.decode = decode_each(sample_steps[who_of(batch[0][0])])
+    sounds, _ = speaker.generate_voice_clone(text=[line_of(phrase)[0].upper() + line_of(phrase)[1:] for phrase, _ in batch], language=['English'] * len(batch), voice_clone_prompt=voices[who_of(batch[0][0])], max_new_tokens=longest)
     owns = [trimmed(np.asarray(sound)) for sound in sounds]
     owns = [trimmed(whispered(own, RATE)) if phrase in WHISPERED else own for (phrase, _), own in zip(batch, owns)]
     # All together first, and one by one only if that is not right.

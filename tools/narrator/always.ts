@@ -7,7 +7,8 @@ import { overTheWall } from '../../src/tavern/opening';
 import { EVERY_WORD } from '../../src/heist/places';
 import { everyGoal } from '../../src/heist/scenes/goals';
 import { everyLootLine } from '../../src/heist/scenes/lootWords';
-import { everyLastLine } from '../../src/heist/scenes/words';
+import type { ThingKind } from '../../src/play/carry';
+import { everyLastLine, oursWords } from '../../src/heist/scenes/words';
 import { CASTLES } from '../../src/campaign/castles';
 import { beginning, WARNINGS } from '../../src/heist/spoken';
 import { CLOCK_LINE, everyWayIn, HER_OWN_DOOR } from '../../src/tavern/briefing';
@@ -28,6 +29,8 @@ const VERBS = [...new Set(everyGoal(['*'], ['*']).filter((line) => line.includes
 
 /** Every line of the plan between scenes: made of a joining word, who does what, and the thing or the place. */
 export const SELDOM: readonly string[] = [
+  // The way out, and which side of them it is: put together from the two.
+  ...everyOutAct().map((act) => `The gate hall: ${act}.`),
   ...everyGoal(THINGS, EVERY_WORD.rooms.flatMap(({ name }) => [`the ${name}`, `a ${name}`]).filter((name) => !/^a (stables|open|crown)/.test(name))),
   // What there is to take, counted off (`lootWords.ts`): in the only room of its kind, and in one of several.
   ...everyLootLine(EVERY_WORD.rooms.map(({ name }) => `the ${name}`)),
@@ -35,21 +38,22 @@ export const SELDOM: readonly string[] = [
 ];
 
 export const ALWAYS: readonly string[] = [
-  ...VERBS, 'Then, here, last of all.',
+  // And of the great prizes, which the verbs above are not said of: put together from these, as each thing is.
+  ...VERBS, ...['take', 'swipe', 'lift'].flatMap((verb) => [`Will ${verb},`, `I’ll ${verb},`]), 'We take, and, then, here, last of all.',
   // The links between their scenes (#194).
   ...everyLinkLine(), ...everyLiftLine(), FOR_US, HER_OWN_DOOR,
   ...everyWayIn(), ...everyLastLine(),
   ...['down in its valley', 'up on its crag', 'on the edge of the sea', 'with a river running through it', 'astride its gorge'].map((stands) => `Tonight, this castle, ${stands}: six floors.`),
   ...['a square wall round it', 'an eight-sided wall round it', 'a crooked wall round it', 'one wall inside another'].map((wall) => `Six floors, and ${wall}.`),
-  ...THINGS.flatMap((thing) => [`The ${thing}.`, `The ${thing} is ours.`]),
+  ...THINGS.map((thing) => `The ${thing}.`), ...(Object.keys(LOOT) as ThingKind[]).map(oursWords),
   ...CREW_NAMES.map((who) => `Meanwhile, ${the(who)}.`), 'And, then, the door.',
   'Over the wall. The clock starts at the top.',
-  ...THINGS.map((thing) => `And the ${thing}.`), 'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.', 'Blown!',
+  'We leave now, or we go deeper.', 'We leave now, or we go deeper, and so on.', 'Blown!',
   ...EVERY_WORD.rooms.map(({ name }) => `Or deeper, to the ${name},`), 'Deeper, to the chapel.',
   // Home, and the campaign's castles.
   ...[2, 3].flatMap((rounds) => Array.from({ length: rounds - 1 }, (_, i) => `Out after round ${i + 1} of ${rounds}.`)), ...[1, 2, 3].map((round) => `Blown in round ${round}, but not empty-handed.`), 'And away with nothing. With nothing.',
   ...CASTLES.map(({ name }) => `${name} is won.`), 'Is not won.', ...CASTLES.flatMap(({ jobs }) => jobs),
- ...everyOutAct().map((act) => `The gate hall: ${act}.`), 'Then: out by the gate; or deeper.', 'Out over the wall: the way we came.', 'Out the way we came.', 'Deeper.',
+  'Then: out by the gate; or deeper.', 'Out over the wall: the way we came.', 'Out the way we came.', 'Deeper.',
   // Springing a friend (`beats/`), and home with them.
   ...['my', ...CREW_NAMES.filter((who) => who !== 'fox').map((who) => `${the(who)}’s`)].flatMap((their) => [`The keys first, and then ${their} door.`, `We have the keys. Now ${their} door.`, `Our mouse picks the lock on ${their} door, on the left.`, `The bat flies for the keys, and then ${their} door.`]),
   ...CREW_NAMES.flatMap((who) => [`These are in ${our(who)}’s way. And then the dog is in theirs.`, `Out after round 1 of 3, with ${our(who)}.`, overTheWall(who), `For ${who === 'fox' ? 'me' : our(who)}, then ${who === 'fox' ? 'me' : our(who)}.`]), ...everyForm(LEAVES_A_ROPE), ROPE_WORDS, 'The one with the barred cells.',

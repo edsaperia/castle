@@ -20,8 +20,10 @@ const ATOMS = [
   ...NUMBERS.slice(1).map((n, i) => `about ${n} minute${i ? 's' : ''} for all of it.`),
   ...Array.from({ length: 18 }, (_, i) => `about ${i + 13} minutes for all of it.`),
   ...Array.from({ length: 9 }, (_, i) => floorName(i)).flatMap((floor) => [`the ${floor}.`, `to the ${floor}.`, `on the ${floor}.`, `on the ${floor},`]),
+  ...['the gate', 'the way we came', 'our way over the wall', 'the passage under the wall'].flatMap((way) => ['behind us', 'on the left', 'on the right', 'straight ahead'].map((side) => `${way} is ${side},`)),
+  ...['as we come in', 'from where we start', 'as we step off'].flatMap((from) => [`${from},`, `${from}.`]),
   'into a room with,', 'into a corridor with,', 'into another room with,', 'into another corridor with,', 'into another room.', 'into another corridor.', 'into another dark room.', 'into another dark corridor.', 'into a dark room.', 'into a dark corridor.',
-  ...EVERY_WORD.takes.flatMap(({ kind, on }) => [`we take the ${thingName(kind)},`, `from ${on}.`]),
+  ...EVERY_WORD.takes.flatMap(({ kind, on }) => [`the ${thingName(kind)},`, `from ${on}.`]),
   ...EVERY_WORD.sights.map((sight) => `${sight}.`),
   ...EVERY_WORD.marks.map((mark) => `by ${mark},`),
   ...EVERY_WORD.rooms.flatMap(({ name, landmark }) => {
