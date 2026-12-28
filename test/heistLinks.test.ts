@@ -1,6 +1,7 @@
 // The plan's parts linked (src/heist/links.ts): a door one of the crew opens so that another can come through it. In real
 // castles, the door is on both their ways, barred on the opener's side, gone through by nobody before the opener; and,
 // walked as the player walks, it lets the opener up to it while it is shut and stops the other until it is open.
+import { metIn } from '../src/heist/linksInPlay';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { castleSolids, DEMO_RECIPE, firstHeistPlan } from '../src/castle/createCastle';
 import { roomsWithHoles } from '../src/castle/mouseholes';
@@ -9,9 +10,10 @@ import { withShutWays } from '../src/castle/shutWays';
 import { buildNavGraph, clearJoins, type NavGraph } from '../src/guards/navigation';
 import { checkPlan } from '../src/heist/checkPlan';
 import { planFromAnswer } from '../src/heist/fromAnswer';
-import { canComeBefore, darkWords, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, windowWords, withDarkLink, withLinks } from '../src/heist/links';
+import { canComeBefore, darkWords, doorLine, doorFact, doorWords, everyLinkLine, findDoorLink, isIn, keyWords, LINK_DARK, LINK_DOOR, LINK_KEY, madeLinks, passWords, windowWords, withDarkLink, withLinks } from '../src/heist/links';
 import { withScenes } from '../src/heist/watches';
 import type { Guide } from '../src/heist/guide';
+import { goalOf } from '../src/heist/scenes/goals';
 import { clearOf, marksOf, nameRooms } from '../src/heist/places';
 import type { Beat, LinkDoor, LinkKey, Plan, PlanRoute } from '../src/heist/plan';
 import type { Level } from '../src/player/level';
@@ -143,6 +145,13 @@ describe.each(EACH)('a link in a castle %s', (name, recipe, seed, hasMouse) => {
     expect(walk(level, graph, linked.beats[door.for].route, door).isThrough).toBe(true);
   }, 30_000);
 
+  it('leaves nobody walking out and back: no scene but a link’s own passes a place twice (#295, the gate’s builder)', () => {
+    for (const [i, beat] of linked.beats.entries()) {
+      if (beat.route.stretches || beat.hand !== undefined || ['unbar', 'key', 'pass', 'unlatch', 'mend'].includes(beat.kind)) continue;
+      expect(new Set(beat.route.path).size, `beat ${i}, ${beat.who}'s ${beat.kind}`).toBe(beat.route.path.length);
+    }
+  });
+
   it('goes on the plan as a link and a fact, which the plan’s check finds in order', () => {
     if (!door) return;
     const fact = doorFact(door);
@@ -195,6 +204,18 @@ describe.each(EACH)('a key in a castle %s', (name) => {
       else expect(beat.who).toBe(hands[k - 1].who);
       if (k === hands.length - 1) expect(beat.route.path.at(-1)).toBe(linked.beats[locked.for].route.path[0]);
     }
+  });
+
+  it('has whoever it is brought to stand where they are met, wherever they were left', () => {
+    const { linked, key, locked } = of();
+    if (!key || !locked) return;
+    const { hands } = key;
+    const met = linked.beats.map((_, beat) => metIn(linked, [{ key, handed: 0 }], beat));
+    const last = hands.at(-1)!;
+    // Only in the beat that brings it to somebody else, and there where their own way begins.
+    expect(met[last.beat]).toEqual({ who: last.who, place: linked.beats[locked.for].route.path[0] });
+    expect(met.filter((one, beat) => one && !hands.some((hand) => hand.beat === beat))).toEqual([]);
+    expect(met[locked.for]).toBeUndefined();
   });
 
   it('opens a door on the way of the last of them, that nobody goes through before, and the walks to it avoid', () => {
@@ -295,6 +316,12 @@ describe('links over the castles', () => {
 });
 
 describe('the words of a link', () => {
+  it('say which door is to be unbarred, by the room it opens into (#366)', () => {
+    const hall = { room: 'greatHall-1', name: 'great hall on the third floor', isOnly: true, short: 'great hall', isOnlyShort: true } as unknown as Parameters<typeof doorLine>[0];
+    expect(doorLine(hall)).toMatch(/^We unbar the door to the great hall\.$/);
+    expect(doorLine(undefined)).toBe('We unbar the door.');
+  });
+
   it('are short, for they are said aloud, and Fox, who tells it, is "I"', () => {
     expect(doorWords('dachshund', 'mouse')).toBe('Dog unbars a door, so that Mouse can come through.');
     expect(doorWords('fox', 'dachshund')).toBe('I unbar a door, so that Dog can come through.');
@@ -315,17 +342,31 @@ describe('the words of a link', () => {
 
   it('are all listed for whoever records them: each of the crew for each other, and the lines near a door or a key', () => {
     const lines = everyLinkLine();
-    // Five kinds of link sentence, each of the four for each other three; then the lines told near them.
-    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1);
+    // Five kinds of link sentence, each of the four for each other three; then the lines told near them; and Dog's, who
+    // breaks through a wall or a door for each of the other three, and has been here.
+    expect(lines).toHaveLength(5 * 4 * 3 + 2 + 1 + 4 + 1 + 1 + 2 * 3 + 1);
+    expect(lines.at(-1)).toBe('Dog has been here.');
     expect(lines).toContain('Mouse unbars a door, so that Bat can come through.');
     expect(lines).toContain('Bat brings me the key.');
     expect(lines).toContain('Dog opens a window, so that Bat can come in.');
-    expect(lines.slice(60)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
+    expect(lines.slice(60, 69)).toEqual(['We unbar the door.', 'In at the tiny door in the big one.', 'We take the key.', 'So the key comes to me.', 'So the key goes to Mouse.', 'So the key goes to Bat.', 'So the key goes to Dog.', 'We unlock the door.', 'We open the window.']);
   });
 });
 
 // Small plans made by hand: only the beats' who, kind, round and way in matter to these.
 const beat = (who: Beat['who'], round: number, kind = 'walk', comesIn?: string) => ({ who, round, kind, ...(comesIn && { comesIn: { name: comesIn } }) }) as unknown as Beat;
+
+describe('the goal of a scene that takes a key on its way', () => {
+  it('says so, and not only where it goes (#366: Dog’s walk to the guard room came to nothing)', () => {
+    const walk = { kind: 'walk', who: 'dachshund', round: 1, where: { room: 'guard', floor: 1 }, route: { path: [0, 1], length: 5, through: [] }, needs: [], leaves: [], slower: {}, words: '', hour: 21, target: 10 };
+    const link = { kind: 'key', for: 'fox', beat: 2, words: keyWords('dachshund', 'fox'), at: { x: 0, y: 0, z: 0 } };
+    const plan = (more: object) => ({ seed: 1, crew: ['fox', 'dachshund'], beats: [{ ...walk, ...more }] }) as unknown as Plan;
+    expect(goalOf(plan({ hand: 1, links: [link] }), 0, new Map()).does).toBe('takes a key, so that I can open a door');
+    // Without the key it is only where it goes; with a thing to take there, the thing.
+    expect(goalOf(plan({}), 0, new Map()).does).not.toContain('key');
+    expect(goalOf(plan({ hand: 1, links: [link], item: { kind: 'Crown', at: { x: 0, y: 0, z: 0 } } }), 0, new Map()).does).not.toContain('key');
+  });
+});
 
 describe('who can be sent before a beat', () => {
   it('is nobody whose first scene, later, is their way in: Bat before his flight', () => {

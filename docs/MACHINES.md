@@ -151,7 +151,8 @@ Mousehold has it (`machine: 'spit'`), in the great kitchen that its heist goes t
 - **What is heard** (`ears.ts`): a tooth's click for each quarter turn of the spit, the waiter's rope as it goes, its tray set down at each end, and the bell.
 - **What is on a part** can be taken off it for a scene that has it in hand (`bare` of a `MachineRun`): the waiter's cover, and the cheese from the spit. The cover is large enough for Mouse, who goes up under it in some heists ([HEIST.md](HEIST.md), *A dinner sent up*).
 - **In the hall** a ledge before the hatch is laid for one: a plate, a knife and fork, and a mug. It is there from the first round, before anybody waits at it. No long table lies in that cell (`furnish.ts`).
-- **Not yet:** no smoke comes out of a chimney, and the fire burns on while the flue is shut.
+- **While the flue is shut** the fire has no draught: it burns down to some two fifths of its height and its light (`hearthFire.ts`), and its smoke comes out under the breast, goes up its front and spreads under the ceiling (`smoke.ts`). So the kitchen is darker, for the guards' eyes too (`src/guards/howLit.ts`), and what is wrong is to be seen before the lever is. Once it is opened the fire flares up within 2 seconds and the smoke clears. Both are any machine's with a fire and a flue. How low a fire burns is kept with which candles are out (`burn` and `shareOf` in `src/castle/snuffed.ts`).
+- **From outside** the kitchen's chimney tells of it: it smokes well while the flue draws, and only a little while it is shut ([CASTLE.md](CASTLE.md), *The kitchen's chimney*).
 
 ## Tests
 

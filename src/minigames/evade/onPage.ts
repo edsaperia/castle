@@ -31,6 +31,8 @@ import { besideOf, DINNER, habitOf, IN_THE_DARK, resultWords, saysNow, saysOfBel
 
 /** The camera keeps a guard in view who is no further off than this. */
 const KEEPS = metres(12);
+/** How far it turns to one who looks round at his dinner, in radians. */
+const TURNS_TO_HIM = 1.5;
 /** What the guards of House Crumb do as a habit is eat (docs/GUARDS.md): halberd and lantern down, and both paws to it. */
 const EATS = { clip: 'habit begins' } as const;
 /** Steps for each grid unit walked, as heard. */
@@ -173,8 +175,14 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       if (run.isLooking) return glance();
       const { x, y, z, yaw, pitch, crouching } = run.player;
       // While they hang there, from the side, where both of them can be seen.
-      if (run.heldFor === undefined) [aside, from] = [0, undefined];
-      else {
+      if (run.heldFor === undefined) {
+        from = undefined;
+        // While he looks round and they are furniture, the picture turns to his face; and as they go on, back to their way.
+        const [he] = run.guards;
+        const isStill = run.isLookingRound && Math.hypot(run.player.vx, run.player.vz) < metres(0.15);
+        const goal = isStill ? Math.max(-TURNS_TO_HIM, Math.min(TURNS_TO_HIM, turnBetween(yaw, yawTowards(run.player, he)))) : 0;
+        aside = Math.abs(goal - aside) < 1e-3 ? goal : aside + (goal - aside) * (1 - Math.exp(-(isStill ? 4 : 9) * seconds));
+      } else {
         from ??= roomiest(level, run.player);
         aside += (from - aside) * (1 - Math.exp(-5 * seconds));
       }
@@ -211,7 +219,7 @@ export function evading(castle: OpenCastle, watch: Watch, company?: Company): Pl
       return { x, y, z, yaw };
     },
     // Whoever has his dinner is at it, until something is the matter.
-    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (guard.state === 'patrolling' && !guard.act ? { ...guard, act: EATS, hasCheese: true } : guard)) : run.guards; },
+    get others() { return watch.dinner === 'fed' && isEater ? run.guards.map((guard) => (!guard.act && (guard.state === 'patrolling' || run.isLookingRound) ? { ...guard, head: run.isLookingRound ? guard.head : 0, act: EATS, hasCheese: true } : guard)) : run.guards; },
     heard(animal): readonly HeardAt[] {
       const { x, y, z, vx, vz, vy, standing, crouching = false } = run.player;
       const seconds = run.time - listened;
