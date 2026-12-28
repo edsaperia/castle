@@ -76,6 +76,7 @@ import type { Beat, Plan, PlanRoute, Start } from './plan';
 import { crewDeeds, endingHeadline, endOf, type HeistEnd, isRoundEnd, offerTaken, outAct, offerWay, roundOf, worth } from './rounds';
 import type { OfferView } from './hud';
 import { roundShut } from './walledUp';
+import { withoutEmpty } from './leftOut';
 import { begunFrom, isGathered, shortOf, standsBeside } from './goingOn';
 import { gaolerOf } from '../guards/live';
 import { createLightSleeper, SLEEPER, SLEEPER_SAYS } from './lightSleeper';
@@ -885,7 +886,7 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     return isBegun;
   }
   /** A high bridge is let down only for a rope over it, and until whoever walks that has been over; and nobody who leaves finds it so. */
-  const isBridgeDown = () => heist.plan?.rope !== undefined && heist.clock.state !== 'done' && heist.clock.beat <= heist.plan.rope.for && !heist.leaving;
+  const isBridgeDown = () => heist.plan?.rope !== undefined && heist.clock.state !== 'done' && heist.clock.beat >= heist.plan.rope.by && heist.clock.beat <= heist.plan.rope.for && !heist.leaving;
   /** The rope is there from the end of the scene that leaves it; and the bridge comes up by itself where nobody has thrown its lever in time. */
   function tendBridge() {
     if (!heist.castle || !heist.plan) return;
@@ -1006,6 +1007,15 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
     heist.placing = undefined;
     // With its shots placed, a room whose lamps one shoots out for another to cross (links.ts).
     heist.made = heist.graph && heist.castle ? withDarkLink(now.value, heist.graph, heist.castle.dressed.lamps) : now.value;
+    // A scene that came to nothing is left out, for as long as nobody has set out: from then on the plan has the scenes it has.
+    if (heist.clock.state === 'waiting' && heist.castle && heist.graph && heist.names && !tried.wants && !heist.game && !minigames.playing) {
+      const left = withoutEmpty(heist.made, { graph: heist.graph, storeys: heist.castle.dressed.storeys, names: heist.names, marks: marksOf(heist.castle.dressed, heist.made.signs) });
+      if (left !== heist.made) {
+        heist.made = left;
+        heist.marks = marksOf(heist.castle.dressed, left.signs);
+        return reset(false);
+      }
+    }
     const { beats } = paced(heist.made, HARDNESS[hardness.now].times);
     const isBegun = (i: number) => heist.clock.state !== 'waiting' && i <= heist.clock.beat;
     const darks = heist.made.darks?.filter(({ by }) => !isBegun(by));

@@ -2,7 +2,7 @@
 // it, blocked a little way in. All of it is the castle's own walls (`src/castle/insideWalls.ts`), and where a wall is not
 // to be gone along, rubble lies in it. Plain data, in plan coordinates.
 import type { DressedCastle } from '../../castle/dressCastle';
-import { nameOf, otherEnd as other, turnAt, type Turn, waysInside, type HollowWall, type WallsOfFloor } from '../../castle/insideWalls';
+import { nameOf, otherEnd as other, turnAt, type Turn, waysInside, waysPast, type HollowWall, type WallsOfFloor } from '../../castle/insideWalls';
 import { FLOOR, HALF_WALL } from '../../castle/measures';
 import { wallsBehind, type Mousehole } from '../../castle/mouseholes';
 import { pointKey } from '../../castle/storeys';
@@ -12,7 +12,8 @@ import { createRng } from '../../rng';
 import { metres } from '../../scale';
 import type { Round } from '../frame';
 import type { Spot } from '../minigame';
-import { LONG, PAR, STANDS, WALLS } from './measures';
+import { glimpseOf, type Glimpse, type Thing } from './glimpse';
+import { GLIMPSE, LONG, PAR, STANDS, WALLS } from './measures';
 
 /** A place where ways meet, or one ends. `door`s are the holes themselves, on the face of the wall. */
 export interface Node { readonly at: Point; readonly kind: 'door' | 'corner' | 'blocked'; readonly links: readonly number[] }
@@ -35,6 +36,8 @@ export interface Maze {
   readonly seed: number;
   /** Whether Dog can wait outside, with her nose in at a crack (`noseBy`). */
   readonly hasDog?: boolean;
+  /** One of the heist's things still to be taken, seen by a crack on the way (`glimpse.ts`). */
+  readonly glimpse?: Glimpse;
 }
 
 export { nameOf, turnAt, type Turn };
@@ -95,43 +98,51 @@ function freeWay(level: Level, { x, y, z, yaw }: Spot): number {
 
 /**
  * The best way from a hole of one room to that of another, for a round: with as many choices as it asks for, or as near
- * under that as there is. `rooms` are those that it may begin in and come out in, the best first of each.
+ * under that as there is. `from` and `to` are the rooms that it may begin in and come out in, the best first of each. One
+ * that goes by a crack from which one of these things is seen comes before any other.
  */
-export function* findMaze(castle: Castle, from: readonly string[], to: readonly string[], round: Round, seed: number): Generator<void, Maze | undefined> {
+export function* findMaze(castle: Castle, from: readonly string[], to: readonly string[], round: Round, seed: number, things: readonly Thing[] = []): Generator<void, Maze | undefined> {
   const { storeys, mouseholes: { holes, stopped } } = castle.dressed;
   const { choices, deep } = WALLS[round];
   const rng = createRng(seed * 7919 + 17);
   const most = LONG.most + LONG.each * choices;
   const floors = new Map<number, WallsOfFloor>();
   let best: { worth: number; maze: Maze } | undefined;
-  for (const room of from) {
-    const hole = holes.find((one) => one.room === room);
-    if (!hole) continue;
+  for (const room of from) for (const hole of holes.filter((one) => one.room === room)) {
     const begins = standBefore(castle, hole, true);
     if (!begins) continue;
     yield;
     let walls = floors.get(hole.floor);
     if (!walls) floors.set(hole.floor, walls = wallsBehind(storeys, stopped, hole.floor));
     const goals = holes.filter((one) => one.floor === hole.floor && one.room !== room && to.includes(one.room));
-    for (const way of waysInside(walls, hole, goals, most)) {
+    const rooms = new Set(things.map((one) => one.room));
+    const past = [...walls.walls.values()].filter((wall) => wall.key !== hole.wall && wall.rooms.some((one) => rooms.has(one.room)));
+    const inside = walls;
+    const ways = function* () { yield* waysInside(inside, hole, goals, most); for (const wall of past) yield* waysPast(inside, hole, wall, goals, most); };
+    for (const way of ways()) {
       if (way.long < LONG.least) continue;
       const out = standBefore(castle, way.hole, false);
       if (!out) continue;
       const ends = { ...out, yaw: freeWay(castle.level, out) };
       const laid = layMaze(walls, hole, way, choices, deep, rng);
-      if (laid.choices < 2) continue;
+      if (laid.choices < 1) continue;
+      yield;
       // Those further along are better, for it is a way on, and so are those told by several words; but the choices matter first.
       const words = new Set(turnsFrom(laid, laid.way[0], laid.way[1])).size;
-      const worth = Math.min(laid.choices, choices) * 10 + words * 2.5 + to.indexOf(way.hole.room) / to.length * 6 - from.indexOf(room) / from.length + rng();
+      const maze: Maze = { floor: hole.floor, base: (hole.floor - 1) * FLOOR, nodes: laid.nodes, beside: laid.beside, way: laid.way, rooms: [room, way.hole.room], begins, ends, long: way.long, round, seed };
+      const seen = things.length ? glimpseOf(maze, things, castle.level) : undefined;
+      // One choice is enough of a way only with something to see.
+      if (laid.choices < 2 && !seen) continue;
+      const worth = Math.min(laid.choices, choices) * 10 + words * 2.5 + to.indexOf(way.hole.room) / to.length * 6 - from.indexOf(room) / from.length + rng() + (seen ? GLIMPSE.worth + seen.worth : 0);
       if (best && worth <= best.worth) continue;
-      best = { worth, maze: { floor: hole.floor, base: (hole.floor - 1) * FLOOR, nodes: laid.nodes, beside: laid.beside, way: laid.way, rooms: [room, way.hole.room], begins, ends, long: way.long, round, seed } };
+      best = { worth, maze: seen ? { ...maze, glimpse: seen } : maze };
     }
     if (best && best.worth >= choices * 10 + 5) break;
   }
   return best?.maze;
 }
 
-export const parFor = ({ long, nodes, way, round }: Pick<Maze, 'long' | 'nodes' | 'way' | 'round'>): number => Math.round(PAR.both + long / PAR.pace + PAR.each * turnsFrom({ nodes, way }, way[0], way[1]).length + PAR.passer * WALLS[round].passers);
+export const parFor = ({ long, nodes, way, round, glimpse }: Pick<Maze, 'long' | 'nodes' | 'way' | 'round' | 'glimpse'>): number => Math.round(PAR.both + long / PAR.pace + PAR.each * turnsFrom({ nodes, way }, way[0], way[1]).length + PAR.passer * WALLS[round].passers + (glimpse ? PAR.look : 0));
 
 function layMaze({ at }: WallsOfFloor, hole: Mousehole, way: { hole: Mousehole; corners: readonly Point[]; along: readonly HollowWall[] }, choices: number, deep: number, rng: () => number) {
   const nodes: { at: Point; kind: Node['kind']; links: number[] }[] = [];

@@ -25,6 +25,33 @@ function floorFor(seed: number, nets: number, walls = 0.2) {
   };
 }
 
+describe('a corridor that is to go over certain cells', () => {
+  const at = lattice.at;
+  const rng = () => 0;
+  const find = (over: (cell: number) => boolean, costOf: (cell: number) => number, allowed: Net['allowed'] = () => true) =>
+    findCorridors(lattice, [{ from: [at(0, 0)], to: [at(0, 6)], allowed, over }], costOf, { left: 50 }, rng)![0];
+  const plain = findCorridors(lattice, [{ from: [at(0, 0)], to: [at(0, 6)], allowed: () => true }], () => 1, { left: 50 }, rng)![0];
+
+  it('goes straight over one of them, in on one side and out on the other, though they are dearer', () => {
+    const over = (cell: number) => cell === at(2, 3);
+    const path = find(over, (cell) => (over(cell) ? 2.2 : 1));
+    expect(plain).not.toContain(at(2, 3));
+    const i = path.indexOf(at(2, 3));
+    expect(i).toBeGreaterThan(0);
+    const [before, after] = [path[i - 1], path[i + 1]];
+    expect([lattice.a(before) + lattice.a(after), lattice.b(before) + lattice.b(after)]).toEqual([4, 6]);
+    expect(new Set(path).size).toBe(path.length);
+  });
+  it('is as it would be without them where they are too far off, or cannot be gone straight over', () => {
+    expect(find((cell) => cell === at(12, 3), () => 1)).toEqual(plain);
+    const shut = new Set([at(1, 3), at(3, 3)]);
+    // From above and below only, and there is no way on above.
+    const shutIn = (cell: number) => !shut.has(cell) && cell !== at(2, 4);
+    const own = findCorridors(lattice, [{ from: [at(0, 0)], to: [at(0, 6)], allowed: shutIn }], () => 1, { left: 50 }, rng)![0];
+    expect(find((cell) => cell === at(2, 3), () => 1, shutIn)).toEqual(own);
+  });
+});
+
 type Find = typeof findCorridors;
 function run(find: Find, seed: number, { nets, walls, rng, isTurned, left = 400 }: { nets: number; walls?: number; rng: Rng; isTurned?: boolean; left?: number }) {
   const floor = floorFor(seed, nets, walls);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readRecipe, type RecipeRequest } from '../src/recipe/recipe';
 
 /** What a recipe that says nothing about grand things asks for: none of them. */
-const NOTHING_GRAND = { ground: 'any', house: 'none', size: 24, rounds: 3, watches: 3, crossings: 0, overlooks: 0, shortWalks: 0, ownWays: 0, wetCellar: 0, loot: 'chance', frees: null, climbingTower: 'none', grandFeature: 'none', machine: 'none', household: 'any', roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
+const NOTHING_GRAND = { ground: 'any', house: 'none', size: 24, rounds: 3, watches: 3, crossings: 0, overlooks: 0, shortWalks: 0, ownWays: 0, highBridges: 0, wetCellar: 0, loot: 'chance', frees: null, climbingTower: 'none', grandFeature: 'none', machine: 'none', household: 'any', roomSizes: 'usual', chapel: 'any', greatTowers: 0, towerRise: 2, stairwells: 0, descents: 0, greatArches: 0, scales: 1, magic: 0, walkways: 'none', cloisters: 0, buttresses: 'none', floorsBelow: 0, criticalRoute: null };
 
 const refusals = (request: object) => {
   const reading = readRecipe(request as RecipeRequest);

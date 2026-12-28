@@ -88,13 +88,16 @@ export function withRopeWalk(plan: Plan, { drawnBridges }: Pick<DressedCastle, '
   let best: { bridge: DrawnBridge; lever: string; at: number; by: number } | undefined;
   for (const own of drawnBridges) {
     const over = new Set(graph.cell.flatMap((cell, id) => (graph.kind[id] === 'cell' && isTimber([own], graph.floor[id], cell ?? undefined) ? [id] : [])));
-    const at = plan.beats.findIndex(({ route: { path } }) => path.some((id) => over.has(id)));
+    // It is up until the scene that he strings it in, where he has one, or else his last before Fox's: whoever comes earlier walks over it.
+    const users = plan.beats.flatMap(({ route: { path } }, i) => (path.some((id) => over.has(id)) ? [i] : []));
+    const strings = plan.beats.findIndex(({ comesIn }) => comesIn?.name === 'over');
+    const strung = users.map((at, i): [number, number] => {
+      const since = users[i - 1] ?? -1;
+      return [at, strings < 0 ? plan.beats.slice(0, at).map(({ who }) => who).lastIndexOf('bat') : strings > since && strings < at ? strings : -1].map((one, k) => (k && one <= since ? -1 : one)) as [number, number];
+    }).find(([at, by]) => by >= 0 && plan.beats[at].who === 'fox' && !plan.beats[at].game);
+    if (!strung) continue;
+    const [at, by] = strung;
     const beat = plan.beats[at];
-    // In the scene that he strings it in, where he has one; else at the end of his last before it.
-    const earlier = plan.beats.slice(0, Math.max(0, at));
-    const strings = earlier.findIndex(({ comesIn }) => comesIn?.name === 'over');
-    const by = strings < 0 ? earlier.map(({ who }) => who).lastIndexOf('bat') : strings;
-    if (!beat || beat.who !== 'fox' || beat.game || by < 0) continue;
     const { path } = beat.route;
     const [first, last] = [path.findIndex((id) => over.has(id)), path.reduce((most, id, i) => (over.has(id) ? i : most), -1)];
     if (first < 1 || last + 1 >= path.length) continue;

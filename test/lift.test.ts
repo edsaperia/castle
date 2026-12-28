@@ -164,7 +164,8 @@ describe.each([1, 2, 3, 5])('the lift of Owlscar, seed %i', (seed) => {
     const { at, size } = own.part('hands');
     const [low, high] = [(well.to - 1) * 2, well.to * 2];
     expect([at.y - size > low, at.y + size < high]).toEqual([true, true]);
-    for (const { at: [x, y, z] } of [...dressed.lamps, ...dressed.furnishings.pieces, ...dressed.doors.pieces]) if (z > low && z < high) expect(Math.hypot(x - at.x, -y - at.z)).toBeGreaterThan(0.6);
+    // A torch on the other side of the wall is in another room.
+    for (const { room, at: [x, y, z] } of [...dressed.lamps, ...dressed.furnishings.pieces, ...dressed.doors.pieces]) if (room === own.part('hands').room && z > low && z < high) expect(Math.hypot(x - at.x, -y - at.z)).toBeGreaterThan(0.6);
 
     hastenTo(own, 3);
     expect(untilItStrikes(own)).toBeCloseTo(3, 1);

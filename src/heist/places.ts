@@ -8,7 +8,7 @@ import type { Furnishing, FurnishingKind, Model } from '../castle/furnish';
 import type { LampKind } from '../castle/lamps';
 import type { Room } from '../floorplan/floorPlan';
 import type { ThingKind } from '../play/carry';
-import { spotOn } from './loot';
+import { placeOn } from './placeOn';
 import type { Sign } from './signs';
 
 /** Something to be picked up that a room has, on what, and where its foot is in the drawing's coordinates. */
@@ -114,14 +114,6 @@ const NOT_NOTABLE: ReadonlySet<string> = new Set(['store room', 'cellar', 'corri
 
 const FLOORS = ['ground floor', 'first floor', 'second floor', 'third floor', 'fourth floor', 'fifth floor', 'sixth floor', 'seventh floor', 'eighth floor', 'ninth floor', 'tenth floor', 'eleventh floor'];
 export const floorName = (floor: number): string => (floor === 0 ? 'floor below ground' : floor === -1 ? 'second floor below ground' : undefined) ?? FLOORS[floor - 1] ?? `floor ${floor}`;
-
-/** Where a thing can stand on a piece, in the drawing's coordinates. */
-function placeOn({ piece: { at: [x, y, z], facing }, model }: { piece: Furnishing; model: Model }): { x: number; y: number; z: number } | undefined {
-  const spot = spotOn(model);
-  if (!spot) return undefined;
-  const [px, py] = [x + Math.cos(facing) * spot.out - Math.sin(facing) * spot.left, y + Math.sin(facing) * spot.out + Math.cos(facing) * spot.left];
-  return { x: px, y: z + spot.height, z: -py };
-}
 
 /** Something to see in a room, to tell a way out by: "the door beside a tapestry". Where it stands, in plan. */
 export interface Mark {

@@ -283,8 +283,9 @@ export function startKit(level: Level, start: Spot, ropes: Ropes = createRopes()
     if (length(wish) > 0.1) { const own = toward(level2(v), scale(wish, fast), KIT.leap.steers * seconds); v = vec(own.x, v.y, own.z); }
     if (length(level2(v)) > 0.3) yaw += turnBy(yaw, yawOf(v)) * (1 - Math.exp(-7 * seconds));
     const next = whatNext();
-    // Held on through the air, a wall that comes is taken; the hook and the wings want a press of their own.
-    if (isNew || isHeld && (next === 'run along' || next === 'climb')) {
+    // Held on through the air, a wall that comes is taken, and as he begins to fall his wings open: a stranger who was told to
+    // hold held on from the leap. The hook wants a press of its own.
+    if (isNew || isHeld && (next === 'run along' || next === 'climb' || (next === 'glide' && v.y < 0))) {
       if (next === 'run along') return begins('along a wall');
       if (next === 'climb') return begins('climbs');
       if (next === 'hook') return throws(hold!);
