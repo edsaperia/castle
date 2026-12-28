@@ -1,0 +1,59 @@
+// The pipes on the wall of a cloister (docs/MACHINES.md, *The water*), as they are turned now: from the tank they run to the
+// fountain in the garden, or, once Mouse has turned them, out at the copper goose beside it (`src/minigames/pipes/`). Plain
+// data, for whoever draws them, plays them, or looks after the fountain.
+import { machinesInPlay } from '../../machines/live';
+import type { Machine, Part } from '../../machines/machine';
+import type { MachineRun } from '../../machines/run';
+import { flowOf, layCourse, type Course, type Outlet, type Turns } from '../../minigames/pipes/course';
+
+/** What they are called in the machine, and which of the pipes' rounds they are: the one that a heist's second asks for. */
+export const PIPES = { id: 'panel', fountain: 'fountain', goose: 'goose', round: 2 } as const;
+
+export interface PipeWall {
+  readonly course: Course;
+  turns: Turns;
+  /** The same as they are seen, going round, and how many squares the water has got to; none for all that it can. */
+  shown: Turns;
+  filled: number | undefined;
+}
+const walls = new WeakMap<Part, PipeWall>();
+/** A castle's pipes as they are now: running to the fountain, until somebody turns them. */
+export function pipeWallOf(part: Part): PipeWall {
+  let own = walls.get(part);
+  if (!own) {
+    const course = layCourse(part.works!.round, part.works!.seed);
+    walls.set(part, own = { course, turns: course.found, shown: course.found, filled: undefined });
+  }
+  return own;
+}
+export const pipesIn = (machines: readonly Machine[]): Part | undefined => machines.flatMap(({ parts }) => parts).find(({ id, works }) => id === PIPES.id && works);
+
+/** Turned back as they were found, for a heist that begins anew. */
+export function turnBack(part: Part): void {
+  const own = pipeWallOf(part);
+  Object.assign(own, { turns: own.course.found, shown: own.course.found, filled: undefined });
+}
+
+/** Where the water comes out now, if it has got so far. */
+export function outletOf(part: Part): Outlet | undefined {
+  const { course, turns, filled } = pipeWallOf(part);
+  const flow = flowOf(course, turns);
+  return filled === undefined || filled >= flow.squares.length ? flow.out : undefined;
+}
+
+/** Has the fountain and the goose run by where the water comes out. */
+export function tendPipes(run: MachineRun): () => void {
+  const part = pipesIn([run.machine]);
+  return () => {
+    if (!part) return;
+    const out = outletOf(part);
+    for (const one of [PIPES.fountain, PIPES.goose] as const) {
+      const fault = run.faultOf(one);
+      if (out === one && fault === 'shut') run.mend(one);
+      if (out !== one && fault === undefined) run.fail(one, 'shut');
+    }
+  };
+}
+
+/** Whether a castle's fountain has had its water turned away from it. */
+export const isFountainOff = (dressed: object): boolean => machinesInPlay(dressed).some(({ machine }) => { const part = pipesIn([machine]); return part !== undefined && outletOf(part) !== PIPES.fountain; });

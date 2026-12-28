@@ -2,6 +2,7 @@
 // walked in, the clock from the gate, things picked up by walking up to them, and the one line at a time. Its things
 // are drawn by the `heist` feature (live.ts joins the two).
 import { putTogether, trainIn } from '../castle/machines/clockTrain';
+import { pipesIn, turnBack } from '../castle/machines/pipeWall';
 import { openAgain } from '../machines/live';
 import type { OpenCastle } from '../castle/createCastle';
 import { isRoom } from '../castle/storeys';
@@ -399,6 +400,8 @@ export function createHeistPlay(mode: PrototypeMode, panel: HTMLElement, before:
       openAgain(castle.dressed);
       const train = trainIn(castle.dressed.machines);
       if (train) putTogether(train);
+      const pipes = pipesIn(castle.dressed.machines);
+      if (pipes) turnBack(pipes);
     }
     castle?.ropes.clear();
     [prisoners, freed, lines, lineLeft, seenBy, waved] = [new Map(), undefined, [], 0, new Set(), 0];

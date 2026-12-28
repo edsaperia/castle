@@ -6,6 +6,7 @@ import { addCopper, collar, gooseFoot, gooseHead, pipeBend, pipeRun, rivets, ROU
 import { box, Parts } from './parts';
 import { POOL } from './water';
 import { PADDLES, WHEEL } from './waterWheelSizes';
+import { PANEL as PIPES_PANEL } from '../minigames/pipes/measures';
 
 /**
  * An undershot wheel, which the river turns by its paddles. Its axle points along x, out over the water, where it lies on
@@ -154,14 +155,21 @@ export function uprightPipe(library: MaterialLibrary, long: number): THREE.Group
   return parts.build('Pipe');
 }
 
-/** The squares of a panel of pipes: how many across and up, how wide each is, and the way the water goes, square by square from its top left. */
-export const PANEL = { across: 5, up: 4, square: 0.27 } as const;
-const COURSE: readonly (readonly [number, number])[] = [[1, 3], [1, 2], [2, 2], [3, 2], [3, 1], [2, 1], [1, 1], [1, 0]];
-/** Which square's piece is the one that can be gone. */
-const LOOSE = 4;
+/** The panel is stone, with a pipe to every square that has one. A copper goose leans out under it, and a stone bowl stands under her. */
+export const PANEL = PIPES_PANEL;
+/** The glass in the middle of each piece, by which one sees whether there is water in it. */
+const GLASS = { radius: 0.03, dry: 0x2b2119, wet: 0x7fd0f2 } as const;
+/** Up, and to the right of one who looks at the wall. */
+const ABOUT = (turns: number) => (-turns * Math.PI) / 2;
 
-/** Pipes over the squares of a carved panel, on a wall whose face is at x = 0. `piece` is the one that can be out of its place. */
-export function pipePanel(library: MaterialLibrary): { object: THREE.Group; piece: THREE.Object3D } {
+export interface PipePanel {
+  readonly object: THREE.Group;
+  /** Each piece turned so many quarters with the clock, and the squares that have water in them. */
+  show(turns: readonly number[], wet: ReadonlySet<number>): void;
+}
+
+/** Pipes over the squares of a carved panel, on a wall whose face is at x = 0, each to be turned about its own middle. */
+export function pipePanel(library: MaterialLibrary, pieces: readonly ('straight' | 'bend' | undefined)[], outs: readonly number[], foot: number): PipePanel {
   const { across, up, square } = PANEL;
   const [wide, high] = [across * square, up * square];
   const parts = new Parts(library);
@@ -169,25 +177,75 @@ export function pipePanel(library: MaterialLibrary): { object: THREE.Group; piec
   for (let i = 0; i <= across; i++) parts.add('Carved stone', box(0.055, high, i % across ? 0.022 : 0.05, 0.027, 0, (i / across - 0.5) * wide));
   for (let j = 0; j <= up; j++) parts.add('Carved stone', box(0.055, j % up ? 0.022 : 0.05, wide + 0.05, 0.027, (j / up - 0.5) * high, 0));
   parts.add('Carved stone', box(0.1, 0.06, wide + 0.16, 0.05, high / 2 + 0.05, 0));
-  const middle = ([i, j]: readonly [number, number]) => new THREE.Vector3(OFF, ((j + 0.5) / up - 0.5) * high, -((i + 0.5) / across - 0.5) * wide);
-  // From over the panel to under it.
-  const places = [middle([COURSE[0][0], up]), ...COURSE.map(middle), middle([COURSE.at(-1)![0], -1])];
-  const loose = new Parts(library);
-  const ends = COURSE.map((_, k) => places[k].clone().lerp(places[k + 1], 0.5));
-  // Water has got out at every other joint.
-  const wet = wetAt(ends.filter((_, k) => k % 2 === 0), 0.075, 0.2);
-  COURSE.forEach((_, k) => {
-    const [before, here, after] = [places[k], places[k + 1], places[k + 2]];
-    const [from, to] = [ends[k], here.clone().lerp(after, 0.5)];
-    const into = k === LOOSE ? loose : parts;
-    const isBend = Math.abs(after.clone().sub(here).normalize().dot(here.clone().sub(before).normalize())) < 0.5;
-    addCopper(into, library, isBend ? pipeBend(PIPE, from, here, to) : pipeRun(PIPE, from, to), wet);
-    addCopper(into, library, collar(PIPE, from.clone().lerp(here, 0.12), here.clone().sub(from)), wet);
-    if (k === COURSE.length - 1) addCopper(into, library, collar(PIPE, to.clone().lerp(here, 0.12), here.clone().sub(to)), wet);
+  const column = (i: number) => -((i + 0.5) / across - 0.5) * wide;
+  const half = square / 2;
+  const [dry, wet, dark] = [GLASS.dry, GLASS.wet, 0x150f0b].map((color) => new THREE.MeshBasicMaterial({ color }));
+  // Under the panel the first goes down into the floor, and the other to the goose, just under it.
+  outs.forEach((at, k) => {
+    const [from, to] = [new THREE.Vector3(OFF, -high / 2 + 0.01, column(at)), new THREE.Vector3(OFF, k ? -high / 2 - 0.09 : -foot, column(at))];
+    addCopper(parts, library, pipeRun(PIPE, from, to), wetAt([from]));
+    addCopper(parts, library, collar(PIPE, from.clone().setY(from.y - 0.04), new THREE.Vector3(0, 1, 0)), wetAt([from]));
   });
-  const piece = loose.build('The loose piece');
+  const shapes = (['straight', 'bend'] as const).map((kind) => {
+    const own = new Parts(library);
+    const [from, middle, to] = [new THREE.Vector3(OFF, half, 0), new THREE.Vector3(OFF, 0, 0), kind === 'straight' ? new THREE.Vector3(OFF, -half, 0) : new THREE.Vector3(OFF, 0, -half)];
+    const green = wetAt([from], 0.06, 0.1);
+    addCopper(own, library, kind === 'straight' ? pipeRun(PIPE, from, to) : pipeBend(PIPE, from, middle, to), green);
+    for (const end of [from, to]) addCopper(own, library, collar(PIPE * 0.92, end.clone().lerp(middle, 0.17), middle.clone().sub(end)), green);
+    // Where the glass is, half way along.
+    const at = kind === 'straight' ? middle : new THREE.Vector3(OFF, half / 4, -half / 4);
+    addCopper(own, library, new THREE.CylinderGeometry(GLASS.radius + 0.009, GLASS.radius + 0.012, PIPE, 16).rotateZ(-Math.PI / 2).translate(OFF + PIPE * 0.75, at.y, at.z));
+    // It is dark in the ends that are open.
+    for (const end of [from, to]) own.addWith(dark, new THREE.CircleGeometry(PIPE * 0.98, 12).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), end.clone().sub(middle).normalize())).translate(end.x + (middle.x - end.x) * 0.02, end.y + (middle.y - end.y) * 0.02, end.z + (middle.z - end.z) * 0.02));
+    return { made: own.build('Pipe'), glass: new THREE.CircleGeometry(GLASS.radius, 14).rotateY(Math.PI / 2).translate(OFF + PIPE * 1.27, at.y, at.z) };
+  });
   const object = new THREE.Group();
-  object.add(parts.build('Panel'), piece);
-  return { object, piece };
+  object.add(parts.build('Panel'));
+  const turned = pieces.flatMap((kind, k) => {
+    if (!kind) return [];
+    const { made, glass } = shapes[kind === 'straight' ? 0 : 1];
+    const [piece, eye] = [new THREE.Group(), new THREE.Mesh(glass, dry)];
+    piece.add(made.clone(), eye);
+    piece.position.set(0, (Math.floor(k / across) + 0.5) * square - high / 2, column(k % across));
+    object.add(piece);
+    return [{ k, piece, eye }];
+  });
+  return {
+    object,
+    show(turns, squares) {
+      for (const { k, piece, eye } of turned) {
+        piece.rotation.x = ABOUT(turns[k]);
+        eye.material = squares.has(k) ? wet : dry;
+      }
+    },
+  };
 }
 
+/** The goose's neck comes out of the wall under the panel, so far below `high`, and she looks down into the bowl. */
+const GOOSE = { under: 0.07, neck: 0.24, bowl: 0.17, tall: 0.1 } as const;
+
+/** A copper goose who leans out of the wall `high` over the floor, and a stone bowl on the floor under her. `pour` is how far the water has got: it runs, and the bowl fills. */
+export function pouringGoose(library: MaterialLibrary, high: number): { object: THREE.Group; pour(share: number): void } {
+  const parts = new Parts(library);
+  const [y, { shapes, beak }] = [high - GOOSE.under, gooseHead(GOOSE.neck)];
+  // Her neck goes out from the wall, and her head looks down.
+  for (const shape of shapes) addCopper(parts, library, shape.rotateZ(-Math.PI / 2).translate(0.03, y, 0), wetAt([new THREE.Vector3(0.03 + beak.y, y - beak.x, 0)], 0.06, 0.05), ROUND_EDGE);
+  const tip = new THREE.Vector3(0.03 + beak.y, y - beak.x, 0);
+  const { bowl, tall } = GOOSE;
+  parts.add('Carved stone', new THREE.LatheGeometry([[0, 0], [bowl * 0.62, 0], [bowl * 0.66, tall * 0.16], [bowl * 0.5, tall * 0.3], [bowl * 0.95, tall * 0.8], [bowl, tall], [bowl * 0.88, tall], [bowl * 0.7, tall * 0.62], [0, tall * 0.45]].map(([r, up]) => new THREE.Vector2(r, up)), 20).translate(tip.x, 0, 0));
+  const water = new THREE.MeshBasicMaterial({ color: 0xbfe3ee, transparent: true, opacity: 0.62, depthWrite: false });
+  const [stream, lies] = [new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.02, 1, 8).translate(0, -0.5, 0), water), new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), water)];
+  stream.position.copy(tip);
+  const object = new THREE.Group();
+  object.add(parts.build('Goose'), stream, lies);
+  return {
+    object,
+    pour(share) {
+      const top = tall * (0.5 + 0.42 * share);
+      stream.visible = lies.visible = share > 0.01;
+      stream.scale.set(1, (tip.y - top) * Math.min(1, share * 6), 1);
+      lies.position.set(tip.x, top, 0);
+      lies.scale.setScalar(bowl * (0.6 + 0.29 * share));
+    },
+  };
+}

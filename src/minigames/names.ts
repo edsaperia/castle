@@ -26,6 +26,7 @@ export const NAMED = [
   { name: 'paw', label: 'The steady paw', words: 'Fox, a sleeping guard, and his keys on a crooked hook: along it and off, and not a clink.' },
   { name: 'box', label: 'The puzzle box', words: 'Mouse, with a box of sliding bolts, and the gold one to get out.' },
   { name: 'cogs', label: 'The clockwork', words: 'Mouse, a clock with its cogs out, and a wheel that has to turn the right way.' },
+  { name: 'pipes', label: 'The pipes', words: 'Mouse, a wall of copper pipes and a fountain: turn them until the water runs to the goose instead.' },
   { name: 'brew', label: 'The recipe', words: 'Mouse, a shelf of bottles and a pot: which go in, in what order? The smoke says how near.' },
   { name: 'sweep', label: 'The sweep', words: 'Fox, a long floor and swinging lanterns: from dark to dark, and the nearer the light the better.' },
   { name: 'wheel', label: 'The great wheel', words: 'Dog walks in the wheel by the gate, and the drawbridge comes down as she goes.' },
