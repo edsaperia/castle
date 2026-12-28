@@ -77,12 +77,12 @@ export const clock: MachineMaker = {
     const up = [0, -0.06, 0.08, 0.16, 0.24].map((aside) => going.last.x + aside).find((x) => isClear(x) && Math.abs(x) < 0.55) ?? going.last.x;
     const [low, top] = [place(up, FRAME.bearing, 0.1), fz];
     part('shaft', { kind: 'shaft', what: 'upright', at: { ...low, y: (low.y + top) / 2 }, size: top - low.y, rate: 1.2, needs: ['turning'], by: [going.driver] });
-    // Straight to it, or by way of the tower's middle where that would go out through a corner.
+    // Straight to the wall behind it, or by way of the tower's middle where that would go out through a corner.
     const cells = storeys.plan.rooms.find(({ id }) => id === room)!.cells.map((id) => storeys.cells.get(id)!.centre);
     const middleOf = (k: 0 | 1) => cells.reduce((sum, at) => sum + at[k], 0) / cells.length;
     const [from, to]: [Point, Point] = [[low.x, -low.z], [fx - clockFace.out[0] * HALF_WALL * 2, fy - clockFace.out[1] * HALF_WALL * 2]];
     const isInside = ([ax, ay]: Point, [bx, by]: Point) => Array.from({ length: 41 }, (_, k) => k / 40).every((t) => { const filling = storeys.at(clockFace.floor, storeys.cellAt(ax + (bx - ax) * t, ay + (by - ay) * t)); return typeof filling === 'object' && filling.id === room; });
-    const turns: Point[] = isInside(from, to) ? [from, [fx, fy]] : [from, [middleOf(0), middleOf(1)], [fx, fy]];
+    const turns: Point[] = isInside(from, to) ? [from, to] : [from, [middleOf(0), middleOf(1)], to];
     const leading = turns.slice(1).reduce((by, [qx, qy], k) => {
       const [sx, sy] = turns[k];
       return part(k ? 'far shaft' : 'leading shaft', { kind: 'shaft', at: { x: (sx + qx) / 2, y: top, z: -(sy + qy) / 2 }, yaw: Math.atan2(qx - sx, sy - qy), size: Math.hypot(qx - sx, qy - sy), rate: k ? 1.2 : -1.2, needs: ['turning'], by: [by] });
