@@ -13,7 +13,7 @@ import { nameRooms } from '../src/heist/places';
 import { heistRecipe, writeAsk } from '../src/heist/writeAsk';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
-const asked = (seed: number, hasMill = true) => writeAsk(seed, 4, 3, 'everyRound', null, 0, 'none', true, false, false, hasMill);
+const asked = (seed: number, hasMill = true) => writeAsk(seed, 4, 3, 'everyRound', null, 0, 'none', true, false, false, false, false, hasMill);
 
 describe('a heist that asks for a mill', () => {
   it('has it at one stop of Dog’s, on the ground floor, in nearly every heist of four', () => {

@@ -12,7 +12,8 @@ import type { Level } from '../player/level';
 import { createRng } from '../rng';
 import { metres } from '../scale';
 import type { Round } from '../minigames/frame';
-import { withLedges } from './games/balance';
+import { placeBetween } from './between';
+import { withLedges, withRopeWalks } from './games/balance';
 import { placeGames, placeRough, type RoughAsked } from './games';
 import { withClockwork } from './clockwork';
 import { withDogsWork } from './dogsPlace';
@@ -51,14 +52,16 @@ export function throughs({ route }: Pick<Beat, 'route'>, graph: NavGraph): Throu
 /** Every minigame of a plan: the shots, the scenes past the guards, and then the rough ones that are being tried. It stops every few milliseconds, for a page that has pictures to draw meanwhile. */
 export function* placeScenes(plan: Plan, dressed: DressedCastle, level: Level, names: ReadonlyMap<string, NamedRoom>, graph: NavGraph, rough?: RoughAsked): Generator<void, Plan> {
   // A way of their own is played wherever the castle has it, and its clock is mended first; the rest are placed round those.
-  const bare = withClockwork(withLedges(plan, dressed, level, graph), dressed, level, names);
+  const bare = withClockwork(withRopeWalks(withLedges(plan, dressed, level, graph), dressed, level, graph), dressed, level, names);
   // The castle's own story first: the guard who waits for his dinner.
   const waiting = yield* placeDinner(withDogsWork(bare, dressed.storeys, graph, names), dressed, level, names, graph, throughs);
-  const watched = yield* placeWatches(yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
+  // With its walks to be short, each of them has something in its middle, wherever else there might be a place.
+  const isShort = dressed.storeys.plan.recipe.shortWalks > 0;
+  const watched = yield* placeWatches(isShort ? yield* placeBetween(waiting, dressed, level, names, graph, rough) : yield* placeGames(waiting, dressed, level, names), dressed, level, names, graph);
   yield;
   const settled = yield* placeShields(watched, dressed, level, names, graph);
   yield;
-  return yield* placeRough(settled, bare, dressed, level, names, { ...rough, graph });
+  return isShort && !rough?.wants ? settled : yield* placeRough(settled, bare, dressed, level, names, { ...rough, graph });
 }
 
 /** The same all at once, for a page that has nothing else to do. */
@@ -137,7 +140,7 @@ export function* placeWatches(plan: Plan, dressed: DressedCastle, level: Level, 
  * way there is none, for its beginning would have to snatch them across the room.
  */
 export function beginsAt({ room, watch, from }: NonNullable<Beat['game']>, here: string | undefined, { x, y, z, yaw = 0 }: Pick<Player, 'x' | 'y' | 'z'> & Partial<Pick<Player, 'yaw'>>): boolean {
-  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within && Math.cos(yaw - from.yaw) > TURNED;
+  if (from) return here === room && Math.abs(y - from.y) < metres(0.5) && Math.hypot(x - from.x, z - from.z) < from.within && (from.isAnyWay === true || Math.cos(yaw - from.yaw) > TURNED);
   if (!watch) return here === room;
   const far = Math.hypot(x - watch.start.x, z - watch.start.z);
   return Math.abs(y - watch.start.y) < metres(0.5) && (far < NEAR || here === room && far < JOINS);

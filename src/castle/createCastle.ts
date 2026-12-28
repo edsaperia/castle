@@ -8,6 +8,7 @@ import type { FloorPlan } from '../floorplan/floorPlan';
 import { withArches } from '../floorplan/dogsArches';
 import { dogArchesFor } from '../heist/dogArches';
 import { HEIST } from '../heist/measures';
+import { CHOICE, walksIn } from '../heist/shortWalks';
 import { heistRecipe } from '../heist/writeAsk';
 import type { Level } from '../player/level';
 import { bothLevels } from './bothLevels';
@@ -95,6 +96,20 @@ const LAID_AGAIN = 2;
  * stand before its window, or if its wall follows its land: that takes far less time than another land does.
  */
 export function firstHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions) = {}): FloorPlan {
+  const first = nextHeistPlan(recipe, seed, options);
+  if (!recipe.shortWalks) return first;
+  // With its walks to be short, the best of a few, unless one of them is good enough at once.
+  let best = { plan: first, cost: walksIn(first).cost };
+  for (let next = first.seed + 1, looked = 1; looked < CHOICE.castles && best.cost > CHOICE.enough; looked++) {
+    const plan = nextHeistPlan(recipe, next, options);
+    const { cost } = walksIn(plan);
+    if (cost < best.cost) best = { plan, cost };
+    next = plan.seed + 1;
+  }
+  return best.plan;
+}
+
+function nextHeistPlan(recipe: RecipeRequest, seed: number, options: FloorPlanOptions | ((seed: number) => FloorPlanOptions)): FloorPlan {
   const lookAt = (plan: FloorPlan) => {
     const beats = plan.critical!.stops.filter(({ asked }) => !asked.wayIn);
     const hasJail = !recipe.frees || beats.some(({ asked, given }) => given && asked.purpose === 'dungeon');
