@@ -81,6 +81,8 @@ export function chooseBlindWays({ storeys, chance }: BlindOptions): Map<string, 
   for (const room of plan.rooms) {
     // Over the floor of a sunken hall they would hang in the air.
     if (!isIndoors(room) || isStair(room) || storeys.dropOf(room) > 0) continue;
+    // Nor beside a strongroom's door that the mill's water hides, nor in there: one that leads nowhere would be taken for it.
+    if (plan.wetCellar?.room === room.id || room.purpose === 'strongroom') continue;
     const walls = room.cells.flatMap((cell) => plainWalls(room.floor, cell).map((wall) => ({ cell, ...wall })));
     if (room.kind === 'greatHall') {
       // Great doors at its far end, as far as can be from the ways that people come in by.

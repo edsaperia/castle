@@ -93,8 +93,10 @@ describe('the climbing tower', () => {
   // The same heist, written for a tower, in a castle without one: and without its crossings, where its machine needed it to be (createCastle.ts, planFor).
     beforeAll(() => {
       const { made, asked: seed } = plans[id].find((one) => one.made.climbingTower)!;
-      asked = made;
-      without = planFor({ ...heistRecipe({ ...recipeOf(id, seed), crossings: asked.recipe.crossings }, asked.seed), climbingTower: 'none' }, asked.seed).plan;
+      // Both before anything is dug for the heist, as Bearbridge's vault is, once the tower stands.
+      const recipe = heistRecipe({ ...recipeOf(id, seed), crossings: made.recipe.crossings }, made.seed);
+      asked = planFor(recipe, made.seed).plan;
+      without = planFor({ ...recipe, climbingTower: 'none' }, made.seed).plan;
     });
     it('is all there is new in a castle that asks for it: its rooms, its ways, its answer to the heist and its dungeon are the same without', () => {
     expect(asked.seed).toBe(without.seed);
