@@ -56,7 +56,7 @@ function show(seed: number) {
     const told = withWayIn(walked, flight.value);
     const names = nameRooms(dressed);
     // Linked as the game links it (links.ts), before its scenes and minigames are placed.
-    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors, clearOf(dressed));
+    const linked = withLinks(told, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, told.signs) }, dressed.doors, clearOf(dressed), flight.value && !isByRope(flight.value) ? flight.value.glide.course.window : undefined);
     const lifted = withLift(linked, { graph, storeys: dressed.storeys, names, marks: marksOf(dressed, linked.signs) }, dressed, level);
     const plan = withDarkLink(withScenes(lifted, dressed, level, names, graph), graph, dressed.lamps);
     const marks = marksOf(dressed, plan.signs);

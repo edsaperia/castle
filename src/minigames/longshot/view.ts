@@ -17,7 +17,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 const RIBBON = { long: metres(1.6), wide: metres(0.09), parts: 12 } as const;
 const LINE_PARTS = 40;
 
-export function createLongShotView({ group, carried }: MinigameStage, range: Range): LongShotView {
+export function createLongShotView({ group, carried }: MinigameStage, range: Range, leaves = false): LongShotView {
   const own = new THREE.Group();
   group.add(own);
   const made: { dispose(): void }[] = [];
@@ -177,6 +177,8 @@ export function createLongShotView({ group, carried }: MinigameStage, range: Ran
         linePlaces.set([x, y - thick / 2, z, x, y + thick / 2, z, x - (right.x * thick) / 2, y, z - (right.z * thick) / 2, x + (right.x * thick) / 2, y, z + (right.z * thick) / 2], i * 12);
       }
       line.geometry.getAttribute('position').needsUpdate = true;
+      // Taut across, it is the castle's rope from then on, and drawn as that.
+      if (leaves && taut >= 1) line.visible = false;
     },
     dispose() {
       own.removeFromParent();
