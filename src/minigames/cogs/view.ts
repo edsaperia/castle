@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import type { PolishName } from '../../materials/polishedMetal';
 import { portcullis } from '../../props/doors';
-import { boxLine, cutMetal, jewel, nail, screwHead, wheel } from '../../props/lockWorks';
+import { boxLine, cutMetal, jewel, nail, screwHead } from '../../props/lockWorks';
+import { toothed } from '../../props/machineParts';
 import { metres } from '../../scale';
 import type { BenchPlace } from '../bench';
 import { ease } from '../crane';
@@ -12,24 +13,16 @@ import type { Gate } from '../gate';
 import { createPolishes } from '../polishes';
 import type { MinigameStage } from '../stage';
 import type { CogsRun } from './cogs';
-import { BOARD, HIGH, LIFTS, MIDDLE, SIZES, TEETH, TRAY, UNIT } from './measures';
+import { BOARD, HIGH, LIES, LIFTS, MIDDLE, SIZES, TEETH, THICK, TRAY, UNIT } from './measures';
 import type { Way, Wheel } from './works';
 
 export interface CogsView { draw(run: CogsRun, seconds: number): void; dispose(): void }
 
-const THICK = 0.16;
-/** How high things are over the bench: the plate, a cog on its peg, and one in the fingers. */
-const LIES = { plate: 0.1, cog: 0.2, held: 0.62 } as const;
 /** Each size of cog has its own metal, to be told apart by. */
 const METALS: readonly (readonly [PolishName, number])[] = [['copper', 0xffffff], ['steel', 0xffffff], ['copper', 0xc09a90], ['steel', 0xaab8c8], ['copper', 0xffc8a0]];
 
-/** A wheel whose teeth meet another's at `size` from its middle, with the first tooth to the right. */
-function cogShape(size: number): THREE.BufferGeometry {
-  const teeth = Math.round(size * TEETH);
-  return wheel(teeth, size / (1 - (Math.PI * 0.65) / teeth), THICK).rotateZ(-Math.PI / (4 * teeth));
-}
-
-export function createCogsView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: CogsRun, gate?: Gate): CogsView {
+/** `plate` is how high it lies where it is on a clock and not on a bench. */
+export function createCogsView({ group, library }: MinigameStage, { at, away }: BenchPlace, run: CogsRun, gate?: Gate, plate?: number): CogsView {
   const { works } = run;
   const own = new THREE.Group();
   own.position.set(at.x, at.y, at.z);
@@ -47,16 +40,17 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
   };
   const light = (colour: number, opacity = 1) => keep(new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, fog: false }));
 
-  // The bench it lies on.
+  // The bench it lies on, or a clock's own plate, which is so high.
+  const high = plate ?? HIGH;
   const [wide, deep] = [(TRAY.to + 0.6) * UNIT, (BOARD.high + 0.6) * UNIT];
   const wood = keep(library ? library.get('Rough timber').clone() : new THREE.MeshLambertMaterial({ color: 0x7a5636 }));
   const top = metres(0.06);
-  mesh(new THREE.BoxGeometry(wide, top, deep), wood, own, 0, HIGH - top / 2, 0);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(new THREE.BoxGeometry(metres(0.07), HIGH - top, metres(0.07)), wood, own, x * (wide / 2 - metres(0.06)), (HIGH - top) / 2, z * (deep / 2 - metres(0.06)));
+  if (plate === undefined) mesh(new THREE.BoxGeometry(wide, top, deep), wood, own, 0, HIGH - top / 2, 0);
+  if (plate === undefined) for (const x of [-1, 1]) for (const z of [-1, 1]) mesh(new THREE.BoxGeometry(metres(0.07), HIGH - top, metres(0.07)), wood, own, x * (wide / 2 - metres(0.06)), (HIGH - top) / 2, z * (deep / 2 - metres(0.06)));
 
   const flat = new THREE.Group();
   flat.rotation.x = -Math.PI / 2;
-  flat.position.set(-MIDDLE.x * UNIT, HIGH, MIDDLE.y * UNIT);
+  flat.position.set(-MIDDLE.x * UNIT, high, MIDDLE.y * UNIT);
   flat.scale.setScalar(UNIT);
   own.add(flat);
   mesh(cutMetal([boxLine(0, 0, BOARD.wide, BOARD.high, 0.3)], LIES.plate, 0.05), polish('iron', 0xe8dccb), flat);
@@ -71,7 +65,7 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
   }
 
   const shapes = new Map<number, THREE.BufferGeometry>();
-  const shapeOf = (size: number) => { if (!shapes.has(size)) shapes.set(size, keep(cogShape(size))); return shapes.get(size)!; };
+  const shapeOf = (size: number) => { if (!shapes.has(size)) shapes.set(size, keep(toothed(size, Math.round(size * TEETH), THICK))); return shapes.get(size)!; };
   const wheelAt = (size: number, material: THREE.Material, x: number, y: number) => {
     const made = new THREE.Mesh(shapeOf(size), material);
     made.position.set(x, y, LIES.cog);
@@ -116,10 +110,10 @@ export function createCogsView({ group, library }: MinigameStage, { at, away }: 
 
   const blocks = Array.from({ length: 4 }, () => mesh(new THREE.RingGeometry(0.86, 1.06, 40), light(0xff4a2e, 0.85), flat));
 
-  // Its bell, on the far edge of the bench.
+  // Its bell, on the far edge of the bench: a clock has its own over it.
   const bell = new THREE.Group();
   bell.position.set(BOARD.wide * 0.72, BOARD.high + 0.12, 0.1);
-  flat.add(bell);
+  if (plate === undefined) flat.add(bell);
   mesh(new THREE.SphereGeometry(0.62, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2), brass, bell, 0, 0, 0);
   mesh(nail(0.13), polish('steel'), bell, 0, 0, 0.6);
   // The grille that it lifts, the castle's own iron, which goes up into the wall.

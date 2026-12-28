@@ -1,6 +1,7 @@
 import { createBlownWord } from './heist/blown';
 import { HEIST_LIGHT, USUAL_LIGHT } from './castle/carriedLight';
 import { NAMES } from './heist/crewNames';
+import { ducksAt, setGreatDoorsInPlay } from './castle/greatDoors';
 import { readAddress, skyOver, wishAfter, writeAddress } from './castle/address';
 import { blueprintOf, type Blueprint } from './castle/blueprint';
 import { createBlueprintView } from './castle/blueprintView';
@@ -75,7 +76,8 @@ import { aloud, beginning, WARNINGS } from './heist/spoken';
 import { createNarrator, setUpNarratorControls } from './narrator/narrator';
 import { speakerAt } from './narrator/crew';
 import { createVoice } from './narrator/voice';
-import narratorsRecordings from './narrator/recordings.pack?url';
+import narratorsFirst from './narrator/recordings.pack?url';
+import narratorsRest from './narrator/seldom.pack?url';
 import { toHear } from './castle/toHear';
 import { CLOCK_BELLS, clockAmong } from './machines/clock';
 import { createMachineEars } from './machines/ears';
@@ -85,7 +87,7 @@ import { machinesInPlay, setMachinesPace } from './machines/live';
 import { underfootIn, type Underfoot } from './castle/underfoot';
 import { hits } from './play/hits';
 import { createMusicPlayer } from './music/player';
-import { createSky } from './sky/sky';
+import { createSky, timeOfDayAt } from './sky/sky';
 import { createGuardsPlay } from './guards/play';
 import { createGuardEars } from './guards/sounds';
 import { SITE } from './site/site';
@@ -164,11 +166,11 @@ const GAOLER_HEARD = 12;
 /** The narrator (src/narrator/): the heist's lines said aloud, with the music and the sounds going down under them. */
 const narrator = createNarrator(deviceStore, createVoice({
   speaker,
-  fetchPack: async () => {
-    const answer = await fetch(narratorsRecordings);
+  fetchPacks: [narratorsFirst, narratorsRest].map((file) => async () => {
+    const answer = await fetch(file);
     if (!answer.ok) throw new Error(`The narrator’s recordings: ${answer.status}`);
     return answer.arrayBuffer();
-  },
+  }),
 }), (isDown) => {
   heistMusic.duck(isDown);
   sounds.duck(isDown);
@@ -374,6 +376,13 @@ const sheet = createBlueprintView(element('#blueprint'), element<HTMLCanvasEleme
 /** A heist opens at a table in a tavern, while its castle is made, and flies from there to the fox on the wall (src/tavern/). */
 if (campaign) asked.sky = { ...campaign.castle.sky, ...asked.sky };
 if (heistMode.isOn()) asked.sky.time ??= 'night';
+/** At night a castle's great doors are shut, and one goes in by the small door in them. */
+function shutForTheNight() {
+  if (!castle) return;
+  const { hour, season } = skyOver(castle.plan.seed, asked.sky);
+  castle.greatDoors.put(timeOfDayAt(hour, season) === 'night');
+}
+
 /** When Fox began to say at home how it went, on the page's clock. */
 let toldAtHome: number | undefined;
 const opening = createOpening({
@@ -544,6 +553,8 @@ async function build(seed: number) {
     startWalk();
     abilities.enter(castle);
     guardsPlay.open(castle, sky);
+    setGreatDoorsInPlay(castle.dressed, castle.greatDoors);
+    shutForTheNight();
     // A heist is played as each of them in turn.
     if (isHeist) fetchCrew();
     clatter.open(castle);
@@ -852,6 +863,7 @@ function walkAndDraw(now: number) {
     heistPlay.advance(seconds, walk.player, !opening.hasPlayer ? undefined : isClimbing && opening.stage === 'wall' ? overTheWall(heistPlay.plan?.beats[0]?.who) : '');
     const took = heistPlay.taken.length > hadTaken;
     if (took) narrator.own(fox.animal.name as CrewName, 'taken');
+    castle?.greatDoors.tick(seconds);
     sounds.hear(clatter.advance(seconds, heistPlay, fox.animal.name, hardness.now));
     blownWord.show(heistPlay.scramble);
     // The castle's own great bell, if it has one.
@@ -886,7 +898,9 @@ function walkAndDraw(now: number) {
     const feels = feelingOfGuards(guardsPlay.bodies(), walk.player);
     // In first person the fox faces where the player looks; in third it turns to the way it goes, or what it does.
     const doing = (isClimbing ? opening.doing : scenes.isPlaying ? scenes.doing : undefined) ?? acts.doing;
-    motion!.advance({ ...walk.player, x: own.x, z: own.z }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
+    // Under the small door in the great ones.
+    const ducks = !isInMinigame && castle !== undefined && ducksAt(castle.greatDoors, fox.animal.name, walk.player);
+    motion!.advance({ ...walk.player, x: own.x, z: own.z, ...(ducks && { crouching: true }) }, shown, isInMinigame ? minigames.facing : isThird ? (scenes.isPlaying ? scenes.facing : undefined) : walk.player.yaw, { ...doing, ...(feels && !isInMinigame && { feels }), ...(clatter.feels && !isInMinigame && !scenes.isPlaying && { feels: clatter.feels }), ...(took && !scenes.isPlaying && { took }) });
     const behind = isThird ? follow!.follow(own, shown, doing.aim !== undefined, !isInMinigame && !scenes.isPlaying && clatter.isBefore(walk.player)) : { ...own, distance: 0, isFirstPerson: true };
     // A lift that takes them is seen from beside its way.
     const ownView = opening.view(isThird && !isAiming && !isInMinigame && !isClimbing && !scenes.isPlaying ? rideShot!.view(behind, walk.player, shown) : behind);

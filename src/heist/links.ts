@@ -6,7 +6,9 @@
 // `linkDoors` feature draws them and its level keeps them solid.
 import type { NavGraph } from '../guards/navigation';
 import type { FloorPlan } from '../floorplan/floorPlan';
+import type { Doors } from '../castle/doors';
 import { wayThrough } from '../castle/measures';
+import { mouseDoorAside, ownLeavesAt } from '../castle/ownLeaves';
 import { NAMES } from './crewNames';
 import { kindOf } from './beats';
 import { linesAlong, type Guide } from './guide';
@@ -15,6 +17,19 @@ import { called } from './places';
 import type { Beat, LinkDoor, Plan, PlanLink, PlanRoute } from './plan';
 import { isGathered } from './goingOn';
 import { routeTo } from './route';
+
+/** The castle's own doors, to know which of them stand at a doorway. */
+type OwnDoors = Pick<Doors, 'models' | 'pieces'>;
+
+/**
+ * The castle's own leaves that a barred door is: those in the room that it is barred from, or else those in the other. How
+ * they fit: 0 well, or there are none in the way; 1 where they open towards whoever waits.
+ */
+function leavesFor(door: LinkDoor, doors: OwnDoors | undefined): { leaves?: LinkDoor['leaves']; fits: 0 | 1 } {
+  const found = doors ? ownLeavesAt(doors, door) : [];
+  const [inside, before] = [door.room, door.other].map((room) => found.filter((leaf) => leaf.room === room));
+  return inside.length ? { leaves: inside, fits: 0 } : before.length ? { leaves: before, fits: 1 } : { fits: 0 };
+}
 
 /** Rooms that are walked only on their steps: no door of theirs is kept shut. */
 const STAIRS: ReadonlySet<string> = new Set(['stairTower', 'straightStair', 'stairwell']);
@@ -119,14 +134,15 @@ export const doorFact = (door: LinkDoor): string => `door open ${door.at[0].toFi
  * Mouse is sent before anybody else, and to the side that the other comes from: every such door has a mouse door at its
  * foot, and she goes in by it to the bar. So the castle needs no second way round for her.
  */
-export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings'>): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
+export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<FloorPlan, 'openings'>, doors?: OwnDoors): { door: LinkDoor; route: PlanRoute; who: Beat['who']; at: number; to: number } | undefined {
   const doorways = new Map(floorPlan.openings.filter(({ kind }) => kind === 'doorway').map((opening) => {
     const [[ax, ay], [bx, by]] = opening.edge;
     return [keyOf(opening.floor, (ax + bx) / 2, (ay + by) / 2), opening] as const;
   }));
   withoutBarred(doorways, plan);
   const passes = plan.beats.map((beat) => crossings(graph, doorways, beat.route.path));
-  for (const isMouses of [true, false]) for (let need = 1; need < plan.beats.length; need++) {
+  // The castle's own leaf there is the door (`leavesFor`): those that it fits best come first.
+  for (const [isMouses, worst] of [[true, 0], [true, 1], [false, 0], [false, 1]] as const) for (let need = 1; need < plan.beats.length; need++) {
     const other = plan.beats[need];
     // Nor before the first beat of a round, which goes on from where the last one ended.
     if (other.kind === 'out' || isGathered(plan, need)) continue;
@@ -146,7 +162,10 @@ export function findUnbarLink(plan: Plan, graph: NavGraph, floorPlan: Pick<Floor
         const route = !isMouses ? routeTo(graph, from, [to], new Set([crossing.way]), true) : upTo && throughIt(graph, upTo, crossing.way, to);
         // Somebody already at the door is not sent: there would be no way to walk, and no scene.
         if (!route || route.path.length < 2 || route.length > LINK_DOOR.farthest || (best && best.route.length <= route.length)) continue;
-        best = { door: { ...doorOf(graph, crossing, need, need + 1), ...(isMouses && { isMouses }) }, route, who, to };
+        const door = doorOf(graph, crossing, need, need + 1);
+        const { leaves, fits } = leavesFor(door, doors);
+        if (fits > worst || (isMouses && !mouseDoorAside({ ...door, leaves }))) continue;
+        best = { door: { ...door, ...(isMouses && { isMouses }), ...(leaves && { leaves }) }, route, who, to };
       }
     }
     if (best) return { ...best, at: need };
@@ -180,12 +199,14 @@ const pathLength = (graph: NavGraph, path: readonly number[]) => path.slice(1).r
  * Where the crew's ways share no door from its two sides, a beat to unbar one is put in (`findUnbarLink`), and the next
  * beat of whoever unbars it walks on from the door.
  */
-export function withLinks(plan: Plan, guide: Guide): Plan {
+export function withLinks(plan: Plan, guide: Guide, doors?: OwnDoors): Plan {
   const { graph, storeys, names } = guide;
-  const sent = findUnbarLink(plan, graph, storeys.plan);
+  const sent = findUnbarLink(plan, graph, storeys.plan, doors);
   let linked = plan;
   // Mouse sent to one with a mouse door is what the others come to see her for; else one that two of them share is best.
   let door = sent?.door.isMouses ? undefined : findDoorLink(plan, graph, storeys.plan);
+  const { leaves } = door ? leavesFor(door, doors) : {};
+  if (door && leaves) door = { ...door, leaves };
   if (!door) {
     if (!sent) return plan;
     const before = plan.beats[sent.at - 1];

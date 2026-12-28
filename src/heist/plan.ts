@@ -1,6 +1,7 @@
 // A heist's plan, as plain data (docs/HEIST.md): the beats in the order they are played, each with who does it, where,
 // at what hour, what to do, a target time, the facts it needs and leaves, and a slower way for each fact it needs and
 // does not have. Nothing here draws or moves anything.
+import type { OwnLeaf } from '../castle/ownLeaves';
 import type { ThingKind } from '../play/carry';
 import type { PlaceGiven } from '../floorplan/floorPlan';
 import type { PlaceKind, WayIn, WayKind } from '../recipe/criticalRoute';
@@ -137,6 +138,8 @@ export interface LinkDoor {
   other: string;
   /** It has a mouse door at its foot (Ed, 2026-12-27): Mouse goes in by that, from the side that whoever needs it comes to, and lifts the bar. */
   isMouses?: true;
+  /** The castle's own leaves at that doorway, one or a pair, if they stand there: they are this door, shut, and open to where they stood. */
+  leaves?: OwnLeaf[];
   /** The beat that opens it, and the one that needs it open. */
   by: number;
   for: number;

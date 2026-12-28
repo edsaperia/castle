@@ -14,7 +14,7 @@ export const SPIT = {
   great: { radius: 0.3, turn: -0.62 },
   wheel: { along: 0.99, up: 1.02, radius: 0.24 },
   spit: { up: 1.02, out: 1.24, long: 1.9 },
-  lever: { along: -1.13, up: 1.72, long: 0.5 },
+  lever: { along: -1.13, up: 1.5, long: 0.6 },
   /** Its shaft stands on its own wall; the tray's floor is `low` over that of the room, and the bell is over its head in the hall. */
   waiter: { wide: 1.2, deep: 0.92, out: 0.46, low: 0.85, high: 2.35, winder: { up: 3.2, out: 1.02, radius: 0.13 }, bell: 2.72, tray: 0.86 },
   /** The drums on the great cog, for the chain and for the rope, and how far out from the breast each is. */

@@ -1,4 +1,6 @@
 // Where one who takes a bow is seen from: a place round them with nothing between, as near as can be to where the eye is.
+import { castIn } from '../play/bolts';
+import { roomBehind } from './cameras';
 import type { Level } from '../player/level';
 import { metres } from '../scale';
 
@@ -13,8 +15,8 @@ export function bowSeat(level: Pick<Level, 'cast'>, ends: Place, eye: Place): Pl
   const all = Array.from({ length: 24 }, (_, i) => {
     const way = now + (i * Math.PI) / 12;
     const [dx, dz] = [Math.sin(way), Math.cos(way)];
-    const free = Math.min(...[-WIDE, 0, WIDE].map((side) => level.cast?.(ends.x + dz * side, y, ends.z - dx * side, dx, 0, dz, FAR + OFF_STONE)?.distance ?? Infinity));
-    const far = Math.max(0, Math.min(FAR, free - OFF_STONE));
+    // As far as there is room for all of them: at their middle and to each side.
+    const far = Math.min(...[-WIDE, 0, WIDE].map((side) => roomBehind(castIn(level), { x: ends.x + dz * side, y, z: ends.z - dx * side }, { x: dx, y: 0, z: dz }, FAR, OFF_STONE)));
     const off = Math.abs(Math.atan2(Math.sin(way - now), Math.cos(way - now)));
     return { x: ends.x + dx * far, y: y + metres(0.15), z: ends.z + dz * far, worth: far / FAR - off * 0.12 };
   });
