@@ -11,8 +11,6 @@ import type { MeshMaker, Place } from './meshData';
 const RIB = { half: 0.045, deep: 0.075 };
 /** A rib along an open edge: how far into each cell it goes, and how deep it is. */
 const ALONG = { into: 0.072, deep: 0.12 };
-/** How far out over a column's abacus, as a share of its reach, the ribs on it have spread apart, and its springer stops (heads.ts). */
-const SPREAD = 0.25;
 /** The block under the foot of a rib beside an octagon: half as wide as this, and out to here, as `besideOctagon` has places. */
 const FOOT = { half: 0.06, to: 0.4 };
 /** What is there to be seen from behind lies this far over the web itself. */
@@ -64,28 +62,24 @@ export function vaultCorners(outline: readonly Point[], centre: Point, floorsHig
 }
 
 /**
- * The feet of the ribs of a cell's vault over one of its corners, for a column there whose abacus reaches `reach` from
- * it (heads.ts): the rib from it to the middle, the arch over each open edge from it, and the block under the rib
- * beside an octagon. Each foot's underside is where it starts, and its top where it has spread out from the others,
- * `SPREAD` of the way out to the abacus's edge. A place that is
- * not a corner of the outline, as in the middle of an octagon's side, has none.
+ * The feet of the ribs of a cell's vault over one of its corners (heads.ts): the rib from it to the middle, the arch
+ * over each open edge from it, and the block under the rib beside an octagon, each with its underside and its top
+ * where it starts. A place that is not a corner of the outline, as in the middle of an octagon's side, has none.
  */
-export function ribFeetAt(outline: readonly Point[], centre: Point, floorsHigh: number, isOpen: (edge: number) => OpenEdge, at: Point, reach: number): RibFoot[] {
+export function ribFeetAt(outline: readonly Point[], centre: Point, floorsHigh: number, isOpen: (edge: number) => OpenEdge, at: Point): RibFoot[] {
   const i = outline.findIndex((p) => distance(p, at) < 1e-6);
   if (i < 0) return [];
   const { springing } = vaultHeights(floorsHigh);
   const corner = vaultCorners(outline, centre, floorsHigh)[i];
-  // Where the ribs have spread apart: most of the way out over the abacus.
-  const out = reach * SPREAD;
-  const feet: RibFoot[] = [{ under: corner.foot - RIB.deep, top: corner.rib(Math.min(1, out / distance(at, centre))) }];
+  // A rib that starts higher than the springing is another corner's, passing over this one.
+  const feet: RibFoot[] = [{ under: corner.foot - RIB.deep, top: corner.foot, passes: corner.foot > springing + 1e-6 }];
   const n = outline.length;
   // The edge from this corner touches it with its first half, and the edge to it with its second.
   for (const [edge, half] of [[i, 0], [(i + n - 1) % n, 1]] as const) {
     const open = isOpen(edge);
     if (!(typeof open === 'boolean' ? open : open[half])) continue;
     const [p, q] = [outline[edge], outline[(edge + 1) % n]];
-    const length = distance(p, q);
-    feet.push(inLine(p, q, centre) ? { under: springing, top: springing } : { under: springing - ALONG.deep, top: agreedArch(length, floorsHigh)(Math.min(1, out / (length / 2))) });
+    feet.push({ under: inLine(p, q, centre) ? springing : springing - ALONG.deep, top: springing });
   }
   return feet;
 }

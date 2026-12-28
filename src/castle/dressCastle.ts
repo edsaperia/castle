@@ -631,10 +631,10 @@ class Dresser {
           if (!isWide) {
             const room = this.storeys.at(floor, cell.id) as Room;
             const reach = grand ? abacusReach(ways.length === 0 ? FREE_PILLAR : WALL_PILLAR) : (ways.length === 0 ? COLUMN : PIER) + CAPITAL_FLARE;
-            const head = isTopStorey ? this.headAt(room, floor, at, floorsHigh, reach) : undefined;
+            const head = isTopStorey ? this.headAt(room, floor, at, floorsHigh) : undefined;
             if (grand) this.compoundPillar(maker, corner, { cell, sides, centre }, floor, grand, { isFree: ways.length === 0, isTopStorey, floorsHigh, i, before, last, next, drop, head });
             else pier(maker, 'Carved stone', corner, base, this.shaftProfile(ways.length === 0 ? COLUMN : PIER, isTopStorey, floorsHigh, drop, head));
-            if (head) this.heads.push({ room: room.id, at, reach, abacus: base + head.abacus, springer: base + head.springer, ...(head.stilt !== undefined && { stilt: base + head.stilt }) });
+            if (head) this.heads.push({ room: room.id, floor, at, reach, abacus: base + head.abacus, springer: base + head.springer, ...(head.stilt !== undefined && { stilt: base + head.stilt }) });
             // In the middle of an octagon's side the vault is at its highest, and no web covers the end of a wall that stops there.
             const { springing, crown } = vaultHeights(floorsHigh);
             // On a free column there, a stub fills the space between the ribs.
@@ -649,7 +649,7 @@ class Dresser {
             const own = wideHead(springing - base);
             const head = isTopStorey ? own.abacus : undefined;
             compoundPier(maker, corner, WALL_PILLAR, { base, hasFoot: floor === grand.floor, head, springer: isTopStorey ? own.springer : undefined, drop }, shaftsIn(corner, WIDE_SHAFTS, own.abacus), shaftStyleOf(grand, this.chance));
-            if (isTopStorey) this.heads.push({ room: grand.id, at, reach: abacusReach(WALL_PILLAR), abacus: base + own.abacus, springer: base + own.springer });
+            if (isTopStorey) this.heads.push({ room: grand.id, floor, at, reach: abacusReach(WALL_PILLAR), abacus: base + own.abacus, springer: base + own.springer });
           } else if (ways.length > 0) pier(maker, 'Carved stone', corner, base, plainPier(PIER, -drop, FLOOR));
         } else if (coversEnds) pier(maker, 'Carved stone', corner, base, plainPier(PIER, -drop, FLOOR));
         return;
@@ -726,15 +726,15 @@ class Dresser {
   private readonly headsAt = new Map<string, Head>();
 
   /** The head of a column at a corner of a room's cells, under the feet of all the ribs over it from all of them (heads.ts). */
-  private headAt(room: Room, floor: number, at: Point, floorsHigh: number, reach: number): Head {
-    const key = `${room.id} ${floor} ${pointKey(at)} ${reach}`;
+  private headAt(room: Room, floor: number, at: Point, floorsHigh: number): Head {
+    const key = `${room.id} ${floor} ${pointKey(at)}`;
     let head = this.headsAt.get(key);
     if (!head) {
       const feet = room.cells.flatMap((id) => {
         const { cell, sides, centre } = this.storeys.cells.get(id)!;
         if (!sides.some(({ from }) => pointKey(from) === pointKey(at))) return [];
         const isOpen = openEdges(cell.outline, sides, (beyond) => this.storeys.at(floor, beyond) === room);
-        return ribFeetAt(cell.outline, centre, floorsHigh, isOpen, at, reach);
+        return ribFeetAt(cell.outline, centre, floorsHigh, isOpen, at);
       });
       head = headUnder(feet, vaultHeights(floorsHigh).springing);
       this.headsAt.set(key, head);
