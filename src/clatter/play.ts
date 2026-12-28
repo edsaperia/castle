@@ -1,12 +1,13 @@
 // The things that can fall, on the page: placed beside the ways of a heist's plan a little at a time once it is made, met by
 // the player as they walk, heard, and told to whoever counts the noise.
-import { keptClear, type Kept } from './keptClear';
+import { keptClear, roundTable, type Kept } from './keptClear';
 import type { OpenCastle } from '../castle/createCastle';
 import type { Doing } from '../crew/acts';
 import { HEIST } from '../heist/measures';
 import type { HeistPlay } from '../heist/play';
 import type { Player } from '../player/movement';
 import type { Walk } from '../player/walk';
+import type { Table } from '../minigames/paw/place';
 import { metres } from '../scale';
 import type { HeardAt } from '../sounds/ears';
 import { carriesOf, createClatter, type Clatter, type ClatterEvent, type Placed } from './clatter';
@@ -79,7 +80,7 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
   let waiting = 0;
   let events: ClatterEvent[] = [];
   const acts: ((crash: Crash) => void)[] = [];
-  /** How many scenes past the guards room has been made for: they are found one by one, some after these are placed. */
+  /** How many scenes room has been made for, past the guards or at a sleeper's table: they are found one by one, some after these are placed. */
   let madeFor = 0;
   /** And the bridge that is let down, round whose rope and levers room has been made. */
   let ropeFor: string | undefined;
@@ -159,9 +160,10 @@ export function createClatterPlay(page: HTMLElement): ClatterPlay {
       }
       if (!clatter) return [];
       const watches = plan.beats.flatMap(({ game }) => game?.watch ?? []);
-      if (watches.length !== madeFor) {
-        madeFor = watches.length;
-        keepOff(watches.flatMap(keptClear));
+      const tables = plan.beats.flatMap(({ game }) => (game?.name === 'paw' && game.laid ? [game.laid as Table] : []));
+      if (watches.length + tables.length !== madeFor) {
+        madeFor = watches.length + tables.length;
+        keepOff([...watches.flatMap(keptClear), ...tables.flatMap(roundTable)]);
       }
       // The rope over the bridge is in the plan only once its scenes are placed.
       if (plan.rope && plan.rope.bridge !== ropeFor) {

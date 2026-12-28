@@ -4,6 +4,7 @@
 // again soon after, though not for so long. In Bearbridge it is once Dog
 // has stopped the mill, whose river stands before it (millStop.ts). The door itself is the castle's (`src/castle/strongroom.ts`).
 import { putTogether, trainIn, trainOf } from '../castle/machines/clockTrain';
+import { putLantern } from '../castle/doorLantern';
 import { OPENS, strongroomIn } from '../castle/strongroom';
 import type { DressedCastle } from '../castle/dressCastle';
 import { hastenOn, strikeTwelveIn, untilItStrikes } from '../machines/clock';
@@ -75,6 +76,7 @@ export const VAULT: LinkKind = {
     const door = vaultOf(heist.plan);
     // The family's is hauled open for good, by the beat that does it.
     if (door && i <= door.for) heist.castle?.strongroom?.put(door.opener === 'family' && door.by < i);
+    if (door?.opener === 'family') putLantern(heist.castle!.dressed, i > comesToDoor(heist.plan!));
     now = undefined;
   },
   toBegin(heist, seconds) {
@@ -82,6 +84,8 @@ export const VAULT: LinkKind = {
     if (!door || !strong || heist.clock.state !== 'running') return;
     if (door.opener === 'family') {
       const first = comesToDoor(heist.plan!);
+      // Set down by whoever comes to it first, for all who are there after.
+      putLantern(heist.castle!.dressed, heist.clock.beat > first);
       if (heist.clock.beat === first && (now?.heist !== heist || now.beat !== first)) now = { heist, beat: first, seconds: 0, within: undefined, isMissed: false };
       if (now?.beat === heist.clock.beat) now.seconds += seconds;
       // Whoever goes in finds it open, though nobody could haul at it there, or did.

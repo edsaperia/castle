@@ -44,7 +44,7 @@ function play({ level }: OpenCastle, range: Range): Playing & { run: ShotRun } {
     another: 'Another place',
     counts: { clean: ['one dead centre', 'dead centre'], mistakes: ['one bolt wasted', 'bolts wasted'] },
     get result() { return run.result; },
-    get verdict() { return run.result && resultWords(run.result, run.hitAt.filter((one) => one === undefined).length, range.marks.length); },
+    get verdict() { return run.result && resultWords(run.result, range.marks, run.hitAt); },
     ends: { ...feet, yaw: range.yaw },
     others: [],
     heard: ears,

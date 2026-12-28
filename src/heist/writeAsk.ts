@@ -74,8 +74,13 @@ type RoomFeature = Exclude<GrandFeature, 'none' | 'stairwell'>;
 
 /** Who mends a clock that has stopped. */
 const MENDER: CrewName = 'mouse';
+/**
+ * The vaults that a castle is asked to have its last stop in. The family's is not: Foxhall is asked for its crown room as
+ * ever, so that it is the same castle, and its heist is turned to the vault as it is told (`toFamilysVault`, vaultStop.ts).
+ */
+type VaultAsked = Exclude<VaultInHeists, 'family'>;
 /** Who sets going what opens a vault: the clock is hers, and the mill is Dog's to stop. */
-const OPENERS: Readonly<Record<Exclude<VaultInHeists, 'family'>, CrewName>> = { clock: MENDER, mill: 'dachshund' };
+const OPENERS: Readonly<Record<VaultAsked, CrewName>> = { clock: MENDER, mill: 'dachshund' };
 
 /** What a stop in each grand feature is for, how high it may be and what there may be to take there, the likeliest first, and the least that the feature is. */
 const GRAND: Record<RoomFeature, { purpose: StopPurpose; heights: readonly Height[]; things: readonly ThingKind[]; least?: CriticalPlace['least'] }> = {
@@ -215,7 +220,7 @@ export interface HeistAsked {
   /** A mill by the river. */
   readonly hasMill?: boolean;
   /** What opens its strongroom, where the great prize is: the last stop is there, and not in the top room. */
-  readonly vault?: VaultInHeists | 'none';
+  readonly vault?: VaultAsked | 'none';
   /** The house sleeps by day (docs/ASLEEP.md): the last round has the best bedchamber, for what lies by whoever is asleep there. */
   readonly isAsleep?: boolean;
 }
@@ -300,8 +305,7 @@ function askIn(order: readonly CrewName[] | null, seed: number, passedOver: numb
       const round = i + 1;
       if (round === rounds.length && k === count - 1 && vault !== 'none') {
         // Whoever opens it is at that, or has been: whoever is next in turn goes in.
-        // The family's takes all four, who come in one after another at its door (allFour.ts): Bat has the way there, with the key.
-        const goes = vault === 'family' ? (turns.includes('bat') ? 'bat' : who) : who === OPENERS[vault] ? turns[turn % turns.length] : who;
+        const goes = who === OPENERS[vault] ? turns[turn % turns.length] : who;
         stops.push({ id, who: goes, round, purpose: 'strongroom', where: { height: 'ground' }, isOnly: true, thing: 'Crown', rank: 'must' });
         break;
       }
@@ -525,7 +529,7 @@ export function heistRecipe(recipe: RecipeRequest, seed: number): RecipeRequest 
     isShort: (recipe.shortWalks ?? 0) > 0,
     hasLift: recipe.grandFeature === 'stairwell' && recipe.machine === 'lift',
     hasMill: recipe.siteKind === 'river' && (recipe.machine === 'mill' || recipe.machine === 'all'),
-    vault: isVaultInHeists(recipe.strongroom) ? recipe.strongroom : 'none',
+    vault: isVaultInHeists(recipe.strongroom) && recipe.strongroom !== 'family' ? recipe.strongroom : 'none',
     isAsleep: recipe.household === 'asleep by day',
   });
   const dealt = dealLoot(ask, recipe.hoard ?? DEFAULT_RECIPE.hoard, seed);

@@ -8,7 +8,7 @@ import { metres } from '../scale';
 import { box, Parts } from './parts';
 
 /** How thick the plaque is, how far the beast stands out of it, and how many rows it is cut in. */
-export const STONE_BEAST = { thick: metres(0.05), raised: metres(0.035), rows: 24 } as const;
+export const STONE_BEAST = { thick: metres(0.03), raised: metres(0.09), rows: 24 } as const;
 
 /** As wide and as high as `size`. */
 export function stoneBeast(library: MaterialLibrary, house: HouseName, size: number): THREE.Group {

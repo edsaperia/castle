@@ -3,7 +3,7 @@ import type { MinigameResult } from '../frame';
 import type { CogsRun } from './cogs';
 import type { Works } from './works';
 
-export const INTRO = 'It has stopped. So our mouse starts it.';
+export const INTRO = 'This has stopped, and we need it going. Our mouse starts it.';
 export const INTRO_FOR_GRILLE = 'That grille goes up by clockwork.';
 export const INTRO_FOR_CLOCK = 'The mouse starts the clock: we’ll need it to strike.';
 export const INTRO_FOR_LIFT = 'This clock drives the lift. Our mouse starts it.';
